@@ -14,7 +14,7 @@ import {
 import { CircleDot, FolderKanban, Inbox, Rows3 } from "@pp/ui/icons"
 import { cn } from "@pp/ui/lib/utils"
 import { StatusGlyph } from "@pp/ui/status-glyph"
-import { useRef, useState } from "react"
+import { useRef } from "react"
 
 import { AsyncView } from "@/components/shell/AsyncView"
 import { ReadFailure } from "@/components/shell/ReadFailure"
@@ -28,7 +28,6 @@ import {
   type MyTicketsScope,
   myTicketUpdates,
   type CountedColumn,
-  type OrgTicketsValue,
   type MyTicketsRequest
 } from "@/features/tickets/atoms/myTickets"
 import { useClearSelectionWhen } from "@/features/tickets/components/ticket-list/TicketSelection"
@@ -40,12 +39,7 @@ import {
   StatusGroupedList,
   type DashboardGrouping
 } from "./GroupedTicketList"
-import {
-  COMPACT_TICKET_LIMIT,
-  MyTicketsPagination,
-  RevealMoreButton,
-  ShowLessButton
-} from "./MyTicketsPagination"
+import { MyTicketsPagination } from "./MyTicketsPagination"
 
 export type MyTicketsView = "list" | "board"
 
@@ -113,7 +107,6 @@ function MyTicketsList({
 }
 
 function FlatTicketList({ req }: Readonly<{ req: MyTicketsRequest }>) {
-  const [expanded, setExpanded] = useState(false)
   const result = useAtomValue(myTickets(req))
   const refresh = useAtomRefresh(myTickets(req))
   return (
@@ -123,60 +116,26 @@ function FlatTicketList({ req }: Readonly<{ req: MyTicketsRequest }>) {
         <ReadFailure failure={failure} onRetry={refresh} />
       )}
       onInitial={() => <RowsSkeleton count={4} />}
-      onSuccess={({ value }) => (
-        <FlatTicketRows
-          req={req}
-          value={value}
-          expanded={expanded}
-          setExpanded={setExpanded}
-        />
-      )}
-    />
-  )
-}
-
-function FlatTicketRows({
-  req,
-  value,
-  expanded,
-  setExpanded
-}: Readonly<{
-  req: MyTicketsRequest
-  value: OrgTicketsValue
-  expanded: boolean
-  setExpanded: (expanded: boolean) => void
-}>) {
-  const limit = expanded ? undefined : COMPACT_TICKET_LIMIT
-  return value.tickets.length === 0 ? (
-    <EmptyTickets q={req.q} />
-  ) : (
-    <>
-      <DashboardRows
-        orgSlug={req.params.orgSlug}
-        tickets={
-          limit === undefined ? value.tickets : value.tickets.slice(0, limit)
-        }
-        update={myTicketUpdates(req)}
-      />
-      {expanded ? (
-        <>
-          <MyTicketsPagination
-            req={req}
-            nextCursor={value.nextCursor}
-            loaded={value.tickets.length}
-            total={value.total}
-          />
-          <ShowLessButton onCollapse={() => setExpanded(false)} />
-        </>
-      ) : (
-        value.total > COMPACT_TICKET_LIMIT && (
-          <RevealMoreButton
-            remaining={value.total - COMPACT_TICKET_LIMIT}
-            onReveal={() => setExpanded(true)}
-          />
+      onSuccess={({ value }) =>
+        value.tickets.length === 0 ? (
+          <EmptyTickets q={req.q} />
+        ) : (
+          <>
+            <DashboardRows
+              orgSlug={req.params.orgSlug}
+              tickets={value.tickets}
+              update={myTicketUpdates(req)}
+            />
+            <MyTicketsPagination
+              req={req}
+              nextCursor={value.nextCursor}
+              loaded={value.tickets.length}
+              total={value.total}
+            />
+          </>
         )
-      )}
-    </>
+      }
+    />
   )
 }
 

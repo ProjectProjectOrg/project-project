@@ -1,6 +1,4 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
-import { Button } from "@pp/ui/button"
-import { keepInPlace } from "@pp/ui/lib/keepInPlace"
 import * as Result from "effect/reactivity/AsyncResult"
 
 import { AsyncView } from "@/components/shell/AsyncView"
@@ -9,7 +7,6 @@ import {
   type MyTicketsRequest
 } from "@/features/tickets/atoms/myTickets"
 import { TicketPagination } from "@/features/tickets/components/ticket-list/SectionList"
-import { m } from "@/paraglide/messages"
 
 type MyTicketsPaginationProps = Readonly<{
   req: MyTicketsRequest
@@ -45,43 +42,5 @@ export function MyTicketsPagination({
         loadMore={() => loadMore()}
       />
     </>
-  )
-}
-
-export const COMPACT_TICKET_LIMIT = 5
-
-export function ShowLessButton({
-  onCollapse
-}: Readonly<{ onCollapse: () => void }>) {
-  return (
-    <div className="flex justify-center py-2">
-      <Button
-        type="button"
-        variant="tertiary"
-        size="sm"
-        onClick={(e) =>
-          keepInPlace(
-            e.currentTarget.closest("section") ?? e.currentTarget,
-            onCollapse,
-            "bottom"
-          )
-        }
-      >
-        {m.org_dashboard_show_less()}
-      </Button>
-    </div>
-  )
-}
-
-export function RevealMoreButton({
-  remaining,
-  onReveal
-}: Readonly<{ remaining: number; onReveal: () => void }>) {
-  return (
-    <div className="flex justify-center py-2">
-      <Button type="button" variant="tertiary" size="sm" onClick={onReveal}>
-        {m.tickets_section_load_more_button({ remaining })}
-      </Button>
-    </div>
   )
 }

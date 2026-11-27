@@ -258,7 +258,6 @@
     }
   ],
   "org_dashboard_project_created_label": "Created {when}",
-  "org_dashboard_show_less": "Show less",
   "org_dashboard_view_all_in_project": "View all {count} in {project}",
   "org_dashboard_view_options_finished": "Show recently finished",
   "org_dashboard_view_options_project": "Project",

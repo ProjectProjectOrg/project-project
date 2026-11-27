@@ -3,7 +3,7 @@ import { Button } from "@pp/ui/button"
 import { ArrowRight } from "@pp/ui/icons"
 import { ListSectionBody } from "@pp/ui/list-section"
 import { Link } from "@tanstack/react-router"
-import { useState, type ReactNode } from "react"
+import type { ReactNode } from "react"
 
 import { AsyncView } from "@/components/shell/AsyncView"
 import { ReadFailure } from "@/components/shell/ReadFailure"
@@ -29,11 +29,7 @@ import {
 import { m } from "@/paraglide/messages"
 
 import { DashboardRows } from "./DashboardTicket"
-import {
-  COMPACT_TICKET_LIMIT,
-  MyTicketsPagination,
-  RevealMoreButton
-} from "./MyTicketsPagination"
+import { MyTicketsPagination } from "./MyTicketsPagination"
 
 export type DashboardGrouping = "project" | "status" | "none"
 
@@ -51,7 +47,6 @@ type Group = Readonly<{
   count: number
   tickets: ReadonlyArray<OrgTicket>
   footer?: ReactNode
-  expandable?: Readonly<{ pagination: ReactNode }>
 }>
 
 export function ProjectGroupedList(props: GroupedListProps) {
@@ -116,6 +111,17 @@ export function StatusGroupedList(props: GroupedListProps) {
           {...props}
           showProject
           update={myTicketUpdates(req)}
+          footer={
+            <MyTicketsPagination
+              req={req}
+              nextCursor={value.nextCursor}
+              loaded={value.columns.reduce(
+                (sum, column) => sum + column.items.length,
+                0
+              )}
+              total={value.total}
+            />
+          }
           groups={value.columns
             .filter((column) => column.phase !== "finished" && column.count > 0)
             .map((column) => {
@@ -133,20 +139,7 @@ export function StatusGroupedList(props: GroupedListProps) {
                   )
                 },
                 count: column.count,
-                tickets: column.items,
-                expandable: {
-                  pagination: (
-                    <MyTicketsPagination
-                      req={req}
-                      nextCursor={value.nextCursor}
-                      loaded={value.columns.reduce(
-                        (sum, candidate) => sum + candidate.items.length,
-                        0
-                      )}
-                      total={value.total}
-                    />
-                  )
-                }
+                tickets: column.items
               }
             })}
         />
@@ -188,12 +181,14 @@ function GroupedSections({
   empty,
   groups,
   update,
-  showProject
+  showProject,
+  footer
 }: GroupedListProps &
   Readonly<{
     groups: ReadonlyArray<Group>
     update: OrgTicketUpdates
     showProject: boolean
+    footer?: ReactNode
   }>) {
   if (groups.every((group) => group.tickets.length === 0)) return empty
   return (
@@ -210,6 +205,7 @@ function GroupedSections({
           />
         ))}
       </div>
+      {footer}
     </>
   )
 }
@@ -232,11 +228,6 @@ function GroupSection({
     group.id,
     undefined
   )
-  const [expanded, setExpanded] = useState(false)
-  const limited = group.expandable !== undefined && !expanded
-  const shown = limited
-    ? group.tickets.slice(0, COMPACT_TICKET_LIMIT)
-    : group.tickets
   return (
     <div className="flex flex-col">
       <SectionHeader
@@ -258,22 +249,12 @@ function GroupSection({
         ) : (
           <DashboardRows
             orgSlug={orgSlug}
-            tickets={shown}
+            tickets={group.tickets}
             update={update}
             showProject={showProject}
           />
         )}
         {group.footer}
-        {limited && group.count > shown.length && (
-          <RevealMoreButton
-            remaining={group.count - shown.length}
-            onReveal={() => setExpanded(true)}
-          />
-        )}
-        {group.expandable !== undefined &&
-          expanded &&
-          group.tickets.length < group.count &&
-          group.expandable.pagination}
       </ListSectionBody>
     </div>
   )

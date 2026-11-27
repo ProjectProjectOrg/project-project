@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react"
+import { ItemList } from "@pp/ui/item-list"
 import { ListHoverScope } from "@pp/ui/list-row"
 import { getRouteApi } from "@tanstack/react-router"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -67,20 +68,22 @@ function MyTickets({ orgSlug }: Readonly<{ orgSlug: string }>) {
         <h1>{m.chrome_sidebar_my_tickets()}</h1>
         <OpenSummary orgSlug={orgSlug} />
       </PageHeader>
-      <MyTicketsToolbar
-        q={q}
-        onSearch={(next) =>
-          void navigate({
-            search: (prev) => ({ ...prev, q: next }),
-            replace: true
-          })
-        }
-        view={view}
-        onViewChange={(next) =>
-          void navigate({ search: (prev) => ({ ...prev, view: next }) })
-        }
-        options={options}
-      />
+      <ItemList.Toolbar>
+        <MyTicketsToolbar
+          q={q}
+          onSearch={(next) =>
+            void navigate({
+              search: (prev) => ({ ...prev, q: next }),
+              replace: true
+            })
+          }
+          view={view}
+          onViewChange={(next) =>
+            void navigate({ search: (prev) => ({ ...prev, view: next }) })
+          }
+          options={options}
+        />
+      </ItemList.Toolbar>
       <ProjectChipShown value={options.project}>
         <ListHoverScope>
           <TicketSelectionProvider
@@ -95,6 +98,7 @@ function MyTickets({ orgSlug }: Readonly<{ orgSlug: string }>) {
           </TicketSelectionProvider>
         </ListHoverScope>
       </ProjectChipShown>
+      <ItemList.ScrollFloor />
       <DashboardGitSync orgSlug={orgSlug} />
     </PageContainer>
   )

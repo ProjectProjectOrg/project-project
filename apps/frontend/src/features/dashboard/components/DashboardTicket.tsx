@@ -2,10 +2,9 @@ import { useAtomValue } from "@effect/atom-react"
 import { TicketPolicy } from "@pp/access/policies"
 import type { Member } from "@pp/shared"
 import { boardCardSlotClass } from "@pp/ui/board-column"
-import { cn } from "@pp/ui/lib/utils"
-import { listGridClassName } from "@pp/ui/list-row"
+import { ItemList } from "@pp/ui/item-list"
 import * as Result from "effect/reactivity/AsyncResult"
-import { use, type ReactNode } from "react"
+import { use } from "react"
 
 import { currentUserId } from "@/features/auth/atoms/auth"
 import { ProjectChipShown } from "@/features/dashboard/hooks/useMyTicketsView"
@@ -48,7 +47,6 @@ type DashboardTicketProps = Readonly<{
 
 type DashboardRowProps = DashboardTicketProps &
   Readonly<{
-    below?: ReactNode
     showProject: boolean
   }>
 
@@ -56,7 +54,6 @@ export function DashboardRow({
   orgSlug,
   item,
   update,
-  below,
   showProject
 }: DashboardRowProps) {
   const updates = useTicketUpdates(update, item)
@@ -69,30 +66,16 @@ export function DashboardRow({
   )
   return (
     <ProjectContext.Provider value={projectReq}>
-      <div
-        className={cn(
-          "col-span-full grid grid-cols-subgrid",
-          below !== undefined &&
-            "relative isolate rounded-lg border border-border surface-card transition-colors hover:surface-lit has-[[data-popup-open]]:surface-lit has-[[data-selected]]:bg-foreground/6"
-        )}
-      >
-        <RowSettings>
-          <Row
-            variant={below === undefined ? "standalone" : "embedded"}
-            showSprint={false}
-            project={chip ? item.project : undefined}
-            ticket={item.ticket}
-            members={members}
-            editable={editable}
-            update={updates}
-          />
-        </RowSettings>
-        {below !== undefined && (
-          <div className="col-span-full -mt-1.5 grid grid-cols-subgrid items-center gap-x-(--list-row-gap) pr-3 pb-2.5 pl-(--list-pad-start)">
-            {below}
-          </div>
-        )}
-      </div>
+      <RowSettings>
+        <Row
+          showSprint={false}
+          project={chip ? item.project : undefined}
+          ticket={item.ticket}
+          members={members}
+          editable={editable}
+          update={updates}
+        />
+      </RowSettings>
     </ProjectContext.Provider>
   )
 }
@@ -120,13 +103,11 @@ export function DashboardRows({
   orgSlug,
   tickets,
   update,
-  below,
   showProject = true
 }: Readonly<{
   orgSlug: string
   tickets: ReadonlyArray<OrgTicket>
   update: OrgTicketUpdates
-  below?: (item: OrgTicket) => ReactNode
   showProject?: boolean
 }>) {
   const viewerId = useAtomValue(currentUserId) ?? ""
@@ -146,18 +127,21 @@ export function DashboardRows({
         }
       })}
     >
-      <div className={cn(listGridClassName, below !== undefined && "gap-y-2")}>
-        {tickets.map((item) => (
+      <ItemList.Rows
+        rowKeys={tickets.map(
+          (item) => `${item.project.slug}/${item.ticket.id}`
+        )}
+        reveal={null}
+      >
+        {(index) => (
           <DashboardRow
-            key={`${item.project.slug}/${item.ticket.id}`}
             orgSlug={orgSlug}
-            item={item}
+            item={tickets[index]}
             update={update}
-            below={below?.(item)}
             showProject={showProject}
           />
-        ))}
-      </div>
+        )}
+      </ItemList.Rows>
     </SelectionOrder>
   )
 }
