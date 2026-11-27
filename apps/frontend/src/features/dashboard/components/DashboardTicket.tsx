@@ -131,7 +131,6 @@ export function DashboardRows({
         rowKeys={tickets.map(
           (item) => `${item.project.slug}/${item.ticket.id}`
         )}
-        reveal={null}
       >
         {(index) => (
           <DashboardRow

@@ -1,5 +1,8 @@
+import { HotkeysProvider, useHotkey } from "@tanstack/react-hotkeys"
 import {
+  createContext,
   memo,
+  use,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -7,7 +10,9 @@ import {
   type ReactNode
 } from "react"
 
+import { useKeyboardMode } from "../hooks/useKeyboardMode"
 import { useVisibleRows } from "../hooks/useVisibleRows"
+import { stepItem } from "../lib/listKeyboard"
 import { cn } from "../lib/utils"
 import { listGridClassName, listRowHeight } from "./list-row"
 
@@ -24,24 +29,197 @@ import { listGridClassName, listRowHeight } from "./list-row"
 const ROW_GAP = 4
 const ROW_STRIDE = listRowHeight + ROW_GAP
 
+type KeyboardSection = Readonly<{
+  keys: ReadonlyArray<string>
+  reveal: (key: string) => void
+}>
+
+type KeyboardContextValue = Readonly<{
+  register: (element: HTMLElement, section: KeyboardSection) => () => void
+  // Moves focus one row up or down, across sections. From a key the caller
+  // binds (j/k); `arrow` steps only while a row is focused.
+  step: (event: KeyboardEvent, to: 1 | -1, arrow: boolean) => void
+  // Focuses the row with this key if one is shown; false when it isn't.
+  focus: (key: string) => boolean
+  // While the keyboard moves focus, the row under a still pointer shouldn't
+  // light up; the pointer's next movement hands hover back.
+  ignoreHoverUntilMouseMoves: () => void
+}>
+
+const KeyboardContext = createContext<KeyboardContextValue | null>(null)
+
+const rowKeyOf = (element: Element | null) =>
+  element?.closest<HTMLElement>("[data-item-key]")?.dataset.itemKey ?? null
+
+const shownSections = (sections: Map<HTMLElement, KeyboardSection>) =>
+  [...sections]
+    .filter(([element]) => element.isConnected && !element.closest("[inert]"))
+    .toSorted(([a], [b]) =>
+      a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+    )
+    .map(([, section]) => section)
+
+/*
+ * Moves focus through every Rows inside it, in page order, as one list:
+ * ArrowUp and ArrowDown while a row is focused, and whatever keys the caller
+ * binds to `step` from useItemListKeyboard. `scope` is the hotkey scope the
+ * arrows listen in.
+ */
+function Keyboard({
+  scope,
+  onSectionsChange,
+  children
+}: Readonly<{
+  scope: string
+  // Runs whenever a Rows joins or changes, for focusing a row that only just
+  // arrived (the one you came back from).
+  onSectionsChange?: () => void
+  children: ReactNode
+}>) {
+  const sectionsChanged = useRef(onSectionsChange)
+  useLayoutEffect(() => {
+    sectionsChanged.current = onSectionsChange
+  })
+  const root = useRef<HTMLDivElement>(null)
+  const sections = useRef(new Map<HTMLElement, KeyboardSection>())
+  const last = useRef<string | null>(null)
+  const startKeyboardMode = useKeyboardMode(root, (event, wasNavigating) => {
+    const element = root.current
+    if (!element) return
+    const focused = document.activeElement
+    if (
+      wasNavigating &&
+      focused instanceof HTMLElement &&
+      focused.matches("[data-item-link]") &&
+      element.contains(focused)
+    )
+      focused.blur()
+    if (!(event.target instanceof Element) || !element.contains(event.target))
+      return
+    const hovered = rowKeyOf(event.target)
+    if (hovered !== null) last.current = hovered
+  })
+  const [context] = useState(() => {
+    const focus = (key: string) => {
+      const section = shownSections(sections.current).find(({ keys }) =>
+        keys.includes(key)
+      )
+      section?.reveal(key)
+      return section !== undefined
+    }
+    return {
+      focus,
+      ignoreHoverUntilMouseMoves: startKeyboardMode,
+      register: (element: HTMLElement, section: KeyboardSection) => {
+        sections.current.set(element, section)
+        sectionsChanged.current?.()
+        return () => {
+          if (sections.current.get(element) === section)
+            sections.current.delete(element)
+        }
+      },
+      step: (event: KeyboardEvent, to: 1 | -1, arrow: boolean) => {
+        const target = event.target
+        const focused =
+          target instanceof Element && root.current?.contains(target)
+            ? rowKeyOf(target)
+            : null
+        if (arrow && focused === null && target !== document.body) return
+        const next = stepItem(
+          shownSections(sections.current).map(({ keys }) => keys),
+          focused ?? last.current,
+          to
+        )
+        if (next === null) return
+        event.preventDefault()
+        startKeyboardMode()
+        focus(next)
+      }
+    } satisfies KeyboardContextValue
+  })
+  const manual = { preventDefault: false, stopPropagation: false } as const
+  useHotkey("ArrowDown", (event) => context.step(event, 1, true), {
+    ...manual,
+    scope
+  })
+  useHotkey("ArrowUp", (event) => context.step(event, -1, true), {
+    ...manual,
+    scope
+  })
+  useEffect(() => {
+    const element = root.current
+    const onFocusIn = (event: FocusEvent) => {
+      const key = rowKeyOf(
+        event.target instanceof Element ? event.target : null
+      )
+      if (key !== null) last.current = key
+    }
+    element?.addEventListener("focusin", onFocusIn)
+    return () => element?.removeEventListener("focusin", onFocusIn)
+  }, [])
+  return (
+    <HotkeysProvider scope={scope}>
+      <KeyboardContext value={context}>
+        <div ref={root} className="contents">
+          {children}
+        </div>
+      </KeyboardContext>
+    </HotkeysProvider>
+  )
+}
+
+// The keyboard around this list, for binding keys to `step`, focusing a row
+// by key (returning to the one you came from) and quieting hover. Outside a
+// Keyboard, it does nothing.
+export function useItemListKeyboard() {
+  return use(KeyboardContext) ?? NO_KEYBOARD
+}
+
+const NO_KEYBOARD: KeyboardContextValue = {
+  register: () => () => {},
+  step: () => {},
+  focus: () => false,
+  ignoreHoverUntilMouseMoves: () => {}
+}
+
 function Rows({
   rowKeys,
-  reveal,
+  navigable,
   scrollTo = null,
   total = 0,
   footer = null,
   children
 }: Readonly<{
   rowKeys: ReadonlyArray<string>
+  // Rows the keyboard steps through; all of them unless this says no (a
+  // ticket still being created, say).
+  navigable?: (index: number) => boolean
   total?: number
   footer?: ReactNode
-  reveal: Readonly<{ index: number }> | null
   // Brings a row into view without moving focus (a ticket just created
   // from a field that keeps it).
   scrollTo?: Readonly<{ index: number }> | null
   children: (index: number) => ReactNode
 }>) {
   const listRef = useRef<HTMLDivElement>(null)
+  const [reveal, setReveal] = useState<Readonly<{ index: number }> | null>(null)
+  const keyboard = use(KeyboardContext)
+  const keys = rowKeys.filter(
+    (_, index) => navigable === undefined || navigable(index)
+  )
+  const keysSignature = keys.join("\n")
+  const latestKeys = useRef(rowKeys)
+  useLayoutEffect(() => {
+    latestKeys.current = rowKeys
+  })
+  useLayoutEffect(() => {
+    const element = listRef.current
+    if (keyboard === null || element === null) return undefined
+    return keyboard.register(element, {
+      keys: keysSignature === "" ? [] : keysSignature.split("\n"),
+      reveal: (key) => setReveal({ index: latestKeys.current.indexOf(key) })
+    })
+  }, [keyboard, keysSignature])
   const count = rowKeys.length
   const range = useVisibleRows(listRef, count, ROW_STRIDE)
   const [focusedIndex, setFocusedIndex] = useState(-1)
@@ -110,6 +288,7 @@ function Rows({
           {rows.map((index) => (
             <RowSlot
               key={rowKeys[index]}
+              rowKey={rowKeys[index]}
               index={index}
               count={count}
               pinnedOffset={
@@ -173,12 +352,14 @@ const bringIntoView = (
 // The list re-renders on its own when its position or the viewport moves;
 // rows whose data didn't change skip that render.
 const RowSlot = memo(function RowSlot({
+  rowKey,
   index,
   pinnedOffset,
   count,
   onFocus,
   render
 }: Readonly<{
+  rowKey: string
   index: number
   pinnedOffset: number | undefined
   count: number
@@ -198,6 +379,7 @@ const RowSlot = memo(function RowSlot({
             : `translateY(${pinnedOffset}px)`,
         scrollMarginTop: `calc(var(--list-sticky-top, 0px) + ${listRowHeight + ROW_GAP}px)`
       }}
+      data-item-key={rowKey}
       aria-posinset={index + 1}
       aria-setsize={count}
       onFocusCapture={() => onFocus(index)}
@@ -370,4 +552,4 @@ function ScrollFloor() {
 // The height one row takes in the list, its gap included.
 export const itemListRowStride = ROW_STRIDE
 
-export const ItemList = { Toolbar, Rows, AutoLoad, ScrollFloor }
+export const ItemList = { Keyboard, Toolbar, Rows, AutoLoad, ScrollFloor }

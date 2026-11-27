@@ -17,6 +17,7 @@ import {
   myTicketBoard,
   myTicketsRequest
 } from "@/features/tickets/atoms/myTickets"
+import { TicketListKeyboard } from "@/features/tickets/components/ticket-list/ListKeyboard"
 import { TicketSelectionProvider } from "@/features/tickets/components/ticket-list/TicketSelection"
 import { DisplayPropertiesScope } from "@/features/tickets/hooks/useDisplayProperties"
 import { m } from "@/paraglide/messages"
@@ -85,18 +86,20 @@ function MyTickets({ orgSlug }: Readonly<{ orgSlug: string }>) {
         />
       </ItemList.Toolbar>
       <ProjectChipShown value={options.project}>
-        <ListHoverScope>
-          <TicketSelectionProvider
-            resetKey={`${orgSlug}:${view}:${options.grouping}:${q}:${String(options.finished)}`}
-          >
-            <MyTicketsSection
-              orgSlug={orgSlug}
-              view={view}
-              grouping={options.grouping}
-              scope={scope}
-            />
-          </TicketSelectionProvider>
-        </ListHoverScope>
+        <TicketListKeyboard>
+          <ListHoverScope>
+            <TicketSelectionProvider
+              resetKey={`${orgSlug}:${view}:${options.grouping}:${q}:${String(options.finished)}`}
+            >
+              <MyTicketsSection
+                orgSlug={orgSlug}
+                view={view}
+                grouping={options.grouping}
+                scope={scope}
+              />
+            </TicketSelectionProvider>
+          </ListHoverScope>
+        </TicketListKeyboard>
       </ProjectChipShown>
       <ItemList.ScrollFloor />
       <DashboardGitSync orgSlug={orgSlug} />

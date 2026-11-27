@@ -14,7 +14,7 @@ export const meta = {
 
 ## Overview
 
-Two sections in a scroll area, the second with 400 rows from three projects. Scroll it: only the rows in view are in the page, the search stays pinned, and the section headers stick under it. Hover the rows to see the gliding highlight from `ListHoverScope`.
+Two sections in a scroll area, the second with 400 rows from three projects. Scroll it: only the rows in view are in the page, the search stays pinned, and the section headers stick under it. Hover the rows to see the gliding highlight from `ListHoverScope`, or tab to a row and use the arrow keys: focus moves from one section into the next.
 
 <Demo name="overview" title="Sections with virtualized rows" className="p-4" />
 
@@ -28,12 +28,13 @@ import { ListHoverScope } from "@pp/ui/list-row"
 import { ListSectionBody, ListSectionHeader } from "@pp/ui/list-section"
 
 <ItemList.Toolbar>{search}{viewOptions}</ItemList.Toolbar>
+<ItemList.Keyboard scope="ticket-list">
 <ListHoverScope>
   <ListSectionHeader … />
   <ListSectionBody collapsed={collapsed}>
     <ItemList.Rows
       rowKeys={rows.map((row) => row.key)}
-      reveal={reveal}
+      navigable={(index) => !rows[index].pending}
       total={count}
       footer={<ItemList.AutoLoad cursor={next} enabled loadMore={more} aheadRows={100}>…</ItemList.AutoLoad>}
     >
@@ -41,12 +42,15 @@ import { ListSectionBody, ListSectionHeader } from "@pp/ui/list-section"
     </ItemList.Rows>
   </ListSectionBody>
 </ListHoverScope>
+</ItemList.Keyboard>
 <ItemList.ScrollFloor />
 ```
 
 | Part | Props | What it does |
 | --- | --- | --- |
-| `ItemList.Rows` | `rowKeys`, `reveal`, `scrollTo?`, `total?`, `footer?`, `children(index)` | Mounts only the rows in view (and a viewport's worth either side, in batches of eight). `total` reserves room for rows not loaded yet; `reveal` focuses a row and scrolls it into view; `scrollTo` scrolls without moving focus. |
+| `ItemList.Keyboard` | `scope`, `onSectionsChange?` | Moves focus through every `Rows` inside it as one list: ArrowUp and ArrowDown while a row is focused, in the hotkey `scope`. Other keys bind to `step` from `useItemListKeyboard()`. |
+| `useItemListKeyboard()` | | `step(event, 1 \| -1, arrow)` for the caller's own keys (the app's j and k), `focus(key)` to focus a shown row (returning to the ticket you came from), `ignoreHoverUntilMouseMoves()`. |
+| `ItemList.Rows` | `rowKeys`, `navigable?`, `scrollTo?`, `total?`, `footer?`, `children(index)` | Mounts only the rows in view (and a viewport's worth either side, in batches of eight). Inside a `Keyboard` it joins the list by its keys (`navigable` leaves some out) and focuses a row when the keyboard lands on it. `total` reserves room for rows not loaded yet; `scrollTo` scrolls without moving focus. |
 | `ItemList.AutoLoad` | `cursor`, `enabled`, `loadMore`, `aheadRows`, `children` | Calls `loadMore` once per cursor when the end comes within `aheadRows` rows. |
 | `ItemList.Toolbar` | `children` | Pins to the top of the scroll root and tells the section headers (through `--list-sticky-top`) to stick under it. |
 | `ItemList.ScrollFloor` | | Keeps the page's extent when rows leave at the bottom, so it doesn't jump. |
@@ -61,6 +65,10 @@ Every row is the same height (`listRowHeight` plus a 4px gap), so the visible ra
 ### The focused row stays mounted
 
 A row that has focus, or is being revealed or scrolled to, stays in the page even out of view, so keyboard focus and screen readers never lose it.
+
+### One list for the keyboard, however many sections
+
+Every `Rows` inside a `Keyboard` registers itself, and stepping follows them in page order, so focus moves from the last row of one section to the first of the next. A collapsed or hidden section drops out. While the keyboard moves focus, the row under a resting pointer doesn't light up; moving the mouse hands hover back. The keys themselves are the app's: the primitive only binds the arrows.
 
 ### The data stays outside
 

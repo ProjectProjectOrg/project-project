@@ -1,13 +1,13 @@
 import { monitorForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter"
 import type { DragLocationHistory } from "@atlaskit/pragmatic-drag-and-drop/types"
 import type { Ticket, TicketId } from "@pp/shared"
+import { useItemListKeyboard } from "@pp/ui/item-list"
 import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
 
 import { isRowDragData } from "@/features/tickets/lib/rowDragData"
 import { compareByRank } from "@/features/tickets/lib/ticketRank"
 
-import { useIgnoreListHover } from "./ListKeyboard"
 import { RowDragPreview } from "./RowDragPreview"
 
 const GRAB_X = 24
@@ -23,7 +23,7 @@ type Drag = Readonly<{
 
 export function ListDragOverlay() {
   const [drag, setDrag] = useState<Drag | null>(null)
-  const ignoreHover = useIgnoreListHover()
+  const ignoreHover = useItemListKeyboard().ignoreHoverUntilMouseMoves
 
   useEffect(() => {
     const follow = ({

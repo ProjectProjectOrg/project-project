@@ -1,5 +1,5 @@
-export const stepTicket = <Id extends string>(
-  sections: ReadonlyArray<ReadonlyArray<Id>>,
+export const stepItem = <Key extends string>(
+  sections: ReadonlyArray<ReadonlyArray<Key>>,
   current: string | null,
   step: 1 | -1
 ) => {

@@ -79,7 +79,7 @@ function Section({
         collapseLabel={`Toggle section ${label}`}
       />
       <ListSectionBody collapsed={collapsed}>
-        <ItemList.Rows rowKeys={rows.map((row) => row.key)} reveal={null}>
+        <ItemList.Rows rowKeys={rows.map((row) => row.key)}>
           {(index) => {
             const row = rows[index]
             return (
@@ -134,18 +134,20 @@ export default function Overview() {
             />
           </InputGroup>
         </ItemList.Toolbar>
-        <ListHoverScope>
-          <div className="flex flex-col gap-1">
-            {SECTIONS.map((section) => (
-              <Section
-                key={section.status}
-                status={section.status}
-                label={section.label}
-                rows={section.items.filter(match)}
-              />
-            ))}
-          </div>
-        </ListHoverScope>
+        <ItemList.Keyboard scope="item-list-demo">
+          <ListHoverScope>
+            <div className="flex flex-col gap-1">
+              {SECTIONS.map((section) => (
+                <Section
+                  key={section.status}
+                  status={section.status}
+                  label={section.label}
+                  rows={section.items.filter(match)}
+                />
+              ))}
+            </div>
+          </ListHoverScope>
+        </ItemList.Keyboard>
         <ItemList.ScrollFloor />
       </div>
     </div>
