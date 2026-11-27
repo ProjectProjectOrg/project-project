@@ -1,6 +1,6 @@
 import { useAtomValue, useAtomSet } from "@effect/atom-react"
 import type { Member, ParentFilter } from "@pp/shared"
-import { listGridClassName } from "@pp/ui/list-row"
+import { ItemList } from "@pp/ui/item-list"
 import {
   useCallback,
   useMemo,
@@ -29,7 +29,6 @@ import {
 import { Row } from "./Row"
 import { RowSettings } from "./RowSettings"
 import { SelectionOrder } from "./TicketSelection"
-import { VirtualRows } from "./VirtualRows"
 
 export function SectionRows({
   items,
@@ -42,7 +41,7 @@ export function SectionRows({
   showSprint,
   total,
   footer
-}: Pick<ComponentProps<typeof VirtualRows>, "total" | "footer"> &
+}: Pick<ComponentProps<typeof ItemList.Rows>, "total" | "footer"> &
   Readonly<{
     items: ReadonlyArray<TicketRow>
     drop: SectionDrop | null
@@ -98,8 +97,7 @@ export function SectionRows({
       <SectionDropProvider drop={drop}>
         <div ref={section} className="contents">
           <RowSettings>
-            <VirtualRows
-              className={listGridClassName}
+            <ItemList.Rows
               rowKeys={items.map(({ key }) => key)}
               reveal={reveal}
               scrollTo={scrollTo}
@@ -134,7 +132,7 @@ export function SectionRows({
                   </DraggableRow>
                 )
               }}
-            </VirtualRows>
+            </ItemList.Rows>
           </RowSettings>
         </div>
       </SectionDropProvider>

@@ -1,0 +1,67 @@
+export const meta = {
+  title: "Item list",
+  group: "Primitives",
+  description:
+    "The parts every ticket list shares, whatever its data: rows that only mount what's in view, the next page loading as you near the end, a toolbar pinned while the list scrolls under it, and a floor that keeps the page still when a row leaves. The backlog, sprint and epic sections build on it.",
+  sources: [
+    {
+      kind: "own",
+      name: "ItemList",
+      note: "moved from the app's ticket list; rows are ListRows, sections are ListSectionHeader and ListSectionBody"
+    }
+  ]
+}
+
+## Overview
+
+Two sections in a scroll area, the second with 400 rows from three projects. Scroll it: only the rows in view are in the page, the search stays pinned, and the section headers stick under it. Hover the rows to see the gliding highlight from `ListHoverScope`.
+
+<Demo name="overview" title="Sections with virtualized rows" className="p-4" />
+
+## Usage
+
+The list lives in a scroll root: an element marked `data-scroll-root`, with its content marked `data-scroll-content` (the app's page shell has both). Rows are `ListRow`s; the list knows only their keys and how to render one.
+
+```tsx
+import { ItemList } from "@pp/ui/item-list"
+import { ListHoverScope } from "@pp/ui/list-row"
+import { ListSectionBody, ListSectionHeader } from "@pp/ui/list-section"
+
+<ItemList.Toolbar>{search}{viewOptions}</ItemList.Toolbar>
+<ListHoverScope>
+  <ListSectionHeader … />
+  <ListSectionBody collapsed={collapsed}>
+    <ItemList.Rows
+      rowKeys={rows.map((row) => row.key)}
+      reveal={reveal}
+      total={count}
+      footer={<ItemList.AutoLoad cursor={next} enabled loadMore={more} aheadRows={100}>…</ItemList.AutoLoad>}
+    >
+      {(index) => <Row ticket={rows[index]} />}
+    </ItemList.Rows>
+  </ListSectionBody>
+</ListHoverScope>
+<ItemList.ScrollFloor />
+```
+
+| Part | Props | What it does |
+| --- | --- | --- |
+| `ItemList.Rows` | `rowKeys`, `reveal`, `scrollTo?`, `total?`, `footer?`, `children(index)` | Mounts only the rows in view (and a viewport's worth either side, in batches of eight). `total` reserves room for rows not loaded yet; `reveal` focuses a row and scrolls it into view; `scrollTo` scrolls without moving focus. |
+| `ItemList.AutoLoad` | `cursor`, `enabled`, `loadMore`, `aheadRows`, `children` | Calls `loadMore` once per cursor when the end comes within `aheadRows` rows. |
+| `ItemList.Toolbar` | `children` | Pins to the top of the scroll root and tells the section headers (through `--list-sticky-top`) to stick under it. |
+| `ItemList.ScrollFloor` | | Keeps the page's extent when rows leave at the bottom, so it doesn't jump. |
+| `itemListRowStride` | | One row's height plus its gap, for anything that counts rows in pixels. |
+
+## Rules
+
+### Rows mount by position, not by measuring
+
+Every row is the same height (`listRowHeight` plus a 4px gap), so the visible range is arithmetic on the scroll position. Nothing measures rows, and ranges move in batches of eight so a short scroll doesn't re-render.
+
+### The focused row stays mounted
+
+A row that has focus, or is being revealed or scrolled to, stays in the page even out of view, so keyboard focus and screen readers never lose it.
+
+### The data stays outside
+
+The list takes keys and a render function. Which rows, in what sections, what they look like and what happens on edit are the caller's, so the backlog and a page that mixes projects render through the same parts.
