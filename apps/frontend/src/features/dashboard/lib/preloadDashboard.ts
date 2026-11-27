@@ -12,8 +12,6 @@ import {
   myTicketsByProject,
   myTicketsByProjectRequest,
   myTicketsRequest,
-  recentTickets,
-  recentTicketsRequest,
   type MyTicketsByProjectValue,
   type OrgTicketsValue
 } from "@/features/tickets/atoms/myTickets"
@@ -35,7 +33,7 @@ const projectSlugsOf = (
       : [])
   ])
 
-export const preloadDashboard = (
+export const preloadMyTickets = (
   registry: Registry.AtomRegistry,
   orgSlug: string
 ) =>
@@ -44,11 +42,11 @@ export const preloadDashboard = (
       [
         Effect.all(
           [
-            myTickets(myTicketsRequest(orgSlug)),
-            recentTickets(recentTicketsRequest(orgSlug))
-          ].map((atom) =>
-            Registry.getResult(registry, atom).pipe(Effect.option)
-          ),
+            Registry.getResult(
+              registry,
+              myTickets(myTicketsRequest(orgSlug))
+            ).pipe(Effect.option)
+          ],
           { concurrency: "unbounded" }
         ),
         Registry.getResult(

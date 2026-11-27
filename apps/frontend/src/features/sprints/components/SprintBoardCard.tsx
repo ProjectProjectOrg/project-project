@@ -1,7 +1,7 @@
 import { useAtomSet } from "@effect/atom-react"
 import { TicketPolicy } from "@pp/access/policies"
 import { isEpic } from "@pp/shared"
-import type { Member, Ticket } from "@pp/shared"
+import type { Member, Project, Ticket } from "@pp/shared"
 import { BoardCard } from "@pp/ui/board-card"
 import { DeferredDropdownMenus } from "@pp/ui/dropdown-menu"
 import { ItemLink } from "@pp/ui/item-link"
@@ -10,6 +10,7 @@ import { Link } from "@tanstack/react-router"
 import { memo, type ReactNode, use } from "react"
 
 import { usePointedTicket } from "@/features/command-menu/hooks/usePointedTicket"
+import { ProjectChip } from "@/features/projects/components/ProjectChip"
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
 import type { TicketUpdates } from "@/features/tickets/atoms/ticketRows"
 import { AssigneeField } from "@/features/tickets/components/ticket-list/AssigneeField"
@@ -28,12 +29,15 @@ function SprintBoardCardImpl({
   update,
   pendingKey = false,
   ticket,
-  members
+  members,
+  project
 }: Readonly<{
   update: TicketUpdates
   pendingKey?: boolean
   ticket: Ticket
   members: ReadonlyArray<Member>
+  // On a board that mixes projects: the ticket's project, shown as a chip.
+  project?: Project
 }>) {
   const onPatch = useAtomSet(update.patch(ticket.id))
   return (
@@ -44,6 +48,7 @@ function SprintBoardCardImpl({
       onPatch={onPatch}
       actions={update}
       failure={<UpdateFailureMarker update={update.patch(ticket.id)} />}
+      project={project}
     />
   )
 }
@@ -54,7 +59,8 @@ function BoardCardFields({
   members,
   onPatch,
   failure,
-  actions
+  actions,
+  project
 }: Readonly<{
   ticket: Ticket
   members: ReadonlyArray<Member>
@@ -62,6 +68,7 @@ function BoardCardFields({
   onPatch: (patch: TicketEdit) => void
   actions: Pick<TicketUpdates, "mark" | "remove">
   failure: ReactNode
+  project?: Project
 }>) {
   const { orgSlug, slug } = useProjectRoute()
   const from = use(TicketViewSourceContext)
@@ -111,6 +118,9 @@ function BoardCardFields({
               <TicketKey value={ticket.id} pending={pendingKey} />
               {ticket.parent && !isEpic(ticket.parent) && (
                 <ParentTicketCrumb parent={ticket.parent} />
+              )}
+              {project === undefined ? null : (
+                <ProjectChip orgSlug={orgSlug} project={project} />
               )}
             </>
           }

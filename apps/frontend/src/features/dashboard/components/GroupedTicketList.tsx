@@ -14,6 +14,7 @@ import {
   myTicketsByProject,
   myTicketsByProjectRequest,
   myTicketsRequest,
+  type MyTicketsScope,
   myTicketUpdates,
   projectTicketUpdates,
   type OrgTicket,
@@ -38,6 +39,7 @@ export type DashboardGrouping = "project" | "status" | "none"
 
 type GroupedListProps = Readonly<{
   orgSlug: string
+  scope: MyTicketsScope
   collapseKey: string
   loading: ReactNode
   empty: ReactNode
@@ -53,7 +55,7 @@ type Group = Readonly<{
 }>
 
 export function ProjectGroupedList(props: GroupedListProps) {
-  const req = myTicketsByProjectRequest(props.orgSlug)
+  const req = myTicketsByProjectRequest(props.orgSlug, props.scope)
   const result = useAtomValue(myTicketsByProject(req))
   const refresh = useAtomRefresh(myTicketsByProject(req))
   return (
@@ -66,6 +68,7 @@ export function ProjectGroupedList(props: GroupedListProps) {
       onSuccess={({ value }) => (
         <GroupedSections
           {...props}
+          showProject={false}
           update={projectTicketUpdates(req)}
           groups={value.groups.map((group) => ({
             id: group.project.slug,
@@ -98,7 +101,7 @@ export function ProjectGroupedList(props: GroupedListProps) {
 }
 
 export function StatusGroupedList(props: GroupedListProps) {
-  const req = myTicketsRequest(props.orgSlug)
+  const req = myTicketsRequest(props.orgSlug, props.scope)
   const result = useAtomValue(myTicketBoard(req))
   const refresh = useAtomRefresh(myTicketBoard(req))
   return (
@@ -111,38 +114,41 @@ export function StatusGroupedList(props: GroupedListProps) {
       onSuccess={({ value }) => (
         <GroupedSections
           {...props}
+          showProject
           update={myTicketUpdates(req)}
-          groups={value.columns.map((column) => {
-            const Icon = getStatusIcon(column.icon)
-            return {
-              id: column.key,
-              heading: {
-                label: column.label,
-                icon: (
-                  <Icon
-                    className="size-4"
-                    style={{ color: column.color }}
-                    strokeWidth={1.75}
-                  />
-                )
-              },
-              count: column.count,
-              tickets: column.items,
-              expandable: {
-                pagination: (
-                  <MyTicketsPagination
-                    req={req}
-                    nextCursor={value.nextCursor}
-                    loaded={value.columns.reduce(
-                      (sum, candidate) => sum + candidate.items.length,
-                      0
-                    )}
-                    total={value.total}
-                  />
-                )
+          groups={value.columns
+            .filter((column) => column.phase !== "finished" && column.count > 0)
+            .map((column) => {
+              const Icon = getStatusIcon(column.icon)
+              return {
+                id: column.key,
+                heading: {
+                  label: column.label,
+                  icon: (
+                    <Icon
+                      className="size-4"
+                      style={{ color: column.color }}
+                      strokeWidth={1.75}
+                    />
+                  )
+                },
+                count: column.count,
+                tickets: column.items,
+                expandable: {
+                  pagination: (
+                    <MyTicketsPagination
+                      req={req}
+                      nextCursor={value.nextCursor}
+                      loaded={value.columns.reduce(
+                        (sum, candidate) => sum + candidate.items.length,
+                        0
+                      )}
+                      total={value.total}
+                    />
+                  )
+                }
               }
-            }
-          })}
+            })}
         />
       )}
     />
@@ -181,11 +187,13 @@ function GroupedSections({
   collapseKey,
   empty,
   groups,
-  update
+  update,
+  showProject
 }: GroupedListProps &
   Readonly<{
     groups: ReadonlyArray<Group>
     update: OrgTicketUpdates
+    showProject: boolean
   }>) {
   if (groups.every((group) => group.tickets.length === 0)) return empty
   return (
@@ -198,6 +206,7 @@ function GroupedSections({
             collapseKey={collapseKey}
             group={group}
             update={update}
+            showProject={showProject}
           />
         ))}
       </div>
@@ -209,12 +218,14 @@ function GroupSection({
   orgSlug,
   collapseKey,
   group,
-  update
+  update,
+  showProject
 }: Readonly<{
   orgSlug: string
   collapseKey: string
   group: Group
   update: OrgTicketUpdates
+  showProject: boolean
 }>) {
   const [collapsed, toggle] = useCollapsedInSet(
     collapseKey,
@@ -245,7 +256,12 @@ function GroupSection({
             —
           </div>
         ) : (
-          <DashboardRows orgSlug={orgSlug} tickets={shown} update={update} />
+          <DashboardRows
+            orgSlug={orgSlug}
+            tickets={shown}
+            update={update}
+            showProject={showProject}
+          />
         )}
         {group.footer}
         {limited && group.count > shown.length && (

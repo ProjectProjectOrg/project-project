@@ -249,16 +249,18 @@ export type TicketIndexTouchedEntry = TicketIndexOrgEntry &
     statusEvent: TicketIndexTouchedEvent | null
   }>
 
-export type TicketIndexAssignedOptions = Readonly<{
-  viewerId: string
-  doneAfter: Date
-  cursor?: string
-  limit: number
-}>
+export type TicketIndexAssignedOptions = TicketIndexAssignedScope &
+  Readonly<{
+    cursor?: string
+    limit: number
+  }>
 
 export type TicketIndexAssignedScope = Readonly<{
   viewerId: string
-  doneAfter: Date
+  // Finished tickets updated after this also count; null leaves them out.
+  doneAfter: Date | null
+  // Title or ticket id, as the backlog's search matches.
+  q?: string
 }>
 
 export type TicketIndexProjectPreview = Readonly<{
@@ -1074,16 +1076,19 @@ const ticketWhereConditions = (
       or(...filter.estimate.map(estimateFilterCondition)) ?? drizzleSql`false`
     )
   }
-  const needle = query.q?.trim()
-  if (needle) {
-    const pattern = escapedLikePattern(needle)
-    const search = or(
-      ilike(ticketIndex.title, pattern),
-      ilike(ticketIndex.ticketId, pattern)
-    )
-    if (search) conditions.push(search)
-  }
+  const search = searchCondition(query.q)
+  if (search) conditions.push(search)
   return conditions
+}
+
+const searchCondition = (q: string | undefined) => {
+  const needle = q?.trim()
+  if (!needle) return undefined
+  const pattern = escapedLikePattern(needle)
+  return or(
+    ilike(ticketIndex.title, pattern),
+    ilike(ticketIndex.ticketId, pattern)
+  )
 }
 
 const TICKET_INDEX_PUBLISH_RETRY_BASE = "50 millis"
@@ -1571,10 +1576,13 @@ const make = Effect.gen(function* () {
 
   const assignedConditions = (scope: TicketIndexAssignedScope) => [
     arrayContains(ticketIndex.assignees, [scope.viewerId]),
-    or(
-      drizzleSql`not ${finishedTicket}`,
-      gt(ticketIndex.updatedAt, scope.doneAfter)
-    )
+    scope.doneAfter === null
+      ? drizzleSql`not ${finishedTicket}`
+      : or(
+          drizzleSql`not ${finishedTicket}`,
+          gt(ticketIndex.updatedAt, scope.doneAfter)
+        ),
+    searchCondition(scope.q)
   ]
 
   const countAssignedByStatus = Effect.fn("TicketIndex.countAssignedByStatus")(

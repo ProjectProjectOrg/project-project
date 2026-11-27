@@ -13,6 +13,7 @@ import {
   MY_TICKETS_PAGE_SIZE,
   MY_TICKETS_PER_PROJECT,
   type MyTicketsQuery,
+  type MyTicketsSearchQuery,
   NotFound,
   MovedTicketLocation,
   type CurrentUser,
@@ -212,11 +213,9 @@ export class TicketQueries extends Context.Service<
     mine: (
       query: MyTicketsQuery
     ) => Effect.Effect<OrgTicketPage, never, OrgScope>
-    mineByProject: () => Effect.Effect<
-      ReadonlyArray<ProjectTicketsPreview>,
-      never,
-      OrgScope
-    >
+    mineByProject: (
+      query: MyTicketsSearchQuery
+    ) => Effect.Effect<ReadonlyArray<ProjectTicketsPreview>, never, OrgScope>
     recent: () => Effect.Effect<ReadonlyArray<RecentTicketRow>, never, OrgScope>
     sections: (
       query: TicketListQuery
@@ -458,12 +457,16 @@ const make = Effect.gen(function* () {
       )
     })
 
-  const assignedScope = (userId: string) =>
+  const assignedScope = (userId: string, query: MyTicketsSearchQuery) =>
     Effect.map(DateTime.now, (now) => ({
       viewerId: userId,
-      doneAfter: DateTime.toDate(
-        DateTime.subtract(now, { days: MY_TICKETS_DONE_WINDOW_DAYS })
-      )
+      doneAfter:
+        query.finished === "include"
+          ? DateTime.toDate(
+              DateTime.subtract(now, { days: MY_TICKETS_DONE_WINDOW_DAYS })
+            )
+          : null,
+      q: query.q
     }))
 
   const mine = Effect.fn("TicketQueries.mine")(function* (
@@ -471,7 +474,7 @@ const make = Effect.gen(function* () {
   ) {
     const { userId } = yield* OrgScope
     const { projects: visible, scopeOf } = yield* readableProjects
-    const scope = yield* assignedScope(userId)
+    const scope = yield* assignedScope(userId, query)
     const [entries, counts] = yield* Effect.all(
       [
         ticketIndex.assignedTo(visible, {
@@ -503,10 +506,12 @@ const make = Effect.gen(function* () {
     } satisfies OrgTicketPage
   })
 
-  const mineByProject = Effect.fn("TicketQueries.mineByProject")(function* () {
+  const mineByProject = Effect.fn("TicketQueries.mineByProject")(function* (
+    query: MyTicketsSearchQuery
+  ) {
     const { userId } = yield* OrgScope
     const { projects: visible, scopeOf } = yield* readableProjects
-    const scope = yield* assignedScope(userId)
+    const scope = yield* assignedScope(userId, query)
     const previews = yield* ticketIndex.assignedPerProject(visible, {
       ...scope,
       perProject: MY_TICKETS_PER_PROJECT

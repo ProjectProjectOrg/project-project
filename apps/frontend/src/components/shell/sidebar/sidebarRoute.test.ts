@@ -14,18 +14,16 @@ describe("sidebarScope", () => {
     }
   })
 
-  it("puts the org dashboard and all projects in the dashboard scope", () => {
-    expect(sidebarScope("/orgs/acme", "acme", undefined)).toEqual(
-      SidebarScope.dashboard({ page: "overview" })
-    )
-    expect(sidebarScope("/orgs/acme/projects", "acme", undefined)).toEqual(
-      SidebarScope.dashboard({ page: "projects" })
-    )
-  })
-
-  it("puts the inbox in the dashboard scope", () => {
-    expect(sidebarScope("/orgs/acme/inbox", "acme", undefined)).toEqual(
+  it("puts the inbox, my tickets and all projects in the dashboard scope", () => {
+    const page = (path: string) => sidebarScope(path, "acme", undefined)
+    expect(page("/orgs/acme/inbox")).toEqual(
       SidebarScope.dashboard({ page: "inbox" })
+    )
+    expect(page("/orgs/acme/my-tickets")).toEqual(
+      SidebarScope.dashboard({ page: "mine" })
+    )
+    expect(page("/orgs/acme/projects")).toEqual(
+      SidebarScope.dashboard({ page: "projects" })
     )
   })
 

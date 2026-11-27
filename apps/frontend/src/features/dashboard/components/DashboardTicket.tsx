@@ -5,9 +5,10 @@ import { boardCardSlotClass } from "@pp/ui/board-column"
 import { cn } from "@pp/ui/lib/utils"
 import { listGridClassName } from "@pp/ui/list-row"
 import * as Result from "effect/reactivity/AsyncResult"
-import { type ReactNode } from "react"
+import { use, type ReactNode } from "react"
 
 import { currentUserId } from "@/features/auth/atoms/auth"
+import { ProjectChipShown } from "@/features/dashboard/hooks/useMyTicketsView"
 import {
   project,
   projectActor,
@@ -48,15 +49,18 @@ type DashboardTicketProps = Readonly<{
 type DashboardRowProps = DashboardTicketProps &
   Readonly<{
     below?: ReactNode
+    showProject: boolean
   }>
 
 export function DashboardRow({
   orgSlug,
   item,
   update,
-  below
+  below,
+  showProject
 }: DashboardRowProps) {
   const updates = useTicketUpdates(update, item)
+  const chip = use(ProjectChipShown) && showProject
   const projectReq = projectRequest(orgSlug, item.project.slug)
   const members = useProjectMembers(orgSlug, item.project.slug)
   const editable = TicketPolicy.canChange(
@@ -76,6 +80,7 @@ export function DashboardRow({
           <Row
             variant={below === undefined ? "standalone" : "embedded"}
             showSprint={false}
+            project={chip ? item.project : undefined}
             ticket={item.ticket}
             members={members}
             editable={editable}
@@ -94,6 +99,7 @@ export function DashboardRow({
 
 export function DashboardCard({ orgSlug, item, update }: DashboardTicketProps) {
   const updates = useTicketUpdates(update, item)
+  const chip = use(ProjectChipShown)
   const projectReq = projectRequest(orgSlug, item.project.slug)
   const members = useProjectMembers(orgSlug, item.project.slug)
   return (
@@ -103,6 +109,7 @@ export function DashboardCard({ orgSlug, item, update }: DashboardTicketProps) {
           ticket={item.ticket}
           members={members}
           update={updates}
+          project={chip ? item.project : undefined}
         />
       </div>
     </ProjectContext.Provider>
@@ -113,12 +120,14 @@ export function DashboardRows({
   orgSlug,
   tickets,
   update,
-  below
+  below,
+  showProject = true
 }: Readonly<{
   orgSlug: string
   tickets: ReadonlyArray<OrgTicket>
   update: OrgTicketUpdates
   below?: (item: OrgTicket) => ReactNode
+  showProject?: boolean
 }>) {
   const viewerId = useAtomValue(currentUserId) ?? ""
   return (
@@ -145,6 +154,7 @@ export function DashboardRows({
             item={item}
             update={update}
             below={below?.(item)}
+            showProject={showProject}
           />
         ))}
       </div>

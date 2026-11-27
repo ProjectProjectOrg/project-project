@@ -26,6 +26,7 @@
   "inbox_more": "+{count}",
   "inbox_nothing_open_body": "Pick an entry to read its ticket here.",
   "inbox_nothing_open_title": "Nothing open",
+  "inbox_nothing_unread": "Nothing unread",
   "inbox_pin": "Pin",
   "inbox_resize_list": "Resize the list",
   "inbox_shortcut_delete": "Delete notification",
@@ -33,9 +34,9 @@
   "inbox_shortcut_next": "Next entry",
   "inbox_shortcut_previous": "Previous entry",
   "inbox_shortcut_toggle_read": "Mark as read or unread",
-  "inbox_title": "Inbox",
-  "inbox_unread_count": "{count} unread",
   "inbox_show_older": "Show older",
   "inbox_showing_older": "Loading older…",
+  "inbox_title": "Inbox",
+  "inbox_unread_count": "{count} unread",
   "inbox_unsubscribe": "Unsubscribe"
 }

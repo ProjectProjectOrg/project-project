@@ -150,18 +150,19 @@ function useViewDefaults(showSort: boolean) {
   }
 }
 
-const PROPERTY_LABELS: Readonly<Record<DisplayProperty, () => string>> = {
-  blockedBy: m.tickets_preview_blocked_by,
-  blocking: m.tickets_preview_blocking,
-  related: m.tickets_preview_related,
-  duplicates: m.tickets_preview_duplicates,
-  epic: m.tickets_view_options_property_epic,
-  tags: m.tickets_view_options_property_tags,
-  git: m.tickets_view_options_property_git,
-  estimate: m.tickets_view_options_estimate,
-  sprint: m.tickets_view_options_property_sprint,
-  assignee: m.tickets_view_options_property_assignee
-}
+export const PROPERTY_LABELS: Readonly<Record<DisplayProperty, () => string>> =
+  {
+    blockedBy: m.tickets_preview_blocked_by,
+    blocking: m.tickets_preview_blocking,
+    related: m.tickets_preview_related,
+    duplicates: m.tickets_preview_duplicates,
+    epic: m.tickets_view_options_property_epic,
+    tags: m.tickets_view_options_property_tags,
+    git: m.tickets_view_options_property_git,
+    estimate: m.tickets_view_options_estimate,
+    sprint: m.tickets_view_options_property_sprint,
+    assignee: m.tickets_view_options_property_assignee
+  }
 
 function DisplayProperties() {
   const { estimation } = useTicketToolbar()

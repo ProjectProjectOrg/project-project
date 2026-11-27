@@ -13,7 +13,6 @@ import {
   markAllEntriesRead,
   markEntryRead,
   markEntryUnread,
-  unreadCount,
   withStatus
 } from "./entries"
 
@@ -141,12 +140,5 @@ describe("markAllEntriesRead", () => {
     expect(markAllEntriesRead(entries, upTo).map((item) => item.state)).toEqual(
       ["read", "unread"]
     )
-  })
-})
-
-describe("unreadCount", () => {
-  it("counts what is still unread", () => {
-    expect(unreadCount(entries)).toBe(2)
-    expect(unreadCount(deleteEntry(entries, mention))).toBe(1)
   })
 })

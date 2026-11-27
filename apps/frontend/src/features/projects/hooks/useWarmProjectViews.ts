@@ -43,7 +43,10 @@ export function useWarmProjectViews(orgSlug: string, slug: string) {
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      void router.preloadRoute({ to: "/orgs/$orgSlug", params: { orgSlug } })
+      void router.preloadRoute({
+        to: "/orgs/$orgSlug/inbox",
+        params: { orgSlug }
+      })
       void router.preloadRoute({
         to: "/orgs/$orgSlug/projects",
         params: { orgSlug }

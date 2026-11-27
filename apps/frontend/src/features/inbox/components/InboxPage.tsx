@@ -11,6 +11,7 @@ import {
 import { ArrowLeft, Inbox as InboxIcon, InboxUnread } from "@pp/ui/icons"
 import { Inbox } from "@pp/ui/inbox"
 import { SplitPane } from "@pp/ui/split-pane"
+import { TextSwap } from "@pp/ui/text-swap"
 import { ShortcutTooltip } from "@pp/ui/tooltip"
 import { HotkeysProvider, useHotkey } from "@tanstack/react-hotkeys"
 import { getRouteApi, Link } from "@tanstack/react-router"
@@ -19,6 +20,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useMemo, useState, useSyncExternalStore } from "react"
 
 import { AsyncView } from "@/components/shell/AsyncView"
+import { PageHeader } from "@/components/shell/Page"
 import {
   actedInboxEntry,
   deleteInboxEntry,
@@ -35,7 +37,6 @@ import {
 import { InboxEntryRow } from "@/features/inbox/components/InboxEntryRow"
 import { InboxTicketPane } from "@/features/inbox/components/InboxTicketPane"
 import { useInboxPolling } from "@/features/inbox/hooks/useInboxPolling"
-import { unreadCount } from "@/features/inbox/lib/entries"
 import {
   groupByDay,
   rememberEntries,
@@ -101,47 +102,42 @@ function useInboxFailure(req: InboxRequest) {
   return failures.find((failure) => failure !== null) ?? null
 }
 
-function Header({
-  req,
-  loaded
-}: Readonly<{ req: InboxRequest; loaded: number }>) {
+function Header({ req }: Readonly<{ req: InboxRequest }>) {
   const count = useAtomValue(
     unreadInboxCount(inboxCountRequest(req.params.orgSlug))
   )
-  const unread = AsyncResult.isSuccess(count) ? count.value : loaded
+  const unread = AsyncResult.isSuccess(count) ? count.value : 0
   const readAll = useAtomSet(readAllInboxEntries(req))
   const failure = useInboxFailure(req)
   return (
-    <Inbox.Header>
-      <Inbox.Heading
-        count={unread}
-        countLabel={m.inbox_unread_count({ count: unread })}
-      >
-        {m.inbox_title()}
-      </Inbox.Heading>
-      {failure === null ? null : (
-        <p className="min-w-0 truncate text-caption text-destructive">
-          {failure}
+    <div className="flex items-end justify-between gap-4">
+      <PageHeader>
+        <h1>{m.inbox_title()}</h1>
+        <p className={failure === null ? undefined : "text-destructive!"}>
+          <TextSwap>
+            {failure ??
+              (unread === 0
+                ? m.inbox_nothing_unread()
+                : m.inbox_unread_count({ count: unread }))}
+          </TextSwap>
         </p>
-      )}
-      <Inbox.HeaderActions>
-        {unread === 0 ? null : (
-          <ShortcutTooltip
-            hotkey={appHotkeys["inbox.mark-all-read"]}
-            keyLabels={keyLabels()}
+      </PageHeader>
+      {unread === 0 ? null : (
+        <ShortcutTooltip
+          hotkey={appHotkeys["inbox.mark-all-read"]}
+          keyLabels={keyLabels()}
+        >
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => readAll({ upTo: nowDate() })}
           >
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => readAll({ upTo: nowDate() })}
-            >
-              <InboxUnread strokeWidth={1.75} className="size-4" />
-              {m.inbox_mark_all_read()}
-            </Button>
-          </ShortcutTooltip>
-        )}
-      </Inbox.HeaderActions>
-    </Inbox.Header>
+            <InboxUnread strokeWidth={1.75} className="size-4" />
+            {m.inbox_mark_all_read()}
+          </Button>
+        </ShortcutTooltip>
+      )}
+    </div>
   )
 }
 
@@ -267,17 +263,9 @@ function InboxView({
     })
   useEntryKeys(req, shown, selected, select)
 
-  const header = <Header req={req} loaded={unreadCount(latest)} />
-  if (shown.length === 0)
-    return (
-      <div className="flex min-h-0 flex-1 flex-col">
-        {header}
-        <CaughtUp />
-      </div>
-    )
+  if (shown.length === 0) return <CaughtUp />
   const list = (
     <div className="flex h-full min-h-0 flex-col">
-      {header}
       <div className="min-h-0 flex-1 overflow-y-auto">
         <EntryList
           req={req}
@@ -343,27 +331,30 @@ export function InboxPage() {
   const viewReq = growing ? earlierReq : req
   return (
     <HotkeysProvider scope="inbox">
-      <div className="-mx-6 -mb-6 flex min-h-0 flex-1 flex-col lg:h-[calc(100dvh-5.5rem)] lg:flex-none">
-        <AsyncView
-          result={growing ? earlier : result}
-          reset={refresh}
-          contained
-          onInitial={() => null}
-          onSuccess={({ value }) => (
-            <InboxView
-              key={orgSlug}
-              req={viewReq}
-              latest={value}
-              selectedId={(entry ?? null) as InboxEntryId | null}
-              older={
-                value.length < viewReq.pages * INBOX_PAGE ||
-                viewReq.pages >= MAX_PAGES
-                  ? null
-                  : { loading: growing, show: () => setPages(pages + 1) }
-              }
-            />
-          )}
-        />
+      <div className="flex min-h-0 flex-1 flex-col gap-3 lg:h-[calc(100dvh-5.5rem)] lg:flex-none">
+        <Header req={viewReq} />
+        <div className="-mx-6 -mb-6 flex min-h-0 flex-1 flex-col">
+          <AsyncView
+            result={growing ? earlier : result}
+            reset={refresh}
+            contained
+            onInitial={() => null}
+            onSuccess={({ value }) => (
+              <InboxView
+                key={orgSlug}
+                req={viewReq}
+                latest={value}
+                selectedId={(entry ?? null) as InboxEntryId | null}
+                older={
+                  value.length < viewReq.pages * INBOX_PAGE ||
+                  viewReq.pages >= MAX_PAGES
+                    ? null
+                    : { loading: growing, show: () => setPages(pages + 1) }
+                }
+              />
+            )}
+          />
+        </div>
       </div>
     </HotkeysProvider>
   )

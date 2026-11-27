@@ -29,6 +29,7 @@ import { Route as AuthedSettingsProfilePreferencesRouteImport } from './routes/_
 import { Route as AuthedSettingsProfileConnectionsRouteImport } from './routes/_authed/settings/profile/connections'
 import { Route as AuthedSettingsProfileAgentsRouteImport } from './routes/_authed/settings/profile/agents'
 import { Route as AuthedSettingsProfileAccountRouteImport } from './routes/_authed/settings/profile/account'
+import { Route as AuthedOrgsOrgSlugMyTicketsRouteImport } from './routes/_authed/orgs/$orgSlug/my-tickets'
 import { Route as AuthedOrgsOrgSlugInboxRouteImport } from './routes/_authed/orgs/$orgSlug/inbox'
 import { Route as AuthedSettingsOrgsOrgSlugRouteRouteImport } from './routes/_authed/settings/orgs/$orgSlug/route'
 import { Route as AuthedSettingsOrgsOrgSlugIndexRouteImport } from './routes/_authed/settings/orgs/$orgSlug/index'
@@ -188,6 +189,12 @@ const AuthedSettingsProfileAccountRoute =
     id: '/account',
     path: '/account',
     getParentRoute: () => AuthedSettingsProfileRouteRoute,
+  } as any)
+const AuthedOrgsOrgSlugMyTicketsRoute =
+  AuthedOrgsOrgSlugMyTicketsRouteImport.update({
+    id: '/my-tickets',
+    path: '/my-tickets',
+    getParentRoute: () => AuthedOrgsOrgSlugRouteRoute,
   } as any)
 const AuthedOrgsOrgSlugInboxRoute = AuthedOrgsOrgSlugInboxRouteImport.update({
   id: '/inbox',
@@ -538,6 +545,7 @@ export interface FileRoutesByFullPath {
   '/settings/': typeof AuthedSettingsIndexRoute
   '/settings/orgs/$orgSlug': typeof AuthedSettingsOrgsOrgSlugRouteRouteWithChildren
   '/orgs/$orgSlug/inbox': typeof AuthedOrgsOrgSlugInboxRoute
+  '/orgs/$orgSlug/my-tickets': typeof AuthedOrgsOrgSlugMyTicketsRoute
   '/settings/profile/account': typeof AuthedSettingsProfileAccountRoute
   '/settings/profile/agents': typeof AuthedSettingsProfileAgentsRoute
   '/settings/profile/connections': typeof AuthedSettingsProfileConnectionsRoute
@@ -608,6 +616,7 @@ export interface FileRoutesByTo {
   '/changelog/$version': typeof AuthedChangelogVersionRoute
   '/settings': typeof AuthedSettingsIndexRoute
   '/orgs/$orgSlug/inbox': typeof AuthedOrgsOrgSlugInboxRoute
+  '/orgs/$orgSlug/my-tickets': typeof AuthedOrgsOrgSlugMyTicketsRoute
   '/settings/profile/account': typeof AuthedSettingsProfileAccountRoute
   '/settings/profile/agents': typeof AuthedSettingsProfileAgentsRoute
   '/settings/profile/connections': typeof AuthedSettingsProfileConnectionsRoute
@@ -675,6 +684,7 @@ export interface FileRoutesById {
   '/_authed/settings/': typeof AuthedSettingsIndexRoute
   '/_authed/settings/orgs/$orgSlug': typeof AuthedSettingsOrgsOrgSlugRouteRouteWithChildren
   '/_authed/orgs/$orgSlug/inbox': typeof AuthedOrgsOrgSlugInboxRoute
+  '/_authed/orgs/$orgSlug/my-tickets': typeof AuthedOrgsOrgSlugMyTicketsRoute
   '/_authed/settings/profile/account': typeof AuthedSettingsProfileAccountRoute
   '/_authed/settings/profile/agents': typeof AuthedSettingsProfileAgentsRoute
   '/_authed/settings/profile/connections': typeof AuthedSettingsProfileConnectionsRoute
@@ -752,6 +762,7 @@ export interface FileRouteTypes {
     | '/settings/'
     | '/settings/orgs/$orgSlug'
     | '/orgs/$orgSlug/inbox'
+    | '/orgs/$orgSlug/my-tickets'
     | '/settings/profile/account'
     | '/settings/profile/agents'
     | '/settings/profile/connections'
@@ -822,6 +833,7 @@ export interface FileRouteTypes {
     | '/changelog/$version'
     | '/settings'
     | '/orgs/$orgSlug/inbox'
+    | '/orgs/$orgSlug/my-tickets'
     | '/settings/profile/account'
     | '/settings/profile/agents'
     | '/settings/profile/connections'
@@ -888,6 +900,7 @@ export interface FileRouteTypes {
     | '/_authed/settings/'
     | '/_authed/settings/orgs/$orgSlug'
     | '/_authed/orgs/$orgSlug/inbox'
+    | '/_authed/orgs/$orgSlug/my-tickets'
     | '/_authed/settings/profile/account'
     | '/_authed/settings/profile/agents'
     | '/_authed/settings/profile/connections'
@@ -1099,6 +1112,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings/profile/account'
       preLoaderRoute: typeof AuthedSettingsProfileAccountRouteImport
       parentRoute: typeof AuthedSettingsProfileRouteRoute
+    }
+    '/_authed/orgs/$orgSlug/my-tickets': {
+      id: '/_authed/orgs/$orgSlug/my-tickets'
+      path: '/my-tickets'
+      fullPath: '/orgs/$orgSlug/my-tickets'
+      preLoaderRoute: typeof AuthedOrgsOrgSlugMyTicketsRouteImport
+      parentRoute: typeof AuthedOrgsOrgSlugRouteRoute
     }
     '/_authed/orgs/$orgSlug/inbox': {
       id: '/_authed/orgs/$orgSlug/inbox'
@@ -1789,6 +1809,7 @@ const AuthedOrgsOrgSlugProjectsSlugRouteRouteWithChildren =
 
 interface AuthedOrgsOrgSlugRouteRouteChildren {
   AuthedOrgsOrgSlugInboxRoute: typeof AuthedOrgsOrgSlugInboxRoute
+  AuthedOrgsOrgSlugMyTicketsRoute: typeof AuthedOrgsOrgSlugMyTicketsRoute
   AuthedOrgsOrgSlugIndexRoute: typeof AuthedOrgsOrgSlugIndexRoute
   AuthedOrgsOrgSlugProjectsSlugRouteRoute: typeof AuthedOrgsOrgSlugProjectsSlugRouteRouteWithChildren
   AuthedOrgsOrgSlugProjectsIndexRoute: typeof AuthedOrgsOrgSlugProjectsIndexRoute
@@ -1802,6 +1823,7 @@ interface AuthedOrgsOrgSlugRouteRouteChildren {
 const AuthedOrgsOrgSlugRouteRouteChildren: AuthedOrgsOrgSlugRouteRouteChildren =
   {
     AuthedOrgsOrgSlugInboxRoute: AuthedOrgsOrgSlugInboxRoute,
+    AuthedOrgsOrgSlugMyTicketsRoute: AuthedOrgsOrgSlugMyTicketsRoute,
     AuthedOrgsOrgSlugIndexRoute: AuthedOrgsOrgSlugIndexRoute,
     AuthedOrgsOrgSlugProjectsSlugRouteRoute:
       AuthedOrgsOrgSlugProjectsSlugRouteRouteWithChildren,

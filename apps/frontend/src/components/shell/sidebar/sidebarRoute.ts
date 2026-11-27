@@ -12,7 +12,7 @@ export type ProjectRoute = Readonly<{
 
 export type SidebarScope = Data.TaggedEnum<{
   changelog: {}
-  dashboard: Readonly<{ page: "overview" | "inbox" | "projects" | null }>
+  dashboard: Readonly<{ page: "inbox" | "mine" | "projects" | null }>
   project: Readonly<{
     slug: string
     route: ProjectRoute
@@ -72,7 +72,12 @@ export function sidebarScope(
     .split("/")
   if (area !== "projects")
     return SidebarScope.dashboard({
-      page: area === "" ? "overview" : area === "inbox" ? "inbox" : null
+      page:
+        area === "" || area === "inbox"
+          ? "inbox"
+          : area === "my-tickets"
+            ? "mine"
+            : null
     })
   if (slug === "") return SidebarScope.dashboard({ page: "projects" })
   const viewing = viewingIn(section, sub)

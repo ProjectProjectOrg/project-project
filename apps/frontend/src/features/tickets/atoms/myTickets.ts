@@ -52,23 +52,45 @@ export type OrgTicketsRequest<View extends OrgTicketsView = OrgTicketsView> =
   Readonly<{
     _view: View
     params: Readonly<{ orgSlug: string }>
+    // Title or ticket id; absent when nothing is searched, so the unsearched
+    // view keeps one key.
+    q?: string
+    // Also the tickets finished in the last few days.
+    finished?: true
   }>
 
 export type MyTicketsRequest = OrgTicketsRequest<"myTickets">
 export type MyTicketsByProjectRequest = OrgTicketsRequest<"myTicketsByProject">
 export type RecentTicketsRequest = OrgTicketsRequest<"recentTickets">
 
-export const myTicketsRequest = (orgSlug: string) =>
+export type MyTicketsScope = Readonly<{ q?: string; finished?: boolean }>
+
+const scopeOf = ({ q = "", finished = false }: MyTicketsScope) => ({
+  ...(q.trim() === "" ? {} : { q: q.trim() }),
+  ...(finished ? { finished: true as const } : {})
+})
+
+export const myTicketsRequest = (orgSlug: string, scope: MyTicketsScope = {}) =>
   ({
     _view: "myTickets",
-    params: { orgSlug }
-  }) as const
+    params: { orgSlug },
+    ...scopeOf(scope)
+  }) satisfies MyTicketsRequest
 
-export const myTicketsByProjectRequest = (orgSlug: string) =>
+export const myTicketsByProjectRequest = (
+  orgSlug: string,
+  scope: MyTicketsScope = {}
+) =>
   ({
     _view: "myTicketsByProject",
-    params: { orgSlug }
-  }) as const
+    params: { orgSlug },
+    ...scopeOf(scope)
+  }) satisfies MyTicketsByProjectRequest
+
+const searchQuery = (req: OrgTicketsRequest) => ({
+  ...(req.q === undefined ? {} : { q: req.q }),
+  ...(req.finished ? { finished: "include" as const } : {})
+})
 
 export const recentTicketsRequest = (orgSlug: string) =>
   ({
@@ -96,6 +118,7 @@ export type MyTicketBoardValue = Readonly<{
   columns: ReadonlyArray<CountedColumn>
   nextCursor: string | null
   total: number
+  open: Readonly<{ tickets: number; projects: number }>
 }>
 
 export type ProjectTicketGroup = Readonly<{
@@ -131,13 +154,17 @@ const listensTo = ({ req, scopes }: ScopedRequest) => [
 const mineQuery = (scoped: ScopedRequest, cursor: string | undefined) =>
   query("tickets", "mine", {
     params: scoped.req.params,
-    query: cursor === undefined ? {} : { cursor },
+    query: {
+      ...(cursor === undefined ? {} : { cursor }),
+      ...searchQuery(scoped.req)
+    },
     reactivityKeys: listensTo(scoped)
   })
 
 const mineByProjectQuery = (scoped: ScopedRequest) =>
   query("tickets", "mineByProject", {
     params: scoped.req.params,
+    query: searchQuery(scoped.req),
     reactivityKeys: listensTo(scoped)
   })
 
@@ -576,21 +603,38 @@ export const myTicketBoard = Atom.family((req: MyTicketsRequest) => {
                 (countByColumn.get(column) ?? 0) + entry.count
               )
             }
+            const columns = placeInColumns(
+              merged,
+              value.tickets,
+              ({ project, ticket }) => [project.slug, ticket.status]
+            ).map((column) => ({
+              ...column,
+              count: Math.max(
+                countByColumn.get(column.key) ?? 0,
+                column.items.length
+              )
+            }))
+            const finished = new Set(
+              columns
+                .filter((column) => column.phase === "finished")
+                .map((column) => column.key)
+            )
+            const open = value.statusCounts.filter((entry) => {
+              const column = merged.columnKeyFor(
+                entry.projectSlug,
+                entry.status
+              )
+              return column !== undefined && !finished.has(column)
+            })
             return {
-              columns: placeInColumns(
-                merged,
-                value.tickets,
-                ({ project, ticket }) => [project.slug, ticket.status]
-              ).map((column) => ({
-                ...column,
-                count: Math.max(
-                  countByColumn.get(column.key) ?? 0,
-                  column.items.length
-                )
-              })),
+              columns,
               nextCursor: value.nextCursor,
-              total: value.total
-            }
+              total: value.total,
+              open: {
+                tickets: open.reduce((sum, entry) => sum + entry.count, 0),
+                projects: new Set(open.map((entry) => entry.projectSlug)).size
+              }
+            } satisfies MyTicketBoardValue
           }
         )
       })

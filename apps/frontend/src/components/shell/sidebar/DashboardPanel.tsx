@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react"
 import type { Project } from "@pp/shared"
-import { Inbox, LayoutDashboard, LayoutGrid, Settings } from "@pp/ui/icons"
+import { Inbox, LayoutGrid, Settings, UserRound } from "@pp/ui/icons"
 import { SidebarPanelBody, SidebarRow } from "@pp/ui/sidebar"
 import { TextSwap } from "@pp/ui/text-swap"
 import { Link } from "@tanstack/react-router"
@@ -21,26 +21,26 @@ export function DashboardPanel({
   projects
 }: Readonly<{
   orgSlug: string | null
-  page: "overview" | "inbox" | "projects" | null
+  page: "inbox" | "mine" | "projects" | null
   projects: ReadonlyArray<Project>
 }>) {
   return (
     <>
       {orgSlug === null ? null : (
         <SidebarPanelBody label={m.chrome_sidebar_dashboard()}>
+          <InboxRow orgSlug={orgSlug} active={page === "inbox"} />
           <SidebarRow
-            icon={<LayoutDashboard />}
-            label={m.chrome_sidebar_overview()}
-            active={page === "overview"}
+            icon={<UserRound />}
+            label={m.chrome_sidebar_my_tickets()}
+            active={page === "mine"}
             render={
               <Link
                 activeOptions={{ exact: true, includeSearch: false }}
-                to="/orgs/$orgSlug"
+                to="/orgs/$orgSlug/my-tickets"
                 params={{ orgSlug }}
               />
             }
           />
-          <InboxRow orgSlug={orgSlug} active={page === "inbox"} />
           <SidebarRow
             icon={<LayoutGrid />}
             label={m.chrome_sidebar_all_projects()}

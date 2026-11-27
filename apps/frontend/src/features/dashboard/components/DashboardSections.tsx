@@ -11,42 +11,27 @@ import {
   EmptyMedia,
   EmptyTitle
 } from "@pp/ui/empty"
-import {
-  Activity,
-  CircleDot,
-  Columns3,
-  FolderKanban,
-  Inbox,
-  Rows3
-} from "@pp/ui/icons"
+import { CircleDot, FolderKanban, Inbox, Rows3 } from "@pp/ui/icons"
 import { cn } from "@pp/ui/lib/utils"
-import { SegmentedTabs, type SegmentedItem } from "@pp/ui/segmented-tabs"
 import { StatusGlyph } from "@pp/ui/status-glyph"
-import * as Schema from "effect/Schema"
-import { useState } from "react"
+import { useRef, useState } from "react"
 
 import { AsyncView } from "@/components/shell/AsyncView"
 import { ReadFailure } from "@/components/shell/ReadFailure"
 import { currentUserId } from "@/features/auth/atoms/auth"
+import { useBoardViewport } from "@/features/sprints/hooks/useBoardViewport"
 import { getStatusIcon } from "@/features/statuses/lib/statusIcons"
 import {
   myTicketBoard,
   myTickets,
   myTicketsRequest,
+  type MyTicketsScope,
   myTicketUpdates,
-  recentTickets,
-  recentTicketsRequest,
-  recentTicketUpdates,
   type CountedColumn,
   type OrgTicketsValue,
   type MyTicketsRequest
 } from "@/features/tickets/atoms/myTickets"
-import { GroupingMenu } from "@/features/tickets/components/ticket-list/GroupingMenu"
 import { useClearSelectionWhen } from "@/features/tickets/components/ticket-list/TicketSelection"
-import {
-  createLocalStorageCodec,
-  useLocalStorageState
-} from "@/hooks/useLocalStorageState"
 import { m } from "@/paraglide/messages"
 
 import { DashboardCard, DashboardRows } from "./DashboardTicket"
@@ -61,71 +46,41 @@ import {
   RevealMoreButton,
   ShowLessButton
 } from "./MyTicketsPagination"
-import { TicketActivityLabel } from "./TicketActivityLabel"
 
 export type MyTicketsView = "list" | "board"
 
 type MyTicketsSectionProps = Readonly<{
   orgSlug: string
   view: MyTicketsView
-  onViewChange: (view: MyTicketsView) => void
+  grouping: DashboardGrouping
+  scope: MyTicketsScope
 }>
 
-const GroupingSchema = Schema.Literals(["project", "status", "none"])
-const groupingCodec = createLocalStorageCodec(GroupingSchema)
-
-const GROUPING_OPTIONS = [
+export const GROUPING_OPTIONS = [
   { key: "project", label: m.tickets_grouping_project(), icon: FolderKanban },
   { key: "status", label: m.tickets_grouping_status(), icon: CircleDot },
   { key: "none", label: m.tickets_grouping_none(), icon: Rows3 }
 ] as const
 
-const VIEW_ITEMS: ReadonlyArray<SegmentedItem<MyTicketsView>> = [
-  { key: "list", label: m.tickets_view_list(), icon: Rows3 },
-  { key: "board", label: m.tickets_view_board(), icon: Columns3 }
-]
+const usePreferencesKey = (orgSlug: string) =>
+  `${useAtomValue(currentUserId) ?? ""}:${orgSlug}`
 
 export function MyTicketsSection({
   orgSlug,
   view,
-  onViewChange
+  grouping,
+  scope
 }: MyTicketsSectionProps) {
-  const viewerId = useAtomValue(currentUserId)
-  const preferencesKey = `${viewerId ?? ""}:${orgSlug}`
-  const [grouping, setGrouping] = useLocalStorageState(
-    `projectproject:dashboard-grouping:${preferencesKey}`,
-    groupingCodec,
-    "project"
-  )
+  const preferencesKey = usePreferencesKey(orgSlug)
   useClearSelectionWhen(grouping)
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex h-9 items-center justify-between gap-3">
-        <h2 className="text-title font-semibold">
-          {m.org_dashboard_my_tickets_heading()}
-        </h2>
-        <div className="flex items-center gap-2">
-          {view === "list" && (
-            <GroupingMenu
-              value={grouping}
-              options={GROUPING_OPTIONS}
-              onChange={setGrouping}
-            />
-          )}
-          <div role="group" aria-label={m.org_dashboard_view_tabs_aria_label()}>
-            <SegmentedTabs
-              items={VIEW_ITEMS}
-              value={view}
-              onValueChange={onViewChange}
-            />
-          </div>
-        </div>
-      </div>
       {view === "board" ? (
-        <MyTicketsBoard orgSlug={orgSlug} />
+        <MyTicketsBoard orgSlug={orgSlug} scope={scope} />
       ) : (
         <MyTicketsList
           orgSlug={orgSlug}
+          scope={scope}
           grouping={grouping}
           collapseKey={`projectproject:dashboard-sections-collapsed:${preferencesKey}:${grouping}`}
         />
@@ -136,22 +91,25 @@ export function MyTicketsSection({
 
 function MyTicketsList({
   orgSlug,
+  scope,
   grouping,
   collapseKey
 }: Readonly<{
   orgSlug: string
+  scope: MyTicketsScope
   grouping: DashboardGrouping
   collapseKey: string
 }>) {
   const grouped = {
     orgSlug,
+    scope,
     collapseKey,
     loading: <RowsSkeleton count={4} />,
-    empty: <EmptyTickets />
+    empty: <EmptyTickets q={scope.q} />
   }
   if (grouping === "project") return <ProjectGroupedList {...grouped} />
   if (grouping === "status") return <StatusGroupedList {...grouped} />
-  return <FlatTicketList req={myTicketsRequest(orgSlug)} />
+  return <FlatTicketList req={myTicketsRequest(orgSlug, scope)} />
 }
 
 function FlatTicketList({ req }: Readonly<{ req: MyTicketsRequest }>) {
@@ -190,7 +148,7 @@ function FlatTicketRows({
 }>) {
   const limit = expanded ? undefined : COMPACT_TICKET_LIMIT
   return value.tickets.length === 0 ? (
-    <EmptyTickets />
+    <EmptyTickets q={req.q} />
   ) : (
     <>
       <DashboardRows
@@ -222,8 +180,11 @@ function FlatTicketRows({
   )
 }
 
-function MyTicketsBoard({ orgSlug }: Readonly<{ orgSlug: string }>) {
-  const req = myTicketsRequest(orgSlug)
+function MyTicketsBoard({
+  orgSlug,
+  scope
+}: Readonly<{ orgSlug: string; scope: MyTicketsScope }>) {
+  const req = myTicketsRequest(orgSlug, scope)
   const result = useAtomValue(myTicketBoard(req))
   const refresh = useAtomRefresh(myTicketBoard(req))
   return (
@@ -235,10 +196,19 @@ function MyTicketsBoard({ orgSlug }: Readonly<{ orgSlug: string }>) {
       onInitial={() => <BoardSkeleton />}
       onSuccess={({ value }) =>
         value.columns.every((column) => column.items.length === 0) ? (
-          <EmptyTickets />
+          <EmptyTickets q={req.q} />
         ) : (
           <>
-            <TicketBoard req={req} columns={value.columns} />
+            <TicketBoard
+              req={req}
+              columns={
+                req.finished
+                  ? value.columns
+                  : value.columns.filter(
+                      (column) => column.phase !== "finished"
+                    )
+              }
+            />
             <MyTicketsPagination
               req={req}
               nextCursor={value.nextCursor}
@@ -255,40 +225,6 @@ function MyTicketsBoard({ orgSlug }: Readonly<{ orgSlug: string }>) {
   )
 }
 
-export function RecentTicketsSection({
-  orgSlug
-}: Readonly<{ orgSlug: string }>) {
-  const req = recentTicketsRequest(orgSlug)
-  const result = useAtomValue(recentTickets(req))
-  const refresh = useAtomRefresh(recentTickets(req))
-  return (
-    <section className="flex flex-col gap-3">
-      <h2 className="flex h-9 items-center text-title font-semibold">
-        {m.org_dashboard_recent_heading()}
-      </h2>
-      <AsyncView
-        result={result}
-        onFailure={(failure) => (
-          <ReadFailure failure={failure} onRetry={refresh} />
-        )}
-        onInitial={() => <RowsSkeleton count={3} />}
-        onSuccess={({ value }) =>
-          value.tickets.length === 0 ? (
-            <EmptyRecent />
-          ) : (
-            <DashboardRows
-              orgSlug={orgSlug}
-              tickets={value.tickets}
-              update={recentTicketUpdates(req)}
-              below={(item) => <TicketActivityLabel activity={item.activity} />}
-            />
-          )
-        }
-      />
-    </section>
-  )
-}
-
 function TicketBoard({
   req,
   columns
@@ -296,8 +232,18 @@ function TicketBoard({
   req: MyTicketsRequest
   columns: ReadonlyArray<CountedColumn>
 }>) {
+  const ref = useRef<HTMLDivElement>(null)
+  const { height, hasRightOverflow } = useBoardViewport(ref)
   return (
-    <div className="scroll-fade-x -mx-4 h-[min(40rem,70vh)] overflow-x-auto px-4">
+    <div
+      ref={ref}
+      style={{ height: height ?? 240 }}
+      className={cn(
+        "-mx-4 overflow-x-auto overscroll-x-contain px-4",
+        hasRightOverflow &&
+          "[mask-image:linear-gradient(to_right,black_calc(100%-16px),transparent)]"
+      )}
+    >
       <div className="flex h-full gap-3">
         {columns.map((column) => (
           <BoardColumn
@@ -331,33 +277,24 @@ function TicketBoard({
   )
 }
 
-// Dashboard sections sit side by side under the projects, so their empty
-// states stay subtle and still.
-function EmptyTickets() {
+function EmptyTickets({ q }: Readonly<{ q?: string }>) {
+  const searched = q !== undefined && q !== ""
   return (
     <Empty intensity="subtle" animated={false} className="min-h-56">
       <EmptyHeader>
         <EmptyMedia variant="icon">
           <Inbox strokeWidth={1.75} />
         </EmptyMedia>
-        <EmptyTitle>{m.org_dashboard_my_tickets_empty_title()}</EmptyTitle>
+        <EmptyTitle>
+          {searched
+            ? m.org_dashboard_my_tickets_no_match_title({ q })
+            : m.org_dashboard_my_tickets_empty_title()}
+        </EmptyTitle>
         <EmptyDescription>
-          {m.org_dashboard_my_tickets_empty_body()}
+          {searched
+            ? m.org_dashboard_my_tickets_no_match_body()
+            : m.org_dashboard_my_tickets_empty_body()}
         </EmptyDescription>
-      </EmptyHeader>
-    </Empty>
-  )
-}
-
-function EmptyRecent() {
-  return (
-    <Empty intensity="subtle" animated={false} className="min-h-56">
-      <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <Activity strokeWidth={1.75} />
-        </EmptyMedia>
-        <EmptyTitle>{m.org_dashboard_recent_empty_title()}</EmptyTitle>
-        <EmptyDescription>{m.org_dashboard_recent_empty()}</EmptyDescription>
       </EmptyHeader>
     </Empty>
   )

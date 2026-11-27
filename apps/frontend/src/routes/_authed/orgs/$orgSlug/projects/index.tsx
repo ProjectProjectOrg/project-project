@@ -13,11 +13,14 @@ export const Route = createFileRoute("/_authed/orgs/$orgSlug/projects/")({
   loader: ({ context: { registry }, params }) => {
     registry.mount(projectsFor(projectsRequest(params.orgSlug)))()
     return {
-      crumb: Crumb.static({
-        label: m.chrome_sidebar_projects(),
-        to: "/orgs/$orgSlug/projects",
-        params: { orgSlug: params.orgSlug }
-      })
+      crumb: [
+        Crumb.org({ orgSlug: params.orgSlug }),
+        Crumb.static({
+          label: m.chrome_sidebar_projects(),
+          to: "/orgs/$orgSlug/projects",
+          params: { orgSlug: params.orgSlug }
+        })
+      ]
     }
   }
 })

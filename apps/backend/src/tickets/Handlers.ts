@@ -40,9 +40,9 @@ export const TicketsHandlerLive = HttpApiBuilder.group(
           queries.mine(query)
         ).pipe(dieOnMarkdown)
       )
-      .handle("mineByProject", () =>
+      .handle("mineByProject", ({ query }) =>
         Effect.flatMap(TicketQueries.TicketQueries, (queries) =>
-          queries.mineByProject()
+          queries.mineByProject(query)
         ).pipe(dieOnMarkdown)
       )
       .handle("recent", () =>
