@@ -1,6 +1,6 @@
 import { test, expect } from "bun:test"
 import { mkdtemp, rm } from "node:fs/promises"
-import os from "node:os"
+import os, { hostname } from "node:os"
 import path from "node:path"
 
 import { checkHistory, databaseName } from "./database"
@@ -9,7 +9,9 @@ import {
   Environment,
   command,
   createEnvironmentId,
-  decodeEnvironment
+  decodeEnvironment,
+  ownerState,
+  processIdentity
 } from "./registry"
 import { childEnvironment } from "./runtime"
 
@@ -141,4 +143,98 @@ test("environment names identify the branch and fit SQL and hostname limits", ()
     expect(databaseName(environment).length).toBeLessThanOrEqual(63)
     expect(`pp-${environment.id}`.length).toBeLessThanOrEqual(63)
   }
+})
+
+async function exitedProcess() {
+  const child = Bun.spawn(["true"])
+  await child.exited
+  return { pid: child.pid, identity: "exited" }
+}
+
+async function currentProcess() {
+  return {
+    pid: process.pid,
+    identity: (await processIdentity(process.pid)) ?? ""
+  }
+}
+
+test("a marker whose server and children all exited is stale", async () => {
+  const owner = await exitedProcess()
+  expect(
+    await ownerState({
+      ...owner,
+      host: hostname(),
+      launcher: await exitedProcess(),
+      children: [await exitedProcess()]
+    })
+  ).toEqual({ kind: "stale" })
+})
+
+test("a live owner is running, even when its children exited", async () => {
+  expect(
+    await ownerState({
+      ...(await currentProcess()),
+      host: hostname(),
+      launcher: await exitedProcess(),
+      children: [await exitedProcess()]
+    })
+  ).toEqual({ kind: "running" })
+})
+
+test("a reused PID does not count as the recorded owner", async () => {
+  const { pid } = await currentProcess()
+  expect(
+    await ownerState({
+      pid,
+      identity: "Mon Jan  1 00:00:00 2024     some other command",
+      host: hostname(),
+      launcher: await exitedProcess(),
+      children: []
+    })
+  ).toEqual({ kind: "stale" })
+})
+
+test("surviving children keep a dead owner's marker", async () => {
+  const survivor = await currentProcess()
+  expect(
+    await ownerState({
+      ...(await exitedProcess()),
+      host: hostname(),
+      launcher: await exitedProcess(),
+      children: [survivor]
+    })
+  ).toEqual({ kind: "leftovers", processes: [survivor] })
+})
+
+test("markers without child tracking are never cleared automatically", async () => {
+  expect(
+    await ownerState({
+      ...(await exitedProcess()),
+      host: hostname(),
+      launcher: await exitedProcess()
+    })
+  ).toEqual({ kind: "unverified" })
+})
+
+test("another host's marker is left alone", async () => {
+  expect(
+    await ownerState({
+      ...(await exitedProcess()),
+      host: "elsewhere.invalid",
+      launcher: await exitedProcess(),
+      children: []
+    })
+  ).toEqual({ kind: "other-host" })
+})
+
+test("a marker written while a child was spawning is never cleared automatically", async () => {
+  expect(
+    await ownerState({
+      ...(await exitedProcess()),
+      host: hostname(),
+      launcher: await exitedProcess(),
+      children: [],
+      spawning: true
+    })
+  ).toEqual({ kind: "unverified" })
 })

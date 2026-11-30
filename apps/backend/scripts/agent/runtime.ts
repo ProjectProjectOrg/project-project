@@ -12,6 +12,7 @@ import {
   processIdentity,
   writeJson,
   type AgentRegistry,
+  type TrackedProcess,
   type Environment
 } from "./registry"
 
@@ -159,23 +160,45 @@ export async function runServers(
   const launcherIdentity = await processIdentity(process.ppid)
   if (!launcherIdentity)
     throw new Error("Cannot establish Portless process identity")
-  await writeJson(runningFile, {
-    pid: process.pid,
-    host: hostname(),
-    identity,
-    launcher: { pid: process.ppid, identity: launcherIdentity }
-  })
+  const launcher = { pid: process.ppid, identity: launcherIdentity }
+  let children: ReadonlyArray<TrackedProcess> = []
+  const writeMarker = (spawning: boolean) =>
+    writeJson(runningFile, {
+      pid: process.pid,
+      host: hostname(),
+      identity,
+      launcher,
+      children,
+      spawning
+    })
+  await writeMarker(false)
+  const spawnTracked = async <Child extends Subprocess>(spawn: () => Child) => {
+    await writeMarker(true)
+    const child = spawn()
+    const childIdentity = await processIdentity(child.pid)
+    if (childIdentity)
+      children = [...children, { pid: child.pid, identity: childIdentity }]
+    await writeMarker(false)
+    return child
+  }
   const stopper = path.join(resources, "stop")
   await rm(stopper, { force: true })
   const port = await freePort()
-  const backend = Bun.spawn(
-    [process.execPath, "--no-env-file", "--watch", "apps/backend/src/main.ts"],
-    {
-      cwd: environment.worktree,
-      env: { ...env, PORT: String(port), HOST: "127.0.0.1" },
-      stdout: "inherit",
-      stderr: "inherit"
-    }
+  const backend = await spawnTracked(() =>
+    Bun.spawn(
+      [
+        process.execPath,
+        "--no-env-file",
+        "--watch",
+        "apps/backend/src/main.ts"
+      ],
+      {
+        cwd: environment.worktree,
+        env: { ...env, PORT: String(port), HOST: "127.0.0.1" },
+        stdout: "inherit",
+        stderr: "inherit"
+      }
+    )
   )
   let frontend: Subprocess<"ignore", "inherit", "inherit"> | undefined
   let gallery: Subprocess<"ignore", "inherit", "inherit"> | undefined
@@ -217,46 +240,52 @@ export async function runServers(
       stderr: "inherit"
     } as const
     if (production) {
-      const build = Bun.spawn(["node", vite, "build"], {
-        ...frontendOptions,
-        env: { ...frontendOptions.env, NODE_ENV: "production" },
-        signal: shutdown.signal
-      })
+      const build = await spawnTracked(() =>
+        Bun.spawn(["node", vite, "build"], {
+          ...frontendOptions,
+          env: { ...frontendOptions.env, NODE_ENV: "production" },
+          signal: shutdown.signal
+        })
+      )
       const built = (await build.exited) === 0
       if (shutdown.signal.aborted) return
       if (!built) throw new Error("The frontend production build failed")
     }
-    frontend = Bun.spawn(
-      [
-        "node",
-        vite,
-        ...(production ? ["preview"] : []),
-        "--host",
-        "127.0.0.1",
-        "--port",
-        frontendPort,
-        "--strictPort"
-      ],
-      frontendOptions
+    frontend = await spawnTracked(() =>
+      Bun.spawn(
+        [
+          "node",
+          vite,
+          ...(production ? ["preview"] : []),
+          "--host",
+          "127.0.0.1",
+          "--port",
+          frontendPort,
+          "--strictPort"
+        ],
+        frontendOptions
+      )
     )
     const galleryPort = await freePort()
-    gallery = Bun.spawn(
-      [
-        "node",
-        path.join(environment.worktree, "node_modules/vite/bin/vite.js"),
-        "--config",
-        "gallery/vite.config.ts",
-        "--host",
-        "127.0.0.1",
-        "--port",
-        String(galleryPort)
-      ],
-      {
-        cwd: path.join(environment.worktree, "packages/ui"),
-        env,
-        stdout: "inherit",
-        stderr: "inherit"
-      }
+    gallery = await spawnTracked(() =>
+      Bun.spawn(
+        [
+          "node",
+          path.join(environment.worktree, "node_modules/vite/bin/vite.js"),
+          "--config",
+          "gallery/vite.config.ts",
+          "--host",
+          "127.0.0.1",
+          "--port",
+          String(galleryPort)
+        ],
+        {
+          cwd: path.join(environment.worktree, "packages/ui"),
+          env,
+          stdout: "inherit",
+          stderr: "inherit"
+        }
+      )
     )
     await portless(registry, environment, env, [
       "alias",
@@ -283,32 +312,39 @@ export async function runServers(
         gallery.exitCode !== null
       )
         throw new Error("An agent server exited")
+      if (process.ppid !== launcher.pid) {
+        process.stderr.write(
+          "Portless launcher exited; stopping agent servers\n"
+        )
+        break
+      }
       await Bun.sleep(250)
     }
   } finally {
+    const children = [gallery, frontend, backend].filter(
+      (child) => child !== undefined
+    )
+    for (const child of children) child.kill("SIGTERM")
+    const aliasRemoval = galleryAliased
+      ? portless(registry, environment, env, [
+          "alias",
+          "--remove",
+          galleryName
+        ]).catch(() => {})
+      : undefined
+    await Promise.race([
+      Promise.all([...children.map((child) => child.exited), aliasRemoval]),
+      Bun.sleep(2500)
+    ])
+    for (const child of children)
+      if (child.exitCode === null && child.signalCode === null)
+        child.kill("SIGKILL")
+    await Promise.all(children.map((child) => child.exited))
+    await rm(runningFile, { force: true })
+    await rm(stopper, { force: true })
     process.off("SIGINT", stop)
     process.off("SIGTERM", stop)
     process.off("SIGHUP", stop)
-    for (const child of [gallery, frontend, backend]) {
-      if (!child) continue
-      child.kill("SIGTERM")
-      const finished = await Promise.race([
-        child.exited.then(() => true),
-        Bun.sleep(5000).then(() => false)
-      ])
-      if (!finished) {
-        child.kill("SIGKILL")
-        await child.exited
-      }
-    }
-    if (galleryAliased)
-      await portless(registry, environment, env, [
-        "alias",
-        "--remove",
-        galleryName
-      ]).catch(() => {})
-    await rm(runningFile, { force: true })
-    await rm(stopper, { force: true })
   }
 }
 

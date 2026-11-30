@@ -26,12 +26,19 @@ const Lock = Schema.Struct({
   host: Schema.String,
   token: Schema.String
 })
+const TrackedProcess = Schema.Struct({
+  pid: Schema.Number,
+  identity: Schema.String
+})
 export const Running = Schema.Struct({
   pid: Schema.Number,
   host: Schema.String,
   identity: Schema.String,
-  launcher: Schema.Struct({ pid: Schema.Number, identity: Schema.String })
+  launcher: TrackedProcess,
+  children: Schema.optional(Schema.Array(TrackedProcess)),
+  spawning: Schema.optional(Schema.Boolean)
 })
+export type TrackedProcess = typeof TrackedProcess.Type
 export type Running = typeof Running.Type
 export const decodeRunning = Schema.decodeUnknownSync(Running)
 export const decodeEnvironment = Schema.decodeUnknownSync(Environment)
@@ -105,17 +112,29 @@ export async function processIdentity(pid: number) {
   }
 }
 
-export async function isRunning(owner: Running) {
+export type OwnerState =
+  | Readonly<{ kind: "running" }>
+  | Readonly<{ kind: "other-host" }>
+  | Readonly<{ kind: "stale" }>
+  | Readonly<{ kind: "leftovers"; processes: ReadonlyArray<TrackedProcess> }>
+  | Readonly<{ kind: "unverified" }>
+
+async function alive(tracked: TrackedProcess) {
+  return (await processIdentity(tracked.pid)) === tracked.identity
+}
+
+export async function ownerState(owner: Running) {
   if (owner.host !== hostname())
-    throw new Error(
-      "Environment belongs to another host; refusing to signal or clean it"
-    )
-  const identity = await processIdentity(owner.pid)
-  if (identity !== null && identity !== owner.identity)
-    throw new Error(
-      "Process identity changed; inspect running.json before cleanup"
-    )
-  return identity !== null
+    return { kind: "other-host" } satisfies OwnerState
+  if (await alive(owner)) return { kind: "running" } satisfies OwnerState
+  const tracked = [owner.launcher, ...(owner.children ?? [])]
+  const states = await Promise.all(tracked.map(alive))
+  const processes = tracked.filter((_, index) => states[index])
+  if (processes.length > 0)
+    return { kind: "leftovers", processes } satisfies OwnerState
+  return owner.children && !owner.spawning
+    ? ({ kind: "stale" } satisfies OwnerState)
+    : ({ kind: "unverified" } satisfies OwnerState)
 }
 
 export class AgentRegistry {
