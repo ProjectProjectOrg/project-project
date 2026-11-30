@@ -38,6 +38,7 @@ export const projectsOnPostgres = (
     update: unused,
     create: unused,
     remove: unused,
+    scanRaw: () => Effect.succeed([]),
     readRaw: unused,
     ...ticketDocs
   })
@@ -113,6 +114,9 @@ export const projectsOnPostgres = (
         openPullRequestAsUser: unused,
         fetchInstallationProjectStates: unused,
         discoverInstallationProjectStates: unused,
+        fetchUserProjectStates: unused,
+        discoverUserProjectStates: unused,
+        branchExistsUser: unused,
         listInstallationBranches: unused,
         branchExistsInstallation: unused,
         ...github

@@ -276,10 +276,7 @@ export const projectTag = pgTable(
       .notNull()
       .defaultNow()
   },
-  (t) => [
-    primaryKey({ columns: [t.projectId, t.name] }),
-    index("project_tag_project_idx").on(t.projectId)
-  ]
+  (t) => [primaryKey({ columns: [t.projectId, t.name] })]
 )
 
 export const statusPhase = pgEnum("status_phase", STATUS_PHASES)
@@ -306,7 +303,6 @@ export const projectStatus = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.projectId, t.slug] }),
-    index("project_status_project_idx").on(t.projectId),
     index("project_status_order_idx").on(
       t.projectId,
       t.phase,
@@ -1184,7 +1180,10 @@ export const ticketActivity = pgTable(
       sql`(${t.change}->>'kind')`,
       t.occurredAt,
       t.seq
-    )
+    ),
+    index("ticket_activity_actor_user_idx")
+      .on(t.actorUserId)
+      .where(sql`${t.actorUserId} is not null`)
   ]
 )
 
@@ -1574,7 +1573,6 @@ export const attachmentIndex = pgTable(
   (t) => [
     index("attachment_index_ticket_idx").on(t.projectId, t.ticketId),
     index("attachment_index_status_idx").on(t.status),
-    index("attachment_index_org_idx").on(t.organizationId),
     index("attachment_index_org_created_idx").on(t.organizationId, t.createdAt),
     index("attachment_index_org_size_idx").on(t.organizationId, t.byteSize),
     index("attachment_index_object_key_idx").on(t.objectKey),
@@ -2023,8 +2021,7 @@ export const figmaLinkIndex = pgTable(
     unique("figma_link_index_node_uidx")
       .on(t.projectId, t.fileKey, t.nodeId)
       .nullsNotDistinct(),
-    index("figma_link_index_org_idx").on(t.organizationId),
-    index("figma_link_index_file_idx").on(t.projectId, t.fileKey)
+    index("figma_link_index_org_idx").on(t.organizationId)
   ]
 )
 

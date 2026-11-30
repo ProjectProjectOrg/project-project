@@ -86,6 +86,7 @@ import {
 } from "./ticketPresentation"
 import {
   matchTicketText,
+  rawTextFilter,
   searchWords,
   type TicketTextMatch
 } from "./ticketTextSearch"
@@ -629,47 +630,56 @@ const make = Effect.gen(function* () {
   const textSearch = Effect.fn("TicketQueries.textSearch")(function* (
     options: TicketTextSearchQuery
   ) {
-    const { orgSlug, slug } = yield* ProjectScope
+    const scope = yield* ProjectScope
+    const { orgSlug, slug } = scope
     const words = searchWords(options.q)
-    const ids = yield* ticketDocs.listIds(orgSlug, slug)
+    const [ids, archived] = yield* Effect.all(
+      [ticketDocs.listIds(orgSlug, slug), ticketIndex.archivedIds(scope)],
+      { concurrency: 2 }
+    )
     const limit = options.limit ?? TEXT_SEARCH_DEFAULT_LIMIT
     const top: Array<RankedTextMatch> = []
-    yield* Effect.forEach(
-      ids,
-      (id, position) =>
-        ticketDocs.readRaw(orgSlug, slug, id).pipe(
-          Effect.map(({ content: raw }) => {
-            const { data, content } = parseMarkdownFile(raw)
-            const frontmatter = decodeTextFrontmatter(data)
-            if (
-              Option.isNone(frontmatter) ||
-              frontmatter.value.archivedAt != null
-            ) {
-              return
-            }
-            const { title, status, type } = frontmatter.value
-            const match = matchTicketText({ title, body: content }, words)
-            if (match === null) return
-            let low = 0
-            let high = top.length
-            while (low < high) {
-              const middle = (low + high) >>> 1
-              const candidate = top[middle]
-              const order =
-                candidate.match.score - match.score ||
-                ticketIdCollator.compare(candidate.id, id) ||
-                position - candidate.position
-              if (order < 0) high = middle
-              else low = middle + 1
-            }
-            if (low >= limit) return
-            top.splice(low, 0, { id, title, status, type, match, position })
-            if (top.length > limit) top.pop()
-          }),
-          Effect.catchTag("NotFound", () => Effect.void)
-        ),
-      { concurrency: 64, discard: true }
+    const skipped = new Set(archived)
+    const positions = new Map(ids.map((id, position) => [id, position]))
+    const mayMatch = rawTextFilter(words)
+    const hits = yield* ticketDocs.scanRaw(
+      orgSlug,
+      slug,
+      ids.filter((id) => !skipped.has(id)),
+      (id, raw) => {
+        if (!mayMatch(raw)) return null
+        const { data, content } = parseMarkdownFile(raw)
+        const frontmatter = decodeTextFrontmatter(data)
+        if (
+          Option.isNone(frontmatter) ||
+          frontmatter.value.archivedAt != null
+        ) {
+          return null
+        }
+        const { title, status, type } = frontmatter.value
+        const match = matchTicketText({ title, body: content }, words)
+        return match === null
+          ? null
+          : { id, title, status, type, match, position: positions.get(id) ?? 0 }
+      }
     )
+    for (const hit of hits) {
+      let low = 0
+      let high = top.length
+      while (low < high) {
+        const middle = (low + high) >>> 1
+        const candidate = top[middle]
+        const order =
+          candidate.match.score - hit.match.score ||
+          ticketIdCollator.compare(candidate.id, hit.id) ||
+          hit.position - candidate.position
+        if (order < 0) high = middle
+        else low = middle + 1
+      }
+      if (low >= limit) continue
+      top.splice(low, 0, hit)
+      if (top.length > limit) top.pop()
+    }
     const authorIds = top.flatMap(({ match }) =>
       match.where === "comment" && match.author.kind === "user"
         ? [match.author.userId]
