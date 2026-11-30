@@ -21,7 +21,6 @@ const CallbackQuery = Schema.fromURLSearchParams(
 )
 const decodeCallbackQueryOption = Schema.decodeOption(CallbackQuery)
 
-/** Back to the connections page, saying whether connecting worked. */
 const settingsRedirect = (t3codeError?: string) =>
   Effect.gen(function* () {
     const baseUrl = yield* publicBaseUrl.pipe(Effect.orDie)
@@ -31,10 +30,6 @@ const settingsRedirect = (t3codeError?: string) =>
     return HttpServerResponse.redirect(url.toString(), { status: 302 })
   })
 
-/**
- * T3 Code redirects here after the member approves (or declines) in their
- * own T3 Code. A decline arrives as `?error=access_denied`.
- */
 const t3codeOauthCallbackRoute = Effect.gen(function* () {
   const req = yield* HttpServerRequest.HttpServerRequest
   const auth = yield* BetterAuth.BetterAuth

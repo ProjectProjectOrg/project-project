@@ -2,7 +2,6 @@ import { T3CodeHost } from "@pp/integration-t3code/Host"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 
-/** A host that stores secrets in the clear and treats `*.example` as public. */
 export const testHost = (
   overrides: Partial<{ allowLocalAddresses: boolean }> = {}
 ) =>

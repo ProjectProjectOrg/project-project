@@ -1,9 +1,5 @@
 import { useEffect, useState } from "react"
 
-/**
- * Reads what an OAuth redirect left in the URL once, then clears it, so a
- * reload or a shared link doesn't show the message again.
- */
 export function useOAuthNotice<A>(
   value: A | undefined,
   toMessage: (value: A | undefined) => string | null,

@@ -174,6 +174,13 @@ export class GitHub extends Context.Service<
       name: string,
       branch: string
     ) => Effect.Effect<boolean, RepoGone | RateLimited | GitHubError>
+    readInstallationFile: (
+      installationId: string,
+      owner: string,
+      name: string,
+      path: string,
+      maxBytes: number
+    ) => Effect.Effect<Uint8Array | null, RateLimited | GitHubError>
   }>
 >()("@pp/integration-github/GitHub") {}
 
@@ -746,7 +753,49 @@ const make = Effect.gen(function* () {
     }
   )
 
+  const readInstallationFile = Effect.fn("GitHub.readInstallationFile")(
+    function* (
+      installationId: string,
+      owner: string,
+      name: string,
+      path: string,
+      maxBytes: number
+    ) {
+      const token = yield* installationTokenFor(installationId)
+      const octokit = octokitFor(token)
+      const response = yield* request(
+        {
+          tokenSource: "installation",
+          operation: "readInstallationFile",
+          installationId,
+          repoOwner: owner,
+          repoName: name
+        },
+        (signal) =>
+          octokit.rest.repos.getContent({
+            owner,
+            repo: name,
+            path,
+            request: { signal }
+          }),
+        narrow(["RepoGone"] as const)
+      ).pipe(Effect.catchTag("RepoGone", () => Effect.succeed(null)))
+      const data = response?.data
+      if (
+        data === undefined ||
+        Array.isArray(data) ||
+        data.type !== "file" ||
+        !("content" in data) ||
+        data.size > maxBytes
+      ) {
+        return null
+      }
+      return Uint8Array.from(Buffer.from(data.content, "base64"))
+    }
+  )
+
   return GitHub.of({
+    readInstallationFile,
     getInstallationAccount,
     listInstallationRepos,
     verifyInstallationRepo,

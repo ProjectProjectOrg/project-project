@@ -137,8 +137,6 @@ function SwapText({
   truncate: boolean
   animate: boolean
 }>) {
-  // `from` is what the current animation started on; `last` the value the
-  // previous render showed, which decides how this change plays.
   const [swap, setSwap] = useState({
     from: value,
     last: value,
@@ -151,8 +149,6 @@ function SwapText({
   )
   if (!swap.live && swap.from === value) return value
   if (value !== swap.last || !swap.live) {
-    // Each change picks roll or fade from the two values it's between; a
-    // switch starts the other one on the value just shown.
     const fade = Math.max(swap.last.length, value.length) > LONG_TEXT
     setSwap({
       from: fade === swap.fade && swap.live ? swap.from : swap.last,
@@ -186,17 +182,8 @@ function SwapText({
   )
 }
 
-// Past this many characters a value crossfades instead of rolling. Scritto
-// animates every changed glyph on its own (a blur, a lift and a stagger),
-// so a sentence swapping for another (a tooltip's hint) animates a couple
-// of hundred blurred glyphs at once and stutters, and a roll that long
-// can't be read anyway.
 const LONG_TEXT = 48
 
-/**
- * A long value's change: the old text fades out while the new one fades in,
- * stacked in one cell. One fade per value, however long it is.
- */
 function FadeText({
   from,
   value,
@@ -210,8 +197,6 @@ function FadeText({
   animate: boolean
   onSettled?: (value: string) => void
 }>) {
-  // The value it was before Scritto would have taken over: it fades out
-  // once, beside the first new value; later changes fade into each other.
   const [ghost, setGhost] = useState<string | null>(from)
   const transition = {
     duration: animate ? duration / 1000 : 0,

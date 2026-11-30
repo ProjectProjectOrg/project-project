@@ -13,12 +13,13 @@ import {
 import { ChevronDown } from "@pp/ui/icons"
 import { cn } from "@pp/ui/lib/utils"
 import { menuItemDetailClass } from "@pp/ui/menu-styles"
-import { useState } from "react"
+import { type ReactNode, useState } from "react"
 
 export type SearchPickerItem = Readonly<{
   value: string
   label: string
   detail?: string | undefined
+  icon?: ReactNode
 }>
 
 export type SearchPickerGroup = Readonly<{
@@ -26,11 +27,6 @@ export type SearchPickerGroup = Readonly<{
   items: ReadonlyArray<SearchPickerItem>
 }>
 
-/**
- * A settings control for choosing one of many: the chosen value in plain
- * text on a field button, and a searchable menu, grouped when the groups
- * carry labels.
- */
 export function SearchPicker({
   label,
   value,
@@ -39,6 +35,8 @@ export function SearchPicker({
   searchPlaceholder,
   noMatch,
   disabled,
+  trigger = "field",
+  icon,
   onChange
 }: Readonly<{
   label: string
@@ -48,6 +46,8 @@ export function SearchPicker({
   searchPlaceholder: string
   noMatch: string
   disabled?: boolean
+  trigger?: "field" | "chip"
+  icon?: ReactNode
   onChange: (value: string) => void
 }>) {
   const [query, setQuery] = useState("")
@@ -58,27 +58,46 @@ export function SearchPicker({
         if (!open) setQuery("")
       }}
     >
-      <DropdownMenuTrigger
-        disabled={disabled}
-        render={
-          <Button
-            type="button"
-            variant="field"
-            tone="strong"
-            size="lg"
-            aria-label={label}
-            className="max-w-72 min-w-52 justify-between"
+      {trigger === "chip" ? (
+        <DropdownMenuTrigger
+          disabled={disabled}
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              tone="strong"
+              size="sm"
+              aria-label={label}
+              className="max-w-56"
+            />
+          }
+        >
+          {icon}
+          <span className="truncate">{display}</span>
+        </DropdownMenuTrigger>
+      ) : (
+        <DropdownMenuTrigger
+          disabled={disabled}
+          render={
+            <Button
+              type="button"
+              variant="field"
+              tone="strong"
+              size="lg"
+              aria-label={label}
+              className="max-w-72 min-w-52 justify-between"
+            />
+          }
+        >
+          <span className="truncate">{display}</span>
+          <ChevronDown
+            className="size-4 shrink-0 text-muted-foreground"
+            strokeWidth={1.75}
           />
-        }
-      >
-        <span className="truncate">{display}</span>
-        <ChevronDown
-          className="size-4 shrink-0 text-muted-foreground"
-          strokeWidth={1.75}
-        />
-      </DropdownMenuTrigger>
+        </DropdownMenuTrigger>
+      )}
       <DropdownMenuContent
-        align="end"
+        align={trigger === "chip" ? "start" : "end"}
         sideOffset={6}
         className="w-max max-w-[min(24rem,calc(100vw-2rem))] min-w-64"
       >
@@ -106,7 +125,7 @@ export function SearchPicker({
                   closeOnClick: true,
                   label: (
                     <>
-                      {/* The name keeps its room; the detail gives way. */}
+                      {item.icon}
                       <span className="max-w-full shrink-0 truncate">
                         {item.label}
                       </span>

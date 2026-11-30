@@ -3,14 +3,18 @@ import { describe, expect, it } from "vitest"
 
 import {
   allowedRuntimeModes,
+  chosenEffort,
+  DEFAULT_MODEL_ROW,
   effectiveT3Project,
   effortOption,
+  keptRuntimeMode,
   modelGroups,
   modelKey,
   modelLabel,
   modelRows,
   modelTabs,
   repositoryDetail,
+  selectionAt,
   selectionFor,
   stepTab
 } from "./launchOptions"
@@ -20,6 +24,7 @@ const capabilities: T3CodeCapabilities = {
   providers: [
     {
       instanceId: "codex",
+      driverKind: "codex",
       name: "Codex",
       runtimeModes: null,
       models: [
@@ -41,6 +46,7 @@ const capabilities: T3CodeCapabilities = {
     },
     {
       instanceId: "claudeAgent",
+      driverKind: "claudeAgent",
       name: "Claude",
       runtimeModes: ["approval-required", "full-access"],
       models: [
@@ -90,6 +96,17 @@ describe("model options", () => {
     ).toEqual(["approval-required", "full-access"])
   })
 
+  it("drops a permission mode the newly chosen provider doesn't support", () => {
+    const claude = selectionFor(
+      capabilities,
+      modelKey("claudeAgent", "claude-opus-5-5")
+    )
+    expect(keptRuntimeMode(capabilities, claude, "auto")).toBeNull()
+    expect(keptRuntimeMode(capabilities, claude, "full-access")).toBe(
+      "full-access"
+    )
+  })
+
   it("round-trips a model through its select value", () => {
     expect(
       selectionFor(capabilities, modelKey("claudeAgent", "claude-opus-5-5"))
@@ -115,6 +132,35 @@ describe("model options", () => {
         model: "claude-opus-5-5",
         options: {}
       })
+    ).toBeNull()
+  })
+})
+
+const asking = (options: Readonly<Record<string, string>>) => ({
+  instanceId: "codex",
+  model: "gpt-6.2-sol",
+  options
+})
+
+describe("effort", () => {
+  const sol = modelKey("codex", "gpt-6.2-sol")
+
+  it("starts with the effort a selection asks for, else the model's default", () => {
+    expect(
+      chosenEffort(capabilities, asking({ reasoningEffort: "high" }))
+    ).toBe("high")
+    expect(chosenEffort(capabilities, asking({}))).toBe("low")
+    expect(chosenEffort(capabilities, null)).toBeNull()
+  })
+
+  it("stores an effort only when it isn't the default, keeping other options", () => {
+    const current = asking({ serviceTier: "default", reasoningEffort: "high" })
+    expect(selectionAt(capabilities, current, sol, "low")).toEqual(
+      asking({ serviceTier: "default" })
+    )
+    expect(selectionAt(capabilities, current, sol, "high")).toEqual(current)
+    expect(
+      selectionAt(capabilities, current, DEFAULT_MODEL_ROW, "high")
     ).toBeNull()
   })
 })

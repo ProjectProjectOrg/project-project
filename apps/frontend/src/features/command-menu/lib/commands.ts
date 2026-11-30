@@ -67,6 +67,7 @@ export type CommandContext = Readonly<{
   canCreateProjects: boolean
   hasFeedbackDraft: boolean
   canSendFeedback: boolean
+  t3codeConnected: boolean
   canHoldChildren: boolean
   project: ProjectDetail | null
   tickets: TicketPermissions

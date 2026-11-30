@@ -13,11 +13,6 @@ export const RUNTIME_LABELS = {
   "full-access": m.t3code_launch_runtime_full_access
 } satisfies Record<T3CodeRuntimeMode, () => string>
 
-/**
- * What the member approved ProjectProject for in T3 Code: read only, or the
- * broadest permission mode its threads may run in. Until T3 Code has said
- * which mode, only that it can start threads.
- */
 export const accessLabel = (
   profile: PersonalT3Code,
   capabilities: T3CodeCapabilities | null

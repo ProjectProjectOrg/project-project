@@ -24,18 +24,15 @@ import type { IconComponent } from "../../lib/icon"
 import { cn } from "../../lib/utils"
 import { SLASH_MENU_BODY_REM } from "./slash-menu-fit"
 
-/** One row of a slash menu: what it's called, its icon and what's on its right. */
 export type SlashMenuEntry = Readonly<{
   key: string
   label: string
   icon?: IconComponent
-  // Plain detail on the right ("Synced"), a literal to type, or a shortcut.
   meta?: string | null
   literal?: string | null
   shortcut?: string | null
 }>
 
-/** A labelled run of entries. A null label hides the group's heading. */
 export type SlashMenuGroup = Readonly<{
   label: string | null
   entries: ReadonlyArray<SlashMenuEntry>
@@ -135,31 +132,21 @@ function SlashMenuRow({
 
 export type SlashMenuPanelProps = Readonly<{
   groups: ReadonlyArray<SlashMenuGroup>
-  // Shows each group's heading; off for a single unnamed list.
   showGroupLabels: boolean
-  // Tabs above the list, when there is more than one.
   tabs?: Readonly<{
     options: ReadonlyArray<SlashMenuTabOption>
     value: string
     onChange: (value: string) => void
     label: string
   }>
-  // The highlighted entry's preview, beside the list (needs the width).
   renderPreview?: (key: string) => ReactNode
   listLabel: string
-  // What the list says when nothing matches the query.
   empty: string
-  // "fixed" keeps one height while tabs or the query change the rows, as in
-  // ticket descriptions; "fit" shrinks to the rows (up to the same height),
-  // for a short list of your own.
   size?: "fixed" | "fit"
   selectLabel: string
   keyLabels: KeyLabels
-  // Set when an entry is clicked with Alt held (detaches a synced block).
   detachRef?: RefObject<boolean>
   onPick: (key: string) => void
-  // What drives the keyboard: SlashMenuKeys in an editor,
-  // SlashMenuInputKeys from an input.
   keys: ReactNode
   ref?: Ref<HTMLDivElement>
   className?: string
@@ -167,12 +154,6 @@ export type SlashMenuPanelProps = Readonly<{
 }> &
   Readonly<Record<`data-${string}`, string | undefined>>
 
-/*
- * SlashMenuPanel: the menu "/" opens in an editor, for any entries: groups
- * of rows with an icon, a label and a detail, optional tabs, an optional
- * preview of the highlighted row, and a footer with the keys. What the
- * entries are, and what picking one does, belong to whoever opens it.
- */
 export function SlashMenuPanel({
   groups,
   showGroupLabels,
@@ -226,7 +207,6 @@ export function SlashMenuPanel({
       style={style}
       {...data}
       className={cn(
-        // The popups' surface (Popover, menus): card, hairline, 19px corners.
         popupSurfaceClass,
         "flex w-[28rem] max-w-[calc(100vw-2rem)] flex-col overflow-hidden",
         !hasTabs && "[&_.scroll-divider]:border-t-0",
@@ -289,11 +269,6 @@ export function SlashMenuPanel({
   )
 }
 
-/**
- * A preview in the slash menu's side pane, laid out like the section
- * previews: icon and name, a description, then an example of what the entry
- * adds.
- */
 export function SlashMenuEntryPreview({
   entryKey,
   icon,

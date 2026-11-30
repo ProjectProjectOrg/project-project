@@ -4,6 +4,7 @@ import { T3CodeHost } from "@pp/integration-t3code/Host"
 import { T3CodeLauncher, type LaunchError } from "@pp/integration-t3code/Launch"
 import { T3CodeLaunchSettings } from "@pp/integration-t3code/LaunchSettings"
 import { TicketActivity } from "@pp/server-core/activity/TicketActivity"
+import * as KeyedLock from "@pp/server-core/locks/KeyedLock"
 import * as TicketDocs from "@pp/server-core/tickets/TicketDocs"
 import * as TicketQueries from "@pp/server-core/tickets/TicketQueries"
 import {
@@ -12,9 +13,9 @@ import {
   NotFound,
   ProjectScope,
   renderT3CodePrompt,
+  ticketPromptValues,
   type StartT3CodeTicketInput,
   suggestedBranchName,
-  type T3CodePromptValues,
   type T3CodeTicketStart,
   type TicketDetail
 } from "@pp/shared"
@@ -35,9 +36,6 @@ const toStart = (row: StartRow) =>
     startedAt: DateTime.fromDateUnsafe(row.startedAt)
   }) satisfies T3CodeTicketStart
 
-// A linked branch continues where it is. A new one starts from the remote's
-// default branch: the T3 Code project can be another repository than the
-// project's, so its base branch name may not exist there.
 const baseRefOf = (ticket: TicketDetail) =>
   ticket.branch === null ? "origin/HEAD" : `origin/${ticket.branch}`
 
@@ -50,12 +48,6 @@ const byRequest = (userId: string, clientRequestId: string) =>
 export class T3CodeTicketStarts extends Context.Service<
   T3CodeTicketStarts,
   Readonly<{
-    /**
-     * Starts a ticket in the caller's own T3 Code: fills their prompt with
-     * the ticket, launches the thread, stores it and records it in the
-     * ticket's activity. A retry with the same request id returns the stored
-     * start. The ticket's status and assignees are left alone.
-     */
     start: (
       ticketId: string,
       input: StartT3CodeTicketInput
@@ -75,6 +67,7 @@ const make = Effect.gen(function* () {
   const activity = yield* TicketActivity
   const settings = yield* T3CodeLaunchSettings
   const launcher = yield* T3CodeLauncher
+  const keyedLock = yield* KeyedLock.KeyedLock
 
   const findStart = Effect.fn("T3CodeTicketStarts.findStart")(function* (
     userId: string,
@@ -91,7 +84,7 @@ const make = Effect.gen(function* () {
 
   const promptFor = Effect.fn("T3CodeTicketStarts.promptFor")(function* (
     ticket: TicketDetail,
-    instructions: string
+    edited: string | undefined
   ) {
     const scope = yield* ProjectScope
     const [launchSettings, project] = yield* Effect.all(
@@ -106,55 +99,51 @@ const make = Effect.gen(function* () {
       ],
       { concurrency: 2 }
     )
-    const values = {
-      "ticket.id": ticket.id,
-      "ticket.title": ticket.title,
-      "ticket.url": new URL(
+    const values = ticketPromptValues(ticket, {
+      url: new URL(
         `/orgs/${scope.orgSlug}/projects/${scope.slug}/tickets/${ticket.id}`,
         host.publicBaseUrl
       ).toString(),
-      "ticket.type": ticket.type ?? "",
-      "ticket.status": ticket.status,
-      "ticket.description": ticket.body,
-      "project.name": project[0]?.name ?? scope.slug,
-      branch: ticket.branch ?? suggestedBranchName(ticket),
-      instructions
-    } satisfies T3CodePromptValues
+      projectName: project[0]?.name ?? scope.slug
+    })
     return renderT3CodePrompt(
-      launchSettings.promptTemplate ?? DEFAULT_T3CODE_PROMPT_TEMPLATE,
+      edited ?? launchSettings.promptTemplate ?? DEFAULT_T3CODE_PROMPT_TEMPLATE,
       values
     )
   })
 
-  // The start doesn't change the ticket's file, so its activity is recorded
-  // against the file as it is.
   const recordStart = Effect.fn("T3CodeTicketStarts.recordStart")(function* (
     ticketId: string,
     row: StartRow
   ) {
     const scope = yield* ProjectScope
-    const current = yield* docs.read(scope.orgSlug, scope.slug, ticketId)
-    yield* activity.record(
-      scope.orgSlug,
-      scope.slug,
-      {
-        kind: "ticket",
-        id: ticketId,
-        content: TicketDocs.ticketFileContent(current)
-      },
-      [
-        {
-          ticketId: current.id,
-          change: {
-            kind: "t3code_started",
-            threadId: row.threadId,
-            link: row.link,
-            t3Project: row.t3ProjectTitle
-          }
-        }
-      ],
-      null,
-      Effect.void
+    yield* keyedLock.withLock(
+      KeyedLock.LockKey.ticketWrite(scope.orgSlug, scope.slug, ticketId),
+      Effect.gen(function* () {
+        const current = yield* docs.read(scope.orgSlug, scope.slug, ticketId)
+        yield* activity.record(
+          scope.orgSlug,
+          scope.slug,
+          {
+            kind: "ticket",
+            id: ticketId,
+            content: TicketDocs.ticketFileContent(current)
+          },
+          [
+            {
+              ticketId: current.id,
+              change: {
+                kind: "t3code_started",
+                threadId: row.threadId,
+                link: row.link,
+                t3Project: row.t3ProjectTitle
+              }
+            }
+          ],
+          null,
+          Effect.void
+        )
+      })
     )
   })
 
@@ -172,14 +161,17 @@ const make = Effect.gen(function* () {
 
       const ticket = yield* queries.get(ticketId)
       const branch = ticket.branch ?? suggestedBranchName(ticket)
-      const message = yield* promptFor(ticket, input.instructions?.trim() ?? "")
+      const message = yield* promptFor(ticket, input.promptTemplate)
       const launched = yield* launcher.launch(scope.userId, {
         projectId: scope.projectId,
         clientRequestId: input.clientRequestId,
         title: `${ticket.id}: ${ticket.title}`,
         message,
         branch,
-        baseRef: baseRefOf(ticket)
+        baseRef: baseRefOf(ticket),
+        t3Project: input.t3Project,
+        modelSelection: input.modelSelection,
+        workspace: input.workspace
       })
 
       const [stored] = yield* db
@@ -198,14 +190,11 @@ const make = Effect.gen(function* () {
         .onConflictDoNothing()
         .returning()
         .pipe(Effect.orDie)
-      // A concurrent retry stored it first, and records its activity.
       if (stored === undefined) {
         const winner = yield* findStart(scope.userId, input.clientRequestId)
         return toStart(yield* Effect.fromOption(winner).pipe(Effect.orDie))
       }
 
-      // Without its activity the start is undone, so a retry records it; T3
-      // Code returns the same thread for the same request id.
       yield* recordStart(ticket.id, stored).pipe(
         Effect.onError(() =>
           db

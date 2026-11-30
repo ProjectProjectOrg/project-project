@@ -9,11 +9,6 @@ import * as Layer from "effect/Layer"
 const unavailable = () =>
   new T3CodeError({ reason: "t3code_secret_storage_unavailable" })
 
-/**
- * `T3CODE_ALLOW_LOCAL_ADDRESSES` lets a development server connect to a T3
- * Code on loopback over plain http. Production leaves it off, so only public
- * https addresses are reached.
- */
 export const T3CodeHostLive = Layer.effect(
   T3CodeHost,
   Effect.gen(function* () {

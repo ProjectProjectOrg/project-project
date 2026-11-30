@@ -6,15 +6,9 @@ import {
   TextNode
 } from "lexical"
 
-// The badge's tone-built fill and ink (theme.css `.pp-badge`), inline.
 export const SKILL_CLASS =
   "pp-badge [--badge-tone:var(--state-merged)] rounded-md px-1 py-0.5 [box-decoration-break:clone]"
 
-/**
- * A `$skill` mention, drawn as a violet badge so it reads as the workflow
- * T3 Code runs, apart from the grey field chips. It stays plain text in the
- * template, so it can be typed and edited like any word.
- */
 export class SkillNode extends TextNode {
   static getType() {
     return "t3code-skill"
@@ -38,8 +32,6 @@ export class SkillNode extends TextNode {
     return false
   }
 
-  // Typing at its end goes on with the skill's name; a space ends it, and
-  // the editor splits the space off into text.
   canInsertTextAfter() {
     return true
   }

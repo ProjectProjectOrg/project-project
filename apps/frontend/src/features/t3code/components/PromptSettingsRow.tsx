@@ -9,7 +9,7 @@ import * as Cause from "effect/Cause"
 import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
-import { useState } from "react"
+import { useRef, useState } from "react"
 
 import { SettingsRow } from "@/components/shell/settings/SettingsSection"
 import { useSettingsRow } from "@/components/shell/settings/useSettingsRow"
@@ -21,10 +21,6 @@ import { PromptPreview } from "./PromptPreview"
 
 const isTemplateInvalid = Schema.is(T3CodeTemplateInvalid)
 
-/**
- * The prompt a member's tickets start with: an editor where fields are
- * chips (typed with `/`), a preview with an example ticket, and save.
- */
 export function PromptSettingsRow({
   settings,
   save
@@ -36,17 +32,16 @@ export function PromptSettingsRow({
 }>) {
   const saved = settings.promptTemplate ?? settings.defaultPromptTemplate
   const [draft, setDraft] = useState(saved)
+  const latestDraft = useRef(draft)
   const [unknownFields, setUnknownFields] = useState<ReadonlyArray<string>>([])
   const [failed, setFailed] = useState(false)
   const [saving, setSaving] = useState(false)
-  // Saving shows "Saved" until the next edit.
   const [justSaved, setJustSaved] = useState(false)
-  // Outside the editor's remount, so a save keeps the preview open.
   const [previewing, setPreviewing] = useState(false)
-  // Saving or resetting reloads the editor with what was stored.
   const [version, setVersion] = useState(0)
 
   const submit = async (promptTemplate: string | null) => {
+    const submitted = latestDraft.current
     setSaving(true)
     const exit = await save({ promptTemplate })
     setSaving(false)
@@ -60,10 +55,13 @@ export function PromptSettingsRow({
       })
     )
     setFailed(Exit.isFailure(exit) && Option.isNone(invalid))
-    if (Exit.isSuccess(exit)) {
-      setDraft(exit.value.promptTemplate ?? exit.value.defaultPromptTemplate)
-      // Only Save says "Saved"; going back to the default isn't a save
-      // the member pressed.
+    const editedSince =
+      promptTemplate !== null && latestDraft.current !== submitted
+    if (Exit.isSuccess(exit) && !editedSince) {
+      const stored =
+        exit.value.promptTemplate ?? exit.value.defaultPromptTemplate
+      latestDraft.current = stored
+      setDraft(stored)
       setJustSaved(promptTemplate !== null)
       setVersion((current) => current + 1)
     }
@@ -94,6 +92,7 @@ export function PromptSettingsRow({
         customized={settings.promptTemplate !== null}
         onPreviewChange={setPreviewing}
         onChange={(template) => {
+          latestDraft.current = template
           setDraft(template)
           if (template !== saved) setJustSaved(false)
         }}
@@ -135,6 +134,7 @@ function PromptBody({
   return (
     <div className="flex flex-col gap-2">
       <PromptEditor
+        variant="settings"
         value={saved}
         onChange={onChange}
         onSubmit={onSave}

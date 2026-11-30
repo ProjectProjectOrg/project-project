@@ -329,6 +329,34 @@ describe.skipIf(!databaseUrl)("T3 Code launch", () => {
       }).pipe(Effect.scoped)
   )
 
+  it.live(
+    "uses this start's project, model and working copy over the settings",
+    () =>
+      Effect.gen(function* () {
+        const fixture = yield* seed
+        yield* chooseProject(fixture, "t3-web", "web")
+        const calls: Array<Call> = []
+        const thread = yield* Effect.flatMap(T3CodeLauncher, (launcher) =>
+          launcher.launch(fixture.userId, {
+            ...input(fixture),
+            t3Project: { id: "t3-api", title: "api" },
+            modelSelection: {
+              instanceId: "codex",
+              model: "gpt-6",
+              options: {}
+            },
+            workspace: "root"
+          })
+        ).pipe(Effect.provide(launcherLayer(base, calls)))
+        expect(thread.t3ProjectTitle).toBe("api")
+        expect(calls[0]?.args).toMatchObject({
+          projectId: "t3-api",
+          modelSelection: { instanceId: "codex", model: "gpt-6" },
+          workspaceStrategy: { type: "root" }
+        })
+      }).pipe(Effect.scoped)
+  )
+
   it.live("uses the project whose repository matches when none is chosen", () =>
     Effect.gen(function* () {
       const fixture = yield* seed
@@ -339,8 +367,18 @@ describe.skipIf(!databaseUrl)("T3 Code launch", () => {
         {
           ...base,
           t3Projects: [
-            { id: "t3-api", title: "api", repository: "github.com/acme/api" },
-            { id: "t3-web", title: "web", repository: "github.com/acme/web" }
+            {
+              id: "t3-api",
+              title: "api",
+              repository: "github.com/acme/api",
+              faviconPath: null
+            },
+            {
+              id: "t3-web",
+              title: "web",
+              repository: "github.com/acme/web",
+              faviconPath: null
+            }
           ]
         },
         calls

@@ -5,7 +5,10 @@ import * as Registry from "effect/reactivity/AtomRegistry"
 import { figmaProfileAtom } from "@/features/figma/atoms/figma"
 import { ConnectedAccounts } from "@/features/profile/components/ConnectedAccounts"
 import { slackProfiles } from "@/features/slack/atoms/slack"
-import { t3codeProfileAtom } from "@/features/t3code/atoms/t3code"
+import {
+  t3codeProfileAtom,
+  t3codeProfileRequest
+} from "@/features/t3code/atoms/t3code"
 import { m } from "@/paraglide/messages"
 
 export const Route = createFileRoute("/_authed/settings/profile/connections/")({
@@ -16,7 +19,10 @@ export const Route = createFileRoute("/_authed/settings/profile/connections/")({
         [
           Registry.getResult(registry, figmaProfileAtom),
           Registry.getResult(registry, slackProfiles({})),
-          Registry.getResult(registry, t3codeProfileAtom)
+          Registry.getResult(
+            registry,
+            t3codeProfileAtom(t3codeProfileRequest())
+          )
         ],
         { concurrency: "unbounded", mode: "result" }
       ),

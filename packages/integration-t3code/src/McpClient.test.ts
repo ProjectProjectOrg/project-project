@@ -20,7 +20,6 @@ const decodeRequest = Schema.decodeUnknownSync(
 const seen: Array<Seen> = []
 let server: ReturnType<typeof Bun.serve> | undefined
 
-/** A stateless MCP server: 401 without the token, otherwise answers by tool name. */
 beforeAll(() => {
   server = Bun.serve({
     port: 0,
@@ -29,6 +28,12 @@ beforeAll(() => {
       const raw: unknown = await request.json()
       const body = decodeRequest(raw)
       seen.push({ headers: request.headers, body: raw })
+      if (new URL(request.url).pathname.startsWith("/moved")) {
+        return new Response("", {
+          status: 307,
+          headers: { location: "/mcp" }
+        })
+      }
       if (request.headers.get("authorization") !== "Bearer good") {
         return new Response("", { status: 401 })
       }
@@ -106,6 +111,23 @@ describe("callTool", () => {
         _tag: "T3CodeToolFailed",
         message: "access level too low"
       })
+    }).pipe(Effect.provide(layer))
+  )
+
+  it.effect("fails on a redirect instead of following it", () =>
+    Effect.gen(function* () {
+      const before = seen.length
+      const error = yield* callTool({
+        mcpUrl: `http://127.0.0.1:${server?.port}/moved`,
+        accessToken: "good",
+        name: "t3_environment_read",
+        arguments: {}
+      }).pipe(Effect.flip)
+      expect(error).toMatchObject({
+        _tag: "T3CodeUnreachable",
+        detail: "http_307"
+      })
+      expect(seen.length - before).toBe(1)
     }).pipe(Effect.provide(layer))
   )
 

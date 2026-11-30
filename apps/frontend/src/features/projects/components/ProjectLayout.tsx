@@ -22,6 +22,7 @@ import {
 } from "@/features/projects/hooks/useProject"
 import { useProjectChanges } from "@/features/projects/hooks/useProjectChanges"
 import { useWarmProjectViews } from "@/features/projects/hooks/useWarmProjectViews"
+import { T3CodeStartWarmer } from "@/features/t3code/components/T3CodeStartWarmer"
 import { ticketKeyWidth } from "@/features/tickets/lib/ticketKeyWidth"
 import { m } from "@/paraglide/messages"
 
@@ -38,6 +39,7 @@ export function ProjectLayout({ orgSlug, slug }: ProjectParams) {
       {(value, waiting) => (
         <>
           <ProjectGitStatePolling enabled={value.github !== null} />
+          <T3CodeStartWarmer orgSlug={orgSlug} />
           <div
             key={`${orgSlug}/${slug}`}
             data-page-banner={value.banner ? "" : undefined}

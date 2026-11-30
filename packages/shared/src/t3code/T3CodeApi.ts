@@ -27,7 +27,6 @@ import {
   UpdateT3CodeLaunchSettingsInput
 } from "./T3Code"
 
-/** Failures of a call that reaches the member's T3 Code. */
 const reachT3Code = [T3CodeNotConnected, T3CodeReconnectRequired, T3CodeError]
 
 export const T3CodeGroup = HttpApiGroup.make("t3code")

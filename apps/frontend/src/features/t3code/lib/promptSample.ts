@@ -2,7 +2,6 @@ import { suggestedBranchName, type T3CodePromptValues } from "@pp/shared"
 
 import { m } from "@/paraglide/messages"
 
-/** An example ticket for previews: what each field fills in. */
 export const samplePromptValues = () => {
   const title = m.t3code_prompt_sample_title()
   return {

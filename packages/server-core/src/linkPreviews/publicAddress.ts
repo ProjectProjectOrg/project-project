@@ -111,12 +111,6 @@ export const isPublicAddress = (address: string) => {
 
 const PRIVATE_HOST_SUFFIX = /\.(localhost|local|internal|lan|home|corp)$/i
 
-/**
- * Whether a server-side request to `url` would reach only public addresses:
- * an IP literal is checked directly, a name must resolve, and every address
- * it resolves to must be public. Single-label and private-suffix names never
- * are.
- */
 export const isPublicHost = (url: URL) => {
   const host = url.hostname.replace(/^\[|\]$/g, "")
   if (isIP(host) !== 0) return Effect.succeed(isPublicAddress(host))

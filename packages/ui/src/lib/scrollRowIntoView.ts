@@ -9,11 +9,19 @@ export const rowScrollTarget = (
   row: HTMLElement,
   margin: ScrollMargin
 ) => {
-  const viewportTop = viewport.getBoundingClientRect().top
+  const viewportRect = viewport.getBoundingClientRect()
   const rowRect = row.getBoundingClientRect()
-  const top = rowRect.top - viewportTop + viewport.scrollTop - margin.top
+  // Rects are scaled while a popup grows in; scroll positions aren't.
+  const scale =
+    viewport.offsetHeight === 0
+      ? 1
+      : viewportRect.height / viewport.offsetHeight
+  const top =
+    (rowRect.top - viewportRect.top) / scale + viewport.scrollTop - margin.top
   const bottom =
-    rowRect.bottom - viewportTop + viewport.scrollTop + margin.bottom
+    (rowRect.bottom - viewportRect.top) / scale +
+    viewport.scrollTop +
+    margin.bottom
   const visibleTop = viewport.scrollTop
   const wanted =
     top < visibleTop

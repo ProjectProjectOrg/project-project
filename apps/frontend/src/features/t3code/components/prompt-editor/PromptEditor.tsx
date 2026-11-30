@@ -5,7 +5,11 @@ import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary"
 import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin"
 import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin"
 import { PlainTextPlugin } from "@lexical/react/LexicalPlainTextPlugin"
-import { T3CODE_PROMPT_FIELDS, type T3CodePromptField } from "@pp/shared"
+import {
+  T3CODE_PROMPT_FIELDS,
+  type T3CodePromptField,
+  type T3CodePromptValues
+} from "@pp/shared"
 import { useInlineChipKeys } from "@pp/ui/editor/inline-chip-keys"
 import { SlashCommandPlugin } from "@pp/ui/editor/slash-menu/slash-command-plugin"
 import {
@@ -36,6 +40,7 @@ import {
   $isTextNode,
   COMMAND_PRIORITY_HIGH,
   KEY_ENTER_COMMAND,
+  type ElementNode,
   type LexicalNode,
   TextNode
 } from "lexical"
@@ -53,13 +58,12 @@ import { m } from "@/paraglide/messages"
 import {
   $createPromptFieldNode,
   $isPromptFieldNode,
-  PromptFieldNode
+  PromptFieldNode,
+  PromptFieldValues
 } from "./PromptFieldNode"
 import { $createSkillNode, SkillNode } from "./SkillNode"
 
-// A chip that ends a line gets a space after it, as mentions do in the
-// description editor: with no text beside it, the caret takes the chip's
-// height. Saving trims trailing spaces, so the template doesn't change.
+// Without a space after a line-ending chip, the caret takes the chip's height.
 const TRAILING = " "
 
 const nodesFor = (line: string) => {
@@ -78,30 +82,47 @@ const nodesFor = (line: string) => {
     : nodes
 }
 
-/** The template as stored: each line without trailing spaces. */
 export const templateText = (text: string) =>
   text
     .split("\n")
     .map((line) => line.replace(/[ \t]+$/, ""))
     .join("\n")
 
-/** Fills the editor with the template, one line break per newline. */
+const INSTRUCTIONS = /\{\{\s*instructions\s*\}\}/
+
+const $appendLines = (paragraph: ElementNode, text: string) =>
+  text.split("\n").forEach((line, index) => {
+    if (index > 0) paragraph.append($createLineBreakNode())
+    paragraph.append(...nodesFor(line))
+  })
+
 const $loadTemplate = (template: string) => {
   const root = $getRoot()
   root.clear()
   const paragraph = $createParagraphNode()
-  template.split("\n").forEach((line, index) => {
-    if (index > 0) paragraph.append($createLineBreakNode())
-    paragraph.append(...nodesFor(line))
-  })
+  $appendLines(paragraph, template)
   root.append(paragraph)
 }
 
-/**
- * Replaces `node` with `replacements`, keeping a caret that was in it at the
- * same place in the text. Without this, typing "$why" after other text in
- * the same node left the caret before the new skill.
- */
+export const $loadForStart = (template: string) => {
+  const root = $getRoot()
+  root.clear()
+  const paragraph = $createParagraphNode()
+  root.append(paragraph)
+  const match = INSTRUCTIONS.exec(template)
+  if (match === null) {
+    $appendLines(paragraph, template)
+    paragraph.selectEnd()
+    return
+  }
+  $appendLines(paragraph, template.slice(0, match.index))
+  const caretAfter = paragraph.getLastChild()
+  $appendLines(paragraph, template.slice(match.index + match[0].length))
+  if (caretAfter === null) paragraph.selectStart()
+  else if ($isTextNode(caretAfter)) caretAfter.select()
+  else caretAfter.selectNext(0, 0)
+}
+
 const $replaceKeepingCaret = (
   node: TextNode,
   replacements: ReadonlyArray<LexicalNode>
@@ -135,11 +156,6 @@ const $replaceKeepingCaret = (
   previous.selectNext(0, 0)
 }
 
-/**
- * Typed text that becomes a field or a skill (pasting a template, typing
- * `{{ticket.id}}` or `$full-send`) is turned into chips as it appears, and a
- * skill that stops being one turns back into text.
- */
 function TokensPlugin() {
   const [editor] = useLexicalComposerContext()
   useInlineChipKeys(editor, $isPromptFieldNode)
@@ -175,21 +191,20 @@ const FIELD_ICONS = {
   instructions: MessageSquare
 } satisfies Record<T3CodePromptField, IconComponent>
 
-/** The fields matching what's typed after "/", by name or key. */
-const fieldGroups = (query: string) => {
+const fieldGroups = (
+  fields: ReadonlyArray<T3CodePromptField>,
+  query: string
+) => {
   const needle = query.toLowerCase()
   return [
     {
       label: m.t3code_prompt_fields_label(),
-      entries: T3CODE_PROMPT_FIELDS.filter(
-        (field) =>
-          field.includes(needle) ||
-          promptFieldLabel(field).toLowerCase().includes(needle)
-      ).map((field) => ({
-        key: field,
-        label: promptFieldLabel(field),
-        icon: FIELD_ICONS[field]
-      }))
+      entries: fields.flatMap((field) => {
+        const label = promptFieldLabel(field)
+        return field.includes(needle) || label.toLowerCase().includes(needle)
+          ? [{ key: field, label, icon: FIELD_ICONS[field] }]
+          : []
+      })
     }
   ] satisfies ReadonlyArray<SlashMenuGroup>
 }
@@ -197,8 +212,7 @@ const fieldGroups = (query: string) => {
 const isField = (key: string): key is T3CodePromptField =>
   T3CODE_PROMPT_FIELDS.some((field) => field === key)
 
-/** What a field is, and what it fills in for an example ticket. */
-const fieldPreview = (key: string) => {
+const fieldPreview = (values: T3CodePromptValues, key: string) => {
   if (!isField(key)) return null
   const Icon = FIELD_ICONS[key]
   return (
@@ -213,18 +227,20 @@ const fieldPreview = (key: string) => {
           {m.t3code_prompt_example()}
         </span>
         <p className="rounded-md bg-muted px-2 py-1.5 text-caption break-words whitespace-pre-wrap">
-          {samplePromptValues()[key]}
+          {values[key]}
         </p>
       </div>
     </SlashMenuEntryPreview>
   )
 }
 
-/**
- * Typing "/" opens the editor's slash menu with the fields, as in ticket
- * descriptions. A "/command" that matches no field stays text.
- */
-function FieldMenuPlugin() {
+function FieldMenuPlugin({
+  fields,
+  values
+}: Readonly<{
+  fields: ReadonlyArray<T3CodePromptField>
+  values: T3CodePromptValues
+}>) {
   const onPick = useCallback((key: string) => {
     if (!isField(key)) return
     const node = $createPromptFieldNode(key)
@@ -240,10 +256,10 @@ function FieldMenuPlugin() {
   }, [])
   return (
     <SlashCommandPlugin
-      groups={fieldGroups}
+      groups={(query) => fieldGroups(fields, query)}
       onPick={onPick}
       showGroupLabels
-      renderPreview={fieldPreview}
+      renderPreview={(key) => fieldPreview(values, key)}
       listLabel={m.t3code_prompt_fields_label()}
       empty={(query) => m.t3code_prompt_no_field({ query })}
       selectLabel={m.t3code_prompt_select()}
@@ -252,7 +268,6 @@ function FieldMenuPlugin() {
   )
 }
 
-/** ⌘↵ (Ctrl+↵) saves. An open slash menu takes Enter first. */
 function SubmitPlugin({ onSubmit }: Readonly<{ onSubmit: () => void }>) {
   const [editor] = useLexicalComposerContext()
   useEffect(
@@ -272,51 +287,91 @@ function SubmitPlugin({ onSubmit }: Readonly<{ onSubmit: () => void }>) {
   return null
 }
 
-/**
- * The prompt template as text with chips: fields as labelled chips, skills
- * highlighted. `value` seeds it; remount with a new `key` to reset it.
- */
-export function PromptEditor({
-  value,
-  onChange,
-  onSubmit,
-  labelledBy,
-  describedBy
-}: Readonly<{
+function FocusPlugin() {
+  const [editor] = useLexicalComposerContext()
+  useEffect(() => editor.focus(), [editor])
+  return null
+}
+
+function EditablePlugin({ editable }: Readonly<{ editable: boolean }>) {
+  const [editor] = useLexicalComposerContext()
+  useEffect(() => editor.setEditable(editable), [editor, editable])
+  return null
+}
+
+const FIELDS_FOR_START = T3CODE_PROMPT_FIELDS.filter(
+  (field) => field !== "instructions"
+)
+
+type PromptEditorProps = Readonly<{
   value: string
   onChange: (template: string) => void
   onSubmit: () => void
-  labelledBy?: string
-  describedBy?: string
-}>) {
-  // The editor owns the text once mounted; a new value comes with a new key.
+}> &
+  (
+    | Readonly<{
+        variant: "settings"
+        labelledBy?: string
+        describedBy?: string
+      }>
+    | Readonly<{
+        variant: "start"
+        label: string
+        values: T3CodePromptValues | null
+        editable: boolean
+      }>
+  )
+
+export function PromptEditor(props: PromptEditorProps) {
+  const { value, onChange, onSubmit } = props
+  const start = props.variant === "start"
   const [initialConfig] = useState(() => ({
     namespace: "t3code-prompt",
     nodes: [PromptFieldNode, SkillNode],
-    editorState: () => $loadTemplate(value),
+    editorState: () => (start ? $loadForStart(value) : $loadTemplate(value)),
     onError: (error: Error) => {
       throw error
     }
   }))
+  const values = start ? props.values : null
   return (
     <LexicalComposer initialConfig={initialConfig}>
-      <div className="relative">
-        <PlainTextPlugin
-          contentEditable={
-            <ContentEditable
-              aria-labelledby={labelledBy}
-              aria-describedby={describedBy}
-              spellCheck={false}
-              className="focus-ring block min-h-40 w-full rounded-lg border border-(--field-line) bg-field px-3 py-2 text-body leading-7 whitespace-pre-wrap outline-none"
-            />
-          }
-          ErrorBoundary={LexicalErrorBoundary}
-        />
-      </div>
+      <PromptFieldValues value={values}>
+        <div className="relative">
+          <PlainTextPlugin
+            contentEditable={
+              start ? (
+                <ContentEditable
+                  aria-label={props.label}
+                  spellCheck={false}
+                  className="block min-h-24 w-full text-body leading-7 whitespace-pre-wrap outline-none"
+                />
+              ) : (
+                <ContentEditable
+                  aria-labelledby={props.labelledBy}
+                  aria-describedby={props.describedBy}
+                  spellCheck={false}
+                  className="focus-ring block min-h-40 w-full rounded-lg border border-(--field-line) bg-field px-3 py-2 text-body leading-7 whitespace-pre-wrap outline-none"
+                />
+              )
+            }
+            ErrorBoundary={LexicalErrorBoundary}
+          />
+        </div>
+      </PromptFieldValues>
       <HistoryPlugin />
       <TokensPlugin />
-      <FieldMenuPlugin />
+      <FieldMenuPlugin
+        fields={start ? FIELDS_FOR_START : T3CODE_PROMPT_FIELDS}
+        values={values ?? samplePromptValues()}
+      />
       <SubmitPlugin onSubmit={onSubmit} />
+      {start ? (
+        <>
+          <FocusPlugin />
+          <EditablePlugin editable={props.editable} />
+        </>
+      ) : null}
       <OnChangePlugin
         ignoreSelectionChange
         onChange={(state) =>

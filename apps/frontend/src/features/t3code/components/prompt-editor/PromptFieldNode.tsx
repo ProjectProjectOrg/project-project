@@ -1,4 +1,4 @@
-import type { T3CodePromptField } from "@pp/shared"
+import type { T3CodePromptField, T3CodePromptValues } from "@pp/shared"
 import { Chip } from "@pp/ui/chip"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@pp/ui/tooltip"
 import {
@@ -9,22 +9,41 @@ import {
   type SerializedLexicalNode,
   type Spread
 } from "lexical"
-import type { ReactNode } from "react"
+import { createContext, type ReactNode, use } from "react"
 
 import {
   promptFieldHint,
   promptFieldLabel
 } from "@/features/t3code/lib/promptFields"
 
+export const PromptFieldValues = createContext<T3CodePromptValues | null>(null)
+
+const VALUE_PREVIEW = 240
+
+const preview = (value: string) =>
+  value.length > VALUE_PREVIEW
+    ? `${value.slice(0, VALUE_PREVIEW).trimEnd()}…`
+    : value
+
+function PromptFieldChip({ field }: Readonly<{ field: T3CodePromptField }>) {
+  const value = use(PromptFieldValues)?.[field] ?? ""
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<Chip kind="label" className="mx-0.5" />}>
+        {promptFieldLabel(field)}
+      </TooltipTrigger>
+      <TooltipContent className="max-w-64">
+        {value.trim() === "" ? promptFieldHint(field) : preview(value)}
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
 type SerializedPromptFieldNode = Spread<
   { field: T3CodePromptField },
   SerializedLexicalNode
 >
 
-/**
- * A template field as a chip. Its text is the `{{field}}` placeholder, so the
- * editor's plain text is exactly the stored template.
- */
 export class PromptFieldNode extends DecoratorNode<ReactNode> {
   __field: T3CodePromptField
 
@@ -52,12 +71,10 @@ export class PromptFieldNode extends DecoratorNode<ReactNode> {
     } satisfies SerializedPromptFieldNode
   }
 
-  // Inline like the editor's mention chips, centred on the text by
-  // `inline-chip` on the wrapper: an inline-block wrapper the chip's height
-  // would stretch the caret beside it.
   createDOM() {
     const span = document.createElement("span")
     span.className = "inline-chip"
+    // An inline-block wrapper would stretch the caret beside the chip.
     span.style.display = "inline"
     return span
   }
@@ -70,8 +87,6 @@ export class PromptFieldNode extends DecoratorNode<ReactNode> {
     return true
   }
 
-  // The arrows step over a field like one character, as over a mention,
-  // instead of selecting it and hiding the caret.
   isKeyboardSelectable() {
     return false
   }
@@ -80,19 +95,8 @@ export class PromptFieldNode extends DecoratorNode<ReactNode> {
     return `{{${this.__field}}}`
   }
 
-  // Hovering a chip says what it fills in, the line the slash menu shows
-  // when inserting it.
   decorate() {
-    return (
-      <Tooltip>
-        <TooltipTrigger render={<Chip kind="label" className="mx-0.5" />}>
-          {promptFieldLabel(this.__field)}
-        </TooltipTrigger>
-        <TooltipContent className="max-w-64">
-          {promptFieldHint(this.__field)}
-        </TooltipContent>
-      </Tooltip>
-    )
+    return <PromptFieldChip field={this.__field} />
   }
 }
 

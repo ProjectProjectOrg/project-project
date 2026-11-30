@@ -9,10 +9,8 @@ import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js"
 import { T3CodeAddressInvalid, T3CodeError } from "@pp/shared"
 import * as Effect from "effect/Effect"
 
-/** Reading threads and projects, and starting and messaging threads. */
 export const T3CODE_SCOPES = ["orchestration:read", "orchestration:operate"]
 
-/** Starting a thread needs the operate scope. */
 export const canStartThreads = (scopes: ReadonlyArray<string>) =>
   scopes.includes("orchestration:operate")
 
@@ -23,17 +21,11 @@ export const t3codeRedirectUri = (publicBaseUrl: string) =>
   new URL(T3CODE_OAUTH_CALLBACK_PATH, publicBaseUrl).toString()
 
 export type T3CodeServer = Readonly<{
-  /** The MCP resource the token is for, as T3 Code names it. */
   resource: string
   authorizationServerUrl: string
   metadata: AuthorizationServerMetadata
 }>
 
-/**
- * Finds the OAuth server behind an MCP URL (RFC 9728, then RFC 8414). A server
- * without protected-resource metadata, or one that can't register clients,
- * isn't a T3 Code we can sign in to.
- */
 export const discover = (mcpUrl: URL, fetchFn: FetchLike) =>
   Effect.tryPromise({
     try: () => discoverOAuthServerInfo(mcpUrl, { fetchFn }),
@@ -58,10 +50,6 @@ export const discover = (mcpUrl: URL, fetchFn: FetchLike) =>
     })
   )
 
-/**
- * Registers ProjectProject as a public client. T3 Code's client ids are
- * signed and stateless, so one registration stays valid across restarts.
- */
 export const register = (
   server: T3CodeServer,
   redirectUri: string,
@@ -112,11 +100,6 @@ export type T3CodeTokenGrant = Readonly<{
   scopes: ReadonlyArray<string>
 }>
 
-/**
- * Trades the code for an access token. T3 Code issues no refresh token, and
- * always sends `expires_in`; a grant without it is refused rather than
- * treated as never expiring.
- */
 export const exchange = (
   server: T3CodeServer,
   input: Readonly<{
@@ -151,10 +134,6 @@ export const exchange = (
     )
   )
 
-/**
- * Revokes an access token (RFC 7009). Best effort: a token T3 Code no longer
- * knows, or a machine that is offline, leaves nothing to clean up here.
- */
 export const revoke = (
   input: Readonly<{
     revocationEndpoint: string

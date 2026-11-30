@@ -1,6 +1,5 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { T3CodeOrgProjects, T3CodeProjectChoice } from "@pp/shared"
-import * as Result from "effect/reactivity/AsyncResult"
 
 import { AsyncView } from "@/components/shell/AsyncView"
 import { SettingsGroup } from "@/components/shell/settings/SettingsGroup"
@@ -12,7 +11,9 @@ import { SettingsSkeleton } from "@/components/shell/settings/SettingsSkeleton"
 import { userOrgs } from "@/features/organizations/atoms/orgs"
 import {
   setT3CodeProjectAtom,
-  t3codeOrgProjectsAtom
+  type T3CodeOrgProjectsRequest,
+  t3codeOrgProjectsAtom,
+  t3codeOrgProjectsRequest
 } from "@/features/t3code/atoms/t3code"
 import {
   effectiveT3Project,
@@ -23,23 +24,33 @@ import { m } from "@/paraglide/messages"
 
 import { SearchPicker } from "./SearchPicker"
 
-/**
- * For each organization the member is in, which project in their T3 Code
- * each project's tickets start in.
- */
 export function T3CodeProjects() {
   const orgs = useAtomValue(userOrgs())
-  if (!Result.isSuccess(orgs)) return null
-  return orgs.value.map((org) => (
-    <OrgProjects key={org.slug} orgSlug={org.slug} orgName={org.name} />
-  ))
+  return (
+    <AsyncView
+      result={orgs}
+      contained
+      onInitial={() => <SettingsSkeleton rows={2} />}
+      onFailure={() => (
+        <SettingsGroup>
+          <SettingsRow label={m.t3code_projects_orgs_error()} />
+        </SettingsGroup>
+      )}
+      onSuccess={({ value }) =>
+        value.map((org) => (
+          <OrgProjects key={org.slug} orgSlug={org.slug} orgName={org.name} />
+        ))
+      }
+    />
+  )
 }
 
 function OrgProjects({
   orgSlug,
   orgName
 }: Readonly<{ orgSlug: string; orgName: string }>) {
-  const projects = useAtomValue(t3codeOrgProjectsAtom(orgSlug))
+  const req = t3codeOrgProjectsRequest(orgSlug)
+  const projects = useAtomValue(t3codeOrgProjectsAtom(req))
   return (
     <SettingsSection
       title={m.t3code_projects_title({ org: orgName })}
@@ -62,7 +73,7 @@ function OrgProjects({
               value.projects.map((project) => (
                 <ProjectRow
                   key={project.slug}
-                  orgSlug={orgSlug}
+                  req={req}
                   view={value}
                   project={project}
                 />
@@ -82,16 +93,17 @@ const pickerItem = (t3Project: T3CodeOrgProjects["t3Projects"][number]) => ({
 })
 
 function ProjectRow({
-  orgSlug,
+  req,
   view,
   project
 }: Readonly<{
-  orgSlug: string
+  req: T3CodeOrgProjectsRequest
   view: T3CodeOrgProjects
   project: T3CodeProjectChoice
 }>) {
-  const set = useAtomSet(setT3CodeProjectAtom(orgSlug))
-  const state = useAtomValue(setT3CodeProjectAtom(orgSlug))
+  const mutation = setT3CodeProjectAtom({ req, slug: project.slug })
+  const set = useAtomSet(mutation)
+  const state = useAtomValue(mutation)
   const effective = effectiveT3Project(project)
   const suggested = view.t3Projects.find(
     (t3Project) => t3Project.id === project.suggestedT3ProjectId
@@ -142,7 +154,6 @@ function ProjectRow({
         ]}
         onChange={(t3ProjectId) =>
           set({
-            slug: project.slug,
             t3ProjectId,
             t3ProjectTitle: titleOf(t3ProjectId)
           })

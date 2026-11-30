@@ -25,6 +25,7 @@ import {
   type SprintPageProps
 } from "@/features/sprints/components/SprintCommandPages"
 import { SprintPlanPage } from "@/features/sprints/components/SprintPlanPage"
+import { TicketT3CodeStartPage } from "@/features/t3code/components/StartTicketPage"
 import { TicketAssigneeCommands } from "@/features/tickets/components/command-pages/TicketAssigneeCommands"
 import {
   TicketArchivePage,
@@ -167,6 +168,7 @@ const COMMAND_PAGES: Readonly<
   ticketStackBranch: ticketPage((props) => (
     <TicketBranchPickCommand {...props} mode="stack" />
   )),
+  ticketT3Code: ticketPage(TicketT3CodeStartPage),
   switchOrg: SwitchOrgCommands,
   switchProject: SwitchProjectPage,
   createProject: CreateProjectPage,

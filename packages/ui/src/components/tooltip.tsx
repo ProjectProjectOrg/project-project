@@ -392,7 +392,6 @@ const cardContentClass = "w-max max-w-[min(24rem,calc(100vw-16px))] px-2.5 py-2"
 const contentClass =
   "w-max whitespace-nowrap [&[class*='max-w-']]:whitespace-normal"
 
-// Whether a tooltip's content wraps: its caller set a max width.
 const wraps = (registration: { className?: string } | null | undefined) =>
   registration?.className?.includes("max-w-") ?? false
 

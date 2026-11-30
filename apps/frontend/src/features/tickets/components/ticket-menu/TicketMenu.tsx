@@ -21,7 +21,8 @@ import {
   FlagOff,
   MoreHorizontal,
   Split,
-  Trash2
+  Trash2,
+  T3CodeMark
 } from "@pp/ui/icons"
 import { Popover } from "@pp/ui/popover"
 import { Link } from "@tanstack/react-router"
@@ -48,6 +49,7 @@ import {
 } from "@/features/sprints/atoms/sprintList"
 import { SubscribeMenuItem } from "@/features/subscriptions/components/SubscribeMenuItem"
 import { useCanSubscribe } from "@/features/subscriptions/hooks/useCanSubscribe"
+import { useT3CodeConnected } from "@/features/t3code/components/T3CodeStartWarmer"
 import type { RelatedKind } from "@/features/tickets/atoms/createTicket"
 import type { MarkRowRelation } from "@/features/tickets/atoms/markRowRelation"
 import type { RemoveTickets } from "@/features/tickets/atoms/removeTickets"
@@ -247,6 +249,7 @@ function TicketMenuItems({
     selectionKey(slug, ticket.id)
   )
   const single = count === 1
+  const t3codeConnected = useT3CodeConnected()
   const checks = single
     ? ticket
     : { ...sharedTicketFields(selectedTickets), id: ticket.id }
@@ -318,6 +321,9 @@ function TicketMenuItems({
           onPatch={onPatch}
         />
       </Fragment>
+    ),
+    single && !archived && t3codeConnected && (
+      <StartInT3CodeItem key="t3code" onOpen={() => openPage("ticketT3Code")} />
     ),
     single && subscribable && (
       <Fragment key="subscribe">
@@ -408,6 +414,19 @@ function TicketMenuItems({
       {section}
     </Fragment>
   ))
+}
+
+function StartInT3CodeItem({ onOpen }: Readonly<{ onOpen: () => void }>) {
+  return (
+    <DropdownMenuItem onClick={onOpen} className="cursor-pointer">
+      <T3CodeMark className="size-4" />
+      {m.t3code_start_menu_item()}
+      <DropdownMenuShortcut
+        keys={appHotkeys["tickets.start-t3code"].defaultHotkey}
+        keyLabels={keyLabels()}
+      />
+    </DropdownMenuItem>
+  )
 }
 
 function RemoveFromSprintItem({ ticketId }: Readonly<{ ticketId: TicketId }>) {

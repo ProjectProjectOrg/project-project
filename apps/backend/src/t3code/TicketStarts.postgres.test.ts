@@ -8,6 +8,7 @@ import { T3CodeHost } from "@pp/integration-t3code/Host"
 import { T3CodeLauncher, type LaunchInput } from "@pp/integration-t3code/Launch"
 import { T3CodeLaunchSettings } from "@pp/integration-t3code/LaunchSettings"
 import { TicketActivity } from "@pp/server-core/activity/TicketActivity"
+import * as KeyedLock from "@pp/server-core/locks/KeyedLock"
 import { makeTicketDocument } from "@pp/server-core/tickets/testing"
 import * as TicketDocs from "@pp/server-core/tickets/TicketDocs"
 import * as TicketQueries from "@pp/server-core/tickets/TicketQueries"
@@ -93,6 +94,8 @@ type Fixture = Effect.Success<typeof seed>
 type Fake = Readonly<{
   launches: Array<LaunchInput>
   recorded: Array<TicketActivityChange>
+  held: Array<string>
+  heldWhileRecording: Array<ReadonlyArray<string>>
   launchFails: boolean
   docsFail: boolean
 }>
@@ -101,6 +104,8 @@ const fake = (overrides: Partial<Fake> = {}) =>
   ({
     launches: [],
     recorded: [],
+    held: [],
+    heldWhileRecording: [],
     launchFails: false,
     docsFail: false,
     ...overrides
@@ -137,9 +142,20 @@ const servicesFor = (state: Fake) =>
     Layer.mock(TicketActivity, {
       record: (_orgSlug, _slug, _document, changes, _cause, write) => {
         state.recorded.push(...changes.map((entry) => entry.change))
+        state.heldWhileRecording.push([...state.held])
         return write
       }
     }),
+    Layer.succeed(
+      KeyedLock.KeyedLock,
+      KeyedLock.KeyedLock.of({
+        withLock: (key, effect) =>
+          Effect.sync(() => state.held.push(key)).pipe(
+            Effect.andThen(effect),
+            Effect.ensuring(Effect.sync(() => state.held.pop()))
+          )
+      })
+    ),
     Layer.mock(T3CodeLaunchSettings, {
       get: () =>
         Effect.succeed({
@@ -170,10 +186,10 @@ const start = (
   fixture: Fixture,
   state: Fake,
   clientRequestId: string,
-  instructions?: string
+  promptTemplate?: string
 ) =>
   Effect.flatMap(TicketStarts.T3CodeTicketStarts, (starts) =>
-    starts.start(ticket.id, { clientRequestId, instructions })
+    starts.start(ticket.id, { clientRequestId, promptTemplate })
   ).pipe(
     Effect.provideService(ProjectScope, {
       userId: fixture.userId,
@@ -201,12 +217,7 @@ describe.skipIf(!databaseUrl)("Starting a ticket in T3 Code", () => {
       Effect.gen(function* () {
         const fixture = yield* seed
         const state = fake()
-        const result = yield* start(
-          fixture,
-          state,
-          "request-1",
-          "  Keep it small.  "
-        )
+        const result = yield* start(fixture, state, "request-1")
         expect(result).toMatchObject({
           threadId: "thread-1",
           link: "https://t3.example/threads/thread-1",
@@ -217,8 +228,7 @@ describe.skipIf(!databaseUrl)("Starting a ticket in T3 Code", () => {
             projectId: fixture.projectId,
             clientRequestId: "request-1",
             title: "T-1: Fix the login redirect",
-            message:
-              "Work on T-1 on fix/T-1-fix-the-login-redirect.\n\nKeep it small.",
+            message: "Work on T-1 on fix/T-1-fix-the-login-redirect.",
             branch: "fix/T-1-fix-the-login-redirect",
             baseRef: "origin/HEAD"
           }
@@ -235,6 +245,31 @@ describe.skipIf(!databaseUrl)("Starting a ticket in T3 Code", () => {
           { thread_id: "thread-1", ticket_id: "T-1" }
         ])
       }).pipe(Effect.scoped)
+  )
+
+  it.live("records the start while holding the ticket's write lock", () =>
+    Effect.gen(function* () {
+      const fixture = yield* seed
+      const state = fake()
+      yield* start(fixture, state, "request-1")
+      expect(state.heldWhileRecording).toEqual([
+        [KeyedLock.LockKey.ticketWrite(fixture.orgSlug, fixture.slug, "T-1")]
+      ])
+    }).pipe(Effect.scoped)
+  )
+
+  it.live("launches the prompt as the member edited it for this start", () =>
+    Effect.gen(function* () {
+      const fixture = yield* seed
+      const state = fake()
+      yield* start(
+        fixture,
+        state,
+        "request-1",
+        "Fix {{ticket.id}}.\n\nKeep it small."
+      )
+      expect(state.launches[0]?.message).toBe("Fix T-1.\n\nKeep it small.")
+    }).pipe(Effect.scoped)
   )
 
   it.live("returns the stored start on a retry without starting again", () =>
@@ -266,7 +301,6 @@ describe.skipIf(!databaseUrl)("Starting a ticket in T3 Code", () => {
       const state = fake({ docsFail: true })
       const exit = yield* start(fixture, state, "request-1").pipe(Effect.exit)
       expect(exit._tag).toBe("Failure")
-      // Gone, so a retry records it (T3 Code returns the same thread).
       expect(yield* storedStarts(fixture)).toEqual([])
     }).pipe(Effect.scoped)
   )

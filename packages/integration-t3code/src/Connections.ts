@@ -47,11 +47,6 @@ const EnvironmentIdentity = Schema.Struct({
 const decodeEnvironmentIdentity =
   Schema.decodeUnknownEffect(EnvironmentIdentity)
 
-/**
- * The authorization-server metadata a pending sign-in keeps: what the code
- * exchange needs, and the RFC 7009 revocation endpoint, which the SDK's
- * metadata type doesn't name.
- */
 const StoredServerMetadata = Schema.Struct({
   issuer: Schema.String,
   authorization_endpoint: Schema.String,
@@ -67,8 +62,6 @@ const decodeStoredServerMetadata =
 
 const isT3CodeError = Schema.is(T3CodeError)
 
-// T3 Code reports a refused call as `{ code, message }` JSON; the message is
-// written for people.
 const ToolFailure = Schema.fromJsonString(
   Schema.Struct({ message: Schema.String })
 )
@@ -99,11 +92,6 @@ export const notConnected: PersonalT3Code = {
 const fromDate = (date: Date | null) =>
   date === null ? null : DateTime.fromDateUnsafe(date)
 
-/**
- * The profile a member sees. An expired sign-in needs reconnecting whatever
- * the stored status says; a stored `reconnect_required` means T3 Code refused
- * the token before it expired, so it was revoked.
- */
 export const toProfile = (row: IntegrationRow, now: Date) => {
   const expired = row.expiresAt.getTime() <= now.getTime()
   const revoked = row.status === "reconnect_required"
@@ -122,7 +110,6 @@ export const toProfile = (row: IntegrationRow, now: Date) => {
   } satisfies PersonalT3Code
 }
 
-/** Reads which T3 Code the token belongs to; also proves the token works. */
 const readEnvironment = (mcpUrl: string, accessToken: string) =>
   callTool({
     mcpUrl,
@@ -149,7 +136,8 @@ const checkErrorOf = (error: T3CodeCallError | T3CodeError) =>
     T3CodeUnauthorized: () => "revoked",
     T3CodeUnreachable: () => "unreachable",
     T3CodeToolFailed: () => "tool_failed",
-    T3CodeError: ({ reason }) => reason
+    T3CodeError: ({ reason }) =>
+      reason === "t3code_unreachable" ? "unreachable" : reason
   })
 
 export class T3CodeConnections extends Context.Service<
@@ -171,10 +159,6 @@ export class T3CodeConnections extends Context.Service<
       userId: string
     ) => Effect.Effect<PersonalT3Code, T3CodeNotConnected>
     disconnectProfile: (userId: string) => Effect.Effect<PersonalT3Code>
-    /**
-     * Calls a tool on the member's T3 Code with their sign-in. A refused
-     * token marks the connection as needing a reconnect.
-     */
     callTool: (
       userId: string,
       name: string,
@@ -333,8 +317,6 @@ const make = Effect.gen(function* () {
           () => new T3CodeError({ reason: "t3code_oauth_state_invalid" })
         )
       )
-      // RFC 9207: T3 Code names itself in the redirect; a different issuer
-      // means the code came from somewhere else.
       if (input.iss !== null && input.iss !== metadata.issuer) {
         return yield* new T3CodeError({ reason: "t3code_issuer_mismatch" })
       }
@@ -409,15 +391,13 @@ const make = Effect.gen(function* () {
           set: values
         })
         .pipe(Effect.orDie)
-      // A reconnect replaces the old sign-in, so it shouldn't linger in the
-      // member's Sharing & access list.
       if (Option.isSome(previous)) yield* revokeRow(previous.value)
       return yield* getProfile(userId)
     }
   )
 
   const recordCheck = (
-    userId: string,
+    checked: IntegrationRow,
     result:
       | Readonly<{ ok: true; label: string | null }>
       | Readonly<{ ok: false; error: string }>
@@ -437,8 +417,6 @@ const make = Effect.gen(function* () {
                 lastCheckError: null
               }
             : {
-                // Only a refused token needs reconnecting; an offline
-                // machine keeps its connection.
                 status:
                   result.error === "revoked" ? "reconnect_required" : "active",
                 updatedAt: now,
@@ -446,7 +424,15 @@ const make = Effect.gen(function* () {
                 lastCheckError: result.error
               }
         )
-        .where(eq(userT3codeIntegration.userId, userId))
+        .where(
+          and(
+            eq(userT3codeIntegration.userId, checked.userId),
+            eq(
+              userT3codeIntegration.encryptedAccessToken,
+              checked.encryptedAccessToken
+            )
+          )
+        )
         .pipe(Effect.orDie)
     })
 
@@ -473,7 +459,7 @@ const make = Effect.gen(function* () {
         })
       })
     )
-    yield* recordCheck(userId, outcome)
+    yield* recordCheck(row, outcome)
     return yield* getProfile(userId)
   })
 
@@ -527,7 +513,7 @@ const make = Effect.gen(function* () {
       }),
       Effect.catchTags({
         T3CodeUnauthorized: () =>
-          recordCheck(userId, { ok: false, error: "revoked" }).pipe(
+          recordCheck(row, { ok: false, error: "revoked" }).pipe(
             Effect.andThen(
               Effect.fail(new T3CodeReconnectRequired({ reason: "revoked" }))
             )
