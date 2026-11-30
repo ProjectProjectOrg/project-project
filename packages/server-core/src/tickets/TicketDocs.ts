@@ -40,7 +40,7 @@ import * as KeyedLock from "../locks/KeyedLock"
 import { markdownFileContent, ticketFileBody } from "../markdown/fileContent"
 import * as Markdown from "../markdown/Markdown"
 import { FinishedStatuses } from "../projects/FinishedStatuses"
-import { subscriptionIntents } from "../subscriptions/intents"
+import { commentChanges, subscriptionIntents } from "../subscriptions/intents"
 import { clearFlagWhenFinished } from "./ticketPatch"
 
 const TicketFrontmatterOnDisk = Schema.Struct({
@@ -578,27 +578,27 @@ const make = Effect.gen(function* () {
     )
   })
 
-  const write = Effect.fn("TicketDocs.write")(function* (
+  const writeContent = Effect.fn("TicketDocs.write")(function* (
     orgSlug: string,
     slug: string,
     id: string,
-    document: TicketDocument
+    content: string
   ) {
     return yield* annotateTicketDoc(
       "write",
       orgSlug,
       slug,
       { ticketId: id },
-      markdown.writeTicketWithRegion(
-        orgSlug,
-        slug,
-        id,
-        encodeFrontmatter(document),
-        document.body,
-        document.commentsRegion
-      )
+      markdown.writeTicketFileRaw(orgSlug, slug, id, content)
     )
   })
+
+  const write = (
+    orgSlug: string,
+    slug: string,
+    id: string,
+    document: TicketDocument
+  ) => writeContent(orgSlug, slug, id, ticketFileContent(document))
 
   const update = Effect.fn("TicketDocs.update")(function* <E, R>(
     orgSlug: string,
@@ -661,11 +661,16 @@ const make = Effect.gen(function* () {
             activity.silent || finished === null
               ? []
               : ticketEvents(current, next, finished)
+          const content = ticketFileContent(next)
+          const comments = commentChanges(
+            current.commentsRegion,
+            next.commentsRegion
+          )
           return yield* Effect.gen(function* () {
             yield* ticketActivity.record(
               orgSlug,
               slug,
-              { kind: "ticket", id, content: ticketFileContent(next) },
+              { kind: "ticket", id, content },
               [
                 ...changes.map((change) =>
                   change.kind === "status_changed" &&
@@ -676,11 +681,13 @@ const make = Effect.gen(function* () {
                 ...(activity.silent ? [] : relationChanges(current, next))
               ],
               activity.cause ?? null,
-              write(orgSlug, slug, id, next),
+              writeContent(orgSlug, slug, id, content),
               events,
               {
-                subscriptions: subscriptionIntents(current, next),
-                notices: activity.silent ? [] : inboxNotices(current, next),
+                subscriptions: subscriptionIntents(current, next, comments),
+                notices: activity.silent
+                  ? []
+                  : inboxNotices(current, next, comments),
                 finished:
                   finished ??
                   (current.archivedAt === null && next.archivedAt !== null

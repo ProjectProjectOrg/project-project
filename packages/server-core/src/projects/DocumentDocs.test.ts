@@ -23,8 +23,18 @@ import {
 } from "@pp/shared"
 
 import { testActivityLayer } from "../activity/testing"
+import {
+  COMMENTS_END,
+  COMMENTS_START,
+  splitDescriptionAndCommentsRegion
+} from "../comments/comments-region"
 import * as GroupDocs from "../groups/GroupDocs"
 import * as KeyedLock from "../locks/KeyedLock"
+import {
+  markdownFileContent,
+  parseMarkdownFile,
+  ticketFileBody
+} from "../markdown/fileContent"
 import * as Markdown from "../markdown/Markdown"
 import * as TicketDocs from "../tickets/TicketDocs"
 import { FinishedStatuses } from "./FinishedStatuses"
@@ -205,13 +215,7 @@ it.effect(
 it.effect(
   "TicketDocs serializes typed ticket documents for disk writes",
   () => {
-    let written:
-      | {
-          id: string
-          frontmatter: Record<string, unknown>
-          body: string
-        }
-      | undefined
+    let written: { id: string; content: string } | undefined
 
     return Effect.gen(function* () {
       const docs = yield* TicketDocs.TicketDocs
@@ -239,25 +243,30 @@ it.effect(
 
       expect(written).toEqual({
         id: "T-2",
-        frontmatter: {
-          id: "T-2",
-          title: "Write tests",
-          status: ticketStatus("in_progress"),
-          type: TypeKey.make("chore"),
-          priority: "high",
-          rank: "a0",
-          tags: ["backend"],
-          branches: [
-            { branch: "chore/T-2-write-tests", pr: 42, prState: "open" }
-          ],
-          assignees: ["user-1", "user-2"],
-          archivedAt: null,
-          createdBy: "user-1",
-          createdAt: "2026-02-01T10:00:00.000Z",
-          updatedBy: "user-1",
-          updatedAt: "2026-02-02T10:00:00.000Z"
-        },
-        body: "# Write tests\n"
+        content: markdownFileContent(
+          {
+            id: "T-2",
+            title: "Write tests",
+            status: ticketStatus("in_progress"),
+            type: TypeKey.make("chore"),
+            priority: "high",
+            rank: "a0",
+            tags: ["backend"],
+            branches: [
+              { branch: "chore/T-2-write-tests", pr: 42, prState: "open" }
+            ],
+            assignees: ["user-1", "user-2"],
+            archivedAt: null,
+            createdBy: "user-1",
+            createdAt: "2026-02-01T10:00:00.000Z",
+            updatedBy: "user-1",
+            updatedAt: "2026-02-02T10:00:00.000Z"
+          },
+          ticketFileBody(
+            "# Write tests\n",
+            "<!-- pp:comments:start -->\n<!-- pp:comments:end -->"
+          )
+        )
       })
     }).pipe(
       Effect.provide(
@@ -268,18 +277,8 @@ it.effect(
           ),
           Layer.provide(
             makeMarkdown({
-              writeTicketWithRegion: (
-                _org,
-                _slug,
-                id,
-                frontmatter,
-                body,
-                region
-              ) => {
-                written = { id, frontmatter, body }
-                expect(region).toBe(
-                  "<!-- pp:comments:start -->\n<!-- pp:comments:end -->"
-                )
+              writeTicketFileRaw: (_org, _slug, id, content) => {
+                written = { id, content }
                 return Effect.void
               }
             })
@@ -289,6 +288,12 @@ it.effect(
     )
   }
 )
+
+const partsOf = (raw: string) => {
+  const { data, content } = parseMarkdownFile(raw)
+  const { description, region } = splitDescriptionAndCommentsRegion(content)
+  return { data, description, region }
+}
 
 it.effect("TicketDocs serializes concurrent document updates", () => {
   let stored: {
@@ -337,8 +342,7 @@ it.effect("TicketDocs serializes concurrent document updates", () => {
       .update("org", "project", "T-1", (document) =>
         Effect.succeed({
           ...document,
-          commentsRegion:
-            "<!-- pp:comments:start -->\ncomment\n<!-- pp:comments:end -->"
+          commentsRegion: `${COMMENTS_START}\ncomment\n${COMMENTS_END}`
         })
       )
       .pipe(Effect.forkChild)
@@ -348,7 +352,7 @@ it.effect("TicketDocs serializes concurrent document updates", () => {
     yield* Fiber.join(second)
 
     const document = yield* docs.read("org", "project", "T-1")
-    expect(document.body).toBe("# Updated body\n")
+    expect(document.body.trimEnd()).toBe("# Updated body")
     expect(document.commentsRegion).toContain("comment")
   }).pipe(
     Effect.provide(
@@ -360,16 +364,9 @@ it.effect("TicketDocs serializes concurrent document updates", () => {
         Layer.provide(
           makeMarkdown({
             readTicketParts: () => Effect.succeed(stored),
-            writeTicketWithRegion: (
-              _org,
-              _slug,
-              _id,
-              data,
-              description,
-              region
-            ) =>
+            writeTicketFileRaw: (_org, _slug, _id, raw) =>
               Effect.sync(() => {
-                stored = { data, description, region }
+                stored = partsOf(raw)
               })
           })
         )
@@ -439,8 +436,7 @@ it.effect(
             Effect.succeed({
               ...document,
               body: "# Second update\n",
-              commentsRegion:
-                "<!-- pp:comments:start -->\ncomment\n<!-- pp:comments:end -->"
+              commentsRegion: `${COMMENTS_START}\ncomment\n${COMMENTS_END}`
             }),
           (document) =>
             Effect.sync(() => {
@@ -456,7 +452,7 @@ it.effect(
       yield* Fiber.join(second)
 
       const document = yield* docs.read("org", "project", "T-1")
-      expect(document.body).toBe("# Second update\n")
+      expect(document.body.trimEnd()).toBe("# Second update")
       expect(published).toEqual(["# Updated body\n", "# Second update\n"])
       expect(document.commentsRegion).toContain("comment")
     }).pipe(
@@ -469,16 +465,9 @@ it.effect(
           Layer.provide(
             makeMarkdown({
               readTicketParts: () => Effect.succeed(stored),
-              writeTicketWithRegion: (
-                _org,
-                _slug,
-                _id,
-                data,
-                description,
-                region
-              ) =>
+              writeTicketFileRaw: (_org, _slug, _id, raw) =>
                 Effect.sync(() => {
-                  stored = { data, description, region }
+                  stored = partsOf(raw)
                 })
             })
           )
