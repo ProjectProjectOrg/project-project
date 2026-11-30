@@ -24,7 +24,8 @@ import {
   createEnvironmentId,
   command,
   exists,
-  isRunning,
+  ownerState,
+  type Running,
   processIdentity,
   location,
   readJson,
@@ -66,16 +67,82 @@ async function findEnvironment() {
   return environment
 }
 
-async function stop(environment: Environment) {
+function unverifiedOwnerMessage(
+  environment: Environment,
+  file: string,
+  pid: number
+) {
+  return [
+    `A previous dev:agent server for this worktree (pid ${pid}) exited without cleaning up.`,
+    "Its marker predates child-process tracking, so it cannot be cleared automatically.",
+    "",
+    "To recover:",
+    `  1. Check nothing from it is still running:  pgrep -fl "${environment.worktree}/node_modules"`,
+    "     Stop any leftover backend or Vite processes it lists, but leave",
+    "     `portless ... proxy start` running: every agent environment shares it.",
+    `  2. Remove the stale marker:                 rm "${file}"`,
+    "  3. Start again:                              bun run dev:agent"
+  ].join("\n")
+}
+
+/**
+ * Resolves `running.json` to the server that currently owns this worktree.
+ * A marker whose server, launcher and recorded children have all exited is
+ * cleared; anything that cannot be proven dead stops with recovery steps.
+ */
+async function liveOwner(environment: Environment) {
   const resources = registry.resources(environment)
   const file = path.join(resources, "running.json")
-  if (!(await exists(file))) return
+  if (!(await exists(file))) return undefined
   const owner = await readJson(file, decodeRunning)
-  if (!(await isRunning(owner)))
-    throw new Error(
-      `Server owner exited unexpectedly. Inspect ${file} and its remaining children before removing the marker`
-    )
-  await Bun.write(path.join(resources, "stop"), "stop\n")
+  const state = await ownerState(owner)
+  switch (state.kind) {
+    case "running":
+      return { owner, file }
+    case "stale":
+      await rm(file, { force: true })
+      await rm(path.join(resources, "stop"), { force: true })
+      process.stdout.write(
+        `Cleared the marker of a dev:agent server (pid ${owner.pid}) that exited without cleaning up\n`
+      )
+      return undefined
+    case "other-host":
+      throw new Error(
+        `This environment is marked as running on host ${owner.host}. Stop it there, or inspect ${file}`
+      )
+    case "leftovers":
+      throw new Error(
+        [
+          `A previous dev:agent server for this worktree (pid ${owner.pid}) exited, but processes it started are still running:`,
+          ...state.processes.map(
+            (process) => `  ${process.pid}  ${process.identity}`
+          ),
+          "",
+          `Stop them with: kill ${state.processes.map((process) => process.pid).join(" ")}`,
+          "Then rerun the command; the stale marker is cleared automatically."
+        ].join("\n")
+      )
+  }
+  throw new Error(unverifiedOwnerMessage(environment, file, owner.pid))
+}
+
+async function alreadyRunning(environment: Environment, owner: Running) {
+  const { origin } = await secretsFor(environment)
+  return new Error(
+    [
+      `dev:agent is already running for this worktree (pid ${owner.pid})${origin ? ` at ${origin}` : ""}.`,
+      "",
+      "Use that server (bun run dev:login prints a new magic link), or stop it first:",
+      "  bun run dev:agent:stop"
+    ].join("\n")
+  )
+}
+
+async function stop(environment: Environment) {
+  const live = await liveOwner(environment)
+  if (!live) return
+  const { owner, file } = live
+  await Bun.write(path.join(registry.resources(environment), "stop"), "stop\n")
   for (let attempt = 0; attempt < 80; attempt++) {
     if (
       !(await exists(file)) &&
@@ -151,6 +218,8 @@ async function start() {
         throw new Error(
           "Previous setup/cleanup is incomplete. Run bun run dev:agent:clean before retrying"
         )
+      const live = await liveOwner(existing)
+      if (live) throw await alreadyRunning(existing, live.owner)
       return existing
     }
     const entry = decodeEnvironment({
@@ -211,10 +280,8 @@ async function serve() {
       new URL(origin).protocol !== "https:"
     )
       throw new Error("Expected a local Portless origin")
-    if (
-      await exists(path.join(registry.resources(environment), "running.json"))
-    )
-      throw new Error("An agent server already owns this environment")
+    const live = await liveOwner(environment)
+    if (live) throw await alreadyRunning(environment, live.owner)
     const current = await migrationHistory(root)
     checkHistory(environment.migrations, current)
     if (environment.fixture !== fixtureVersion)
@@ -302,14 +369,7 @@ async function main() {
         const environment = await findEnvironment()
         if (environment.state !== "ready")
           throw new Error("Environment is not ready")
-        const runningFile = path.join(
-          registry.resources(environment),
-          "running.json"
-        )
-        if (
-          !(await exists(runningFile)) ||
-          !(await isRunning(await readJson(runningFile, decodeRunning)))
-        )
+        if (!(await liveOwner(environment)))
           throw new Error("Start this worktree with bun run dev:agent first")
         const infrastructure = await server(root, false)
         if (infrastructure.id !== environment.server)

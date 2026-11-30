@@ -159,12 +159,22 @@ export async function runServers(
   const launcherIdentity = await processIdentity(process.ppid)
   if (!launcherIdentity)
     throw new Error("Cannot establish Portless process identity")
-  await writeJson(runningFile, {
+  const marker = {
     pid: process.pid,
     host: hostname(),
     identity,
-    launcher: { pid: process.ppid, identity: launcherIdentity }
-  })
+    launcher: { pid: process.ppid, identity: launcherIdentity },
+    children: [] as Array<{ pid: number; identity: string }>
+  }
+  await writeJson(runningFile, marker)
+  // Recording each long-lived child lets a later start prove that a crashed
+  // server left nothing behind before it clears the marker automatically.
+  const track = async (child: Subprocess) => {
+    const childIdentity = await processIdentity(child.pid)
+    if (!childIdentity) return
+    marker.children.push({ pid: child.pid, identity: childIdentity })
+    await writeJson(runningFile, marker)
+  }
   const stopper = path.join(resources, "stop")
   await rm(stopper, { force: true })
   const port = await freePort()
@@ -177,6 +187,7 @@ export async function runServers(
       stderr: "inherit"
     }
   )
+  await track(backend)
   let frontend: Subprocess<"ignore", "inherit", "inherit"> | undefined
   let gallery: Subprocess<"ignore", "inherit", "inherit"> | undefined
   const galleryName = `pp-${environment.id}-gallery.projectproject`
@@ -239,6 +250,7 @@ export async function runServers(
       ],
       frontendOptions
     )
+    await track(frontend)
     const galleryPort = await freePort()
     gallery = Bun.spawn(
       [
@@ -258,6 +270,7 @@ export async function runServers(
         stderr: "inherit"
       }
     )
+    await track(gallery)
     await portless(registry, environment, env, [
       "alias",
       galleryName,
@@ -283,32 +296,45 @@ export async function runServers(
         gallery.exitCode !== null
       )
         throw new Error("An agent server exited")
+      // Portless runs this process in its own group, so a force-killed
+      // launcher would otherwise leave the servers running as orphans.
+      if (process.ppid !== marker.launcher.pid) {
+        process.stderr.write(
+          "Portless launcher exited; stopping agent servers\n"
+        )
+        break
+      }
       await Bun.sleep(250)
     }
   } finally {
+    // T3 sends SIGTERM to the whole process group and SIGKILL five seconds
+    // later, so shut everything down in parallel well within that window.
+    // Signal handlers stay installed until the marker is gone so a second
+    // signal cannot kill this process halfway through cleanup.
+    const children = [gallery, frontend, backend].filter(
+      (child) => child !== undefined
+    )
+    for (const child of children) child.kill("SIGTERM")
+    const aliasRemoval = galleryAliased
+      ? portless(registry, environment, env, [
+          "alias",
+          "--remove",
+          galleryName
+        ]).catch(() => {})
+      : undefined
+    await Promise.race([
+      Promise.all([...children.map((child) => child.exited), aliasRemoval]),
+      Bun.sleep(2500)
+    ])
+    for (const child of children)
+      if (child.exitCode === null && child.signalCode === null)
+        child.kill("SIGKILL")
+    await Promise.all(children.map((child) => child.exited))
+    await rm(runningFile, { force: true })
+    await rm(stopper, { force: true })
     process.off("SIGINT", stop)
     process.off("SIGTERM", stop)
     process.off("SIGHUP", stop)
-    for (const child of [gallery, frontend, backend]) {
-      if (!child) continue
-      child.kill("SIGTERM")
-      const finished = await Promise.race([
-        child.exited.then(() => true),
-        Bun.sleep(5000).then(() => false)
-      ])
-      if (!finished) {
-        child.kill("SIGKILL")
-        await child.exited
-      }
-    }
-    if (galleryAliased)
-      await portless(registry, environment, env, [
-        "alias",
-        "--remove",
-        galleryName
-      ]).catch(() => {})
-    await rm(runningFile, { force: true })
-    await rm(stopper, { force: true })
   }
 }
 
