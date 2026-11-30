@@ -1,0 +1,67 @@
+export const meta = {
+  title: "Model trigger",
+  group: "Primitives",
+  description:
+    "The button that opens a model picker: the provider's logo, the model and the effort it starts with. A field on the T3 Code settings page, a chip in the start composer's tray.",
+  sources: [
+    { kind: "own", name: "ModelTrigger", note: "built on Button and Badge" }
+  ]
+}
+
+## Overview
+
+Every state as a settings field and as a composer chip: a model with its provider account, one without, T3 Code's default (no effort), hover, and disabled while the models load.
+
+<Demo name="overview" title="All states" />
+
+## Usage
+
+```tsx
+import { ModelTrigger } from "@pp/ui/model-trigger"
+
+<PopoverTrigger
+  render={
+    <ModelTrigger
+      logo={<ProviderLogo driverKind={provider.driverKind} />}
+      name={modelLabel}
+      detail={providerName}
+      effort={effortLabel(effort)}
+      aria-label={m.t3code_launch_model_label()}
+    />
+  }
+/>
+```
+
+| Prop          | Type                       | Default   |
+| ------------- | -------------------------- | --------- |
+| `logo`        | `ReactNode`                |           |
+| `name`        | `string`                   |           |
+| `detail`      | `string \| null`           | `null`    |
+| `effort`      | `string \| null`           | `null`    |
+| `size`        | `"field" \| "chip"`        | `"field"` |
+
+It renders a `Button`, so a `PopoverTrigger` or `DropdownMenuTrigger` can use it as its `render`.
+
+## Rules
+
+### The logo says the provider
+
+The provider's logo stands in for its name, so the field reads as the model. The provider account (`detail`) shows only when it tells two apart, such as two Claude accounts. Logos come from svgl, with a light and a dark version where the mark is monochrome; agents without one get a robot.
+
+### The effort is a detail
+
+The effort follows the name in muted text, like a detail in a menu row, joined to the provider account with a dot ("Personal · Medium"). A badge drew the eye away from the model, which is what the field is about.
+
+### One field, one chip
+
+On a settings row it is a field with a chevron, like a select. In a composer's tray it is a ghost chip like the tray's other fields, without the chevron, so the tray reads as one row of choices.
+
+## Examples
+
+### Every provider
+
+<Demo name="providers" title="T3 Code's agents" />
+
+### In the start composer
+
+<Demo name="in-the-composer" title="Start in T3 Code" />

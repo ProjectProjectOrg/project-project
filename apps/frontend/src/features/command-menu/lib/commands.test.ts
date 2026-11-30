@@ -45,6 +45,7 @@ const context: CommandContext = {
   canCreateProjects: true,
   hasFeedbackDraft: false,
   canSendFeedback: true,
+  t3codeConnected: false,
   canHoldChildren: true,
   project: null,
   tickets: {

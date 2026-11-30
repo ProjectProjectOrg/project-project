@@ -362,7 +362,9 @@ export const layer = (statePath: string) =>
         branchExistsInstallation: (_installationId, owner, name, branch) =>
           repoOf(owner, name).pipe(
             Effect.map(({ repo }) => repo.branches.includes(branch))
-          )
+          ),
+        // The fake keeps no files.
+        readInstallationFile: () => Effect.succeed(null)
       })
     })
   )

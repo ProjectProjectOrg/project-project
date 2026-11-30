@@ -85,7 +85,8 @@ const makeGithub = (
     discoverInstallationProjectStates: () =>
       Effect.die("not used in callback tests"),
     listInstallationBranches: () => Effect.die("not used in callback tests"),
-    branchExistsInstallation: () => Effect.die("not used in callback tests")
+    branchExistsInstallation: () => Effect.die("not used in callback tests"),
+    readInstallationFile: () => Effect.die("not used in callback tests")
   }) satisfies GitHub.GitHub["Service"]
 
 const fakeSecrets = Layer.succeed(SecretCrypto.SecretCrypto, {

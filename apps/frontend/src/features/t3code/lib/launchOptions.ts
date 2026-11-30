@@ -33,7 +33,8 @@ export const modelGroups = (capabilities: T3CodeCapabilities) =>
   }))
 
 /** How a chosen model reads on its own: "Claude Opus 5.5 · Personal". */
-export const modelLabel = (
+/** The model as T3 Code names it, or its id when T3 Code didn't say. */
+export const modelName = (
   capabilities: T3CodeCapabilities | null,
   selection: Pick<T3CodeModelSelection, "instanceId" | "model">
 ) => {
@@ -41,7 +42,17 @@ export const modelLabel = (
     (candidate) => candidate.instanceId === selection.instanceId
   )
   const model = provider?.models.find((m) => m.id === selection.model)
-  const name = model?.label ?? selection.model
+  return model?.label ?? selection.model
+}
+
+export const modelLabel = (
+  capabilities: T3CodeCapabilities | null,
+  selection: Pick<T3CodeModelSelection, "instanceId" | "model">
+) => {
+  const provider = capabilities?.providers.find(
+    (candidate) => candidate.instanceId === selection.instanceId
+  )
+  const name = modelName(capabilities, selection)
   return provider === undefined ? name : `${name} · ${provider.name}`
 }
 

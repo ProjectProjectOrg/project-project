@@ -135,6 +135,7 @@ function PromptBody({
   return (
     <div className="flex flex-col gap-2">
       <PromptEditor
+        variant="settings"
         value={saved}
         onChange={onChange}
         onSubmit={onSave}

@@ -139,6 +139,7 @@ import { StorageHandlerLive } from "./storage/Handlers"
 import { TicketSubscriptionsHandlerLive } from "./subscriptions/Handlers"
 import { T3CodeHandlerLive } from "./t3code/Handlers"
 import { t3codeOauthRoutes } from "./t3code/OAuthRoutes"
+import { T3CODE_ICON_PATH, t3codeIconRoute } from "./t3code/ProjectIconRoutes"
 import { TagsHandlerLive } from "./tags/Handlers"
 import { TicketsHandlerLive } from "./tickets/Handlers"
 import { ToolsRouteLive } from "./tools/http"
@@ -544,6 +545,7 @@ export const RouteLive = Layer.mergeAll(
     "/api/figma-thumbnails/:orgSlug/:linkId",
     figmaThumbnailRoutes
   ),
+  HttpRouter.add("GET", T3CODE_ICON_PATH, t3codeIconRoute),
   HttpRouter.add(
     "GET",
     "/api/attachments/:orgSlug/:attachmentId",

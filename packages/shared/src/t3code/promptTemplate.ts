@@ -75,6 +75,33 @@ export const renderT3CodePrompt = (
     .replace(/\n{3,}/g, "\n\n")
     .trim()
 
+/**
+ * What a ticket fills in. The member writes their own note straight into
+ * the prompt when they start a ticket, so `instructions` is empty.
+ */
+export const ticketPromptValues = (
+  ticket: Readonly<{
+    id: string
+    title: string
+    type: string | null
+    status: string
+    body: string
+    branch: string | null
+  }>,
+  context: Readonly<{ url: string; projectName: string }>
+) =>
+  ({
+    "ticket.id": ticket.id,
+    "ticket.title": ticket.title,
+    "ticket.url": context.url,
+    "ticket.type": ticket.type ?? "",
+    "ticket.status": ticket.status,
+    "ticket.description": ticket.body,
+    "project.name": context.projectName,
+    branch: ticket.branch ?? suggestedBranchName(ticket),
+    instructions: ""
+  }) satisfies T3CodePromptValues
+
 const BRANCH_PREFIX = new Map([
   ["bug", "fix"],
   ["chore", "chore"]

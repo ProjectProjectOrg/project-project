@@ -12,9 +12,9 @@ import {
   NotFound,
   ProjectScope,
   renderT3CodePrompt,
+  ticketPromptValues,
   type StartT3CodeTicketInput,
   suggestedBranchName,
-  type T3CodePromptValues,
   type T3CodeTicketStart,
   type TicketDetail
 } from "@pp/shared"
@@ -91,7 +91,7 @@ const make = Effect.gen(function* () {
 
   const promptFor = Effect.fn("T3CodeTicketStarts.promptFor")(function* (
     ticket: TicketDetail,
-    instructions: string
+    edited: string | undefined
   ) {
     const scope = yield* ProjectScope
     const [launchSettings, project] = yield* Effect.all(
@@ -106,22 +106,15 @@ const make = Effect.gen(function* () {
       ],
       { concurrency: 2 }
     )
-    const values = {
-      "ticket.id": ticket.id,
-      "ticket.title": ticket.title,
-      "ticket.url": new URL(
+    const values = ticketPromptValues(ticket, {
+      url: new URL(
         `/orgs/${scope.orgSlug}/projects/${scope.slug}/tickets/${ticket.id}`,
         host.publicBaseUrl
       ).toString(),
-      "ticket.type": ticket.type ?? "",
-      "ticket.status": ticket.status,
-      "ticket.description": ticket.body,
-      "project.name": project[0]?.name ?? scope.slug,
-      branch: ticket.branch ?? suggestedBranchName(ticket),
-      instructions
-    } satisfies T3CodePromptValues
+      projectName: project[0]?.name ?? scope.slug
+    })
     return renderT3CodePrompt(
-      launchSettings.promptTemplate ?? DEFAULT_T3CODE_PROMPT_TEMPLATE,
+      edited ?? launchSettings.promptTemplate ?? DEFAULT_T3CODE_PROMPT_TEMPLATE,
       values
     )
   })
@@ -172,14 +165,17 @@ const make = Effect.gen(function* () {
 
       const ticket = yield* queries.get(ticketId)
       const branch = ticket.branch ?? suggestedBranchName(ticket)
-      const message = yield* promptFor(ticket, input.instructions?.trim() ?? "")
+      const message = yield* promptFor(ticket, input.promptTemplate)
       const launched = yield* launcher.launch(scope.userId, {
         projectId: scope.projectId,
         clientRequestId: input.clientRequestId,
         title: `${ticket.id}: ${ticket.title}`,
         message,
         branch,
-        baseRef: baseRefOf(ticket)
+        baseRef: baseRefOf(ticket),
+        t3Project: input.t3Project,
+        modelSelection: input.modelSelection,
+        workspace: input.workspace
       })
 
       const [stored] = yield* db

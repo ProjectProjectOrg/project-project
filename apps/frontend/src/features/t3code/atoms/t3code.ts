@@ -1,6 +1,8 @@
 import type {
   ConnectT3CodeInput,
+  StartT3CodeTicketInput,
   T3CodeOrgProjects,
+  TicketId,
   UpdateT3CodeLaunchSettingsInput
 } from "@pp/shared"
 import * as Effect from "effect/Effect"
@@ -24,6 +26,42 @@ export const t3codeProfileAtom = Atom.optimistic(t3codeProfileQuery)
 export const connectT3CodeAtom = Api.runtime.fn(
   Effect.fn("connectT3Code")(function* (input: ConnectT3CodeInput) {
     return yield* Api.use((client) => client.t3code.connect({ payload: input }))
+  })
+)
+
+export type StartT3CodeTicketRequest = Readonly<{
+  orgSlug: string
+  slug: string
+  ticketId: TicketId
+  // Made once per start and reused on a retry, so a retry never makes a
+  // second thread.
+  clientRequestId: string
+  // This start only, in place of the member's settings.
+  overrides: Pick<
+    StartT3CodeTicketInput,
+    "promptTemplate" | "t3Project" | "modelSelection" | "workspace"
+  >
+}>
+
+/**
+ * Starts a ticket in the member's T3 Code. The ticket's activity shows the
+ * start through the project's change events, so nothing is refreshed here.
+ */
+export const startT3CodeTicketAtom = Api.runtime.fn(
+  Effect.fn("startT3CodeTicket")(function* (input: StartT3CodeTicketRequest) {
+    return yield* Api.use((client) =>
+      client.t3code.startTicket({
+        params: {
+          orgSlug: input.orgSlug,
+          slug: input.slug,
+          id: input.ticketId
+        },
+        payload: {
+          ...input.overrides,
+          clientRequestId: input.clientRequestId
+        }
+      })
+    )
   })
 )
 

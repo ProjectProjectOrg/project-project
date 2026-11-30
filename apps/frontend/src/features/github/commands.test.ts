@@ -82,6 +82,7 @@ const contextFor = (
     canCreateProjects: false,
     hasFeedbackDraft: false,
     canSendFeedback: false,
+    t3codeConnected: false,
     canHoldChildren: true,
     project,
     tickets: ticketPermissions(actor),

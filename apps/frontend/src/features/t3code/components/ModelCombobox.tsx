@@ -1,5 +1,4 @@
 import type { T3CodeCapabilities, T3CodeModelSelection } from "@pp/shared"
-import { Button } from "@pp/ui/button"
 import {
   CommandMenu,
   CommandMenuCheck,
@@ -12,8 +11,9 @@ import {
   CommandMenuTabs,
   useHighlightedItem
 } from "@pp/ui/command-menu"
-import { ChevronDown, Star } from "@pp/ui/icons"
+import { Star } from "@pp/ui/icons"
 import { menuItemDetailClass } from "@pp/ui/menu-styles"
+import { ModelTrigger } from "@pp/ui/model-trigger"
 import { Popover, PopoverContent, PopoverTrigger } from "@pp/ui/popover"
 import { useEffect, useRef, useState, type RefObject } from "react"
 
@@ -22,7 +22,7 @@ import {
   effortOption,
   modelGroups,
   modelKey,
-  modelLabel,
+  modelName,
   modelRows,
   modelTabs,
   selectionFor,
@@ -32,6 +32,7 @@ import { keyLabels } from "@/lib/keyLabels"
 import { m } from "@/paraglide/messages"
 
 import { EffortPane, effortLabel, focusEffort } from "./EffortPane"
+import { ProviderLogo } from "./ProviderLogo"
 
 type Selection = T3CodeModelSelection | null
 
@@ -91,44 +92,59 @@ const selectionAt = (
 export function ModelCombobox({
   selection,
   capabilities,
+  trigger = "field",
   onChange
 }: Readonly<{
   selection: Selection
   capabilities: T3CodeCapabilities | null
+  // "chip": a composer field, like the new-ticket tray's.
+  trigger?: "field" | "chip"
   onChange: (selection: Selection) => void
 }>) {
   const [open, setOpen] = useState(false)
   const effort =
     capabilities === null ? null : chosenEffort(capabilities, selection)
-  const display =
+  const provider =
     selection === null
-      ? m.t3code_launch_model_default()
-      : effort === null
-        ? modelLabel(capabilities, selection)
-        : `${modelLabel(capabilities, selection)} · ${effortLabel(effort)}`
+      ? null
+      : (capabilities?.providers.find(
+          (candidate) => candidate.instanceId === selection.instanceId
+        ) ?? null)
+  // The account only tells apart two providers of the same kind (two
+  // Claude accounts); otherwise the logo says enough.
+  const sameKind =
+    provider === null
+      ? 0
+      : (capabilities?.providers.filter(
+          (candidate) => candidate.driverKind === provider.driverKind
+        ).length ?? 0)
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         disabled={capabilities === null}
         render={
-          <Button
-            type="button"
-            variant="field"
-            tone="strong"
-            size="lg"
+          <ModelTrigger
+            size={trigger}
             aria-label={m.t3code_launch_model_label()}
-            className="max-w-80 min-w-52 justify-between"
+            logo={
+              <ProviderLogo
+                driverKind={
+                  selection === null ? null : (provider?.driverKind ?? "")
+                }
+              />
+            }
+            name={
+              selection === null
+                ? m.t3code_launch_model_default()
+                : modelName(capabilities, selection)
+            }
+            detail={sameKind > 1 ? (provider?.name ?? null) : null}
+            effort={effort === null ? null : effortLabel(effort)}
           />
         }
-      >
-        <span className="truncate">{display}</span>
-        <ChevronDown
-          className="size-4 shrink-0 text-muted-foreground"
-          strokeWidth={1.75}
-        />
-      </PopoverTrigger>
+      />
       <PopoverContent
-        align="end"
+        align={trigger === "chip" ? "start" : "end"}
         sideOffset={6}
         className="w-[min(36rem,calc(100vw-2rem))] overflow-hidden p-0"
       >

@@ -127,6 +127,8 @@ export const T3CodeCapabilities = Schema.Struct({
   providers: Schema.Array(
     Schema.Struct({
       instanceId: Schema.String,
+      // The kind of agent (claudeAgent, codex, …), for its logo.
+      driverKind: Schema.NullOr(Schema.String),
       name: Schema.String,
       runtimeModes: Schema.NullOr(Schema.Array(T3CodeRuntimeMode)),
       models: Schema.Array(T3CodeModel)
@@ -135,11 +137,15 @@ export const T3CodeCapabilities = Schema.Struct({
 })
 export type T3CodeCapabilities = Schema.Schema.Type<typeof T3CodeCapabilities>
 
-/** A project in the member's T3 Code, with its git remote when it has one. */
+/**
+ * A project in the member's T3 Code, with its git remote when it has one,
+ * and the favicon T3 Code found in it (a path in the repository).
+ */
 export const T3CodeProject = Schema.Struct({
   id: Schema.String,
   title: Schema.String,
-  repository: Schema.NullOr(Schema.String)
+  repository: Schema.NullOr(Schema.String),
+  faviconPath: Schema.NullOr(Schema.String)
 })
 export type T3CodeProject = Schema.Schema.Type<typeof T3CodeProject>
 
@@ -166,13 +172,23 @@ export type T3CodeOrgProjects = Schema.Schema.Type<typeof T3CodeOrgProjects>
 /**
  * Starting a ticket in the member's T3 Code. `clientRequestId` is made once
  * per start and reused on a retry, so a retry never makes a second thread.
+ * The prompt, T3 Code project, model and working copy override the
+ * member's settings for this start only.
  */
 export const StartT3CodeTicketInput = Schema.Struct({
+  t3Project: Schema.optional(
+    Schema.Struct({ id: Schema.String, title: Schema.String })
+  ),
+  // Null is T3 Code's default model.
+  modelSelection: Schema.optional(Schema.NullOr(T3CodeModelSelection)),
+  workspace: Schema.optional(T3CodeWorkspace),
   clientRequestId: Schema.String.pipe(
     Schema.check(Schema.isMinLength(8), Schema.isMaxLength(128))
   ),
-  instructions: Schema.optional(
-    Schema.String.pipe(Schema.check(Schema.isMaxLength(10_000)))
+  // The prompt as the member edited it for this start: their template with
+  // their note where `{{instructions}}` was.
+  promptTemplate: Schema.optional(
+    Schema.String.pipe(Schema.check(Schema.isMaxLength(20_000)))
   )
 })
 export type StartT3CodeTicketInput = Schema.Schema.Type<

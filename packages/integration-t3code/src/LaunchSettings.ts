@@ -41,6 +41,7 @@ const Capabilities = Schema.Struct({
   providers: Schema.Array(
     Schema.Struct({
       providerInstanceId: Schema.String,
+      driverKind: Schema.optional(Schema.String),
       displayName: Schema.optional(Schema.String),
       // Why a provider can't run: disabled, not signed in, …
       constraints: Schema.optional(Schema.Array(Schema.String)),
@@ -76,6 +77,8 @@ const ProjectPage = Schema.Struct({
           Schema.Struct({ canonicalKey: Schema.optional(Schema.String) })
         )
       ),
+      workspaceRoot: Schema.optional(Schema.String),
+      faviconPath: Schema.optional(Schema.NullOr(Schema.String)),
       archivedAt: Schema.optional(Schema.NullOr(Schema.String)),
       deletedAt: Schema.optional(Schema.NullOr(Schema.String))
     })
@@ -88,6 +91,23 @@ const decodeProjectPage = Schema.decodeUnknownEffect(ProjectPage)
 const MAX_PROJECT_PAGES = 10
 
 const isRuntimeMode = Schema.is(T3CodeRuntimeMode)
+
+/**
+ * A favicon path T3 Code reported, relative to the project's folder. T3
+ * Code sends some as absolute paths on the member's machine; those inside
+ * the project become relative, and any other absolute path is dropped, so
+ * a machine's folder layout never leaves it.
+ */
+export const repositoryPath = (
+  workspaceRoot: string | undefined,
+  path: string | null
+) => {
+  if (path === null) return null
+  if (!path.startsWith("/")) return path
+  if (workspaceRoot === undefined) return null
+  const root = workspaceRoot.endsWith("/") ? workspaceRoot : `${workspaceRoot}/`
+  return path.startsWith(root) ? path.slice(root.length) : null
+}
 
 const unreadable = (what: string) =>
   new T3CodeError({ reason: `t3code_${what}_unreadable` })
@@ -203,6 +223,7 @@ const make = Effect.gen(function* () {
           )
           .map((provider) => ({
             instanceId: provider.providerInstanceId,
+            driverKind: provider.driverKind ?? null,
             name: provider.displayName ?? provider.providerInstanceId,
             runtimeModes:
               provider.runtimeModes === undefined
@@ -253,7 +274,11 @@ const make = Effect.gen(function* () {
         projects.push({
           id: project.id,
           title: project.title,
-          repository: project.repositoryIdentity?.canonicalKey ?? null
+          repository: project.repositoryIdentity?.canonicalKey ?? null,
+          faviconPath: repositoryPath(
+            project.workspaceRoot,
+            project.faviconPath ?? null
+          )
         })
       }
       if (decoded.nextCursor === undefined || decoded.nextCursor === null) {

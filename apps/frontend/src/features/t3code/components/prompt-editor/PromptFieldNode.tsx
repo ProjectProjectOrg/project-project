@@ -1,4 +1,4 @@
-import type { T3CodePromptField } from "@pp/shared"
+import type { T3CodePromptField, T3CodePromptValues } from "@pp/shared"
 import { Chip } from "@pp/ui/chip"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@pp/ui/tooltip"
 import {
@@ -9,12 +9,41 @@ import {
   type SerializedLexicalNode,
   type Spread
 } from "lexical"
-import type { ReactNode } from "react"
+import { createContext, type ReactNode, use } from "react"
 
 import {
   promptFieldHint,
   promptFieldLabel
 } from "@/features/t3code/lib/promptFields"
+
+/** The values a ticket fills in, when the editor is for one ticket. */
+export const PromptFieldValues = createContext<T3CodePromptValues | null>(null)
+
+// A description can be long; the tooltip shows its start.
+const VALUE_PREVIEW = 240
+
+const preview = (value: string) =>
+  value.length > VALUE_PREVIEW
+    ? `${value.slice(0, VALUE_PREVIEW).trimEnd()}…`
+    : value
+
+/**
+ * Hovering a chip says what it fills in: this ticket's value when there is
+ * one, otherwise the line the slash menu shows when inserting it.
+ */
+function PromptFieldChip({ field }: Readonly<{ field: T3CodePromptField }>) {
+  const value = use(PromptFieldValues)?.[field] ?? ""
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<Chip kind="label" className="mx-0.5" />}>
+        {promptFieldLabel(field)}
+      </TooltipTrigger>
+      <TooltipContent className="max-w-64">
+        {value.trim() === "" ? promptFieldHint(field) : preview(value)}
+      </TooltipContent>
+    </Tooltip>
+  )
+}
 
 type SerializedPromptFieldNode = Spread<
   { field: T3CodePromptField },
@@ -80,19 +109,8 @@ export class PromptFieldNode extends DecoratorNode<ReactNode> {
     return `{{${this.__field}}}`
   }
 
-  // Hovering a chip says what it fills in, the line the slash menu shows
-  // when inserting it.
   decorate() {
-    return (
-      <Tooltip>
-        <TooltipTrigger render={<Chip kind="label" className="mx-0.5" />}>
-          {promptFieldLabel(this.__field)}
-        </TooltipTrigger>
-        <TooltipContent className="max-w-64">
-          {promptFieldHint(this.__field)}
-        </TooltipContent>
-      </Tooltip>
-    )
+    return <PromptFieldChip field={this.__field} />
   }
 }
 

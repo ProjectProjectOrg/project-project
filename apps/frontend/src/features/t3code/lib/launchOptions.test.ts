@@ -20,6 +20,7 @@ const capabilities: T3CodeCapabilities = {
   providers: [
     {
       instanceId: "codex",
+      driverKind: "codex",
       name: "Codex",
       runtimeModes: null,
       models: [
@@ -41,6 +42,7 @@ const capabilities: T3CodeCapabilities = {
     },
     {
       instanceId: "claudeAgent",
+      driverKind: "claudeAgent",
       name: "Claude",
       runtimeModes: ["approval-required", "full-access"],
       models: [

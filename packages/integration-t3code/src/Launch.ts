@@ -11,7 +11,8 @@ import {
   T3CodeNotConnected,
   T3CodeProjectNotChosen,
   T3CodeReconnectRequired,
-  type T3CodeLaunchSettings as LaunchSettingsDto
+  type T3CodeLaunchSettings as LaunchSettingsDto,
+  type T3CodeModelSelection
 } from "@pp/shared"
 import { and, eq } from "drizzle-orm"
 import * as Context from "effect/Context"
@@ -41,6 +42,11 @@ export type LaunchInput = Readonly<{
   branch: string
   // The branch a new worktree starts from.
   baseRef: string
+  // This start only, in place of the member's settings.
+  t3Project?: Readonly<{ id: string; title: string }>
+  // Null is T3 Code's default model.
+  modelSelection?: T3CodeModelSelection | null
+  workspace?: LaunchSettingsDto["workspace"]
 }>
 
 export type LaunchedThread = Readonly<{
@@ -164,19 +170,25 @@ const make = Effect.gen(function* () {
     const [launchSettings, t3Project, capabilities] = yield* Effect.all(
       [
         settings.get(userId),
-        t3ProjectFor(userId, input.projectId),
+        input.t3Project === undefined
+          ? t3ProjectFor(userId, input.projectId)
+          : Effect.succeed(input.t3Project),
         settings.capabilities(userId)
       ],
       { concurrency: 3 }
     )
-    const model = launchSettings.modelSelection
+    const model =
+      input.modelSelection === undefined
+        ? launchSettings.modelSelection
+        : input.modelSelection
+    const workspace = input.workspace ?? launchSettings.workspace
     // Left out, the model and modes are T3 Code's defaults.
     const args: Record<string, Schema.Json> = {
       projectId: t3Project.id,
       title: input.title,
       message: input.message,
       clientRequestId: input.clientRequestId,
-      workspaceStrategy: workspaceStrategy(launchSettings.workspace, input)
+      workspaceStrategy: workspaceStrategy(workspace, input)
     }
     if (model !== null) {
       args.modelSelection = {

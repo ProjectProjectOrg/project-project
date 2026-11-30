@@ -170,10 +170,10 @@ const start = (
   fixture: Fixture,
   state: Fake,
   clientRequestId: string,
-  instructions?: string
+  promptTemplate?: string
 ) =>
   Effect.flatMap(TicketStarts.T3CodeTicketStarts, (starts) =>
-    starts.start(ticket.id, { clientRequestId, instructions })
+    starts.start(ticket.id, { clientRequestId, promptTemplate })
   ).pipe(
     Effect.provideService(ProjectScope, {
       userId: fixture.userId,
@@ -201,12 +201,7 @@ describe.skipIf(!databaseUrl)("Starting a ticket in T3 Code", () => {
       Effect.gen(function* () {
         const fixture = yield* seed
         const state = fake()
-        const result = yield* start(
-          fixture,
-          state,
-          "request-1",
-          "  Keep it small.  "
-        )
+        const result = yield* start(fixture, state, "request-1")
         expect(result).toMatchObject({
           threadId: "thread-1",
           link: "https://t3.example/threads/thread-1",
@@ -217,8 +212,7 @@ describe.skipIf(!databaseUrl)("Starting a ticket in T3 Code", () => {
             projectId: fixture.projectId,
             clientRequestId: "request-1",
             title: "T-1: Fix the login redirect",
-            message:
-              "Work on T-1 on fix/T-1-fix-the-login-redirect.\n\nKeep it small.",
+            message: "Work on T-1 on fix/T-1-fix-the-login-redirect.",
             branch: "fix/T-1-fix-the-login-redirect",
             baseRef: "origin/HEAD"
           }
@@ -235,6 +229,20 @@ describe.skipIf(!databaseUrl)("Starting a ticket in T3 Code", () => {
           { thread_id: "thread-1", ticket_id: "T-1" }
         ])
       }).pipe(Effect.scoped)
+  )
+
+  it.live("launches the prompt as the member edited it for this start", () =>
+    Effect.gen(function* () {
+      const fixture = yield* seed
+      const state = fake()
+      yield* start(
+        fixture,
+        state,
+        "request-1",
+        "Fix {{ticket.id}}.\n\nKeep it small."
+      )
+      expect(state.launches[0]?.message).toBe("Fix T-1.\n\nKeep it small.")
+    }).pipe(Effect.scoped)
   )
 
   it.live("returns the stored start on a retry without starting again", () =>

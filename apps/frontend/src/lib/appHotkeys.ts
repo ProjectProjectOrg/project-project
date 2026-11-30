@@ -142,6 +142,10 @@ export const appHotkeys = defineAppHotkeys({
     hotkey: "F",
     meta: { name: m.tickets_command_flag(), group: ticket }
   },
+  "tickets.start-t3code": {
+    hotkey: "Shift+T",
+    meta: { name: m.t3code_start_command(), group: ticket }
+  },
   "tickets.edit-description": {
     hotkey: "E",
     meta: { name: m.tickets_description_edit(), group: ticket }

@@ -25,6 +25,7 @@ import {
   ticketSubscribers,
   ticketSubscribersRequest
 } from "@/features/subscriptions/atoms/ticketSubscribers"
+import { t3codeProfileAtom } from "@/features/t3code/atoms/t3code"
 import {
   ticketDetail,
   ticketRequest
@@ -130,6 +131,7 @@ export const commandContext = Atom.family((key: CommandContextKey) =>
       canCreateProjects: org.call("projects", "create"),
       hasFeedbackDraft: get(hasFeedbackDraft(orgSlug)),
       canSendFeedback: feedback?.enabled ?? false,
+      t3codeConnected: success(get(t3codeProfileAtom))?.connected ?? false,
       projectActor: actor,
       project: projectReq === null ? null : success(get(project(projectReq))),
       tickets: actor === null ? NO_PROJECT_TICKETS : ticketPermissions(actor),
