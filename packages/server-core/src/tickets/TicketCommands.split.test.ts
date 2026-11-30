@@ -250,6 +250,7 @@ const FakeTicketIndex = Layer.succeed(TicketIndex.TicketIndex, {
         .map((document) => entryFromDocument(document, (id) => indexed.get(id)))
     ),
   gitEntries: () => Effect.succeed([]),
+  titles: () => Effect.succeed([]),
   query: () => Effect.succeed([]),
   querySections: () => Effect.succeed(new Map()),
   sequence: () => Effect.succeed([]),

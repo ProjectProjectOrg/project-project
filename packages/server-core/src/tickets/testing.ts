@@ -815,6 +815,17 @@ export const makeFakeTicketIndex = (
             entryFromDocument(document, (id) => documents.get(id))
           )
       }),
+    titles: () =>
+      Effect.sync(() =>
+        [...documents.values()]
+          .filter((document) => document.archivedAt === undefined)
+          .map(({ id, title, status, type }) => ({
+            id,
+            title,
+            status,
+            type: type ?? null
+          }))
+      ),
     query: (_project, query, options) =>
       Effect.sync(() => {
         const sign = query.sort.dir === "asc" ? 1 : -1

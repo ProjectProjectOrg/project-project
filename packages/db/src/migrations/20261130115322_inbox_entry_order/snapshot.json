@@ -1,0 +1,133 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "ff84d960-1901-4e47-8e3a-30b0c3cb51ba",
+  "prevIds": [
+    "da040dfb-b272-43a8-9fca-a95490057b21"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "inbox_entry",
+        "inbox_entry_user_active_idx"
+      ],
+      "writes": [
+        "s|idx|public.inbox_entry_user_active_idx",
+        "n|idx|public.inbox_entry_user_active_idx",
+        "e|idx|public.inbox_entry_user_active_idx",
+        "n|rel|public.inbox_entry_user_active_idx"
+      ],
+      "reads": [
+        "n|tbl|public.inbox_entry",
+        "n|sch|public",
+        "n|col|public.inbox_entry.user_id",
+        "n|col|public.inbox_entry.latest_at",
+        "n|col|public.inbox_entry.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "inbox_entry",
+        "inbox_entry_user_latest_idx"
+      ],
+      "writes": [
+        "s|idx|public.inbox_entry_user_latest_idx",
+        "n|idx|public.inbox_entry_user_latest_idx",
+        "e|idx|public.inbox_entry_user_latest_idx",
+        "n|rel|public.inbox_entry_user_latest_idx"
+      ],
+      "reads": [
+        "n|tbl|public.inbox_entry",
+        "n|sch|public",
+        "n|col|public.inbox_entry.user_id",
+        "n|col|public.inbox_entry.latest_at",
+        "n|col|public.inbox_entry.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "inbox_entry",
+        "name": "inbox_entry_user_active_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "latest_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"state\" <> 'cleared'",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "inbox_entry",
+        "name": "inbox_entry_user_latest_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "latest_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

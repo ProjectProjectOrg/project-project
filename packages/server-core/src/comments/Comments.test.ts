@@ -84,6 +84,7 @@ const FakeTicketIndex = Layer.succeed(TicketIndex.TicketIndex, {
   projectFor: () => unexpected("TicketIndex.projectFor"),
   list: () => unexpected("TicketIndex.list"),
   gitEntries: () => unexpected("TicketIndex.gitEntries"),
+  titles: () => unexpected("TicketIndex.titles"),
   query: () => unexpected("TicketIndex.query"),
   querySections: () => unexpected("TicketIndex.querySections"),
   sequence: () => unexpected("TicketIndex.sequence"),

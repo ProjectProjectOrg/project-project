@@ -42,6 +42,7 @@ import {
   type TicketSection,
   type TicketSort,
   type TicketRelations,
+  type TicketTitle,
   type ParentFilter,
   type TypeFilter,
   TicketStatus,
@@ -371,6 +372,9 @@ export class TicketIndex extends Context.Service<
     gitEntries: (
       project: TicketProject
     ) => Effect.Effect<ReadonlyArray<TicketGitEntry>>
+    titles: (
+      project: TicketProject
+    ) => Effect.Effect<ReadonlyArray<TicketTitle>>
     query: (
       project: TicketProject,
       query: TicketPageQuery,
@@ -1224,6 +1228,32 @@ const make = Effect.gen(function* () {
         Effect.map((rows) => rows.map(toGitEntry)),
         Effect.orDie
       )
+  })
+
+  const titles = Effect.fn("TicketIndex.titles")(function* (
+    project: TicketProject
+  ) {
+    const rows = yield* db
+      .select({
+        ticketId: ticketIndex.ticketId,
+        title: ticketIndex.title,
+        status: ticketIndex.status,
+        type: ticketIndex.type
+      })
+      .from(ticketIndex)
+      .where(
+        and(
+          eq(ticketIndex.projectId, project.projectId),
+          isNull(ticketIndex.archivedAt)
+        )
+      )
+      .pipe(Effect.orDie)
+    return rows.map((row) => ({
+      id: makeTicketId(row.ticketId),
+      title: row.title,
+      status: TicketStatus.make(row.status),
+      type: row.type === LEGACY_NO_TYPE ? null : row.type
+    }))
   })
 
   const query = Effect.fn("TicketIndex.query")(function* (
@@ -2459,6 +2489,7 @@ const make = Effect.gen(function* () {
     touchedBy,
     list,
     gitEntries,
+    titles,
     query,
     querySections,
     sequence,

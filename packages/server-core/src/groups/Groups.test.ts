@@ -226,6 +226,7 @@ function makeFakeDocs(initial?: {
       }),
     gitEntries: () =>
       Effect.die(new Error("unexpected TicketIndex.gitEntries")),
+    titles: () => Effect.die(new Error("unexpected TicketIndex.titles")),
     query: () => Effect.die(new Error("unexpected TicketIndex.query")),
     querySections: () =>
       Effect.die(new Error("unexpected TicketIndex.querySections")),
