@@ -36,6 +36,7 @@
   "tickets_activity_pr_closed": "closed",
   "tickets_activity_pr_merged": "merged",
   "tickets_activity_pr_opened": "opened",
+  "tickets_activity_t3code_started": "started a T3 Code thread in",
   "tickets_activity_relation_added_blocked_by": "marked this blocked by",
   "tickets_activity_relation_added_blocking": "marked this blocking",
   "tickets_activity_relation_added_duplicate_of": "marked this a duplicate of",

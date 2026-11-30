@@ -2,7 +2,7 @@ import type { userT3codeIntegration } from "@pp/db/schema"
 import * as DateTime from "effect/DateTime"
 import { describe, expect, it } from "vitest"
 
-import { toProfile } from "./Connections"
+import { failureDetail, toProfile } from "./Connections"
 
 const at = (iso: string) => DateTime.toDate(DateTime.makeUnsafe(iso))
 
@@ -62,5 +62,22 @@ describe("toProfile", () => {
       toProfile({ ...row, scopes: ["orchestration:read"] }, before)
         .canStartThreads
     ).toBe(false)
+  })
+})
+
+describe("failureDetail", () => {
+  it("keeps the sentence T3 Code wrote when it refused a call", () => {
+    expect(
+      failureDetail(
+        JSON.stringify({
+          code: "invalid_request",
+          message: 'Base ref "origin/main" does not resolve to a commit.'
+        })
+      )
+    ).toBe('Base ref "origin/main" does not resolve to a commit.')
+  })
+
+  it("passes plain text through", () => {
+    expect(failureDetail("Something broke")).toBe("Something broke")
   })
 })

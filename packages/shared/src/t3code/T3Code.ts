@@ -43,6 +43,25 @@ export const T3CodeRuntimeMode = Schema.Literals([
 ])
 export type T3CodeRuntimeMode = Schema.Schema.Type<typeof T3CodeRuntimeMode>
 
+const RUNTIME_MODE_ORDER: ReadonlyArray<T3CodeRuntimeMode> = [
+  "approval-required",
+  "auto-accept-edits",
+  "auto",
+  "full-access"
+]
+
+/**
+ * Whether a mode fits under the one the member approved ProjectProject for
+ * in T3 Code. T3 Code refuses a thread asked to run broader; null is no
+ * known limit.
+ */
+export const runtimeModeWithin = (
+  mode: T3CodeRuntimeMode,
+  approved: T3CodeRuntimeMode | null
+) =>
+  approved === null ||
+  RUNTIME_MODE_ORDER.indexOf(mode) <= RUNTIME_MODE_ORDER.indexOf(approved)
+
 /** A new worktree per ticket, or the project's own checkout. */
 export const T3CodeWorkspace = Schema.Literals(["worktree", "root"])
 export type T3CodeWorkspace = Schema.Schema.Type<typeof T3CodeWorkspace>
@@ -100,9 +119,11 @@ export const T3CodeModel = Schema.Struct({
 /**
  * The providers the member's T3 Code can run right now (enabled and signed
  * in), with their models. `runtimeModes` is null when a provider supports
- * every permission mode.
+ * every permission mode. `approvedRuntimeMode` is the broadest mode the
+ * member approved ProjectProject for: threads it starts run at most at it.
  */
 export const T3CodeCapabilities = Schema.Struct({
+  approvedRuntimeMode: Schema.NullOr(T3CodeRuntimeMode),
   providers: Schema.Array(
     Schema.Struct({
       instanceId: Schema.String,
@@ -141,6 +162,31 @@ export const T3CodeOrgProjects = Schema.Struct({
   projects: Schema.Array(T3CodeProjectChoice)
 })
 export type T3CodeOrgProjects = Schema.Schema.Type<typeof T3CodeOrgProjects>
+
+/**
+ * Starting a ticket in the member's T3 Code. `clientRequestId` is made once
+ * per start and reused on a retry, so a retry never makes a second thread.
+ */
+export const StartT3CodeTicketInput = Schema.Struct({
+  clientRequestId: Schema.String.pipe(
+    Schema.check(Schema.isMinLength(8), Schema.isMaxLength(128))
+  ),
+  instructions: Schema.optional(
+    Schema.String.pipe(Schema.check(Schema.isMaxLength(10_000)))
+  )
+})
+export type StartT3CodeTicketInput = Schema.Schema.Type<
+  typeof StartT3CodeTicketInput
+>
+
+/** A thread started for a ticket, with the link that opens it. */
+export const T3CodeTicketStart = Schema.Struct({
+  threadId: Schema.String,
+  link: Schema.NullOr(Schema.String),
+  t3ProjectTitle: Schema.String,
+  startedAt: Schema.DateTimeUtc
+})
+export type T3CodeTicketStart = Schema.Schema.Type<typeof T3CodeTicketStart>
 
 /** Null clears the choice, so the suggestion applies again. */
 export const SetT3CodeProjectInput = Schema.Struct({

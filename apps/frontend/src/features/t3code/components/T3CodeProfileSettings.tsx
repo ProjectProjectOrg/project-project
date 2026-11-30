@@ -5,6 +5,7 @@ import { ConfirmButton } from "@pp/ui/confirm-button"
 import { cn } from "@pp/ui/lib/utils"
 import * as Exit from "effect/Exit"
 import * as Match from "effect/Match"
+import * as Result from "effect/reactivity/AsyncResult"
 import { type FormEvent, useEffect, useState } from "react"
 
 import { AsyncView } from "@/components/shell/AsyncView"
@@ -15,8 +16,10 @@ import {
   checkT3CodeAtom,
   connectT3CodeAtom,
   disconnectT3CodeAtom,
+  t3codeCapabilitiesAtom,
   t3codeProfileAtom
 } from "@/features/t3code/atoms/t3code"
+import { accessLabel } from "@/features/t3code/lib/access"
 import {
   openApprovalTab,
   showApproval,
@@ -36,13 +39,14 @@ const formatDate = (date: Date | null) =>
     ? ""
     : date.toLocaleDateString(getLocale(), { dateStyle: "medium" })
 
-const describeState = (state: T3CodeRowState) =>
+const describeState = (state: T3CodeRowState, access: string) =>
   Match.value(state).pipe(
     Match.discriminatorsExhaustive("kind")({
       disconnected: () => m.t3code_profile_description(),
       connected: ({ environment, expiresAt }) =>
         m.t3code_profile_connected_status({
           environment,
+          access,
           date: formatDate(expiresAt)
         }),
       reconnect: ({ reason, environment, expiresAt }) =>
@@ -107,6 +111,11 @@ function T3CodeProfileContent({
     disconnectState.waiting
   const refresh = useAtomRefresh(t3codeProfileAtom)
   const state = t3codeRowState(profile)
+  const capabilities = useAtomValue(t3codeCapabilitiesAtom)
+  const access = accessLabel(
+    profile,
+    Result.isSuccess(capabilities) ? capabilities.value : null
+  )
 
   // The member approves in their own T3 Code, in a new tab, so this page
   // stays put; T3 Code sends that tab back to the connections page.
@@ -148,7 +157,7 @@ function T3CodeProfileContent({
         label={m.t3code_profile_title()}
         description={
           <span className={cn(busy && "animate-pulse")}>
-            {describeState(state)}
+            {describeState(state, access)}
           </span>
         }
         error={error}
@@ -176,6 +185,22 @@ function T3CodeProfileContent({
                 onClick={() => check()}
               >
                 {m.t3code_profile_check_button()}
+              </Button>
+            ) : null}
+            {/* Approving again replaces the sign-in, so the member can pick
+                another access level without disconnecting. */}
+            {state.kind === "connected" && state.mcpUrl !== null ? (
+              <Button
+                type="button"
+                variant="tertiary"
+                size="sm"
+                disabled={busy}
+                title={m.t3code_profile_change_access_hint()}
+                onClick={() => {
+                  if (state.mcpUrl !== null) void startConnect(state.mcpUrl)
+                }}
+              >
+                {m.t3code_profile_change_access_button()}
               </Button>
             ) : null}
             <ConfirmButton.Root>

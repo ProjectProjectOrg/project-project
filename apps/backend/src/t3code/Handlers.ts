@@ -5,6 +5,8 @@ import { AppApi, CurrentUser, OrgScope, ProjectScope } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import { HttpApiBuilder } from "effect/http-api"
 
+import * as TicketStarts from "./TicketStarts"
+
 export const T3CodeHandlerLive = HttpApiBuilder.group(
   AppApi,
   "t3code",
@@ -75,6 +77,11 @@ export const T3CodeHandlerLive = HttpApiBuilder.group(
             }))
           )
         })
+      )
+      .handle("startTicket", ({ params, payload }) =>
+        Effect.flatMap(TicketStarts.T3CodeTicketStarts, (starts) =>
+          starts.start(params.id, payload)
+        )
       )
       .handle("setProject", ({ payload }) =>
         Effect.gen(function* () {

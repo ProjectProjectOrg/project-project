@@ -123,7 +123,15 @@ export const TicketActivityChange = Schema.Union([
   }),
   Schema.Struct({ kind: Schema.Literal("pr_opened"), number: Schema.Finite }),
   Schema.Struct({ kind: Schema.Literal("pr_merged"), number: Schema.Finite }),
-  Schema.Struct({ kind: Schema.Literal("pr_closed"), number: Schema.Finite })
+  Schema.Struct({ kind: Schema.Literal("pr_closed"), number: Schema.Finite }),
+  // Someone started the ticket in their own T3 Code: the thread, a link
+  // that opens it (when T3 Code gave one) and the T3 Code project.
+  Schema.Struct({
+    kind: Schema.Literal("t3code_started"),
+    threadId: Schema.String,
+    link: Schema.NullOr(Schema.String),
+    t3Project: Schema.String
+  })
 ])
 export type TicketActivityChange = typeof TicketActivityChange.Type
 export type TicketActivityChangeEncoded = typeof TicketActivityChange.Encoded
