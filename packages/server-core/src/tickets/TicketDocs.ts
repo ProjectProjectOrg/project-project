@@ -735,12 +735,23 @@ const make = Effect.gen(function* () {
     )
   })
 
-  const scanRaw = <Id extends string, A>(
+  const scanRaw = Effect.fn("TicketDocs.scanRaw")(function* <
+    Id extends string,
+    A
+  >(
     orgSlug: string,
     slug: string,
     ids: ReadonlyArray<Id>,
     select: (id: Id, content: string) => A | null
-  ) => markdown.scanTicketFiles(orgSlug, slug, ids, select)
+  ) {
+    return yield* annotateTicketDoc(
+      "scanRaw",
+      orgSlug,
+      slug,
+      { tickets: ids.length },
+      markdown.scanTicketFiles(orgSlug, slug, ids, select)
+    )
+  })
 
   const readRaw = Effect.fn("TicketDocs.readRaw")(function* (
     orgSlug: string,

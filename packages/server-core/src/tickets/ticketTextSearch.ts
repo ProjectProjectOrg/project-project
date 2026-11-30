@@ -236,7 +236,7 @@ export const rawTextFilter = (words: ReadonlyArray<string>) => {
     const missing = words.filter((word) => !lower.includes(word))
     if (missing.length === 0) return true
     if (!MARKUP.test(raw)) return false
-    const visible = visibleText(lower)
+    const visible = visibleText(raw).toLowerCase()
     return missing.every((word) => visible.includes(word))
   }
 }
