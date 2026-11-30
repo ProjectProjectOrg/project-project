@@ -3497,6 +3497,100 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
     }).pipe(Effect.scoped, Effect.provide(TestLayer))
   )
 
+  it.effect("leaves unchanged branch and relation rows untouched", () =>
+    Effect.gen(function* () {
+      const suffix = randomUUID()
+      const organizationId = `ticket-index-rows-${suffix}`
+      const projectId = randomUUID()
+      yield* withClient(async (client) => {
+        await client.query(
+          `insert into organization (id, name, slug, created_at)
+             values ($1, 'Ticket index rows', $1, now())`,
+          [organizationId]
+        )
+        await client.query(
+          `insert into project_index
+               (id, slug, organization_id, key, name, icon, color, created_by, created_at)
+             values ($1, $2, $2, 'T', 'Ticket index rows', 'folder', 'blue', 'test-user', now())`,
+          [projectId, organizationId]
+        )
+      })
+      yield* Effect.addFinalizer(() =>
+        withClient((client) =>
+          client.query("delete from organization where id = $1", [
+            organizationId
+          ])
+        )
+      )
+
+      const index = yield* TicketIndex.TicketIndex
+      const project = yield* index.projectFor(organizationId, organizationId)
+      const rowVersions = withClient(async (client) => {
+        const branches = await client.query<{ key: string; xmin: string }>(
+          `select branch as key, xmin::text from ticket_branch
+             where project_id = $1 and ticket_id = 'T-1' order by branch`,
+          [projectId]
+        )
+        const relations = await client.query<{ key: string; xmin: string }>(
+          `select kind || ':' || to_ticket_id as key, xmin::text from ticket_relation_index
+             where project_id = $1 and from_ticket_id = 'T-1' order by 1`,
+          [projectId]
+        )
+        return {
+          branches: Object.fromEntries(
+            branches.rows.map((row) => [row.key, row.xmin])
+          ),
+          relations: Object.fromEntries(
+            relations.rows.map((row) => [row.key, row.xmin])
+          )
+        }
+      })
+
+      const document = indexedDocument("T-1", {
+        branch: "api",
+        stack: [
+          { branch: "ui", base: "api", pr: 8, prState: "open" },
+          { branch: "docs", base: "ui" }
+        ],
+        blockedBy: [ticketId("T-2")],
+        relatedTo: [ticketId("T-3")]
+      })
+      yield* Effect.forEach(
+        [
+          indexedDocument("T-2"),
+          indexedDocument("T-3"),
+          indexedDocument("T-4")
+        ],
+        (other) => index.upsertTicket(project, other)
+      )
+      yield* index.upsertTicket(project, document)
+      const before = yield* rowVersions
+
+      yield* index.upsertTicket(project, { ...document, title: "Renamed" })
+      expect(yield* rowVersions).toEqual(before)
+
+      yield* index.upsertTicket(project, {
+        ...document,
+        stack: [
+          { branch: "ui", base: "api", pr: 8, prState: "merged" },
+          { branch: "docs", base: "ui" }
+        ],
+        relatedTo: [ticketId("T-4")]
+      })
+      const after = yield* rowVersions
+      expect(Object.keys(after.branches)).toEqual(["docs", "ui"])
+      expect(after.branches.docs).toBe(before.branches.docs)
+      expect(after.branches.ui).not.toBe(before.branches.ui)
+      expect(Object.keys(after.relations)).toEqual([
+        "blocked_by:T-2",
+        "related:T-4"
+      ])
+      expect(after.relations["blocked_by:T-2"]).toBe(
+        before.relations["blocked_by:T-2"]
+      )
+    }).pipe(Effect.scoped, Effect.provide(TestLayer))
+  )
+
   it.effect("lists git entries as the stored rows, without counts", () =>
     Effect.gen(function* () {
       const suffix = randomUUID()

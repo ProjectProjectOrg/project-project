@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { it } from "@effect/vitest"
 import { DbLive, PgLive } from "@pp/db"
-import { ActivityActor, TicketId, TicketStatus } from "@pp/shared"
+import { ActivityActor, ProjectScope, TicketId, TicketStatus } from "@pp/shared"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
@@ -18,6 +18,7 @@ import * as Tracer from "effect/Tracer"
 import pg from "pg"
 import { describe, expect, vi } from "vitest"
 
+import { projectScope } from "../access/testing"
 import { contentHash, markdownFileContent } from "../markdown/fileContent"
 import * as Markdown from "../markdown/Markdown"
 import type { TicketScopedChange } from "./changes"
@@ -350,6 +351,61 @@ describe.skipIf(!databaseUrl)("TicketActivity outbox", () => {
       })
       expect(yield* outboxCount(project.projectId)).toBe(0)
     }).pipe(Effect.scoped, Effect.provide(TestLayer))
+  )
+
+  it.live(
+    "takes the project id from the request's scope when it is the same project",
+    () =>
+      Effect.gen(function* () {
+        const project = yield* seedProject
+        const other = yield* seedProject
+        const activity = yield* TicketActivity.TicketActivity
+        const recordIn = (scope: ProjectScope["Service"], title: string) =>
+          activity
+            .record(
+              project.orgSlug,
+              project.slug,
+              { kind: "ticket", id: "T-1", content: title },
+              statusMove,
+              null,
+              writeTicketFile(project.orgSlug, project.slug, title)
+            )
+            .pipe(
+              Effect.provideService(ProjectScope, scope),
+              Effect.provideService(
+                ActivityActor,
+                ActivityActor.user(project.userId)
+              )
+            )
+        const rows = (projectId: string) =>
+          Effect.map(
+            activity.page(projectId, "T-1", null, 10, true),
+            (page) => page.length
+          )
+
+        yield* recordIn(
+          projectScope("member", "developer", {
+            orgSlug: project.orgSlug,
+            slug: project.slug,
+            organizationId: project.organizationId,
+            projectId: other.projectId
+          }),
+          "Scoped"
+        )
+        expect(yield* rows(other.projectId)).toBe(1)
+        expect(yield* rows(project.projectId)).toBe(0)
+
+        yield* recordIn(
+          projectScope("member", "developer", {
+            orgSlug: other.orgSlug,
+            slug: other.slug,
+            organizationId: other.organizationId,
+            projectId: other.projectId
+          }),
+          "Looked up"
+        )
+        expect(yield* rows(project.projectId)).toBe(1)
+      }).pipe(Effect.scoped, Effect.provide(TestLayer))
   )
 
   it.live(
