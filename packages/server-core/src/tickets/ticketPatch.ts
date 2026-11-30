@@ -218,6 +218,41 @@ export const revertTicketPatch = (
   }
 }
 
+export const rebaseTicketPatch = (
+  original: TicketDocs.TicketDocument,
+  next: TicketDocs.TicketDocument,
+  current: TicketDocs.TicketDocument
+): TicketDocs.TicketDocument => {
+  const changed = new Set(
+    patchableKeys.filter((key) => !sameField(key, next, original))
+  )
+  const pick = <K extends PatchableKey>(key: K) =>
+    changed.has(key) ? next[key] : current[key]
+  const { flag: _flag, ...unflagged } = current
+  const flag = pick("flag")
+  const stamped =
+    next.updatedAt.getTime() === original.updatedAt.getTime() &&
+    next.updatedBy === original.updatedBy
+      ? {}
+      : { updatedAt: next.updatedAt, updatedBy: next.updatedBy }
+  return {
+    ...unflagged,
+    ...(flag === undefined ? {} : { flag }),
+    ...stamped,
+    title: pick("title"),
+    status: pick("status"),
+    type: pick("type"),
+    priority: pick("priority"),
+    parent: pick("parent"),
+    estimate: pick("estimate"),
+    tags: pick("tags"),
+    assignees: pick("assignees"),
+    body: pick("body"),
+    rank: pick("rank"),
+    sprint: pick("sprint")
+  }
+}
+
 export const hierarchyChangeOf = (
   existing: TicketDocs.TicketDocument,
   next: TicketDocs.TicketDocument

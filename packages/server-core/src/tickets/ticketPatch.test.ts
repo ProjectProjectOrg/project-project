@@ -9,6 +9,7 @@ import {
   hierarchyChangeOf,
   batchChangeOf,
   breaksEpicSprintRule,
+  rebaseTicketPatch,
   revertTicketPatch,
   ticketChangeOf,
   type TicketPatch
@@ -381,6 +382,66 @@ describe("revertTicketPatch", () => {
       updatedAt: later
     }
     expect(revertTicketPatch(existing, written, current)).toBeNull()
+  })
+})
+
+describe("rebaseTicketPatch", () => {
+  const later = isoDate("2026-04-03T00:00:00.000Z")
+  const next = applyTicketPatch(
+    existing,
+    { priority: "high", tags: [] },
+    "user-2",
+    now
+  )
+
+  it("keeps a comment written after the patch was built", () => {
+    const current = {
+      ...existing,
+      commentsRegion: "<!-- comment -->",
+      updatedAt: later
+    }
+    expect(rebaseTicketPatch(existing, next, current)).toEqual({
+      ...current,
+      priority: "high",
+      tags: [],
+      updatedBy: "user-2",
+      updatedAt: now
+    })
+  })
+
+  it("keeps a sprint set in the meantime when the patch leaves it alone", () => {
+    const current = {
+      ...existing,
+      sprint: Schema.decodeUnknownSync(GroupId)("G-2")
+    }
+    expect(rebaseTicketPatch(existing, next, current).sprint).toBe("G-2")
+  })
+
+  it("drops a flag the patch cleared", () => {
+    const flagged = {
+      ...existing,
+      flag: { reason: "Needs a decision", by: "user-1", at: created }
+    }
+    const { flag: _flag, ...finished } = {
+      ...flagged,
+      status: ticketStatus("done"),
+      updatedAt: now
+    }
+    expect(rebaseTicketPatch(flagged, finished, flagged)).not.toHaveProperty(
+      "flag"
+    )
+  })
+
+  it("leaves the editor stamp alone when the patch didn't bump it", () => {
+    const moved = {
+      ...existing,
+      sprint: Schema.decodeUnknownSync(GroupId)("G-1")
+    }
+    const current = { ...existing, updatedAt: later, updatedBy: "user-3" }
+    expect(rebaseTicketPatch(existing, moved, current)).toEqual({
+      ...current,
+      sprint: "G-1"
+    })
   })
 })
 
