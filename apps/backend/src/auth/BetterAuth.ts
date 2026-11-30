@@ -46,6 +46,8 @@ import {
 } from "./config"
 import { avatarOptions, effectiveAvatarSource } from "./providerAvatar"
 
+const SESSION_CACHE_COOKIE = /\.session_data(\.\d+)?$/
+
 const decodeOrgMember = Schema.decodeEffect(OrgMember)
 
 const decodeOrgMembers = Schema.decodeEffect(OrgMembers)
@@ -497,7 +499,11 @@ export const BetterAuthLive = Layer.effect(
           })
           return {
             session: result.response,
-            setCookies: result.headers.getSetCookie()
+            cacheCookies: result.headers
+              .getSetCookie()
+              .filter((cookie) =>
+                SESSION_CACHE_COOKIE.test(cookie.slice(0, cookie.indexOf("=")))
+              )
           }
         }
       ),

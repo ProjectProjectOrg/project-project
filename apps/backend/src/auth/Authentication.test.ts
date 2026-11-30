@@ -93,7 +93,7 @@ describe("AuthenticationLive", () => {
             },
             session: { id: "session-1", expiresAt: epoch }
           },
-          setCookies: ["better-auth.session_data=fresh; Path=/; HttpOnly"]
+          cacheCookies: ["better-auth.session_data=fresh; Path=/; HttpOnly"]
         })
       )
       expect(response.status).toBe(200)

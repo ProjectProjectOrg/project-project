@@ -61,18 +61,18 @@ export const AuthenticationLive = Layer.effect(
       sessionCookie: (httpEffect, _options) =>
         Effect.gen(function* () {
           const req = yield* HttpServerRequest.HttpServerRequest
-          const { session, setCookies } = yield* ba
+          const { session, cacheCookies } = yield* ba
             .getSessionWithCookies(toWebHeaders(req.headers))
             .pipe(
               Effect.catchTag("BetterAuthError", (error) =>
                 isClientRefusal(error)
-                  ? Effect.succeed({ session: null, setCookies: [] })
+                  ? Effect.succeed({ session: null, cacheCookies: [] })
                   : Effect.die(error)
               )
             )
 
-          if (setCookies.length > 0) {
-            const cookies = Cookies.fromSetCookie(setCookies)
+          if (cacheCookies.length > 0) {
+            const cookies = Cookies.fromSetCookie(cacheCookies)
             yield* HttpEffect.appendPreResponseHandler((_request, response) =>
               Effect.succeed(HttpServerResponse.mergeCookies(response, cookies))
             )

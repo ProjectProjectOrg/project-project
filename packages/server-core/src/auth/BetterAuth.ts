@@ -65,8 +65,8 @@ export class BetterAuth extends Context.Service<
     >
     getSessionWithCookies: (headers: Headers) => Effect.Effect<
       Readonly<{
-        session: { user: AuthUser; session: AuthSession } | null
-        setCookies: ReadonlyArray<string>
+        session: Readonly<{ user: AuthUser; session: AuthSession }> | null
+        cacheCookies: ReadonlyArray<string>
       }>,
       BetterAuthError
     >
