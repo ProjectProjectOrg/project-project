@@ -189,7 +189,10 @@ describe("rawTextFilter", () => {
     [file("Example", "**Ο**Σ"), "ος"],
     [file("Example", "`x``\ncaf**é**"), "café"],
     [file("Example", "[`cache](target)miss"), "cachemiss"],
-    [file("Example", "`[a](b`c[`d](e)f"), "df"]
+    [file("Example", "`[a](b`c[`d](e)f"), "df"],
+    [file("Example", "# `ΟΣΑ"), "ος"],
+    [file("Example", "- [ ] `ΟΣΑ"), "ος"],
+    [file("Example", "# `cachemissx"), "cachemiss"]
   ]
 
   it.each(cases)(

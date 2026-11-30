@@ -182,24 +182,7 @@ const bestLine = (lines: ReadonlyArray<Line>, words: ReadonlyArray<string>) =>
       : best
   }, null)
 
-const visibleProse = (text: string) =>
-  text
-    .replace(/\[([^\]\n]*)\]\(mention:[^)\n]*\)/g, "@$1")
-    .replace(/!?\[([^\]\n]*)\]\([^)\n]*\)/g, "$1")
-    .replace(/(\*\*|__)/g, "")
-
-const visibleLine = (line: string) =>
-  line.includes("`")
-    ? line
-        .split(/(`[^`]+`)/)
-        .map((part) =>
-          part.startsWith("`") ? part.slice(1, -1) : visibleProse(part)
-        )
-        .join("")
-    : visibleProse(line)
-
-const visibleText = (text: string) =>
-  text.split("\n").map(visibleLine).join("\n")
+const visibleText = (text: string) => text.split("\n").map(plainLine).join("\n")
 
 const FRONTMATTER = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/
 const TITLE = /^title:[ \t]*(\S)/m
@@ -226,7 +209,7 @@ const foundInVisibleLines = (raw: string, missing: ReadonlyArray<RegExp>) => {
     const end = newline === -1 ? raw.length : newline
     const line = raw.slice(start, end)
     if (MARKUP.test(line)) {
-      const visible = visibleLine(line)
+      const visible = plainLine(line)
       left = left.filter((pattern) => !pattern.test(visible))
       if (left.length === 0) return true
     }
