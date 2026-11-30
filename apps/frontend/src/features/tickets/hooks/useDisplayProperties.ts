@@ -1,8 +1,9 @@
 import { useAtomValue } from "@effect/atom-react"
 import * as Schema from "effect/Schema"
+import { createContext, use } from "react"
 
 import { currentUserId } from "@/features/auth/atoms/auth"
-import { useProjectRoute } from "@/features/projects/hooks/useProject"
+import { ProjectContext } from "@/features/projects/hooks/useProject"
 import {
   createLocalStorageCodec,
   useLocalStorageState
@@ -23,17 +24,31 @@ export const DISPLAY_PROPERTIES = [
 
 export type DisplayProperty = (typeof DISPLAY_PROPERTIES)[number]
 
-const DEFAULT_HIDDEN: ReadonlyArray<string> = ["related", "duplicates", "tags"]
+const DEFAULT_HIDDEN: ReadonlyArray<DisplayProperty> = [
+  "related",
+  "duplicates",
+  "tags"
+]
 
 const hiddenCodec = createLocalStorageCodec(Schema.Array(Schema.String))
 
+export const DisplayPropertiesScope = createContext<Readonly<{
+  name: string
+  hidden: ReadonlyArray<DisplayProperty>
+}> | null>(null)
+
 export function useDisplayProperties() {
-  const { orgSlug, slug } = useProjectRoute()
+  const scope = use(DisplayPropertiesScope)
+  const project = use(ProjectContext)
   const viewerId = useAtomValue(currentUserId)
+  const name =
+    scope?.name ??
+    (project === null ? "" : `${project.params.orgSlug}/${project.params.slug}`)
+  const defaults = scope?.hidden ?? DEFAULT_HIDDEN
   const [hidden, setHidden] = useLocalStorageState(
-    `projectproject:display-properties:${viewerId ?? ""}:${orgSlug}/${slug}`,
+    `projectproject:display-properties:${viewerId ?? ""}:${name}`,
     hiddenCodec,
-    DEFAULT_HIDDEN
+    defaults
   )
   return {
     shows: (property: DisplayProperty) => !hidden.includes(property),
@@ -44,8 +59,8 @@ export function useDisplayProperties() {
           : [...hidden, property]
       ),
     isDefault:
-      hidden.length === DEFAULT_HIDDEN.length &&
-      DEFAULT_HIDDEN.every((name) => hidden.includes(name)),
-    reset: () => setHidden(DEFAULT_HIDDEN)
+      hidden.length === defaults.length &&
+      defaults.every((property) => hidden.includes(property)),
+    reset: () => setHidden(defaults)
   }
 }

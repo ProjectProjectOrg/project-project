@@ -3066,6 +3066,32 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
           ].toSorted((a, b) => String(a[0]).localeCompare(String(b[0])))
         )
 
+        expect(
+          idsOf(
+            yield* index.assignedTo(visible, {
+              viewerId,
+              doneAfter: null,
+              limit: 10
+            })
+          )
+        ).toEqual([`${alphaSlug}:AL-1`])
+
+        const searched = { ...allTime, q: "al-2" }
+        expect(
+          idsOf(yield* index.assignedTo(visible, { ...searched, limit: 10 }))
+        ).toEqual([`${alphaSlug}:AL-2`])
+        expect(
+          (yield* index.countAssignedByStatus(visible, searched)).map(
+            ({ project, count }) => `${project.slug}=${count}`
+          )
+        ).toEqual([`${alphaSlug}=1`])
+        expect(
+          (yield* index.assignedPerProject(visible, {
+            ...searched,
+            perProject: 5
+          })).map(({ project, total }) => `${project.slug}=${total}`)
+        ).toEqual([`${alphaSlug}=1`])
+
         const hasComment = new Map(
           touched.map(({ entry, lastCommentAt }) => [
             entry.id,

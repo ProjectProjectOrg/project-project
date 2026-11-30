@@ -3,6 +3,7 @@ import {
   estimationUnit,
   type Member,
   type ParentFilter,
+  type Project,
   type Ticket
 } from "@pp/shared"
 import { buttonClassName } from "@pp/ui/button"
@@ -15,6 +16,7 @@ import { TicketKey } from "@pp/ui/ticket-key"
 import { type ComponentProps, memo, use } from "react"
 
 import { usePointedTicket } from "@/features/command-menu/hooks/usePointedTicket"
+import { ProjectChip } from "@/features/projects/components/ProjectChip"
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
 import { BoardCardGit } from "@/features/sprints/components/BoardCardGit"
 import { TagChips } from "@/features/sprints/components/BoardCardProperties"
@@ -58,6 +60,7 @@ export type RowProps = Readonly<{
   members: ReadonlyArray<Member>
   contextParent?: ParentFilter
   showSprint?: boolean
+  project?: Project
   pending?: boolean
   editable?: boolean
 }>
@@ -76,6 +79,7 @@ function RowImpl({
   members,
   contextParent,
   showSprint = true,
+  project,
   pending = false,
   editable = true
 }: RowProps) {
@@ -214,6 +218,9 @@ function RowImpl({
                     }
                   />
                 )}
+              {project === undefined ? null : (
+                <ProjectChip orgSlug={orgSlug} project={project} />
+              )}
             </>
           }
           estimate={

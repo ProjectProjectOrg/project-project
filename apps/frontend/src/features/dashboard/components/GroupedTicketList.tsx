@@ -3,7 +3,7 @@ import { Button } from "@pp/ui/button"
 import { ArrowRight } from "@pp/ui/icons"
 import { ListSectionBody } from "@pp/ui/list-section"
 import { Link } from "@tanstack/react-router"
-import { useState, type ReactNode } from "react"
+import type { ReactNode } from "react"
 
 import { AsyncView } from "@/components/shell/AsyncView"
 import { ReadFailure } from "@/components/shell/ReadFailure"
@@ -14,6 +14,7 @@ import {
   myTicketsByProject,
   myTicketsByProjectRequest,
   myTicketsRequest,
+  type MyTicketsScope,
   myTicketUpdates,
   projectTicketUpdates,
   type OrgTicket,
@@ -25,19 +26,17 @@ import {
   SectionHeader,
   type SectionHeading
 } from "@/features/tickets/components/ticket-list/SectionHeader"
+import { useHeldView } from "@/hooks/useHeldView"
 import { m } from "@/paraglide/messages"
 
 import { DashboardRows } from "./DashboardTicket"
-import {
-  COMPACT_TICKET_LIMIT,
-  MyTicketsPagination,
-  RevealMoreButton
-} from "./MyTicketsPagination"
+import { MyTicketsPagination } from "./MyTicketsPagination"
 
 export type DashboardGrouping = "project" | "status" | "none"
 
 type GroupedListProps = Readonly<{
   orgSlug: string
+  scope: MyTicketsScope
   collapseKey: string
   loading: ReactNode
   empty: ReactNode
@@ -49,13 +48,15 @@ type Group = Readonly<{
   count: number
   tickets: ReadonlyArray<OrgTicket>
   footer?: ReactNode
-  expandable?: Readonly<{ pagination: ReactNode }>
 }>
 
 export function ProjectGroupedList(props: GroupedListProps) {
-  const req = myTicketsByProjectRequest(props.orgSlug)
-  const result = useAtomValue(myTicketsByProject(req))
-  const refresh = useAtomRefresh(myTicketsByProject(req))
+  const asked = myTicketsByProjectRequest(props.orgSlug, props.scope)
+  const { req, result } = useHeldView(
+    asked,
+    useAtomValue(myTicketsByProject(asked))
+  )
+  const refresh = useAtomRefresh(myTicketsByProject(asked))
   return (
     <AsyncView
       result={result}
@@ -66,6 +67,7 @@ export function ProjectGroupedList(props: GroupedListProps) {
       onSuccess={({ value }) => (
         <GroupedSections
           {...props}
+          showProject={false}
           update={projectTicketUpdates(req)}
           groups={value.groups.map((group) => ({
             id: group.project.slug,
@@ -98,9 +100,9 @@ export function ProjectGroupedList(props: GroupedListProps) {
 }
 
 export function StatusGroupedList(props: GroupedListProps) {
-  const req = myTicketsRequest(props.orgSlug)
-  const result = useAtomValue(myTicketBoard(req))
-  const refresh = useAtomRefresh(myTicketBoard(req))
+  const asked = myTicketsRequest(props.orgSlug, props.scope)
+  const { req, result } = useHeldView(asked, useAtomValue(myTicketBoard(asked)))
+  const refresh = useAtomRefresh(myTicketBoard(asked))
   return (
     <AsyncView
       result={result}
@@ -111,38 +113,43 @@ export function StatusGroupedList(props: GroupedListProps) {
       onSuccess={({ value }) => (
         <GroupedSections
           {...props}
+          showProject
           update={myTicketUpdates(req)}
-          groups={value.columns.map((column) => {
-            const Icon = getStatusIcon(column.icon)
-            return {
-              id: column.key,
-              heading: {
-                label: column.label,
-                icon: (
-                  <Icon
-                    className="size-4"
-                    style={{ color: column.color }}
-                    strokeWidth={1.75}
-                  />
-                )
-              },
-              count: column.count,
-              tickets: column.items,
-              expandable: {
-                pagination: (
-                  <MyTicketsPagination
-                    req={req}
-                    nextCursor={value.nextCursor}
-                    loaded={value.columns.reduce(
-                      (sum, candidate) => sum + candidate.items.length,
-                      0
-                    )}
-                    total={value.total}
-                  />
-                )
+          footer={
+            <MyTicketsPagination
+              req={req}
+              nextCursor={value.nextCursor}
+              loaded={value.columns.reduce(
+                (sum, column) => sum + column.items.length,
+                0
+              )}
+              total={value.total}
+            />
+          }
+          groups={value.columns
+            .filter(
+              (column) =>
+                (req.finished || column.phase !== "finished") &&
+                column.count > 0
+            )
+            .map((column) => {
+              const Icon = getStatusIcon(column.icon)
+              return {
+                id: column.key,
+                heading: {
+                  label: column.label,
+                  icon: (
+                    <Icon
+                      className="size-4"
+                      style={{ color: column.color }}
+                      strokeWidth={1.75}
+                    />
+                  )
+                },
+                count: column.count,
+                tickets: column.items
               }
-            }
-          })}
+            })}
         />
       )}
     />
@@ -181,11 +188,15 @@ function GroupedSections({
   collapseKey,
   empty,
   groups,
-  update
+  update,
+  showProject,
+  footer
 }: GroupedListProps &
   Readonly<{
     groups: ReadonlyArray<Group>
     update: OrgTicketUpdates
+    showProject: boolean
+    footer?: ReactNode
   }>) {
   if (groups.every((group) => group.tickets.length === 0)) return empty
   return (
@@ -198,9 +209,11 @@ function GroupedSections({
             collapseKey={collapseKey}
             group={group}
             update={update}
+            showProject={showProject}
           />
         ))}
       </div>
+      {footer}
     </>
   )
 }
@@ -209,23 +222,20 @@ function GroupSection({
   orgSlug,
   collapseKey,
   group,
-  update
+  update,
+  showProject
 }: Readonly<{
   orgSlug: string
   collapseKey: string
   group: Group
   update: OrgTicketUpdates
+  showProject: boolean
 }>) {
   const [collapsed, toggle] = useCollapsedInSet(
     collapseKey,
     group.id,
     undefined
   )
-  const [expanded, setExpanded] = useState(false)
-  const limited = group.expandable !== undefined && !expanded
-  const shown = limited
-    ? group.tickets.slice(0, COMPACT_TICKET_LIMIT)
-    : group.tickets
   return (
     <div className="flex flex-col">
       <SectionHeader
@@ -245,19 +255,14 @@ function GroupSection({
             —
           </div>
         ) : (
-          <DashboardRows orgSlug={orgSlug} tickets={shown} update={update} />
-        )}
-        {group.footer}
-        {limited && group.count > shown.length && (
-          <RevealMoreButton
-            remaining={group.count - shown.length}
-            onReveal={() => setExpanded(true)}
+          <DashboardRows
+            orgSlug={orgSlug}
+            tickets={group.tickets}
+            update={update}
+            showProject={showProject}
           />
         )}
-        {group.expandable !== undefined &&
-          expanded &&
-          group.tickets.length < group.count &&
-          group.expandable.pagination}
+        {group.footer}
       </ListSectionBody>
     </div>
   )

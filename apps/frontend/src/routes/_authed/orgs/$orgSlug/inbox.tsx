@@ -16,11 +16,14 @@ export const Route = createFileRoute("/_authed/orgs/$orgSlug/inbox")({
   loader: ({ context: { registry }, params: { orgSlug } }) => {
     registry.mount(inboxEntries(inboxRequest(orgSlug)))()
     return {
-      crumb: Crumb.static({
-        label: m.inbox_title(),
-        to: "/orgs/$orgSlug/inbox",
-        params: { orgSlug }
-      })
+      crumb: [
+        Crumb.org({ orgSlug }),
+        Crumb.static({
+          label: m.inbox_title(),
+          to: "/orgs/$orgSlug/inbox",
+          params: { orgSlug }
+        })
+      ]
     }
   }
 })

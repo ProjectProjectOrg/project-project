@@ -7,23 +7,18 @@ import {
   myTickets,
   myTicketsByProject,
   myTicketsByProjectRequest,
-  myTicketsRequest,
-  recentTickets,
-  recentTicketsRequest
+  myTicketsRequest
 } from "@/features/tickets/atoms/myTickets"
 
 export function DashboardGitSync({ orgSlug }: Readonly<{ orgSlug: string }>) {
   const mine = useAtomValue(myTickets(myTicketsRequest(orgSlug)))
-  const recent = useAtomValue(recentTickets(recentTicketsRequest(orgSlug)))
   const byProject = useAtomValue(
     myTicketsByProject(myTicketsByProjectRequest(orgSlug))
   )
   const slugs = new Set([
-    ...[mine, recent].flatMap((result) =>
-      Result.isSuccess(result)
-        ? result.value.tickets.map((item) => item.project.slug)
-        : []
-    ),
+    ...(Result.isSuccess(mine)
+      ? mine.value.tickets.map((item) => item.project.slug)
+      : []),
     ...(Result.isSuccess(byProject)
       ? byProject.value.groups.map((group) => group.project.slug)
       : [])

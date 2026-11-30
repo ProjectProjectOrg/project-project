@@ -228,9 +228,15 @@ export const MY_TICKETS_PER_PROJECT = 5
 export const MY_TICKETS_DONE_WINDOW_DAYS = 7
 export const RECENT_TICKETS_LIMIT = 5
 
-export const MyTicketsQuery = Schema.Struct({
-  cursor: Schema.optional(Schema.String)
+export const MyTicketsSearchQuery = Schema.Struct({
+  q: Schema.optional(Schema.String),
+  finished: Schema.optional(Schema.Literal("include"))
 })
+export type MyTicketsSearchQuery = typeof MyTicketsSearchQuery.Type
+
+export const MyTicketsQuery = MyTicketsSearchQuery.pipe(
+  Schema.fieldsAssign({ cursor: Schema.optional(Schema.String) })
+)
 export type MyTicketsQuery = typeof MyTicketsQuery.Type
 
 export const TicketOrderKeyQuery = Schema.Struct({

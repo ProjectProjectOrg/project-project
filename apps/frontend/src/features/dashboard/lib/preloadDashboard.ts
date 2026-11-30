@@ -8,13 +8,13 @@ import {
   statusesRequest
 } from "@/features/projects/atoms/projectStatuses"
 import {
+  myTicketBoard,
   myTickets,
   myTicketsByProject,
   myTicketsByProjectRequest,
   myTicketsRequest,
-  recentTickets,
-  recentTicketsRequest,
   type MyTicketsByProjectValue,
+  type MyTicketsScope,
   type OrgTicketsValue
 } from "@/features/tickets/atoms/myTickets"
 
@@ -35,7 +35,7 @@ const projectSlugsOf = (
       : [])
   ])
 
-export const preloadDashboard = (
+export const preloadMyTickets = (
   registry: Registry.AtomRegistry,
   orgSlug: string
 ) =>
@@ -44,11 +44,11 @@ export const preloadDashboard = (
       [
         Effect.all(
           [
-            myTickets(myTicketsRequest(orgSlug)),
-            recentTickets(recentTicketsRequest(orgSlug))
-          ].map((atom) =>
-            Registry.getResult(registry, atom).pipe(Effect.option)
-          ),
+            Registry.getResult(
+              registry,
+              myTickets(myTicketsRequest(orgSlug))
+            ).pipe(Effect.option)
+          ],
           { concurrency: "unbounded" }
         ),
         Registry.getResult(
@@ -77,3 +77,28 @@ export const preloadDashboard = (
       { concurrency: PROJECT_PRELOAD_CONCURRENCY, discard: true }
     )
   })
+
+export const warmMyTickets = (
+  registry: Registry.AtomRegistry,
+  orgSlug: string,
+  scope: MyTicketsScope,
+  view: "list" | "board",
+  grouping: "project" | "status" | "none"
+) => {
+  const read =
+    view === "list" && grouping === "project"
+      ? Registry.getResult(
+          registry,
+          myTicketsByProject(myTicketsByProjectRequest(orgSlug, scope))
+        )
+      : view === "list" && grouping === "none"
+        ? Registry.getResult(
+            registry,
+            myTickets(myTicketsRequest(orgSlug, scope))
+          )
+        : Registry.getResult(
+            registry,
+            myTicketBoard(myTicketsRequest(orgSlug, scope))
+          )
+  void Effect.runPromise(read.pipe(Effect.ignore))
+}

@@ -2,6 +2,7 @@ import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import { GroupPolicy, TicketPolicy } from "@pp/access/policies"
 import {
   SPRINT_SECTION_UNSCHEDULED,
+  TICKET_LIST_LIMIT,
   type Member,
   type ProjectStatus,
   type TicketListQuery,
@@ -10,6 +11,7 @@ import {
 } from "@pp/shared"
 import { Button } from "@pp/ui/button"
 import { Loader2 } from "@pp/ui/icons"
+import { ItemList } from "@pp/ui/item-list"
 import { cn } from "@pp/ui/lib/utils"
 import { ListSectionBody } from "@pp/ui/list-section"
 import * as Result from "effect/reactivity/AsyncResult"
@@ -42,7 +44,6 @@ import { useSectionDrop } from "./ListRowDrag"
 import { SectionHeader, type SectionHeading } from "./SectionHeader"
 import { SectionRows } from "./SectionRows"
 import { SectionTicketCreator } from "./SectionTicketCreator"
-import { AutoLoad } from "./VirtualRows"
 
 export function SectionList({
   status,
@@ -281,7 +282,8 @@ export function TicketPagination({
   return (
     <>
       {nextCursor !== null && (
-        <AutoLoad
+        <ItemList.AutoLoad
+          aheadRows={TICKET_LIST_LIMIT}
           key={`${requestKey}:${nextCursor}`}
           cursor={nextCursor}
           enabled={!collapsed && !loadingMore && !failed}
@@ -314,7 +316,7 @@ export function TicketPagination({
               {m.tickets_load_more_loading()}
             </div>
           )}
-        </AutoLoad>
+        </ItemList.AutoLoad>
       )}
     </>
   )

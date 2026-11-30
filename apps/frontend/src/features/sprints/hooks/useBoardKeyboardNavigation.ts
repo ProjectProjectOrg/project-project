@@ -1,3 +1,4 @@
+import { useKeyboardMode } from "@pp/ui/hooks/useKeyboardMode"
 import { useHotkey } from "@tanstack/react-hotkeys"
 import {
   createContext,
@@ -11,7 +12,6 @@ import {
 } from "react"
 
 import { useReturnToTicket } from "@/features/tickets/hooks/useReturnToTicket"
-import { useKeyboardMode } from "@/hooks/useKeyboardMode"
 import { appHotkeys } from "@/lib/appHotkeys"
 
 import {

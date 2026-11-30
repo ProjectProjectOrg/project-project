@@ -65,11 +65,7 @@ export function AppRail({
               to="/"
             />
           ) : (
-            <Link
-              activeOptions={{ exact: true, includeSearch: false }}
-              to="/orgs/$orgSlug"
-              params={{ orgSlug }}
-            />
+            <Link to="/orgs/$orgSlug/inbox" params={{ orgSlug }} />
           )
         }
       >

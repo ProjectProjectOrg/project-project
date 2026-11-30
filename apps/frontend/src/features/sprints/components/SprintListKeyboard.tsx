@@ -1,7 +1,7 @@
+import { useKeyboardMode } from "@pp/ui/hooks/useKeyboardMode"
 import { HotkeysProvider, useHotkey } from "@tanstack/react-hotkeys"
 import { useRef, type ReactNode } from "react"
 
-import { useKeyboardMode } from "@/hooks/useKeyboardMode"
 import { appHotkeys } from "@/lib/appHotkeys"
 
 const ROW = "[data-sprint-row]"

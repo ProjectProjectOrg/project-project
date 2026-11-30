@@ -2,6 +2,7 @@ import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import { GroupPolicy } from "@pp/access/policies"
 import type { GroupId, TicketListQuery } from "@pp/shared"
 import type { BacklogGrouping } from "@pp/shared"
+import { ItemList } from "@pp/ui/item-list"
 import * as Result from "effect/reactivity/AsyncResult"
 import { Activity, type ReactNode } from "react"
 
@@ -35,9 +36,7 @@ import { BacklogGroupingControl } from "./BacklogGroupingControl"
 import { BacklogTicketCreator } from "./BacklogTicketCreator"
 import { ListDragOverlay } from "./ListDragOverlay"
 import { ListKeyboardProvider } from "./ListKeyboard"
-import { ScrollFloor } from "./ScrollFloor"
 import { SprintTicketCreator } from "./SprintTicketCreator"
-import { StickyListBar } from "./StickyListBar"
 import { TicketSelectionProvider } from "./TicketSelection"
 import {
   TicketToolbar,
@@ -133,7 +132,7 @@ export function ProjectTicketLayout({
         onQueryPrefetch={onQueryPrefetch}
       />
       <PageContainer className="group/list gap-3">
-        <StickyListBar>
+        <ItemList.Toolbar>
           <Activity mode={visible}>
             <ProjectTicketCreator groupId={groupId} query={query} />
           </Activity>
@@ -177,7 +176,7 @@ export function ProjectTicketLayout({
               )}
             </div>
           </Activity>
-        </StickyListBar>
+        </ItemList.Toolbar>
         <div className="flex flex-col gap-3">
           <TicketSelectionProvider
             resetKey={`${orgSlug}/${slug}:${scope}:${view}:${grouping}:${encodeTicketListQuery(query)}`}
@@ -187,7 +186,7 @@ export function ProjectTicketLayout({
               <ListDragOverlay />
             </ListKeyboardProvider>
           </TicketSelectionProvider>
-          <ScrollFloor />
+          <ItemList.ScrollFloor />
         </div>
       </PageContainer>
     </>

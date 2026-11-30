@@ -31,6 +31,7 @@ import { ClearStaleEstimatesResult } from "../estimates/Estimate"
 import {
   DEFAULT_TICKET_SORT,
   MyTicketsQuery,
+  MyTicketsSearchQuery,
   OrgTicketPage,
   ProjectTicketsPreview,
   RecentTicketRow,
@@ -120,6 +121,7 @@ export const TicketsGroup = HttpApiGroup.make("tickets")
       "/orgs/:orgSlug/tickets/mine/by-project",
       {
         params: OrgPath,
+        query: MyTicketsSearchQuery,
         success: Schema.Array(ProjectTicketsPreview)
       }
     )
