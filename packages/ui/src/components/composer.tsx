@@ -43,10 +43,7 @@ function Surface({ className, ...props }: Readonly<ComponentProps<"div">>) {
 // (feedback's kind tabs): the control's edge sits on the 16px text line,
 // 16px from the top, like the text below it. A ghost button opening the
 // line (cmd+k's project picker) is a field chip: 28px with 10px sides,
-// pulled out by those sides so its icon starts on the 16px line, and up to
-// 6px from the top, so its 14px corner sits 6px in on both sides and is
-// concentric with the surface's 20px. The line is still 34px tall (6 + 28,
-// as 14 + 20 for text), so the title lands in the same place.
+// pulled out by those sides so its icon starts on the 16px line.
 function Header({
   className,
   control = false,
@@ -58,9 +55,7 @@ function Header({
       data-control={control || undefined}
       className={cn(
         "flex min-w-0 items-center gap-2 px-4 text-body text-muted-foreground",
-        // "First" skips Base UI's focus guards: an open menu puts a guard
-        // span before its trigger, and a plain :first-child would let go of
-        // the button, shifting it while the menu is open.
+        // Skips Base UI's focus guard, which an open menu puts before its trigger.
         "[&>[data-slot=button]:nth-child(1_of_:not([data-base-ui-focus-guard]))]:-ml-2.5 [&>[data-slot=button]:nth-child(1_of_:not([data-base-ui-focus-guard]))]:h-7 [&>[data-slot=button]:nth-child(1_of_:not([data-base-ui-focus-guard]))]:rounded-[14px] [&>[data-slot=button]:nth-child(1_of_:not([data-base-ui-focus-guard]))]:px-2.5",
         control ? "pt-4" : "pt-3.5",
         !control &&
@@ -194,10 +189,6 @@ function Actions({ className, ...props }: Readonly<ComponentProps<"div">>) {
   )
 }
 
-// A note at the start of the footer. One line fills the row's 28px (16px
-// line, 6px above and below), centred with the actions; a longer note wraps
-// and grows the row, keeping 6px above and below. The icon sits in a box
-// one line tall, so it stays on the first line, not the middle of the block.
 function Hint({ className, children }: Readonly<ComponentProps<"span">>) {
   return (
     <span
