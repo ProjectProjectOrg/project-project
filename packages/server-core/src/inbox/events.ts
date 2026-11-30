@@ -64,7 +64,8 @@ const assignedDelivery = (userId: string) =>
 
 export const inboxNotices = (
   before: SubscriptionSource | null,
-  after: SubscriptionSource
+  after: SubscriptionSource,
+  comments = commentChanges(before?.commentsRegion ?? "", after.commentsRegion)
 ) => [
   ...(before === null
     ? after.assignees.map((userId) => InboxNotice.assigned({ userId }))
@@ -72,7 +73,7 @@ export const inboxNotices = (
   ...newlyMentioned(before?.body ?? "", after.body).map((userId) =>
     InboxNotice.mentioned({ userId, commentId: null, threadId: null })
   ),
-  ...commentChanges(before?.commentsRegion ?? "", after.commentsRegion)
+  ...comments
     .filter((comment) => comment.native)
     .flatMap((comment) => [
       ...(comment.isNew && comment.authorId !== null

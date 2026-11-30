@@ -15,6 +15,7 @@ import {
   activityActorUserId,
   ActivityActor,
   GIT_ACTIVITY_KINDS,
+  ProjectScope,
   TicketActivityChange,
   type ActivityCause
 } from "@pp/shared"
@@ -24,6 +25,7 @@ import * as Crypto from "effect/Crypto"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
 import * as Schedule from "effect/Schedule"
 import * as Schema from "effect/Schema"
 
@@ -138,6 +140,15 @@ const make = Effect.gen(function* () {
   const newId = crypto.randomUUIDv7().pipe(Effect.orDie)
 
   const projectIdOf = (orgSlug: string, slug: string) =>
+    Effect.flatMap(Effect.serviceOption(ProjectScope), (scope) =>
+      Option.isSome(scope) &&
+      scope.value.orgSlug === orgSlug &&
+      scope.value.slug === slug
+        ? Effect.succeed<string | null>(scope.value.projectId)
+        : lookupProjectId(orgSlug, slug)
+    )
+
+  const lookupProjectId = (orgSlug: string, slug: string) =>
     db
       .select({ id: projectIndex.id })
       .from(projectIndex)

@@ -77,7 +77,8 @@ export const commentChanges = (before: string, after: string) => {
 
 export const subscriptionIntents = (
   before: SubscriptionSource | null,
-  after: SubscriptionSource
+  after: SubscriptionSource,
+  comments = commentChanges(before?.commentsRegion ?? "", after.commentsRegion)
 ) => {
   const previousAssignees = new Set<string>(before?.assignees ?? [])
   const candidates = [
@@ -91,10 +92,7 @@ export const subscriptionIntents = (
       userId,
       reason: "mentioned" as const
     })),
-    ...commentChanges(
-      before?.commentsRegion ?? "",
-      after.commentsRegion
-    ).flatMap((comment) => [
+    ...comments.flatMap((comment) => [
       ...(comment.isNew && comment.authorId !== null
         ? [{ userId: comment.authorId, reason: "commented" as const }]
         : []),

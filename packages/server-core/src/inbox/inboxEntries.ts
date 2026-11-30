@@ -25,13 +25,14 @@ export const lockTickets = (
     const keys = [...new Set(ticketIds)].map(
       (ticketId) => `inbox:${projectId}:${ticketId}`
     )
-    const hashes = yield* Effect.forEach(keys, (key) =>
-      db
-        .execute<{ hash: number }>(sql`select hashtext(${key}) as hash`)
-        .pipe(Effect.map((result) => Number(result.rows[0]?.hash)))
+    if (keys.length === 0) return
+    const keyArray = sql`array[${sql.join(
+      keys.map((key) => sql`${key}`),
+      sql`, `
+    )}]::text[]`
+    yield* db.execute(
+      sql`select pg_advisory_xact_lock(hash) from (select distinct hashtext(key) as hash from unnest(${keyArray}) as key) as locks order by hash`
     )
-    for (const hash of [...new Set(hashes)].toSorted((a, b) => a - b))
-      yield* db.execute(sql`select pg_advisory_xact_lock(${hash})`)
   })
 
 const slot = (userId: string, key: string) => `${userId}\u0000${key}`

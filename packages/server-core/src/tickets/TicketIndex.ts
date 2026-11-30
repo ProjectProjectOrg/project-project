@@ -2265,7 +2265,8 @@ const make = Effect.gen(function* () {
             prState: drizzleSql`excluded.pr_state`,
             prDraft: drizzleSql`excluded.pr_draft`,
             landed: drizzleSql`excluded.landed`
-          }
+          },
+          setWhere: drizzleSql`(${ticketBranch.position}, ${ticketBranch.base}, ${ticketBranch.pr}, ${ticketBranch.prState}, ${ticketBranch.prDraft}, ${ticketBranch.landed}) is distinct from (excluded.position, excluded.base, excluded.pr, excluded.pr_state, excluded.pr_draft, excluded.landed)`
         })
     })
 
@@ -2274,17 +2275,27 @@ const make = Effect.gen(function* () {
     document: TicketDocs.TicketDocument
   ) =>
     Effect.gen(function* () {
-      yield* db
-        .delete(ticketRelationIndex)
-        .where(
-          and(
-            eq(ticketRelationIndex.projectId, project.projectId),
-            eq(ticketRelationIndex.fromTicketId, document.id)
-          )
-        )
       const rows = ticketRelationRowsFor(project, document)
+      const ticket = and(
+        eq(ticketRelationIndex.projectId, project.projectId),
+        eq(ticketRelationIndex.fromTicketId, document.id)
+      )
+      yield* db.delete(ticketRelationIndex).where(
+        rows.length === 0
+          ? ticket
+          : and(
+              ticket,
+              drizzleSql`(${ticketRelationIndex.toTicketId}, ${ticketRelationIndex.kind}) not in (${drizzleSql.join(
+                rows.map((row) => drizzleSql`(${row.toTicketId}, ${row.kind})`),
+                drizzleSql`, `
+              )})`
+            )
+      )
       if (rows.length === 0) return
-      yield* db.insert(ticketRelationIndex).values([...rows])
+      yield* db
+        .insert(ticketRelationIndex)
+        .values([...rows])
+        .onConflictDoNothing()
     })
 
   const upsertTicket = Effect.fn("TicketIndex.upsertTicket")(function* (
