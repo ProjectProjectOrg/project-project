@@ -191,9 +191,12 @@ const make = Effect.gen(function* () {
                 isNull(githubTicketSync.ticketId),
                 isNotNull(ticketIndex.branch),
                 isNull(ticketIndex.archivedAt),
-                isNull(ticketIndex.branchDeletedAt),
                 or(
-                  sql`not (coalesce(${ticketIndex.prState}, '') = 'merged' and ${ticketIndex.pr} is not null and ${ticketIndex.lastTransitionedPr} is not distinct from ${ticketIndex.pr})`,
+                  and(
+                    isNull(ticketIndex.branchDeletedAt),
+                    sql`not (coalesce(${ticketIndex.prState}, '') = 'merged' and ${ticketIndex.pr} is not null and ${ticketIndex.lastTransitionedPr} is not distinct from ${ticketIndex.pr})`
+                  ),
+                  sql`${ticketIndex.pr} is not null and (${ticketIndex.prState} = 'open' or (${ticketIndex.prState} = 'merged' and ${ticketIndex.lastTransitionedPr} is distinct from ${ticketIndex.pr}))`,
                   exists(
                     db
                       .select({ one: sql`1` })

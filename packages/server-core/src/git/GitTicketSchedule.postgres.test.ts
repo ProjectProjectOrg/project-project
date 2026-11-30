@@ -184,6 +184,20 @@ describe.skipIf(!databaseUrl)("GitTicketSchedule", () => {
       }).pipe(Effect.provide(layer))
   )
 
+  it.live(
+    "lists a ticket with a deleted branch whose merge hasn't landed",
+    () =>
+      Effect.gen(function* () {
+        yield* Effect.promise(() =>
+          pool.query(
+            "INSERT INTO ticket_index (organization_id,project_id,ticket_id,title,status,priority,rank,branch,pr,pr_state,branch_deleted_at,created_by,created_at,updated_at) SELECT organization_id,project_id,'C-6','Merged into a base','todo','med','f','feat/C-6',6,'merged',now(),'test',now(),now() FROM ticket_index WHERE project_id = $1 AND ticket_id = 'C-1'",
+            [projectIds[0]]
+          )
+        )
+        expect((yield* dueIds).toSorted()).toEqual(["C-1", "C-2", "C-6"])
+      }).pipe(Effect.provide(layer))
+  )
+
   it.live("a forgotten ticket is due again while it is unsettled", () =>
     Effect.gen(function* () {
       const schedule = yield* GitTicketSchedule.GitTicketSchedule

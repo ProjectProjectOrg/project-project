@@ -617,7 +617,8 @@ export const fetchProjectStatesWithToken = (
   name: string,
   branches: ReadonlyArray<string>,
   tokenSource: "user" | "installation",
-  scopeKey?: string
+  scopeKey?: string,
+  reserve?: number
 ) =>
   Effect.gen(function* () {
     const fetchedAt = yield* DateTime.nowAsDate
@@ -657,6 +658,7 @@ export const fetchProjectStatesWithToken = (
                 }),
               narrow(["RepoGone", "RateLimited"] as const)
             )
+            yield* stopAtReserve(response, reserve)
             const decodedResponse = yield* decodeFetchProjectStateBatchResponse(
               response
             ).pipe(
@@ -798,7 +800,8 @@ export const discoverProjectStatesWithToken = (
             name,
             newBranches,
             tokenSource,
-            scopeKey
+            scopeKey,
+            reserve
           )
     return {
       ...states,

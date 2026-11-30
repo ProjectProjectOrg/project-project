@@ -166,6 +166,43 @@ describe("projectState", () => {
       })
   )
 
+  it.effect("stops fetching state batches once the reserve is reached", () =>
+    Effect.gen(function* () {
+      graphql.mockResolvedValueOnce({
+        rateLimit: {
+          cost: 1,
+          remaining: 900,
+          limit: 5000,
+          resetAt: "2100-01-01T00:00:00Z"
+        },
+        repository: {
+          defaultBranchRef: { name: "main" },
+          b0: { name: "feat/T-1" },
+          p0: {
+            nodes: [],
+            pageInfo: { hasNextPage: false, endCursor: null }
+          }
+        }
+      })
+
+      const error = yield* run(
+        Effect.flip(
+          fetchProjectStatesWithToken(
+            "token",
+            "acme",
+            "app",
+            ["feat/T-1"],
+            "installation",
+            "installation-1",
+            0.2
+          )
+        )
+      )
+
+      expect(error._tag).toBe("RateLimited")
+    })
+  )
+
   it.effect(
     "leaves out a discovered branch that is gone by the state fetch",
     () =>
