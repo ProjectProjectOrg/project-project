@@ -3444,4 +3444,56 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
         expect(yield* index.movedTo(elsewhere, "PRD-2")).toBeNull()
       }).pipe(Effect.provide(TestLayer))
   )
+
+  it.effect("lists titles of the project's open tickets only", () =>
+    Effect.gen(function* () {
+      const suffix = randomUUID()
+      const organizationId = `ticket-index-titles-${suffix}`
+      const projectId = randomUUID()
+      yield* withClient(async (client) => {
+        await client.query(
+          `insert into organization (id, name, slug, created_at)
+             values ($1, 'Ticket index titles', $1, now())`,
+          [organizationId]
+        )
+        await client.query(
+          `insert into project_index
+               (id, slug, organization_id, key, name, icon, color, created_by, created_at)
+             values ($1, $2, $2, 'T', 'Ticket index titles', 'folder', 'blue', 'test-user', now())`,
+          [projectId, organizationId]
+        )
+      })
+      yield* Effect.addFinalizer(() =>
+        withClient((client) =>
+          client.query("delete from organization where id = $1", [
+            organizationId
+          ])
+        )
+      )
+
+      const index = yield* TicketIndex.TicketIndex
+      const project = yield* index.projectFor(organizationId, organizationId)
+      yield* Effect.forEach(
+        [
+          indexedDocument("T-1", {
+            title: "Typed",
+            type: TypeKey.make("bug"),
+            status: ticketStatus("done")
+          }),
+          indexedDocument("T-2", { title: "Untyped" }),
+          indexedDocument("T-3", {
+            title: "Archived",
+            archivedAt: DateTime.toDate(DateTime.nowUnsafe())
+          })
+        ],
+        (document) => index.upsertTicket(project, document)
+      )
+
+      const titles = yield* index.titles(project)
+      expect([...titles].sort((a, b) => a.id.localeCompare(b.id))).toEqual([
+        { id: "T-1", title: "Typed", status: "done", type: "bug" },
+        { id: "T-2", title: "Untyped", status: "todo", type: null }
+      ])
+    }).pipe(Effect.scoped, Effect.provide(TestLayer))
+  )
 })

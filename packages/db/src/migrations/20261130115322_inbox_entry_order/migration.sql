@@ -1,0 +1,2 @@
+CREATE INDEX "inbox_entry_user_active_idx" ON "inbox_entry" ("user_id","latest_at","id") WHERE "state" <> 'cleared';--> statement-breakpoint
+CREATE INDEX "inbox_entry_user_latest_idx" ON "inbox_entry" ("user_id","latest_at","id");
