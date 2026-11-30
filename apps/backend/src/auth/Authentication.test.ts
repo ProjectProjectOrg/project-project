@@ -12,9 +12,11 @@ import {
   HttpApiGroup
 } from "effect/http-api"
 import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 
 import { AuthenticationLive } from "./Authentication"
+import { ActiveOrganization } from "./RequestSession"
 
 const ProbeApi = HttpApi.make("auth-probe").add(
   HttpApiGroup.make("probe")
@@ -23,7 +25,14 @@ const ProbeApi = HttpApi.make("auth-probe").add(
 )
 
 const ProbeLive = HttpApiBuilder.group(ProbeApi, "probe", (handlers) =>
-  handlers.handle("me", () => Effect.succeed("ok"))
+  handlers.handle("me", () =>
+    Effect.map(ActiveOrganization, (active) =>
+      Option.match(active, {
+        onNone: () => "unset",
+        onSome: (organizationId) => organizationId ?? "none"
+      })
+    )
+  )
 )
 
 const epoch = DateTime.toDate(DateTime.makeUnsafe(0))
@@ -100,6 +109,30 @@ describe("AuthenticationLive", () => {
       expect(response.headers.getSetCookie()).toEqual([
         expect.stringContaining("better-auth.session_data=fresh")
       ])
+    })
+  )
+
+  it.effect("hands the session's active organization to the handler", () =>
+    Effect.gen(function* () {
+      const response = yield* respondWith(() =>
+        Effect.succeed({
+          session: {
+            user: {
+              id: "user-1",
+              email: "a@example.com",
+              name: "A",
+              createdAt: epoch
+            },
+            session: {
+              id: "session-1",
+              expiresAt: epoch,
+              activeOrganizationId: "org-1"
+            }
+          },
+          cacheCookies: []
+        })
+      )
+      expect(yield* Effect.promise(() => response.json())).toBe("org-1")
     })
   )
 })
