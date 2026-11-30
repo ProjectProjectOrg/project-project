@@ -854,6 +854,10 @@ const make = Effect.gen(function* () {
     _deliveryId: string | null
   ) {
     const links = yield* activeProjectLinksForRepository(change)
+    yield* Effect.forEach(links, (link) => markBranchDue(link, change.branch), {
+      concurrency: 1,
+      discard: true
+    })
     yield* syncSchedule.requestDiscovery(links.map((link) => link.projectId))
   })
 

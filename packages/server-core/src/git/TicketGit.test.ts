@@ -2618,3 +2618,41 @@ it.effect("an archived ticket leaves the refresh schedule", () => {
     expect(checks).toEqual([])
   }).pipe(Effect.provide(layer))
 })
+
+it.effect(
+  "a refresh keeps checking a branch that came back after deletion",
+  () => {
+    const docs = makeFakeTicketDocs(["T-1"])
+    docs.documents.set("T-1", makeTicketDocument("T-1", { branch: "feat/T-1" }))
+    const checks: Array<GitTicketSchedule.TicketCheck> = []
+    const layer = makeTicketsLayer("T", docs.layer, {
+      projects: makeFakeProjects("T"),
+      projectGithub: makeFakeProjectGithub({
+        integration: () => Effect.succeed(githubIntegration)
+      }),
+      ticketIndex: makeFakeTicketIndex(docs.documents, {
+        list: () =>
+          Effect.sync(() =>
+            [...docs.documents.values()].map((document) => ({
+              ...entryFromDocument(document),
+              branchDeletedAt: isoDate("2026-03-01T00:00:00Z")
+            }))
+          )
+      }),
+      gitTicketSchedule: gitTicketScheduleTestLayer([], checks),
+      github: makeFakeGitHub({
+        fetchInstallationProjectStates: () =>
+          Effect.succeed(
+            emptyStates({ existingBranches: new Set(["feat/T-1"]) })
+          )
+      })
+    })
+    return Effect.gen(function* () {
+      const git = yield* TicketGit.TicketGit
+      yield* git.refreshDue(["T-1"])
+      expect(checks.map((check) => [check.ticketId, check.load])).toEqual([
+        ["T-1", "branch"]
+      ])
+    }).pipe(Effect.provide(layer))
+  }
+)

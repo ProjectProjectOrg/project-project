@@ -131,6 +131,7 @@ type RepositoryRefresh = Readonly<{
   ok: boolean
   written: ReadonlyMap<string, TicketDocs.TicketDocument>
   deleted: ReadonlySet<string>
+  resurrected: ReadonlySet<string>
   response: GitStatesResponse
 }>
 
@@ -997,6 +998,7 @@ const make = Effect.gen(function* () {
         ok: true,
         written,
         deleted,
+        resurrected: resurrectedIds,
         response: {
           states,
           stacks: stacksOf(branchesById.values(), projectGithub, raw),
@@ -1023,6 +1025,7 @@ const make = Effect.gen(function* () {
         ok: false,
         written: new Map(),
         deleted: new Set(),
+        resurrected: new Set(),
         response: {
           states: gone
             ? {}
@@ -1058,6 +1061,7 @@ const make = Effect.gen(function* () {
         ok: false,
         written: new Map(),
         deleted: new Set(),
+        resurrected: new Set(),
         response: {
           states: Object.fromEntries(
             tickets.map((ticket) => [
@@ -1291,6 +1295,9 @@ const make = Effect.gen(function* () {
                   lastTransitionedPr: written.lastTransitionedPr,
                   stack: written.stack ?? []
                 }),
+            ...(result.resurrected.has(ticket.id)
+              ? { branchDeletedAt: null }
+              : null),
             ...(result.deleted.has(ticket.id) ? { branchDeletedAt: now } : null)
           }
           return {
