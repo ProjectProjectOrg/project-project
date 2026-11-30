@@ -21,6 +21,7 @@ import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
@@ -161,6 +162,8 @@ const ticketIndexProject = {
   slug: "p"
 }
 
+const failingIndexWrites = new Set<string>()
+
 const FakeTicketIndex = Layer.sync(TicketIndex.TicketIndex, () => {
   let reserved = 0
   return {
@@ -171,6 +174,7 @@ const FakeTicketIndex = Layer.sync(TicketIndex.TicketIndex, () => {
     assignedPerProject: () => Effect.succeed([]),
     projectFor: () => Effect.succeed(ticketIndexProject),
     list: () => Effect.succeed([]),
+    gitEntries: () => Effect.succeed([]),
     titles: () => Effect.succeed([]),
     query: () => Effect.succeed([]),
     querySections: () => Effect.succeed(new Map()),
@@ -190,7 +194,10 @@ const FakeTicketIndex = Layer.sync(TicketIndex.TicketIndex, () => {
     tagUsageCounts: () => Effect.succeed({}),
     findTicketIdsByTag: () => Effect.succeed([]),
     findTicketIdsByStatus: () => Effect.succeed([]),
-    upsertTicket: () => Effect.void,
+    upsertTicket: (_project, document) =>
+      failingIndexWrites.has(document.id)
+        ? Effect.die(new Error("index write failed"))
+        : Effect.void,
     relationsOf: () => Effect.succeed(EMPTY_TICKET_RELATIONS),
     relationEdges: () => Effect.succeed([]),
     deleteTicket: () => Effect.void
@@ -459,6 +466,33 @@ it.effect(
         recordedSubscriptions.map(({ userId, reason }) => ({ userId, reason }))
       ).toEqual([{ userId: "user-2", reason: "assigned" }])
     }).pipe(Effect.provide(TestLayer))
+)
+
+it.effect("a bulk edit that fails partway leaves every ticket as it was", () =>
+  Effect.gen(function* () {
+    const tickets = yield* TicketCommands.TicketCommands
+    const docs = yield* TicketDocs.TicketDocs
+    const created = yield* Effect.forEach(
+      Array.from({ length: 10 }, (_, index) => `ticket ${index + 1}`),
+      (title) => tickets.quickCreate({ title })
+    )
+    failingIndexWrites.add(created[6].id)
+
+    const exit = yield* Effect.exit(
+      tickets.bulkUpdate({
+        tickets: created.map((ticket) => ticket.id),
+        patch: { status: TicketStatus.make("done"), priority: "high" }
+      })
+    ).pipe(Effect.ensuring(Effect.sync(() => failingIndexWrites.clear())))
+
+    expect(Exit.isFailure(exit)).toBe(true)
+    const stored = yield* Effect.forEach(created, (ticket) =>
+      docs.read("org", "p", ticket.id)
+    )
+    expect(
+      stored.map(({ status, priority }) => ({ status, priority }))
+    ).toEqual(created.map(() => ({ status: "todo", priority: "med" })))
+  }).pipe(Effect.provide(TestLayer))
 )
 
 it.effect("bulk archive skips tickets that are already archived", () =>

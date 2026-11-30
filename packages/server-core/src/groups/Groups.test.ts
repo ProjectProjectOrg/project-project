@@ -224,6 +224,8 @@ function makeFakeDocs(initial?: {
           .filter((ticket) => requested === null || requested.has(ticket.id))
           .map((ticket) => entryFromDocument(ticket))
       }),
+    gitEntries: () =>
+      Effect.die(new Error("unexpected TicketIndex.gitEntries")),
     titles: () => Effect.die(new Error("unexpected TicketIndex.titles")),
     query: () => Effect.die(new Error("unexpected TicketIndex.query")),
     querySections: () =>

@@ -120,7 +120,7 @@ const ticketLoad = (ticket: StackedTicketEntry) => {
   ) satisfies TicketLoad
 }
 
-type StackedTicketEntry = TicketIndex.TicketIndexEntry &
+type StackedTicketEntry = TicketIndex.TicketGitEntry &
   Readonly<{
     stack: ReadonlyArray<TicketBranchEntry>
   }>
@@ -1094,7 +1094,7 @@ const make = Effect.gen(function* () {
     scope: ProjectScope["Service"]
   ) {
     const [indexed, stacks] = yield* Effect.all(
-      [ticketIndex.list(scope), ticketBranchIndex.stacksFor(scope)],
+      [ticketIndex.gitEntries(scope), ticketBranchIndex.stacksFor(scope)],
       { concurrency: 2 }
     )
     return indexed.map((ticket) =>

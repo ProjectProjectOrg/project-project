@@ -138,6 +138,7 @@ const makeOptionalTicketId = (id: string | undefined) =>
 const makeTicketStatus = Schema.decodeSync(TicketStatus)
 const makeSlug = Schema.decodeSync(Slug)
 const DEFAULT_STATUS = Schema.decodeSync(TicketStatus)("todo")
+const BULK_WRITE_CONCURRENCY = 8
 
 const requireTicketChange = (change: TicketPolicy.Change) =>
   requirePolicy((scope) => TicketPolicy.canChange(scope, change))
@@ -2173,7 +2174,7 @@ const make = Effect.gen(function* () {
               yield* ticketIndex.upsertTicket(scope, reverted)
             }
           }).pipe(Effect.ignore),
-        { discard: true }
+        { concurrency: BULK_WRITE_CONCURRENCY, discard: true }
       )
     )
     const write = (sprints: SprintFiles | null) =>
@@ -2268,41 +2269,44 @@ const make = Effect.gen(function* () {
             : { ...existing, sprint: next.sprint }
         })
 
-        yield* Effect.gen(function* () {
-          for (const [index, next] of nexts.entries()) {
-            const original = originals[index]
-            if (next === original) continue
-            const saved = yield* ticketDocs.update(
-              orgSlug,
-              slug,
-              next.id,
-              (current) => {
-                const rebased = rebaseTicketPatch(original, next, current)
-                return Effect.succeed(
-                  sprint === undefined
-                    ? rebased
-                    : { ...rebased, sprint: next.sprint }
-                )
-              },
-              (saved) =>
-                Effect.gen(function* () {
-                  nexts[index] = saved
-                  written.push({
-                    original:
-                      sprint === undefined
-                        ? { ...original, sprint: saved.sprint }
-                        : original,
-                    next: saved
-                  })
-                  yield* ticketIndex.upsertTicket(scope, saved)
-                }),
-              { settleLater: true }
-            )
-            if (saved.body !== original.body) {
-              yield* reconcileBodyLinks(scope, saved)
-            }
-          }
-        }).pipe(Effect.onError(() => revertWritten))
+        yield* Effect.forEach(
+          nexts.map((next, index) => [next, index] as const),
+          ([next, index]) =>
+            Effect.gen(function* () {
+              const original = originals[index]
+              if (next === original) return
+              const saved = yield* ticketDocs.update(
+                orgSlug,
+                slug,
+                next.id,
+                (current) => {
+                  const rebased = rebaseTicketPatch(original, next, current)
+                  return Effect.succeed(
+                    sprint === undefined
+                      ? rebased
+                      : { ...rebased, sprint: next.sprint }
+                  )
+                },
+                (saved) =>
+                  Effect.gen(function* () {
+                    nexts[index] = saved
+                    written.push({
+                      original:
+                        sprint === undefined
+                          ? { ...original, sprint: saved.sprint }
+                          : original,
+                      next: saved
+                    })
+                    yield* ticketIndex.upsertTicket(scope, saved)
+                  }),
+                { settleLater: true }
+              )
+              if (saved.body !== original.body) {
+                yield* reconcileBodyLinks(scope, saved)
+              }
+            }),
+          { concurrency: BULK_WRITE_CONCURRENCY, discard: true }
+        ).pipe(Effect.onError(() => revertWritten))
         return { originals, nexts }
       })
     const writeAll = withTicketLocks(
@@ -2329,7 +2333,7 @@ const make = Effect.gen(function* () {
               { kind: "ticket", id },
               Exit.isFailure(exit) && restored.has(id) ? "discard" : "commit"
             ),
-          { discard: true }
+          { concurrency: BULK_WRITE_CONCURRENCY, discard: true }
         )
       )
     )

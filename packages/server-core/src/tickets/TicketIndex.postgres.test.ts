@@ -3580,4 +3580,67 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
       )
     }).pipe(Effect.scoped, Effect.provide(TestLayer))
   )
+
+  it.effect("lists git entries as the stored rows, without counts", () =>
+    Effect.gen(function* () {
+      const suffix = randomUUID()
+      const organizationId = `ticket-index-git-${suffix}`
+      const projectId = randomUUID()
+      yield* withClient(async (client) => {
+        await client.query(
+          `insert into organization (id, name, slug, created_at)
+             values ($1, 'Ticket index git', $1, now())`,
+          [organizationId]
+        )
+        await client.query(
+          `insert into project_index
+               (id, slug, organization_id, key, name, icon, color, created_by, created_at)
+             values ($1, $2, $2, 'T', 'Ticket index git', 'folder', 'blue', 'test-user', now())`,
+          [projectId, organizationId]
+        )
+      })
+      yield* Effect.addFinalizer(() =>
+        withClient((client) =>
+          client.query("delete from organization where id = $1", [
+            organizationId
+          ])
+        )
+      )
+
+      const index = yield* TicketIndex.TicketIndex
+      const project = yield* index.projectFor(organizationId, organizationId)
+      yield* Effect.forEach(
+        [
+          indexedDocument("T-1", { branch: "feat/T-1" }),
+          indexedDocument("T-2", { parent: ticketId("T-1") }),
+          indexedDocument("T-3", {
+            archivedAt: DateTime.toDate(DateTime.nowUnsafe())
+          })
+        ],
+        (document) => index.upsertTicket(project, document)
+      )
+
+      const byId = <A extends Readonly<{ id: string }>>(
+        entries: ReadonlyArray<A>
+      ) => [...entries].sort((a, b) => a.id.localeCompare(b.id))
+      const full = byId(yield* index.list(project))
+      const git = byId(yield* index.gitEntries(project))
+      expect(git).toEqual(
+        full.map(
+          ({
+            parent: _parent,
+            subTicketCount: _subTicketCount,
+            subTicketDoneCount: _subTicketDoneCount,
+            subTicketsInSection: _subTicketsInSection,
+            openBlockerCount: _openBlockerCount,
+            openBlockingCount: _openBlockingCount,
+            relatedCount: _relatedCount,
+            duplicateCount: _duplicateCount,
+            ...entry
+          }) => entry
+        )
+      )
+      expect(git.map((entry) => entry.id)).toEqual(["T-1", "T-2", "T-3"])
+    }).pipe(Effect.scoped, Effect.provide(TestLayer))
+  )
 })

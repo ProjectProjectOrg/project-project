@@ -647,10 +647,10 @@ const make = Effect.gen(function* () {
           observedAt: change.updatedAt ?? (yield* DateTime.nowAsDate)
         }
       ])
-      const merged = yield* mergedPullRequestsForRepository(
-        db,
-        change.repositoryId
-      )
+      const merged =
+        change.state === "merged"
+          ? yield* mergedPullRequestsForRepository(db, change.repositoryId)
+          : []
       const mergedAtByPr = new Map(
         merged.flatMap((pr) =>
           pr.mergedAt === null ? [] : [[pr.number, pr.mergedAt] as const]
