@@ -188,13 +188,16 @@ const visibleProse = (text: string) =>
     .replace(/!?\[([^\]\n]*)\]\([^)\n]*\)/g, "$1")
     .replace(/(\*\*|__)/g, "")
 
-const visibleText = (text: string) =>
-  text
-    .split(/(`[^`\n]+`)/)
+const visibleLine = (line: string) =>
+  line
+    .split(/(`[^`]+`)/)
     .map((part) =>
       part.startsWith("`") ? part.slice(1, -1) : visibleProse(part)
     )
     .join("")
+
+const visibleText = (text: string) =>
+  text.split("\n").map(visibleLine).join("\n")
 
 const FRONTMATTER = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/
 const TITLE = /^title:[ \t]*(\S)/m

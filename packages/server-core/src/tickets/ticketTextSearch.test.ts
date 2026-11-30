@@ -186,7 +186,8 @@ describe("rawTextFilter", () => {
     [file(">-\n  A long folded\n  title that wraps", "Body"), "wraps"],
     [file("'Sub-tickets: let tickets be parents'", "Body"), "parents"],
     [file('"Quoted title"', "Body"), "quoted"],
-    [file("Example", "**Ο**Σ"), "ος"]
+    [file("Example", "**Ο**Σ"), "ος"],
+    [file("Example", "`x``\ncaf**é**"), "café"]
   ]
 
   it.each(cases)(
