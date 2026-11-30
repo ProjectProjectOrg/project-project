@@ -512,15 +512,20 @@ const make = Effect.gen(function* () {
           second.pipe(Effect.mapError(() => limited))
         )
       )
+    const userFetch = (branches: ReadonlyArray<string>) =>
+      github.fetchUserProjectStates(
+        repository.repoOwner,
+        repository.repoName,
+        branches,
+        userId
+      )
     return {
       fetch: (branches) =>
-        orUser(
-          installation.fetch(branches),
-          github.fetchUserProjectStates(
-            repository.repoOwner,
-            repository.repoName,
-            branches,
-            userId
+        orUser(installation.fetch(branches), userFetch(branches)).pipe(
+          Effect.flatMap((raw) =>
+            raw.refreshStatus === "rate_limited"
+              ? userFetch(branches).pipe(Effect.orElseSucceed(() => raw))
+              : Effect.succeed(raw)
           )
         ),
       discover: (branchQuery, knownBranches, reserve) =>

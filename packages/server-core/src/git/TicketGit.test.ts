@@ -2759,7 +2759,7 @@ const userFallbackLayer = (
   calls: Array<string>,
   options: Readonly<{
     installationLow: boolean
-    installation?: "ok" | "rate_limited"
+    installation?: "ok" | "rate_limited" | "rate_limited_snapshot"
     user?: "ok" | "not_connected"
   }>
 ) =>
@@ -2778,11 +2778,17 @@ const userFallbackLayer = (
       fetchInstallationProjectStates: (_i, _o, _r, branches) =>
         Effect.suspend(() => {
           calls.push("installation")
-          return options.installation === "rate_limited"
-            ? Effect.fail(new RateLimited({ resetAt: 4102444800 }))
-            : Effect.succeed(
-                emptyStates({ existingBranches: new Set(branches) })
-              )
+          if (options.installation === "rate_limited") {
+            return Effect.fail(new RateLimited({ resetAt: 4102444800 }))
+          }
+          return Effect.succeed(
+            emptyStates({
+              existingBranches: new Set(branches),
+              ...(options.installation === "rate_limited_snapshot"
+                ? { refreshStatus: "rate_limited", retryAt: 4102444800 }
+                : null)
+            })
+          )
         }),
       fetchUserProjectStates: (_o, _r, branches, userId) =>
         Effect.suspend(() => {
@@ -2876,3 +2882,28 @@ it.effect("background refreshes never use a person's connection", () => {
     )
   )
 })
+
+it.effect(
+  "a person's refresh uses their connection when the installation only has a rate-limited snapshot",
+  () => {
+    const docs = makeFakeTicketDocs(["T-1"])
+    docs.documents.set("T-1", makeTicketDocument("T-1", { branch: "feat/T-1" }))
+    const calls: Array<string> = []
+    return Effect.gen(function* () {
+      const git = yield* TicketGit.TicketGit
+      const result = yield* git.getGitState("T-1", { sync: true })
+      expect(calls).toEqual([
+        "installation",
+        `user:${(yield* ProjectScope).userId}`
+      ])
+      expect(result.refreshStatus).toBe("fresh")
+    }).pipe(
+      Effect.provide(
+        userFallbackLayer(docs, calls, {
+          installationLow: false,
+          installation: "rate_limited_snapshot"
+        })
+      )
+    )
+  }
+)
