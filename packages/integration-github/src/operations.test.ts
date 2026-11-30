@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, vi } from "vitest"
 import type { GitHubAppAuth } from "./appAuth"
 import * as GitHub from "./GitHub"
 import * as GitHubApps from "./GitHubApps"
+import * as GitHubBudget from "./GitHubBudget"
 import { GitHubHost } from "./Host"
 import * as ProjectStateCache from "./projectStateCache"
 import * as GitHubRequest from "./request"
@@ -52,6 +53,7 @@ const layer = GitHub.layer.pipe(
           Effect.succeed(authenticate as unknown as GitHubAppAuth)
       }),
       GitHubRequest.layer,
+      GitHubBudget.layerIgnore,
       ProjectStateCache.layer
     )
   )

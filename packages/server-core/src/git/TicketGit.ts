@@ -34,6 +34,7 @@ import * as Schema from "effect/Schema"
 import * as Struct from "effect/Struct"
 
 import * as GitHub from "../github/GitHub"
+import * as InstallationLimits from "../github/InstallationLimits"
 import * as ProjectGithub from "../github/ProjectGithub"
 import * as PullRequestSnapshots from "../github/PullRequestSnapshots"
 import type * as Markdown from "../markdown/Markdown"
@@ -52,6 +53,8 @@ import {
   withGitAutomation
 } from "./automationMoves"
 import * as GitSyncSchedule from "./GitSyncSchedule"
+import type { SyncStatus } from "./GitSyncSchedule"
+import * as GitTicketSchedule from "./GitTicketSchedule"
 import * as ProjectGitAutomation from "./ProjectGitAutomation"
 import { stackLayerFor, ticketBranches } from "./stack"
 import { stackLayerStates } from "./stackLayerStates"
@@ -62,7 +65,7 @@ import {
   planTicketGitStates
 } from "./statePlanner"
 import { snapshotBranches, snapshotsOf, storedGitState } from "./storedGitState"
-import type { SyncLoad } from "./syncSchedule"
+import { SYNC_PRIORITY, type TicketLoad } from "./syncSchedule"
 import * as TicketBranchIndex from "./TicketBranchIndex"
 
 const makeTicketId = Schema.decodeUnknownSync(TicketId)
@@ -95,31 +98,26 @@ const settled = (ticket: StackedTicketEntry, snapshotMerged: boolean) =>
     (layer) => layer.prState === "merged" && layer.landed === true
   )
 
-const syncLoad = (tickets: ReadonlyArray<StackedTicketEntry>) => {
+const ticketLoad = (ticket: StackedTicketEntry) => {
+  if (ticket.archivedAt !== null || ticket.branch === null) return "settled"
+  if (settled(ticket, ticket.prState === "merged")) return "settled"
   if (
-    tickets.some(
-      (ticket) =>
-        (ticket.pr !== null &&
-          awaitingGitHub(
-            ticket.prState,
-            ticket.lastTransitionedPr === ticket.pr
-          )) ||
-        ticket.stack.some(
-          (layer) =>
-            layer.pr !== undefined &&
-            awaitingGitHub(layer.prState ?? "open", layer.landed === true)
-        )
+    (ticket.pr !== null &&
+      awaitingGitHub(
+        ticket.prState,
+        ticket.lastTransitionedPr === ticket.pr
+      )) ||
+    ticket.stack.some(
+      (layer) =>
+        layer.pr !== undefined &&
+        awaitingGitHub(layer.prState ?? "open", layer.landed === true)
     )
   ) {
-    return "open_pull_requests" satisfies SyncLoad
+    return "open_pull_request"
   }
   return (
-    tickets.some(
-      (ticket) => ticket.archivedAt === null && ticket.branchDeletedAt === null
-    )
-      ? "branches"
-      : "settled"
-  ) satisfies SyncLoad
+    ticket.branchDeletedAt === null ? "branch" : "settled"
+  ) satisfies TicketLoad
 }
 
 type StackedTicketEntry = TicketIndex.TicketGitEntry &
@@ -127,12 +125,15 @@ type StackedTicketEntry = TicketIndex.TicketGitEntry &
     stack: ReadonlyArray<TicketBranchEntry>
   }>
 
-type SyncResult = Readonly<{
-  merged: GitStatesResponse
-  orphaned: ReadonlyArray<StackedTicketEntry>
-}>
-
 const sameStack = Schema.toEquivalence(Schema.Array(TicketBranchEntry))
+
+type RepositoryRefresh = Readonly<{
+  ok: boolean
+  written: ReadonlyMap<string, TicketDocs.TicketDocument>
+  deleted: ReadonlySet<string>
+  resurrected: ReadonlySet<string>
+  response: GitStatesResponse
+}>
 
 type TicketBranches = Readonly<{
   id: string
@@ -311,7 +312,10 @@ export class TicketGit extends Context.Service<
       NotFound | Markdown.MarkdownError,
       ProjectScope
     >
-    refreshGitStates: () => Effect.Effect<
+    refreshDue: (
+      ticketIds: ReadonlyArray<string>
+    ) => Effect.Effect<void, NotFound | Markdown.MarkdownError, ProjectScope>
+    discoverDue: () => Effect.Effect<
       void,
       NotFound | Markdown.MarkdownError,
       ProjectScope
@@ -332,10 +336,12 @@ const make = Effect.gen(function* () {
   const { gitView, detailOf, readTicket } = yield* TicketView.TicketView
   const syncs = yield* FiberMap.make<
     string,
-    SyncResult | null,
+    GitStatesResponse,
     NotFound | Markdown.MarkdownError
   >()
   const syncSchedule = yield* GitSyncSchedule.GitSyncSchedule
+  const ticketSchedule = yield* GitTicketSchedule.GitTicketSchedule
+  const installationLimits = yield* InstallationLimits.InstallationLimits
 
   const writeGitFields = (
     project: TicketProject,
@@ -753,6 +759,36 @@ const make = Effect.gen(function* () {
     }
   )
 
+  const githubFailure = <A>(
+    effect: Effect.Effect<A, RepoGone | RateLimited | GitHubError>
+  ) =>
+    effect.pipe(
+      Effect.map((value) => ({ ok: true as const, value })),
+      Effect.catchTags({
+        RepoGone: () =>
+          Effect.succeed({
+            ok: false as const,
+            tokenStatus: "ok" as const,
+            repoStatus: "gone" as const
+          }),
+        RateLimited: (error) =>
+          Effect.succeed({
+            ok: false as const,
+            tokenStatus: "ok" as const,
+            repoStatus: "ok" as const,
+            refreshStatus: "rate_limited" as const,
+            retryAt: error.resetAt
+          }),
+        GitHubError: () =>
+          Effect.succeed({
+            ok: false as const,
+            tokenStatus: "ok" as const,
+            repoStatus: "ok" as const,
+            refreshStatus: "stale" as const
+          })
+      })
+    )
+
   const fetchGitSnapshot = Effect.fn("TicketGit.fetchGitSnapshot")(function* (
     projectGithub: ProjectGithub.ProjectGithubIntegration,
     tickets: ReadonlyArray<StackedTicketEntry>
@@ -767,47 +803,20 @@ const make = Effect.gen(function* () {
       )
     ]
     const mergeBases = [...new Set(tickets.flatMap(mergeBasesAwaitingLanding))]
-    const discoveryTicket = tickets.find((ticket) => ticket.archivedAt === null)
-    const branchQuery = discoveryTicket
-      ? `${discoveryTicket.id.slice(0, discoveryTicket.id.lastIndexOf("-"))}-`
-      : undefined
-    return yield* github
-      .fetchInstallationProjectStates(
-        projectGithub.installationId,
-        projectGithub.repoOwner,
-        projectGithub.repoName,
-        branches,
-        branchQuery
-      )
-      .pipe(
-        Effect.flatMap((raw) =>
-          withMergeBaseChain(projectGithub, raw, branches, mergeBases)
-        ),
-        Effect.map((raw) => ({ ok: true as const, raw })),
-        Effect.catchTags({
-          RepoGone: () =>
-            Effect.succeed({
-              ok: false as const,
-              tokenStatus: "ok" as const,
-              repoStatus: "gone" as const
-            }),
-          RateLimited: (error) =>
-            Effect.succeed({
-              ok: false as const,
-              tokenStatus: "ok" as const,
-              repoStatus: "ok" as const,
-              refreshStatus: "rate_limited" as const,
-              retryAt: error.resetAt
-            }),
-          GitHubError: () =>
-            Effect.succeed({
-              ok: false as const,
-              tokenStatus: "ok" as const,
-              repoStatus: "ok" as const,
-              refreshStatus: "stale" as const
-            })
-        })
-      )
+    return yield* githubFailure(
+      github
+        .fetchInstallationProjectStates(
+          projectGithub.installationId,
+          projectGithub.repoOwner,
+          projectGithub.repoName,
+          branches
+        )
+        .pipe(
+          Effect.flatMap((raw) =>
+            withMergeBaseChain(projectGithub, raw, branches, mergeBases)
+          )
+        )
+    )
   })
 
   const reconcileGitStates = Effect.fn("TicketGit.reconcileGitStates")(
@@ -815,60 +824,19 @@ const make = Effect.gen(function* () {
       project: TicketProject,
       projectGithub: ProjectGithub.ProjectGithubIntegration,
       tickets: ReadonlyArray<StackedTicketEntry>,
-      raw: GitHub.RawProjectStates,
-      knownIds: ReadonlySet<string>
+      raw: GitHub.RawProjectStates
     ) {
       const { orgSlug, slug } = project
-      const keys = yield* ticketIndex.projectKeys(project)
-      const resolveId = (id: TicketId) => resolveTicketId(keys, id)
-      const automaticLinks = planAutomaticBranchLinks(
-        tickets,
-        raw.existingBranches,
-        projectGithub.defaultBaseBranch,
-        raw.openPullRequestText,
-        raw.prByBranch,
-        knownIds,
-        resolveId
-      )
-      const automaticStacks = planAutomaticStacks(
-        tickets,
-        automaticLinks,
-        raw.existingBranches,
-        projectGithub.defaultBaseBranch,
-        raw.openPullRequestText,
-        raw.prByBranch,
-        knownIds,
-        resolveId
-      )
-      const stackedTicketIds = tickets.flatMap((ticket) =>
-        automaticStacks.has(ticket.id) ||
-        !sameStack(ticket.stack ?? [], planStackPullRequests(ticket.stack, raw))
-          ? [ticket.id]
-          : []
-      )
-      const plannedTickets = tickets.map((ticket) => {
-        const branch = automaticLinks.get(ticket.id)
-        return branch
-          ? {
-              ...ticket,
-              branch,
-              pr: null,
-              prState: null,
-              lastTransitionedPr: null
-            }
-          : ticket
-      })
-      const plan = planTicketGitStates(
-        plannedTickets,
-        raw,
-        yield* DateTime.nowAsDate
-      )
+      const plan = planTicketGitStates(tickets, raw, yield* DateTime.nowAsDate)
       const indexedTickets = new Map(
         tickets.map((ticket) => [ticket.id, ticket])
       )
       const states = { ...plan.states }
-      const staleTicketIds = new Set<string>()
-
+      const stackedTicketIds = tickets.flatMap((ticket) =>
+        sameStack(ticket.stack ?? [], planStackPullRequests(ticket.stack, raw))
+          ? []
+          : [ticket.id]
+      )
       const resurrected = tickets.flatMap((ticket) =>
         ticket.branchDeletedAt !== null &&
         ticket.branch !== null &&
@@ -882,21 +850,12 @@ const make = Effect.gen(function* () {
       )
       const changedTicketIds = new Set<TicketId>()
       const transitioned: Array<TransitionRecord> = []
+      const written = new Map<TicketId, TicketDocs.TicketDocument>()
+      const deleted = new Set<TicketId>()
       const writesById = new Map<
         TicketId,
         Parameters<typeof writeGitFields>[2]
       >(plan.writes.map((write) => [write.ticketId, write.patch]))
-      for (const [ticketId, branch] of automaticLinks) {
-        writesById.set(ticketId, {
-          repo: projectGithub.repoId,
-          branch,
-          pr: null,
-          prState: null,
-          prDraft: false,
-          lastTransitionedPr: null,
-          ...writesById.get(ticketId)
-        })
-      }
       const ticketIds = new Set([
         ...writesById.keys(),
         ...resurrectedIds,
@@ -904,8 +863,6 @@ const make = Effect.gen(function* () {
       ])
 
       for (const ticketId of ticketIds) {
-        const automaticBranch = automaticLinks.get(ticketId)
-        const automaticLayers = automaticStacks.get(ticketId) ?? []
         const reconcile = Effect.gen(function* () {
           const ticket = yield* readTicket(project, ticketId).pipe(
             Effect.catchTags({
@@ -925,7 +882,6 @@ const make = Effect.gen(function* () {
             })
           )
           if (ticket === null) {
-            staleTicketIds.add(ticketId)
             delete states[ticketId]
             return
           }
@@ -937,44 +893,14 @@ const make = Effect.gen(function* () {
             indexedTicket.prState !== ticket.prState ||
             ticket.updatedAt.getTime() > raw.fetchedAt.getTime()
           ) {
-            staleTicketIds.add(ticketId)
             states[ticketId] = pendingGitState(ticket, projectGithub)
             return
-          }
-          if (automaticBranch) {
-            const attached =
-              yield* ticketBranchIndex.isRepositoryBranchAttached(
-                projectGithub.repoId,
-                automaticBranch
-              )
-            if (
-              ticket.branchAutoLinkDisabled ||
-              (ticket.ignoredBranches ?? []).includes(automaticBranch) ||
-              ticket.archivedAt !== null ||
-              attached
-            ) {
-              staleTicketIds.add(ticketId)
-              states[ticketId] = pendingGitState(ticket, projectGithub)
-              return
-            }
           }
           if (resurrectedIds.has(ticketId)) {
             yield* ticketBranchIndex.clearBranchStale(project, [ticketId])
             changedTicketIds.add(ticketId)
           }
-          const addedLayers = yield* Effect.filter(automaticLayers, (layer) =>
-            Effect.map(
-              ticketBranchIndex.isRepositoryBranchAttached(
-                projectGithub.repoId,
-                layer.branch
-              ),
-              (attached) => !attached
-            )
-          )
-          const stack = [
-            ...planStackPullRequests(ticket.stack, raw),
-            ...addedLayers
-          ]
+          const stack = planStackPullRequests(ticket.stack, raw)
           const planned = writesById.get(ticketId)
           const patch = sameStack(ticket.stack ?? [], stack)
             ? planned
@@ -983,6 +909,7 @@ const make = Effect.gen(function* () {
           const next = yield* writeGitFields(project, ticket, patch).pipe(
             Effect.provideService(ActivityActor, ActivityActor.system("github"))
           )
+          written.set(ticketId, next)
           branchesById.set(ticketId, {
             id: ticketId,
             branch: next.branch,
@@ -998,18 +925,10 @@ const make = Effect.gen(function* () {
           }
           changedTicketIds.add(ticketId)
         })
-        yield* withTicketDocumentLock(
-          orgSlug,
-          slug,
-          ticketId,
-          automaticBranch || automaticLayers.length > 0
-            ? withRepositoryBranchLock(projectGithub.repoId, reconcile)
-            : reconcile
-        ).pipe(
+        yield* withTicketDocumentLock(orgSlug, slug, ticketId, reconcile).pipe(
           Effect.catchTags({
             NotFound: () =>
               Effect.sync(() => {
-                staleTicketIds.add(ticketId)
                 delete states[ticketId]
               }),
             MalformedTicketDocument: (error) =>
@@ -1021,7 +940,6 @@ const make = Effect.gen(function* () {
               }).pipe(
                 Effect.andThen(
                   Effect.sync(() => {
-                    staleTicketIds.add(ticketId)
                     delete states[ticketId]
                   })
                 )
@@ -1051,6 +969,7 @@ const make = Effect.gen(function* () {
           .map((ticket) => ticket.id)
         for (const ticketId of ticketIds) {
           changedTicketIds.add(makeTicketId(ticketId))
+          deleted.add(makeTicketId(ticketId))
           yield* moveForDeletedBranch(
             {
               ticketDocs,
@@ -1076,29 +995,38 @@ const make = Effect.gen(function* () {
       }
 
       return {
-        states,
-        stacks: stacksOf(branchesById.values(), projectGithub, raw),
-        refreshStatus: "fresh",
-        changedTicketIds: [...changedTicketIds],
-        transitioned,
-        tokenStatus: "ok",
-        repoStatus: "ok"
-      } satisfies GitStatesResponse
+        ok: true,
+        written,
+        deleted,
+        resurrected: resurrectedIds,
+        response: {
+          states,
+          stacks: stacksOf(branchesById.values(), projectGithub, raw),
+          refreshStatus: "fresh",
+          changedTicketIds: [...changedTicketIds],
+          transitioned,
+          tokenStatus: "ok",
+          repoStatus: "ok"
+        }
+      } satisfies RepositoryRefresh
     }
   )
 
-  const repositoryGitStates = Effect.fn("TicketGit.repositoryGitStates")(
-    function* (
-      scope: ProjectScope["Service"],
-      projectGithub: ProjectGithub.ProjectGithubIntegration,
-      tickets: ReadonlyArray<StackedTicketEntry>,
-      knownIds: ReadonlySet<string>
-    ) {
-      const result = yield* fetchGitSnapshot(projectGithub, tickets)
+  const refreshRepository = Effect.fn("TicketGit.refreshRepository")(function* (
+    scope: ProjectScope["Service"],
+    projectGithub: ProjectGithub.ProjectGithubIntegration,
+    tickets: ReadonlyArray<StackedTicketEntry>
+  ) {
+    const result = yield* fetchGitSnapshot(projectGithub, tickets)
 
-      if (!result.ok) {
-        const gone = result.repoStatus === "gone"
-        return {
+    if (!result.ok) {
+      const gone = result.repoStatus === "gone"
+      return {
+        ok: false,
+        written: new Map(),
+        deleted: new Set(),
+        resurrected: new Set(),
+        response: {
           states: gone
             ? {}
             : Object.fromEntries(
@@ -1116,49 +1044,48 @@ const make = Effect.gen(function* () {
             ? { refreshStatus: result.refreshStatus }
             : {}),
           ...("retryAt" in result ? { retryAt: result.retryAt } : {})
-        } satisfies GitStatesResponse
-      }
+        }
+      } satisfies RepositoryRefresh
+    }
 
-      yield* pullRequestSnapshots.record(
-        snapshotsOf(projectGithub.repoId, result.raw)
+    const raw = result.value
+    yield* pullRequestSnapshots.record(snapshotsOf(projectGithub.repoId, raw))
+
+    if (raw.refreshStatus) {
+      const snapshot = planTicketGitStates(
+        tickets,
+        raw,
+        yield* DateTime.nowAsDate
       )
-
-      if (result.raw.refreshStatus) {
-        const snapshot = planTicketGitStates(
-          tickets,
-          result.raw,
-          yield* DateTime.nowAsDate
-        )
-        return {
+      return {
+        ok: false,
+        written: new Map(),
+        deleted: new Set(),
+        resurrected: new Set(),
+        response: {
           states: Object.fromEntries(
             tickets.map((ticket) => [
               ticket.id,
               ticket.branch &&
-              (result.raw.existingBranches.has(ticket.branch) ||
-                result.raw.prByBranch.has(ticket.branch))
+              (raw.existingBranches.has(ticket.branch) ||
+                raw.prByBranch.has(ticket.branch))
                 ? snapshot.states[ticket.id]
                 : pendingGitState(ticket, projectGithub)
             ])
           ),
-          stacks: stacksOf(tickets, projectGithub, result.raw),
+          stacks: stacksOf(tickets, projectGithub, raw),
           transitioned: [],
           changedTicketIds: [],
           tokenStatus: "ok",
           repoStatus: "ok",
-          refreshStatus: result.raw.refreshStatus,
-          retryAt: result.raw.retryAt
-        } satisfies GitStatesResponse
-      }
-
-      return yield* reconcileGitStates(
-        scope,
-        projectGithub,
-        tickets,
-        result.raw,
-        knownIds
-      )
+          refreshStatus: raw.refreshStatus,
+          retryAt: raw.retryAt
+        }
+      } satisfies RepositoryRefresh
     }
-  )
+
+    return yield* reconcileGitStates(scope, projectGithub, tickets, raw)
+  })
 
   const notConnected: GitStatesResponse = {
     states: {},
@@ -1265,27 +1192,16 @@ const make = Effect.gen(function* () {
     } satisfies GitStatesResponse
   })
 
-  const runSync = Effect.fn("TicketGit.runSync")(function* () {
-    const scope = yield* ProjectScope
-    const startedAt = yield* DateTime.nowAsDate
-    const repositories = yield* projectGithubLinks.integrations()
-    if (repositories.length === 0) {
-      yield* syncSchedule.recordSync(scope.projectId, {
-        startedAt,
-        status: Struct.pick(notConnected, ["tokenStatus", "repoStatus"]),
-        load: "settled",
-        changed: false
-      })
-      return null
-    }
-
-    const tickets = yield* stackedTickets(scope)
-    const knownIds = new Set<string>(tickets.map((ticket) => ticket.id))
-    const repositoryOf = (ticket: StackedTicketEntry) =>
-      ProjectGithub.integrationForRepo(repositories, ticket.repoId)
+  const unsettled = Effect.fn("TicketGit.unsettled")(function* (
+    repositories: ReadonlyArray<ProjectGithub.ProjectGithubIntegration>,
+    tickets: ReadonlyArray<StackedTicketEntry>
+  ) {
     const stored = yield* storedSnapshots(repositories, tickets)
-    const active = tickets.filter((ticket) => {
-      const repository = repositoryOf(ticket)
+    return tickets.filter((ticket) => {
+      const repository = ProjectGithub.integrationForRepo(
+        repositories,
+        ticket.repoId
+      )
       return !settled(
         ticket,
         repository !== null &&
@@ -1294,62 +1210,455 @@ const make = Effect.gen(function* () {
             "merged"
       )
     })
-    const orphaned = active.filter(
-      (ticket) => ticket.branch !== null && repositoryOf(ticket) === null
+  })
+
+  const statusOnly = (status: SyncStatus) =>
+    ({ states: {}, transitioned: [], ...status }) satisfies GitStatesResponse
+
+  const refreshTickets = Effect.fn("TicketGit.refreshTickets")(function* (
+    ticketIds: ReadonlyArray<string>,
+    background: boolean
+  ) {
+    const scope = yield* ProjectScope
+    const startedAt = yield* DateTime.nowAsDate
+    const repositories = yield* projectGithubLinks.integrations()
+    const wanted = new Set(ticketIds)
+    const tickets = (yield* stackedTickets(scope)).filter((ticket) =>
+      wanted.has(ticket.id)
     )
+    const unavailable = (ticket: StackedTicketEntry) => ({
+      ticketId: ticket.id,
+      load: ticket.branch === null ? ("settled" as const) : ("branch" as const),
+      changed: false,
+      failed: false,
+      retryAt: null
+    })
+    yield* ticketSchedule.forget(
+      scope.projectId,
+      tickets.flatMap((ticket) =>
+        ticket.archivedAt === null ? [] : [ticket.id]
+      )
+    )
+    const active = tickets.filter((ticket) => ticket.archivedAt === null)
+    if (repositories.length === 0) {
+      yield* ticketSchedule.record(
+        scope.projectId,
+        startedAt,
+        active.map(unavailable)
+      )
+      return notConnected
+    }
+
+    const repositoryOf = (ticket: StackedTicketEntry) =>
+      ProjectGithub.integrationForRepo(repositories, ticket.repoId)
+    const groups = yield* Effect.forEach(repositories, (repository) => {
+      const owned = tickets.filter(
+        (ticket) =>
+          ticket.branch !== null &&
+          repositoryOf(ticket)?.repoId === repository.repoId
+      )
+      return owned.length === 0
+        ? Effect.succeed([])
+        : Effect.map(
+            background
+              ? installationLimits.background([repository.installationId])
+              : Effect.succeed({ allowed: true, retryAt: null }),
+            (budget) => [{ repository, tickets: owned, budget }]
+          )
+    }).pipe(Effect.map((all) => all.flat()))
+    const waiting = new Set<string>()
+    for (const group of groups) {
+      if (group.budget.allowed || group.budget.retryAt === null) continue
+      const ids = group.tickets.map((ticket) => ticket.id)
+      for (const id of ids) waiting.add(id)
+      yield* ticketSchedule.postpone(scope.projectId, ids, group.budget.retryAt)
+    }
     const results = yield* Effect.forEach(
-      repositories,
-      (repository) =>
-        repositoryGitStates(
-          scope,
-          repository,
-          active.filter(
-            (ticket) =>
-              ticket.branch === null ||
-              repositoryOf(ticket)?.repoId === repository.repoId
-          ),
-          knownIds
+      groups.filter((group) => !waiting.has(group.tickets[0]?.id ?? "")),
+      (group) =>
+        refreshRepository(scope, group.repository, group.tickets).pipe(
+          Effect.map((result) => ({ ...group, result }))
         ),
       { concurrency: 1 }
     )
-    const merged = mergeGitStates(results)
+    const resultOf = new Map<string, RepositoryRefresh>(
+      results.flatMap(({ tickets: owned, result }) =>
+        owned.map((ticket) => [ticket.id, result] as const)
+      )
+    )
+    const now = yield* DateTime.nowAsDate
+    yield* ticketSchedule.record(
+      scope.projectId,
+      startedAt,
+      active
+        .filter((ticket) => !waiting.has(ticket.id))
+        .map((ticket) => {
+          const result = resultOf.get(ticket.id)
+          if (result === undefined) return unavailable(ticket)
+          const written = result.written.get(ticket.id)
+          const current = {
+            ...ticket,
+            ...(written === undefined
+              ? null
+              : {
+                  branch: written.branch,
+                  pr: written.pr,
+                  prState: written.prState,
+                  lastTransitionedPr: written.lastTransitionedPr,
+                  stack: written.stack ?? []
+                }),
+            ...(result.resurrected.has(ticket.id)
+              ? { branchDeletedAt: null }
+              : null),
+            ...(result.deleted.has(ticket.id) ? { branchDeletedAt: now } : null)
+          }
+          return {
+            ticketId: ticket.id,
+            load: ticketLoad(current),
+            changed:
+              (result.response.changedTicketIds ?? []).includes(ticket.id) ||
+              result.response.transitioned.some(
+                (record) => record.ticketId === ticket.id
+              ),
+            failed: !result.ok,
+            retryAt:
+              result.response.retryAt === undefined
+                ? null
+                : DateTime.toDate(
+                    DateTime.makeUnsafe(result.response.retryAt * 1000)
+                  )
+          }
+        })
+    )
+
+    const stored = (yield* syncSchedule.status(scope.projectId)) ?? {
+      tokenStatus: "ok",
+      repoStatus: "ok"
+    }
+    const refreshed = new Set(
+      results.map(({ repository }) => repository.repoId)
+    )
+    const coversProject = repositories.every((repository) =>
+      refreshed.has(repository.repoId)
+    )
+    const merged: GitStatesResponse =
+      results.length === 0
+        ? statusOnly(stored)
+        : mergeGitStates([
+            ...results.map(({ result }) => result.response),
+            ...(coversProject ? [] : [statusOnly(stored)])
+          ])
     const changed =
       merged.transitioned.length > 0 ||
       (merged.changedTicketIds?.length ?? 0) > 0
-    yield* syncSchedule.recordSync(scope.projectId, {
-      startedAt,
-      status: Struct.pick(merged, [
-        "tokenStatus",
-        "repoStatus",
-        "refreshStatus",
-        "retryAt"
-      ]),
-      load: changed ? "open_pull_requests" : syncLoad(active),
-      changed
-    })
-    return { merged, orphaned }
-  })
-
-  const respondAfterSync = Effect.fn("TicketGit.respondAfterSync")(function* (
-    synced: SyncResult | null
-  ) {
-    if (synced === null) return notConnected
-    const { merged, orphaned } = synced
-    const stateNow = yield* readGitStates()
+    if (results.length > 0) {
+      yield* syncSchedule.recordStatus(
+        scope.projectId,
+        Struct.pick(merged, [
+          "tokenStatus",
+          "repoStatus",
+          "refreshStatus",
+          "retryAt"
+        ]),
+        changed
+      )
+    }
+    const orphaned = tickets.filter(
+      (ticket) => ticket.branch !== null && repositoryOf(ticket) === null
+    )
     return {
       ...merged,
       states: {
-        ...stateNow.states,
         ...Object.fromEntries(
           orphaned.map((ticket) => [ticket.id, pendingGitState(ticket, null)])
         ),
         ...merged.states
       },
       stacks: {
-        ...stateNow.stacks,
         ...stacksOf(orphaned, null),
         ...merged.stacks
       }
+    } satisfies GitStatesResponse
+  })
+
+  const discoverRepository = Effect.fn("TicketGit.discoverRepository")(
+    function* (
+      project: TicketProject,
+      projectGithub: ProjectGithub.ProjectGithubIntegration,
+      tickets: ReadonlyArray<StackedTicketEntry>,
+      knownIds: ReadonlySet<string>,
+      branchQuery: string,
+      resolveId: (id: TicketId) => TicketId,
+      background: boolean
+    ) {
+      if (background) {
+        const budget = yield* installationLimits.background([
+          projectGithub.installationId
+        ])
+        if (!budget.allowed && budget.retryAt !== null) {
+          return {
+            status: {
+              tokenStatus: "ok",
+              repoStatus: "ok",
+              refreshStatus: "rate_limited",
+              retryAt: Math.ceil(budget.retryAt.getTime() / 1000)
+            } satisfies SyncStatus,
+            linked: []
+          }
+        }
+      }
+      const knownBranches = new Set(
+        tickets.flatMap((ticket) => [...ticketBranches(ticket)])
+      )
+      const result = yield* githubFailure(
+        github.discoverInstallationProjectStates(
+          projectGithub.installationId,
+          projectGithub.repoOwner,
+          projectGithub.repoName,
+          branchQuery,
+          knownBranches,
+          background ? InstallationLimits.USER_RESERVE : undefined
+        )
+      )
+      if (!result.ok) {
+        return { status: Struct.omit(result, ["ok"]), linked: [] }
+      }
+      const raw = result.value
+      if (raw.refreshStatus) {
+        return {
+          status: {
+            tokenStatus: "ok",
+            repoStatus: "ok",
+            refreshStatus: raw.refreshStatus,
+            ...(raw.retryAt === undefined ? null : { retryAt: raw.retryAt })
+          } satisfies SyncStatus,
+          linked: []
+        }
+      }
+      yield* pullRequestSnapshots.record(snapshotsOf(projectGithub.repoId, raw))
+      const automaticLinks = planAutomaticBranchLinks(
+        tickets,
+        raw.existingBranches,
+        projectGithub.defaultBaseBranch,
+        raw.openPullRequestText,
+        raw.prByBranch,
+        knownIds,
+        resolveId
+      )
+      const automaticStacks = planAutomaticStacks(
+        tickets,
+        automaticLinks,
+        raw.existingBranches,
+        projectGithub.defaultBaseBranch,
+        raw.openPullRequestText,
+        raw.prByBranch,
+        knownIds,
+        resolveId
+      )
+      const indexed = new Map(tickets.map((ticket) => [ticket.id, ticket]))
+      const linked: Array<TicketId> = []
+      const ticketIds = new Set([
+        ...automaticLinks.keys(),
+        ...automaticStacks.keys()
+      ])
+      for (const ticketId of ticketIds) {
+        const automaticBranch = automaticLinks.get(ticketId)
+        const automaticLayers = automaticStacks.get(ticketId) ?? []
+        const link = Effect.gen(function* () {
+          const ticket = yield* readTicket(project, ticketId)
+          const indexedTicket = indexed.get(ticketId)
+          if (
+            indexedTicket === undefined ||
+            ticket.updatedAt.getTime() !== indexedTicket.updatedAt.getTime()
+          ) {
+            return
+          }
+          if (automaticBranch === undefined) {
+            if (
+              ticket.branch !== indexedTicket.branch ||
+              ProjectGithub.integrationForRepo([projectGithub], ticket.repo)
+                ?.repoId !== projectGithub.repoId
+            ) {
+              return
+            }
+          } else if (
+            ticket.branch !== null ||
+            ticket.branchAutoLinkDisabled ||
+            (ticket.ignoredBranches ?? []).includes(automaticBranch) ||
+            ticket.archivedAt !== null ||
+            (yield* ticketBranchIndex.isRepositoryBranchAttached(
+              projectGithub.repoId,
+              automaticBranch
+            ))
+          ) {
+            return
+          }
+          const current = new Set((ticket.stack ?? []).map((l) => l.branch))
+          const addedLayers = yield* Effect.filter(automaticLayers, (layer) =>
+            current.has(layer.branch)
+              ? Effect.succeed(false)
+              : Effect.map(
+                  ticketBranchIndex.isRepositoryBranchAttached(
+                    projectGithub.repoId,
+                    layer.branch
+                  ),
+                  (attached) => !attached
+                )
+          )
+          if (automaticBranch === undefined && addedLayers.length === 0) return
+          yield* writeGitFields(project, ticket, {
+            ...(automaticBranch === undefined
+              ? null
+              : {
+                  repo: projectGithub.repoId,
+                  branch: automaticBranch,
+                  pr: null,
+                  prState: null,
+                  prDraft: false,
+                  lastTransitionedPr: null
+                }),
+            ...(addedLayers.length === 0
+              ? null
+              : { stack: [...(ticket.stack ?? []), ...addedLayers] })
+          }).pipe(
+            Effect.provideService(ActivityActor, ActivityActor.system("github"))
+          )
+          linked.push(ticketId)
+          yield* ticketSchedule.markDue(
+            project.projectId,
+            [ticketId],
+            SYNC_PRIORITY.webhook
+          )
+        })
+        yield* withTicketDocumentLock(
+          project.orgSlug,
+          project.slug,
+          ticketId,
+          withRepositoryBranchLock(projectGithub.repoId, link)
+        ).pipe(
+          Effect.catchTags({
+            NotFound: () => Effect.void,
+            MalformedTicketDocument: (error) =>
+              Effect.logWarning("Skipping unreadable ticket for discovery", {
+                orgSlug: project.orgSlug,
+                slug: project.slug,
+                ticketId,
+                error
+              })
+          })
+        )
+      }
+      return {
+        status: {
+          tokenStatus: "ok",
+          repoStatus: "ok",
+          refreshStatus: "fresh"
+        } satisfies SyncStatus,
+        linked
+      }
+    }
+  )
+
+  const discoverBranches = Effect.fn("TicketGit.discoverBranches")(function* (
+    background: boolean
+  ) {
+    const scope = yield* ProjectScope
+    const startedAt = yield* DateTime.nowAsDate
+    const repositories = yield* projectGithubLinks.integrations()
+    const webhooksArriving = yield* installationLimits.webhooksArriving(
+      repositories.map((repository) => repository.installationId)
+    )
+    const record = (status: SyncStatus, changed: boolean) =>
+      syncSchedule.recordDiscovery(scope.projectId, {
+        startedAt,
+        status,
+        webhooksArriving,
+        changed
+      })
+    if (repositories.length === 0) {
+      const status = Struct.pick(notConnected, ["tokenStatus", "repoStatus"])
+      yield* record(status, false)
+      return { linked: [], status }
+    }
+    const tickets = yield* stackedTickets(scope)
+    const discoveryTicket = tickets.find((ticket) => ticket.archivedAt === null)
+    if (discoveryTicket === undefined) {
+      const status: SyncStatus = { tokenStatus: "ok", repoStatus: "ok" }
+      yield* record(status, false)
+      return { linked: [], status }
+    }
+    const branchQuery = `${discoveryTicket.id.slice(0, discoveryTicket.id.lastIndexOf("-"))}-`
+    const knownIds = new Set<string>(tickets.map((ticket) => ticket.id))
+    const keys = yield* ticketIndex.projectKeys(scope)
+    const resolveId = (id: TicketId) => resolveTicketId(keys, id)
+    const repositoryOf = (ticket: StackedTicketEntry) =>
+      ProjectGithub.integrationForRepo(repositories, ticket.repoId)
+    const results = yield* Effect.forEach(
+      repositories,
+      (repository) =>
+        discoverRepository(
+          scope,
+          repository,
+          tickets.filter(
+            (ticket) =>
+              ticket.branch === null ||
+              repositoryOf(ticket)?.repoId === repository.repoId
+          ),
+          knownIds,
+          branchQuery,
+          resolveId,
+          background
+        ),
+      { concurrency: 1 }
+    )
+    const linked = results.flatMap((result) => result.linked)
+    const merged = mergeGitStates(
+      results.map((result) => ({
+        states: {},
+        transitioned: [],
+        ...result.status
+      }))
+    )
+    const status = Struct.pick(merged, [
+      "tokenStatus",
+      "repoStatus",
+      "refreshStatus",
+      "retryAt"
+    ])
+    yield* record(status, linked.length > 0)
+    return { linked, status }
+  })
+
+  const refreshDue = Effect.fn("TicketGit.refreshDue")(function* (
+    ticketIds: ReadonlyArray<string>
+  ) {
+    yield* refreshTickets(ticketIds, true)
+  })
+
+  const discoverDue = Effect.fn("TicketGit.discoverDue")(function* () {
+    yield* discoverBranches(true)
+  })
+
+  const runSync = Effect.fn("TicketGit.runSync")(function* () {
+    const scope = yield* ProjectScope
+    const discovery = yield* discoverBranches(false)
+    const repositories = yield* projectGithubLinks.integrations()
+    if (repositories.length === 0) return notConnected
+    const tickets = yield* stackedTickets(scope)
+    const active = yield* unsettled(repositories, tickets)
+    const refreshed = yield* refreshTickets(
+      active.map((ticket) => ticket.id),
+      false
+    )
+    const stateNow = yield* readGitStates()
+    const linked = discovery.linked
+    return {
+      ...mergeGitStates([refreshed, statusOnly(discovery.status)]),
+      states: { ...stateNow.states, ...refreshed.states },
+      stacks: { ...stateNow.stacks, ...refreshed.stacks },
+      changedTicketIds: [
+        ...new Set([...linked, ...(refreshed.changedTicketIds ?? [])])
+      ]
     } satisfies GitStatesResponse
   })
 
@@ -1358,6 +1667,7 @@ const make = Effect.gen(function* () {
   ) {
     const running = yield* FiberMap.get(syncs, scope.projectId)
     if (Option.isSome(running)) return running.value
+    const startedAt = yield* DateTime.nowAsDate
     return yield* FiberMap.run(
       syncs,
       scope.projectId,
@@ -1366,7 +1676,11 @@ const make = Effect.gen(function* () {
           Effect.logWarning("Git state sync failed", {
             projectId: scope.projectId,
             cause
-          }).pipe(Effect.andThen(syncSchedule.recordFailure(scope.projectId)))
+          }).pipe(
+            Effect.andThen(
+              syncSchedule.recordFailure(scope.projectId, startedAt)
+            )
+          )
         ),
         Effect.provideService(ProjectScope, scope)
       )
@@ -1375,24 +1689,31 @@ const make = Effect.gen(function* () {
 
   const syncGitStates = Effect.fn("TicketGit.syncGitStates")(function* () {
     const scope = yield* ProjectScope
-    return yield* respondAfterSync(yield* Fiber.join(yield* startSync(scope)))
+    return yield* Fiber.join(yield* startSync(scope))
   })
 
-  const refreshGitStates = Effect.fn("TicketGit.refreshGitStates")(
-    function* () {
-      const scope = yield* ProjectScope
-      yield* Fiber.join(yield* startSync(scope))
-    }
-  )
+  const refreshTicket = Effect.fn("TicketGit.refreshTicket")(function* (
+    ticketId: string
+  ) {
+    const refreshed = yield* refreshTickets([ticketId], false)
+    const stateNow = yield* readGitStates()
+    return {
+      ...refreshed,
+      states: { ...stateNow.states, ...refreshed.states },
+      stacks: { ...stateNow.stacks, ...refreshed.stacks }
+    } satisfies GitStatesResponse
+  })
 
   const getGitState = Effect.fn("TicketGit.getGitState")(function* (
     ticketId: string | undefined,
     options: Readonly<{ sync: boolean }>
   ) {
+    if (ticketId === undefined) {
+      return yield* options.sync ? syncGitStates() : readGitStates()
+    }
     const all: GitStatesResponse = yield* options.sync
-      ? syncGitStates()
+      ? refreshTicket(ticketId)
       : readGitStates()
-    if (ticketId === undefined) return all
     const single = all.states[ticketId]
     const stack = all.stacks?.[ticketId]
     return {
@@ -1404,24 +1725,27 @@ const make = Effect.gen(function* () {
     } satisfies GitStatesResponse
   })
 
-  const requestingSync = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-    Effect.tap(effect, () =>
-      Effect.flatMap(ProjectScope, (scope) =>
-        syncSchedule.requestSync([scope.projectId])
+  const markingDue =
+    (id: string) =>
+    <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+      Effect.tap(effect, () =>
+        Effect.flatMap(ProjectScope, (scope) =>
+          ticketSchedule.markDue(scope.projectId, [id], SYNC_PRIORITY.user)
+        )
       )
-    )
 
   return TicketGit.of({
-    createBranch: (id, input) => requestingSync(createBranch(id, input)),
-    attachBranch: (id, input) => requestingSync(attachBranch(id, input)),
-    openPr: (id, input) => requestingSync(openPr(id, input)),
+    createBranch: (id, input) => markingDue(id)(createBranch(id, input)),
+    attachBranch: (id, input) => markingDue(id)(attachBranch(id, input)),
+    openPr: (id, input) => markingDue(id)(openPr(id, input)),
     clearBranch,
-    stackBranch: (id, input) => requestingSync(stackBranch(id, input)),
+    stackBranch: (id, input) => markingDue(id)(stackBranch(id, input)),
     unstackBranch,
     getGitState,
     listGitStates: readGitStates,
     syncGitStates,
-    refreshGitStates
+    refreshDue,
+    discoverDue
   })
 })
 

@@ -1,13 +1,16 @@
 import { RateLimited } from "@pp/shared"
 import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
+import * as Schema from "effect/Schema"
 
 import { mapHttpError, type GitHubFailure, type TaggedFailure } from "./errors"
+import * as GitHubBudget from "./GitHubBudget"
 
 export const GITHUB_REQUEST_TIMEOUT = Duration.seconds(15)
 
@@ -97,10 +100,95 @@ const telemetryAttributes = (attributes: GitHubRequestAttributes) =>
     )
   )
 
-export const githubRequest = <A, EOut extends TaggedFailure>(
+export const GRAPHQL_RATE_LIMIT_FIELD =
+  "rateLimit { cost remaining limit resetAt }"
+
+const GraphqlCost = Schema.Struct({
+  rateLimit: Schema.Struct({
+    cost: Schema.Number,
+    remaining: Schema.Number,
+    limit: Schema.Number,
+    resetAt: Schema.String
+  })
+})
+
+export type GraphqlCost = typeof GraphqlCost.Type.rateLimit
+
+const decodeGraphqlCost = Schema.decodeUnknownOption(GraphqlCost)
+
+export const graphqlCostOf = (response: unknown) =>
+  Option.map(decodeGraphqlCost(response), (decoded) => decoded.rateLimit)
+
+const isRateLimited = Schema.is(RateLimited)
+
+const recordBudget = (
+  attributes: GitHubRequestAttributes,
+  budget: GitHubBudget.Budget
+) =>
+  attributes.installationId === undefined
+    ? Effect.void
+    : Effect.flatMap(
+        Effect.serviceOption(GitHubBudget.GitHubBudget),
+        Option.match({
+          onNone: () => Effect.void,
+          onSome: (service) =>
+            service.record(attributes.installationId ?? "", budget)
+        })
+      )
+
+const reportGraphqlCost =
+  (attributes: GitHubRequestAttributes) => (response: unknown) =>
+    Option.match(graphqlCostOf(response), {
+      onNone: () => Effect.void,
+      onSome: (cost) =>
+        Effect.annotateCurrentSpan({
+          "github.rateLimit.cost": cost.cost,
+          "github.rateLimit.remaining": cost.remaining,
+          "github.rateLimit.limit": cost.limit,
+          "github.rateLimit.resetAt": cost.resetAt
+        }).pipe(
+          Effect.andThen(
+            Effect.logInfo("github graphql cost").pipe(
+              Effect.annotateLogs({
+                cost: cost.cost,
+                remaining: cost.remaining,
+                limit: cost.limit,
+                resetAt: cost.resetAt
+              })
+            )
+          ),
+          Effect.andThen(
+            recordBudget(attributes, {
+              limit: cost.limit,
+              remaining: cost.remaining,
+              resetAt: DateTime.toDate(DateTime.makeUnsafe(cost.resetAt))
+            })
+          )
+        )
+    })
+
+export const githubGraphqlRequest = <A, EOut extends TaggedFailure>(
   attributes: GitHubRequestAttributes,
   fn: (signal: AbortSignal) => Promise<A>,
   narrowErr: (cause: unknown, now: number) => EOut
+) =>
+  githubRequest(attributes, fn, narrowErr, reportGraphqlCost(attributes)).pipe(
+    Effect.tapError((error) =>
+      isRateLimited(error) && Number.isFinite(error.resetAt)
+        ? recordBudget(attributes, {
+            limit: 0,
+            remaining: 0,
+            resetAt: DateTime.toDate(DateTime.makeUnsafe(error.resetAt * 1000))
+          })
+        : Effect.void
+    )
+  )
+
+export const githubRequest = <A, EOut extends TaggedFailure>(
+  attributes: GitHubRequestAttributes,
+  fn: (signal: AbortSignal) => Promise<A>,
+  narrowErr: (cause: unknown, now: number) => EOut,
+  observe: (result: A) => Effect.Effect<void> = () => Effect.void
 ) => {
   const safeAttributes = telemetryAttributes(attributes)
   const key = cooldownKey(attributes)
@@ -126,7 +214,10 @@ export const githubRequest = <A, EOut extends TaggedFailure>(
       ),
       GITHUB_REQUEST_TIMEOUT
     )
-    if (Option.isSome(result)) return result.value
+    if (Option.isSome(result)) {
+      yield* observe(result.value)
+      return result.value
+    }
     const timeoutError = narrowErr(
       new Error(
         `GitHub request timed out after ${Duration.toMillis(GITHUB_REQUEST_TIMEOUT)}ms`

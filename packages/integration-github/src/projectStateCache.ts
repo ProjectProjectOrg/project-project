@@ -133,15 +133,13 @@ export const projectStateCacheKey = (
   installationId: string,
   owner: string,
   name: string,
-  branches: ReadonlyArray<string>,
-  branchQuery: string | undefined
+  branches: ReadonlyArray<string>
 ) => {
   const repoKey = `${owner.toLowerCase()}\0${name.toLowerCase()}`
   return {
     key: JSON.stringify([
       installationId,
       repoKey,
-      branchQuery,
       [...new Set(branches)].toSorted()
     ]),
     repoKey

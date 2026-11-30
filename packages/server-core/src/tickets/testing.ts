@@ -42,9 +42,15 @@ import * as FigmaLinks from "../figma/FigmaLinks"
 import type { GitAutomationConfig } from "../git/automation"
 import { gitAutomationTestLayer } from "../git/automationTesting"
 import type * as GitSyncSchedule from "../git/GitSyncSchedule"
-import { gitSyncScheduleTestLayer } from "../git/gitSyncScheduleTesting"
+import {
+  gitSyncScheduleTestLayer,
+  gitTicketScheduleTestLayer,
+  installationLimitsTestLayer
+} from "../git/gitSyncScheduleTesting"
+import type * as GitTicketSchedule from "../git/GitTicketSchedule"
 import * as TicketBranchIndex from "../git/TicketBranchIndex"
 import * as GitHub from "../github/GitHub"
+import type * as InstallationLimits from "../github/InstallationLimits"
 import * as ProjectGithub from "../github/ProjectGithub"
 import type * as PullRequestSnapshots from "../github/PullRequestSnapshots"
 import { pullRequestSnapshotsTestLayer } from "../github/pullRequestSnapshotsTesting"
@@ -492,6 +498,27 @@ export const FakeComments = Layer.succeed(Comments.Comments, {
   remove: () => unexpected("Comments.remove")
 } satisfies Comments.Comments["Service"])
 
+const discoverThroughFetch =
+  (fetch: GitHub.GitHub["Service"]["fetchInstallationProjectStates"]) =>
+  (
+    installationId: string,
+    owner: string,
+    name: string,
+    _branchQuery: string,
+    knownBranches: ReadonlySet<string>
+  ) =>
+    Effect.map(fetch(installationId, owner, name, []), (raw) => ({
+      ...raw,
+      prByBranch: new Map(
+        [...raw.prByBranch].filter(([branch]) => !knownBranches.has(branch))
+      ),
+      mergedPrsByBranch: new Map(
+        [...raw.mergedPrsByBranch].filter(
+          ([branch]) => !knownBranches.has(branch)
+        )
+      )
+    }))
+
 export const makeFakeGitHub = (
   overrides: Partial<GitHub.GitHub["Service"]> = {}
 ) =>
@@ -502,6 +529,10 @@ export const makeFakeGitHub = (
     openPullRequestAsUser: () => unexpected("GitHub.openPullRequestAsUser"),
     fetchInstallationProjectStates: () =>
       unexpected("GitHub.fetchInstallationProjectStates"),
+    discoverInstallationProjectStates:
+      overrides.fetchInstallationProjectStates === undefined
+        ? () => unexpected("GitHub.discoverInstallationProjectStates")
+        : discoverThroughFetch(overrides.fetchInstallationProjectStates),
     listInstallationBranches: () =>
       unexpected("GitHub.listInstallationBranches"),
     branchExistsInstallation: () =>
@@ -1001,7 +1032,6 @@ export const makeFakeTicketIndex = (
       }),
     markBranchStale: () => Effect.succeed([]),
     clearBranchStale: () => Effect.void,
-    updateBranchChecks: () => Effect.succeed([]),
     deleteTicket: (_project, ticketId) =>
       Effect.sync(() => {
         documents.delete(ticketId)
@@ -1074,6 +1104,8 @@ export type TicketsLayerOptions = Readonly<{
   >
   attachments?: Layer.Layer<Attachments.Attachments>
   gitSyncSchedule?: Layer.Layer<GitSyncSchedule.GitSyncSchedule>
+  gitTicketSchedule?: Layer.Layer<GitTicketSchedule.GitTicketSchedule>
+  installationLimits?: Layer.Layer<InstallationLimits.InstallationLimits>
   pullRequestSnapshots?: Layer.Layer<PullRequestSnapshots.PullRequestSnapshots>
   figmaLinks?: Layer.Layer<FigmaLinks.FigmaLinks>
   scope?: ProjectScope["Service"]
@@ -1104,7 +1136,9 @@ export function makeTicketsLayer(
     Layer.provide(
       Layer.mergeAll(
         options.pullRequestSnapshots ?? pullRequestSnapshotsTestLayer(),
-        options.gitSyncSchedule ?? gitSyncScheduleTestLayer()
+        options.gitSyncSchedule ?? gitSyncScheduleTestLayer(),
+        options.gitTicketSchedule ?? gitTicketScheduleTestLayer(),
+        options.installationLimits ?? installationLimitsTestLayer()
       )
     ),
     Layer.provide(FakeDb),

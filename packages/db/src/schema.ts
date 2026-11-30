@@ -417,7 +417,8 @@ export const organizationGithubIntegration = pgTable(
     githubAccountLogin: text("github_account_login").notNull(),
     githubAccountType: text("github_account_type", {
       enum: ["User", "Organization"]
-    }).notNull()
+    }).notNull(),
+    lastWebhookAt: timestamp("last_webhook_at", { withTimezone: true })
   },
   (t) => [
     uniqueIndex("organization_github_integration_installation_uidx").on(
@@ -978,6 +979,38 @@ export const ticketBranch = pgTable(
     index("ticket_branch_base_idx").on(t.projectId, t.base)
   ]
 )
+
+export const githubTicketSync = pgTable(
+  "github_ticket_sync",
+  {
+    projectId: uuid("project_id").notNull(),
+    ticketId: text("ticket_id").notNull(),
+    nextCheckAt: timestamp("next_check_at", { withTimezone: true }),
+    priority: integer("priority").notNull(),
+    lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
+    lastActivityAt: timestamp("last_activity_at", { withTimezone: true }),
+    failures: integer("failures").notNull().default(0)
+  },
+  (t) => [
+    primaryKey({ columns: [t.projectId, t.ticketId] }),
+    foreignKey({
+      name: "github_ticket_sync_ticket_fkey",
+      columns: [t.projectId, t.ticketId],
+      foreignColumns: [ticketIndex.projectId, ticketIndex.ticketId]
+    }).onDelete("cascade"),
+    index("github_ticket_sync_due_idx")
+      .on(t.nextCheckAt)
+      .where(sql`${t.nextCheckAt} is not null`)
+  ]
+)
+
+export const githubInstallationBudget = pgTable("github_installation_budget", {
+  installationId: text("installation_id").primaryKey(),
+  limit: integer("limit").notNull(),
+  remaining: integer("remaining").notNull(),
+  resetAt: timestamp("reset_at", { withTimezone: true }).notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull()
+})
 
 export const ticketRelationIndex = pgTable(
   "ticket_relation_index",

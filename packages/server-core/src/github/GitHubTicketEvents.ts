@@ -20,7 +20,6 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
-import * as SqlClient from "effect/sql/SqlClient"
 
 import {
   gitAutomationActivity,
@@ -28,6 +27,7 @@ import {
   withGitAutomation
 } from "../git/automationMoves"
 import * as GitSyncSchedule from "../git/GitSyncSchedule"
+import * as GitTicketSchedule from "../git/GitTicketSchedule"
 import * as ProjectGitAutomation from "../git/ProjectGitAutomation"
 import {
   pickPullRequestTicket,
@@ -44,6 +44,7 @@ import {
   planPullRequestWebhookTicket,
   withPullRequestBase
 } from "../git/statePlanner"
+import { SYNC_PRIORITY } from "../git/syncSchedule"
 import * as TicketBranchIndex from "../git/TicketBranchIndex"
 import type * as Markdown from "../markdown/Markdown"
 import * as TicketDocs from "../tickets/TicketDocs"
@@ -512,7 +513,6 @@ export const linkPullRequestWebhookToTicket = Effect.fn(
 
 const make = Effect.gen(function* () {
   const db = yield* Db
-  const sql = yield* SqlClient.SqlClient
   const ticketDocs = yield* TicketDocs.TicketDocs
   const ticketIndex = yield* TicketIndex.TicketIndex
   const ticketBranchIndex = yield* TicketBranchIndex.TicketBranchIndex
@@ -520,6 +520,7 @@ const make = Effect.gen(function* () {
   const gitAutomation = yield* ProjectGitAutomation.ProjectGitAutomation
   const pullRequestSnapshots = yield* PullRequestSnapshots.PullRequestSnapshots
   const syncSchedule = yield* GitSyncSchedule.GitSyncSchedule
+  const ticketSchedule = yield* GitTicketSchedule.GitTicketSchedule
   const earlierLink = alias(projectIntegrationLink, "earlier_link")
   const activeProjectLinksForRepository = Effect.fn(
     "GitHubWebhooks.activeProjectLinksForRepository"
@@ -592,13 +593,34 @@ const make = Effect.gen(function* () {
       .pipe(Effect.orDie)
   })
 
+  const markBranchDue = Effect.fn("GitHubWebhooks.markBranchDue")(function* (
+    link: Readonly<{ projectId: string }> & TicketBranchIndex.BranchRepository,
+    branch: string
+  ) {
+    const [owners, stacked] = yield* Effect.all(
+      [
+        ticketBranchIndex.findTicketsByBranch(link.projectId, link, branch),
+        ticketBranchIndex.findStackLayers(link.projectId, link, branch)
+      ],
+      { concurrency: 2 }
+    )
+    const ticketIds = [
+      ...new Set([...owners, ...stacked].map((match) => match.ticketId))
+    ]
+    yield* ticketSchedule.markDue(
+      link.projectId,
+      ticketIds,
+      SYNC_PRIORITY.webhook
+    )
+    return ticketIds
+  })
+
   const pullRequestChanged = Effect.fn("GitHubWebhooks.pullRequestChanged")(
     function* (
       change: GitHubPullRequestWebhookChange,
       deliveryId: string | null
     ) {
       const links = yield* activeProjectLinksForRepository(change)
-      yield* syncSchedule.requestSync(links.map((link) => link.projectId))
       if (links.length === 0) {
         yield* Effect.logDebug("github pull_request repository unknown").pipe(
           Effect.annotateLogs({
@@ -667,7 +689,8 @@ const make = Effect.gen(function* () {
               ],
               { concurrency: 2 }
             )
-            if (owners.length === 0 && stacked.length === 0) {
+            const unknownBranch = owners.length === 0 && stacked.length === 0
+            if (unknownBranch) {
               yield* linkPullRequestWebhookToTicket(
                 deps,
                 link,
@@ -715,6 +738,10 @@ const make = Effect.gen(function* () {
                 mergedAtByPr
               )
             }
+            yield* markBranchDue(link, change.branch)
+            if (unknownBranch && change.state === "open") {
+              yield* syncSchedule.requestDiscovery([link.projectId])
+            }
           }),
         { concurrency: 1 }
       )
@@ -726,7 +753,6 @@ const make = Effect.gen(function* () {
     deliveryId: string | null
   ) {
     const links = yield* activeProjectLinksForRepository(change)
-    yield* syncSchedule.requestSync(links.map((link) => link.projectId))
     if (links.length === 0) {
       yield* Effect.logDebug("github delete repository unknown").pipe(
         Effect.annotateLogs({
@@ -785,10 +811,6 @@ const make = Effect.gen(function* () {
   const checkStateChanged = Effect.fn("GitHubWebhooks.checkStateChanged")(
     function* (change: GitHubCheckWebhookChange, deliveryId: string | null) {
       const links = yield* activeProjectLinksForRepository(change)
-      yield* syncSchedule.requestSync(
-        links.map((link) => link.projectId),
-        { activity: false }
-      )
       if (links.length === 0) {
         yield* Effect.logDebug("github check repository unknown").pipe(
           Effect.annotateLogs({
@@ -800,53 +822,30 @@ const make = Effect.gen(function* () {
         )
         return
       }
-      yield* sql
-        .withTransaction(
-          Effect.forEach(
-            links,
-            (link) =>
-              ticketBranchIndex
-                .updateBranchChecks(
-                  link.projectId,
-                  link,
-                  change.branch,
-                  change.checks,
-                  change.headSha,
-                  change.updatedAt
-                )
-                .pipe(
-                  Effect.flatMap((ticketIds) =>
-                    ticketIds.length === 0
-                      ? Effect.logDebug(
-                          "github check branch unknown or stale"
-                        ).pipe(
-                          Effect.annotateLogs({
-                            module: "GitHubWebhooks",
-                            deliveryId,
-                            installationId: change.installationId,
-                            repositoryId: change.repositoryId,
-                            branch: change.branch,
-                            projectIntegrationLinkId: link.id
-                          })
-                        )
-                      : Effect.logInfo("github check state updated").pipe(
-                          Effect.annotateLogs({
-                            module: "GitHubWebhooks",
-                            deliveryId,
-                            installationId: change.installationId,
-                            repositoryId: change.repositoryId,
-                            branch: change.branch,
-                            projectIntegrationLinkId: link.id,
-                            checks: change.checks,
-                            ticketIds
-                          })
-                        )
-                  )
-                ),
-            { concurrency: 1 }
-          ).pipe(Effect.asVoid)
-        )
-        .pipe(Effect.catchTag("SqlError", Effect.die))
+      yield* Effect.forEach(
+        links,
+        (link) =>
+          markBranchDue(link, change.branch).pipe(
+            Effect.flatMap((ticketIds) =>
+              Effect.logDebug(
+                ticketIds.length === 0
+                  ? "github check branch unknown"
+                  : "github check made tickets due"
+              ).pipe(
+                Effect.annotateLogs({
+                  module: "GitHubWebhooks",
+                  deliveryId,
+                  installationId: change.installationId,
+                  repositoryId: change.repositoryId,
+                  branch: change.branch,
+                  projectIntegrationLinkId: link.id,
+                  ticketIds
+                })
+              )
+            )
+          ),
+        { concurrency: 1, discard: true }
+      )
     }
   )
 
@@ -855,7 +854,11 @@ const make = Effect.gen(function* () {
     _deliveryId: string | null
   ) {
     const links = yield* activeProjectLinksForRepository(change)
-    yield* syncSchedule.requestSync(links.map((link) => link.projectId))
+    yield* Effect.forEach(links, (link) => markBranchDue(link, change.branch), {
+      concurrency: 1,
+      discard: true
+    })
+    yield* syncSchedule.requestDiscovery(links.map((link) => link.projectId))
   })
 
   return GitHubTicketEvents.of({

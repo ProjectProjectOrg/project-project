@@ -36,9 +36,11 @@ import * as Figma from "@pp/server-core/figma/Figma"
 import * as FigmaIntegrations from "@pp/server-core/figma/FigmaIntegrations"
 import * as FigmaLinks from "@pp/server-core/figma/FigmaLinks"
 import * as GitSyncSchedule from "@pp/server-core/git/GitSyncSchedule"
+import * as GitTicketSchedule from "@pp/server-core/git/GitTicketSchedule"
 import * as ProjectGitAutomation from "@pp/server-core/git/ProjectGitAutomation"
 import * as TicketBranchIndex from "@pp/server-core/git/TicketBranchIndex"
 import * as GitHubTicketEvents from "@pp/server-core/github/GitHubTicketEvents"
+import * as InstallationLimits from "@pp/server-core/github/InstallationLimits"
 import * as PullRequestSnapshots from "@pp/server-core/github/PullRequestSnapshots"
 import * as GroupDocs from "@pp/server-core/groups/GroupDocs"
 import * as Groups from "@pp/server-core/groups/Groups"
@@ -211,7 +213,9 @@ export const makeBackendServicesLive = <TE, TR, EE, ER, CE, CR>(
         Layer.mergeAll(
           TicketBranchIndex.layer,
           PullRequestSnapshots.layer,
-          GitSyncSchedule.layer
+          GitSyncSchedule.layer,
+          GitTicketSchedule.layer,
+          InstallationLimits.layer
         )
       ),
       Layer.provideMerge(SlackLive),

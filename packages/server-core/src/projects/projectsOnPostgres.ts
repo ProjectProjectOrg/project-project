@@ -112,6 +112,7 @@ export const projectsOnPostgres = (
         createBranchAsUser: unused,
         openPullRequestAsUser: unused,
         fetchInstallationProjectStates: unused,
+        discoverInstallationProjectStates: unused,
         listInstallationBranches: unused,
         branchExistsInstallation: unused,
         ...github

@@ -632,12 +632,15 @@ export const Tools = Toolkit.make(
       openWorld: true
     },
     description:
-      "Fetch GitHub state for a project's tickets and run git automation " +
-      "on it: link branches and pull requests that name a ticket, stack " +
-      "layers, mark deleted branches stale and move statuses per `setBy` " +
-      "in `list_statuses`. A background sweep does the same every few " +
-      "minutes, and within a minute of GitHub activity, so call this only " +
-      "when you need the result now. Returns the same " +
+      "Fetch GitHub state and run git automation on it: update pull " +
+      "requests and stack layers, mark deleted branches stale and move " +
+      "statuses per `setBy` in `list_statuses`. With `ticketId` it fetches " +
+      "only that ticket's branches; without it, it also links branches and " +
+      "pull requests that name a ticket, then refreshes every ticket still " +
+      "in progress. A background sweep refreshes each ticket on its own " +
+      "schedule, usually within a minute of GitHub activity but later " +
+      "while GitHub's rate limit is low, so call this when you need the " +
+      "result now. Returns the same " +
       "shape as `get_git_state`; `transitioned` lists the status moves " +
       "and `changedTicketIds` the tickets written.",
     cli: {

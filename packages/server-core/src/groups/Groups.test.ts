@@ -297,8 +297,7 @@ function makeFakeDocs(initial?: {
     isRepositoryBranchAttached: () => Effect.succeed(false),
     getBranchDeletedAt: () => Effect.succeed(null),
     markBranchStale: () => Effect.succeed([]),
-    clearBranchStale: () => Effect.void,
-    updateBranchChecks: () => Effect.succeed([])
+    clearBranchStale: () => Effect.void
   } satisfies TicketBranchIndex.TicketBranchIndex["Service"]
 
   return {

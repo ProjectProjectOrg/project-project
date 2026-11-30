@@ -65,6 +65,7 @@ type Call =
 
 const makeSink = (calls: Array<Call>) =>
   ({
+    webhookReceived: () => Effect.void,
     installationDeleted: (installationId) =>
       Effect.sync(() => {
         calls.push({ type: "deleted", installationId })

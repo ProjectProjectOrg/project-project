@@ -89,14 +89,14 @@ describe.skipIf(!databaseUrl)("GitSyncSchedule", () => {
         expect(yield* dueIds).toContain(projectIds[0])
         expect(yield* dueIds).not.toContain(projectIds[1])
 
-        yield* schedule.recordSync(projectIds[0], {
+        yield* schedule.recordDiscovery(projectIds[0], {
           startedAt: yield* DateTime.nowAsDate,
           status: {
             tokenStatus: "ok",
             repoStatus: "ok",
             refreshStatus: "fresh"
           },
-          load: "settled",
+          webhooksArriving: false,
           changed: false
         })
         expect(yield* dueIds).not.toContain(projectIds[0])
@@ -106,7 +106,7 @@ describe.skipIf(!databaseUrl)("GitSyncSchedule", () => {
           refreshStatus: "fresh"
         })
 
-        yield* schedule.requestSync([projectIds[0]])
+        yield* schedule.requestDiscovery([projectIds[0]])
         expect(yield* dueIds).toContain(projectIds[0])
       }).pipe(Effect.provide(layer))
   )
@@ -117,11 +117,11 @@ describe.skipIf(!databaseUrl)("GitSyncSchedule", () => {
       const startedAt = DateTime.toDate(
         DateTime.subtract(yield* DateTime.now, { seconds: 5 })
       )
-      yield* schedule.requestSync([projectIds[0]])
-      yield* schedule.recordSync(projectIds[0], {
+      yield* schedule.requestDiscovery([projectIds[0]])
+      yield* schedule.recordDiscovery(projectIds[0], {
         startedAt,
         status: { tokenStatus: "ok", repoStatus: "ok", refreshStatus: "fresh" },
-        load: "settled",
+        webhooksArriving: false,
         changed: false
       })
       const due = yield* schedule.due(100)
@@ -129,28 +129,41 @@ describe.skipIf(!databaseUrl)("GitSyncSchedule", () => {
     }).pipe(Effect.provide(layer))
   )
 
-  it.live(
-    "keeps a project due when a CI event asks for a sync during its sync",
-    () =>
-      Effect.gen(function* () {
-        const schedule = yield* GitSyncSchedule.GitSyncSchedule
-        const startedAt = DateTime.toDate(
-          DateTime.subtract(yield* DateTime.now, { seconds: 5 })
-        )
-        yield* schedule.requestSync([projectIds[0]], { activity: false })
-        yield* schedule.recordSync(projectIds[0], {
-          startedAt,
-          status: {
-            tokenStatus: "ok",
-            repoStatus: "ok",
-            refreshStatus: "fresh"
-          },
-          load: "open_pull_requests",
-          changed: false
-        })
-        const due = yield* schedule.due(100)
-        expect(due.map((project) => project.projectId)).toContain(projectIds[0])
-      }).pipe(Effect.provide(layer))
+  it.live("keeps a discovery asked for while a failing run was going", () =>
+    Effect.gen(function* () {
+      const schedule = yield* GitSyncSchedule.GitSyncSchedule
+      const startedAt = DateTime.toDate(
+        DateTime.subtract(yield* DateTime.now, { seconds: 5 })
+      )
+      yield* schedule.requestDiscovery([projectIds[0]])
+      yield* schedule.recordFailure(projectIds[0], startedAt)
+      const due = yield* schedule.due(100)
+      expect(due.map((project) => project.projectId)).toContain(projectIds[0])
+    }).pipe(Effect.provide(layer))
+  )
+
+  it.live("records a refresh's status without moving discovery", () =>
+    Effect.gen(function* () {
+      const schedule = yield* GitSyncSchedule.GitSyncSchedule
+      yield* schedule.recordDiscovery(projectIds[0], {
+        startedAt: yield* DateTime.nowAsDate,
+        status: { tokenStatus: "ok", repoStatus: "ok", refreshStatus: "fresh" },
+        webhooksArriving: true,
+        changed: false
+      })
+      yield* schedule.recordStatus(
+        projectIds[0],
+        { tokenStatus: "ok", repoStatus: "ok", refreshStatus: "stale" },
+        false
+      )
+      const due = yield* schedule.due(100)
+      expect(due.map((project) => project.projectId)).not.toContain(
+        projectIds[0]
+      )
+      expect((yield* schedule.status(projectIds[0]))?.refreshStatus).toBe(
+        "stale"
+      )
+    }).pipe(Effect.provide(layer))
   )
 
   it.live("waits for GitHub's rate-limit reset, given in seconds", () =>
@@ -158,7 +171,7 @@ describe.skipIf(!databaseUrl)("GitSyncSchedule", () => {
       const schedule = yield* GitSyncSchedule.GitSyncSchedule
       const now = yield* DateTime.now
       const retryAt = Math.floor(DateTime.toEpochMillis(now) / 1000) + 3600
-      yield* schedule.recordSync(projectIds[0], {
+      yield* schedule.recordDiscovery(projectIds[0], {
         startedAt: DateTime.toDate(now),
         status: {
           tokenStatus: "ok",
@@ -166,7 +179,7 @@ describe.skipIf(!databaseUrl)("GitSyncSchedule", () => {
           refreshStatus: "rate_limited",
           retryAt
         },
-        load: "open_pull_requests",
+        webhooksArriving: false,
         changed: true
       })
       const [row] = yield* Effect.promise(() =>
@@ -178,31 +191,5 @@ describe.skipIf(!databaseUrl)("GitSyncSchedule", () => {
       expect(Number(row?.minutes)).toBeGreaterThan(55)
       expect((yield* schedule.status(projectIds[0]))?.retryAt).toBe(retryAt)
     }).pipe(Effect.provide(layer))
-  )
-
-  it.live(
-    "a sync asked for without activity keeps the project's active window",
-    () =>
-      Effect.gen(function* () {
-        const schedule = yield* GitSyncSchedule.GitSyncSchedule
-        const lastActivity = Effect.promise(() =>
-          pool.query<{ last_activity_at: Date | null }>(
-            "SELECT last_activity_at FROM github_project_sync WHERE project_id = $1",
-            [projectIds[0]]
-          )
-        ).pipe(Effect.map((result) => result.rows[0]?.last_activity_at))
-
-        yield* schedule.requestSync([projectIds[0]], { activity: false })
-        expect(yield* lastActivity).toBeNull()
-        const due = yield* schedule.due(100)
-        expect(due.map((project) => project.projectId)).toContain(projectIds[0])
-
-        yield* schedule.requestSync([projectIds[0]])
-        const active = yield* lastActivity
-        expect(active).toBeInstanceOf(Date)
-
-        yield* schedule.requestSync([projectIds[0]], { activity: false })
-        expect(yield* lastActivity).toEqual(active)
-      }).pipe(Effect.provide(layer))
   )
 })

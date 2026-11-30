@@ -12,9 +12,11 @@ import * as Attachments from "@pp/server-core/attachments/Attachments"
 import * as Comments from "@pp/server-core/comments/Comments"
 import * as FigmaLinks from "@pp/server-core/figma/FigmaLinks"
 import * as GitSyncSchedule from "@pp/server-core/git/GitSyncSchedule"
+import * as GitTicketSchedule from "@pp/server-core/git/GitTicketSchedule"
 import * as ProjectGitAutomation from "@pp/server-core/git/ProjectGitAutomation"
 import * as TicketBranchIndex from "@pp/server-core/git/TicketBranchIndex"
 import * as GitHub from "@pp/server-core/github/GitHub"
+import * as InstallationLimits from "@pp/server-core/github/InstallationLimits"
 import * as ProjectGithub from "@pp/server-core/github/ProjectGithub"
 import * as PullRequestSnapshots from "@pp/server-core/github/PullRequestSnapshots"
 import * as Groups from "@pp/server-core/groups/Groups"
@@ -417,6 +419,8 @@ const FakeGitHub = Layer.succeed(GitHub.GitHub, {
   openPullRequestAsUser: () => unexpected("GitHub.openPullRequestAsUser"),
   fetchInstallationProjectStates: () =>
     unexpected("GitHub.fetchInstallationProjectStates"),
+  discoverInstallationProjectStates: () =>
+    unexpected("GitHub.discoverInstallationProjectStates"),
   listInstallationBranches: () => unexpected("GitHub.listInstallationBranches"),
   branchExistsInstallation: () => unexpected("GitHub.branchExistsInstallation")
 } satisfies GitHub.GitHub["Service"])
@@ -485,6 +489,8 @@ const BenchmarkLive = (options: Options) =>
         TicketBranchIndex.layer.pipe(Layer.provide(DatabaseLive)),
         PullRequestSnapshots.layer.pipe(Layer.provide(DatabaseLive)),
         GitSyncSchedule.layer.pipe(Layer.provide(DatabaseLive)),
+        GitTicketSchedule.layer.pipe(Layer.provide(DatabaseLive)),
+        InstallationLimits.layer.pipe(Layer.provide(DatabaseLive)),
         FakeProjects,
         Layer.mock(ProjectGitAutomation.ProjectGitAutomation, {}),
         Layer.mock(ProjectDocs.ProjectDocs, {

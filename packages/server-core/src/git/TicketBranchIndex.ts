@@ -8,7 +8,7 @@ import {
   ticketBranch,
   ticketIndex
 } from "@pp/db/schema"
-import type { ChecksStatus, TicketBranchEntry } from "@pp/shared"
+import type { TicketBranchEntry } from "@pp/shared"
 import {
   and,
   asc,
@@ -17,7 +17,6 @@ import {
   inArray,
   isNotNull,
   isNull,
-  lt,
   ne,
   or,
   type SQL
@@ -91,14 +90,6 @@ export class TicketBranchIndex extends Context.Service<
       project: TicketProject,
       ticketIds: ReadonlyArray<string>
     ) => Effect.Effect<void>
-    updateBranchChecks: (
-      projectId: string,
-      repository: BranchRepository,
-      branch: string,
-      checks: ChecksStatus,
-      headSha: string,
-      updatedAt: Date
-    ) => Effect.Effect<ReadonlyArray<string>>
   }>
 >()("@pp/server-core/git/TicketBranchIndex") {}
 
@@ -384,37 +375,6 @@ const make = Effect.gen(function* () {
     }
   )
 
-  const updateBranchChecks = Effect.fn("TicketBranchIndex.updateBranchChecks")(
-    function* (
-      projectId: string,
-      repository: BranchRepository,
-      branch: string,
-      checks: ChecksStatus,
-      headSha: string,
-      updatedAt: Date
-    ) {
-      return yield* db
-        .update(ticketIndex)
-        .set({ checks, checksHeadSha: headSha, checksUpdatedAt: updatedAt })
-        .where(
-          and(
-            eq(ticketIndex.projectId, projectId),
-            inRepository(repository),
-            eq(ticketIndex.branch, branch),
-            or(
-              isNull(ticketIndex.checksUpdatedAt),
-              lt(ticketIndex.checksUpdatedAt, updatedAt)
-            )
-          )
-        )
-        .returning({ ticketId: ticketIndex.ticketId })
-        .pipe(
-          Effect.map((rows) => rows.map((row) => row.ticketId)),
-          Effect.orDie
-        )
-    }
-  )
-
   return TicketBranchIndex.of({
     findTicketsByBranch,
     findStackLayers,
@@ -423,8 +383,7 @@ const make = Effect.gen(function* () {
     isRepositoryBranchAttached,
     getBranchDeletedAt,
     markBranchStale,
-    clearBranchStale,
-    updateBranchChecks
+    clearBranchStale
   })
 })
 

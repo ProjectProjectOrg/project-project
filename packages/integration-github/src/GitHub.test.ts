@@ -9,6 +9,7 @@ import { describe, expect } from "vitest"
 
 import type { GitHubAppAuth } from "./appAuth"
 import * as GitHubApps from "./GitHubApps"
+import * as GitHubBudget from "./GitHubBudget"
 import { GitHubHost } from "./Host"
 import * as ProjectStateCache from "./projectStateCache"
 import * as GitHubRequest from "./request"
@@ -69,6 +70,7 @@ describe("tracing", () => {
               }),
               ProjectStateCache.layer,
               GitHubRequest.layer,
+              GitHubBudget.layerIgnore,
               Layer.succeed(FetchHttpClient.Fetch, globalThis.fetch)
             )
           )

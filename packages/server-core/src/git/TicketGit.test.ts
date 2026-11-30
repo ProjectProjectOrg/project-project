@@ -53,8 +53,15 @@ import {
   gitAutomationTestLayer,
   gitAutomationTestService
 } from "./automationTesting"
-import type * as GitSyncSchedule from "./GitSyncSchedule"
-import { gitSyncScheduleTestLayer } from "./gitSyncScheduleTesting"
+import {
+  gitSyncScheduleTestLayer,
+  gitTicketScheduleTestLayer,
+  installationLimitsTestLayer,
+  type MarkedDue,
+  type Postponed
+} from "./gitSyncScheduleTesting"
+import type * as GitTicketSchedule from "./GitTicketSchedule"
+import { SYNC_PRIORITY } from "./syncSchedule"
 import * as TicketBranchIndex from "./TicketBranchIndex"
 import * as TicketGit from "./TicketGit"
 
@@ -90,7 +97,7 @@ it.effect("syncGitStates fetches only distinct ticket branches", () => {
           _name,
           branches
         ) => {
-          fetchedBranches.push([...branches])
+          if (branches.length > 0) fetchedBranches.push([...branches])
           return Effect.succeed({
             defaultBranch: "main",
             openPullRequestText: new Map(),
@@ -107,7 +114,9 @@ it.effect("syncGitStates fetches only distinct ticket branches", () => {
     Layer.provide(
       Layer.mergeAll(
         pullRequestSnapshotsTestLayer(),
-        gitSyncScheduleTestLayer()
+        gitSyncScheduleTestLayer(),
+        gitTicketScheduleTestLayer(),
+        installationLimitsTestLayer()
       )
     ),
     Layer.provide(FinishedStatuses.baseline),
@@ -132,7 +141,7 @@ it.effect("syncGitStates fetches only distinct ticket branches", () => {
 })
 
 it.effect(
-  "refreshGitStates syncs without reading the project back for a response",
+  "a background refresh reads the project once and fetches only due tickets",
   () => {
     const docs = makeFakeTicketDocs(["T-1", "T-2"])
     docs.documents.set("T-1", makeTicketDocument("T-1", { branch: "feat/T-1" }))
@@ -185,7 +194,9 @@ it.effect(
       Layer.provide(
         Layer.mergeAll(
           pullRequestSnapshotsTestLayer(),
-          gitSyncScheduleTestLayer()
+          gitSyncScheduleTestLayer(),
+          gitTicketScheduleTestLayer(),
+          installationLimitsTestLayer()
         )
       ),
       Layer.provide(FinishedStatuses.baseline),
@@ -194,11 +205,8 @@ it.effect(
 
     return Effect.gen(function* () {
       const git = yield* TicketGit.TicketGit
-      yield* git.refreshGitStates()
+      yield* git.refreshDue(["T-1"])
       expect({ fetches, reads }).toEqual({ fetches: 1, reads: 1 })
-
-      yield* git.syncGitStates()
-      expect({ fetches, reads }).toEqual({ fetches: 2, reads: 3 })
     }).pipe(Effect.provide(layer))
   }
 )
@@ -282,7 +290,9 @@ it.effect(
       Layer.provide(
         Layer.mergeAll(
           pullRequestSnapshotsTestLayer(),
-          gitSyncScheduleTestLayer()
+          gitSyncScheduleTestLayer(),
+          gitTicketScheduleTestLayer(),
+          installationLimitsTestLayer()
         )
       ),
       Layer.provide(FinishedStatuses.baseline),
@@ -364,7 +374,7 @@ it.effect(
           _name,
           branches
         ) => {
-          fetchedBranches.push([...branches])
+          if (branches.length > 0) fetchedBranches.push([...branches])
           return Effect.succeed({
             defaultBranch: "main",
             openPullRequestText: new Map(),
@@ -422,9 +432,14 @@ it.effect("listGitStates serves the pull request a sync stored", () => {
     }),
     ticketIndex: makeFakeTicketIndex(docs.documents),
     github: makeFakeGitHub({
-      fetchInstallationProjectStates: () =>
+      fetchInstallationProjectStates: (
+        _installation,
+        _owner,
+        _repo,
+        branches
+      ) =>
         Effect.sync(() => {
-          fetches += 1
+          if (branches.length > 0) fetches += 1
           return {
             defaultBranch: "main",
             openPullRequestText: new Map(),
@@ -496,7 +511,7 @@ it.effect("syncGitStates leaves landed tickets to storage", () => {
         branches
       ) =>
         Effect.sync(() => {
-          requested.push(branches)
+          if (branches.length > 0) requested.push(branches)
           return {
             defaultBranch: "main",
             openPullRequestText: new Map(),
@@ -578,7 +593,7 @@ it.effect(
           branches
         ) =>
           Effect.sync(() => {
-            requested.push(branches)
+            if (branches.length > 0) requested.push(branches)
             return {
               defaultBranch: "main",
               openPullRequestText: new Map(),
@@ -600,7 +615,7 @@ it.effect(
 
 it.effect("syncGitStates checks back soon after linking a pull request", () => {
   const docs = makeFakeTicketDocs(["T-1"])
-  const outcomes: Array<GitSyncSchedule.SyncOutcome> = []
+  const checks: Array<GitTicketSchedule.TicketCheck> = []
   const layer = makeTicketsLayer("T", docs.layer, {
     projects: makeFakeProjects("T"),
     projectGithub: makeFakeProjectGithub({
@@ -633,20 +648,26 @@ it.effect("syncGitStates checks back soon after linking a pull request", () => {
           ])
         })
     }),
-    gitSyncSchedule: gitSyncScheduleTestLayer([], outcomes)
+    gitTicketSchedule: gitTicketScheduleTestLayer([], checks)
   })
   return Effect.gen(function* () {
     const git = yield* TicketGit.TicketGit
     yield* git.syncGitStates()
-    expect(outcomes.map((outcome) => outcome.load)).toEqual([
-      "open_pull_requests"
+    expect(checks).toEqual([
+      {
+        ticketId: "T-1",
+        load: "open_pull_request",
+        changed: true,
+        failed: false,
+        retryAt: null
+      }
     ])
   }).pipe(Effect.provide(layer))
 })
 
-it.effect("attachBranch asks for a sync of the project", () => {
+it.effect("attachBranch makes the ticket due before anything else", () => {
   const docs = makeFakeTicketDocs(["T-1"])
-  const requested: Array<string> = []
+  const marked: Array<MarkedDue> = []
   const layer = makeTicketsLayer("T", docs.layer, {
     projects: makeFakeProjects("T"),
     projectGithub: makeFakeProjectGithub({
@@ -656,12 +677,18 @@ it.effect("attachBranch asks for a sync of the project", () => {
     github: makeFakeGitHub({
       branchExistsInstallation: () => Effect.succeed(true)
     }),
-    gitSyncSchedule: gitSyncScheduleTestLayer(requested)
+    gitTicketSchedule: gitTicketScheduleTestLayer(marked)
   })
   return Effect.gen(function* () {
     const git = yield* TicketGit.TicketGit
     yield* git.attachBranch("T-1", { name: "feat/T-1" })
-    expect(requested).toEqual([(yield* ProjectScope).projectId])
+    expect(marked).toEqual([
+      {
+        projectId: (yield* ProjectScope).projectId,
+        ticketIds: ["T-1"],
+        priority: SYNC_PRIORITY.user
+      }
+    ])
   }).pipe(Effect.provide(layer))
 })
 
@@ -675,13 +702,31 @@ it.effect("syncGitStates links an external branch and its existing PR", () => {
     }),
     ticketIndex: makeFakeTicketIndex(docs.documents),
     github: makeFakeGitHub({
-      fetchInstallationProjectStates: (
-        _installation,
-        _owner,
-        _repo,
-        _branches,
-        query
-      ) => {
+      fetchInstallationProjectStates: () =>
+        Effect.succeed({
+          defaultBranch: "main",
+          openPullRequestText: new Map(),
+          mergedPrsByBranch: new Map(),
+          fetchedAt: isoDate("2026-04-01T00:00:00Z"),
+          existingBranches: new Set(["feat/T-1-external"]),
+          prByBranch: new Map([
+            [
+              "feat/T-1-external",
+              {
+                headRefName: "feat/T-1-external",
+                baseRefName: "main",
+                state: "open",
+                draft: false,
+                number: 42,
+                url: "https://github.com/acme/app/pull/42",
+                title: "External change",
+                mergedAt: null,
+                checks: "passing"
+              }
+            ]
+          ])
+        }),
+      discoverInstallationProjectStates: (_i, _o, _r, query) => {
         queries.push(query)
         return Effect.succeed({
           defaultBranch: "main",
@@ -964,6 +1009,15 @@ it.effect(
       ticketIndex: makeFakeTicketIndex(docs.documents),
       github: makeFakeGitHub({
         fetchInstallationProjectStates: () =>
+          Effect.succeed({
+            defaultBranch: "main",
+            openPullRequestText: new Map(),
+            fetchedAt: isoDate("2026-04-01T00:00:00Z"),
+            mergedPrsByBranch: new Map(),
+            existingBranches: new Set(["feat/T-1", "manual-branch"]),
+            prByBranch: new Map()
+          }),
+        discoverInstallationProjectStates: () =>
           Effect.sync(() => {
             docs.documents.set(
               "T-1",
@@ -985,7 +1039,7 @@ it.effect(
       const result = yield* git.syncGitStates()
       expect(docs.documents.get("T-1")?.branch).toBe("manual-branch")
       expect(result.states["T-1"]).toEqual({
-        tag: "branch_pending",
+        tag: "branch_no_pr",
         name: "manual-branch",
         baseBranch: "main"
       })
@@ -1872,7 +1926,7 @@ it.effect(
       ] as const
     const layer = stackLayer(docs, {
       fetchInstallationProjectStates: (_i, _o, _r, branches) => {
-        requested.push(branches)
+        if (branches.length > 0) requested.push(branches)
         return Effect.succeed({
           defaultBranch: "main",
           fetchedAt: isoDate("2026-04-01T00:00:00Z"),
@@ -1897,7 +1951,7 @@ it.effect(
       const git = yield* TicketGit.TicketGit
       const result = yield* git.syncGitStates()
 
-      expect(requested).toEqual([["feat/T-1", "feat/T-1-api"]])
+      expect(requested).toEqual([["feat/T-1", "feat/T-1-api", "checkout-ui"]])
       expect(result.changedTicketIds).toEqual(["T-1"])
       expect(
         result.stacks?.["T-1"]?.map((layer) => [
@@ -1932,7 +1986,16 @@ it.effect(
     )
     const queries: Array<string | undefined> = []
     const layer = stackLayer(docs, {
-      fetchInstallationProjectStates: (_i, _o, _r, _branches, query) => {
+      fetchInstallationProjectStates: () =>
+        Effect.succeed({
+          defaultBranch: "main",
+          openPullRequestText: new Map(),
+          fetchedAt: isoDate("2026-04-01T00:00:00Z"),
+          mergedPrsByBranch: new Map(),
+          existingBranches: new Set(),
+          prByBranch: new Map()
+        }),
+      discoverInstallationProjectStates: (_i, _o, _r, query) => {
         queries.push(query)
         return Effect.succeed({
           defaultBranch: "main",
@@ -1989,7 +2052,7 @@ it.effect(
       ] as const
     const layer = stackLayer(docs, {
       fetchInstallationProjectStates: (_i, _o, _r, branches) => {
-        requested.push(branches)
+        if (branches.length > 0) requested.push(branches)
         return Effect.succeed({
           defaultBranch: "main",
           mergedPrsByBranch: new Map(),
@@ -2182,7 +2245,7 @@ it.effect(
           repo,
           branches
         ) => {
-          fetched.push([repo, [...branches]])
+          if (branches.length > 0) fetched.push([repo, [...branches]])
           return Effect.succeed({
             defaultBranch: "main",
             openPullRequestText: new Map(),
@@ -2328,3 +2391,364 @@ it.effect(
     }).pipe(Effect.provide(layer))
   }
 )
+
+const emptyStates = (overrides: Partial<GitHub.RawProjectStates> = {}) =>
+  ({
+    defaultBranch: "main",
+    openPullRequestText: new Map(),
+    mergedPrsByBranch: new Map(),
+    fetchedAt: isoDate("2026-04-01T00:00:00Z"),
+    existingBranches: new Set<string>(),
+    prByBranch: new Map(),
+    ...overrides
+  }) satisfies GitHub.RawProjectStates
+
+it.effect(
+  "a refresh of one ticket fetches only that ticket's branches and skips discovery",
+  () => {
+    const docs = makeFakeTicketDocs(["T-1", "T-2"])
+    docs.documents.set("T-1", makeTicketDocument("T-1", { branch: "feat/T-1" }))
+    docs.documents.set("T-2", makeTicketDocument("T-2", { branch: "feat/T-2" }))
+    const requested: Array<ReadonlyArray<string>> = []
+    const layer = makeTicketsLayer("T", docs.layer, {
+      projects: makeFakeProjects("T"),
+      projectGithub: makeFakeProjectGithub({
+        integration: () => Effect.succeed(githubIntegration)
+      }),
+      ticketIndex: makeFakeTicketIndex(docs.documents),
+      github: makeFakeGitHub({
+        fetchInstallationProjectStates: (_i, _o, _r, branches) =>
+          Effect.sync(() => {
+            requested.push(branches)
+            return emptyStates({ existingBranches: new Set(branches) })
+          }),
+        discoverInstallationProjectStates: () =>
+          Effect.die(new Error("a ticket refresh must not discover"))
+      })
+    })
+    return Effect.gen(function* () {
+      const git = yield* TicketGit.TicketGit
+      const result = yield* git.getGitState("T-1", { sync: true })
+      expect(requested).toEqual([["feat/T-1"]])
+      expect(Object.keys(result.states)).toEqual(["T-1"])
+      expect(result.states["T-1"]).toMatchObject({ tag: "branch_no_pr" })
+    }).pipe(Effect.provide(layer))
+  }
+)
+
+it.effect(
+  "a background refresh waits for the budget reset when the reserve is reached",
+  () => {
+    const docs = makeFakeTicketDocs(["T-1"])
+    docs.documents.set("T-1", makeTicketDocument("T-1", { branch: "feat/T-1" }))
+    const postponed: Array<{
+      projectId: string
+      ticketIds: ReadonlyArray<string>
+      until: Date
+    }> = []
+    const retryAt = isoDate("2026-04-01T13:00:00Z")
+    const layer = makeTicketsLayer("T", docs.layer, {
+      projects: makeFakeProjects("T"),
+      projectGithub: makeFakeProjectGithub({
+        integration: () => Effect.succeed(githubIntegration)
+      }),
+      ticketIndex: makeFakeTicketIndex(docs.documents),
+      gitTicketSchedule: gitTicketScheduleTestLayer([], [], postponed),
+      installationLimits: installationLimitsTestLayer({
+        allowed: false,
+        retryAt
+      })
+    })
+    return Effect.gen(function* () {
+      const git = yield* TicketGit.TicketGit
+      yield* git.refreshDue(["T-1"])
+      expect(postponed).toEqual([
+        {
+          projectId: (yield* ProjectScope).projectId,
+          ticketIds: ["T-1"],
+          until: retryAt
+        }
+      ])
+    }).pipe(Effect.provide(layer))
+  }
+)
+
+it.effect("a refresh stops checking a ticket once its merge has landed", () => {
+  const docs = makeFakeTicketDocs(["T-1", "T-2"])
+  docs.documents.set(
+    "T-1",
+    makeTicketDocument("T-1", {
+      branch: "feat/T-1",
+      pr: 7,
+      prState: "open"
+    })
+  )
+  docs.documents.set("T-2", makeTicketDocument("T-2", { branch: "feat/T-2" }))
+  const checks: Array<GitTicketSchedule.TicketCheck> = []
+  const layer = makeTicketsLayer("T", docs.layer, {
+    projects: makeFakeProjects("T"),
+    projectGithub: makeFakeProjectGithub({
+      integration: () => Effect.succeed(githubIntegration)
+    }),
+    ticketIndex: makeFakeTicketIndex(docs.documents),
+    gitTicketSchedule: gitTicketScheduleTestLayer([], checks),
+    github: makeFakeGitHub({
+      fetchInstallationProjectStates: () =>
+        Effect.succeed(
+          emptyStates({
+            existingBranches: new Set(["feat/T-1", "feat/T-2"]),
+            prByBranch: new Map([
+              [
+                "feat/T-1",
+                {
+                  headRefName: "feat/T-1",
+                  baseRefName: "main",
+                  state: "merged",
+                  draft: false,
+                  number: 7,
+                  url: "https://github.com/acme/app/pull/7",
+                  title: "Done",
+                  mergedAt: isoDate("2026-03-31T00:00:00Z"),
+                  checks: "passing"
+                }
+              ]
+            ])
+          })
+        )
+    })
+  })
+  return Effect.gen(function* () {
+    const git = yield* TicketGit.TicketGit
+    yield* git.refreshDue(["T-1", "T-2"])
+    expect(
+      checks.map((check) => [check.ticketId, check.load, check.changed])
+    ).toEqual([
+      ["T-1", "settled", true],
+      ["T-2", "branch", false]
+    ])
+  }).pipe(Effect.provide(layer))
+})
+
+it.effect(
+  "discovery leaves linked branches to refresh and makes newly linked tickets due",
+  () => {
+    const docs = makeFakeTicketDocs(["T-1", "T-2"])
+    docs.documents.set("T-1", makeTicketDocument("T-1", { branch: "feat/T-1" }))
+    const known: Array<ReadonlySet<string>> = []
+    const marked: Array<MarkedDue> = []
+    const layer = makeTicketsLayer("T", docs.layer, {
+      projects: makeFakeProjects("T"),
+      projectGithub: makeFakeProjectGithub({
+        integration: () => Effect.succeed(githubIntegration)
+      }),
+      ticketIndex: makeFakeTicketIndex(docs.documents),
+      gitTicketSchedule: gitTicketScheduleTestLayer(marked),
+      github: makeFakeGitHub({
+        fetchInstallationProjectStates: () =>
+          Effect.die(new Error("discovery must not refresh")),
+        discoverInstallationProjectStates: (_i, _o, _r, _query, branches) =>
+          Effect.sync(() => {
+            known.push(branches)
+            return emptyStates({
+              existingBranches: new Set(["feat/T-1", "feat/T-2-search"])
+            })
+          })
+      })
+    })
+    return Effect.gen(function* () {
+      const git = yield* TicketGit.TicketGit
+      yield* git.discoverDue()
+      expect(known).toEqual([new Set(["feat/T-1"])])
+      expect(docs.documents.get("T-2")?.branch).toBe("feat/T-2-search")
+      expect(marked).toEqual([
+        {
+          projectId: (yield* ProjectScope).projectId,
+          ticketIds: ["T-2"],
+          priority: SYNC_PRIORITY.webhook
+        }
+      ])
+    }).pipe(Effect.provide(layer))
+  }
+)
+
+it.effect(
+  "refreshing a ticket without a branch keeps the project's repository status",
+  () => {
+    const docs = makeFakeTicketDocs(["T-1"])
+    const layer = makeTicketsLayer("T", docs.layer, {
+      projects: makeFakeProjects("T"),
+      projectGithub: makeFakeProjectGithub({
+        integration: () => Effect.succeed(githubIntegration)
+      }),
+      ticketIndex: makeFakeTicketIndex(docs.documents)
+    })
+    return Effect.gen(function* () {
+      const git = yield* TicketGit.TicketGit
+      const result = yield* git.getGitState("T-1", { sync: true })
+      expect(result.repoStatus).toBe("ok")
+      expect(result.states["T-1"]).toMatchObject({ tag: "no_branch" })
+    }).pipe(Effect.provide(layer))
+  }
+)
+
+it.effect("an archived ticket leaves the refresh schedule", () => {
+  const docs = makeFakeTicketDocs(["T-1"])
+  docs.documents.set(
+    "T-1",
+    makeTicketDocument("T-1", {
+      branch: "feat/T-1",
+      archivedAt: isoDate("2026-03-31T00:00:00Z")
+    })
+  )
+  const checks: Array<GitTicketSchedule.TicketCheck> = []
+  const layer = makeTicketsLayer("T", docs.layer, {
+    projects: makeFakeProjects("T"),
+    projectGithub: makeFakeProjectGithub({
+      integration: () => Effect.succeed(githubIntegration)
+    }),
+    ticketIndex: makeFakeTicketIndex(docs.documents),
+    gitTicketSchedule: gitTicketScheduleTestLayer([], checks),
+    github: makeFakeGitHub({
+      fetchInstallationProjectStates: () =>
+        Effect.succeed(emptyStates({ existingBranches: new Set(["feat/T-1"]) }))
+    })
+  })
+  return Effect.gen(function* () {
+    const git = yield* TicketGit.TicketGit
+    yield* git.refreshDue(["T-1"])
+    expect(checks).toEqual([])
+  }).pipe(Effect.provide(layer))
+})
+
+it.effect(
+  "a refresh keeps checking a branch that came back after deletion",
+  () => {
+    const docs = makeFakeTicketDocs(["T-1"])
+    docs.documents.set("T-1", makeTicketDocument("T-1", { branch: "feat/T-1" }))
+    const checks: Array<GitTicketSchedule.TicketCheck> = []
+    const layer = makeTicketsLayer("T", docs.layer, {
+      projects: makeFakeProjects("T"),
+      projectGithub: makeFakeProjectGithub({
+        integration: () => Effect.succeed(githubIntegration)
+      }),
+      ticketIndex: makeFakeTicketIndex(docs.documents, {
+        list: () =>
+          Effect.sync(() =>
+            [...docs.documents.values()].map((document) => ({
+              ...entryFromDocument(document),
+              branchDeletedAt: isoDate("2026-03-01T00:00:00Z")
+            }))
+          )
+      }),
+      gitTicketSchedule: gitTicketScheduleTestLayer([], checks),
+      github: makeFakeGitHub({
+        fetchInstallationProjectStates: () =>
+          Effect.succeed(
+            emptyStates({ existingBranches: new Set(["feat/T-1"]) })
+          )
+      })
+    })
+    return Effect.gen(function* () {
+      const git = yield* TicketGit.TicketGit
+      yield* git.refreshDue(["T-1"])
+      expect(checks.map((check) => [check.ticketId, check.load])).toEqual([
+        ["T-1", "branch"]
+      ])
+    }).pipe(Effect.provide(layer))
+  }
+)
+
+it.effect(
+  "a background refresh postpones only the tickets of an installation at its reserve",
+  () => {
+    const docs = makeFakeTicketDocs(["T-1", "T-2"])
+    docs.documents.set("T-1", makeTicketDocument("T-1", { branch: "feat/one" }))
+    docs.documents.set(
+      "T-2",
+      makeTicketDocument("T-2", { branch: "feat/two", repo: "repo-2" })
+    )
+    const retryAt = isoDate("2026-04-01T13:00:00Z")
+    const postponed: Array<Postponed> = []
+    const checks: Array<GitTicketSchedule.TicketCheck> = []
+    const fetched: Array<string> = []
+    const layer = makeTicketsLayer("T", docs.layer, {
+      projects: makeFakeProjects("T"),
+      projectGithub: makeFakeProjectGithub({
+        integrations: () =>
+          Effect.succeed([
+            githubIntegration,
+            { ...secondGithubIntegration, installationId: "456" }
+          ])
+      }),
+      ticketIndex: makeFakeTicketIndex(docs.documents),
+      gitTicketSchedule: gitTicketScheduleTestLayer([], checks, postponed),
+      installationLimits: installationLimitsTestLayer((installationIds) =>
+        installationIds.includes("456")
+          ? { allowed: false, retryAt }
+          : { allowed: true, retryAt: null }
+      ),
+      github: makeFakeGitHub({
+        fetchInstallationProjectStates: (_i, _o, repo, branches) =>
+          Effect.sync(() => {
+            fetched.push(repo)
+            return emptyStates({ existingBranches: new Set(branches) })
+          })
+      })
+    })
+    return Effect.gen(function* () {
+      const git = yield* TicketGit.TicketGit
+      yield* git.refreshDue(["T-1", "T-2"])
+      expect(fetched).toEqual(["app"])
+      expect(postponed.map((entry) => [entry.ticketIds, entry.until])).toEqual([
+        [["T-2"], retryAt]
+      ])
+      expect(checks.map((check) => check.ticketId)).toEqual(["T-1"])
+    }).pipe(Effect.provide(layer))
+  }
+)
+
+it.effect("a ticket in a disconnected repository keeps being checked", () => {
+  const docs = makeFakeTicketDocs(["T-1"])
+  docs.documents.set(
+    "T-1",
+    makeTicketDocument("T-1", { branch: "feat/one", repo: "repo-gone" })
+  )
+  const checks: Array<GitTicketSchedule.TicketCheck> = []
+  const layer = makeTicketsLayer("T", docs.layer, {
+    projects: makeFakeProjects("T"),
+    projectGithub: twoRepositories,
+    ticketIndex: makeFakeTicketIndex(docs.documents),
+    gitTicketSchedule: gitTicketScheduleTestLayer([], checks)
+  })
+  return Effect.gen(function* () {
+    const git = yield* TicketGit.TicketGit
+    yield* git.refreshDue(["T-1"])
+    expect(checks.map((check) => [check.ticketId, check.load])).toEqual([
+      ["T-1", "branch"]
+    ])
+  }).pipe(Effect.provide(layer))
+})
+
+it.effect("a full sync reports a rate-limited discovery", () => {
+  const docs = makeFakeTicketDocs(["T-1"])
+  docs.documents.set("T-1", makeTicketDocument("T-1", { branch: "feat/T-1" }))
+  const layer = makeTicketsLayer("T", docs.layer, {
+    projects: makeFakeProjects("T"),
+    projectGithub: makeFakeProjectGithub({
+      integration: () => Effect.succeed(githubIntegration)
+    }),
+    ticketIndex: makeFakeTicketIndex(docs.documents),
+    github: makeFakeGitHub({
+      fetchInstallationProjectStates: (_i, _o, _r, branches) =>
+        Effect.succeed(emptyStates({ existingBranches: new Set(branches) })),
+      discoverInstallationProjectStates: () =>
+        Effect.fail(new RateLimited({ resetAt: 4102444800 }))
+    })
+  })
+  return Effect.gen(function* () {
+    const git = yield* TicketGit.TicketGit
+    const result = yield* git.syncGitStates()
+    expect(result.refreshStatus).toBe("rate_limited")
+    expect(result.retryAt).toBe(4102444800)
+  }).pipe(Effect.provide(layer))
+})

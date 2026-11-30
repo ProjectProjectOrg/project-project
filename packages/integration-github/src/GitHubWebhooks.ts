@@ -19,6 +19,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
@@ -35,6 +36,7 @@ export type GitHubWebhookDelivery = Readonly<{
 }>
 
 export type GitHubWebhookMutationSink = Readonly<{
+  webhookReceived: (installationId: string) => Effect.Effect<void>
   installationDeleted: (
     installationId: string,
     deliveryId: string | null
@@ -242,6 +244,22 @@ const StatusPayload = Schema.Struct({
 const decodeUnknownStatusPayloadExit = Schema.decodeUnknownExit(StatusPayload)
 
 const idToString = (id: typeof GitHubId.Type) => String(id)
+
+const decodeDeliveryInstallation = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({ installation: Schema.Struct({ id: GitHubId }) })
+  )
+)
+
+const recordDelivery = (
+  sink: GitHubWebhookMutationSink,
+  delivery: GitHubWebhookDelivery
+) =>
+  Option.match(decodeDeliveryInstallation(delivery.body), {
+    onNone: () => Effect.void,
+    onSome: (payload) =>
+      sink.webhookReceived(idToString(payload.installation.id))
+  })
 
 const checkSuiteChecks = (status: string, conclusion: string | null) => {
   if (status !== "completed") return "pending" satisfies ChecksStatus
@@ -653,6 +671,7 @@ export const fromSink = (sink: GitHubWebhookMutationSink) =>
     handle: Effect.fn("GitHubWebhooks.handle")(function* (
       delivery: GitHubWebhookDelivery
     ) {
+      yield* recordDelivery(sink, delivery)
       if (delivery.event === "installation") {
         yield* handleInstallation(sink, delivery)
         return
@@ -1138,7 +1157,23 @@ const make = Effect.gen(function* () {
       .pipe(Effect.catchTag("SqlError", Effect.die))
   })
 
+  const webhookReceived = Effect.fn("GitHubWebhooks.webhookReceived")(
+    function* (installationId: string) {
+      const now = yield* DateTime.nowAsDate
+      yield* db
+        .update(organizationGithubIntegration)
+        .set({ lastWebhookAt: now })
+        .where(eq(organizationGithubIntegration.installationId, installationId))
+        .pipe(
+          Effect.catchCause((cause) =>
+            Effect.logWarning("GitHub webhook delivery not recorded", cause)
+          )
+        )
+    }
+  )
+
   return fromSink({
+    webhookReceived,
     installationDeleted: (installationId, deliveryId) =>
       withProjectStateInvalidation(
         installationId,

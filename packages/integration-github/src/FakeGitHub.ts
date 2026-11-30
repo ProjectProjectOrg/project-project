@@ -81,33 +81,9 @@ const mentionsTicket = (pr: PullRequest) =>
 const projectStates = (
   repo: Repo,
   branches: ReadonlyArray<string>,
-  branchQuery: string | undefined,
   fetchedAt: Date
 ) => {
-  const open = repo.pullRequests.filter(
-    (pr) => pr.state === "open" && pr.head !== repo.defaultBranch
-  )
-  const openPullRequestText = new Map(
-    branchQuery === undefined
-      ? []
-      : open
-          .filter(mentionsTicket)
-          .map((pr) => [pr.head, { title: pr.title, body: pr.body }] as const)
-  )
-  const discovered =
-    branchQuery === undefined
-      ? []
-      : repo.branches.filter(
-          (branch) =>
-            branch.includes(branchQuery) &&
-            branch !== repo.defaultBranch &&
-            branchMentionsTicketId(branch)
-        )
-  const requested = new Set([
-    ...branches,
-    ...discovered,
-    ...openPullRequestText.keys()
-  ])
+  const requested = new Set(branches)
   const prByBranch = new Map<string, RawBranchEntry>()
   const mergedPrsByBranch = new Map<
     string,
@@ -133,8 +109,50 @@ const projectStates = (
     ),
     prByBranch,
     mergedPrsByBranch,
-    openPullRequestText,
+    openPullRequestText: new Map(),
     fetchedAt
+  } satisfies RawProjectStates
+}
+
+const discoveredStates = (
+  repo: Repo,
+  branchQuery: string,
+  knownBranches: ReadonlySet<string>,
+  fetchedAt: Date
+) => {
+  const openPullRequestText = new Map(
+    repo.pullRequests
+      .filter(
+        (pr) =>
+          pr.state === "open" &&
+          pr.head !== repo.defaultBranch &&
+          mentionsTicket(pr)
+      )
+      .map((pr) => [pr.head, { title: pr.title, body: pr.body }] as const)
+  )
+  const discovered = [
+    ...new Set([
+      ...repo.branches.filter(
+        (branch) =>
+          branch.includes(branchQuery) &&
+          branch !== repo.defaultBranch &&
+          branchMentionsTicketId(branch)
+      ),
+      ...openPullRequestText.keys()
+    ])
+  ]
+  const states = projectStates(
+    repo,
+    discovered.filter((branch) => !knownBranches.has(branch)),
+    fetchedAt
+  )
+  return {
+    ...states,
+    existingBranches: new Set([
+      ...states.existingBranches,
+      ...discovered.filter((branch) => knownBranches.has(branch))
+    ]),
+    openPullRequestText
   } satisfies RawProjectStates
 }
 
@@ -301,13 +319,24 @@ export const layer = (statePath: string) =>
           _installationId,
           owner,
           name,
-          branches,
-          branchQuery
+          branches
         ) =>
           Effect.gen(function* () {
             const { repo } = yield* repoOf(owner, name)
             const now = yield* DateTime.nowAsDate
-            return projectStates(repo, branches, branchQuery, now)
+            return projectStates(repo, branches, now)
+          }),
+        discoverInstallationProjectStates: (
+          _installationId,
+          owner,
+          name,
+          branchQuery,
+          knownBranches
+        ) =>
+          Effect.gen(function* () {
+            const { repo } = yield* repoOf(owner, name)
+            const now = yield* DateTime.nowAsDate
+            return discoveredStates(repo, branchQuery, knownBranches, now)
           }),
         listInstallationBranches: (
           _installationId,

@@ -82,6 +82,8 @@ const makeGithub = (
     openPullRequestAsUser: () => Effect.die("not used in callback tests"),
     fetchInstallationProjectStates: () =>
       Effect.die("not used in callback tests"),
+    discoverInstallationProjectStates: () =>
+      Effect.die("not used in callback tests"),
     listInstallationBranches: () => Effect.die("not used in callback tests"),
     branchExistsInstallation: () => Effect.die("not used in callback tests")
   }) satisfies GitHub.GitHub["Service"]

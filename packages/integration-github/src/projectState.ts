@@ -1,4 +1,9 @@
-import { type BranchListResponse, GitHubError, RepoGone } from "@pp/shared"
+import {
+  type BranchListResponse,
+  GitHubError,
+  RateLimited,
+  RepoGone
+} from "@pp/shared"
 import {
   branchMentionsTicketId,
   closingTicketIdsInText,
@@ -7,6 +12,7 @@ import {
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Match from "effect/Match"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 
 import { graphqlFor } from "./clients"
@@ -53,6 +59,7 @@ const LIST_BRANCHES_QUERY = /* GraphQL */ `
         }
       }
     }
+    ${GitHubRequest.GRAPHQL_RATE_LIMIT_FIELD}
   }
 `
 
@@ -63,6 +70,7 @@ const BRANCH_EXISTS_QUERY = /* GraphQL */ `
         name
       }
     }
+    ${GitHubRequest.GRAPHQL_RATE_LIMIT_FIELD}
   }
 `
 
@@ -115,6 +123,7 @@ const DISCOVER_BRANCHES_QUERY = /* GraphQL */ `
         }
       }
     }
+    ${GitHubRequest.GRAPHQL_RATE_LIMIT_FIELD}
   }
 `
 
@@ -144,6 +153,7 @@ const OPEN_PULL_REQUESTS_QUERY = /* GraphQL */ `
         }
       }
     }
+    ${GitHubRequest.GRAPHQL_RATE_LIMIT_FIELD}
   }
 `
 
@@ -383,6 +393,7 @@ export const buildProjectStateBatchQuery = (
         }
         ${branchFields.join("\n")}
       }
+      ${GitHubRequest.GRAPHQL_RATE_LIMIT_FIELD}
     }
   `
   const variables = branches.reduce<Record<string, string | null>>(
@@ -399,6 +410,14 @@ export const buildProjectStateBatchQuery = (
 
   return { query, variables }
 }
+
+const requestScope = (
+  tokenSource: "user" | "installation",
+  scopeKey: string | undefined
+) =>
+  tokenSource === "installation" && scopeKey !== undefined
+    ? { tokenSource, scopeKey, installationId: scopeKey }
+    : { tokenSource, scopeKey }
 
 const branchChunks = (branches: ReadonlyArray<string>) => {
   const chunks: Array<ReadonlyArray<string>> = []
@@ -426,152 +445,185 @@ const branchListFromResponse = (data: ListBranchesResponse) => {
   } satisfies BranchListResponse
 }
 
+const stopAtReserve = (response: unknown, reserve: number | undefined) =>
+  Option.match(
+    reserve === undefined
+      ? Option.none()
+      : GitHubRequest.graphqlCostOf(response),
+    {
+      onNone: () => Effect.void,
+      onSome: (cost) =>
+        cost.remaining <= cost.limit * (reserve ?? 0)
+          ? Effect.fail(
+              new RateLimited({
+                resetAt: Math.ceil(
+                  DateTime.toEpochMillis(DateTime.makeUnsafe(cost.resetAt)) /
+                    1000
+                )
+              })
+            )
+          : Effect.void
+    }
+  )
+
+const discoverBranches = (
+  gql: ReturnType<typeof graphqlFor>,
+  owner: string,
+  name: string,
+  branchQuery: string,
+  tokenSource: "user" | "installation",
+  scopeKey: string | undefined,
+  reserve: number | undefined
+) =>
+  Effect.gen(function* () {
+    const discoveredBranches: Array<string> = []
+    const seenCursors = new Set<string>()
+    let after: string | null = null
+    let defaultBranch: string | null = null
+    const openPullRequests: Array<typeof OpenPullRequestTextSchema.Type> = []
+    let openPullRequestPage:
+      | typeof OpenPullRequestConnectionSchema.Type.pageInfo
+      | null = null
+    let discoveryPages = 0
+    do {
+      const response = yield* GitHubRequest.githubGraphqlRequest(
+        {
+          ...requestScope(tokenSource, scopeKey),
+          operation: "discoverProjectBranches",
+          repoOwner: owner,
+          repoName: name,
+          query: branchQuery,
+          first: 100
+        },
+        (signal) =>
+          gql<unknown>(DISCOVER_BRANCHES_QUERY, {
+            owner,
+            name,
+            q: branchQuery,
+            after,
+            withPullRequests: after === null,
+            request: { signal }
+          }),
+        narrow(["RepoGone", "RateLimited"] as const)
+      )
+      yield* stopAtReserve(response, reserve)
+
+      const decoded = yield* decodeDiscoveredBranchesResponse(response).pipe(
+        Effect.mapError((cause) =>
+          GitHubError.invalidResponse("discoverProjectBranches", cause)
+        )
+      )
+      const repository = decoded.repository
+      if (!repository) return yield* new RepoGone()
+      defaultBranch ??= repository.defaultBranchRef?.name ?? "main"
+      if (repository.pullRequests) {
+        openPullRequests.push(...repository.pullRequests.nodes)
+        openPullRequestPage = repository.pullRequests.pageInfo
+      }
+      discoveredBranches.push(
+        ...repository.refs.nodes.map((branch) => branch.name)
+      )
+      const pageInfo = repository.refs.pageInfo
+      if (!pageInfo.hasNextPage) break
+      discoveryPages += 1
+      if (discoveryPages >= PROJECT_STATE_DISCOVERY_PAGE_LIMIT) {
+        return yield* new GitHubError({
+          message: "GitHub branch discovery exceeded the page limit"
+        })
+      }
+      if (!pageInfo.endCursor) {
+        return yield* new GitHubError({
+          message: "GitHub returned a branch page without a cursor"
+        })
+      }
+      if (seenCursors.has(pageInfo.endCursor)) {
+        return yield* new GitHubError({
+          message: "GitHub returned a repeated branch page cursor"
+        })
+      }
+      seenCursors.add(pageInfo.endCursor)
+      after = pageInfo.endCursor
+    } while (true)
+
+    const seenPullRequestCursors = new Set<string>()
+    let pullRequestPages = 1
+    while (openPullRequestPage?.hasNextPage) {
+      const cursor = openPullRequestPage.endCursor
+      if (
+        cursor === null ||
+        seenPullRequestCursors.has(cursor) ||
+        pullRequestPages >= PROJECT_STATE_DISCOVERY_PAGE_LIMIT
+      ) {
+        break
+      }
+      seenPullRequestCursors.add(cursor)
+      pullRequestPages += 1
+      const response = yield* GitHubRequest.githubGraphqlRequest(
+        {
+          ...requestScope(tokenSource, scopeKey),
+          operation: "discoverOpenPullRequests",
+          repoOwner: owner,
+          repoName: name,
+          first: 100
+        },
+        (signal) =>
+          gql<unknown>(OPEN_PULL_REQUESTS_QUERY, {
+            owner,
+            name,
+            after: cursor,
+            request: { signal }
+          }),
+        narrow(["RepoGone", "RateLimited"] as const)
+      )
+      yield* stopAtReserve(response, reserve)
+
+      const decoded = yield* decodeOpenPullRequestsResponse(response).pipe(
+        Effect.mapError((cause) =>
+          GitHubError.invalidResponse("discoverProjectBranches", cause)
+        )
+      )
+      if (!decoded.repository) return yield* new RepoGone()
+      openPullRequests.push(...decoded.repository.pullRequests.nodes)
+      openPullRequestPage = decoded.repository.pullRequests.pageInfo
+    }
+
+    const openPullRequestText = new Map(
+      openPullRequests.flatMap((pr) =>
+        pr.headRefName !== defaultBranch &&
+        isSameRepositoryPullRequest(pr) &&
+        pullRequestTextMentionsTicketId(pr)
+          ? [[pr.headRefName, { title: pr.title, body: pr.body }] as const]
+          : []
+      )
+    )
+    const branches = [
+      ...new Set([
+        ...discoveredBranches.filter(
+          (branch) => branch !== defaultBranch && branchMentionsTicketId(branch)
+        ),
+        ...openPullRequestText.keys()
+      ])
+    ]
+    return {
+      defaultBranch: defaultBranch ?? "main",
+      branches,
+      openPullRequestText
+    }
+  })
+
 export const fetchProjectStatesWithToken = (
   token: string,
   owner: string,
   name: string,
   branches: ReadonlyArray<string>,
   tokenSource: "user" | "installation",
-  branchQuery?: string,
-  scopeKey?: string
+  scopeKey?: string,
+  reserve?: number
 ) =>
   Effect.gen(function* () {
     const fetchedAt = yield* DateTime.nowAsDate
     const gql = graphqlFor(token)
-    let requestedBranches = [...new Set(branches)]
-    let openPullRequestText = new Map<string, RawPullRequestText>()
-    if (branchQuery !== undefined) {
-      const discoveredBranches: Array<string> = []
-      const seenCursors = new Set<string>()
-      let after: string | null = null
-      let defaultBranch: string | null = null
-      const openPullRequests: Array<typeof OpenPullRequestTextSchema.Type> = []
-      let openPullRequestPage:
-        | typeof OpenPullRequestConnectionSchema.Type.pageInfo
-        | null = null
-      let discoveryPages = 0
-      do {
-        const response = yield* GitHubRequest.githubRequest(
-          {
-            tokenSource,
-            scopeKey,
-            operation: "discoverProjectBranches",
-            repoOwner: owner,
-            repoName: name,
-            query: branchQuery,
-            first: 100
-          },
-          (signal) =>
-            gql<unknown>(DISCOVER_BRANCHES_QUERY, {
-              owner,
-              name,
-              q: branchQuery,
-              after,
-              withPullRequests: after === null,
-              request: { signal }
-            }),
-          narrow(["RepoGone", "RateLimited"] as const)
-        )
-        const decoded = yield* decodeDiscoveredBranchesResponse(response).pipe(
-          Effect.mapError((cause) =>
-            GitHubError.invalidResponse("discoverProjectBranches", cause)
-          )
-        )
-        const repository = decoded.repository
-        if (!repository) return yield* new RepoGone()
-        defaultBranch ??= repository.defaultBranchRef?.name ?? "main"
-        if (repository.pullRequests) {
-          openPullRequests.push(...repository.pullRequests.nodes)
-          openPullRequestPage = repository.pullRequests.pageInfo
-        }
-        discoveredBranches.push(
-          ...repository.refs.nodes.map((branch) => branch.name)
-        )
-        const pageInfo = repository.refs.pageInfo
-        if (!pageInfo.hasNextPage) break
-        discoveryPages += 1
-        if (discoveryPages >= PROJECT_STATE_DISCOVERY_PAGE_LIMIT) {
-          return yield* new GitHubError({
-            message: "GitHub branch discovery exceeded the page limit"
-          })
-        }
-        if (!pageInfo.endCursor) {
-          return yield* new GitHubError({
-            message: "GitHub returned a branch page without a cursor"
-          })
-        }
-        if (seenCursors.has(pageInfo.endCursor)) {
-          return yield* new GitHubError({
-            message: "GitHub returned a repeated branch page cursor"
-          })
-        }
-        seenCursors.add(pageInfo.endCursor)
-        after = pageInfo.endCursor
-      } while (true)
-
-      const seenPullRequestCursors = new Set<string>()
-      let pullRequestPages = 1
-      while (openPullRequestPage?.hasNextPage) {
-        const cursor = openPullRequestPage.endCursor
-        if (
-          cursor === null ||
-          seenPullRequestCursors.has(cursor) ||
-          pullRequestPages >= PROJECT_STATE_DISCOVERY_PAGE_LIMIT
-        ) {
-          break
-        }
-        seenPullRequestCursors.add(cursor)
-        pullRequestPages += 1
-        const response = yield* GitHubRequest.githubRequest(
-          {
-            tokenSource,
-            scopeKey,
-            operation: "discoverOpenPullRequests",
-            repoOwner: owner,
-            repoName: name,
-            first: 100
-          },
-          (signal) =>
-            gql<unknown>(OPEN_PULL_REQUESTS_QUERY, {
-              owner,
-              name,
-              after: cursor,
-              request: { signal }
-            }),
-          narrow(["RepoGone", "RateLimited"] as const)
-        )
-        const decoded = yield* decodeOpenPullRequestsResponse(response).pipe(
-          Effect.mapError((cause) =>
-            GitHubError.invalidResponse("discoverProjectBranches", cause)
-          )
-        )
-        if (!decoded.repository) return yield* new RepoGone()
-        openPullRequests.push(...decoded.repository.pullRequests.nodes)
-        openPullRequestPage = decoded.repository.pullRequests.pageInfo
-      }
-
-      openPullRequestText = new Map(
-        openPullRequests.flatMap((pr) =>
-          pr.headRefName !== defaultBranch &&
-          isSameRepositoryPullRequest(pr) &&
-          pullRequestTextMentionsTicketId(pr)
-            ? [[pr.headRefName, { title: pr.title, body: pr.body }] as const]
-            : []
-        )
-      )
-      const explicitBranches = new Set(requestedBranches)
-      requestedBranches = [
-        ...new Set([
-          ...requestedBranches,
-          ...discoveredBranches.filter(
-            (branch) =>
-              explicitBranches.has(branch) ||
-              (branch !== defaultBranch && branchMentionsTicketId(branch))
-          ),
-          ...openPullRequestText.keys()
-        ])
-      ]
-    }
+    const requestedBranches = [...new Set(branches)]
     const batches = yield* Effect.forEach(
       branchChunks(requestedBranches),
       (batchBranches) =>
@@ -589,10 +641,9 @@ export const fetchProjectStatesWithToken = (
 
           do {
             const batch = buildProjectStateBatchQuery(pendingBranches, cursors)
-            const response = yield* GitHubRequest.githubRequest(
+            const response = yield* GitHubRequest.githubGraphqlRequest(
               {
-                tokenSource,
-                scopeKey,
+                ...requestScope(tokenSource, scopeKey),
                 operation: "fetchProjectStateBatch",
                 repoOwner: owner,
                 repoName: name,
@@ -607,6 +658,7 @@ export const fetchProjectStatesWithToken = (
                 }),
               narrow(["RepoGone", "RateLimited"] as const)
             )
+            yield* stopAtReserve(response, reserve)
             const decodedResponse = yield* decodeFetchProjectStateBatchResponse(
               response
             ).pipe(
@@ -705,7 +757,60 @@ export const fetchProjectStatesWithToken = (
       prByBranch,
       mergedPrsByBranch,
       fetchedAt,
-      openPullRequestText
+      openPullRequestText: new Map()
+    } satisfies RawProjectStates
+  })
+
+export const discoverProjectStatesWithToken = (
+  token: string,
+  owner: string,
+  name: string,
+  branchQuery: string,
+  knownBranches: ReadonlySet<string>,
+  tokenSource: "user" | "installation",
+  scopeKey?: string,
+  reserve?: number
+) =>
+  Effect.gen(function* () {
+    const discovered = yield* discoverBranches(
+      graphqlFor(token),
+      owner,
+      name,
+      branchQuery,
+      tokenSource,
+      scopeKey,
+      reserve
+    )
+    const newBranches = discovered.branches.filter(
+      (branch) => !knownBranches.has(branch)
+    )
+    const states: RawProjectStates =
+      newBranches.length === 0
+        ? {
+            defaultBranch: discovered.defaultBranch,
+            existingBranches: new Set(),
+            prByBranch: new Map(),
+            mergedPrsByBranch: new Map(),
+            openPullRequestText: new Map(),
+            fetchedAt: yield* DateTime.nowAsDate
+          }
+        : yield* fetchProjectStatesWithToken(
+            token,
+            owner,
+            name,
+            newBranches,
+            tokenSource,
+            scopeKey,
+            reserve
+          )
+    return {
+      ...states,
+      defaultBranch: discovered.defaultBranch,
+      existingBranches: new Set([
+        ...states.existingBranches,
+        ...discovered.branches.filter((branch) => knownBranches.has(branch))
+      ]),
+      openPullRequestText: discovered.openPullRequestText
     } satisfies RawProjectStates
   })
 
@@ -721,10 +826,9 @@ export const listBranchesWithToken = (
 ) =>
   Effect.gen(function* () {
     const gql = graphqlFor(token)
-    const data = yield* GitHubRequest.githubRequest(
+    const data = yield* GitHubRequest.githubGraphqlRequest(
       {
-        tokenSource,
-        scopeKey,
+        ...requestScope(tokenSource, scopeKey),
         operation: "listBranches",
         repoOwner: owner,
         repoName: name,
@@ -758,10 +862,9 @@ export const branchExistsWithToken = (
 ) =>
   Effect.gen(function* () {
     const gql = graphqlFor(token)
-    const data = yield* GitHubRequest.githubRequest(
+    const data = yield* GitHubRequest.githubGraphqlRequest(
       {
-        tokenSource,
-        scopeKey,
+        ...requestScope(tokenSource, scopeKey),
         operation: "branchExists",
         repoOwner: owner,
         repoName: name,
