@@ -345,6 +345,20 @@ export class T3CodeReconnectRequired extends Schema.TaggedError<T3CodeReconnectR
   { httpApiStatus: 401 }
 ) {}
 
+/** The member hasn't picked a T3 Code project for this project's tickets. */
+export class T3CodeProjectNotChosen extends Schema.TaggedError<T3CodeProjectNotChosen>()(
+  "T3CodeProjectNotChosen",
+  {},
+  { httpApiStatus: 409 }
+) {}
+
+/** The member approved ProjectProject to read their T3 Code, not to start threads. */
+export class T3CodeCannotStartThreads extends Schema.TaggedError<T3CodeCannotStartThreads>()(
+  "T3CodeCannotStartThreads",
+  {},
+  { httpApiStatus: 403 }
+) {}
+
 /** A prompt template uses placeholders that aren't fields. */
 export class T3CodeTemplateInvalid extends Schema.TaggedError<T3CodeTemplateInvalid>()(
   "T3CodeTemplateInvalid",
@@ -352,9 +366,10 @@ export class T3CodeTemplateInvalid extends Schema.TaggedError<T3CodeTemplateInva
   { httpApiStatus: 400 }
 ) {}
 
+/** `detail` is T3 Code's own explanation, when it refused something. */
 export class T3CodeError extends Schema.TaggedError<T3CodeError>()(
   "T3CodeError",
-  { reason: Schema.String },
+  { reason: Schema.String, detail: Schema.optional(Schema.String) },
   { httpApiStatus: 502 }
 ) {}
 

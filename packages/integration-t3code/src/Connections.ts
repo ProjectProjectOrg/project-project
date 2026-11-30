@@ -67,6 +67,19 @@ const decodeStoredServerMetadata =
 
 const isT3CodeError = Schema.is(T3CodeError)
 
+// T3 Code reports a refused call as `{ code, message }` JSON; the message is
+// written for people.
+const ToolFailure = Schema.fromJsonString(
+  Schema.Struct({ message: Schema.String })
+)
+const decodeToolFailure = Schema.decodeUnknownOption(ToolFailure)
+
+export const failureDetail = (text: string) =>
+  Option.match(decodeToolFailure(text), {
+    onNone: () => text,
+    onSome: (failure) => failure.message
+  })
+
 type IntegrationRow = typeof userT3codeIntegration.$inferSelect
 
 export const notConnected: PersonalT3Code = {
@@ -165,7 +178,8 @@ export class T3CodeConnections extends Context.Service<
     callTool: (
       userId: string,
       name: string,
-      args: Readonly<Record<string, Schema.Json>>
+      args: Readonly<Record<string, Schema.Json>>,
+      options?: Readonly<{ timeout?: Duration.Duration }>
     ) => Effect.Effect<
       Schema.Json | undefined,
       T3CodeNotConnected | T3CodeReconnectRequired | T3CodeError
@@ -480,7 +494,8 @@ const make = Effect.gen(function* () {
   const callMemberTool = Effect.fn("T3CodeConnections.callTool")(function* (
     userId: string,
     name: string,
-    args: Readonly<Record<string, Schema.Json>>
+    args: Readonly<Record<string, Schema.Json>>,
+    options: Readonly<{ timeout?: Duration.Duration }> = {}
   ) {
     const found = yield* findRow(userId)
     if (Option.isNone(found)) return yield* new T3CodeNotConnected()
@@ -506,7 +521,7 @@ const make = Effect.gen(function* () {
       })
     ).pipe(
       Effect.timeoutOrElse({
-        duration: NETWORK_TIMEOUT,
+        duration: options.timeout ?? NETWORK_TIMEOUT,
         orElse: () =>
           Effect.fail(new T3CodeError({ reason: "t3code_unreachable" }))
       }),
@@ -521,7 +536,10 @@ const make = Effect.gen(function* () {
           Effect.fail(new T3CodeError({ reason: "t3code_unreachable" })),
         T3CodeToolFailed: ({ message }) =>
           Effect.fail(
-            new T3CodeError({ reason: `t3code_tool_failed: ${message}` })
+            new T3CodeError({
+              reason: "t3code_tool_failed",
+              detail: failureDetail(message)
+            })
           )
       })
     )

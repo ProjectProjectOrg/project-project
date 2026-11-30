@@ -9,6 +9,7 @@ import type {
 } from "@pp/shared"
 import { Markdown } from "@pp/ui/editor/markdown"
 import {
+  ExternalLink,
   GitBranch,
   GitMerge,
   GitPullRequest,
@@ -198,6 +199,27 @@ function TicketValue({ id }: Readonly<{ id: string }>) {
   )
 }
 
+function ExternalValue({
+  text,
+  href
+}: Readonly<{ text: string; href: string | null }>) {
+  if (href === null) return <span className="text-foreground">{text}</span>
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className="inline-flex items-center gap-1 text-foreground underline-offset-2 transition-colors hover:underline"
+    >
+      {text}
+      <ExternalLink
+        className="size-3.5 text-muted-foreground"
+        strokeWidth={1.75}
+      />
+    </a>
+  )
+}
+
 function ActivityValueView({
   value,
   lookups
@@ -222,7 +244,8 @@ function ActivityValueView({
     ),
     people: ({ ids }) => <People ids={ids} members={lookups.members} />,
     tags: ({ names }) => <Tags names={names} tags={lookups.tags} />,
-    ticket: ({ id }) => <TicketValue id={id} />
+    ticket: ({ id }) => <TicketValue id={id} />,
+    external: ({ text, href }) => <ExternalValue text={text} href={href} />
   })
 }
 

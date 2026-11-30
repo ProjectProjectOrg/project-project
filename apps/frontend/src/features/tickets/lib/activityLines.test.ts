@@ -297,6 +297,31 @@ describe("activityLines", () => {
     }
   })
 
+  it("names the T3 Code project a thread started in, linked to the thread", () => {
+    const started = (link: string | null) =>
+      lines({
+        kind: "t3code_started",
+        threadId: "thread-1",
+        link,
+        t3Project: "web"
+      })[0]?.body
+    expect(started("https://t3.example/threads/thread-1")).toEqual(
+      ActivityLineBody.verb({
+        verb: m.tickets_activity_t3code_started(),
+        value: ActivityValue.external({
+          text: "web",
+          href: "https://t3.example/threads/thread-1"
+        })
+      })
+    )
+    expect(started(null)).toEqual(
+      ActivityLineBody.verb({
+        verb: m.tickets_activity_t3code_started(),
+        value: ActivityValue.external({ text: "web", href: null })
+      })
+    )
+  })
+
   it("appends the cause to every line of a caused change", () => {
     expect(
       activityLines(

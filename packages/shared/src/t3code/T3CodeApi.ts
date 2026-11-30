@@ -4,21 +4,26 @@ import { OrgAccess, RequiresOrg } from "../access/OrgAccess"
 import { ProjectAccess, RequiresProject } from "../access/ProjectAccess"
 import { Authentication } from "../auth/Authentication"
 import {
+  NotFound,
   T3CodeAddressInvalid,
+  T3CodeCannotStartThreads,
   T3CodeError,
   T3CodeNotConnected,
+  T3CodeProjectNotChosen,
   T3CodeReconnectRequired,
   T3CodeTemplateInvalid
 } from "../errors"
-import { OrgPath, ProjectPath } from "../http/paths"
+import { OrgPath, ProjectPath, TicketPath } from "../http/paths"
 import {
   ConnectT3CodeInput,
   PersonalT3Code,
   SetT3CodeProjectInput,
+  StartT3CodeTicketInput,
   T3CodeAuthorization,
   T3CodeCapabilities,
   T3CodeLaunchSettings,
   T3CodeOrgProjects,
+  T3CodeTicketStart,
   UpdateT3CodeLaunchSettingsInput
 } from "./T3Code"
 
@@ -92,6 +97,25 @@ export const T3CodeGroup = HttpApiGroup.make("t3code")
         params: ProjectPath,
         payload: SetT3CodeProjectInput,
         success: SetT3CodeProjectInput
+      }
+    )
+      .annotate(RequiresProject, { ticket: ["read"] })
+      .middleware(ProjectAccess)
+  )
+  .add(
+    HttpApiEndpoint.post(
+      "startTicket",
+      "/orgs/:orgSlug/projects/:slug/tickets/:id/t3code/start",
+      {
+        params: TicketPath,
+        payload: StartT3CodeTicketInput,
+        success: T3CodeTicketStart,
+        error: [
+          ...reachT3Code,
+          T3CodeProjectNotChosen,
+          T3CodeCannotStartThreads,
+          NotFound
+        ]
       }
     )
       .annotate(RequiresProject, { ticket: ["read"] })

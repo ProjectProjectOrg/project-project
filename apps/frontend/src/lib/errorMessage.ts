@@ -2,8 +2,10 @@ import type {
   Forbidden,
   NotFound,
   T3CodeAddressInvalid,
+  T3CodeCannotStartThreads,
   T3CodeError,
   T3CodeNotConnected,
+  T3CodeProjectNotChosen,
   T3CodeReconnectRequired,
   T3CodeTemplateInvalid,
   SlackAuthInvalid,
@@ -188,6 +190,8 @@ export type AppError =
   | T3CodeNotConnected
   | T3CodeReconnectRequired
   | T3CodeTemplateInvalid
+  | T3CodeProjectNotChosen
+  | T3CodeCannotStartThreads
   | T3CodeError
   | JiraNotConnected
   | JiraReconnectRequired
@@ -403,7 +407,14 @@ const messages: Messages = {
     m.t3code_launch_prompt_invalid({
       fields: placeholders.map((field) => `{{${field}}}`).join(", ")
     }),
-  T3CodeError: () => m.t3code_error_generic(),
+  T3CodeProjectNotChosen: () => m.t3code_error_project_not_chosen(),
+  T3CodeCannotStartThreads: () => m.t3code_error_cannot_start_threads(),
+  T3CodeError: ({ reason, detail }) =>
+    reason === "t3code_unreachable"
+      ? m.t3code_error_unreachable()
+      : detail === undefined
+        ? m.t3code_error_generic()
+        : m.t3code_error_refused({ detail }),
   JiraNotConnected: () => m.jira_import_error_not_connected(),
   JiraReconnectRequired: () => m.jira_import_error_reconnect(),
   JiraAccessDenied: () => m.jira_import_error_access_denied(),

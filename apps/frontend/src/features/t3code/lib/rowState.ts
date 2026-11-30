@@ -9,6 +9,7 @@ export type T3CodeRowState =
       expiresAt: Date | null
       readOnly: boolean
       unreachable: boolean
+      mcpUrl: string | null
     }>
   | Readonly<{
       kind: "reconnect"
@@ -50,6 +51,7 @@ export const t3codeRowState = (profile: PersonalT3Code) => {
     environment,
     expiresAt,
     readOnly: !profile.canStartThreads,
-    unreachable: profile.lastCheckError === "unreachable"
+    unreachable: profile.lastCheckError === "unreachable",
+    mcpUrl: profile.mcpUrl
   } satisfies T3CodeRowState
 }

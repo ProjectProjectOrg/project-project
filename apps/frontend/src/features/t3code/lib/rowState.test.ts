@@ -25,13 +25,14 @@ describe("t3codeRowState", () => {
     ).toEqual({ kind: "disconnected" })
   })
 
-  it("names the environment and its expiry when connected", () => {
+  it("names the environment, its expiry and its address when connected", () => {
     expect(t3codeRowState(connected)).toEqual({
       kind: "connected",
       environment: "Luuk's MacBook Air",
       expiresAt: DateTime.toDate(connected.expiresAt ?? DateTime.makeUnsafe(0)),
       readOnly: false,
-      unreachable: false
+      unreachable: false,
+      mcpUrl: "https://abc.relay.example/mcp"
     })
   })
 

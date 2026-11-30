@@ -1722,6 +1722,34 @@ export const userT3codeProjectLink = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.projectId] })]
 )
 
+/**
+ * A ticket started in a member's own T3 Code: the thread it made. The
+ * member's request id is the key, so a retried start finds its thread
+ * instead of making another.
+ */
+export const t3codeTicketStart = pgTable(
+  "t3code_ticket_start",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    clientRequestId: text("client_request_id").notNull(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projectIndex.id, { onDelete: "cascade" }),
+    ticketId: text("ticket_id").notNull(),
+    t3ProjectId: text("t3_project_id").notNull(),
+    t3ProjectTitle: text("t3_project_title").notNull(),
+    threadId: text("thread_id").notNull(),
+    link: text("link"),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull()
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.clientRequestId] }),
+    index("t3code_ticket_start_ticket_idx").on(t.projectId, t.ticketId)
+  ]
+)
+
 /** One pending sign-in: the PKCE verifier and the server it was started against. */
 export const userT3codeOauthState = pgTable(
   "user_t3code_oauth_state",

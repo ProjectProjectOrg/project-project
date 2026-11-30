@@ -36,6 +36,8 @@ type ReachError = T3CodeNotConnected | T3CodeReconnectRequired | T3CodeError
 const OptionValue = Schema.Union([Schema.String, Schema.Finite, Schema.Boolean])
 
 const Capabilities = Schema.Struct({
+  // The caller's own mode: what the member approved ProjectProject for.
+  runtimeMode: Schema.optional(Schema.String),
   providers: Schema.Array(
     Schema.Struct({
       providerInstanceId: Schema.String,
@@ -186,6 +188,11 @@ const make = Effect.gen(function* () {
         Effect.mapError(() => unreadable("capabilities"))
       )
       return {
+        approvedRuntimeMode:
+          decoded.runtimeMode !== undefined &&
+          isRuntimeMode(decoded.runtimeMode)
+            ? decoded.runtimeMode
+            : null,
         // Only providers that can run now: T3 Code lists disabled and
         // signed-out ones too, with the reason in `constraints`.
         providers: decoded.providers

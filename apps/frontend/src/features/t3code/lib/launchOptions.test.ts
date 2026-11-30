@@ -16,6 +16,7 @@ import {
 } from "./launchOptions"
 
 const capabilities: T3CodeCapabilities = {
+  approvedRuntimeMode: null,
   providers: [
     {
       instanceId: "codex",

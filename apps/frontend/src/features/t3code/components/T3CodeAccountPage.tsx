@@ -8,10 +8,14 @@ import { AccountDetail } from "@/features/profile/components/AccountDetail"
 import { useOAuthNotice } from "@/features/profile/hooks/useOAuthNotice"
 import { t3codeStatus } from "@/features/profile/lib/connectionStatus"
 import { t3codeOAuthErrorMessage } from "@/features/profile/lib/oauthErrors"
-import { t3codeProfileAtom } from "@/features/t3code/atoms/t3code"
+import {
+  t3codeCapabilitiesAtom,
+  t3codeProfileAtom
+} from "@/features/t3code/atoms/t3code"
 import { T3CodeLaunchSettings } from "@/features/t3code/components/T3CodeLaunchSettings"
 import { T3CodeProfileSettings } from "@/features/t3code/components/T3CodeProfileSettings"
 import { T3CodeProjects } from "@/features/t3code/components/T3CodeProjects"
+import { accessLabel } from "@/features/t3code/lib/access"
 import { announceConnected } from "@/features/t3code/lib/approvalTab"
 import { m } from "@/paraglide/messages"
 import { getLocale } from "@/paraglide/runtime"
@@ -40,6 +44,7 @@ export function T3CodeAccountPage() {
 
   const profile = useAtomValue(t3codeProfileAtom)
   const value = Result.isSuccess(profile) ? profile.value : null
+  const capabilities = useAtomValue(t3codeCapabilitiesAtom)
   const meta =
     value === null || !value.connected
       ? []
@@ -50,9 +55,10 @@ export function T3CodeAccountPage() {
           },
           {
             label: m.profile_connections_meta_access(),
-            value: value.canStartThreads
-              ? m.profile_connections_access_start()
-              : m.profile_connections_access_read()
+            value: accessLabel(
+              value,
+              Result.isSuccess(capabilities) ? capabilities.value : null
+            )
           },
           ...(value.expiresAt === null
             ? []

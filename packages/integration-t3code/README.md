@@ -51,3 +51,17 @@ The template syntax, the fields and rendering live in `@pp/shared`
 (`t3code/promptTemplate.ts`): ticket values are neutralized so their text can't
 invoke skills, mentions or commands in T3 Code, and a member's one-off
 instructions pass through as written.
+
+**Starting a ticket.** `T3CodeLauncher.launch` checks the connection (connected,
+not expired or revoked, allowed to start threads), picks the T3 Code project
+(the member's choice, else the repository match) and calls `t3_thread_launch`
+with the member's model and permission mode and, for a worktree, the ticket's
+branch, from the remote's default branch (`origin/HEAD`) or the branch the
+ticket already has. The caller's `clientRequestId` makes a retry return
+the same thread. A thread runs at most at the mode the member approved
+ProjectProject for (`orchestrator_capabilities` reports it as `runtimeMode`),
+and T3 Code refuses a broader one, so a setting above it is left out and the
+thread runs at the approved mode; the settings page shows that limit. Filling the prompt, storing the start (`t3code_ticket_start`)
+and the ticket's activity stay in the backend (`apps/backend/src/t3code/Starts.ts`);
+ProjectProject only starts the thread and never changes the ticket's status or
+assignees.

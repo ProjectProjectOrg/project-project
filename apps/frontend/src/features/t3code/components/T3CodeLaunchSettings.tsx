@@ -2,6 +2,7 @@ import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import {
   T3CodeTemplateInvalid,
   type T3CodeLaunchSettings as LaunchSettings,
+  runtimeModeWithin,
   type T3CodeRuntimeMode,
   type UpdateT3CodeLaunchSettingsInput
 } from "@pp/shared"
@@ -24,6 +25,7 @@ import {
   t3codeLaunchSettingsAtom,
   updateT3CodeLaunchSettingsAtom
 } from "@/features/t3code/atoms/t3code"
+import { RUNTIME_LABELS } from "@/features/t3code/lib/access"
 import { allowedRuntimeModes } from "@/features/t3code/lib/launchOptions"
 import { m } from "@/paraglide/messages"
 
@@ -32,13 +34,6 @@ import { PromptSettingsRow } from "./PromptSettingsRow"
 
 /** The select value standing for "use the default". */
 const DEFAULT = "default"
-
-const RUNTIME_LABELS = {
-  "approval-required": m.t3code_launch_runtime_approval_required,
-  "auto-accept-edits": m.t3code_launch_runtime_auto_accept_edits,
-  auto: m.t3code_launch_runtime_auto,
-  "full-access": m.t3code_launch_runtime_full_access
-} satisfies Record<T3CodeRuntimeMode, () => string>
 
 const RUNTIME_DESCRIPTIONS = {
   "approval-required": m.t3code_launch_runtime_approval_required_description,
@@ -116,6 +111,11 @@ function LaunchRows({ settings }: Readonly<{ settings: LaunchSettings }>) {
   const updateState = useAtomValue(updateT3CodeLaunchSettingsAtom)
   const available = Result.isSuccess(capabilities) ? capabilities.value : null
   const save = useLaunchSave(settings)
+  // What the member approved ProjectProject for; threads run at most at it.
+  const approved = available?.approvedRuntimeMode ?? null
+  const chosen = settings.runtimeMode
+  const aboveApproval =
+    chosen !== null && approved !== null && !runtimeModeWithin(chosen, approved)
   const saveFailed =
     Result.isFailure(updateState) &&
     !Option.exists(Cause.findErrorOption(updateState.cause), isTemplateInvalid)
@@ -142,6 +142,14 @@ function LaunchRows({ settings }: Readonly<{ settings: LaunchSettings }>) {
       <SettingsRow
         label={m.t3code_launch_runtime_label()}
         description={m.t3code_launch_runtime_description()}
+        error={
+          aboveApproval
+            ? m.t3code_launch_runtime_above_approval_saved({
+                mode: RUNTIME_LABELS[chosen](),
+                approved: RUNTIME_LABELS[approved]()
+              })
+            : null
+        }
       >
         <Select
           value={settings.runtimeMode ?? DEFAULT}
@@ -153,18 +161,32 @@ function LaunchRows({ settings }: Readonly<{ settings: LaunchSettings }>) {
           items={[
             {
               value: DEFAULT,
-              label: m.t3code_launch_runtime_default(),
+              label:
+                approved === null
+                  ? m.t3code_launch_runtime_default()
+                  : m.t3code_launch_runtime_default_with({
+                      mode: RUNTIME_LABELS[approved]()
+                    }),
               description: m.t3code_launch_runtime_default_description()
             },
             ...allowedRuntimeModes(
               available,
               settings.modelSelection,
               RUNTIME_MODES
-            ).map((mode) => ({
-              value: mode,
-              label: RUNTIME_LABELS[mode](),
-              description: RUNTIME_DESCRIPTIONS[mode]()
-            }))
+            ).map((mode) =>
+              runtimeModeWithin(mode, approved)
+                ? {
+                    value: mode,
+                    label: RUNTIME_LABELS[mode](),
+                    description: RUNTIME_DESCRIPTIONS[mode]()
+                  }
+                : {
+                    value: mode,
+                    label: RUNTIME_LABELS[mode](),
+                    description: m.t3code_launch_runtime_above_approval(),
+                    disabled: true
+                  }
+            )
           ]}
         >
           <SelectTrigger aria-label={m.t3code_launch_runtime_label()} />
