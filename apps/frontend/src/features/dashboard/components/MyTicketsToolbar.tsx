@@ -52,13 +52,15 @@ export function MyTicketsToolbar({
   onSearch,
   view,
   onViewChange,
-  options
+  options,
+  onWarmFinished
 }: Readonly<{
   q: string
   onSearch: (q: string | undefined) => void
   view: MyTicketsView
   onViewChange: (view: MyTicketsView) => void
   options: MyTicketsViewState
+  onWarmFinished: () => void
 }>) {
   const changed = options.changed > 0
   return (
@@ -129,7 +131,11 @@ export function MyTicketsToolbar({
                 }))}
               />
             )}
-            <label className="flex min-h-8 items-center justify-between gap-3 text-body text-muted-foreground">
+            <label
+              className="flex min-h-8 items-center justify-between gap-3 text-body text-muted-foreground"
+              onPointerEnter={onWarmFinished}
+              onFocus={onWarmFinished}
+            >
               {m.org_dashboard_view_options_finished()}
               <Switch
                 checked={options.finished}

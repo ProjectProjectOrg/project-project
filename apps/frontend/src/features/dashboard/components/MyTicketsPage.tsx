@@ -1,9 +1,9 @@
-import { useAtomValue } from "@effect/atom-react"
+import { RegistryContext, useAtomValue } from "@effect/atom-react"
 import { ItemList } from "@pp/ui/item-list"
 import { ListHoverScope } from "@pp/ui/list-row"
 import { getRouteApi } from "@tanstack/react-router"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
-import { useMemo } from "react"
+import { use, useMemo } from "react"
 
 import { PageContainer, PageHeader } from "@/components/shell/Page"
 import { DashboardGitSync } from "@/features/dashboard/components/DashboardGitSync"
@@ -13,6 +13,7 @@ import {
   ProjectChipShown,
   useMyTicketsView
 } from "@/features/dashboard/hooks/useMyTicketsView"
+import { warmMyTickets } from "@/features/dashboard/lib/preloadDashboard"
 import {
   myTicketBoard,
   myTicketsRequest
@@ -63,6 +64,7 @@ function MyTickets({ orgSlug }: Readonly<{ orgSlug: string }>) {
   const navigate = routeApi.useNavigate()
   const options = useMyTicketsView(orgSlug)
   const scope = { q, finished: options.finished }
+  const registry = use(RegistryContext)
   return (
     <PageContainer className="gap-3">
       <PageHeader>
@@ -71,6 +73,15 @@ function MyTickets({ orgSlug }: Readonly<{ orgSlug: string }>) {
       </PageHeader>
       <ItemList.Toolbar>
         <MyTicketsToolbar
+          onWarmFinished={() =>
+            warmMyTickets(
+              registry,
+              orgSlug,
+              { q, finished: !options.finished },
+              view,
+              options.grouping
+            )
+          }
           q={q}
           onSearch={(next) =>
             void navigate({

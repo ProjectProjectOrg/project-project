@@ -31,6 +31,7 @@ import {
   type MyTicketsRequest
 } from "@/features/tickets/atoms/myTickets"
 import { useClearSelectionWhen } from "@/features/tickets/components/ticket-list/TicketSelection"
+import { useHeldView } from "@/hooks/useHeldView"
 import { m } from "@/paraglide/messages"
 
 import { DashboardCard, DashboardRows } from "./DashboardTicket"
@@ -106,9 +107,9 @@ function MyTicketsList({
   return <FlatTicketList req={myTicketsRequest(orgSlug, scope)} />
 }
 
-function FlatTicketList({ req }: Readonly<{ req: MyTicketsRequest }>) {
-  const result = useAtomValue(myTickets(req))
-  const refresh = useAtomRefresh(myTickets(req))
+function FlatTicketList({ req: asked }: Readonly<{ req: MyTicketsRequest }>) {
+  const { req, result } = useHeldView(asked, useAtomValue(myTickets(asked)))
+  const refresh = useAtomRefresh(myTickets(asked))
   return (
     <AsyncView
       result={result}
@@ -143,9 +144,9 @@ function MyTicketsBoard({
   orgSlug,
   scope
 }: Readonly<{ orgSlug: string; scope: MyTicketsScope }>) {
-  const req = myTicketsRequest(orgSlug, scope)
-  const result = useAtomValue(myTicketBoard(req))
-  const refresh = useAtomRefresh(myTicketBoard(req))
+  const asked = myTicketsRequest(orgSlug, scope)
+  const { req, result } = useHeldView(asked, useAtomValue(myTicketBoard(asked)))
+  const refresh = useAtomRefresh(myTicketBoard(asked))
   return (
     <AsyncView
       result={result}

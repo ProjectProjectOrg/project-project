@@ -26,6 +26,7 @@ import {
   SectionHeader,
   type SectionHeading
 } from "@/features/tickets/components/ticket-list/SectionHeader"
+import { useHeldView } from "@/hooks/useHeldView"
 import { m } from "@/paraglide/messages"
 
 import { DashboardRows } from "./DashboardTicket"
@@ -50,9 +51,12 @@ type Group = Readonly<{
 }>
 
 export function ProjectGroupedList(props: GroupedListProps) {
-  const req = myTicketsByProjectRequest(props.orgSlug, props.scope)
-  const result = useAtomValue(myTicketsByProject(req))
-  const refresh = useAtomRefresh(myTicketsByProject(req))
+  const asked = myTicketsByProjectRequest(props.orgSlug, props.scope)
+  const { req, result } = useHeldView(
+    asked,
+    useAtomValue(myTicketsByProject(asked))
+  )
+  const refresh = useAtomRefresh(myTicketsByProject(asked))
   return (
     <AsyncView
       result={result}
@@ -96,9 +100,9 @@ export function ProjectGroupedList(props: GroupedListProps) {
 }
 
 export function StatusGroupedList(props: GroupedListProps) {
-  const req = myTicketsRequest(props.orgSlug, props.scope)
-  const result = useAtomValue(myTicketBoard(req))
-  const refresh = useAtomRefresh(myTicketBoard(req))
+  const asked = myTicketsRequest(props.orgSlug, props.scope)
+  const { req, result } = useHeldView(asked, useAtomValue(myTicketBoard(asked)))
+  const refresh = useAtomRefresh(myTicketBoard(asked))
   return (
     <AsyncView
       result={result}
