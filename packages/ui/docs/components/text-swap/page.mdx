@@ -61,6 +61,10 @@ When a control shows a value the user just changed (a select's chosen option, a 
 
 Scritto keeps the letters the old and new value share and only moves the rest, so "Subscribe" to "Subscribed" adds a "d" instead of replacing the word. The width eases with the letters, so the control around it grows and shrinks smoothly rather than snapping.
 
+### Long values crossfade
+
+Past 48 characters a change crossfades the whole value instead of rolling it. Scritto animates every changed glyph on its own, with a blur, a lift and a stagger, so a sentence swapping for another (a tooltip's hint) animated a couple of hundred blurred glyphs at once and stuttered, and a roll that long can't be followed anyway. Each change decides from the two values it's between, so a tooltip that showed a hint still rolls its next short label.
+
 ### Two speeds, one curve
 
 Both use the house curve (`--ease-standard`), not Scritto's springy default, so a value that grows eases out as evenly as one that shrinks. Normal is the morph timing (260ms), for a change of state. Fast is the presence timing (180ms), for a value riding along with a move, like a count in a toolbar button or a tooltip gliding to the next trigger.

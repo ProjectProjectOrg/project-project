@@ -45,6 +45,7 @@ export * from "./figma/Figma"
 export * from "./figma/urls"
 
 export * from "./t3code/T3Code"
+export * from "./t3code/promptTemplate"
 
 export * from "./subscriptions/TicketSubscribers"
 

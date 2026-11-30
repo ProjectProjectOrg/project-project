@@ -1,16 +1,29 @@
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
+import { OrgAccess, RequiresOrg } from "../access/OrgAccess"
+import { ProjectAccess, RequiresProject } from "../access/ProjectAccess"
 import { Authentication } from "../auth/Authentication"
 import {
   T3CodeAddressInvalid,
   T3CodeError,
-  T3CodeNotConnected
+  T3CodeNotConnected,
+  T3CodeReconnectRequired,
+  T3CodeTemplateInvalid
 } from "../errors"
+import { OrgPath, ProjectPath } from "../http/paths"
 import {
   ConnectT3CodeInput,
   PersonalT3Code,
-  T3CodeAuthorization
+  SetT3CodeProjectInput,
+  T3CodeAuthorization,
+  T3CodeCapabilities,
+  T3CodeLaunchSettings,
+  T3CodeOrgProjects,
+  UpdateT3CodeLaunchSettingsInput
 } from "./T3Code"
+
+/** Failures of a call that reaches the member's T3 Code. */
+const reachT3Code = [T3CodeNotConnected, T3CodeReconnectRequired, T3CodeError]
 
 export const T3CodeGroup = HttpApiGroup.make("t3code")
   .add(
@@ -39,5 +52,49 @@ export const T3CodeGroup = HttpApiGroup.make("t3code")
         success: PersonalT3Code
       }
     )
+  )
+  .add(
+    HttpApiEndpoint.get("launchSettings", "/integrations/t3code/settings", {
+      success: T3CodeLaunchSettings
+    })
+  )
+  .add(
+    HttpApiEndpoint.put(
+      "updateLaunchSettings",
+      "/integrations/t3code/settings",
+      {
+        payload: UpdateT3CodeLaunchSettingsInput,
+        success: T3CodeLaunchSettings,
+        error: [T3CodeTemplateInvalid]
+      }
+    )
+  )
+  .add(
+    HttpApiEndpoint.get("capabilities", "/integrations/t3code/capabilities", {
+      success: T3CodeCapabilities,
+      error: reachT3Code
+    })
+  )
+  .add(
+    HttpApiEndpoint.get("orgProjects", "/orgs/:orgSlug/t3code/projects", {
+      params: OrgPath,
+      success: T3CodeOrgProjects,
+      error: reachT3Code
+    })
+      .annotate(RequiresOrg, "membership")
+      .middleware(OrgAccess)
+  )
+  .add(
+    HttpApiEndpoint.put(
+      "setProject",
+      "/orgs/:orgSlug/projects/:slug/t3code/project",
+      {
+        params: ProjectPath,
+        payload: SetT3CodeProjectInput,
+        success: SetT3CodeProjectInput
+      }
+    )
+      .annotate(RequiresProject, { ticket: ["read"] })
+      .middleware(ProjectAccess)
   )
   .middleware(Authentication)

@@ -1,0 +1,357 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "29b0f3ce-a915-4fd3-b9ac-3bed62e45ff4",
+  "prevIds": [
+    "563f874f-fa03-4376-98bb-4a6d1a90d473"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "user_t3code_project_link"
+      ],
+      "writes": [
+        "s|tbl|public.user_t3code_project_link",
+        "n|tbl|public.user_t3code_project_link",
+        "e|tbl|public.user_t3code_project_link",
+        "n|rel|public.user_t3code_project_link",
+        "n|type|public.user_t3code_project_link",
+        "n|rel|public.user_t3code_project_link_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "user_settings",
+        "t3code_prompt_template"
+      ],
+      "writes": [
+        "s|col|public.user_settings.t3code_prompt_template",
+        "n|col|public.user_settings.t3code_prompt_template",
+        "e|col|public.user_settings.t3code_prompt_template"
+      ],
+      "reads": [
+        "n|tbl|public.user_settings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "user_settings",
+        "t3code_model_selection"
+      ],
+      "writes": [
+        "s|col|public.user_settings.t3code_model_selection",
+        "n|col|public.user_settings.t3code_model_selection",
+        "e|col|public.user_settings.t3code_model_selection"
+      ],
+      "reads": [
+        "n|tbl|public.user_settings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "user_settings",
+        "t3code_runtime_mode"
+      ],
+      "writes": [
+        "s|col|public.user_settings.t3code_runtime_mode",
+        "n|col|public.user_settings.t3code_runtime_mode",
+        "e|col|public.user_settings.t3code_runtime_mode"
+      ],
+      "reads": [
+        "n|tbl|public.user_settings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "user_settings",
+        "t3code_workspace"
+      ],
+      "writes": [
+        "s|col|public.user_settings.t3code_workspace",
+        "n|col|public.user_settings.t3code_workspace",
+        "e|col|public.user_settings.t3code_workspace"
+      ],
+      "reads": [
+        "n|tbl|public.user_settings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "user_t3code_project_link"
+      ],
+      "writes": [
+        "s|fk|public.user_t3code_project_link.user_t3code_project_link_user_id_user_id_fkey",
+        "n|fk|public.user_t3code_project_link.user_t3code_project_link_user_id_user_id_fkey",
+        "e|fk|public.user_t3code_project_link.user_t3code_project_link_user_id_user_id_fkey",
+        "n|con|public.user_t3code_project_link.user_t3code_project_link_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.user_t3code_project_link",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.user_t3code_project_link.user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "user_t3code_project_link"
+      ],
+      "writes": [
+        "s|fk|public.user_t3code_project_link.user_t3code_project_link_project_id_project_index_id_fkey",
+        "n|fk|public.user_t3code_project_link.user_t3code_project_link_project_id_project_index_id_fkey",
+        "e|fk|public.user_t3code_project_link.user_t3code_project_link_project_id_project_index_id_fkey",
+        "n|con|public.user_t3code_project_link.user_t3code_project_link_project_id_project_index_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.user_t3code_project_link",
+        "n|sch|public",
+        "n|tbl|public.project_index",
+        "n|sch|public",
+        "n|col|public.user_t3code_project_link.project_id",
+        "n|col|public.project_index.id",
+        "e|uniqueness|public.project_index.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "user_t3code_project_link",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_settings",
+        "name": "t3code_prompt_template",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_settings",
+        "name": "t3code_model_selection",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_settings",
+        "name": "t3code_runtime_mode",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_settings",
+        "name": "t3code_workspace",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_t3code_project_link",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_t3code_project_link",
+        "name": "project_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_t3code_project_link",
+        "name": "t3_project_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_t3code_project_link",
+        "name": "t3_project_title",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_t3code_project_link",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_t3code_project_link",
+        "name": "user_t3code_project_link_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_t3code_project_link",
+        "name": "user_t3code_project_link_project_id_project_index_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "project_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "project_index",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_t3code_project_link",
+        "name": "user_t3code_project_link_pkey",
+        "columns": [
+          "user_id",
+          "project_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

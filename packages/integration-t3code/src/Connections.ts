@@ -7,6 +7,7 @@ import {
   T3CodeAddressInvalid,
   T3CodeError,
   T3CodeNotConnected,
+  T3CodeReconnectRequired,
   type PersonalT3Code
 } from "@pp/shared"
 import { and, eq, gt, isNull } from "drizzle-orm"
@@ -157,6 +158,18 @@ export class T3CodeConnections extends Context.Service<
       userId: string
     ) => Effect.Effect<PersonalT3Code, T3CodeNotConnected>
     disconnectProfile: (userId: string) => Effect.Effect<PersonalT3Code>
+    /**
+     * Calls a tool on the member's T3 Code with their sign-in. A refused
+     * token marks the connection as needing a reconnect.
+     */
+    callTool: (
+      userId: string,
+      name: string,
+      args: Readonly<Record<string, Schema.Json>>
+    ) => Effect.Effect<
+      Schema.Json | undefined,
+      T3CodeNotConnected | T3CodeReconnectRequired | T3CodeError
+    >
   }>
 >()("@pp/integration-t3code/Connections/T3CodeConnections") {}
 
@@ -464,7 +477,58 @@ const make = Effect.gen(function* () {
     }
   )
 
+  const callMemberTool = Effect.fn("T3CodeConnections.callTool")(function* (
+    userId: string,
+    name: string,
+    args: Readonly<Record<string, Schema.Json>>
+  ) {
+    const found = yield* findRow(userId)
+    if (Option.isNone(found)) return yield* new T3CodeNotConnected()
+    const row = found.value
+    const now = yield* DateTime.nowAsDate
+    const profile = toProfile(row, now)
+    if (profile.reconnectReason !== null) {
+      return yield* new T3CodeReconnectRequired({
+        reason: profile.reconnectReason
+      })
+    }
+    const token = yield* openToken(row).pipe(
+      Effect.mapError(
+        () => new T3CodeError({ reason: "t3code_secret_storage_unavailable" })
+      )
+    )
+    return yield* withServices(
+      callTool({
+        mcpUrl: row.mcpUrl,
+        accessToken: token,
+        name,
+        arguments: args
+      })
+    ).pipe(
+      Effect.timeoutOrElse({
+        duration: NETWORK_TIMEOUT,
+        orElse: () =>
+          Effect.fail(new T3CodeError({ reason: "t3code_unreachable" }))
+      }),
+      Effect.catchTags({
+        T3CodeUnauthorized: () =>
+          recordCheck(userId, { ok: false, error: "revoked" }).pipe(
+            Effect.andThen(
+              Effect.fail(new T3CodeReconnectRequired({ reason: "revoked" }))
+            )
+          ),
+        T3CodeUnreachable: () =>
+          Effect.fail(new T3CodeError({ reason: "t3code_unreachable" })),
+        T3CodeToolFailed: ({ message }) =>
+          Effect.fail(
+            new T3CodeError({ reason: `t3code_tool_failed: ${message}` })
+          )
+      })
+    )
+  })
+
   return T3CodeConnections.of({
+    callTool: callMemberTool,
     getProfile,
     beginConnect,
     completeConnect,

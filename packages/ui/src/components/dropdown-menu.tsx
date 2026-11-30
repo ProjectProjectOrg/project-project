@@ -28,6 +28,7 @@ import { ChevronRightIcon, CircleAlert } from "./icons"
 import {
   KbdNumber,
   KbdShortcut,
+  fitsNumberKeys,
   numberKey,
   type KbdShortcutProps,
   type KeyLabels
@@ -680,9 +681,16 @@ function DropdownMenuRadioGroup<
   items,
   value,
   onValueChange,
+  numbered = true,
   ...props
 }: DropdownMenuRadioGroupProps<Items[number]["value"]> &
-  Readonly<{ items: Items }>) {
+  Readonly<{
+    items: Items
+    // Digits pick the choices; off for a menu with several groups, where
+    // they would repeat. A group with more choices than digits gets none.
+    numbered?: boolean
+  }>) {
+  const showNumbers = numbered && fitsNumberKeys(items.length)
   const picked = React.use(MenuPickedContext)
   const [shown, setShown] = React.useState(value)
   if (!picked && shown !== value) setShown(value)
@@ -704,7 +712,7 @@ function DropdownMenuRadioGroup<
         <DropdownMenuRadioItem
           key={item.value}
           label={textValue}
-          number={numberKey(index)}
+          number={showNumbers ? numberKey(index) : undefined}
           {...item}
         >
           {label}

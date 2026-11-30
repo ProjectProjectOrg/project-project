@@ -89,6 +89,7 @@ import {
 | `CommandMenuTabs`       | `tabs`, `value`, `onValueChange`, `tabsLabel` | `{ value, label, icon?, count? }[]`, …         |           |
 | `CommandMenuList`       | `renderItem`                                  | `(item, index) => ReactNode`                   |           |
 | `CommandMenuItem`       | `value`                                       | `string`                                       |           |
+|                         | `checked`                                     | `boolean` (the picker's current choice)        | `false`   |
 | `CommandMenuShortcut`   | `keys`, `keyLabels`                           | `string \| string[]` (a sequence), `KeyLabels` |           |
 | `CommandMenuFooterHint` | `label`, `keys`, `keyLabels`                  | `string`, `string \| string[]`, `KeyLabels`    |           |
 | `CommandMenuCheck`      | `checked`, `label`                            | `boolean` (unchecked keeps the space), `string` (screen-reader text for the tick) | |
@@ -106,6 +107,10 @@ The highlight glides between rows on `--hover`. It fills with `--active` while t
 ### The keyboard and the pointer share one highlight
 
 ↑↓ and the pointer move the same highlight. When the pointer leaves the list, the highlight goes back to the last row it was on, so Enter always runs the row you can see.
+
+### The current choice stays filled
+
+In a picker (a model, a project), the current choice takes `checked`: the dropdown's checked-row fill (`menuChoiceItemClass`, `--menu-active`) plus its `CommandMenuCheck`. The highlight is the cursor and moves away while you look around, so a tick alone would leave the current choice easy to miss.
 
 ### Disabled rows stay in place at half opacity
 

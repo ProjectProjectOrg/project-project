@@ -5,6 +5,7 @@ import type {
   T3CodeError,
   T3CodeNotConnected,
   T3CodeReconnectRequired,
+  T3CodeTemplateInvalid,
   SlackAuthInvalid,
   SlackError,
   SlackNotConnected,
@@ -186,6 +187,7 @@ export type AppError =
   | T3CodeAddressInvalid
   | T3CodeNotConnected
   | T3CodeReconnectRequired
+  | T3CodeTemplateInvalid
   | T3CodeError
   | JiraNotConnected
   | JiraReconnectRequired
@@ -397,6 +399,10 @@ const messages: Messages = {
     reason === "expired"
       ? m.t3code_error_reconnect_expired()
       : m.t3code_error_reconnect_revoked(),
+  T3CodeTemplateInvalid: ({ placeholders }) =>
+    m.t3code_launch_prompt_invalid({
+      fields: placeholders.map((field) => `{{${field}}}`).join(", ")
+    }),
   T3CodeError: () => m.t3code_error_generic(),
   JiraNotConnected: () => m.jira_import_error_not_connected(),
   JiraReconnectRequired: () => m.jira_import_error_reconnect(),

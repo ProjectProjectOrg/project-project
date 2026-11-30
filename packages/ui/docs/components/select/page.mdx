@@ -43,7 +43,7 @@ import { Select, SelectTrigger } from "@pp/ui/select"
 
 | Prop            | Type                                                                 | Default     |
 | --------------- | -------------------------------------------------------------------- | ----------- |
-| `items`         | `{ value, label, textValue?, icon?, separated?, disabled? }[]`       |             |
+| `items`         | `{ value, label, textValue?, description?, icon?, separated?, disabled? }[]`       |             |
 | `value`         | `Value \| null` (`Value[]` with `multiple`)                         |             |
 | `defaultValue`  | `Value \| null` (`Value[]` with `multiple`)                         |             |
 | `onValueChange` | `(value) => void`                                                    |             |
@@ -80,6 +80,10 @@ Use a Select where the value belongs to a form or a settings row: Git automation
 - The highlight starts on the chosen row, so the list opens on what is picked now.
 - A new value plays through `TextSwap`: shared letters stay, the rest roll over glyph by glyph, and the trigger's width eases to fit. A trigger passed through `render` wraps its value in `TextSwap` itself, with its icon in `icon`.
 - The list is at least 192px wide, or as wide as its trigger when that is wider, and grows with its options beyond that.
+
+### A description says what a choice does
+
+An option's `description` is a muted second line under its label in the list, up to 16rem wide, for choices whose names don't explain themselves (T3 Code's permission modes). The trigger shows the label alone, so the field stays one line. The dot and icon stay level with the label.
 
 ## Examples
 

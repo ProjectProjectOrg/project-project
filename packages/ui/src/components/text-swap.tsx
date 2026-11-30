@@ -31,6 +31,7 @@ import { cn } from "../lib/utils"
 // a growing value eases out evenly instead of landing half its width in the
 // first frame.
 const EASING = "cubic-bezier(0.22, 1, 0.36, 1)"
+const EASE_STANDARD = [0.22, 1, 0.36, 1] as const
 
 const DURATION = {
   // A normal change of state.
@@ -136,15 +137,45 @@ function SwapText({
   truncate: boolean
   animate: boolean
 }>) {
-  const [swap, setSwap] = useState({ from: value, live: false })
+  // `from` is what the current animation started on; `last` the value the
+  // previous render showed, which decides how this change plays.
+  const [swap, setSwap] = useState({
+    from: value,
+    last: value,
+    live: false,
+    fade: false
+  })
   const settle = useCallback(
-    (from: string) => setSwap({ from, live: false }),
+    (from: string) => setSwap({ from, last: from, live: false, fade: false }),
     []
   )
   if (!swap.live && swap.from === value) return value
-  if (!swap.live) setSwap({ ...swap, live: true })
+  if (value !== swap.last || !swap.live) {
+    // Each change picks roll or fade from the two values it's between; a
+    // switch starts the other one on the value just shown.
+    const fade = Math.max(swap.last.length, value.length) > LONG_TEXT
+    setSwap({
+      from: fade === swap.fade && swap.live ? swap.from : swap.last,
+      last: value,
+      live: true,
+      fade
+    })
+  }
+  if (swap.fade) {
+    return (
+      <FadeText
+        key={`fade:${swap.from}`}
+        from={swap.from}
+        value={value}
+        duration={duration}
+        animate={animate}
+        onSettled={truncate ? settle : undefined}
+      />
+    )
+  }
   return (
     <LiveText
+      key={`roll:${swap.from}`}
       from={swap.from}
       value={value}
       duration={duration}
@@ -152,6 +183,69 @@ function SwapText({
       animate={animate}
       onSettled={truncate ? settle : undefined}
     />
+  )
+}
+
+// Past this many characters a value crossfades instead of rolling. Scritto
+// animates every changed glyph on its own (a blur, a lift and a stagger),
+// so a sentence swapping for another (a tooltip's hint) animates a couple
+// of hundred blurred glyphs at once and stutters, and a roll that long
+// can't be read anyway.
+const LONG_TEXT = 48
+
+/**
+ * A long value's change: the old text fades out while the new one fades in,
+ * stacked in one cell. One fade per value, however long it is.
+ */
+function FadeText({
+  from,
+  value,
+  duration,
+  animate,
+  onSettled
+}: Readonly<{
+  from: string
+  value: string
+  duration: number
+  animate: boolean
+  onSettled?: (value: string) => void
+}>) {
+  // The value it was before Scritto would have taken over: it fades out
+  // once, beside the first new value; later changes fade into each other.
+  const [ghost, setGhost] = useState<string | null>(from)
+  const transition = {
+    duration: animate ? duration / 1000 : 0,
+    ease: EASE_STANDARD
+  }
+  return (
+    <span className="inline-grid">
+      <AnimatePresence>
+        {ghost === null || ghost === value ? null : (
+          <motion.span
+            key={`from:${ghost}`}
+            aria-hidden
+            initial={{ opacity: 1 }}
+            animate={{ opacity: 0 }}
+            transition={transition}
+            onAnimationComplete={() => setGhost(null)}
+            className="col-start-1 row-start-1"
+          >
+            {ghost}
+          </motion.span>
+        )}
+        <motion.span
+          key={value}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={transition}
+          onAnimationComplete={() => onSettled?.(value)}
+          className="col-start-1 row-start-1"
+        >
+          {value}
+        </motion.span>
+      </AnimatePresence>
+    </span>
   )
 }
 

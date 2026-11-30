@@ -33,3 +33,120 @@ export const T3CodeAuthorization = Schema.Struct({
   authorizeUrl: Schema.String
 })
 export type T3CodeAuthorization = Schema.Schema.Type<typeof T3CodeAuthorization>
+
+/** T3 Code's permission modes, from asking before every edit to full access. */
+export const T3CodeRuntimeMode = Schema.Literals([
+  "approval-required",
+  "auto-accept-edits",
+  "auto",
+  "full-access"
+])
+export type T3CodeRuntimeMode = Schema.Schema.Type<typeof T3CodeRuntimeMode>
+
+/** A new worktree per ticket, or the project's own checkout. */
+export const T3CodeWorkspace = Schema.Literals(["worktree", "root"])
+export type T3CodeWorkspace = Schema.Schema.Type<typeof T3CodeWorkspace>
+
+/** A model in the member's T3 Code and its option values, such as effort. */
+export const T3CodeModelSelection = Schema.Struct({
+  instanceId: Schema.String,
+  model: Schema.String,
+  options: Schema.Record(Schema.String, Schema.String)
+})
+export type T3CodeModelSelection = Schema.Schema.Type<
+  typeof T3CodeModelSelection
+>
+
+/**
+ * How the member's tickets start in T3 Code. A null template or model uses
+ * the default; a null permission mode uses T3 Code's own.
+ */
+export const T3CodeLaunchSettings = Schema.Struct({
+  promptTemplate: Schema.NullOr(Schema.String),
+  defaultPromptTemplate: Schema.String,
+  modelSelection: Schema.NullOr(T3CodeModelSelection),
+  runtimeMode: Schema.NullOr(T3CodeRuntimeMode),
+  workspace: T3CodeWorkspace
+})
+export type T3CodeLaunchSettings = Schema.Schema.Type<
+  typeof T3CodeLaunchSettings
+>
+
+export const UpdateT3CodeLaunchSettingsInput = Schema.Struct({
+  promptTemplate: Schema.NullOr(
+    Schema.String.pipe(Schema.check(Schema.isMaxLength(20_000)))
+  ),
+  modelSelection: Schema.NullOr(T3CodeModelSelection),
+  runtimeMode: Schema.NullOr(T3CodeRuntimeMode),
+  workspace: T3CodeWorkspace
+})
+export type UpdateT3CodeLaunchSettingsInput = Schema.Schema.Type<
+  typeof UpdateT3CodeLaunchSettingsInput
+>
+
+export const T3CodeModelOption = Schema.Struct({
+  id: Schema.String,
+  values: Schema.Array(Schema.String),
+  default: Schema.NullOr(Schema.String)
+})
+
+export const T3CodeModel = Schema.Struct({
+  id: Schema.String,
+  label: Schema.NullOr(Schema.String),
+  favorite: Schema.Boolean,
+  options: Schema.Array(T3CodeModelOption)
+})
+
+/**
+ * The providers the member's T3 Code can run right now (enabled and signed
+ * in), with their models. `runtimeModes` is null when a provider supports
+ * every permission mode.
+ */
+export const T3CodeCapabilities = Schema.Struct({
+  providers: Schema.Array(
+    Schema.Struct({
+      instanceId: Schema.String,
+      name: Schema.String,
+      runtimeModes: Schema.NullOr(Schema.Array(T3CodeRuntimeMode)),
+      models: Schema.Array(T3CodeModel)
+    })
+  )
+})
+export type T3CodeCapabilities = Schema.Schema.Type<typeof T3CodeCapabilities>
+
+/** A project in the member's T3 Code, with its git remote when it has one. */
+export const T3CodeProject = Schema.Struct({
+  id: Schema.String,
+  title: Schema.String,
+  repository: Schema.NullOr(Schema.String)
+})
+export type T3CodeProject = Schema.Schema.Type<typeof T3CodeProject>
+
+/**
+ * Where one ProjectProject project's tickets start in the member's T3 Code:
+ * the project they chose, and the one whose repository matches as a
+ * suggestion.
+ */
+export const T3CodeProjectChoice = Schema.Struct({
+  slug: Schema.String,
+  name: Schema.String,
+  t3ProjectId: Schema.NullOr(Schema.String),
+  t3ProjectTitle: Schema.NullOr(Schema.String),
+  suggestedT3ProjectId: Schema.NullOr(Schema.String)
+})
+export type T3CodeProjectChoice = Schema.Schema.Type<typeof T3CodeProjectChoice>
+
+export const T3CodeOrgProjects = Schema.Struct({
+  t3Projects: Schema.Array(T3CodeProject),
+  projects: Schema.Array(T3CodeProjectChoice)
+})
+export type T3CodeOrgProjects = Schema.Schema.Type<typeof T3CodeOrgProjects>
+
+/** Null clears the choice, so the suggestion applies again. */
+export const SetT3CodeProjectInput = Schema.Struct({
+  t3ProjectId: Schema.NullOr(Schema.String),
+  t3ProjectTitle: Schema.NullOr(Schema.String)
+})
+export type SetT3CodeProjectInput = Schema.Schema.Type<
+  typeof SetT3CodeProjectInput
+>

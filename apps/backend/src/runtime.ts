@@ -16,7 +16,7 @@ import { JiraMigrationRetentionLive } from "@pp/integration-jira/Retention"
 import * as TokenEndpoint from "@pp/integration-jira/TokenEndpoint"
 import * as Transport from "@pp/integration-jira/Transport"
 import { SlackServicesLive } from "@pp/integration-slack/Services"
-import * as T3CodeConnections from "@pp/integration-t3code/Connections"
+import { T3CodeServicesLive } from "@pp/integration-t3code/Services"
 import * as Access from "@pp/server-core/access/Access"
 import * as TicketActivity from "@pp/server-core/activity/TicketActivity"
 import * as TicketActivityFeed from "@pp/server-core/activity/TicketActivityFeed"
@@ -107,7 +107,7 @@ const FeedbackLive = FeedbackDeliveryWorkflowLive.pipe(
   Layer.provideMerge(FeedbackConfig.layer)
 )
 
-const T3CodeLive = T3CodeConnections.layer.pipe(
+const T3CodeLive = T3CodeServicesLive.pipe(
   Layer.provideMerge(T3CodeHostLive.pipe(Layer.provide(SecretCrypto.layer)))
 )
 

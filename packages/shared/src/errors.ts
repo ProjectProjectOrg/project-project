@@ -345,6 +345,13 @@ export class T3CodeReconnectRequired extends Schema.TaggedError<T3CodeReconnectR
   { httpApiStatus: 401 }
 ) {}
 
+/** A prompt template uses placeholders that aren't fields. */
+export class T3CodeTemplateInvalid extends Schema.TaggedError<T3CodeTemplateInvalid>()(
+  "T3CodeTemplateInvalid",
+  { placeholders: Schema.Array(Schema.String) },
+  { httpApiStatus: 400 }
+) {}
+
 export class T3CodeError extends Schema.TaggedError<T3CodeError>()(
   "T3CodeError",
   { reason: Schema.String },

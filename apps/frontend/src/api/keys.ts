@@ -113,6 +113,8 @@ export const Keys = {
   /** The current user's Figma profile connection. */
   figmaProfile: () => key("figma-profile"),
   t3codeProfile: () => key("t3code-profile"),
+  t3codeLaunchSettings: () => key("t3code-launch-settings"),
+  t3codeOrgProjects: (orgSlug: string) => key(`t3code-org-projects/${orgSlug}`),
   /** This project's Figma connection. */
   figmaProject: (scope: string) => key(`figma-project/${scope}`),
   /** Figma links resolved for tickets in this project. */

@@ -8,18 +8,14 @@ import {
   $isLineBreakNode,
   $isTextNode,
   $isRangeSelection,
-  $isElementNode,
   BLUR_COMMAND,
   FOCUS_COMMAND,
-  KEY_BACKSPACE_COMMAND,
-  KEY_DELETE_COMMAND,
   KEY_ENTER_COMMAND,
   KEY_TAB_COMMAND,
   COMMAND_PRIORITY_HIGH,
   COMMAND_PRIORITY_LOW,
   COMMAND_PRIORITY_NORMAL,
-  type LexicalEditor,
-  type LexicalNode
+  type LexicalEditor
 } from "lexical"
 import {
   useCallback,
@@ -31,6 +27,7 @@ import {
 } from "react"
 
 import { TypeaheadPortal } from "../../editor/typeahead-portal"
+import { useInlineChipKeys } from "../inline-chip-keys"
 import { m } from "../messages"
 import { useEditorServices, type MentionSearchResults } from "../services"
 import {
@@ -179,7 +176,7 @@ function MentionTypeahead({
     [editor]
   )
 
-  useMentionChipDeletion(editor)
+  useInlineChipKeys(editor, $isMentionNode)
   const blurred = useEditorBlurred(editor)
   useHoldKeysWhileSearching(
     editor,
@@ -216,55 +213,6 @@ function MentionTypeahead({
       }}
     />
   )
-}
-
-function useMentionChipDeletion(editor: LexicalEditor) {
-  useEffect(() => {
-    const adjacentNode = (direction: "previous" | "next") => {
-      const sel = $getSelection()
-      if (!$isRangeSelection(sel) || !sel.isCollapsed()) return null
-      const anchor = sel.anchor
-      const node = anchor.getNode()
-      if (anchor.type === "text") {
-        if (direction === "previous") {
-          return anchor.offset === 0 ? node.getPreviousSibling() : null
-        }
-        return anchor.offset === node.getTextContentSize()
-          ? node.getNextSibling()
-          : null
-      }
-      if (!$isElementNode(node)) return null
-      const idx = direction === "previous" ? anchor.offset - 1 : anchor.offset
-      return node.getChildAtIndex(idx)
-    }
-    const removeMention = (target: LexicalNode | null) => {
-      if (!$isMentionNode(target)) return false
-      target.remove()
-      return true
-    }
-    const removeBackspace = editor.registerCommand(
-      KEY_BACKSPACE_COMMAND,
-      (e) => {
-        const removed = removeMention(adjacentNode("previous"))
-        if (removed) e.preventDefault()
-        return removed
-      },
-      COMMAND_PRIORITY_LOW
-    )
-    const removeDelete = editor.registerCommand(
-      KEY_DELETE_COMMAND,
-      (e) => {
-        const removed = removeMention(adjacentNode("next"))
-        if (removed) e.preventDefault()
-        return removed
-      },
-      COMMAND_PRIORITY_LOW
-    )
-    return () => {
-      removeBackspace()
-      removeDelete()
-    }
-  }, [editor])
 }
 
 function useEditorBlurred(editor: LexicalEditor) {
