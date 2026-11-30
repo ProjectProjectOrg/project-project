@@ -172,9 +172,7 @@ export async function runServers(
       spawning
     })
   await writeMarker(false)
-  const spawnTracked = async <Child extends Subprocess>(
-    spawn: () => Child
-  ) => {
+  const spawnTracked = async <Child extends Subprocess>(spawn: () => Child) => {
     await writeMarker(true)
     const child = spawn()
     const childIdentity = await processIdentity(child.pid)
