@@ -21,8 +21,6 @@ import type {
 } from "@/features/tickets/atoms/myTickets"
 import { Row } from "@/features/tickets/components/ticket-list/Row"
 import { RowSettings } from "@/features/tickets/components/ticket-list/RowSettings"
-import { SelectionOrder } from "@/features/tickets/components/ticket-list/TicketSelection"
-import { selectionKey } from "@/features/tickets/lib/ticketSelection"
 
 const NO_MEMBERS: ReadonlyArray<Member> = []
 
@@ -110,37 +108,18 @@ export function DashboardRows({
   update: OrgTicketUpdates
   showProject?: boolean
 }>) {
-  const viewerId = useAtomValue(currentUserId) ?? ""
   return (
-    <SelectionOrder
-      entries={tickets.map((item) => {
-        const { bulk, sprintBulk, remove } = update({
-          viewerId,
-          projectSlug: item.project.slug
-        })
-        return {
-          key: selectionKey(item.project.slug, item.ticket.id),
-          ticket: item.ticket,
-          bulk,
-          sprintBulk,
-          remove
-        }
-      })}
+    <ItemList.Rows
+      rowKeys={tickets.map((item) => `${item.project.slug}/${item.ticket.id}`)}
     >
-      <ItemList.Rows
-        rowKeys={tickets.map(
-          (item) => `${item.project.slug}/${item.ticket.id}`
-        )}
-      >
-        {(index) => (
-          <DashboardRow
-            orgSlug={orgSlug}
-            item={tickets[index]}
-            update={update}
-            showProject={showProject}
-          />
-        )}
-      </ItemList.Rows>
-    </SelectionOrder>
+      {(index) => (
+        <DashboardRow
+          orgSlug={orgSlug}
+          item={tickets[index]}
+          update={update}
+          showProject={showProject}
+        />
+      )}
+    </ItemList.Rows>
   )
 }

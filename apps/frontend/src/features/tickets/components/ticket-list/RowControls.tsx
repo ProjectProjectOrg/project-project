@@ -397,3 +397,14 @@ function useMarkOpen(element: HTMLElement | null, expanded: boolean) {
     }
   }, [element, expanded])
 }
+
+export function TicketRowControls({
+  children
+}: Readonly<{ children: ReactNode }>) {
+  const root = useRef<HTMLDivElement>(null)
+  return (
+    <div ref={root} className="contents">
+      <RowControls root={root}>{children}</RowControls>
+    </div>
+  )
+}
