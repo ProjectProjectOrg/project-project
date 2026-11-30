@@ -189,12 +189,14 @@ const visibleProse = (text: string) =>
     .replace(/(\*\*|__)/g, "")
 
 const visibleLine = (line: string) =>
-  line
-    .split(/(`[^`]+`)/)
-    .map((part) =>
-      part.startsWith("`") ? part.slice(1, -1) : visibleProse(part)
-    )
-    .join("")
+  line.includes("`")
+    ? line
+        .split(/(`[^`]+`)/)
+        .map((part) =>
+          part.startsWith("`") ? part.slice(1, -1) : visibleProse(part)
+        )
+        .join("")
+    : visibleProse(line)
 
 const visibleText = (text: string) =>
   text.split("\n").map(visibleLine).join("\n")
@@ -215,9 +217,24 @@ const titleIsLiteralFor = (raw: string, apostrophe: boolean) => {
 const ASCII_WORD = /^[a-z0-9]+$/
 const LOWERS_TO_ASCII = /[\u0130\u212A]/
 const MARKUP = /`|\[|\*\*|__/
-const FOLDABLE = /[`*_[]/
-const FOLDED_LINK = /!?\[([^\]\n`]*)\]\([^)\n`]*\)/g
-const FOLDED_MARKERS = /[`*_]/g
+
+const foundInVisibleLines = (raw: string, missing: ReadonlyArray<RegExp>) => {
+  let left = missing
+  let start = 0
+  while (start <= raw.length) {
+    const newline = raw.indexOf("\n", start)
+    const end = newline === -1 ? raw.length : newline
+    const line = raw.slice(start, end)
+    if (MARKUP.test(line)) {
+      const visible = visibleLine(line)
+      left = left.filter((pattern) => !pattern.test(visible))
+      if (left.length === 0) return true
+    }
+    if (newline === -1) break
+    start = newline + 1
+  }
+  return false
+}
 
 export const rawTextFilter = (words: ReadonlyArray<string>) => {
   if (words.length === 0) return () => false
@@ -231,9 +248,8 @@ export const rawTextFilter = (words: ReadonlyArray<string>) => {
     if (patterns !== null && !LOWERS_TO_ASCII.test(raw)) {
       const missing = patterns.filter((pattern) => !pattern.test(raw))
       if (missing.length === 0) return true
-      if (!FOLDABLE.test(raw)) return false
-      const folded = raw.replace(FOLDED_LINK, "$1").replace(FOLDED_MARKERS, "")
-      return missing.every((pattern) => pattern.test(folded))
+      if (!MARKUP.test(raw)) return false
+      return foundInVisibleLines(raw, missing)
     }
     const lower = raw.toLowerCase()
     const missing = words.filter((word) => !lower.includes(word))

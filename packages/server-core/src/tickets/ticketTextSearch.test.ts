@@ -187,7 +187,9 @@ describe("rawTextFilter", () => {
     [file("'Sub-tickets: let tickets be parents'", "Body"), "parents"],
     [file('"Quoted title"', "Body"), "quoted"],
     [file("Example", "**Ο**Σ"), "ος"],
-    [file("Example", "`x``\ncaf**é**"), "café"]
+    [file("Example", "`x``\ncaf**é**"), "café"],
+    [file("Example", "[`cache](target)miss"), "cachemiss"],
+    [file("Example", "`[a](b`c[`d](e)f"), "df"]
   ]
 
   it.each(cases)(
