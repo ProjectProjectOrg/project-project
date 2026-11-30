@@ -175,6 +175,18 @@ export type TicketIndexEntry = Readonly<{
   updatedAt: Date
 }>
 
+export type TicketGitEntry = Omit<
+  TicketIndexEntry,
+  | "parent"
+  | "subTicketCount"
+  | "subTicketDoneCount"
+  | "subTicketsInSection"
+  | "openBlockerCount"
+  | "openBlockingCount"
+  | "relatedCount"
+  | "duplicateCount"
+>
+
 export type TicketRankGap = Readonly<{
   lower: TicketRank | null
   upper: TicketRank | null
@@ -356,6 +368,9 @@ export class TicketIndex extends Context.Service<
       project: TicketProject,
       ticketIds?: ReadonlyArray<string>
     ) => Effect.Effect<ReadonlyArray<TicketIndexEntry>>
+    gitEntries: (
+      project: TicketProject
+    ) => Effect.Effect<ReadonlyArray<TicketGitEntry>>
     query: (
       project: TicketProject,
       query: TicketPageQuery,
@@ -1123,7 +1138,7 @@ const make = Effect.gen(function* () {
     return row ?? (yield* new NotFound())
   })
 
-  const toEntry = (row: EntryRow) => ({
+  const toGitEntry = (row: TicketIndexRow) => ({
     id: makeTicketId(row.ticketId),
     title: row.title,
     status: TicketStatus.make(row.status),
@@ -1145,6 +1160,15 @@ const make = Effect.gen(function* () {
     checksHeadSha: row.checksHeadSha,
     checksUpdatedAt: row.checksUpdatedAt,
     assignees: row.assignees,
+    flag: flagFromIndex(row),
+    archivedAt: row.archivedAt,
+    createdBy: row.createdBy,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt
+  })
+
+  const toEntry = (row: EntryRow) => ({
+    ...toGitEntry(row),
     parent:
       row.parent === null || row.parentTitle === null
         ? null
@@ -1162,12 +1186,7 @@ const make = Effect.gen(function* () {
     openBlockerCount: row.openBlockerCount,
     openBlockingCount: row.openBlockingCount,
     relatedCount: row.relatedCount,
-    duplicateCount: row.duplicateCount,
-    flag: flagFromIndex(row),
-    archivedAt: row.archivedAt,
-    createdBy: row.createdBy,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt
+    duplicateCount: row.duplicateCount
   })
 
   const list = Effect.fn("TicketIndex.list")(function* (
@@ -1190,6 +1209,19 @@ const make = Effect.gen(function* () {
       .where(where)
       .pipe(
         Effect.map((rows) => rows.map(toEntry)),
+        Effect.orDie
+      )
+  })
+
+  const gitEntries = Effect.fn("TicketIndex.gitEntries")(function* (
+    project: TicketProject
+  ) {
+    return yield* db
+      .select()
+      .from(ticketIndex)
+      .where(eq(ticketIndex.projectId, project.projectId))
+      .pipe(
+        Effect.map((rows) => rows.map(toGitEntry)),
         Effect.orDie
       )
   })
@@ -2426,6 +2458,7 @@ const make = Effect.gen(function* () {
     assignedPerProject,
     touchedBy,
     list,
+    gitEntries,
     query,
     querySections,
     sequence,

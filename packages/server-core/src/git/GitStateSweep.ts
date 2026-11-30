@@ -33,7 +33,7 @@ export const sweep = Effect.gen(function* () {
   yield* Effect.forEach(
     due,
     (project) =>
-      git.syncGitStates().pipe(
+      git.refreshGitStates().pipe(
         Effect.provideService(ProjectScope, systemScope(project)),
         Effect.catchCause((cause) =>
           Effect.logWarning("Git state sweep could not sync a project", {

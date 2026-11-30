@@ -625,10 +625,10 @@ const make = Effect.gen(function* () {
           observedAt: change.updatedAt ?? (yield* DateTime.nowAsDate)
         }
       ])
-      const merged = yield* mergedPullRequestsForRepository(
-        db,
-        change.repositoryId
-      )
+      const merged =
+        change.state === "merged"
+          ? yield* mergedPullRequestsForRepository(db, change.repositoryId)
+          : []
       const mergedAtByPr = new Map(
         merged.flatMap((pr) =>
           pr.mergedAt === null ? [] : [[pr.number, pr.mergedAt] as const]
@@ -785,7 +785,10 @@ const make = Effect.gen(function* () {
   const checkStateChanged = Effect.fn("GitHubWebhooks.checkStateChanged")(
     function* (change: GitHubCheckWebhookChange, deliveryId: string | null) {
       const links = yield* activeProjectLinksForRepository(change)
-      yield* syncSchedule.requestSync(links.map((link) => link.projectId))
+      yield* syncSchedule.requestSync(
+        links.map((link) => link.projectId),
+        { activity: false }
+      )
       if (links.length === 0) {
         yield* Effect.logDebug("github check repository unknown").pipe(
           Effect.annotateLogs({

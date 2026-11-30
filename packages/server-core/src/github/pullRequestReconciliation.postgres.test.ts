@@ -5,7 +5,7 @@ import { PgClient } from "@effect/sql-pg"
 import { it } from "@effect/vitest"
 import { Db, DbLive } from "@pp/db"
 import { githubPullRequestReconciliation } from "@pp/db/schema"
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -97,15 +97,23 @@ describe.skipIf(!databaseUrl)("pull request reconciliation", () => {
 
         expect(
           yield* mergedPullRequestsForRepository(db, repositoryId)
+        ).toEqual([{ number: 80, branch: "release", base: "main", mergedAt }])
+        expect(
+          yield* db
+            .select()
+            .from(githubPullRequestReconciliation)
+            .where(
+              and(
+                eq(githubPullRequestReconciliation.repositoryId, repositoryId),
+                eq(githubPullRequestReconciliation.number, 80)
+              )
+            )
+            .pipe(Effect.orDie)
         ).toMatchObject([
           {
-            repositoryId,
             number: 80,
-            branch: "release",
-            base: "main",
             state: "merged",
-            updatedAt: merged.updatedAt,
-            mergedAt
+            updatedAt: merged.updatedAt
           }
         ])
       }).pipe(Effect.scoped, Effect.provide(databaseLayer))
