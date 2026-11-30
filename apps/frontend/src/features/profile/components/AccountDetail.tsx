@@ -32,7 +32,8 @@ export function AccountDetail({
   about,
   status,
   meta = NO_META,
-  children
+  children,
+  sections
 }: Readonly<{
   kind: IntegrationKind
   name: string
@@ -41,6 +42,8 @@ export function AccountDetail({
   status: ConnectionStatus | null
   meta?: ReadonlyArray<IntegrationMetaItem>
   children: ReactNode
+  /** Further sections below the account's own rows. */
+  sections?: ReactNode
 }>) {
   return (
     <IntegrationDetail
@@ -70,6 +73,7 @@ export function AccountDetail({
       <SettingsSection>
         <SettingsGroup>{children}</SettingsGroup>
       </SettingsSection>
+      {sections}
     </IntegrationDetail>
   )
 }

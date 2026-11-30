@@ -16,7 +16,7 @@ import {
   EmptyTitle
 } from "@pp/ui/empty"
 import { Search } from "@pp/ui/icons"
-import { numberKey } from "@pp/ui/kbd"
+import { fitsNumberKeys, numberKey } from "@pp/ui/kbd"
 import type { IconComponent } from "@pp/ui/lib/icon"
 import { cn } from "@pp/ui/lib/utils"
 import type { Hotkey, HotkeyChord } from "@tanstack/react-hotkeys"
@@ -123,7 +123,7 @@ const frameRows = (
     visible,
     decorations: new Map(visible.map((item) => [item.value, item] as const)),
     numbers: new Map(
-      numbered && query === ""
+      numbered && query === "" && fitsNumberKeys(visible.length)
         ? visible.flatMap((item, index) => {
             const number = numberKey(index)
             return number === undefined ? [] : [[item.value, number] as const]

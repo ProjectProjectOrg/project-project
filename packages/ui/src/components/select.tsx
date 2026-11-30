@@ -33,6 +33,9 @@ export type SelectOption<Value extends string> = Readonly<{
   value: Value
   label: ReactNode
   textValue?: string
+  // A line under the label in the menu (what the choice does); the trigger
+  // shows the label alone.
+  description?: string
   icon?: IconComponent
   separated?: boolean
   disabled?: boolean
@@ -132,6 +135,7 @@ function Select<const Items extends ReadonlyArray<SelectOption<string>>>(
           value={item.value}
           label={item.textValue}
           icon={item.icon}
+          description={item.description}
           separated={item.separated}
           disabled={item.disabled}
         >
@@ -375,6 +379,7 @@ type SelectItemProps = Omit<
   Readonly<{
     value: string
     label?: string
+    description?: string
     icon?: IconComponent
     separated?: boolean
   }>
@@ -397,15 +402,30 @@ function SelectItem({
   children,
   value,
   label,
+  description,
   icon: Icon,
   separated = false,
   ...props
 }: SelectItemProps) {
+  const text = (
+    <SelectPrimitive.ItemText className="flex min-w-0 flex-1 items-center gap-2 truncate">
+      {children}
+    </SelectPrimitive.ItemText>
+  )
   const item = (
     <SelectPrimitive.Item
       value={value}
       label={label ?? (typeof children === "string" ? children : undefined)}
-      className={cn(menuItemClass, "group/choice", choiceItemClass, className)}
+      className={cn(
+        menuItemClass,
+        "group/choice",
+        choiceItemClass,
+        // With a description the row grows to two lines; the dot and icon
+        // stay level with the label.
+        description !== undefined &&
+          "items-start [&>[aria-hidden]]:mt-0.5 [&>svg]:mt-0.5",
+        className
+      )}
       {...props}
     >
       <SelectPrimitive.ItemIndicator
@@ -418,9 +438,16 @@ function SelectItem({
         </svg>
       </SelectPrimitive.ItemIndicator>
       {Icon ? <Icon size={16} strokeWidth={1.5} /> : null}
-      <SelectPrimitive.ItemText className="flex min-w-0 flex-1 items-center gap-2 truncate">
-        {children}
-      </SelectPrimitive.ItemText>
+      {description === undefined ? (
+        text
+      ) : (
+        <span className="flex max-w-64 min-w-0 flex-1 flex-col gap-0.5">
+          {text}
+          <span className="text-caption font-normal text-muted-foreground">
+            {description}
+          </span>
+        </span>
+      )}
     </SelectPrimitive.Item>
   )
   if (!separated) return item

@@ -47,6 +47,7 @@ import { Check, Minus } from "./icons"
 import { KbdShortcut } from "./kbd"
 import {
   destructiveItemClass,
+  menuChoiceItemClass,
   menuItemClass,
   popupSurfaceClass
 } from "./menu-styles"
@@ -776,6 +777,9 @@ export type CommandMenuItemProps = Omit<
     layout?: "row" | "detail"
     // Set aside: already added, or waiting while another row is chosen.
     dimmed?: boolean
+    // The current choice in a picker: filled like a dropdown's checked
+    // row, so it stays visible while the highlight is elsewhere.
+    checked?: boolean
   }>
 
 const CommandMenuItem = memo(function CommandMenuItem({
@@ -786,6 +790,7 @@ const CommandMenuItem = memo(function CommandMenuItem({
   variant = "default",
   layout = "row",
   dimmed = false,
+  checked = false,
   ref,
   ...props
 }: CommandMenuItemProps & Readonly<{ ref?: Ref<HTMLDivElement> }>) {
@@ -825,6 +830,7 @@ const CommandMenuItem = memo(function CommandMenuItem({
       data-slot="command-menu-item"
       data-variant={variant}
       data-dimmed={dimmed || undefined}
+      data-checked={checked || undefined}
       onClick={(e) => {
         onClick?.(e)
         if (!e.defaultPrevented) select(item)
@@ -835,6 +841,7 @@ const CommandMenuItem = memo(function CommandMenuItem({
         menuItemClass,
         "group/command-item z-10 shrink-0 select-none",
         destructiveItemClass,
+        menuChoiceItemClass,
         "transition-opacity duration-200 data-[dimmed]:opacity-50",
         layout === "detail" &&
           "grid h-auto items-baseline gap-x-2 gap-y-0.5 py-2",

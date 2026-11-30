@@ -194,6 +194,7 @@ import {
   SquareIcon,
   SquareLock02Icon,
   StampIcon,
+  StarIcon,
   Sun03Icon,
   TShirtIcon,
   TableIcon,
@@ -746,6 +747,7 @@ export const SlidersHorizontal = icon(
 export const Sparkles = icon(SparklesIcon, "Sparkles")
 export const Split = icon(SplitIcon, "Split")
 export const Square = icon(SquareIcon, "Square")
+export const Star = icon(StarIcon, "Star")
 export const SquareCheck = icon(CheckmarkSquare02Icon, "SquareCheck")
 export const SquareCode = icon(SourceCodeSquareIcon, "SquareCode")
 export const SquareEqual = icon(EqualSignSquareIcon, "SquareEqual")

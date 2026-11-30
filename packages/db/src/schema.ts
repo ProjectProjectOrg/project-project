@@ -707,6 +707,19 @@ export const userSettings = pgTable(
     avatarSource: text("avatar_source").$type<AvatarSource>(),
     editorPreference: text("editor_preference").$type<EditorPreference>(),
     chipColors: text("chip_colors").$type<ChipColors>(),
+    // How the member's tickets start in their T3 Code. Null uses the default.
+    t3codePromptTemplate: text("t3code_prompt_template"),
+    t3codeModelSelection: jsonb("t3code_model_selection").$type<
+      Readonly<{
+        instanceId: string
+        model: string
+        options: Readonly<Record<string, string>>
+      }>
+    >(),
+    t3codeRuntimeMode: text("t3code_runtime_mode", {
+      enum: ["approval-required", "auto-accept-edits", "auto", "full-access"]
+    }),
+    t3codeWorkspace: text("t3code_workspace", { enum: ["worktree", "root"] }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -1683,6 +1696,29 @@ export const userT3codeIntegration = pgTable("user_t3code_integration", {
   lastCheckStatus: text("last_check_status", { enum: ["ok", "error"] }),
   lastCheckError: text("last_check_error")
 })
+
+/**
+ * Which project in a member's T3 Code one of their ProjectProject projects
+ * starts tickets in. Without a row, the project whose repository matches is
+ * suggested.
+ */
+export const userT3codeProjectLink = pgTable(
+  "user_t3code_project_link",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projectIndex.id, { onDelete: "cascade" }),
+    t3ProjectId: text("t3_project_id").notNull(),
+    t3ProjectTitle: text("t3_project_title").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.projectId] })]
+)
 
 /** One pending sign-in: the PKCE verifier and the server it was started against. */
 export const userT3codeOauthState = pgTable(

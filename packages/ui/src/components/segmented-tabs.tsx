@@ -147,11 +147,9 @@ export function SegmentedTabs<K extends string>({
               variant === "rail" ? "surface-8" : "surface-5",
               segmentLineClass
             ),
-          subtle &&
-            cn(
-              "bg-selected/50 transition-opacity duration-150 dark:bg-accent/40",
-              hoveringOther && "opacity-80"
-            ),
+          // The menu's own highlight steps, taken from the surface below, so
+          // the chosen tab reads on a popup's raised fill as on the page.
+          subtle && cn("bg-menu-active", segmentLineClass),
           variant !== "inline" &&
             variant !== "rail" &&
             !subtle &&
@@ -165,8 +163,8 @@ export function SegmentedTabs<K extends string>({
             (item) => item.key === (hovered ?? value)
           )}
           className={cn(
-            "bg-accent/60 transition-opacity duration-150 dark:bg-accent/30",
-            hoveringOther ? "opacity-40" : "opacity-0",
+            "bg-menu-hover transition-opacity duration-150",
+            hoveringOther ? "opacity-100" : "opacity-0",
             v.pillRounding
           )}
         />

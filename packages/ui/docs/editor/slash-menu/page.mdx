@@ -5,8 +5,10 @@ export const meta = {
   description:
     "What “/” opens in the editor: the project's sections and the Markdown block types, filtered as you type, with a preview of the highlighted one. A component of its own; the editor positions it at the caret and drives it with its keys.",
   sources: [
-    { kind: "own", name: "SlashMenu", note: "on CommandMenu" },
-    { kind: "own", name: "SlashMenuPlugin", note: "Lexical's typeahead trigger" }
+    { kind: "own", name: "SlashMenuPanel", note: "on CommandMenu" },
+    { kind: "own", name: "SlashMenu", note: "sections and Markdown blocks" },
+    { kind: "own", name: "SlashMenuPlugin", note: "Lexical's typeahead trigger" },
+    { kind: "own", name: "SlashCommandPlugin", note: "the same menu for your own entries" }
   ]
 }
 
@@ -65,6 +67,40 @@ At 44rem the highlighted item's preview sits beside the list (a block's content,
 ### Alt copies a synced section
 
 Picking a synced section inserts a live copy that follows its definition; Alt+Enter (or Alt+click) inserts a detached copy you can edit. The row says so with a hint.
+
+### One menu for every editor
+
+`SlashMenuPanel` is the menu itself: groups of rows with an icon, a label and a detail, optional tabs, an optional preview pane, and the footer. `SlashMenu` fills it with the description editor's sections and Markdown blocks; any other editor fills it with its own entries through `SlashCommandPlugin`, so "/" looks and behaves the same everywhere: same placement under the "/", same keys, same footer. Long explanations belong in the preview pane, not the row, so labels never truncate.
+
+## Your own entries
+
+<Demo name="own-entries" title="Fields in the T3 Code prompt" className="min-h-[34rem] place-items-start" />
+
+```tsx
+import { SlashCommandPlugin } from "@pp/ui/editor/slash-menu/slash-command-plugin"
+import { SlashMenuEntryPreview } from "@pp/ui/editor/slash-menu/slash-menu-panel"
+
+<SlashCommandPlugin
+  groups={(query) => [{ label: m.fields(), entries: fieldsMatching(query) }]}
+  onPick={(key) => $getSelection()?.insertNodes([$createFieldNode(key)])}
+  showGroupLabels
+  renderPreview={(key) => <SlashMenuEntryPreview entryKey={key} icon={…} name={…} description={…} />}
+  listLabel={m.fields()}
+  empty={(query) => m.no_field({ query })}
+  selectLabel={m.select()}
+  keyLabels={keyLabels()}
+/>
+```
+
+| Prop | |
+| --- | --- |
+| `groups` | The groups for what's typed after "/"; filter them yourself |
+| `onPick` | Runs inside `editor.update` once the "/query" text is removed |
+| `showGroupLabels` | Show each group's heading |
+| `renderPreview` | The highlighted entry's preview, shown when the editor's column has room (44rem) |
+| `listLabel`, `empty`, `selectLabel`, `keyLabels` | The menu's strings: no defaults, the app passes its messages |
+
+Unlike the descriptions' menu, which keeps one height while you switch tabs, this menu is as tall as its rows, up to the same 20rem, so a query that leaves one field doesn't leave an empty box over the text. `SlashMenuPanel` takes this as `size="fit"`; its default is `"fixed"`.
 
 ## Examples
 

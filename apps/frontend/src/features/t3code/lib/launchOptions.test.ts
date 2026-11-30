@@ -1,0 +1,211 @@
+import type { T3CodeCapabilities } from "@pp/shared"
+import { describe, expect, it } from "vitest"
+
+import {
+  allowedRuntimeModes,
+  effectiveT3Project,
+  effortOption,
+  modelGroups,
+  modelKey,
+  modelLabel,
+  modelRows,
+  modelTabs,
+  repositoryDetail,
+  selectionFor,
+  stepTab
+} from "./launchOptions"
+
+const capabilities: T3CodeCapabilities = {
+  providers: [
+    {
+      instanceId: "codex",
+      name: "Codex",
+      runtimeModes: null,
+      models: [
+        { id: "gpt-6-luna", label: null, favorite: false, options: [] },
+        {
+          id: "gpt-6.2-sol",
+          label: null,
+          favorite: true,
+          options: [
+            {
+              id: "reasoningEffort",
+              values: ["low", "high"],
+              default: "low"
+            },
+            { id: "serviceTier", values: ["default"], default: "default" }
+          ]
+        }
+      ]
+    },
+    {
+      instanceId: "claudeAgent",
+      name: "Claude",
+      runtimeModes: ["approval-required", "full-access"],
+      models: [
+        {
+          id: "claude-opus-5-5",
+          label: "Opus 5.5",
+          favorite: false,
+          options: []
+        }
+      ]
+    }
+  ]
+}
+
+describe("model options", () => {
+  it("groups models by provider, favorites first", () => {
+    expect(
+      modelGroups(capabilities).map((group) => [
+        group.name,
+        group.models.map((model) => model.label)
+      ])
+    ).toEqual([
+      ["Codex", ["gpt-6.2-sol", "gpt-6-luna"]],
+      ["Claude", ["Opus 5.5"]]
+    ])
+  })
+
+  it("names a chosen model with its provider", () => {
+    expect(
+      modelLabel(capabilities, {
+        instanceId: "claudeAgent",
+        model: "claude-opus-5-5"
+      })
+    ).toBe("Opus 5.5 · Claude")
+    expect(modelLabel(null, { instanceId: "x", model: "y" })).toBe("y")
+  })
+
+  it("offers only the permission modes the provider supports", () => {
+    const all = ["approval-required", "auto", "full-access"] as const
+    expect(allowedRuntimeModes(capabilities, null, all)).toEqual(all)
+    expect(
+      allowedRuntimeModes(
+        capabilities,
+        { instanceId: "claudeAgent", model: "claude-opus-5-5", options: {} },
+        all
+      )
+    ).toEqual(["approval-required", "full-access"])
+  })
+
+  it("round-trips a model through its select value", () => {
+    expect(
+      selectionFor(capabilities, modelKey("claudeAgent", "claude-opus-5-5"))
+    ).toEqual({
+      instanceId: "claudeAgent",
+      model: "claude-opus-5-5",
+      options: {}
+    })
+    expect(selectionFor(capabilities, modelKey("codex", "gone"))).toBeNull()
+  })
+
+  it("finds the effort option, whatever the provider calls it", () => {
+    expect(
+      effortOption(capabilities, {
+        instanceId: "codex",
+        model: "gpt-6.2-sol",
+        options: {}
+      })?.id
+    ).toBe("reasoningEffort")
+    expect(
+      effortOption(capabilities, {
+        instanceId: "claudeAgent",
+        model: "claude-opus-5-5",
+        options: {}
+      })
+    ).toBeNull()
+  })
+})
+
+describe("effectiveT3Project", () => {
+  const base = {
+    slug: "web",
+    name: "Web",
+    t3ProjectId: null,
+    t3ProjectTitle: null,
+    suggestedT3ProjectId: null
+  }
+
+  it("prefers the member's choice, then the repository match", () => {
+    expect(
+      effectiveT3Project({
+        ...base,
+        t3ProjectId: "a",
+        suggestedT3ProjectId: "b"
+      })
+    ).toEqual({ id: "a", source: "chosen" })
+    expect(effectiveT3Project({ ...base, suggestedT3ProjectId: "b" })).toEqual({
+      id: "b",
+      source: "suggested"
+    })
+    expect(effectiveT3Project(base)).toBeNull()
+  })
+})
+
+describe("model picker rows", () => {
+  it("has a tab for all models and one per provider", () => {
+    const tabs = modelTabs(capabilities, "All")
+    expect(tabs.map((tab) => [tab.label, tab.count])).toEqual([
+      ["All", 3],
+      ["Codex", 2],
+      ["Claude", 1]
+    ])
+  })
+
+  it("leads the All tab with the default, then each provider's models", () => {
+    expect(
+      modelRows(capabilities, "all", "", "Default").map((row) => row.label)
+    ).toEqual(["Default", "gpt-6.2-sol", "gpt-6-luna", "Opus 5.5"])
+  })
+
+  it("shows one provider in its tab, without the default", () => {
+    expect(
+      modelRows(capabilities, "claudeAgent", "", "Default").map(
+        (row) => row.label
+      )
+    ).toEqual(["Opus 5.5"])
+  })
+
+  it("matches a search on model or provider name", () => {
+    expect(
+      modelRows(capabilities, "all", "opus", "Default").map((row) => row.label)
+    ).toEqual(["Opus 5.5"])
+    expect(
+      modelRows(capabilities, "all", "codex", "Default").map((row) => row.label)
+    ).toEqual(["gpt-6.2-sol", "gpt-6-luna"])
+  })
+})
+
+describe("stepTab", () => {
+  const tabs = [{ value: "all" }, { value: "a" }, { value: "b" }]
+  it("moves to the next tab and wraps around", () => {
+    expect(stepTab(tabs, "all", 1)).toBe("a")
+    expect(stepTab(tabs, "b", 1)).toBe("all")
+    expect(stepTab(tabs, "all", -1)).toBe("b")
+  })
+})
+
+describe("repositoryDetail", () => {
+  it("leaves out a repository named like the project", () => {
+    expect(
+      repositoryDetail(
+        "vite-react-template",
+        "github.com/igne/vite-react-template"
+      )
+    ).toBeUndefined()
+    expect(
+      repositoryDetail("Ref Connect", "github.com/igne/ref-connect")
+    ).toBeUndefined()
+  })
+
+  it("shows a repository with another name, without the host", () => {
+    expect(
+      repositoryDetail("Ref-Connect", "github.com/igne/ref-connect-platform")
+    ).toBe("igne/ref-connect-platform")
+  })
+
+  it("shows nothing without a repository", () => {
+    expect(repositoryDetail("form-libs", null)).toBeUndefined()
+  })
+})

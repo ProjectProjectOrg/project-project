@@ -11,7 +11,6 @@ import {
   COMMAND_PRIORITY_EDITOR,
   COMMAND_PRIORITY_NORMAL,
   createCommand,
-  $setSelection,
   KEY_TAB_COMMAND,
   type LexicalCommand,
   type TextNode
@@ -28,6 +27,10 @@ import { createPortal } from "react-dom"
 
 import { lookupFor } from "../blocks/block-chrome"
 import { useEditorServices } from "../services"
+import {
+  useCloseSlashMenuOnOutsidePress,
+  useSlashMenuHost
+} from "./slash-command-plugin"
 import { $runSlashItem, $typeSlashTrigger } from "./slash-commands"
 import { type SlashMenuModel } from "./slash-menu"
 import { basicLabel } from "./slash-menu-item"
@@ -146,25 +149,8 @@ export function SlashMenuPlugin({
     [editor, switchTab]
   )
 
-  // Lexical's typeahead ignores outside clicks; clearing the selection closes it.
   const [open, setOpen] = useState(false)
-  useEffect(() => {
-    if (!open) return undefined
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target
-      if (!(target instanceof Node)) return
-      if (editor.getRootElement()?.contains(target) === true) return
-      if (
-        target instanceof Element &&
-        target.closest("[data-slash-menu-frame]")
-      )
-        return
-      editor.update(() => $setSelection(null))
-    }
-    document.addEventListener("pointerdown", onPointerDown, true)
-    return () =>
-      document.removeEventListener("pointerdown", onPointerDown, true)
-  }, [editor, open])
+  useCloseSlashMenuOnOutsidePress(editor, open)
 
   const onSelectOption = useCallback(
     (
@@ -196,15 +182,7 @@ export function SlashMenuPlugin({
     [editor, lookup, mode, openGallery]
   )
 
-  // Lexical's typeahead removes and re-adds its anchor element on every
-  // keystroke, which would replay the menu's opening animation and remeasure
-  // it each time; the menu places itself from the caret, so it renders into
-  // a host of its own that stays put.
-  const [host] = useState(() => document.createElement("div"))
-  useLayoutEffect(() => {
-    document.body.append(host)
-    return () => host.remove()
-  }, [host])
+  const host = useSlashMenuHost()
 
   return (
     <LexicalTypeaheadMenuPlugin<SlashMenuOption>

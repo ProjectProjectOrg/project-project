@@ -75,6 +75,10 @@ Moving to another option slides and resizes the pill over 280ms with a slight ov
 
 The rail variant sits on a tinted track, where the muted text colour falls to 3.97:1, under WCAG AA's 4.5:1. Its unselected labels use the full text colour, and the pill alone marks the choice.
 
+### Subtle pills take the menu's highlight
+
+The subtle variant (the command menu's tabs) has no track, so its pill is all that marks the choice. It uses `--menu-active` with the hairline, and its hover pill uses `--menu-hover`. Both step from the surface below, as menu rows do, so the chosen tab stays visible on a popup's raised fill. A translucent tint of the accent vanished there. Hovering another tab no longer dims the chosen one.
+
 ### The track hugs its options
 
 The track is as wide as its options, whatever its parent's layout. Pass `fill` to stretch it across its container and split it evenly, as the List / Board switch does in View options.

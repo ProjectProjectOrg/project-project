@@ -392,6 +392,10 @@ const cardContentClass = "w-max max-w-[min(24rem,calc(100vw-16px))] px-2.5 py-2"
 const contentClass =
   "w-max whitespace-nowrap [&[class*='max-w-']]:whitespace-normal"
 
+// Whether a tooltip's content wraps: its caller set a max width.
+const wraps = (registration: { className?: string } | null | undefined) =>
+  registration?.className?.includes("max-w-") ?? false
+
 // The glide and the resize: 180ms on ease-standard (transitions.presence).
 // A text label rolls over on the same clock (TextSwap speed="fast"). The box
 // clips, so the label can't spill while it grows.
@@ -730,9 +734,12 @@ function HostSurface() {
                 )}
               >
                 {/* A text label rolls to the next one with the glide; a
-                    label with elements (a shortcut key) updates in place. */}
+                    hint with a max width rolls onto more lines. A label
+                    with elements (a shortcut key) updates in place. */}
                 {typeof content === "string" ? (
-                  <TextSwap speed="fast">{content}</TextSwap>
+                  <TextSwap speed="fast" wrap={wraps(registration)}>
+                    {content}
+                  </TextSwap>
                 ) : (
                   content
                 )}

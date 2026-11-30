@@ -13,6 +13,8 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
+  type ReactNode,
   type RefObject
 } from "react"
 
@@ -31,12 +33,17 @@ import {
 } from "./slash-menu-fit"
 import type { SlashTab } from "./slash-menu-items"
 
-function SlashMenuKeys({
+/**
+ * Drives a slash menu from the editor while its text keeps focus: arrows
+ * move, Enter picks (Alt+Enter also sets `detachRef`), and the editor
+ * points at the highlighted row for assistive tech.
+ */
+export function SlashMenuKeys({
   editor,
   detachRef
 }: Readonly<{
   editor: LexicalEditor
-  detachRef: RefObject<boolean>
+  detachRef?: RefObject<boolean>
 }>) {
   const { move, select, rows, highlight, listId } = useCommandMenu()
   const rowsRef = useRef(rows)
@@ -72,7 +79,8 @@ function SlashMenuKeys({
             const row = index === null ? undefined : rowsRef.current[index]
             if (row === undefined) return false
             event?.preventDefault()
-            detachRef.current = event?.altKey === true
+            if (detachRef !== undefined)
+              detachRef.current = event?.altKey === true
             select(row)
             return true
           },
@@ -96,6 +104,67 @@ function SlashMenuKeys({
   return null
 }
 
+export type SlashMenuFrameProps = Readonly<{
+  ref: RefObject<HTMLDivElement | null>
+  // Room for a preview beside the list, when the editor's column allows.
+  preview: boolean
+  style: CSSProperties
+  className: string
+  "data-slash-menu-side": string | undefined
+}>
+
+/**
+ * Places a slash menu at the "/" it was typed at: fixed above or below it,
+ * fitted to the editor's column, at the list's width, or wide enough for a
+ * preview when `canPreview` and there is room. `children` renders the menu
+ * with the props it hands over.
+ */
+export function SlashMenuFrame({
+  editor,
+  query,
+  canPreview,
+  children
+}: Readonly<{
+  editor: LexicalEditor
+  query: string
+  canPreview: boolean
+  children: (props: SlashMenuFrameProps) => ReactNode
+}>) {
+  const frameRef = useRef<HTMLDivElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const layout = useSlashMenuLayout(
+    frameRef,
+    menuRef,
+    editor.getRootElement(),
+    query,
+    canPreview
+  )
+
+  return (
+    <div ref={frameRef} data-slash-menu-frame className="relative h-0 w-0">
+      {children({
+        ref: menuRef,
+        preview: layout?.fit.preview === true,
+        "data-slash-menu-side": layout?.placement.side,
+        style:
+          layout === null
+            ? { visibility: "hidden" }
+            : {
+                width: layout.fit.width,
+                left: layout.left,
+                top: layout.placement.top
+              },
+        className: cn(
+          "fixed top-0 left-0 isolate",
+          "data-[slash-menu-side=above]:slide-in-from-bottom-2 data-[slash-menu-side=below]:slide-in-from-top-2",
+          layout !== null &&
+            "animate-in transition-none duration-150 ease-out fade-in-0 motion-reduce:animate-none"
+        )
+      })}
+    </div>
+  )
+}
+
 export function SlashMenuList({
   editor,
   menu,
@@ -113,45 +182,22 @@ export function SlashMenuList({
   onPick: (key: string) => void
   onTab: (tab: SlashTab) => void
 }>) {
-  const frameRef = useRef<HTMLDivElement>(null)
-  const menuRef = useRef<HTMLDivElement>(null)
-  const layout = useSlashMenuLayout(
-    frameRef,
-    menuRef,
-    editor.getRootElement(),
-    query
-  )
-
   return (
-    <div ref={frameRef} data-slash-menu-frame className="relative h-0 w-0">
-      <SlashMenu
-        ref={menuRef}
-        menu={menu}
-        query={query}
-        library={library}
-        preview={layout?.fit.preview === true}
-        detachRef={detachRef}
-        onPick={onPick}
-        onTab={onTab}
-        keys={<SlashMenuKeys editor={editor} detachRef={detachRef} />}
-        data-slash-menu-side={layout?.placement.side}
-        style={
-          layout === null
-            ? { visibility: "hidden" }
-            : {
-                width: layout.fit.width,
-                left: layout.left,
-                top: layout.placement.top
-              }
-        }
-        className={cn(
-          "fixed top-0 left-0 isolate",
-          "data-[slash-menu-side=above]:slide-in-from-bottom-2 data-[slash-menu-side=below]:slide-in-from-top-2",
-          layout !== null &&
-            "animate-in transition-none duration-150 ease-out fade-in-0 motion-reduce:animate-none"
-        )}
-      />
-    </div>
+    <SlashMenuFrame editor={editor} query={query} canPreview>
+      {({ preview, ...frame }) => (
+        <SlashMenu
+          {...frame}
+          menu={menu}
+          query={query}
+          library={library}
+          preview={preview}
+          detachRef={detachRef}
+          onPick={onPick}
+          onTab={onTab}
+          keys={<SlashMenuKeys editor={editor} detachRef={detachRef} />}
+        />
+      )}
+    </SlashMenuFrame>
   )
 }
 
@@ -198,7 +244,8 @@ function useSlashMenuLayout(
   frameRef: RefObject<HTMLDivElement | null>,
   menuRef: RefObject<HTMLDivElement | null>,
   root: HTMLElement | null,
-  query: string
+  query: string,
+  canPreview: boolean
 ) {
   const [layout, setLayout] = useState<SlashMenuLayout | null>(null)
   const measure = useCallback(() => {
@@ -212,7 +259,7 @@ function useSlashMenuLayout(
     const fit = fitSlashMenu({
       anchorLeft: anchor.left,
       bounds: slashMenuBounds(root),
-      full: SLASH_MENU_FULL_REM * rem,
+      full: (canPreview ? SLASH_MENU_FULL_REM : SLASH_MENU_LIST_REM) * rem,
       list: SLASH_MENU_LIST_REM * rem
     })
     const placement = placeSlashMenu({
@@ -222,7 +269,7 @@ function useSlashMenuLayout(
     })
     const next = { fit, placement, left: anchor.left + fit.offset }
     setLayout((previous) => (sameLayout(previous, next) ? previous : next))
-  }, [frameRef, menuRef, root, query])
+  }, [frameRef, menuRef, root, query, canPreview])
 
   useLayoutEffect(measure)
 

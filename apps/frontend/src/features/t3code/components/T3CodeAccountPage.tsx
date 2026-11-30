@@ -9,7 +9,9 @@ import { useOAuthNotice } from "@/features/profile/hooks/useOAuthNotice"
 import { t3codeStatus } from "@/features/profile/lib/connectionStatus"
 import { t3codeOAuthErrorMessage } from "@/features/profile/lib/oauthErrors"
 import { t3codeProfileAtom } from "@/features/t3code/atoms/t3code"
+import { T3CodeLaunchSettings } from "@/features/t3code/components/T3CodeLaunchSettings"
 import { T3CodeProfileSettings } from "@/features/t3code/components/T3CodeProfileSettings"
+import { T3CodeProjects } from "@/features/t3code/components/T3CodeProjects"
 import { announceConnected } from "@/features/t3code/lib/approvalTab"
 import { m } from "@/paraglide/messages"
 import { getLocale } from "@/paraglide/runtime"
@@ -73,6 +75,14 @@ export function T3CodeAccountPage() {
       about={m.profile_connections_t3code_about()}
       status={value === null ? null : t3codeStatus(value)}
       meta={meta}
+      sections={
+        value?.connected === true ? (
+          <>
+            <T3CodeLaunchSettings />
+            <T3CodeProjects />
+          </>
+        ) : null
+      }
     >
       <T3CodeProfileSettings oauthError={oauthError} />
     </AccountDetail>

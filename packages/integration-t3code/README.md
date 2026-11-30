@@ -38,3 +38,16 @@ secret encryption, the address check and the public base URL; the backend
 provides it as `T3CodeHostLive`. HTTP handlers, the callback route and settings
 UI stay in the applications. Tables and migrations stay in `db`; contracts stay
 in `shared`. Tests run against a fake host and a fake MCP server on loopback.
+
+**Launch settings.** `T3CodeLaunchSettings` keeps how a member's tickets start:
+a prompt template, a model with its options, a permission mode and whether to
+use a new worktree, as columns on `user_settings` (null means the default),
+and per ProjectProject project which T3 Code project to start in
+(`user_t3code_project_link`). Without a stored choice, the T3 Code project whose
+repository (`repositoryIdentity.canonicalKey`) matches one of the project's
+GitHub repositories is suggested; an ambiguous match suggests nothing. Models
+come live from `orchestrator_capabilities` and projects from `t3_project_list`.
+The template syntax, the fields and rendering live in `@pp/shared`
+(`t3code/promptTemplate.ts`): ticket values are neutralized so their text can't
+invoke skills, mentions or commands in T3 Code, and a member's one-off
+instructions pass through as written.
