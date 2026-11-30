@@ -1,6 +1,7 @@
 import { it } from "@effect/vitest"
 import {
   BranchNotFound,
+  GitHubTokenExpired,
   RateLimited,
   ProjectScope,
   BranchLinkConflict
@@ -2751,4 +2752,127 @@ it.effect("a full sync reports a rate-limited discovery", () => {
     expect(result.refreshStatus).toBe("rate_limited")
     expect(result.retryAt).toBe(4102444800)
   }).pipe(Effect.provide(layer))
+})
+
+const userFallbackLayer = (
+  docs: ReturnType<typeof makeFakeTicketDocs>,
+  calls: Array<string>,
+  options: Readonly<{
+    installationLow: boolean
+    installation?: "ok" | "rate_limited"
+    user?: "ok" | "not_connected"
+  }>
+) =>
+  makeTicketsLayer("T", docs.layer, {
+    projects: makeFakeProjects("T"),
+    projectGithub: makeFakeProjectGithub({
+      integration: () => Effect.succeed(githubIntegration)
+    }),
+    ticketIndex: makeFakeTicketIndex(docs.documents),
+    installationLimits: installationLimitsTestLayer(
+      options.installationLow
+        ? { allowed: false, retryAt: isoDate("2026-04-01T13:00:00Z") }
+        : { allowed: true, retryAt: null }
+    ),
+    github: makeFakeGitHub({
+      fetchInstallationProjectStates: (_i, _o, _r, branches) =>
+        Effect.suspend(() => {
+          calls.push("installation")
+          return options.installation === "rate_limited"
+            ? Effect.fail(new RateLimited({ resetAt: 4102444800 }))
+            : Effect.succeed(
+                emptyStates({ existingBranches: new Set(branches) })
+              )
+        }),
+      fetchUserProjectStates: (_o, _r, branches, userId) =>
+        Effect.suspend(() => {
+          calls.push(`user:${userId}`)
+          return options.user === "not_connected"
+            ? Effect.fail(new GitHubTokenExpired())
+            : Effect.succeed(
+                emptyStates({ existingBranches: new Set(branches) })
+              )
+        })
+    })
+  })
+
+it.effect(
+  "a person's refresh uses their GitHub connection while the installation is low",
+  () => {
+    const docs = makeFakeTicketDocs(["T-1"])
+    docs.documents.set("T-1", makeTicketDocument("T-1", { branch: "feat/T-1" }))
+    const calls: Array<string> = []
+    return Effect.gen(function* () {
+      const git = yield* TicketGit.TicketGit
+      const result = yield* git.getGitState("T-1", { sync: true })
+      expect(calls).toEqual([`user:${(yield* ProjectScope).userId}`])
+      expect(result.states["T-1"]).toMatchObject({ tag: "branch_no_pr" })
+    }).pipe(
+      Effect.provide(userFallbackLayer(docs, calls, { installationLow: true }))
+    )
+  }
+)
+
+it.effect(
+  "a person without a GitHub connection still refreshes through the installation",
+  () => {
+    const docs = makeFakeTicketDocs(["T-1"])
+    docs.documents.set("T-1", makeTicketDocument("T-1", { branch: "feat/T-1" }))
+    const calls: Array<string> = []
+    return Effect.gen(function* () {
+      const git = yield* TicketGit.TicketGit
+      yield* git.getGitState("T-1", { sync: true })
+      expect(calls.at(-1)).toBe("installation")
+    }).pipe(
+      Effect.provide(
+        userFallbackLayer(docs, calls, {
+          installationLow: true,
+          user: "not_connected"
+        })
+      )
+    )
+  }
+)
+
+it.effect(
+  "a person's refresh falls back to their connection when the installation is rate-limited",
+  () => {
+    const docs = makeFakeTicketDocs(["T-1"])
+    docs.documents.set("T-1", makeTicketDocument("T-1", { branch: "feat/T-1" }))
+    const calls: Array<string> = []
+    return Effect.gen(function* () {
+      const git = yield* TicketGit.TicketGit
+      const result = yield* git.getGitState("T-1", { sync: true })
+      expect(calls).toEqual([
+        "installation",
+        `user:${(yield* ProjectScope).userId}`
+      ])
+      expect(result.refreshStatus).toBe("fresh")
+    }).pipe(
+      Effect.provide(
+        userFallbackLayer(docs, calls, {
+          installationLow: false,
+          installation: "rate_limited"
+        })
+      )
+    )
+  }
+)
+
+it.effect("background refreshes never use a person's connection", () => {
+  const docs = makeFakeTicketDocs(["T-1"])
+  docs.documents.set("T-1", makeTicketDocument("T-1", { branch: "feat/T-1" }))
+  const calls: Array<string> = []
+  return Effect.gen(function* () {
+    const git = yield* TicketGit.TicketGit
+    yield* git.refreshDue(["T-1"])
+    expect(calls).toEqual(["installation"])
+  }).pipe(
+    Effect.provide(
+      userFallbackLayer(docs, calls, {
+        installationLow: false,
+        installation: "rate_limited"
+      })
+    )
+  )
 })

@@ -419,6 +419,10 @@ const FakeGitHub = Layer.succeed(GitHub.GitHub, {
   openPullRequestAsUser: () => unexpected("GitHub.openPullRequestAsUser"),
   fetchInstallationProjectStates: () =>
     unexpected("GitHub.fetchInstallationProjectStates"),
+  fetchUserProjectStates: () => unexpected("GitHub.fetchUserProjectStates"),
+  discoverUserProjectStates: () =>
+    unexpected("GitHub.discoverUserProjectStates"),
+  branchExistsUser: () => unexpected("GitHub.branchExistsUser"),
   discoverInstallationProjectStates: () =>
     unexpected("GitHub.discoverInstallationProjectStates"),
   listInstallationBranches: () => unexpected("GitHub.listInstallationBranches"),
