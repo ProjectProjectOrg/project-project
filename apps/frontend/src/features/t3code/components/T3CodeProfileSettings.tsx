@@ -17,7 +17,9 @@ import {
   connectT3CodeAtom,
   disconnectT3CodeAtom,
   t3codeCapabilitiesAtom,
-  t3codeProfileAtom
+  t3codeCapabilitiesRequest,
+  t3codeProfileAtom,
+  t3codeProfileRequest
 } from "@/features/t3code/atoms/t3code"
 import { accessLabel } from "@/features/t3code/lib/access"
 import {
@@ -62,7 +64,7 @@ const describeState = (state: T3CodeRowState, access: string) =>
 export function T3CodeProfileSettings({
   oauthError
 }: Readonly<{ oauthError: string | null }>) {
-  const profile = useAtomValue(t3codeProfileAtom)
+  const profile = useAtomValue(t3codeProfileAtom(t3codeProfileRequest()))
 
   return (
     <AsyncView
@@ -100,18 +102,23 @@ function T3CodeProfileContent({
   const [mcpUrl, setMcpUrl] = useState("")
   const connect = useAtomSet(connectT3CodeAtom, { mode: "promiseExit" })
   const connectState = useAtomValue(connectT3CodeAtom)
-  const check = useAtomSet(checkT3CodeAtom)
-  const checkState = useAtomValue(checkT3CodeAtom)
-  const disconnect = useAtomSet(disconnectT3CodeAtom, { mode: "promiseExit" })
-  const disconnectState = useAtomValue(disconnectT3CodeAtom)
+  const req = t3codeProfileRequest()
+  const check = useAtomSet(checkT3CodeAtom(req))
+  const checkState = useAtomValue(checkT3CodeAtom(req))
+  const disconnect = useAtomSet(disconnectT3CodeAtom(req), {
+    mode: "promiseExit"
+  })
+  const disconnectState = useAtomValue(disconnectT3CodeAtom(req))
   const busy =
     waiting ||
     connectState.waiting ||
     checkState.waiting ||
     disconnectState.waiting
-  const refresh = useAtomRefresh(t3codeProfileAtom)
+  const refreshProfile = useAtomRefresh(t3codeProfileAtom(req))
+  const capabilitiesAtom = t3codeCapabilitiesAtom(t3codeCapabilitiesRequest())
+  const refreshCapabilities = useAtomRefresh(capabilitiesAtom)
   const state = t3codeRowState(profile)
-  const capabilities = useAtomValue(t3codeCapabilitiesAtom)
+  const capabilities = useAtomValue(capabilitiesAtom)
   const access = accessLabel(
     profile,
     Result.isSuccess(capabilities) ? capabilities.value : null
@@ -128,9 +135,12 @@ function T3CodeProfileContent({
 
   useEffect(() => {
     const channel = new BroadcastChannel(T3CODE_CONNECTED_CHANNEL)
-    channel.addEventListener("message", () => refresh())
+    channel.addEventListener("message", () => {
+      refreshProfile()
+      refreshCapabilities()
+    })
     return () => channel.close()
-  }, [refresh])
+  }, [refreshProfile, refreshCapabilities])
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -148,6 +158,7 @@ function T3CodeProfileContent({
     oauthError ??
     mutationErrorText(connectState) ??
     mutationErrorText(checkState) ??
+    mutationErrorText(disconnectState) ??
     statusNote
 
   return (
@@ -218,7 +229,7 @@ function T3CodeProfileContent({
                   describeError={describeCause}
                   prompt={m.t3code_profile_disconnect_confirm()}
                   label={m.t3code_profile_disconnect_button()}
-                  onConfirm={async () => Exit.isSuccess(await disconnect())}
+                  onConfirm={() => disconnect()}
                 />
               </ConfirmButton.Confirm>
             </ConfirmButton.Root>

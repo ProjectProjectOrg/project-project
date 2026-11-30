@@ -200,6 +200,7 @@
   "profile_connections_status_no_workspace": "No workspace yet",
   "profile_connections_status_not_connected": "Not connected",
   "profile_connections_status_reconnect": "Reconnect needed",
+  "profile_connections_status_unavailable": "Couldn't load",
   "profile_connections_t3code_about": "Connect the T3 Code on your machine to start tickets there. ProjectProject only starts the work; the agent keeps the ticket up to date. A sign-in lasts 30 days.",
   "profile_connections_t3code_card": "Start tickets in your own T3 Code.",
   "profile_crumb_label": "Profile",

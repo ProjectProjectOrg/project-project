@@ -4,6 +4,7 @@ import { T3CodeHost } from "@pp/integration-t3code/Host"
 import { T3CodeLauncher, type LaunchError } from "@pp/integration-t3code/Launch"
 import { T3CodeLaunchSettings } from "@pp/integration-t3code/LaunchSettings"
 import { TicketActivity } from "@pp/server-core/activity/TicketActivity"
+import * as KeyedLock from "@pp/server-core/locks/KeyedLock"
 import * as TicketDocs from "@pp/server-core/tickets/TicketDocs"
 import * as TicketQueries from "@pp/server-core/tickets/TicketQueries"
 import {
@@ -75,6 +76,7 @@ const make = Effect.gen(function* () {
   const activity = yield* TicketActivity
   const settings = yield* T3CodeLaunchSettings
   const launcher = yield* T3CodeLauncher
+  const keyedLock = yield* KeyedLock.KeyedLock
 
   const findStart = Effect.fn("T3CodeTicketStarts.findStart")(function* (
     userId: string,
@@ -126,28 +128,33 @@ const make = Effect.gen(function* () {
     row: StartRow
   ) {
     const scope = yield* ProjectScope
-    const current = yield* docs.read(scope.orgSlug, scope.slug, ticketId)
-    yield* activity.record(
-      scope.orgSlug,
-      scope.slug,
-      {
-        kind: "ticket",
-        id: ticketId,
-        content: TicketDocs.ticketFileContent(current)
-      },
-      [
-        {
-          ticketId: current.id,
-          change: {
-            kind: "t3code_started",
-            threadId: row.threadId,
-            link: row.link,
-            t3Project: row.t3ProjectTitle
-          }
-        }
-      ],
-      null,
-      Effect.void
+    yield* keyedLock.withLock(
+      KeyedLock.LockKey.ticketWrite(scope.orgSlug, scope.slug, ticketId),
+      Effect.gen(function* () {
+        const current = yield* docs.read(scope.orgSlug, scope.slug, ticketId)
+        yield* activity.record(
+          scope.orgSlug,
+          scope.slug,
+          {
+            kind: "ticket",
+            id: ticketId,
+            content: TicketDocs.ticketFileContent(current)
+          },
+          [
+            {
+              ticketId: current.id,
+              change: {
+                kind: "t3code_started",
+                threadId: row.threadId,
+                link: row.link,
+                t3Project: row.t3ProjectTitle
+              }
+            }
+          ],
+          null,
+          Effect.void
+        )
+      })
     )
   })
 

@@ -71,13 +71,11 @@ export default function SlashMenuOwnEntries() {
   const groups = [
     {
       label: "Fields",
-      entries: FIELDS.filter((field) =>
+      entries: FIELDS.flatMap((field) =>
         field.label.toLowerCase().includes(needle)
-      ).map((field) => ({
-        key: field.key,
-        label: field.label,
-        icon: field.icon
-      }))
+          ? [{ key: field.key, label: field.label, icon: field.icon }]
+          : []
+      )
     }
   ] satisfies ReadonlyArray<SlashMenuGroup>
   return (

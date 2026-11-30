@@ -1,7 +1,7 @@
 import { McpSchema } from "effect/ai"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
-import { HttpClient, HttpClientRequest } from "effect/http"
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import { RpcClient, RpcClientError, RpcSerialization } from "effect/rpc"
@@ -32,14 +32,14 @@ export class T3CodeUnauthorized extends Data.TaggedError(
 )<{}> {}
 
 /** The machine or its relay didn't answer, or answered something else. */
-export class T3CodeUnreachable extends Data.TaggedError("T3CodeUnreachable")<{
-  readonly detail: string
-}> {}
+export class T3CodeUnreachable extends Data.TaggedError("T3CodeUnreachable")<
+  Readonly<{ detail: string }>
+> {}
 
 /** The tool ran and reported an error, such as an access level too low. */
-export class T3CodeToolFailed extends Data.TaggedError("T3CodeToolFailed")<{
-  readonly message: string
-}> {}
+export class T3CodeToolFailed extends Data.TaggedError("T3CodeToolFailed")<
+  Readonly<{ message: string }>
+> {}
 
 export type T3CodeCallError =
   | T3CodeUnauthorized
@@ -79,7 +79,8 @@ const textOf = (result: McpSchema.CallToolResult) =>
 /**
  * Calls one T3 Code MCP tool and returns its structured result. Needs an
  * `HttpClient`; the URL passes the host's address check on every call, so a
- * name that later resolves somewhere private is still refused.
+ * name that later resolves somewhere private is still refused, and a redirect
+ * fails rather than being followed past that check.
  */
 export const callTool = Effect.fn("T3CodeMcp.callTool")(function* (
   input: Readonly<{
@@ -122,6 +123,7 @@ export const callTool = Effect.fn("T3CodeMcp.callTool")(function* (
     })
   }).pipe(
     Effect.scoped,
+    Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
     // @effect-diagnostics-next-line unstableApiUsage:off
     Effect.provide(RpcSerialization.layerJsonRpc()),
     Effect.mapError((error) =>

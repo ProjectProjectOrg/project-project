@@ -116,6 +116,7 @@
   "t3code_projects_no_match": "No T3 Code project matches",
   "t3code_projects_none": "Pick one so its tickets can start in T3 Code",
   "t3code_projects_not_set": "Choose a project",
+  "t3code_projects_orgs_error": "Couldn't load your organizations.",
   "t3code_projects_search": "Search T3 Code projects",
   "t3code_projects_suggested": "Suggested: same GitHub repository",
   "t3code_projects_title": "Where tickets open in {org}",

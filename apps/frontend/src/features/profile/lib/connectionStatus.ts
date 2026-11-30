@@ -1,3 +1,5 @@
+import * as Result from "effect/reactivity/AsyncResult"
+
 import type { IntegrationTone } from "@/features/integrations/components/IntegrationDetail"
 import { m } from "@/paraglide/messages"
 
@@ -62,3 +64,14 @@ export const t3codeStatus = (
   }
   return connected()
 }
+
+export const statusOf = <A, E>(
+  result: Result.AsyncResult<A, E>,
+  toStatus: (value: A) => ConnectionStatus
+) =>
+  Result.isSuccess(result)
+    ? toStatus(result.value)
+    : ({
+        tone: "attention",
+        label: m.profile_connections_status_unavailable()
+      } satisfies ConnectionStatus)

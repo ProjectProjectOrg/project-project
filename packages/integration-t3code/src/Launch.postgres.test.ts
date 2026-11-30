@@ -140,7 +140,7 @@ const connectRepository = (fixture: Fixture, owner: string, name: string) =>
         fixture.linkId,
         fixture.projectId,
         fixture.organizationId,
-        integration.rows[0]!.id
+        integration.rows[0].id
       ]
     )
     await client.query(

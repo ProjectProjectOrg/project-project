@@ -1,6 +1,12 @@
+import * as Result from "effect/reactivity/AsyncResult"
 import { describe, expect, it } from "vitest"
 
-import { accountStatus, slackStatus, t3codeStatus } from "./connectionStatus"
+import {
+  accountStatus,
+  slackStatus,
+  statusOf,
+  t3codeStatus
+} from "./connectionStatus"
 
 describe("accountStatus", () => {
   it("is idle until connected", () => {
@@ -39,5 +45,13 @@ describe("t3codeStatus", () => {
       "connected"
     )
     expect(t3codeStatus({ connected: false, status: null }).tone).toBe("idle")
+  })
+})
+
+describe("statusOf", () => {
+  it("needs a look when the account couldn't be read", () => {
+    expect(statusOf(Result.fail(new Error("down")), accountStatus).tone).toBe(
+      "attention"
+    )
   })
 })

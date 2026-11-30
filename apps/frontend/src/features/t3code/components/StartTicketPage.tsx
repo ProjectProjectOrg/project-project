@@ -13,9 +13,13 @@ import { type FormEvent, useState } from "react"
 import {
   startT3CodeTicketAtom,
   t3codeCapabilitiesAtom,
+  t3codeCapabilitiesRequest,
   t3codeLaunchSettingsAtom,
+  t3codeLaunchSettingsRequest,
   t3codeOrgProjectsAtom,
-  t3codeProfileAtom
+  t3codeOrgProjectsRequest,
+  t3codeProfileAtom,
+  t3codeProfileRequest
 } from "@/features/t3code/atoms/t3code"
 import {
   StartReadiness,
@@ -86,10 +90,20 @@ export function TicketT3CodeStartPage({
   context,
   env
 }: TicketPageProps) {
-  const profile = valueOf(useAtomValue(t3codeProfileAtom))
-  const projects = valueOf(useAtomValue(t3codeOrgProjectsAtom(ticket.orgSlug)))
-  const settings = valueOf(useAtomValue(t3codeLaunchSettingsAtom))
-  const capabilities = valueOf(useAtomValue(t3codeCapabilitiesAtom))
+  const profile = valueOf(
+    useAtomValue(t3codeProfileAtom(t3codeProfileRequest()))
+  )
+  const projects = valueOf(
+    useAtomValue(
+      t3codeOrgProjectsAtom(t3codeOrgProjectsRequest(ticket.orgSlug))
+    )
+  )
+  const settings = valueOf(
+    useAtomValue(t3codeLaunchSettingsAtom(t3codeLaunchSettingsRequest()))
+  )
+  const capabilities = valueOf(
+    useAtomValue(t3codeCapabilitiesAtom(t3codeCapabilitiesRequest()))
+  )
   const detail = valueOf(
     useAtomValue(
       ticketDetail(ticketRequest(ticket.orgSlug, ticket.slug, ticket.ticketId))

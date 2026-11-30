@@ -15,10 +15,14 @@ import {
   accountStatus,
   type ConnectionStatus,
   slackStatus,
+  statusOf,
   t3codeStatus
 } from "@/features/profile/lib/connectionStatus"
 import { slackProfiles } from "@/features/slack/atoms/slack"
-import { t3codeProfileAtom } from "@/features/t3code/atoms/t3code"
+import {
+  t3codeProfileAtom,
+  t3codeProfileRequest
+} from "@/features/t3code/atoms/t3code"
 import { m } from "@/paraglide/messages"
 
 type Entry = Readonly<{
@@ -40,13 +44,13 @@ export function ConnectedAccounts() {
   const viewer = useAtomValue(me())
   const figma = useAtomValue(figmaProfileAtom)
   const slack = useAtomValue(slackProfiles({}))
-  const t3code = useAtomValue(t3codeProfileAtom)
+  const t3code = useAtomValue(t3codeProfileAtom(t3codeProfileRequest()))
 
   if (
-    !Result.isSuccess(viewer) ||
-    !Result.isSuccess(figma) ||
-    !Result.isSuccess(slack) ||
-    !Result.isSuccess(t3code)
+    Result.isInitial(viewer) ||
+    Result.isInitial(figma) ||
+    Result.isInitial(slack) ||
+    Result.isInitial(t3code)
   ) {
     return (
       <div className={INTEGRATION_GRID_CLASS}>
@@ -62,35 +66,37 @@ export function ConnectedAccounts() {
       kind: "github",
       name: m.profile_github_title(),
       description: m.profile_connections_github_card(),
-      status: accountStatus(viewer.value.personalGithub),
+      status: statusOf(viewer, (value) => accountStatus(value.personalGithub)),
       to: "/settings/profile/connections/github"
     },
     {
       kind: "everhour",
       name: m.profile_everhour_title(),
       description: m.profile_connections_everhour_card(),
-      status: accountStatus(viewer.value.personalEverhour),
+      status: statusOf(viewer, (value) =>
+        accountStatus(value.personalEverhour)
+      ),
       to: "/settings/profile/connections/everhour"
     },
     {
       kind: "figma",
       name: m.figma_profile_title(),
       description: m.profile_connections_figma_card(),
-      status: accountStatus(figma.value),
+      status: statusOf(figma, accountStatus),
       to: "/settings/profile/connections/figma"
     },
     {
       kind: "slack",
       name: m.slack_profile_title(),
       description: m.profile_connections_slack_card(),
-      status: slackStatus(slack.value),
+      status: statusOf(slack, slackStatus),
       to: "/settings/profile/connections/slack"
     },
     {
       kind: "t3code",
       name: m.t3code_profile_title(),
       description: m.profile_connections_t3code_card(),
-      status: t3codeStatus(t3code.value),
+      status: statusOf(t3code, t3codeStatus),
       to: "/settings/profile/connections/t3code"
     }
   ]

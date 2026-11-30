@@ -22,11 +22,16 @@ import { SettingsSkeleton } from "@/components/shell/settings/SettingsSkeleton"
 import { SettingsSegmented } from "@/components/shell/settings/SettingsTextField"
 import {
   t3codeCapabilitiesAtom,
+  t3codeCapabilitiesRequest,
   t3codeLaunchSettingsAtom,
+  t3codeLaunchSettingsRequest,
   updateT3CodeLaunchSettingsAtom
 } from "@/features/t3code/atoms/t3code"
 import { RUNTIME_LABELS } from "@/features/t3code/lib/access"
-import { allowedRuntimeModes } from "@/features/t3code/lib/launchOptions"
+import {
+  allowedRuntimeModes,
+  keptRuntimeMode
+} from "@/features/t3code/lib/launchOptions"
 import { m } from "@/paraglide/messages"
 
 import { ModelCombobox } from "./ModelCombobox"
@@ -50,9 +55,10 @@ const isTemplateInvalid = Schema.is(T3CodeTemplateInvalid)
 
 /** The launch settings and a save that keeps what isn't patched. */
 function useLaunchSave(settings: LaunchSettings) {
-  const update = useAtomSet(updateT3CodeLaunchSettingsAtom, {
-    mode: "promiseExit"
-  })
+  const update = useAtomSet(
+    updateT3CodeLaunchSettingsAtom(t3codeLaunchSettingsRequest()),
+    { mode: "promiseExit" }
+  )
   return (patch: Partial<UpdateT3CodeLaunchSettingsInput>) =>
     update({
       promptTemplate: settings.promptTemplate,
@@ -68,7 +74,9 @@ function useLaunchSave(settings: LaunchSettings) {
  * the thread runs (model and effort, permissions, working copy).
  */
 export function T3CodeLaunchSettings() {
-  const settings = useAtomValue(t3codeLaunchSettingsAtom)
+  const settings = useAtomValue(
+    t3codeLaunchSettingsAtom(t3codeLaunchSettingsRequest())
+  )
   return (
     <>
       <SettingsSection
@@ -107,8 +115,12 @@ function PromptRows({ settings }: Readonly<{ settings: LaunchSettings }>) {
 }
 
 function LaunchRows({ settings }: Readonly<{ settings: LaunchSettings }>) {
-  const capabilities = useAtomValue(t3codeCapabilitiesAtom)
-  const updateState = useAtomValue(updateT3CodeLaunchSettingsAtom)
+  const capabilities = useAtomValue(
+    t3codeCapabilitiesAtom(t3codeCapabilitiesRequest())
+  )
+  const updateState = useAtomValue(
+    updateT3CodeLaunchSettingsAtom(t3codeLaunchSettingsRequest())
+  )
   const available = Result.isSuccess(capabilities) ? capabilities.value : null
   const save = useLaunchSave(settings)
   // What the member approved ProjectProject for; threads run at most at it.
@@ -136,7 +148,16 @@ function LaunchRows({ settings }: Readonly<{ settings: LaunchSettings }>) {
         <ModelCombobox
           selection={settings.modelSelection}
           capabilities={available}
-          onChange={(modelSelection) => void save({ modelSelection })}
+          onChange={(modelSelection) =>
+            void save({
+              modelSelection,
+              runtimeMode: keptRuntimeMode(
+                available,
+                modelSelection,
+                settings.runtimeMode
+              )
+            })
+          }
         />
       </SettingsRow>
       <SettingsRow

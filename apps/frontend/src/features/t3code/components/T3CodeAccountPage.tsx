@@ -10,7 +10,9 @@ import { t3codeStatus } from "@/features/profile/lib/connectionStatus"
 import { t3codeOAuthErrorMessage } from "@/features/profile/lib/oauthErrors"
 import {
   t3codeCapabilitiesAtom,
-  t3codeProfileAtom
+  t3codeCapabilitiesRequest,
+  t3codeProfileAtom,
+  t3codeProfileRequest
 } from "@/features/t3code/atoms/t3code"
 import { T3CodeLaunchSettings } from "@/features/t3code/components/T3CodeLaunchSettings"
 import { T3CodeProfileSettings } from "@/features/t3code/components/T3CodeProfileSettings"
@@ -42,9 +44,11 @@ export function T3CodeAccountPage() {
     clear()
   }, [search.t3codeConnected, clear])
 
-  const profile = useAtomValue(t3codeProfileAtom)
+  const profile = useAtomValue(t3codeProfileAtom(t3codeProfileRequest()))
   const value = Result.isSuccess(profile) ? profile.value : null
-  const capabilities = useAtomValue(t3codeCapabilitiesAtom)
+  const capabilities = useAtomValue(
+    t3codeCapabilitiesAtom(t3codeCapabilitiesRequest())
+  )
   const meta =
     value === null || !value.connected
       ? []

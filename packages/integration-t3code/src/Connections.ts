@@ -149,7 +149,8 @@ const checkErrorOf = (error: T3CodeCallError | T3CodeError) =>
     T3CodeUnauthorized: () => "revoked",
     T3CodeUnreachable: () => "unreachable",
     T3CodeToolFailed: () => "tool_failed",
-    T3CodeError: ({ reason }) => reason
+    T3CodeError: ({ reason }) =>
+      reason === "t3code_unreachable" ? "unreachable" : reason
   })
 
 export class T3CodeConnections extends Context.Service<
@@ -417,7 +418,7 @@ const make = Effect.gen(function* () {
   )
 
   const recordCheck = (
-    userId: string,
+    checked: IntegrationRow,
     result:
       | Readonly<{ ok: true; label: string | null }>
       | Readonly<{ ok: false; error: string }>
@@ -446,7 +447,15 @@ const make = Effect.gen(function* () {
                 lastCheckError: result.error
               }
         )
-        .where(eq(userT3codeIntegration.userId, userId))
+        .where(
+          and(
+            eq(userT3codeIntegration.userId, checked.userId),
+            eq(
+              userT3codeIntegration.encryptedAccessToken,
+              checked.encryptedAccessToken
+            )
+          )
+        )
         .pipe(Effect.orDie)
     })
 
@@ -473,7 +482,7 @@ const make = Effect.gen(function* () {
         })
       })
     )
-    yield* recordCheck(userId, outcome)
+    yield* recordCheck(row, outcome)
     return yield* getProfile(userId)
   })
 
@@ -527,7 +536,7 @@ const make = Effect.gen(function* () {
       }),
       Effect.catchTags({
         T3CodeUnauthorized: () =>
-          recordCheck(userId, { ok: false, error: "revoked" }).pipe(
+          recordCheck(row, { ok: false, error: "revoked" }).pipe(
             Effect.andThen(
               Effect.fail(new T3CodeReconnectRequired({ reason: "revoked" }))
             )

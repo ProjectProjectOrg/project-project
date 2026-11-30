@@ -76,6 +76,16 @@ export const allowedRuntimeModes = <Mode extends string>(
     : all.filter((mode) => supported.some((one) => one === mode))
 }
 
+export const keptRuntimeMode = <Mode extends string>(
+  capabilities: T3CodeCapabilities | null,
+  selection: T3CodeModelSelection | null,
+  mode: Mode | null
+) =>
+  mode !== null &&
+  allowedRuntimeModes(capabilities, selection, [mode]).includes(mode)
+    ? mode
+    : null
+
 const findModel = (
   capabilities: T3CodeCapabilities,
   selection: Pick<T3CodeModelSelection, "instanceId" | "model">
@@ -106,6 +116,41 @@ export const effortOption = (
       /effort/i.test(option.id)
     ) ?? null
   )
+}
+
+export const chosenEffort = (
+  capabilities: T3CodeCapabilities,
+  selection: T3CodeModelSelection | null
+) => {
+  const option = effortOption(capabilities, selection)
+  return option === null || selection === null
+    ? null
+    : (selection.options[option.id] ?? option.default)
+}
+
+export const selectionAt = (
+  capabilities: T3CodeCapabilities,
+  current: T3CodeModelSelection | null,
+  key: string,
+  effort: string | null
+) => {
+  if (key === DEFAULT_MODEL_ROW) return null
+  const same =
+    current !== null && modelKey(current.instanceId, current.model) === key
+  const base = same ? current : selectionFor(capabilities, key)
+  if (base === null) return null
+  const option = effortOption(capabilities, base)
+  if (option === null) return base
+  const rest = Object.fromEntries(
+    Object.entries(base.options).filter(([id]) => id !== option.id)
+  )
+  return {
+    ...base,
+    options:
+      effort === null || effort === option.default
+        ? rest
+        : { ...rest, [option.id]: effort }
+  }
 }
 
 /**

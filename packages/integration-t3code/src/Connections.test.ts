@@ -70,7 +70,6 @@ describe("failureDetail", () => {
     expect(
       failureDetail(
         JSON.stringify({
-          _tag: "OrchestratorMcpFailure",
           code: "invalid_request",
           message: 'Base ref "origin/main" does not resolve to a commit.'
         })

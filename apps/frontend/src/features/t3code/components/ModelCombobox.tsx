@@ -18,6 +18,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@pp/ui/popover"
 import { useEffect, useRef, useState, type RefObject } from "react"
 
 import {
+  chosenEffort,
   DEFAULT_MODEL_ROW,
   effortOption,
   modelGroups,
@@ -25,6 +26,7 @@ import {
   modelName,
   modelRows,
   modelTabs,
+  selectionAt,
   selectionFor,
   stepTab
 } from "@/features/t3code/lib/launchOptions"
@@ -40,49 +42,6 @@ const EFFORT_ARROWS = new Map<string, 1 | -1>([
   ["ArrowLeft", -1],
   ["ArrowRight", 1]
 ])
-
-/**
- * The effort a selection starts with: the one it asks for, else the
- * model's default, so the default is just the effort that's selected.
- */
-const chosenEffort = (
-  capabilities: T3CodeCapabilities,
-  selection: Selection
-) => {
-  const option = effortOption(capabilities, selection)
-  return option === null || selection === null
-    ? null
-    : (selection.options[option.id] ?? option.default)
-}
-
-/**
- * The selection for a row and an effort; other options keep theirs. The
- * model's default effort isn't stored, so it follows T3 Code's.
- */
-const selectionAt = (
-  capabilities: T3CodeCapabilities,
-  current: Selection,
-  key: string,
-  effort: string | null
-) => {
-  if (key === DEFAULT_MODEL_ROW) return null
-  const same =
-    current !== null && modelKey(current.instanceId, current.model) === key
-  const base = same ? current : selectionFor(capabilities, key)
-  if (base === null) return null
-  const option = effortOption(capabilities, base)
-  if (option === null) return base
-  const rest = Object.fromEntries(
-    Object.entries(base.options).filter(([id]) => id !== option.id)
-  )
-  return {
-    ...base,
-    options:
-      effort === null || effort === option.default
-        ? rest
-        : { ...rest, [option.id]: effort }
-  }
-}
 
 /**
  * The model and effort tickets start with, picked like the slash menu: a
