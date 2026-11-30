@@ -108,6 +108,7 @@ import {
   fieldChangesOf,
   hierarchyChangeOf,
   isUnchanged,
+  rebaseTicketPatch,
   revertTicketPatch,
   ticketChangeOf
 } from "./ticketPatch"
@@ -2275,12 +2276,14 @@ const make = Effect.gen(function* () {
               orgSlug,
               slug,
               next.id,
-              (current) =>
-                Effect.succeed(
+              (current) => {
+                const rebased = rebaseTicketPatch(original, next, current)
+                return Effect.succeed(
                   sprint === undefined
-                    ? { ...next, sprint: current.sprint }
-                    : next
-                ),
+                    ? rebased
+                    : { ...rebased, sprint: next.sprint }
+                )
+              },
               (saved) =>
                 Effect.gen(function* () {
                   nexts[index] = saved

@@ -46,6 +46,8 @@ import {
 } from "./config"
 import { avatarOptions, effectiveAvatarSource } from "./providerAvatar"
 
+const SESSION_CACHE_COOKIE = /\.session_data(\.\d+)?$/
+
 const decodeOrgMember = Schema.decodeEffect(OrgMember)
 
 const decodeOrgMembers = Schema.decodeEffect(OrgMembers)
@@ -489,6 +491,22 @@ export const BetterAuthLive = Layer.effect(
           catch: (cause) => new BetterAuth.BetterAuthError({ cause })
         })
       }),
+      getSessionWithCookies: Effect.fn("BetterAuth.getSessionWithCookies")(
+        function* (headers: Headers) {
+          const result = yield* Effect.tryPromise({
+            try: () => auth.api.getSession({ headers, returnHeaders: true }),
+            catch: (cause) => new BetterAuth.BetterAuthError({ cause })
+          })
+          return {
+            session: result.response,
+            cacheCookies: result.headers
+              .getSetCookie()
+              .filter((cookie) =>
+                SESSION_CACHE_COOKIE.test(cookie.slice(0, cookie.indexOf("=")))
+              )
+          }
+        }
+      ),
       getGithubAccessToken: Effect.fn("BetterAuth.getGithubAccessToken")(
         function* (userId: string) {
           const row = yield* attempt(() =>

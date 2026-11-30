@@ -616,20 +616,7 @@ const make = Effect.gen(function* () {
   })
 
   const titles = Effect.fn("TicketQueries.titles")(function* () {
-    const scope = yield* ProjectScope
-    const entries = yield* ticketIndex.list(scope)
-    return entries.flatMap((entry) =>
-      entry.archivedAt === null
-        ? [
-            {
-              id: entry.id,
-              title: entry.title,
-              status: entry.status,
-              type: entry.type
-            }
-          ]
-        : []
-    )
+    return yield* ticketIndex.titles(yield* ProjectScope)
   })
 
   const TEXT_SEARCH_DEFAULT_LIMIT = 20

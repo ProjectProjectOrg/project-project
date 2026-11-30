@@ -1237,7 +1237,11 @@ export const inboxEntry = pgTable(
       columns: [t.projectId, t.userId],
       foreignColumns: [projectMember.projectId, projectMember.userId]
     }).onDelete("cascade"),
-    index("inbox_entry_user_idx").on(t.userId, t.state, t.latestAt)
+    index("inbox_entry_user_idx").on(t.userId, t.state, t.latestAt),
+    index("inbox_entry_user_active_idx")
+      .on(t.userId, t.latestAt, t.id)
+      .where(sql`${t.state} <> 'cleared'`),
+    index("inbox_entry_user_latest_idx").on(t.userId, t.latestAt, t.id)
   ]
 )
 
