@@ -1022,8 +1022,6 @@ function CommandMenuDialog({
       const height = node.offsetHeight
       node.style.height = ""
       if (height === 0) return
-      // A field growing as you type moves its own text at once, so the
-      // panel follows at once too instead of trailing it.
       const active = document.activeElement
       const typing =
         (active instanceof HTMLTextAreaElement ||
@@ -1091,8 +1089,6 @@ function CommandMenuDialog({
           >
             <div
               ref={observeContent}
-              // A composer page shrinks to the panel's cap: its body
-              // scrolls and its tray stays in view.
               className="flex h-full max-h-[min(440px,76dvh)] flex-col [&_:has([data-slot=composer-body])]:min-h-0"
             >
               {children}

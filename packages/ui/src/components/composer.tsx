@@ -198,7 +198,6 @@ function Hint({ className, children }: Readonly<ComponentProps<"span">>) {
         className
       )}
     >
-      {/* Centred on the caps, not the line box: half a pixel up. */}
       <span className="flex h-(--lh-caption) shrink-0 items-center">
         <Info className="size-3.5 -translate-y-[0.5px]" strokeWidth={1.75} />
       </span>
