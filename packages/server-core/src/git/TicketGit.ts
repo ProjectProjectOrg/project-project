@@ -127,6 +127,20 @@ type StackedTicketEntry = TicketIndex.TicketGitEntry &
 
 const sameStack = Schema.toEquivalence(Schema.Array(TicketBranchEntry))
 
+type GitHubReadFailure = RepoGone | RateLimited | GitHubError
+
+type GitHubReads = Readonly<{
+  fetch: (
+    branches: ReadonlyArray<string>
+  ) => Effect.Effect<GitHub.RawProjectStates, GitHubReadFailure>
+  discover: (
+    branchQuery: string,
+    knownBranches: ReadonlySet<string>,
+    reserve?: number
+  ) => Effect.Effect<GitHub.RawProjectStates, GitHubReadFailure>
+  branchExists: (branch: string) => Effect.Effect<boolean, GitHubReadFailure>
+}>
+
 type RepositoryRefresh = Readonly<{
   ok: boolean
   written: ReadonlyMap<string, TicketDocs.TicketDocument>
@@ -413,6 +427,135 @@ const make = Effect.gen(function* () {
     return repository
   })
 
+  const installationReads = (
+    repository: ProjectGithub.ProjectGithubIntegration
+  ) =>
+    ({
+      fetch: (branches) =>
+        github.fetchInstallationProjectStates(
+          repository.installationId,
+          repository.repoOwner,
+          repository.repoName,
+          branches
+        ),
+      discover: (branchQuery, knownBranches, reserve) =>
+        github.discoverInstallationProjectStates(
+          repository.installationId,
+          repository.repoOwner,
+          repository.repoName,
+          branchQuery,
+          knownBranches,
+          reserve
+        ),
+      branchExists: (branch) =>
+        github.branchExistsInstallation(
+          repository.installationId,
+          repository.repoOwner,
+          repository.repoName,
+          branch
+        )
+    }) satisfies GitHubReads
+
+  const userFirst = (
+    repository: ProjectGithub.ProjectGithubIntegration,
+    userId: string
+  ) => {
+    const installation = installationReads(repository)
+    return {
+      fetch: (branches) =>
+        github
+          .fetchUserProjectStates(
+            repository.repoOwner,
+            repository.repoName,
+            branches,
+            userId
+          )
+          .pipe(Effect.catch(() => installation.fetch(branches))),
+      discover: (branchQuery, knownBranches, reserve) =>
+        github
+          .discoverUserProjectStates(
+            repository.repoOwner,
+            repository.repoName,
+            branchQuery,
+            knownBranches,
+            userId
+          )
+          .pipe(
+            Effect.catch(() =>
+              installation.discover(branchQuery, knownBranches, reserve)
+            )
+          ),
+      branchExists: (branch) =>
+        github
+          .branchExistsUser(
+            repository.repoOwner,
+            repository.repoName,
+            branch,
+            userId
+          )
+          .pipe(Effect.catch(() => installation.branchExists(branch)))
+    } satisfies GitHubReads
+  }
+
+  const installationFirst = (
+    repository: ProjectGithub.ProjectGithubIntegration,
+    userId: string
+  ) => {
+    const installation = installationReads(repository)
+    const user = userFirst(repository, userId)
+    const orUser = <A>(
+      first: Effect.Effect<A, GitHubReadFailure>,
+      second: Effect.Effect<A, GitHubReadFailure | GitHubTokenExpired>
+    ) =>
+      first.pipe(
+        Effect.catchTag("RateLimited", (limited) =>
+          second.pipe(Effect.mapError(() => limited))
+        )
+      )
+    const userFetch = (branches: ReadonlyArray<string>) =>
+      github.fetchUserProjectStates(
+        repository.repoOwner,
+        repository.repoName,
+        branches,
+        userId
+      )
+    return {
+      fetch: (branches) =>
+        orUser(installation.fetch(branches), userFetch(branches)).pipe(
+          Effect.flatMap((raw) =>
+            raw.refreshStatus === "rate_limited"
+              ? userFetch(branches).pipe(Effect.orElseSucceed(() => raw))
+              : Effect.succeed(raw)
+          )
+        ),
+      discover: (branchQuery, knownBranches, reserve) =>
+        orUser(
+          installation.discover(branchQuery, knownBranches, reserve),
+          github.discoverUserProjectStates(
+            repository.repoOwner,
+            repository.repoName,
+            branchQuery,
+            knownBranches,
+            userId
+          )
+        ),
+      branchExists: (branch) =>
+        orUser(installation.branchExists(branch), user.branchExists(branch))
+    } satisfies GitHubReads
+  }
+
+  const readsFor = Effect.fn("TicketGit.readsFor")(function* (
+    repository: ProjectGithub.ProjectGithubIntegration,
+    userId: string
+  ) {
+    const budget = yield* installationLimits.background([
+      repository.installationId
+    ])
+    return budget.allowed
+      ? installationFirst(repository, userId)
+      : userFirst(repository, userId)
+  })
+
   const createBranch = Effect.fn("TicketGit.createBranch")(function* (
     id: string,
     input: CreateBranchInput
@@ -481,12 +624,8 @@ const make = Effect.gen(function* () {
           return yield* new BranchLinkConflict({ kind: "already_on_ticket" })
         }
 
-        const exists = yield* github.branchExistsInstallation(
-          projectGithub.installationId,
-          projectGithub.repoOwner,
-          projectGithub.repoName,
-          input.name
-        )
+        const reads = yield* readsFor(projectGithub, scope.userId)
+        const exists = yield* reads.branchExists(input.name)
         if (!exists) {
           return yield* new BranchNotFound({ name: input.name })
         }
@@ -621,21 +760,12 @@ const make = Effect.gen(function* () {
         if (ticketBranches(ticket).has(input.name)) {
           return yield* new BranchLinkConflict({ kind: "already_on_ticket" })
         }
-        const exists = yield* github.branchExistsInstallation(
-          projectGithub.installationId,
-          projectGithub.repoOwner,
-          projectGithub.repoName,
-          input.name
-        )
+        const reads = yield* readsFor(projectGithub, scope.userId)
+        const exists = yield* reads.branchExists(input.name)
         if (!exists) {
           return yield* new BranchNotFound({ name: input.name })
         }
-        const snapshot = yield* github.fetchInstallationProjectStates(
-          projectGithub.installationId,
-          projectGithub.repoOwner,
-          projectGithub.repoName,
-          [input.name]
-        )
+        const snapshot = yield* reads.fetch([input.name])
         const pr = snapshot.prByBranch.get(input.name)
         const layer: TicketBranchEntry =
           pr === undefined
@@ -700,7 +830,8 @@ const make = Effect.gen(function* () {
       projectGithub: ProjectGithub.ProjectGithubIntegration,
       raw: GitHub.RawProjectStates,
       requested: ReadonlyArray<string>,
-      mergeBases: ReadonlyArray<string>
+      mergeBases: ReadonlyArray<string>,
+      reads: GitHubReads
     ) {
       const fetched = new Set(requested)
       const existingBranches = new Set(raw.existingBranches)
@@ -727,12 +858,7 @@ const make = Effect.gen(function* () {
           )
         ]
         if (next.length === 0) break
-        const more = yield* github.fetchInstallationProjectStates(
-          projectGithub.installationId,
-          projectGithub.repoOwner,
-          projectGithub.repoName,
-          next
-        )
+        const more = yield* reads.fetch(next)
         for (const branch of next) fetched.add(branch)
         for (const branch of more.existingBranches) existingBranches.add(branch)
         for (const [branch, pr] of more.prByBranch) {
@@ -791,7 +917,8 @@ const make = Effect.gen(function* () {
 
   const fetchGitSnapshot = Effect.fn("TicketGit.fetchGitSnapshot")(function* (
     projectGithub: ProjectGithub.ProjectGithubIntegration,
-    tickets: ReadonlyArray<StackedTicketEntry>
+    tickets: ReadonlyArray<StackedTicketEntry>,
+    reads: GitHubReads
   ) {
     const branches = [
       ...new Set(
@@ -804,16 +931,11 @@ const make = Effect.gen(function* () {
     ]
     const mergeBases = [...new Set(tickets.flatMap(mergeBasesAwaitingLanding))]
     return yield* githubFailure(
-      github
-        .fetchInstallationProjectStates(
-          projectGithub.installationId,
-          projectGithub.repoOwner,
-          projectGithub.repoName,
-          branches
-        )
+      reads
+        .fetch(branches)
         .pipe(
           Effect.flatMap((raw) =>
-            withMergeBaseChain(projectGithub, raw, branches, mergeBases)
+            withMergeBaseChain(projectGithub, raw, branches, mergeBases, reads)
           )
         )
     )
@@ -1015,9 +1137,10 @@ const make = Effect.gen(function* () {
   const refreshRepository = Effect.fn("TicketGit.refreshRepository")(function* (
     scope: ProjectScope["Service"],
     projectGithub: ProjectGithub.ProjectGithubIntegration,
-    tickets: ReadonlyArray<StackedTicketEntry>
+    tickets: ReadonlyArray<StackedTicketEntry>,
+    reads: GitHubReads
   ) {
-    const result = yield* fetchGitSnapshot(projectGithub, tickets)
+    const result = yield* fetchGitSnapshot(projectGithub, tickets, reads)
 
     if (!result.ok) {
       const gone = result.repoStatus === "gone"
@@ -1276,9 +1399,13 @@ const make = Effect.gen(function* () {
     const results = yield* Effect.forEach(
       groups.filter((group) => !waiting.has(group.tickets[0]?.id ?? "")),
       (group) =>
-        refreshRepository(scope, group.repository, group.tickets).pipe(
-          Effect.map((result) => ({ ...group, result }))
-        ),
+        Effect.flatMap(
+          background
+            ? Effect.succeed(installationReads(group.repository))
+            : readsFor(group.repository, scope.userId),
+          (reads) =>
+            refreshRepository(scope, group.repository, group.tickets, reads)
+        ).pipe(Effect.map((result) => ({ ...group, result }))),
       { concurrency: 1 }
     )
     const resultOf = new Map<string, RepositoryRefresh>(
@@ -1383,7 +1510,7 @@ const make = Effect.gen(function* () {
 
   const discoverRepository = Effect.fn("TicketGit.discoverRepository")(
     function* (
-      project: TicketProject,
+      project: ProjectScope["Service"],
       projectGithub: ProjectGithub.ProjectGithubIntegration,
       tickets: ReadonlyArray<StackedTicketEntry>,
       knownIds: ReadonlySet<string>,
@@ -1410,11 +1537,11 @@ const make = Effect.gen(function* () {
       const knownBranches = new Set(
         tickets.flatMap((ticket) => [...ticketBranches(ticket)])
       )
+      const reads = background
+        ? installationReads(projectGithub)
+        : yield* readsFor(projectGithub, project.userId)
       const result = yield* githubFailure(
-        github.discoverInstallationProjectStates(
-          projectGithub.installationId,
-          projectGithub.repoOwner,
-          projectGithub.repoName,
+        reads.discover(
           branchQuery,
           knownBranches,
           background ? InstallationLimits.USER_RESERVE : undefined

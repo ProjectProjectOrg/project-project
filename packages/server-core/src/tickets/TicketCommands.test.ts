@@ -115,6 +115,10 @@ const FakeGitHub = Layer.succeed(GitHub.GitHub, {
   openPullRequestAsUser: () => unexpected("GitHub.openPullRequestAsUser"),
   fetchInstallationProjectStates: () =>
     unexpected("GitHub.fetchInstallationProjectStates"),
+  fetchUserProjectStates: () => unexpected("GitHub.fetchUserProjectStates"),
+  discoverUserProjectStates: () =>
+    unexpected("GitHub.discoverUserProjectStates"),
+  branchExistsUser: () => unexpected("GitHub.branchExistsUser"),
   discoverInstallationProjectStates: () =>
     unexpected("GitHub.discoverInstallationProjectStates"),
   listInstallationBranches: () => unexpected("GitHub.listInstallationBranches"),
@@ -175,6 +179,7 @@ const FakeTicketIndex = Layer.sync(TicketIndex.TicketIndex, () => {
     projectFor: () => Effect.succeed(ticketIndexProject),
     list: () => Effect.succeed([]),
     gitEntries: () => Effect.succeed([]),
+    archivedIds: () => Effect.succeed([]),
     titles: () => Effect.succeed([]),
     query: () => Effect.succeed([]),
     querySections: () => Effect.succeed(new Map()),

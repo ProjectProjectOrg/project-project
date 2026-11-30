@@ -26,7 +26,8 @@ import {
   isBuiltinTypeKey,
   isEpic,
   SprintCompletedImmutable,
-  sprintClaims
+  sprintClaims,
+  GitHubTokenExpired
 } from "@pp/shared"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -159,6 +160,7 @@ export function makeFakeTicketDocs(initialIds: ReadonlyArray<string>) {
   )
 
   const service: TicketDocs.TicketDocs["Service"] = {
+    scanRaw: () => Effect.succeed([]),
     listIds: () =>
       Effect.succeed([...documents.keys()].map((id) => ticketId(id))),
     read: (_org: string, _slug: string, id: string) => {
@@ -529,6 +531,9 @@ export const makeFakeGitHub = (
     openPullRequestAsUser: () => unexpected("GitHub.openPullRequestAsUser"),
     fetchInstallationProjectStates: () =>
       unexpected("GitHub.fetchInstallationProjectStates"),
+    fetchUserProjectStates: () => Effect.fail(new GitHubTokenExpired()),
+    discoverUserProjectStates: () => Effect.fail(new GitHubTokenExpired()),
+    branchExistsUser: () => Effect.fail(new GitHubTokenExpired()),
     discoverInstallationProjectStates:
       overrides.fetchInstallationProjectStates === undefined
         ? () => unexpected("GitHub.discoverInstallationProjectStates")
@@ -846,6 +851,12 @@ export const makeFakeTicketIndex = (
             entryFromDocument(document, (id) => documents.get(id))
           )
       }),
+    archivedIds: () =>
+      Effect.sync(() =>
+        [...documents.values()].flatMap((document) =>
+          document.archivedAt == null ? [] : [document.id]
+        )
+      ),
     titles: () =>
       Effect.sync(() =>
         [...documents.values()]

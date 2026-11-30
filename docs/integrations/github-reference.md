@@ -158,7 +158,12 @@ people: the sweep postpones the due tickets and discovery of an installation
 at or below it until GitHub's reset, while other installations carry on, and
 background discovery stops between pages once a response shows the reserve
 reached, without linking from the partial scan. Creating a branch, opening
-a pull request and `sync_git_state` are never held back. Due tickets are
+a pull request and `sync_git_state` are never held back. When a person asks
+for GitHub data themselves (`sync_git_state`, attaching or stacking a branch),
+the read uses their own GitHub connection while the installation is at its
+reserve, and switches to it when the installation is rate-limited; without
+a connection, or when their token can't see the repository, it uses the
+installation. Background work never uses a person's connection. Due tickets are
 refreshed in priority order: people's actions, then webhooks, then active pull
 requests, quiet pull requests and branches; discovery runs last.
 
