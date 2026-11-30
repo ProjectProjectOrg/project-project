@@ -199,6 +199,7 @@ function makeFakeDocs(initial?: {
         )
       ),
     remove: () => unexpectedTicketDocsCall("remove"),
+    scanRaw: () => Effect.succeed([]),
     readRaw: () => unexpectedTicketDocsCall("readRaw")
   }
 
@@ -226,6 +227,7 @@ function makeFakeDocs(initial?: {
       }),
     gitEntries: () =>
       Effect.die(new Error("unexpected TicketIndex.gitEntries")),
+    archivedIds: () => Effect.succeed([]),
     titles: () => Effect.die(new Error("unexpected TicketIndex.titles")),
     query: () => Effect.die(new Error("unexpected TicketIndex.query")),
     querySections: () =>

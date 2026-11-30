@@ -20,7 +20,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useMemo, useState, useSyncExternalStore } from "react"
 
 import { AsyncView } from "@/components/shell/AsyncView"
-import { PageHeader } from "@/components/shell/Page"
+import { PageFill, PageHeader } from "@/components/shell/Page"
 import {
   actedInboxEntry,
   deleteInboxEntry,
@@ -336,7 +336,7 @@ export function InboxPage() {
   const viewResult = growing ? earlier : result
   return (
     <HotkeysProvider scope="inbox">
-      <div className="flex min-h-0 flex-1 flex-col gap-3 lg:h-[calc(100dvh-5.5rem)] lg:flex-none">
+      <PageFill className="gap-3">
         <Header
           req={viewReq}
           loaded={
@@ -367,7 +367,7 @@ export function InboxPage() {
             )}
           />
         </div>
-      </div>
+      </PageFill>
     </HotkeysProvider>
   )
 }

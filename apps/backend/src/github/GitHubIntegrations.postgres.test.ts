@@ -82,6 +82,9 @@ const makeGithub = (
     openPullRequestAsUser: () => Effect.die("not used in callback tests"),
     fetchInstallationProjectStates: () =>
       Effect.die("not used in callback tests"),
+    fetchUserProjectStates: () => Effect.die("not used in callback tests"),
+    discoverUserProjectStates: () => Effect.die("not used in callback tests"),
+    branchExistsUser: () => Effect.die("not used in callback tests"),
     discoverInstallationProjectStates: () =>
       Effect.die("not used in callback tests"),
     listInstallationBranches: () => Effect.die("not used in callback tests"),

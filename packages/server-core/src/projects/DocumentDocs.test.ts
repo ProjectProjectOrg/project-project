@@ -69,6 +69,7 @@ function makeMarkdown(overrides: Partial<Markdown.Markdown["Service"]>) {
     writeTicketWithRegion: () =>
       unexpectedMarkdownCall("writeTicketWithRegion"),
     removeTicketFile: () => unexpectedMarkdownCall("removeTicketFile"),
+    scanTicketFiles: () => unexpectedMarkdownCall("scanTicketFiles"),
     listTicketIds: () => unexpectedMarkdownCall("listTicketIds"),
     readGroupFile: () => unexpectedMarkdownCall("readGroupFile"),
     readGroupFileRaw: () => unexpectedMarkdownCall("readGroupFileRaw"),

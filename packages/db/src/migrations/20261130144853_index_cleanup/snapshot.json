@@ -1,0 +1,235 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "4c505b29-e58e-4294-b58d-51546de8c0a7",
+  "prevIds": [
+    "cf7d33ae-0324-413e-be54-afdcdba476f3"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "member",
+        "member_organizationId_idx"
+      ],
+      "writes": [
+        "s|idx|public.member_organizationId_idx",
+        "n|idx|public.member_organizationId_idx",
+        "e|idx|public.member_organizationId_idx",
+        "n|rel|public.member_organizationId_idx"
+      ],
+      "reads": [
+        "e|tbl|public.member",
+        "n|sch|public",
+        "e|col|public.member.organization_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "organization",
+        "organization_slug_uidx"
+      ],
+      "writes": [
+        "s|idx|public.organization_slug_uidx",
+        "n|idx|public.organization_slug_uidx",
+        "e|idx|public.organization_slug_uidx",
+        "n|rel|public.organization_slug_uidx"
+      ],
+      "reads": [
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "e|col|public.organization.slug"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.organization.slug"
+      ]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "project_tag",
+        "project_tag_project_idx"
+      ],
+      "writes": [
+        "s|idx|public.project_tag_project_idx",
+        "n|idx|public.project_tag_project_idx",
+        "e|idx|public.project_tag_project_idx",
+        "n|rel|public.project_tag_project_idx"
+      ],
+      "reads": [
+        "e|tbl|public.project_tag",
+        "n|sch|public",
+        "e|col|public.project_tag.project_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "project_status",
+        "project_status_project_idx"
+      ],
+      "writes": [
+        "s|idx|public.project_status_project_idx",
+        "n|idx|public.project_status_project_idx",
+        "e|idx|public.project_status_project_idx",
+        "n|rel|public.project_status_project_idx"
+      ],
+      "reads": [
+        "e|tbl|public.project_status",
+        "n|sch|public",
+        "e|col|public.project_status.project_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "attachment_index",
+        "attachment_index_org_idx"
+      ],
+      "writes": [
+        "s|idx|public.attachment_index_org_idx",
+        "n|idx|public.attachment_index_org_idx",
+        "e|idx|public.attachment_index_org_idx",
+        "n|rel|public.attachment_index_org_idx"
+      ],
+      "reads": [
+        "e|tbl|public.attachment_index",
+        "n|sch|public",
+        "e|col|public.attachment_index.organization_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "oauth_client_resource",
+        "oauthClientResource_clientId_idx"
+      ],
+      "writes": [
+        "s|idx|public.oauthClientResource_clientId_idx",
+        "n|idx|public.oauthClientResource_clientId_idx",
+        "e|idx|public.oauthClientResource_clientId_idx",
+        "n|rel|public.oauthClientResource_clientId_idx"
+      ],
+      "reads": [
+        "e|tbl|public.oauth_client_resource",
+        "n|sch|public",
+        "e|col|public.oauth_client_resource.client_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "figma_link_index",
+        "figma_link_index_file_idx"
+      ],
+      "writes": [
+        "s|idx|public.figma_link_index_file_idx",
+        "n|idx|public.figma_link_index_file_idx",
+        "e|idx|public.figma_link_index_file_idx",
+        "n|rel|public.figma_link_index_file_idx"
+      ],
+      "reads": [
+        "e|tbl|public.figma_link_index",
+        "n|sch|public",
+        "e|col|public.figma_link_index.project_id",
+        "e|col|public.figma_link_index.file_key"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ticket_activity",
+        "ticket_activity_actor_user_idx"
+      ],
+      "writes": [
+        "s|idx|public.ticket_activity_actor_user_idx",
+        "n|idx|public.ticket_activity_actor_user_idx",
+        "e|idx|public.ticket_activity_actor_user_idx",
+        "n|rel|public.ticket_activity_actor_user_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_activity",
+        "n|sch|public",
+        "n|col|public.ticket_activity.actor_user_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_activity",
+        "name": "ticket_activity_actor_user_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "actor_user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"actor_user_id\" is not null",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"member_organizationId_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"organization_slug_uidx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"project_tag_project_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"project_status_project_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"attachment_index_org_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"oauthClientResource_clientId_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"figma_link_index_file_idx\"]"
+    }
+  ]
+}

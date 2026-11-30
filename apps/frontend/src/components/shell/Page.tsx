@@ -18,6 +18,19 @@ export function PageContainer({
   )
 }
 
+export function PageFill({
+  className,
+  ...props
+}: HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div
+      data-page-fill
+      className={cn("flex min-h-0 flex-1 flex-col", className)}
+      {...props}
+    />
+  )
+}
+
 export function PageHeader({
   className,
   ...props

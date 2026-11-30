@@ -48,9 +48,11 @@ import {
   HttpServerResponse
 } from "effect/http"
 import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
 
 import { toWebHeaders } from "../http/toWebHeaders"
 import { isClientRefusal } from "../organizations/Handlers"
+import { ActiveOrganization } from "./RequestSession"
 
 export const AuthenticationLive = Layer.effect(
   Authentication,
@@ -107,6 +109,10 @@ export const AuthenticationLive = Layer.effect(
           const username =
             (session.user as { username?: string | null }).username ?? null
           return yield* httpEffect.pipe(
+            Effect.provideService(
+              ActiveOrganization,
+              Option.some(session.session.activeOrganizationId ?? null)
+            ),
             Effect.provideService(ActivityActor, ActivityActor.user(id)),
             Effect.provideService(CurrentUser, {
               id,
