@@ -776,16 +776,6 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
           )
         ).toEqual(["T-2"])
         expect(
-          yield* branchIndex.updateBranchChecks(
-            projectId,
-            repoB,
-            "feat/login",
-            "passing",
-            "abc",
-            DateTime.toDate(DateTime.makeUnsafe("2026-02-01T00:00:00.000Z"))
-          )
-        ).toEqual(["T-2"])
-        expect(
           yield* branchIndex.markBranchStale(
             projectId,
             repoB,

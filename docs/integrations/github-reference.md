@@ -57,9 +57,10 @@ it through ProjectProject. Forks with the same branch name are excluded.
 
 ## Branches created outside ProjectProject
 
-The project's sync also discovers pushed branches in the connected repository.
-A pushed branch's `create` webhook asks for a sync, so it appears within about a
-minute; without the webhook, the sweep finds it within half an hour. Apps
+Discovery finds pushed branches in the connected repositories. A pushed
+branch's `create` webhook runs discovery for its project on the next sweep, so
+it appears within about a minute; without webhooks, discovery finds it within
+its cadence (below). Apps
 registered before the `create` event was added need it enabled in their GitHub
 App settings. Local-only branches become discoverable after a push.
 
@@ -68,7 +69,8 @@ An unlinked, active ticket can acquire a branch containing its ID, such as
 outside ProjectProject match too (`feat/pp-123-add-search`, `Pp-123/add-search`).
 IDs must be separated from surrounding letters and digits, so slashes, dashes,
 dots, and brackets all count as boundaries. Only branches carrying a well-formed
-ID are fetched for pull-request state. Matching is scoped to the project and
+ID are fetched for pull-request state, and only when no ticket in the project
+has the branch yet: branches already linked belong to refresh. Matching is scoped to the project and
 repository; the default branch is excluded. In a project with several connected
 repositories every repository is searched, the default one first, and the
 ticket then belongs to the repository its branch was found in. Multiple candidate branches,
@@ -97,34 +99,66 @@ Git state reads never wait for GitHub. A ticket's branch, pull request and
 stack come from its markdown through the ticket index; each pull request's
 title, state, draft flag, base, merge time and checks come from
 `github_pull_request`, a Postgres copy of GitHub's data keyed by repository and
-number. Webhooks and syncs both write it: the newest observation wins, and a
-webhook, which carries no checks, keeps the stored ones. Losing the table costs
-one sync per project. A pull request without a stored row shows as pending
-until a sync stores it.
+number. Webhooks and refreshes both write it: the newest observation wins, and a
+webhook, which carries no checks, keeps the stored ones. A pull request without
+a stored row shows as pending until a refresh stores it.
 
-Reading git state never starts a sync. A sweep does: a cluster `Singleton`
-(`GitStateSweep`) that runs once a minute on one runner and syncs up to 25 due
-projects. `github_project_sync` holds each project's next sync time, last
-outcome and failure count:
+Syncing is two jobs:
 
-- open pull requests, or merges waiting to land: every minute while there was
+- **Refresh** reads the branches, stack layers and merge bases of tickets that
+  are due, one aliased query per repository, and writes only state those
+  tickets own: pull request fields, stack layer states, deleted branches and
+  status automation.
+- **Discovery** searches a project's repositories for branches and open pull
+  requests that name a ticket (above), writes new automatic links and stacks,
+  and makes the linked tickets due. It never writes git state itself.
+
+Reading git state never starts either. A sweep does: a cluster `Singleton`
+(`GitStateSweep`) that runs once a minute on one runner, refreshes up to 200
+due tickets, then runs discovery for up to 25 due projects.
+
+`github_ticket_sync` holds each ticket's next check, priority, last activity
+and failure count. Each ticket keeps its own cadence:
+
+- open pull request, or a merge waiting to land: every minute while there was
   activity in the last 30 minutes, otherwise every 5 minutes;
-- branches without pull requests, or tickets that could still get one: every
-  30 minutes;
-- everything else: hourly.
+- branch without a pull request, not deleted: every 30 minutes;
+- settled (merged and landed, stack layers landed), archived, or no branch: not
+  checked until something makes it due.
 
-Failures back off from one minute, doubling up to 30 minutes, and never retry
-before GitHub's rate-limit reset. A connected project without a row is due at
-once. Pull request, branch, check and status webhooks, and creating, attaching
-or stacking a branch or opening a pull request in ProjectProject, make the
-project due now, so the next sweep picks it up. `sync_git_state` syncs at once,
-joining a sync already running for the project. Token, repository and
-rate-limit problems in a response are those of the project's last sync.
+A ticket with a branch that isn't settled and has no row is due at once, so
+losing the table costs one refresh per unsettled ticket. Creating, attaching or
+stacking a branch or opening a pull request makes the ticket due now; so do a
+`pull_request`, `check_suite` or `status` webhook naming its branch or a stack
+layer on it, and discovery linking something to it. Check webhooks never write
+a single suite's result: the refresh reads the branch's combined check state.
+`sync_git_state` for one ticket refreshes only that ticket and answers from it;
+for a whole project it runs discovery and refreshes every unsettled ticket,
+joining a sync already running for the project.
 
-A sync skips tickets whose pull request merged and landed once its details are
-stored, unless a stacked layer is still open; their state comes from
-`github_pull_request`. A deleted branch on such a ticket is handled by the
-`delete` webhook.
+`github_project_sync` holds each project's discovery schedule and the status
+shown in the app (token, repository and refresh status of the last refresh or
+discovery). Discovery runs every hour as a safety net while the project's
+installations delivered a webhook in the last 24 hours
+(`organization_github_integration.last_webhook_at`), right away after a
+`create` webhook or a pull request opened on a branch no ticket has, and
+otherwise every 5 minutes after recent activity in the project, else every 30
+minutes. Failures back off from one minute, doubling up to 30 minutes, and
+never retry before GitHub's rate-limit reset.
+
+### Rate limits
+
+Every GraphQL query asks for `rateLimit { cost remaining limit resetAt }`. Each
+response logs its cost per installation and operation (`github graphql cost`,
+also on the request span) and stores the installation's remaining budget in
+`github_installation_budget`, so it survives a restart and is shared between
+instances; a rate-limited response stores an empty budget until the reset.
+Background work keeps the last 20% of an installation's hourly budget for
+people: when a project's installation is at or below it, the sweep postpones
+its due tickets and discovery until GitHub's reset. Creating a branch, opening
+a pull request and `sync_git_state` are never held back. Due tickets are
+refreshed in priority order: people's actions, then webhooks, then active pull
+requests, quiet pull requests and branches; discovery runs last.
 
 Project-state reads share a bounded 15-second cache and in-flight requests.
 Repository mutations and GitHub App webhooks invalidate the affected cache.

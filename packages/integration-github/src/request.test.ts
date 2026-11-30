@@ -2,11 +2,17 @@ import { it } from "@effect/vitest"
 import { GitHubError } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
+import * as Option from "effect/Option"
 import * as TestClock from "effect/testing/TestClock"
 import { expect } from "vitest"
 
 import { mapHttpError, narrow } from "./errors"
-import { GITHUB_REQUEST_TIMEOUT, githubRequest } from "./request"
+import {
+  GITHUB_REQUEST_TIMEOUT,
+  githubGraphqlRequest,
+  githubRequest,
+  graphqlCostOf
+} from "./request"
 import * as GitHubRequestState from "./request"
 
 const attributes = {
@@ -167,5 +173,37 @@ it.effect("preserves rate limits through narrowing and cooldowns", () =>
     )
     expect(recovered).toBe("ok")
     expect(calls).toBe(1)
+  }).pipe(Effect.provide(GitHubRequestState.layer))
+)
+
+const rateLimit = {
+  cost: 3,
+  remaining: 4990,
+  limit: 5000,
+  resetAt: "2026-11-30T13:00:00Z"
+}
+
+it("reads a GraphQL query's cost from its response", () => {
+  expect(graphqlCostOf({ rateLimit, repository: null })).toEqual(
+    Option.some(rateLimit)
+  )
+  expect(graphqlCostOf({ repository: null })).toEqual(Option.none())
+})
+
+it.effect("returns a GraphQL response with or without its cost", () =>
+  Effect.gen(function* () {
+    const costed = yield* githubGraphqlRequest(
+      { ...attributes, installationId: "installation-1" },
+      () => Promise.resolve({ rateLimit, repository: null }),
+      (cause) => new GitHubError({ message: String(cause) })
+    )
+    const uncosted = yield* githubGraphqlRequest(
+      attributes,
+      () => Promise.resolve({ repository: null }),
+      (cause) => new GitHubError({ message: String(cause) })
+    )
+
+    expect(costed).toEqual({ rateLimit, repository: null })
+    expect(uncosted).toEqual({ repository: null })
   }).pipe(Effect.provide(GitHubRequestState.layer))
 )

@@ -292,8 +292,7 @@ const FakeTicketBranchIndex = Layer.succeed(
     isRepositoryBranchAttached: () => Effect.succeed(false),
     getBranchDeletedAt: () => Effect.succeed(null),
     markBranchStale: () => Effect.succeed([]),
-    clearBranchStale: () => Effect.void,
-    updateBranchChecks: () => Effect.succeed([])
+    clearBranchStale: () => Effect.void
   }
 )
 

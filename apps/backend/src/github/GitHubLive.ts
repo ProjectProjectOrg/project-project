@@ -1,5 +1,6 @@
 import * as FakeGitHub from "@pp/integration-github/FakeGitHub"
 import * as GitHubClient from "@pp/integration-github/GitHub"
+import * as GitHubBudget from "@pp/integration-github/GitHubBudget"
 import * as GitHubServices from "@pp/integration-github/Services"
 import * as GitHub from "@pp/server-core/github/GitHub"
 import * as Config from "effect/Config"
@@ -39,5 +40,6 @@ export const GitHubLive = Layer.effect(
   Effect.map(GitHubClient.GitHub, (client) => GitHub.GitHub.of(client))
 ).pipe(
   Layer.provideMerge(GitHubServicesLive),
+  Layer.provideMerge(GitHubBudget.layer),
   Layer.provideMerge(GitHubHostLive)
 )

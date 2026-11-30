@@ -89,14 +89,14 @@ describe.skipIf(!databaseUrl)("GitSyncSchedule", () => {
         expect(yield* dueIds).toContain(projectIds[0])
         expect(yield* dueIds).not.toContain(projectIds[1])
 
-        yield* schedule.recordSync(projectIds[0], {
+        yield* schedule.recordDiscovery(projectIds[0], {
           startedAt: yield* DateTime.nowAsDate,
           status: {
             tokenStatus: "ok",
             repoStatus: "ok",
             refreshStatus: "fresh"
           },
-          load: "settled",
+          webhooksArriving: false,
           changed: false
         })
         expect(yield* dueIds).not.toContain(projectIds[0])
@@ -106,7 +106,7 @@ describe.skipIf(!databaseUrl)("GitSyncSchedule", () => {
           refreshStatus: "fresh"
         })
 
-        yield* schedule.requestSync([projectIds[0]])
+        yield* schedule.requestDiscovery([projectIds[0]])
         expect(yield* dueIds).toContain(projectIds[0])
       }).pipe(Effect.provide(layer))
   )
@@ -117,15 +117,39 @@ describe.skipIf(!databaseUrl)("GitSyncSchedule", () => {
       const startedAt = DateTime.toDate(
         DateTime.subtract(yield* DateTime.now, { seconds: 5 })
       )
-      yield* schedule.requestSync([projectIds[0]])
-      yield* schedule.recordSync(projectIds[0], {
+      yield* schedule.requestDiscovery([projectIds[0]])
+      yield* schedule.recordDiscovery(projectIds[0], {
         startedAt,
         status: { tokenStatus: "ok", repoStatus: "ok", refreshStatus: "fresh" },
-        load: "settled",
+        webhooksArriving: false,
         changed: false
       })
       const due = yield* schedule.due(100)
       expect(due.map((project) => project.projectId)).toContain(projectIds[0])
+    }).pipe(Effect.provide(layer))
+  )
+
+  it.live("records a refresh's status without moving discovery", () =>
+    Effect.gen(function* () {
+      const schedule = yield* GitSyncSchedule.GitSyncSchedule
+      yield* schedule.recordDiscovery(projectIds[0], {
+        startedAt: yield* DateTime.nowAsDate,
+        status: { tokenStatus: "ok", repoStatus: "ok", refreshStatus: "fresh" },
+        webhooksArriving: true,
+        changed: false
+      })
+      yield* schedule.recordStatus(
+        projectIds[0],
+        { tokenStatus: "ok", repoStatus: "ok", refreshStatus: "stale" },
+        false
+      )
+      const due = yield* schedule.due(100)
+      expect(due.map((project) => project.projectId)).not.toContain(
+        projectIds[0]
+      )
+      expect((yield* schedule.status(projectIds[0]))?.refreshStatus).toBe(
+        "stale"
+      )
     }).pipe(Effect.provide(layer))
   )
 
@@ -134,7 +158,7 @@ describe.skipIf(!databaseUrl)("GitSyncSchedule", () => {
       const schedule = yield* GitSyncSchedule.GitSyncSchedule
       const now = yield* DateTime.now
       const retryAt = Math.floor(DateTime.toEpochMillis(now) / 1000) + 3600
-      yield* schedule.recordSync(projectIds[0], {
+      yield* schedule.recordDiscovery(projectIds[0], {
         startedAt: DateTime.toDate(now),
         status: {
           tokenStatus: "ok",
@@ -142,7 +166,7 @@ describe.skipIf(!databaseUrl)("GitSyncSchedule", () => {
           refreshStatus: "rate_limited",
           retryAt
         },
-        load: "open_pull_requests",
+        webhooksArriving: false,
         changed: true
       })
       const [row] = yield* Effect.promise(() =>

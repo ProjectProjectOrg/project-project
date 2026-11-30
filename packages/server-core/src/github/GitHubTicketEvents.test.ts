@@ -18,6 +18,7 @@ import {
   gitAutomationTestService
 } from "../git/automationTesting"
 import * as GitSyncSchedule from "../git/GitSyncSchedule"
+import * as GitTicketSchedule from "../git/GitTicketSchedule"
 import * as ProjectGitAutomation from "../git/ProjectGitAutomation"
 import * as TicketBranchIndex from "../git/TicketBranchIndex"
 import { makeTicketDocument, ticketId, ticketStatus } from "../tickets/testing"
@@ -134,7 +135,6 @@ const makeFakeIndex = (overrides: Partial<FakeIndexShape> = {}) => {
       }),
     markBranchStale: () => Effect.succeed([]),
     clearBranchStale: () => Effect.void,
-    updateBranchChecks: () => Effect.succeed([]),
     relationsOf: () => Effect.succeed(EMPTY_TICKET_RELATIONS),
     relationEdges: () => Effect.succeed([]),
     deleteTicket: () => Effect.void,
@@ -1171,7 +1171,8 @@ describe.skipIf(!databaseUrl)("GitHubTicketEvents tracing", () => {
         Layer.mock(TicketDocumentLock.TicketDocumentLock, {}),
         Layer.mock(ProjectGitAutomation.ProjectGitAutomation, {}),
         PullRequestSnapshots.layer,
-        GitSyncSchedule.layer
+        GitSyncSchedule.layer,
+        GitTicketSchedule.layer
       )
     ),
     Layer.provide(

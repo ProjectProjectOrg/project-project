@@ -26,8 +26,10 @@ import * as Comments from "../comments/Comments"
 import * as FigmaLinks from "../figma/FigmaLinks"
 import { gitAutomationTestLayer } from "../git/automationTesting"
 import * as GitSyncSchedule from "../git/GitSyncSchedule"
+import * as GitTicketSchedule from "../git/GitTicketSchedule"
 import * as TicketBranchIndex from "../git/TicketBranchIndex"
 import * as GitHub from "../github/GitHub"
+import * as InstallationLimits from "../github/InstallationLimits"
 import * as PullRequestSnapshots from "../github/PullRequestSnapshots"
 import * as Groups from "../groups/Groups"
 import * as Library from "../library/Library"
@@ -133,7 +135,9 @@ describe.skipIf(!databaseUrl)("markdown estimation authority", () => {
         Layer.provide(
           Layer.mergeAll(
             PullRequestSnapshots.layer,
-            GitSyncSchedule.layer
+            GitSyncSchedule.layer,
+            GitTicketSchedule.layer,
+            InstallationLimits.layer
           ).pipe(Layer.provide(db))
         ),
         Layer.provide(db),

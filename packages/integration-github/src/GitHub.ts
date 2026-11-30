@@ -30,6 +30,7 @@ import {
   type TaggedFailure
 } from "./errors"
 import * as GitHubApps from "./GitHubApps"
+import * as GitHubBudget from "./GitHubBudget"
 import { GitHubHost } from "./Host"
 import * as ProjectState from "./projectState"
 import * as ProjectStateCache from "./projectStateCache"
@@ -121,8 +122,14 @@ export class GitHub extends Context.Service<
       installationId: string,
       owner: string,
       name: string,
-      branches: ReadonlyArray<string>,
-      branchQuery?: string
+      branches: ReadonlyArray<string>
+    ) => Effect.Effect<RawProjectStates, RepoGone | RateLimited | GitHubError>
+    discoverInstallationProjectStates: (
+      installationId: string,
+      owner: string,
+      name: string,
+      branchQuery: string,
+      knownBranches: ReadonlySet<string>
     ) => Effect.Effect<RawProjectStates, RepoGone | RateLimited | GitHubError>
     listInstallationBranches: (
       installationId: string,
@@ -184,6 +191,13 @@ const make = Effect.gen(function* () {
   const apps = yield* GitHubApps.GitHubApps
   const projectStateCache = yield* ProjectStateCache.ProjectStateCache
   const requestState = yield* GitHubRequest.GitHubRequestState
+  const budget = yield* GitHubBudget.GitHubBudget
+
+  const provideRequestServices = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    effect.pipe(
+      Effect.provideService(GitHubRequest.GitHubRequestState, requestState),
+      Effect.provideService(GitHubBudget.GitHubBudget, budget)
+    )
 
   const request = <A, EOut extends TaggedFailure>(
     attributes: GitHubRequest.GitHubRequestAttributes,
@@ -191,7 +205,7 @@ const make = Effect.gen(function* () {
     narrowErr: (cause: unknown, now: number) => EOut
   ) =>
     GitHubRequest.githubRequest(attributes, fn, narrowErr).pipe(
-      Effect.provideService(GitHubRequest.GitHubRequestState, requestState)
+      provideRequestServices
     )
 
   const tokenFor = host.userAccessToken
@@ -555,15 +569,13 @@ const make = Effect.gen(function* () {
     installationId: string,
     owner: string,
     name: string,
-    branches: ReadonlyArray<string>,
-    branchQuery?: string
+    branches: ReadonlyArray<string>
   ) {
     const { key, repoKey } = ProjectStateCache.projectStateCacheKey(
       installationId,
       owner,
       name,
-      branches,
-      branchQuery
+      branches
     )
     return yield* projectStateCache.cachedProjectStates(
       key,
@@ -577,13 +589,31 @@ const make = Effect.gen(function* () {
           name,
           branches,
           "installation",
-          branchQuery,
           installationId
-        ).pipe(
-          Effect.provideService(GitHubRequest.GitHubRequestState, requestState)
-        )
+        ).pipe(provideRequestServices)
       })
     )
+  })
+
+  const discoverInstallationProjectStates = Effect.fn(
+    "GitHub.discoverInstallationProjectStates"
+  )(function* (
+    installationId: string,
+    owner: string,
+    name: string,
+    branchQuery: string,
+    knownBranches: ReadonlySet<string>
+  ) {
+    const token = yield* installationTokenFor(installationId)
+    return yield* ProjectState.discoverProjectStatesWithToken(
+      token,
+      owner,
+      name,
+      branchQuery,
+      knownBranches,
+      "installation",
+      installationId
+    ).pipe(provideRequestServices)
   })
 
   const listInstallationBranches = Effect.fn("GitHub.listInstallationBranches")(
@@ -605,9 +635,7 @@ const make = Effect.gen(function* () {
         after,
         "installation",
         installationId
-      ).pipe(
-        Effect.provideService(GitHubRequest.GitHubRequestState, requestState)
-      )
+      ).pipe(provideRequestServices)
     }
   )
 
@@ -626,9 +654,7 @@ const make = Effect.gen(function* () {
         branch,
         "installation",
         installationId
-      ).pipe(
-        Effect.provideService(GitHubRequest.GitHubRequestState, requestState)
-      )
+      ).pipe(provideRequestServices)
     }
   )
 
@@ -642,6 +668,7 @@ const make = Effect.gen(function* () {
     createBranchAsUser,
     openPullRequestAsUser,
     fetchInstallationProjectStates,
+    discoverInstallationProjectStates,
     listInstallationBranches,
     branchExistsInstallation
   })

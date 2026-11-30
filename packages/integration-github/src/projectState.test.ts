@@ -23,6 +23,7 @@ vi.mock("./clients", () => ({
 
 import {
   buildProjectStateBatchQuery,
+  discoverProjectStatesWithToken,
   fetchProjectStatesWithToken
 } from "./projectState"
 
@@ -120,6 +121,61 @@ describe("projectState", () => {
     expect(batch.query).toContain("$cursor0: String")
     expect(batch.query).toContain("after: $cursor0")
   })
+
+  it.effect("asks every query for its rate limit cost", () =>
+    Effect.gen(function* () {
+      const rateLimit = {
+        cost: 1,
+        remaining: 4999,
+        limit: 5000,
+        resetAt: "2026-11-30T13:00:00Z"
+      }
+      graphql
+        .mockResolvedValueOnce({
+          rateLimit,
+          repository: {
+            defaultBranchRef: { name: "main" },
+            pullRequests: {
+              nodes: [],
+              pageInfo: { hasNextPage: false, endCursor: null }
+            },
+            refs: {
+              nodes: [{ name: "feat/T-5" }],
+              pageInfo: { hasNextPage: false, endCursor: null }
+            }
+          }
+        })
+        .mockResolvedValueOnce({
+          rateLimit,
+          repository: {
+            defaultBranchRef: { name: "main" },
+            b0: { name: "feat/T-5" },
+            p0: {
+              nodes: [pr("feat/T-5")],
+              pageInfo: { hasNextPage: false, endCursor: null }
+            }
+          }
+        })
+
+      const states = yield* run(
+        discoverProjectStatesWithToken(
+          "token",
+          "acme",
+          "app",
+          "T-",
+          new Set(),
+          "installation",
+          "installation-1"
+        )
+      )
+
+      expect(states.prByBranch.get("feat/T-5")?.state).toBe("open")
+      expect(graphql).toHaveBeenCalledTimes(2)
+      for (const [query] of graphql.mock.calls) {
+        expect(query).toContain(GitHubRequest.GRAPHQL_RATE_LIMIT_FIELD)
+      }
+    })
+  )
 
   it.effect(
     "continues past fork PRs until it finds a same-repository open PR",
@@ -333,7 +389,7 @@ describe("projectState", () => {
   )
 
   it.effect(
-    "discovers matching branches across pages and unions them with explicit branches",
+    "discovers matching branches across pages and fetches only the ones no ticket has",
     () =>
       Effect.gen(function* () {
         graphql
@@ -358,42 +414,29 @@ describe("projectState", () => {
           .mockResolvedValueOnce({
             repository: {
               defaultBranchRef: { name: "main" },
-              b0: { name: "feature/explicit" },
+              b0: { name: "PP-T-1" },
               p0: {
-                nodes: [],
-                pageInfo: { hasNextPage: false, endCursor: null }
-              },
-              b1: { name: "PP-T-1" },
-              p1: {
                 nodes: [pr("PP-T-1")],
-                pageInfo: { hasNextPage: false, endCursor: null }
-              },
-              b2: { name: "PP-T-2" },
-              p2: {
-                nodes: [pr("PP-T-2", "MERGED")],
                 pageInfo: { hasNextPage: false, endCursor: null }
               }
             }
           })
 
         const states = yield* run(
-          fetchProjectStatesWithToken(
+          discoverProjectStatesWithToken(
             "token",
             "acme",
             "app",
-            ["feature/explicit"],
-            "installation",
-            "PP-"
+            "PP-",
+            new Set(["PP-T-2"]),
+            "installation"
           )
         )
 
-        expect([...states.existingBranches]).toEqual([
-          "feature/explicit",
-          "PP-T-1",
-          "PP-T-2"
-        ])
+        expect([...states.existingBranches]).toEqual(["PP-T-1", "PP-T-2"])
         expect(states.prByBranch.get("PP-T-1")?.state).toBe("open")
-        expect(states.prByBranch.get("PP-T-2")?.state).toBe("merged")
+        expect(states.prByBranch.has("PP-T-2")).toBe(false)
+        expect(graphql.mock.calls[2]?.[1]).not.toHaveProperty("ref1")
         expect(graphql).toHaveBeenCalledTimes(3)
         expect(graphql.mock.calls[0]?.[1]).toMatchObject({
           owner: "acme",
@@ -464,13 +507,13 @@ describe("projectState", () => {
           })
 
         const states = yield* run(
-          fetchProjectStatesWithToken(
+          discoverProjectStatesWithToken(
             "token",
             "acme",
             "app",
-            [],
-            "installation",
-            "PP-"
+            "PP-",
+            new Set(),
+            "installation"
           )
         )
 
@@ -521,13 +564,13 @@ describe("projectState", () => {
         })
 
       const states = yield* run(
-        fetchProjectStatesWithToken(
+        discoverProjectStatesWithToken(
           "token",
           "acme",
           "app",
-          [],
-          "installation",
-          "PP-"
+          "PP-",
+          new Set(),
+          "installation"
         )
       )
 
@@ -554,13 +597,13 @@ describe("projectState", () => {
 
       const error = yield* run(
         Effect.flip(
-          fetchProjectStatesWithToken(
+          discoverProjectStatesWithToken(
             "token",
             "acme",
             "app",
-            [],
-            "installation",
-            "PP-"
+            "PP-",
+            new Set(),
+            "installation"
           )
         )
       )
@@ -586,13 +629,13 @@ describe("projectState", () => {
 
       const error = yield* run(
         Effect.flip(
-          fetchProjectStatesWithToken(
+          discoverProjectStatesWithToken(
             "token",
             "acme",
             "app",
-            [],
-            "installation",
-            "PP-"
+            "PP-",
+            new Set(),
+            "installation"
           )
         )
       )

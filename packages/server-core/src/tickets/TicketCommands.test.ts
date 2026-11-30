@@ -36,7 +36,11 @@ import {
 import * as Attachments from "../attachments/Attachments"
 import * as FigmaLinks from "../figma/FigmaLinks"
 import { gitAutomationTestLayer } from "../git/automationTesting"
-import { gitSyncScheduleTestLayer } from "../git/gitSyncScheduleTesting"
+import {
+  gitSyncScheduleTestLayer,
+  gitTicketScheduleTestLayer,
+  installationLimitsTestLayer
+} from "../git/gitSyncScheduleTesting"
 import * as TicketBranchIndex from "../git/TicketBranchIndex"
 import * as GitHub from "../github/GitHub"
 import * as ProjectGithub from "../github/ProjectGithub"
@@ -110,6 +114,8 @@ const FakeGitHub = Layer.succeed(GitHub.GitHub, {
   openPullRequestAsUser: () => unexpected("GitHub.openPullRequestAsUser"),
   fetchInstallationProjectStates: () =>
     unexpected("GitHub.fetchInstallationProjectStates"),
+  discoverInstallationProjectStates: () =>
+    unexpected("GitHub.discoverInstallationProjectStates"),
   listInstallationBranches: () => unexpected("GitHub.listInstallationBranches"),
   branchExistsInstallation: () => unexpected("GitHub.branchExistsInstallation")
 } satisfies GitHub.GitHub["Service"])
@@ -201,8 +207,7 @@ const FakeTicketBranchIndex = Layer.succeed(
     isRepositoryBranchAttached: () => Effect.succeed(false),
     getBranchDeletedAt: () => Effect.succeed(null),
     markBranchStale: () => Effect.succeed([]),
-    clearBranchStale: () => Effect.void,
-    updateBranchChecks: () => Effect.succeed([])
+    clearBranchStale: () => Effect.void
   }
 )
 
@@ -294,7 +299,9 @@ const TestLayer = Layer.unwrap(
             FakeDb,
             Layer.mergeAll(
               pullRequestSnapshotsTestLayer(),
-              gitSyncScheduleTestLayer()
+              gitSyncScheduleTestLayer(),
+              gitTicketScheduleTestLayer(),
+              installationLimitsTestLayer()
             )
           )
         ),

@@ -24,8 +24,7 @@ const keyFor = (suffix: string) =>
     "installation",
     "acme",
     `app-${suffix}`,
-    [],
-    undefined
+    []
   )
 
 it.effect("deduplicates in-flight project state reads", () =>
