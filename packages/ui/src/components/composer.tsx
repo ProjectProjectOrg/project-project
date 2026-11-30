@@ -55,8 +55,11 @@ function Header({
       data-control={control || undefined}
       className={cn(
         "flex min-w-0 items-center gap-2 px-4 text-body text-muted-foreground",
-        "[&>[data-slot=button]:first-child]:-ml-2.5 [&>[data-slot=button]:first-child]:h-7 [&>[data-slot=button]:first-child]:rounded-[14px] [&>[data-slot=button]:first-child]:px-2.5",
+        // Skips Base UI's focus guard, which an open menu puts before its trigger.
+        "[&>[data-slot=button]:nth-child(1_of_:not([data-base-ui-focus-guard]))]:-ml-2.5 [&>[data-slot=button]:nth-child(1_of_:not([data-base-ui-focus-guard]))]:h-7 [&>[data-slot=button]:nth-child(1_of_:not([data-base-ui-focus-guard]))]:rounded-[14px] [&>[data-slot=button]:nth-child(1_of_:not([data-base-ui-focus-guard]))]:px-2.5",
         control ? "pt-4" : "pt-3.5",
+        !control &&
+          "has-[>[data-slot=button]:nth-child(1_of_:not([data-base-ui-focus-guard]))]:pt-1.5",
         className
       )}
       {...props}
@@ -191,16 +194,14 @@ function Hint({ className, children }: Readonly<ComponentProps<"span">>) {
     <span
       data-slot="composer-hint"
       className={cn(
-        "flex min-w-0 items-center gap-1.5 px-2.5 text-caption text-muted-foreground",
+        "flex min-w-0 items-start gap-1.5 px-2.5 py-1.5 text-caption text-muted-foreground",
         className
       )}
     >
-      <Info className="size-3.5 shrink-0" strokeWidth={1.75} />
-      {/* Trimmed to cap height, so the letters (not the line box) centre
-          on the icon. */}
-      <span className="min-w-0 [text-box:trim-both_cap_alphabetic]">
-        {children}
+      <span className="flex h-(--lh-caption) shrink-0 items-center">
+        <Info className="size-3.5" strokeWidth={1.75} />
       </span>
+      <span className="min-w-0">{children}</span>
     </span>
   )
 }
