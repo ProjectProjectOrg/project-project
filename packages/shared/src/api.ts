@@ -38,6 +38,7 @@ import { SlackGroup } from "./slack/SlackApi"
 import { StatusesGroup } from "./statuses/StatusesApi"
 import { StorageGroup } from "./storage/StorageApi"
 import { TicketSubscriptionsGroup } from "./subscriptions/SubscriptionsApi"
+import { T3CodeGroup } from "./t3code/T3CodeApi"
 import { TagsGroup } from "./tags/TagsApi"
 import { TicketActivityGroup, TicketsGroup } from "./tickets/TicketsApi"
 
@@ -85,6 +86,7 @@ export const AppApi = HttpApi.make("projectproject")
   .add(ProjectReferencesGroup)
   .add(EverhourGroup)
   .add(FigmaGroup)
+  .add(T3CodeGroup)
   .add(LinkPreviewsGroup)
   .add(JiraGroup)
   .add(JiraMigrationsGroup)

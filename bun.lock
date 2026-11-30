@@ -39,6 +39,7 @@
         "@pp/integration-github": "workspace:*",
         "@pp/integration-jira": "workspace:*",
         "@pp/integration-slack": "workspace:*",
+        "@pp/integration-t3code": "workspace:*",
         "@pp/server-core": "workspace:*",
         "@pp/shared": "workspace:*",
         "better-auth": "1.7.17",
@@ -256,6 +257,25 @@
       },
       "devDependencies": {
         "@types/bun": "latest",
+      },
+    },
+    "packages/integration-t3code": {
+      "name": "@pp/integration-t3code",
+      "version": "0.0.0",
+      "dependencies": {
+        "@modelcontextprotocol/sdk": "^1.30.0",
+        "@pp/db": "workspace:*",
+        "@pp/shared": "workspace:*",
+        "drizzle-orm": "1.0.0-rc.5",
+        "effect": "4.0.5",
+      },
+      "devDependencies": {
+        "@effect/platform-bun": "4.0.5",
+        "@effect/sql-pg": "4.0.5",
+        "@effect/vitest": "npm:@voila.dev/effect-bun-test@4.0.4",
+        "@types/bun": "latest",
+        "@types/pg": "^8.20.0",
+        "pg": "^8.20.0",
       },
     },
     "packages/server-core": {
@@ -1133,6 +1153,8 @@
     "@pp/integration-jira": ["@pp/integration-jira@workspace:packages/integration-jira"],
 
     "@pp/integration-slack": ["@pp/integration-slack@workspace:packages/integration-slack"],
+
+    "@pp/integration-t3code": ["@pp/integration-t3code@workspace:packages/integration-t3code"],
 
     "@pp/server-core": ["@pp/server-core@workspace:packages/server-core"],
 
@@ -2733,6 +2755,8 @@
     "@pp/integration-github/@types/bun": ["@types/bun@1.4.4", "", { "dependencies": { "bun-types": "1.4.4" } }, "sha512-9wkRDXUXK124pEnAutE6n/l18j+i9GC5IAHK8TmX/2nlySETmky0OU6yL5U8pW1AoKh++AN9auDCr647BfurjQ=="],
 
     "@pp/integration-jira/@types/bun": ["@types/bun@1.4.4", "", { "dependencies": { "bun-types": "1.4.4" } }, "sha512-9wkRDXUXK124pEnAutE6n/l18j+i9GC5IAHK8TmX/2nlySETmky0OU6yL5U8pW1AoKh++AN9auDCr647BfurjQ=="],
+
+    "@pp/integration-t3code/@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
 
     "@pp/ui/@pierre/highlights": ["@pierre/highlights@0.5.1", "", {}, "sha512-c2WF6sgwgKdxXU6FpWDLWUYHRca/cJy+3QJkWAqYqEAFxqlPf8eSH0ehHcFFjKBmT+9KBl9H7q6z7HMRU7+m6g=="],
 

@@ -1,6 +1,3 @@
-import { lookup } from "node:dns/promises"
-import { isIP } from "node:net"
-
 import { Db } from "@pp/db"
 import { linkPreview } from "@pp/db/schema"
 import type { LinkPreview } from "@pp/shared"
@@ -17,7 +14,7 @@ import {
   parsePageMetadata,
   type PageMetadata
 } from "./pageMetadata"
-import { isPublicAddress } from "./publicAddress"
+import { isPublicHost } from "./publicAddress"
 
 export class LinkPreviews extends Context.Service<
   LinkPreviews,
@@ -39,7 +36,6 @@ const MAX_REDIRECTS = 5
 const MAX_ICON_BYTES = 256 * 1024
 const MAX_HTML_BYTES = 1024 * 1024
 const USER_AGENT = "Mozilla/5.0 (compatible; ProjectProject link preview)"
-const PRIVATE_HOST_SUFFIX = /\.(localhost|local|internal|lan|home|corp)$/i
 
 const UNAVAILABLE: PageMetadata = { title: null, faviconUrl: null }
 
@@ -55,24 +51,6 @@ export const previewTarget = (raw: string, base?: URL) => {
   if (url.port !== "") return null
   url.hash = ""
   return url
-}
-
-const isPublicHost = (url: URL) => {
-  const host = url.hostname.replace(/^\[|\]$/g, "")
-  if (isIP(host) !== 0) return Effect.succeed(isPublicAddress(host))
-  if (!host.includes(".") || PRIVATE_HOST_SUFFIX.test(host)) {
-    return Effect.succeed(false)
-  }
-  return Effect.tryPromise(() =>
-    lookup(host, { all: true, verbatim: true })
-  ).pipe(
-    Effect.map(
-      (addresses) =>
-        addresses.length > 0 &&
-        addresses.every((entry) => isPublicAddress(entry.address))
-    ),
-    Effect.orElseSucceed(() => false)
-  )
 }
 
 const decoderFor = (contentType: string) => {

@@ -1,0 +1,27 @@
+{
+  "name": "@pp/integration-t3code",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "effect-tsgo tsrs --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.30.0",
+    "@pp/db": "workspace:*",
+    "@pp/shared": "workspace:*",
+    "drizzle-orm": "1.0.0-rc.5",
+    "effect": "4.0.5"
+  },
+  "devDependencies": {
+    "@effect/platform-bun": "4.0.5",
+    "@effect/sql-pg": "4.0.5",
+    "@effect/vitest": "npm:@voila.dev/effect-bun-test@4.0.4",
+    "@types/bun": "latest",
+    "@types/pg": "^8.20.0",
+    "pg": "^8.20.0"
+  }
+}

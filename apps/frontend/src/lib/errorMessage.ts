@@ -1,6 +1,10 @@
 import type {
   Forbidden,
   NotFound,
+  T3CodeAddressInvalid,
+  T3CodeError,
+  T3CodeNotConnected,
+  T3CodeReconnectRequired,
   SlackAuthInvalid,
   SlackError,
   SlackNotConnected,
@@ -179,6 +183,10 @@ export type AppError =
   | FigmaRateLimited
   | FigmaFileNotFound
   | FigmaError
+  | T3CodeAddressInvalid
+  | T3CodeNotConnected
+  | T3CodeReconnectRequired
+  | T3CodeError
   | JiraNotConnected
   | JiraReconnectRequired
   | JiraAccessDenied
@@ -376,6 +384,20 @@ const messages: Messages = {
   FigmaRateLimited: () => m.figma_error_rate_limited(),
   FigmaFileNotFound: () => m.figma_error_file_not_found(),
   FigmaError: () => m.figma_error_generic(),
+  T3CodeAddressInvalid: ({ reason }) =>
+    ({
+      invalid_url: m.t3code_error_address_invalid_url,
+      not_https: m.t3code_error_address_not_https,
+      not_public: m.t3code_error_address_not_public,
+      unreachable: m.t3code_error_address_unreachable,
+      not_t3code: m.t3code_error_address_not_t3code
+    })[reason](),
+  T3CodeNotConnected: () => m.t3code_error_not_connected(),
+  T3CodeReconnectRequired: ({ reason }) =>
+    reason === "expired"
+      ? m.t3code_error_reconnect_expired()
+      : m.t3code_error_reconnect_revoked(),
+  T3CodeError: () => m.t3code_error_generic(),
   JiraNotConnected: () => m.jira_import_error_not_connected(),
   JiraReconnectRequired: () => m.jira_import_error_reconnect(),
   JiraAccessDenied: () => m.jira_import_error_access_denied(),

@@ -56,7 +56,9 @@ export function childEnvironment(
     BETTER_AUTH_SECRET: secrets.auth,
     USER_SECRET_ENCRYPTION_KEY: secrets.encryption,
     FEEDBACK_SENDING_ENABLED: "false",
-    FEEDBACK_INTAKE_ENABLED: "false"
+    FEEDBACK_INTAKE_ENABLED: "false",
+    // Lets the verification app connect to a T3 Code on this machine.
+    T3CODE_ALLOW_LOCAL_ADDRESSES: "true"
   }
 }
 

@@ -36,3 +36,16 @@ export function figmaOAuthErrorMessage(error: string | undefined) {
       return errorMessage(new FigmaError({ reason: error }))
   }
 }
+
+export function t3codeOAuthErrorMessage(error: string | undefined) {
+  switch (error) {
+    case undefined:
+      return null
+    case "t3code_oauth_denied":
+      return m.t3code_oauth_error_denied()
+    case "t3code_oauth_callback_invalid":
+      return m.t3code_oauth_error_invalid()
+    default:
+      return m.t3code_oauth_error_failed()
+  }
+}
