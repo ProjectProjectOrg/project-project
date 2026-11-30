@@ -1,26 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router"
 import * as Effect from "effect/Effect"
 import * as Registry from "effect/reactivity/AtomRegistry"
-import * as Schema from "effect/Schema"
 
-import { settingsPage } from "@/components/shell/settings/settingsPage"
 import { figmaProfileAtom } from "@/features/figma/atoms/figma"
-import { Connections } from "@/features/profile/components/Connections"
+import { ConnectedAccounts } from "@/features/profile/components/ConnectedAccounts"
 import { slackProfiles } from "@/features/slack/atoms/slack"
 import { t3codeProfileAtom } from "@/features/t3code/atoms/t3code"
 import { m } from "@/paraglide/messages"
 
-const ConnectionsSearch = Schema.Struct({
-  error: Schema.optional(Schema.NonEmptyString),
-  figmaError: Schema.optional(Schema.NonEmptyString),
-  slackError: Schema.optional(Schema.NonEmptyString),
-  t3codeError: Schema.optional(Schema.NonEmptyString),
-  t3codeConnected: Schema.optional(Schema.Literal("1"))
-})
-
-export const Route = createFileRoute("/_authed/settings/profile/connections")({
-  component: Connections,
-  validateSearch: Schema.toStandardSchemaV1(ConnectionsSearch),
+export const Route = createFileRoute("/_authed/settings/profile/connections/")({
+  component: ConnectedAccounts,
   loader: async ({ context: { registry }, abortController }) => {
     await Effect.runPromiseExit(
       Effect.all(
@@ -33,9 +22,11 @@ export const Route = createFileRoute("/_authed/settings/profile/connections")({
       ),
       { signal: abortController.signal }
     )
-    return settingsPage(
-      m.profile_section_connections_title(),
-      m.profile_section_connections_description()
-    )
+    return {
+      page: {
+        heading: m.profile_section_connections_title(),
+        description: m.profile_section_connections_description()
+      }
+    }
   }
 })

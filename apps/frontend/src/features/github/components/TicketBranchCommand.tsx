@@ -99,7 +99,7 @@ function CreateTicketBranch({
       onSelect={(item) => {
         env.close()
         if (item.value === CONNECT) {
-          env.navigate("/settings/profile/connections")
+          env.navigate("/settings/profile/connections/github")
           return
         }
         registry.set(branchAttempt(detail.id), { action: "create", name })

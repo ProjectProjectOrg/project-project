@@ -5,6 +5,7 @@ import { AsyncView } from "@/components/shell/AsyncView"
 import { SettingsSkeleton } from "@/components/shell/settings/SettingsSkeleton"
 import {
   IntegrationDetail,
+  orgIntegrationsBack,
   IntegrationStatus
 } from "@/features/integrations/components/IntegrationDetail"
 import { useEmailState } from "@/features/integrations/hooks/useOrgIntegrations"
@@ -24,7 +25,7 @@ export function EmailSettings() {
   const state = useEmailState(orgSlug, canManage)
   return (
     <IntegrationDetail
-      orgSlug={orgSlug}
+      back={orgIntegrationsBack(orgSlug)}
       kind="email"
       name={m.org_email_heading()}
       description={m.org_integrations_email_card()}

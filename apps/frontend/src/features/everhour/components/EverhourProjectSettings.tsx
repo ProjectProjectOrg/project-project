@@ -123,7 +123,7 @@ function EverhourSettingsContent({
         <Button
           variant="tertiary"
           size="sm"
-          render={<Link to="/settings/profile/connections" />}
+          render={<Link to="/settings/profile/connections/everhour" />}
         >
           {m.project_settings_everhour_connect_profile_button()}
         </Button>

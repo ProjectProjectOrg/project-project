@@ -5,6 +5,7 @@ import {
   Mail,
   MessagesSquare,
   Shapes,
+  Terminal,
   Timer
 } from "@pp/ui/icons"
 import * as Result from "effect/reactivity/AsyncResult"
@@ -144,7 +145,7 @@ export function useIntegrationCommands(context: CommandContext) {
       icon: GitBranch,
       keywords: ["github", "personal", "account", "oauth", "branches"],
       parent: profileParent,
-      to: connections,
+      to: `${connections}/github`,
       allowed: true
     },
     {
@@ -156,7 +157,7 @@ export function useIntegrationCommands(context: CommandContext) {
       icon: Timer,
       keywords: ["everhour", "personal", "account", "time", "api key"],
       parent: profileParent,
-      to: connections,
+      to: `${connections}/everhour`,
       allowed: true
     },
     {
@@ -165,7 +166,7 @@ export function useIntegrationCommands(context: CommandContext) {
       icon: MessagesSquare,
       keywords: ["slack", "personal", "account", "oauth"],
       parent: profileParent,
-      to: connections,
+      to: `${connections}/slack`,
       allowed: true
     },
     {
@@ -174,7 +175,16 @@ export function useIntegrationCommands(context: CommandContext) {
       icon: Shapes,
       keywords: ["figma", "personal", "account", "design", "oauth"],
       parent: profileParent,
-      to: connections,
+      to: `${connections}/figma`,
+      allowed: true
+    },
+    {
+      id: "settings.profile.integration.t3code",
+      name: m.profile_command_t3code(),
+      icon: Terminal,
+      keywords: ["t3", "t3 code", "agent", "personal", "account", "mcp"],
+      parent: profileParent,
+      to: `${connections}/t3code`,
       allowed: true
     }
   ]

@@ -6,6 +6,7 @@ import { AsyncView } from "@/components/shell/AsyncView"
 import { SettingsSkeleton } from "@/components/shell/settings/SettingsSkeleton"
 import {
   IntegrationDetail,
+  orgIntegrationsBack,
   IntegrationStatus
 } from "@/features/integrations/components/IntegrationDetail"
 import { useStorageState } from "@/features/integrations/hooks/useOrgIntegrations"
@@ -26,7 +27,7 @@ export function StorageSettings() {
   const state = useStorageState(orgSlug)
   return (
     <IntegrationDetail
-      orgSlug={orgSlug}
+      back={orgIntegrationsBack(orgSlug)}
       kind="storage"
       name={m.storage_heading()}
       description={m.org_integrations_storage_card()}

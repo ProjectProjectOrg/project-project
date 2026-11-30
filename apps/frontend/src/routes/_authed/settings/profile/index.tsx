@@ -9,10 +9,17 @@ const ProfileSearch = Schema.Struct({
 export const Route = createFileRoute("/_authed/settings/profile/")({
   validateSearch: Schema.toStandardSchemaV1(ProfileSearch),
   beforeLoad: ({ search }) => {
-    if (search.error || search.figmaError) {
+    if (search.error) {
       throw redirect({
-        to: "/settings/profile/connections",
-        search,
+        to: "/settings/profile/connections/github",
+        search: { error: search.error },
+        replace: true
+      })
+    }
+    if (search.figmaError) {
+      throw redirect({
+        to: "/settings/profile/connections/figma",
+        search: { figmaError: search.figmaError },
         replace: true
       })
     }

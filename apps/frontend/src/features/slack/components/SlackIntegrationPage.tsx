@@ -11,6 +11,7 @@ import {
 import { SettingsSkeleton } from "@/components/shell/settings/SettingsSkeleton"
 import {
   IntegrationDetail,
+  orgIntegrationsBack,
   IntegrationStatus
 } from "@/features/integrations/components/IntegrationDetail"
 import { IntegrationProjects } from "@/features/integrations/components/IntegrationProjects"
@@ -38,7 +39,7 @@ export function SlackIntegrationPage() {
 
   return (
     <IntegrationDetail
-      orgSlug={orgSlug}
+      back={orgIntegrationsBack(orgSlug)}
       kind="slack"
       name={m.slack_heading()}
       description={m.org_integrations_slack_card()}
@@ -130,7 +131,7 @@ function PersonalAccountRow({ orgSlug }: Readonly<{ orgSlug: string }>) {
           <Button
             variant="tertiary"
             size="sm"
-            render={<Link to="/settings/profile/connections" />}
+            render={<Link to="/settings/profile/connections/slack" />}
           >
             {m.org_integrations_personal_button()}
           </Button>

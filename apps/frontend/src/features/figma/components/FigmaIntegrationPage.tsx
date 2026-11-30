@@ -11,6 +11,7 @@ import {
 import { figmaProfileAtom } from "@/features/figma/atoms/figma"
 import {
   IntegrationDetail,
+  orgIntegrationsBack,
   IntegrationStatus
 } from "@/features/integrations/components/IntegrationDetail"
 import { IntegrationLogo } from "@/features/integrations/components/IntegrationLogo"
@@ -38,7 +39,7 @@ export function FigmaIntegrationPage() {
 
   return (
     <IntegrationDetail
-      orgSlug={orgSlug}
+      back={orgIntegrationsBack(orgSlug)}
       kind="figma"
       name={m.figma_project_title()}
       description={m.org_integrations_figma_card()}
@@ -96,7 +97,7 @@ export function FigmaIntegrationPage() {
             <Button
               variant="tertiary"
               size="sm"
-              render={<Link to="/settings/profile/connections" />}
+              render={<Link to="/settings/profile/connections/figma" />}
             >
               {m.org_integrations_personal_button()}
             </Button>
