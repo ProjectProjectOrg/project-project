@@ -29,6 +29,21 @@ const frontend = path.join(root, "apps/frontend")
 const messagesOut = path.join(frontend, "src/paraglide")
 const messagesStamp = path.join(messagesOut, ".sources-hash")
 
+const messagesIndex = path.join(messagesOut, "messages/_index.js")
+
+const hashFiles = async (base: string, files: ReadonlyArray<string>) => {
+  const hash = new Bun.CryptoHasher("sha256")
+  for (const file of files) {
+    hash.update(file)
+    hash.update(
+      await Bun.file(path.join(base, file))
+        .arrayBuffer()
+        .catch(() => new ArrayBuffer(0))
+    )
+  }
+  return hash.digest("hex")
+}
+
 const messageSources = async () => {
   const files = [
     "project.inlang/settings.json",
@@ -37,30 +52,30 @@ const messageSources = async () => {
       new Bun.Glob("messages/**/*.json").scan({ cwd: frontend })
     ))
   ].toSorted()
-  const hash = new Bun.CryptoHasher("sha256")
-  for (const file of files) {
-    hash.update(file)
-    hash.update(await Bun.file(path.join(frontend, file)).arrayBuffer())
-  }
-  return hash.digest("hex")
+  return hashFiles(frontend, files)
 }
+
+const messagesStampFor = async (sources: string) =>
+  existsSync(messagesIndex)
+    ? `${sources}\n${await hashFiles(messagesOut, ["messages/_index.js"])}`
+    : null
 
 const compileMessagesIfStale = async () => {
   const sources = await messageSources()
   const stamp = await Bun.file(messagesStamp)
     .text()
     .catch(() => "")
-  if (stamp === sources && existsSync(path.join(messagesOut, "messages.js")))
-    return
+  if (stamp === (await messagesStampFor(sources))) return
   const compiled = await Bun.spawn(["bun", "run", "paraglide:compile"], {
     cwd: frontend,
     stdio: ["inherit", "inherit", "inherit"]
   }).exited
   if (compiled !== 0) process.exit(compiled)
-  await Bun.write(messagesStamp, sources)
+  const written = await messagesStampFor(sources)
+  if (written !== null) await Bun.write(messagesStamp, written)
 }
 
-if (process.env.CI === undefined) await compileMessagesIfStale()
+if (process.env.CI !== "true") await compileMessagesIfStale()
 const workers = navigator.hardwareConcurrency
 const ciAdmin = process.env.PROJECTPROJECT_TEST_ADMIN_URL
 

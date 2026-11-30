@@ -1,4 +1,4 @@
 ---
 kind: internal
 ---
-`bun run test` recompiles the frontend's Paraglide messages when they changed, so local frontend tests stop failing on messages added since the last dev server run.
+`bun run test` recompiles stale Paraglide messages before running, so local frontend tests see new messages
