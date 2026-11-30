@@ -165,6 +165,7 @@ const FakeTicketIndex = Layer.sync(TicketIndex.TicketIndex, () => {
     assignedPerProject: () => Effect.succeed([]),
     projectFor: () => Effect.succeed(ticketIndexProject),
     list: () => Effect.succeed([]),
+    titles: () => Effect.succeed([]),
     query: () => Effect.succeed([]),
     querySections: () => Effect.succeed(new Map()),
     sequence: () => Effect.succeed([]),
