@@ -67,7 +67,7 @@ import { Input } from "@pp/ui/input"
 | `Fields`  | field chips; any button inside becomes 28px with 10px sides   |
 | `Footer`  | the last row: a `Hint` or a secondary control, then `Actions` |
 | `Actions` | Cancel and the primary, pushed to the end                     |
-| `Hint`    | one quiet line with an info icon                              |
+| `Hint`    | a quiet note with an info icon; wraps and grows the row       |
 
 ## Rules
 
@@ -81,7 +81,7 @@ Text starts 16px in throughout: the context, the title, the body, the hint. Fiel
 
 ### Parts own their spacing
 
-Every part sets its own padding, and the title tucks up under a header on its own. Call sites never pad a part: the six composers used to patch the insets six different ways. A header that holds a control instead of text (feedback's kind tabs) passes `control`: the control's edge sits on the 16px line, 16px from the top, and the title's text lands 16px below it. A ghost button that opens the header (cmd+k's project picker) is sized like a field chip, 28px with 10px sides, and pulled out by those sides, so its project tile starts on the 16px line like the title and the chips below; only its hover fill reaches past it.
+Every part sets its own padding, and the title tucks up under a header on its own. Call sites never pad a part: the six composers used to patch the insets six different ways. A header that holds a control instead of text (feedback's kind tabs) passes `control`: the control's edge sits on the 16px line, 16px from the top, and the title's text lands 16px below it. A ghost button that opens the header (cmd+k's project picker) is sized like a field chip, 28px with 10px sides, and pulled out by those sides, so its project tile starts on the 16px line like the title and the chips below; only its hover fill reaches past it. It also rises to 6px from the top, so its 14px corner sits 6px in on both sides, concentric with the surface's 20px, like the tray's buttons at the bottom. The header stays 34px tall either way, so the title doesn't move.
 
 ### Fixed order
 

@@ -43,7 +43,10 @@ function Surface({ className, ...props }: Readonly<ComponentProps<"div">>) {
 // (feedback's kind tabs): the control's edge sits on the 16px text line,
 // 16px from the top, like the text below it. A ghost button opening the
 // line (cmd+k's project picker) is a field chip: 28px with 10px sides,
-// pulled out by those sides so its icon starts on the 16px line.
+// pulled out by those sides so its icon starts on the 16px line, and up to
+// 6px from the top, so its 14px corner sits 6px in on both sides and is
+// concentric with the surface's 20px. The line is still 34px tall (6 + 28,
+// as 14 + 20 for text), so the title lands in the same place.
 function Header({
   className,
   control = false,
@@ -55,8 +58,13 @@ function Header({
       data-control={control || undefined}
       className={cn(
         "flex min-w-0 items-center gap-2 px-4 text-body text-muted-foreground",
-        "[&>[data-slot=button]:first-child]:-ml-2.5 [&>[data-slot=button]:first-child]:h-7 [&>[data-slot=button]:first-child]:rounded-[14px] [&>[data-slot=button]:first-child]:px-2.5",
+        // "First" skips Base UI's focus guards: an open menu puts a guard
+        // span before its trigger, and a plain :first-child would let go of
+        // the button, shifting it while the menu is open.
+        "[&>[data-slot=button]:nth-child(1_of_:not([data-base-ui-focus-guard]))]:-ml-2.5 [&>[data-slot=button]:nth-child(1_of_:not([data-base-ui-focus-guard]))]:h-7 [&>[data-slot=button]:nth-child(1_of_:not([data-base-ui-focus-guard]))]:rounded-[14px] [&>[data-slot=button]:nth-child(1_of_:not([data-base-ui-focus-guard]))]:px-2.5",
         control ? "pt-4" : "pt-3.5",
+        !control &&
+          "has-[>[data-slot=button]:nth-child(1_of_:not([data-base-ui-focus-guard]))]:pt-1.5",
         className
       )}
       {...props}
@@ -186,21 +194,23 @@ function Actions({ className, ...props }: Readonly<ComponentProps<"div">>) {
   )
 }
 
+// A note at the start of the footer. One line fills the row's 28px (16px
+// line, 6px above and below), centred with the actions; a longer note wraps
+// and grows the row, keeping 6px above and below. The icon sits in a box
+// one line tall, so it stays on the first line, not the middle of the block.
 function Hint({ className, children }: Readonly<ComponentProps<"span">>) {
   return (
     <span
       data-slot="composer-hint"
       className={cn(
-        "flex min-w-0 items-center gap-1.5 px-2.5 text-caption text-muted-foreground",
+        "flex min-w-0 items-start gap-1.5 px-2.5 py-1.5 text-caption text-muted-foreground",
         className
       )}
     >
-      <Info className="size-3.5 shrink-0" strokeWidth={1.75} />
-      {/* Trimmed to cap height, so the letters (not the line box) centre
-          on the icon. */}
-      <span className="min-w-0 [text-box:trim-both_cap_alphabetic]">
-        {children}
+      <span className="flex h-(--lh-caption) shrink-0 items-center">
+        <Info className="size-3.5" strokeWidth={1.75} />
       </span>
+      <span className="min-w-0">{children}</span>
     </span>
   )
 }
