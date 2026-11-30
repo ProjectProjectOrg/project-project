@@ -147,8 +147,6 @@ export function SegmentedTabs<K extends string>({
               variant === "rail" ? "surface-8" : "surface-5",
               segmentLineClass
             ),
-          // The menu's own highlight steps, taken from the surface below, so
-          // the chosen tab reads on a popup's raised fill as on the page.
           subtle && cn("bg-menu-active", segmentLineClass),
           variant !== "inline" &&
             variant !== "rail" &&

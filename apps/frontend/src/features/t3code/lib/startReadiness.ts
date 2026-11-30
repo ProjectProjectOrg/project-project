@@ -8,7 +8,6 @@ import * as Data from "effect/Data"
 import { effectiveT3Project } from "./launchOptions"
 
 export type StartReadiness = Data.TaggedEnum<{
-  // Where the ticket would open, when T3 Code said.
   ready: Readonly<{ t3Project: Readonly<{ id: string; title: string }> | null }>
   notConnected: {}
   reconnect: Readonly<{ reason: T3CodeReconnectReason }>
@@ -17,11 +16,6 @@ export type StartReadiness = Data.TaggedEnum<{
 }>
 export const StartReadiness = Data.taggedEnum<StartReadiness>()
 
-/**
- * Whether the member can start a ticket of this project in their T3 Code,
- * from what the page already read. A list of projects that hasn't loaded
- * (or T3 Code didn't answer) doesn't block: the start itself says why.
- */
 export const startReadiness = (
   profile: PersonalT3Code,
   projects: T3CodeOrgProjects | null,

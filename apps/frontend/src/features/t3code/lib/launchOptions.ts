@@ -6,14 +6,9 @@ import type {
 
 const SEPARATOR = "\u0000"
 
-/** One select value per model, unique across providers. */
 export const modelKey = (instanceId: string, model: string) =>
   `${instanceId}${SEPARATOR}${model}`
 
-/**
- * The models to pick from, one group per provider, favorites first and in
- * T3 Code's order otherwise.
- */
 export const modelGroups = (capabilities: T3CodeCapabilities) =>
   capabilities.providers.map((provider) => ({
     instanceId: provider.instanceId,
@@ -32,8 +27,6 @@ export const modelGroups = (capabilities: T3CodeCapabilities) =>
       }))
   }))
 
-/** How a chosen model reads on its own: "Claude Opus 5.5 · Personal". */
-/** The model as T3 Code names it, or its id when T3 Code didn't say. */
 export const modelName = (
   capabilities: T3CodeCapabilities | null,
   selection: Pick<T3CodeModelSelection, "instanceId" | "model">
@@ -56,10 +49,6 @@ export const modelLabel = (
   return provider === undefined ? name : `${name} · ${provider.name}`
 }
 
-/**
- * The permission modes the chosen model's provider supports; every mode
- * when it supports all, or before one is chosen.
- */
 export const allowedRuntimeModes = <Mode extends string>(
   capabilities: T3CodeCapabilities | null,
   selection: T3CodeModelSelection | null,
@@ -94,7 +83,6 @@ const findModel = (
     .find((provider) => provider.instanceId === selection.instanceId)
     ?.models.find((model) => model.id === selection.model) ?? null
 
-/** The model a select value names, with no options chosen yet. */
 export const selectionFor = (capabilities: T3CodeCapabilities, key: string) => {
   const [instanceId = "", model = ""] = key.split(SEPARATOR)
   return findModel(capabilities, { instanceId, model }) === null
@@ -102,10 +90,6 @@ export const selectionFor = (capabilities: T3CodeCapabilities, key: string) => {
     : ({ instanceId, model, options: {} } satisfies T3CodeModelSelection)
 }
 
-/**
- * The model's effort option, whatever the provider calls it
- * (`reasoningEffort`, `effort`). Other options keep T3 Code's defaults.
- */
 export const effortOption = (
   capabilities: T3CodeCapabilities,
   selection: T3CodeModelSelection | null
@@ -153,10 +137,6 @@ export const selectionAt = (
   }
 }
 
-/**
- * The T3 Code project a ProjectProject project's tickets start in: the
- * member's choice, else the one matching its repository, else none yet.
- */
 export const effectiveT3Project = (choice: T3CodeProjectChoice) => {
   if (choice.t3ProjectId !== null) {
     return { id: choice.t3ProjectId, source: "chosen" as const }
@@ -167,7 +147,6 @@ export const effectiveT3Project = (choice: T3CodeProjectChoice) => {
   return null
 }
 
-/** The model picker's tabs: everything, then one per provider, with counts. */
 export const modelTabs = (
   capabilities: T3CodeCapabilities,
   allLabel: string
@@ -189,11 +168,6 @@ export const modelTabs = (
 
 export const DEFAULT_MODEL_ROW = "default"
 
-/**
- * The picker's rows for a tab and a search: models grouped by provider,
- * favorites first, matched on name or provider; "T3 Code's default" heads
- * the All tab.
- */
 export const modelRows = (
   capabilities: T3CodeCapabilities,
   tab: string,
@@ -219,7 +193,6 @@ export const modelRows = (
     : models
 }
 
-/** The tab `by` places from `current`, wrapping around. */
 export const stepTab = (
   tabs: ReadonlyArray<{ value: string }>,
   current: string,
@@ -232,10 +205,6 @@ export const stepTab = (
 const comparable = (text: string) =>
   text.toLowerCase().replace(/[^a-z0-9]/g, "")
 
-/**
- * The repository to show beside a T3 Code project, as "owner/name"; none
- * when there is none or its name is the project's title again.
- */
 export const repositoryDetail = (title: string, repository: string | null) => {
   if (repository === null) return undefined
   const path = repository.replace(/^github\.com\//, "")

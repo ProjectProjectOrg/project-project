@@ -301,7 +301,6 @@ describe.skipIf(!databaseUrl)("Starting a ticket in T3 Code", () => {
       const state = fake({ docsFail: true })
       const exit = yield* start(fixture, state, "request-1").pipe(Effect.exit)
       expect(exit._tag).toBe("Failure")
-      // Gone, so a retry records it (T3 Code returns the same thread).
       expect(yield* storedStarts(fixture)).toEqual([])
     }).pipe(Effect.scoped)
   )

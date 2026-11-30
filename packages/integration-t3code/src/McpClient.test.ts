@@ -20,7 +20,6 @@ const decodeRequest = Schema.decodeUnknownSync(
 const seen: Array<Seen> = []
 let server: ReturnType<typeof Bun.serve> | undefined
 
-/** A stateless MCP server: `/moved` redirects to `/mcp`, 401 without the token, otherwise answers by tool name. */
 beforeAll(() => {
   server = Bun.serve({
     port: 0,

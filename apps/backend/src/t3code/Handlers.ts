@@ -66,7 +66,6 @@ export const T3CodeHandlerLive = HttpApiBuilder.group(
           const scope = yield* OrgScope
           const projects = yield* Projects.Projects
           const settings = yield* T3CodeLaunchSettings
-          // The projects this member can see in the organization.
           const visible = yield* projects.list()
           return yield* settings.orgProjects(
             scope.userId,

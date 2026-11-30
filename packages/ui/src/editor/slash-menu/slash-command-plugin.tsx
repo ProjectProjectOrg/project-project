@@ -24,11 +24,7 @@ import { slashTriggerMatch } from "./slash-menu-items"
 import { SlashMenuPanel, type SlashMenuGroup } from "./slash-menu-panel"
 import { SlashMenuFrame, SlashMenuKeys } from "./slash-menu-view"
 
-/**
- * A node of its own on `document.body` for a slash menu. Lexical's typeahead
- * removes and re-adds its anchor on every keystroke, which would replay the
- * menu's opening animation; the menu places itself from the caret instead.
- */
+// Lexical's typeahead re-adds its anchor every keystroke, replaying the open animation.
 export function useSlashMenuHost() {
   const [host] = useState(() => document.createElement("div"))
   useLayoutEffect(() => {
@@ -38,10 +34,6 @@ export function useSlashMenuHost() {
   return host
 }
 
-/**
- * Lexical's typeahead ignores clicks outside the editor; clearing the
- * selection on one closes the menu. Clicks inside the menu don't count.
- */
 export function useCloseSlashMenuOnOutsidePress(
   editor: LexicalEditor,
   open: boolean
@@ -68,13 +60,9 @@ export function useCloseSlashMenuOnOutsidePress(
 class SlashCommandOption extends MenuOption {}
 
 export type SlashCommandPluginProps = Readonly<{
-  // The groups to show for what's typed after "/"; filter them yourself.
   groups: (query: string) => ReadonlyArray<SlashMenuGroup>
-  // Runs inside `editor.update`, after the "/query" text is removed.
   onPick: (key: string, editor: LexicalEditor) => void
   showGroupLabels: boolean
-  // The highlighted entry's preview, beside the list when the editor's
-  // column has room for it, as in ticket descriptions.
   renderPreview?: (key: string) => ReactNode
   listLabel: string
   empty: (query: string) => string
@@ -82,13 +70,6 @@ export type SlashCommandPluginProps = Readonly<{
   keyLabels: KeyLabels
 }>
 
-/*
- * SlashCommandPlugin: the editor's slash menu for entries of your own.
- * Typing "/" at the start of a word opens the same menu as in ticket
- * descriptions (placement, rows, keys and footer), filled with `groups` and
- * as tall as its rows (up to the descriptions' height);
- * picking one removes the "/query" and calls `onPick`.
- */
 export function SlashCommandPlugin({
   groups,
   onPick,

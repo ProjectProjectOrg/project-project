@@ -43,11 +43,6 @@ const EFFORT_ARROWS = new Map<string, 1 | -1>([
   ["ArrowRight", 1]
 ])
 
-/**
- * The model and effort tickets start with, picked like the slash menu: a
- * search, a tab per provider, the models grouped by provider (favorites
- * first) and the highlighted model's effort beside the list.
- */
 export function ModelCombobox({
   selection,
   capabilities,
@@ -56,7 +51,6 @@ export function ModelCombobox({
 }: Readonly<{
   selection: Selection
   capabilities: T3CodeCapabilities | null
-  // "chip": a composer field, like the new-ticket tray's.
   trigger?: "field" | "chip"
   onChange: (selection: Selection) => void
 }>) {
@@ -69,8 +63,6 @@ export function ModelCombobox({
       : (capabilities?.providers.find(
           (candidate) => candidate.instanceId === selection.instanceId
         ) ?? null)
-  // The account only tells apart two providers of the same kind (two
-  // Claude accounts); otherwise the logo says enough.
   const sameKind =
     provider === null
       ? 0
@@ -137,12 +129,9 @@ function ModelMenu({
       : modelKey(selection.instanceId, selection.model)
   const [tab, setTab] = useState("all")
   const [query, setQuery] = useState("")
-  // The effort per model while the menu is open, starting from the saved
-  // one; a model not touched yet has its default.
   const [efforts, setEfforts] = useState<Record<string, string | null>>(() => ({
     [current]: chosenEffort(capabilities, selection)
   }))
-  // Whether focus is in the effort pane, for the footer's keys.
   const [inEffort, setInEffort] = useState(false)
   const paneRef = useRef<HTMLElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -168,7 +157,6 @@ function ModelMenu({
 
   return (
     <CommandMenu
-      // A fixed height, so switching providers doesn't resize the menu.
       stretch
       className="@container flex h-[min(32rem,75vh)] flex-col"
       items={rows}
@@ -182,8 +170,6 @@ function ModelMenu({
         onQueryChange={setQuery}
         onStepTab={(by) => setTab(stepTab(tabs, tab, by))}
         onStepEffort={(key, by) => {
-          // → enters the pane, like a submenu; while it's hidden (a
-          // narrow menu), the arrows step the effort from here.
           if (by === 1 && focusEffort(paneRef.current)) return
           const option = effortOption(
             capabilities,
@@ -249,7 +235,6 @@ function ModelMenu({
   )
 }
 
-/** The keys that work where focus is: the model list or the effort. */
 function ModelFooter({ inEffort }: Readonly<{ inEffort: boolean }>) {
   const pickHint = (
     <CommandMenuFooterHint
@@ -293,11 +278,6 @@ function ModelFooter({ inEffort }: Readonly<{ inEffort: boolean }>) {
   )
 }
 
-/**
- * The search, focused on open. Tab moves between providers; → with the
- * caret at the end moves into the highlighted model's effort, like opening
- * a submenu. Otherwise the arrows move the caret.
- */
 function ModelSearch({
   ref,
   query,
@@ -330,8 +310,6 @@ function ModelSearch({
         const atEnd =
           input.selectionStart === query.length &&
           input.selectionEnd === query.length
-        // ← only steps the effort of a hidden pane, so it never fights
-        // the caret in a query.
         const free = arrow === 1 ? atEnd : query === ""
         if (arrow === undefined || !free || highlighted === undefined) return
         event.preventDefault()

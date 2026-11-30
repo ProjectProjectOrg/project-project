@@ -124,8 +124,6 @@ function T3CodeProfileContent({
     Result.isSuccess(capabilities) ? capabilities.value : null
   )
 
-  // The member approves in their own T3 Code, in a new tab, so this page
-  // stays put; T3 Code sends that tab back to the connections page.
   const startConnect = async (url: string) => {
     const tab = openApprovalTab()
     const exit = await connect({ mcpUrl: url })
@@ -198,8 +196,6 @@ function T3CodeProfileContent({
                 {m.t3code_profile_check_button()}
               </Button>
             ) : null}
-            {/* Approving again replaces the sign-in, so the member can pick
-                another access level without disconnecting. */}
             {state.kind === "connected" && state.mcpUrl !== null ? (
               <Button
                 type="button"

@@ -20,11 +20,6 @@ const connectionsBack = () =>
     to: "/settings/profile/connections"
   }) satisfies IntegrationBack
 
-/**
- * The detail page of one of the member's own accounts: the integration
- * detail layout, leading back to Connected accounts, with its status and the
- * fact that only this member uses it.
- */
 export function AccountDetail({
   kind,
   name,
@@ -42,7 +37,6 @@ export function AccountDetail({
   status: ConnectionStatus | null
   meta?: ReadonlyArray<IntegrationMetaItem>
   children: ReactNode
-  /** Further sections below the account's own rows. */
   sections?: ReactNode
 }>) {
   return (

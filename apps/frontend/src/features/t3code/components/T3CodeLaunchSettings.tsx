@@ -37,7 +37,6 @@ import { m } from "@/paraglide/messages"
 import { ModelCombobox } from "./ModelCombobox"
 import { PromptSettingsRow } from "./PromptSettingsRow"
 
-/** The select value standing for "use the default". */
 const DEFAULT = "default"
 
 const RUNTIME_DESCRIPTIONS = {
@@ -53,7 +52,6 @@ const RUNTIME_MODES = Object.keys(RUNTIME_LABELS).filter(
 
 const isTemplateInvalid = Schema.is(T3CodeTemplateInvalid)
 
-/** The launch settings and a save that keeps what isn't patched. */
 function useLaunchSave(settings: LaunchSettings) {
   const update = useAtomSet(
     updateT3CodeLaunchSettingsAtom(t3codeLaunchSettingsRequest()),
@@ -69,10 +67,6 @@ function useLaunchSave(settings: LaunchSettings) {
     })
 }
 
-/**
- * How the member's tickets start, in two sections: the prompt, then how
- * the thread runs (model and effort, permissions, working copy).
- */
 export function T3CodeLaunchSettings() {
   const settings = useAtomValue(
     t3codeLaunchSettingsAtom(t3codeLaunchSettingsRequest())
@@ -123,7 +117,6 @@ function LaunchRows({ settings }: Readonly<{ settings: LaunchSettings }>) {
   )
   const available = Result.isSuccess(capabilities) ? capabilities.value : null
   const save = useLaunchSave(settings)
-  // What the member approved ProjectProject for; threads run at most at it.
   const approved = available?.approvedRuntimeMode ?? null
   const chosen = settings.runtimeMode
   const aboveApproval =

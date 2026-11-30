@@ -16,8 +16,6 @@ import piDark from "@pp/ui/assets/logos/pi_dark.svg"
 import piLight from "@pp/ui/assets/logos/pi_light.svg"
 import { Bot, T3CodeMark } from "@pp/ui/icons"
 
-// T3 Code's driver kinds, lowercased. Claude's come as `claudeAgent`,
-// `claudeCode`, …, so those match on the prefix.
 const LOGOS = new Map<string, Readonly<{ light: string; dark: string }>>([
   ["claude", { light: claude, dark: claude }],
   ["codex", { light: codexLight, dark: codexDark }],
@@ -31,11 +29,6 @@ const LOGOS = new Map<string, Readonly<{ light: string; dark: string }>>([
   ["muse", { light: muse, dark: muse }]
 ])
 
-/**
- * A T3 Code provider's logo, from the kind of agent it runs (`claudeAgent`,
- * `codex`, …); a robot for kinds without one, and T3 Code's mark for its
- * own default (`null`).
- */
 export function ProviderLogo({
   driverKind
 }: Readonly<{ driverKind: string | null }>) {

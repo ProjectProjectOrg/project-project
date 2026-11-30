@@ -9,24 +9,13 @@ export type ModelTriggerProps = Omit<
   "children" | "size" | "variant"
 > &
   Readonly<{
-    // The provider's logo (Claude, Codex, …), or the default's mark.
     logo: ReactNode
-    // The model as people know it: "Claude Opus 5.5".
     name: string
-    // The provider account, when there's more than one that offers it.
     detail?: string | null
-    // The effort the model starts with, as a word: "Medium". Muted, after
-    // the name, like a detail in a menu row.
     effort?: string | null
-    // A settings field (with a chevron), or a composer tray chip.
     size?: "field" | "chip"
   }>
 
-/**
- * The button that opens a model picker: the provider's logo, the model and
- * its effort. As a field on a settings row, or a chip in a composer's tray
- * next to the other fields.
- */
 export function ModelTrigger({
   logo,
   name,
@@ -37,7 +26,6 @@ export function ModelTrigger({
   ...props
 }: ModelTriggerProps) {
   const field = size === "field"
-  // The account and the effort read as one muted detail: "Personal · Medium".
   const details = [detail, effort].filter((part) => part !== null)
   return (
     <Button

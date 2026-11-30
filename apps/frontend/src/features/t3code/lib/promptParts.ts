@@ -25,11 +25,6 @@ const skillParts = (text: string) => {
   return parts
 }
 
-/**
- * One line of a template as the editor shows it: known `{{fields}}` become
- * field chips, `$skill` tokens skills, the rest text. An unknown placeholder
- * stays text, so saving reports it.
- */
 export const parsePromptLine = (line: string) => {
   const parts: Array<PromptPart> = []
   let last = 0
@@ -48,10 +43,6 @@ export const parsePromptLine = (line: string) => {
 export const parsePrompt = (template: string) =>
   template.split("\n").map(parsePromptLine)
 
-/**
- * Whether text follows the last skill. T3 Code expands only the last skill
- * and hands it everything after it as input, so that's worth saying.
- */
 export const textAfterLastSkill = (template: string) => {
   const matches = [...template.matchAll(SKILL)]
   const last = matches.at(-1)
@@ -68,11 +59,6 @@ export type PreviewPart = Readonly<{
 const blank = (line: ReadonlyArray<PreviewPart>) =>
   line.every((part) => part.text.trim() === "")
 
-/**
- * The template filled with `values` for the preview, as lines of parts, so
- * the values that came from fields can be marked. Blank runs collapse to
- * one empty line and the ends are trimmed, as in the prompt T3 Code gets.
- */
 export const previewLines = (
   template: string,
   values: Readonly<Record<T3CodePromptField, string>>
@@ -83,7 +69,6 @@ export const previewLines = (
         ? ({ kind: "value", text: values[part.field] } satisfies PreviewPart)
         : ({ kind: part.kind, text: part.text } satisfies PreviewPart)
     )
-    // A value with line breaks (a description) spans several lines.
     const split: Array<Array<PreviewPart>> = [[]]
     for (const part of filled) {
       part.text.split("\n").forEach((piece, index) => {

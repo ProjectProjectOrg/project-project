@@ -174,11 +174,6 @@ export class GitHub extends Context.Service<
       name: string,
       branch: string
     ) => Effect.Effect<boolean, RepoGone | RateLimited | GitHubError>
-    /**
-     * A file on the repository's default branch, as bytes, with the
-     * installation's access. Null when there's no such file, or it's a
-     * folder or larger than `maxBytes`.
-     */
     readInstallationFile: (
       installationId: string,
       owner: string,
@@ -768,7 +763,6 @@ const make = Effect.gen(function* () {
     ) {
       const token = yield* installationTokenFor(installationId)
       const octokit = octokitFor(token)
-      // The JSON form carries the bytes base64-encoded, so images survive.
       const response = yield* request(
         {
           tokenSource: "installation",

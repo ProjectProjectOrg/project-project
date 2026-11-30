@@ -30,10 +30,6 @@ export const t3codeProfileAtom = Atom.family((_req: T3CodeProfileRequest) =>
   )
 )
 
-/**
- * Asks the server for the member's T3 Code approval page. The caller sends
- * the browser there; T3 Code redirects back to the profile when done.
- */
 export const connectT3CodeAtom = Api.runtime.fn(
   Effect.fn("connectT3Code")(function* (input: ConnectT3CodeInput) {
     return yield* Api.use((client) => client.t3code.connect({ payload: input }))
@@ -44,20 +40,13 @@ export type StartT3CodeTicketRequest = Readonly<{
   orgSlug: string
   slug: string
   ticketId: TicketId
-  // Made once per start and reused on a retry, so a retry never makes a
-  // second thread.
   clientRequestId: string
-  // This start only, in place of the member's settings.
   overrides: Pick<
     StartT3CodeTicketInput,
     "promptTemplate" | "t3Project" | "modelSelection" | "workspace"
   >
 }>
 
-/**
- * Starts a ticket in the member's T3 Code. The ticket's activity shows the
- * start through the project's change events, so nothing is refreshed here.
- */
 export const startT3CodeTicketAtom = Api.runtime.fn(
   Effect.fn("startT3CodeTicket")(function* (input: StartT3CodeTicketRequest) {
     return yield* Api.use((client) =>
@@ -144,7 +133,6 @@ export type T3CodeCapabilitiesRequest = ReturnType<
   typeof t3codeCapabilitiesRequest
 >
 
-/** The providers and models the member's T3 Code can run; read live from it. */
 export const t3codeCapabilitiesAtom = Atom.family(
   (_req: T3CodeCapabilitiesRequest) =>
     Atom.optimistic(

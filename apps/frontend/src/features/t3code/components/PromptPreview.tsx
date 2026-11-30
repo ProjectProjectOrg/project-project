@@ -14,7 +14,6 @@ const textLength = (item: PreviewPart | ReadonlyArray<PreviewPart>) =>
     ? item.text.length
     : item.reduce((total, part) => total + part.text.length, 0) + 1
 
-/** Each item with where it starts in the text, a key that follows the text. */
 const withOffsets = <Item extends PreviewPart | ReadonlyArray<PreviewPart>>(
   items: ReadonlyArray<Item>
 ) => {
@@ -26,12 +25,6 @@ const withOffsets = <Item extends PreviewPart | ReadonlyArray<PreviewPart>>(
   })
 }
 
-/**
- * The prompt filled in for an example ticket, read like the message T3
- * Code gets: what came from a field is in full ink and the template's own
- * words are muted, so it's clear which parts change per ticket. Skills
- * look as they do in the editor.
- */
 export function PromptPreview({ template }: Readonly<{ template: string }>) {
   const lines = previewLines(template, samplePromptValues())
   return (

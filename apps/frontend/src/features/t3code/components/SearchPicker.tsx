@@ -27,11 +27,6 @@ export type SearchPickerGroup = Readonly<{
   items: ReadonlyArray<SearchPickerItem>
 }>
 
-/**
- * A settings control for choosing one of many: the chosen value in plain
- * text on a field button, and a searchable menu, grouped when the groups
- * carry labels.
- */
 export function SearchPicker({
   label,
   value,
@@ -51,7 +46,6 @@ export function SearchPicker({
   searchPlaceholder: string
   noMatch: string
   disabled?: boolean
-  // "chip": a composer field, like the new-ticket tray's.
   trigger?: "field" | "chip"
   icon?: ReactNode
   onChange: (value: string) => void
@@ -132,7 +126,6 @@ export function SearchPicker({
                   label: (
                     <>
                       {item.icon}
-                      {/* The name keeps its room; the detail gives way. */}
                       <span className="max-w-full shrink-0 truncate">
                         {item.label}
                       </span>

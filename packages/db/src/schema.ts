@@ -707,7 +707,6 @@ export const userSettings = pgTable(
     avatarSource: text("avatar_source").$type<AvatarSource>(),
     editorPreference: text("editor_preference").$type<EditorPreference>(),
     chipColors: text("chip_colors").$type<ChipColors>(),
-    // How the member's tickets start in their T3 Code. Null uses the default.
     t3codePromptTemplate: text("t3code_prompt_template"),
     t3codeModelSelection: jsonb("t3code_model_selection").$type<
       Readonly<{
@@ -1663,11 +1662,6 @@ export const userFigmaOauthState = pgTable(
   (t) => [index("user_figma_oauth_state_user_idx").on(t.userId)]
 )
 
-/**
- * A member's own T3 Code, connected over OAuth to its MCP endpoint. T3 Code
- * issues a fixed-lifetime access token with no refresh token, so the row
- * keeps its expiry and the member signs in again when it lapses.
- */
 export const userT3codeIntegration = pgTable("user_t3code_integration", {
   userId: text("user_id")
     .primaryKey()
@@ -1697,11 +1691,6 @@ export const userT3codeIntegration = pgTable("user_t3code_integration", {
   lastCheckError: text("last_check_error")
 })
 
-/**
- * Which project in a member's T3 Code one of their ProjectProject projects
- * starts tickets in. Without a row, the project whose repository matches is
- * suggested.
- */
 export const userT3codeProjectLink = pgTable(
   "user_t3code_project_link",
   {
@@ -1720,11 +1709,6 @@ export const userT3codeProjectLink = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.projectId] })]
 )
 
-/**
- * A ticket started in a member's own T3 Code: the thread it made. The
- * member's request id is the key, so a retried start finds its thread
- * instead of making another.
- */
 export const t3codeTicketStart = pgTable(
   "t3code_ticket_start",
   {
@@ -1748,7 +1732,6 @@ export const t3codeTicketStart = pgTable(
   ]
 )
 
-/** One pending sign-in: the PKCE verifier and the server it was started against. */
 export const userT3codeOauthState = pgTable(
   "user_t3code_oauth_state",
   {

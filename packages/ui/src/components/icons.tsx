@@ -791,9 +791,6 @@ export const XCircle = icon(CancelCircleIcon, "XCircle")
 export const XIcon = icon(Cancel01Icon, "XIcon")
 export const Zap = icon(FlashIcon, "Zap")
 
-// The "T3" glyphs from T3 Code's logo, without its black square, so the
-// mark takes the text colour in both themes. A filled mark: `strokeWidth`
-// is accepted and ignored, like the priority bars.
 export function T3CodeMark({
   size,
   strokeWidth: _strokeWidth,

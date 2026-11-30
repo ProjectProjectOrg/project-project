@@ -31,7 +31,6 @@ const adjacentNode = (direction: "previous" | "next") => {
   return node.getChildAtIndex(index)
 }
 
-/** Puts the caret on the far side of a chip: before it, or after it. */
 const $stepOver = (chip: LexicalNode, side: "before" | "after") => {
   const sibling =
     side === "before" ? chip.getPreviousSibling() : chip.getNextSibling()
@@ -44,13 +43,7 @@ const $stepOver = (chip: LexicalNode, side: "before" | "after") => {
   chip.getParentOrThrow().select(index, index)
 }
 
-/**
- * Inline chips (mentions, template fields) behave like one character:
- * the arrows step over a chip beside the caret, and Backspace and Delete
- * remove it in one press. Browsers' own caret movement gets stuck on a
- * non-editable inline element, most of all at the start of a line or
- * between two chips, so the editor moves the caret itself.
- */
+// Browsers' caret gets stuck beside non-editable inline nodes, so the editor moves it.
 export function useInlineChipKeys(
   editor: LexicalEditor,
   isChip: (node: LexicalNode | null) => boolean

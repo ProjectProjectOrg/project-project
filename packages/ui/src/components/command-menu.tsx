@@ -777,8 +777,6 @@ export type CommandMenuItemProps = Omit<
     layout?: "row" | "detail"
     // Set aside: already added, or waiting while another row is chosen.
     dimmed?: boolean
-    // The current choice in a picker: filled like a dropdown's checked
-    // row, so it stays visible while the highlight is elsewhere.
     checked?: boolean
   }>
 

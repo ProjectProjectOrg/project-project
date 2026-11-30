@@ -39,7 +39,6 @@ const TONE_ORDER: Readonly<Record<IntegrationTone, number>> = {
   idle: 2
 }
 
-/** Every account a member can connect, connected ones first. */
 export function ConnectedAccounts() {
   const viewer = useAtomValue(me())
   const figma = useAtomValue(figmaProfileAtom)

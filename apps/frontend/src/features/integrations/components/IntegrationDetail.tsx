@@ -81,10 +81,8 @@ export const INTEGRATION_GRID_CLASS =
 
 export type IntegrationMetaItem = Readonly<{ label: string; value: ReactNode }>
 
-/** Where an integration's detail page leads back to. */
 export type IntegrationBack = Readonly<{ label: string }> & LinkProps
 
-/** Back to the organization's integrations. */
 export const orgIntegrationsBack = (orgSlug: string) =>
   ({
     label: m.org_settings_integrations_tab(),

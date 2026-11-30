@@ -20,11 +20,6 @@ const readUrl = (input: string) =>
     catch: () => new T3CodeAddressInvalid({ reason: "invalid_url" })
   })
 
-/**
- * Reads the MCP URL a member pasted (T3 Code shows it under Settings → Sharing
- * & access). A bare address gets `/mcp`. Credentials, a fragment and anything
- * but https are refused; plain http only to loopback in development.
- */
 export const parseMcpUrl = (
   input: string,
   options: Readonly<{ allowLocalAddresses: boolean }>
@@ -44,7 +39,6 @@ export const parseMcpUrl = (
     return Effect.succeed(url)
   })
 
-/** Fails unless the server may send a request to `url`. */
 export const requireReachableUrl = (url: URL) =>
   Effect.flatMap(Effect.service(T3CodeHost), (host) => {
     if (host.allowLocalAddresses && isLoopbackUrl(url)) return Effect.void
@@ -54,11 +48,6 @@ export const requireReachableUrl = (url: URL) =>
     )
   })
 
-/**
- * The `fetch` handed to the MCP SDK's OAuth helpers: every URL they reach,
- * including endpoints read from discovery metadata, passes the same address
- * check, and redirects are not followed.
- */
 export class GuardedFetch extends Context.Service<GuardedFetch, FetchLike>()(
   "@pp/integration-t3code/Address/GuardedFetch"
 ) {}

@@ -36,14 +36,12 @@ type ReachError = T3CodeNotConnected | T3CodeReconnectRequired | T3CodeError
 const OptionValue = Schema.Union([Schema.String, Schema.Finite, Schema.Boolean])
 
 const Capabilities = Schema.Struct({
-  // The caller's own mode: what the member approved ProjectProject for.
   runtimeMode: Schema.optional(Schema.String),
   providers: Schema.Array(
     Schema.Struct({
       providerInstanceId: Schema.String,
       driverKind: Schema.optional(Schema.String),
       displayName: Schema.optional(Schema.String),
-      // Why a provider can't run: disabled, not signed in, …
       constraints: Schema.optional(Schema.Array(Schema.String)),
       runtimeModes: Schema.optional(Schema.Array(Schema.String)),
       models: Schema.Array(
@@ -92,12 +90,6 @@ const MAX_PROJECT_PAGES = 10
 
 const isRuntimeMode = Schema.is(T3CodeRuntimeMode)
 
-/**
- * A favicon path T3 Code reported, relative to the project's folder. T3
- * Code sends some as absolute paths on the member's machine; those inside
- * the project become relative, and any other absolute path is dropped, so
- * a machine's folder layout never leaves it.
- */
 export const repositoryPath = (
   workspaceRoot: string | undefined,
   path: string | null
@@ -126,7 +118,6 @@ export class T3CodeLaunchSettings extends Context.Service<
     t3Projects: (
       userId: string
     ) => Effect.Effect<ReadonlyArray<T3CodeProject>, ReachError>
-    /** The member's choice for each of these projects in one organization. */
     orgProjects: (
       userId: string,
       organizationId: string,
@@ -175,8 +166,6 @@ const make = Effect.gen(function* () {
     if (unknown.length > 0) {
       return yield* new T3CodeTemplateInvalid({ placeholders: unknown })
     }
-    // An empty template, or the default itself, follows the default as it
-    // changes.
     const promptTemplate =
       template === "" || template === DEFAULT_T3CODE_PROMPT_TEMPLATE
         ? null
@@ -213,8 +202,6 @@ const make = Effect.gen(function* () {
           isRuntimeMode(decoded.runtimeMode)
             ? decoded.runtimeMode
             : null,
-        // Only providers that can run now: T3 Code lists disabled and
-        // signed-out ones too, with the reason in `constraints`.
         providers: decoded.providers
           .filter(
             (provider) =>

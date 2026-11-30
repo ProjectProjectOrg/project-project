@@ -686,8 +686,6 @@ function DropdownMenuRadioGroup<
 }: DropdownMenuRadioGroupProps<Items[number]["value"]> &
   Readonly<{
     items: Items
-    // Digits pick the choices; off for a menu with several groups, where
-    // they would repeat. A group with more choices than digits gets none.
     numbered?: boolean
   }>) {
   const showNumbers = numbered && fitsNumberKeys(items.length)

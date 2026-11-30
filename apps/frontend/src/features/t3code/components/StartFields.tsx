@@ -22,7 +22,6 @@ import { T3ProjectIcon } from "./T3ProjectIcon"
 
 type Project = Readonly<{ id: string; title: string }>
 
-/** What this start uses: the member's settings, changed for it alone. */
 export type StartChoices = Readonly<{
   t3Project: Project | null
   modelSelection: T3CodeModelSelection | null
@@ -45,11 +44,6 @@ function WorkspaceIcon({
   return <Icon className={iconClass} strokeWidth={1.75} />
 }
 
-/**
- * The start's tray, like the new-ticket tray: where it opens, the model and
- * effort, and the working copy. Each opens its own picker and changes this
- * start only.
- */
 export function StartFields({
   orgSlug,
   choices,

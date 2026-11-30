@@ -33,11 +33,6 @@ import {
 } from "./slash-menu-fit"
 import type { SlashTab } from "./slash-menu-items"
 
-/**
- * Drives a slash menu from the editor while its text keeps focus: arrows
- * move, Enter picks (Alt+Enter also sets `detachRef`), and the editor
- * points at the highlighted row for assistive tech.
- */
 export function SlashMenuKeys({
   editor,
   detachRef
@@ -106,19 +101,12 @@ export function SlashMenuKeys({
 
 export type SlashMenuFrameProps = Readonly<{
   ref: RefObject<HTMLDivElement | null>
-  // Room for a preview beside the list, when the editor's column allows.
   preview: boolean
   style: CSSProperties
   className: string
   "data-slash-menu-side": string | undefined
 }>
 
-/**
- * Places a slash menu at the "/" it was typed at: fixed above or below it,
- * fitted to the editor's column, at the list's width, or wide enough for a
- * preview when `canPreview` and there is room. `children` renders the menu
- * with the props it hands over.
- */
 export function SlashMenuFrame({
   editor,
   query,

@@ -184,8 +184,6 @@ const NUMBER_KEYS = [
 // The digit that picks the nth choice in a list (1 to 9, then 0), if any.
 const numberKey = (index: number) => NUMBER_KEYS[index]
 
-// Whether a list of `count` choices gets digits at all. A longer list gets
-// none: numbering only its first ten reads as if the rest were missing.
 const fitsNumberKeys = (count: number) => count <= NUMBER_KEYS.length
 
 // A digit's cap, for numbered choices. Digits need no key names.

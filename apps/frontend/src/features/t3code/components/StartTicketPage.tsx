@@ -43,8 +43,6 @@ const SETTINGS_PATH = "/settings/profile/connections/t3code"
 const valueOf = <A, E>(result: Result.AsyncResult<A, E>) =>
   Result.isSuccess(result) ? result.value : null
 
-// One per visit: a retry after a failure reuses it, so a retry never makes
-// a second thread. It only has to be unique among the member's own starts.
 const newRequestId = () =>
   Effect.runSync(
     Effect.map(
@@ -53,7 +51,6 @@ const newRequestId = () =>
     )
   )
 
-/** What's in the way of starting, and the button that fixes it. */
 const blocker = (readiness: StartReadiness) =>
   Match.value(readiness).pipe(
     Match.tagsExhaustive({
@@ -73,18 +70,10 @@ const blocker = (readiness: StartReadiness) =>
         reason: m.t3code_error_cannot_start_threads(),
         fix: m.t3code_start_fix_access()
       }),
-      // Picking a project in the tray is enough, so no button.
       noProject: () => ({ reason: m.t3code_start_pick_project(), fix: null })
     })
   )
 
-/**
- * "Start in T3 Code" in cmd+k: a composer like New ticket. It opens on the
- * member's prompt with the caret where `{{instructions}}` was, so they can
- * add a note or change the prompt; the tray's chips change where and how
- * this start runs. None of it touches their settings. What's in the way
- * shows before anything is sent.
- */
 export function TicketT3CodeStartPage({
   ticket,
   context,
@@ -110,7 +99,6 @@ export function TicketT3CodeStartPage({
     )
   )
   const start = useAtomSet(startT3CodeTicketAtom, { mode: "promiseExit" })
-  // Null until edited: the prompt as it opened is the member's template.
   const [prompt, setPrompt] = useState<string | null>(null)
   const [clientRequestId] = useState(newRequestId)
   const [overrides, setOverrides] = useState<Partial<StartChoices>>({})
@@ -184,8 +172,6 @@ export function TicketT3CodeStartPage({
         </h2>
       </Composer.Header>
       <Composer.Body>
-        {/* The settings are preloaded on intent; until they're in, an
-            empty editor of the same height keeps the composer still. */}
         {settings === null ? (
           <div className="min-h-24" />
         ) : (
@@ -244,8 +230,6 @@ export function TicketT3CodeStartPage({
               </>
             ) : (
               <>
-                {/* Like New ticket's composer: Cancel closes, whether it
-                    opened from a ticket's menu, its shortcut or cmd+k. */}
                 <Button
                   type="button"
                   variant="ghost"

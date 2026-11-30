@@ -11,11 +11,6 @@ export const T3CODE_ICON_PATH = "/api/orgs/:orgSlug/t3code/icon"
 
 const notFound = HttpServerResponse.text("Not Found", { status: 404 })
 
-/**
- * `GET /api/orgs/:orgSlug/t3code/icon?repo=owner/name&path=…`: a T3 Code
- * project's favicon from its GitHub repository. Kept by the browser for a
- * day; an SVG can't run anything, even opened on its own.
- */
 export const t3codeIconRoute = Effect.gen(function* () {
   const req = yield* HttpServerRequest.HttpServerRequest
   const url = new URL((yield* HttpServerRequest.toWeb(req)).url)

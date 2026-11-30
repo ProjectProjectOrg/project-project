@@ -36,8 +36,6 @@ export function T3CodeAccountPage() {
     t3codeOAuthErrorMessage,
     clear
   )
-  // This tab came back from T3 Code's approval page: tell the tab that
-  // started connecting, and clear the flag.
   useEffect(() => {
     if (search.t3codeConnected === undefined) return
     announceConnected()

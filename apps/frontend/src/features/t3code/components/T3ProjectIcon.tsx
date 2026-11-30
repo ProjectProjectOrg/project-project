@@ -5,11 +5,6 @@ import { useState } from "react"
 
 const GITHUB = /^github\.com\/([^/]+\/[^/]+)$/i
 
-/**
- * Where a T3 Code project's favicon comes from: its GitHub repository,
- * through the server, when T3 Code found one. T3 Code itself only serves
- * it on the member's own machine.
- */
 export const t3ProjectIconUrl = (
   orgSlug: string,
   project: Pick<T3CodeProject, "repository" | "faviconPath">
@@ -20,7 +15,6 @@ export const t3ProjectIconUrl = (
   return `/api/orgs/${orgSlug}/t3code/icon?${query.toString()}`
 }
 
-/** The project's favicon, or a folder when it has none or it won't load. */
 export function T3ProjectIcon({
   orgSlug,
   project,

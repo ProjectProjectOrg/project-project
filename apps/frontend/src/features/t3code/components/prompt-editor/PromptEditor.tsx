@@ -63,9 +63,7 @@ import {
 } from "./PromptFieldNode"
 import { $createSkillNode, SkillNode } from "./SkillNode"
 
-// A chip that ends a line gets a space after it, as mentions do in the
-// description editor: with no text beside it, the caret takes the chip's
-// height. Saving trims trailing spaces, so the template doesn't change.
+// Without a space after a line-ending chip, the caret takes the chip's height.
 const TRAILING = " "
 
 const nodesFor = (line: string) => {
@@ -84,7 +82,6 @@ const nodesFor = (line: string) => {
     : nodes
 }
 
-/** The template as stored: each line without trailing spaces. */
 export const templateText = (text: string) =>
   text
     .split("\n")
@@ -99,7 +96,6 @@ const $appendLines = (paragraph: ElementNode, text: string) =>
     paragraph.append(...nodesFor(line))
   })
 
-/** Fills the editor with the template, one line break per newline. */
 const $loadTemplate = (template: string) => {
   const root = $getRoot()
   root.clear()
@@ -108,11 +104,6 @@ const $loadTemplate = (template: string) => {
   root.append(paragraph)
 }
 
-/**
- * Fills the editor with the template for one start: the member writes
- * their note where `{{instructions}}` was, so the caret waits there (or at
- * the end, without one).
- */
 export const $loadForStart = (template: string) => {
   const root = $getRoot()
   root.clear()
@@ -132,11 +123,6 @@ export const $loadForStart = (template: string) => {
   else caretAfter.selectNext(0, 0)
 }
 
-/**
- * Replaces `node` with `replacements`, keeping a caret that was in it at the
- * same place in the text. Without this, typing "$why" after other text in
- * the same node left the caret before the new skill.
- */
 const $replaceKeepingCaret = (
   node: TextNode,
   replacements: ReadonlyArray<LexicalNode>
@@ -170,11 +156,6 @@ const $replaceKeepingCaret = (
   previous.selectNext(0, 0)
 }
 
-/**
- * Typed text that becomes a field or a skill (pasting a template, typing
- * `{{ticket.id}}` or `$full-send`) is turned into chips as it appears, and a
- * skill that stops being one turns back into text.
- */
 function TokensPlugin() {
   const [editor] = useLexicalComposerContext()
   useInlineChipKeys(editor, $isPromptFieldNode)
@@ -210,10 +191,6 @@ const FIELD_ICONS = {
   instructions: MessageSquare
 } satisfies Record<T3CodePromptField, IconComponent>
 
-/**
- * The fields matching what's typed after "/", by name or key. A start's
- * note is written in place, so its editor leaves out `instructions`.
- */
 const fieldGroups = (
   fields: ReadonlyArray<T3CodePromptField>,
   query: string
@@ -235,7 +212,6 @@ const fieldGroups = (
 const isField = (key: string): key is T3CodePromptField =>
   T3CODE_PROMPT_FIELDS.some((field) => field === key)
 
-/** What a field is, and what it fills in for this ticket or an example. */
 const fieldPreview = (values: T3CodePromptValues, key: string) => {
   if (!isField(key)) return null
   const Icon = FIELD_ICONS[key]
@@ -258,10 +234,6 @@ const fieldPreview = (values: T3CodePromptValues, key: string) => {
   )
 }
 
-/**
- * Typing "/" opens the editor's slash menu with the fields, as in ticket
- * descriptions. A "/command" that matches no field stays text.
- */
 function FieldMenuPlugin({
   fields,
   values
@@ -296,7 +268,6 @@ function FieldMenuPlugin({
   )
 }
 
-/** ⌘↵ (Ctrl+↵) saves. An open slash menu takes Enter first. */
 function SubmitPlugin({ onSubmit }: Readonly<{ onSubmit: () => void }>) {
   const [editor] = useLexicalComposerContext()
   useEffect(
@@ -316,7 +287,6 @@ function SubmitPlugin({ onSubmit }: Readonly<{ onSubmit: () => void }>) {
   return null
 }
 
-/** Focuses the editor on mount, keeping the caret where it was put. */
 function FocusPlugin() {
   const [editor] = useLexicalComposerContext()
   useEffect(() => editor.focus(), [editor])
@@ -340,14 +310,11 @@ type PromptEditorProps = Readonly<{
 }> &
   (
     | Readonly<{
-        // The saved template, in settings.
         variant: "settings"
         labelledBy?: string
         describedBy?: string
       }>
     | Readonly<{
-        // One start's prompt, in its composer: focused, the caret where
-        // `{{instructions}}` was, the chips showing this ticket's values.
         variant: "start"
         label: string
         values: T3CodePromptValues | null
@@ -355,14 +322,9 @@ type PromptEditorProps = Readonly<{
       }>
   )
 
-/**
- * The prompt template as text with chips: fields as labelled chips, skills
- * highlighted. `value` seeds it; remount with a new `key` to reset it.
- */
 export function PromptEditor(props: PromptEditorProps) {
   const { value, onChange, onSubmit } = props
   const start = props.variant === "start"
-  // The editor owns the text once mounted; a new value comes with a new key.
   const [initialConfig] = useState(() => ({
     namespace: "t3code-prompt",
     nodes: [PromptFieldNode, SkillNode],

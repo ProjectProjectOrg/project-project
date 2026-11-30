@@ -14,7 +14,6 @@ import {
 import { describeCause } from "@/lib/errorMessage"
 import { m } from "@/paraglide/messages"
 
-/** The member's Everhour API key: paste one to connect, a new one to replace it. */
 export function EverhourApiKeyRow({
   connected,
   lastCheckError

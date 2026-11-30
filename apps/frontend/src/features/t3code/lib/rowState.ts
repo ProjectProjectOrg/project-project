@@ -28,7 +28,6 @@ const hostOf = (url: string | null) => {
   }
 }
 
-/** What the member's T3 Code row should say, from the profile the server sent. */
 export const t3codeRowState = (profile: PersonalT3Code) => {
   if (!profile.connected) {
     return { kind: "disconnected" } satisfies T3CodeRowState

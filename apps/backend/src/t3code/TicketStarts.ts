@@ -36,9 +36,6 @@ const toStart = (row: StartRow) =>
     startedAt: DateTime.fromDateUnsafe(row.startedAt)
   }) satisfies T3CodeTicketStart
 
-// A linked branch continues where it is. A new one starts from the remote's
-// default branch: the T3 Code project can be another repository than the
-// project's, so its base branch name may not exist there.
 const baseRefOf = (ticket: TicketDetail) =>
   ticket.branch === null ? "origin/HEAD" : `origin/${ticket.branch}`
 
@@ -51,12 +48,6 @@ const byRequest = (userId: string, clientRequestId: string) =>
 export class T3CodeTicketStarts extends Context.Service<
   T3CodeTicketStarts,
   Readonly<{
-    /**
-     * Starts a ticket in the caller's own T3 Code: fills their prompt with
-     * the ticket, launches the thread, stores it and records it in the
-     * ticket's activity. A retry with the same request id returns the stored
-     * start. The ticket's status and assignees are left alone.
-     */
     start: (
       ticketId: string,
       input: StartT3CodeTicketInput
@@ -121,8 +112,6 @@ const make = Effect.gen(function* () {
     )
   })
 
-  // The start doesn't change the ticket's file, so its activity is recorded
-  // against the file as it is.
   const recordStart = Effect.fn("T3CodeTicketStarts.recordStart")(function* (
     ticketId: string,
     row: StartRow
@@ -201,14 +190,11 @@ const make = Effect.gen(function* () {
         .onConflictDoNothing()
         .returning()
         .pipe(Effect.orDie)
-      // A concurrent retry stored it first, and records its activity.
       if (stored === undefined) {
         const winner = yield* findStart(scope.userId, input.clientRequestId)
         return toStart(yield* Effect.fromOption(winner).pipe(Effect.orDie))
       }
 
-      // Without its activity the start is undone, so a retry records it; T3
-      // Code returns the same thread for the same request id.
       yield* recordStart(ticket.id, stored).pipe(
         Effect.onError(() =>
           db

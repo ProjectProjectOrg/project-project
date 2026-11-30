@@ -21,10 +21,6 @@ import { PromptPreview } from "./PromptPreview"
 
 const isTemplateInvalid = Schema.is(T3CodeTemplateInvalid)
 
-/**
- * The prompt a member's tickets start with: an editor where fields are
- * chips (typed with `/`), a preview with an example ticket, and save.
- */
 export function PromptSettingsRow({
   settings,
   save
@@ -40,11 +36,8 @@ export function PromptSettingsRow({
   const [unknownFields, setUnknownFields] = useState<ReadonlyArray<string>>([])
   const [failed, setFailed] = useState(false)
   const [saving, setSaving] = useState(false)
-  // Saving shows "Saved" until the next edit.
   const [justSaved, setJustSaved] = useState(false)
-  // Outside the editor's remount, so a save keeps the preview open.
   const [previewing, setPreviewing] = useState(false)
-  // Saving or resetting reloads the editor with what was stored.
   const [version, setVersion] = useState(0)
 
   const submit = async (promptTemplate: string | null) => {
@@ -69,8 +62,6 @@ export function PromptSettingsRow({
         exit.value.promptTemplate ?? exit.value.defaultPromptTemplate
       latestDraft.current = stored
       setDraft(stored)
-      // Only Save says "Saved"; going back to the default isn't a save
-      // the member pressed.
       setJustSaved(promptTemplate !== null)
       setVersion((current) => current + 1)
     }

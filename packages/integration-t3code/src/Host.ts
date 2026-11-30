@@ -4,12 +4,6 @@ import type * as Effect from "effect/Effect"
 
 type SealedSecret = Readonly<{ ciphertext: string; nonce: string; tag: string }>
 
-/**
- * What the package needs from ProjectProject: secret encryption, and a check
- * that a URL a member typed points at a public address, since the server
- * fetches it. `allowLocalAddresses` lets development reach a T3 Code on
- * loopback over plain http.
- */
 export class T3CodeHost extends Context.Service<
   T3CodeHost,
   Readonly<{

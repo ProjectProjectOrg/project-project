@@ -33,8 +33,6 @@ export type SelectOption<Value extends string> = Readonly<{
   value: Value
   label: ReactNode
   textValue?: string
-  // A line under the label in the menu (what the choice does); the trigger
-  // shows the label alone.
   description?: string
   icon?: IconComponent
   separated?: boolean
@@ -420,8 +418,6 @@ function SelectItem({
         menuItemClass,
         "group/choice",
         choiceItemClass,
-        // With a description the row grows to two lines; the dot and icon
-        // stay level with the label.
         description !== undefined &&
           "items-start [&>[aria-hidden]]:mt-0.5 [&>svg]:mt-0.5",
         className

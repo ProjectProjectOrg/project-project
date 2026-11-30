@@ -24,10 +24,6 @@ import { m } from "@/paraglide/messages"
 
 import { SearchPicker } from "./SearchPicker"
 
-/**
- * For each organization the member is in, which project in their T3 Code
- * each project's tickets start in.
- */
 export function T3CodeProjects() {
   const orgs = useAtomValue(userOrgs())
   return (

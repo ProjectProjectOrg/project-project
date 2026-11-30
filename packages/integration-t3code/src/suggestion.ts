@@ -1,12 +1,7 @@
-/** How T3 Code names a GitHub repository: `github.com/owner/name`, lowercase. */
 export const githubRepositoryKey = (
   repository: Readonly<{ owner: string; name: string }>
 ) => `github.com/${repository.owner}/${repository.name}`.toLowerCase()
 
-/**
- * The T3 Code project for one of the project's GitHub repositories. Only an
- * unambiguous match counts: no match, or several, suggests nothing.
- */
 export const suggestT3Project = (
   repositories: ReadonlyArray<Readonly<{ owner: string; name: string }>>,
   t3Projects: ReadonlyArray<Readonly<{ id: string; repository: string | null }>>

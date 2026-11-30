@@ -311,7 +311,6 @@ export class FigmaError extends Schema.TaggedError<FigmaError>()(
   { httpApiStatus: 502 }
 ) {}
 
-/** Why the address a member pasted can't be used to reach their T3 Code. */
 export const T3CodeAddressReason = Schema.Literals([
   "invalid_url",
   "not_https",
@@ -333,7 +332,6 @@ export class T3CodeNotConnected extends Schema.TaggedError<T3CodeNotConnected>()
   { httpApiStatus: 409 }
 ) {}
 
-/** The sign-in ran out (`expired`) or T3 Code no longer accepts it (`revoked`). */
 export const T3CodeReconnectReason = Schema.Literals(["expired", "revoked"])
 export type T3CodeReconnectReason = Schema.Schema.Type<
   typeof T3CodeReconnectReason
@@ -345,28 +343,24 @@ export class T3CodeReconnectRequired extends Schema.TaggedError<T3CodeReconnectR
   { httpApiStatus: 401 }
 ) {}
 
-/** The member hasn't picked a T3 Code project for this project's tickets. */
 export class T3CodeProjectNotChosen extends Schema.TaggedError<T3CodeProjectNotChosen>()(
   "T3CodeProjectNotChosen",
   {},
   { httpApiStatus: 409 }
 ) {}
 
-/** The member approved ProjectProject to read their T3 Code, not to start threads. */
 export class T3CodeCannotStartThreads extends Schema.TaggedError<T3CodeCannotStartThreads>()(
   "T3CodeCannotStartThreads",
   {},
   { httpApiStatus: 403 }
 ) {}
 
-/** A prompt template uses placeholders that aren't fields. */
 export class T3CodeTemplateInvalid extends Schema.TaggedError<T3CodeTemplateInvalid>()(
   "T3CodeTemplateInvalid",
   { placeholders: Schema.Array(Schema.String) },
   { httpApiStatus: 400 }
 ) {}
 
-/** `detail` is T3 Code's own explanation, when it refused something. */
 export class T3CodeError extends Schema.TaggedError<T3CodeError>()(
   "T3CodeError",
   { reason: Schema.String, detail: Schema.optional(Schema.String) },

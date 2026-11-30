@@ -20,7 +20,6 @@ const notConnected = () =>
     label: m.profile_connections_status_not_connected()
   }) satisfies ConnectionStatus
 
-/** A connection whose last check failed still counts, but needs a look. */
 export const accountStatus = (
   account: Readonly<{ connected: boolean; lastCheckError?: string | null }>
 ) => {
@@ -34,7 +33,6 @@ export const accountStatus = (
   return connected()
 }
 
-/** Slack is one link per organization that has a workspace. */
 export const slackStatus = (
   profiles: ReadonlyArray<Readonly<{ slackUserId: string | null }>>
 ) => {

@@ -31,7 +31,6 @@ export type ActivityValue = Data.TaggedEnum<{
   people: Readonly<{ ids: ReadonlyArray<string> }>
   tags: Readonly<{ names: ReadonlyArray<string> }>
   ticket: Readonly<{ id: string }>
-  // Something outside ProjectProject, opened in a new tab when it has a link.
   external: Readonly<{ text: string; href: string | null }>
 }>
 export const ActivityValue = Data.taggedEnum<ActivityValue>()

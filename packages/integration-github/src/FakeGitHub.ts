@@ -379,7 +379,6 @@ export const layer = (statePath: string) =>
           repoOf(owner, name).pipe(
             Effect.map(({ repo }) => repo.branches.includes(branch))
           ),
-        // The fake keeps no files.
         readInstallationFile: () => Effect.succeed(null)
       })
     })

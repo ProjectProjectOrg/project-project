@@ -67,7 +67,6 @@ export type CommandContext = Readonly<{
   canCreateProjects: boolean
   hasFeedbackDraft: boolean
   canSendFeedback: boolean
-  // The viewer connected their own T3 Code.
   t3codeConnected: boolean
   canHoldChildren: boolean
   project: ProjectDetail | null

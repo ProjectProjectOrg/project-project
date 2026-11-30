@@ -2,7 +2,6 @@ import type { T3CodePromptField } from "@pp/shared"
 
 import { m } from "@/paraglide/messages"
 
-/** What each template field is called in the editor, and what it holds. */
 export const PROMPT_FIELD_TEXT = {
   "ticket.id": [m.t3code_field_ticket_id, m.t3code_field_ticket_id_hint],
   "ticket.title": [

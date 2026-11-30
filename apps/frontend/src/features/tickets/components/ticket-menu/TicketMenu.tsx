@@ -416,8 +416,6 @@ function TicketMenuItems({
   ))
 }
 
-// Opens cmd+k's composer that starts the ticket in the member's T3 Code.
-// The project keeps what it shows loaded, so it opens filled in.
 function StartInT3CodeItem({ onOpen }: Readonly<{ onOpen: () => void }>) {
   return (
     <DropdownMenuItem onClick={onOpen} className="cursor-pointer">
