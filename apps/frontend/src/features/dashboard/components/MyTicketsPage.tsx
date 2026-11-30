@@ -38,7 +38,6 @@ function OpenSummary({ orgSlug }: Readonly<{ orgSlug: string }>) {
   )
 }
 
-// My tickets keeps its own display properties, not each project's.
 const DISPLAY_SCOPE_HIDDEN = [
   "related",
   "duplicates",

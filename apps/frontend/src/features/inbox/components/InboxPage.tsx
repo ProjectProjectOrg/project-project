@@ -37,6 +37,7 @@ import {
 import { InboxEntryRow } from "@/features/inbox/components/InboxEntryRow"
 import { InboxTicketPane } from "@/features/inbox/components/InboxTicketPane"
 import { useInboxPolling } from "@/features/inbox/hooks/useInboxPolling"
+import { unreadCount } from "@/features/inbox/lib/entries"
 import {
   groupByDay,
   rememberEntries,
@@ -102,11 +103,14 @@ function useInboxFailure(req: InboxRequest) {
   return failures.find((failure) => failure !== null) ?? null
 }
 
-function Header({ req }: Readonly<{ req: InboxRequest }>) {
+function Header({
+  req,
+  loaded
+}: Readonly<{ req: InboxRequest; loaded: number }>) {
   const count = useAtomValue(
     unreadInboxCount(inboxCountRequest(req.params.orgSlug))
   )
-  const unread = AsyncResult.isSuccess(count) ? count.value : 0
+  const unread = AsyncResult.isSuccess(count) ? count.value : loaded
   const readAll = useAtomSet(readAllInboxEntries(req))
   const failure = useInboxFailure(req)
   return (
@@ -329,13 +333,21 @@ export function InboxPage() {
   const growing =
     AsyncResult.isInitial(result) && AsyncResult.isSuccess(earlier)
   const viewReq = growing ? earlierReq : req
+  const viewResult = growing ? earlier : result
   return (
     <HotkeysProvider scope="inbox">
       <div className="flex min-h-0 flex-1 flex-col gap-3 lg:h-[calc(100dvh-5.5rem)] lg:flex-none">
-        <Header req={viewReq} />
+        <Header
+          req={viewReq}
+          loaded={
+            AsyncResult.isSuccess(viewResult)
+              ? unreadCount(viewResult.value)
+              : 0
+          }
+        />
         <div className="-mx-6 -mb-6 flex min-h-0 flex-1 flex-col">
           <AsyncView
-            result={growing ? earlier : result}
+            result={viewResult}
             reset={refresh}
             contained
             onInitial={() => null}

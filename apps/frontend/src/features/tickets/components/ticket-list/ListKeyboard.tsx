@@ -23,7 +23,6 @@ function TicketListHotkeys() {
   return null
 }
 
-// j/k and the arrows through a ticket list, wherever its tickets come from.
 export function TicketListKeyboard({
   onSectionsChange,
   children
@@ -49,8 +48,6 @@ function ReturnToTicket({
   return null
 }
 
-// A project's list, which also brings focus back to the ticket you opened
-// from it once that row is shown again.
 export function ListKeyboardProvider({
   children
 }: Readonly<{ children: ReactNode }>) {

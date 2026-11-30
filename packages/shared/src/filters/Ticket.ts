@@ -230,8 +230,6 @@ export const RECENT_TICKETS_LIMIT = 5
 
 export const MyTicketsSearchQuery = Schema.Struct({
   q: Schema.optional(Schema.String),
-  // Also the tickets finished in the last few days; without it, only open
-  // tickets.
   finished: Schema.optional(Schema.Literal("include"))
 })
 export type MyTicketsSearchQuery = typeof MyTicketsSearchQuery.Type

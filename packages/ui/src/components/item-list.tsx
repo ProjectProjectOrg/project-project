@@ -16,16 +16,6 @@ import { stepItem } from "../lib/listKeyboard"
 import { cn } from "../lib/utils"
 import { listGridClassName, listRowHeight } from "./list-row"
 
-/*
- * The parts every ticket list shares, whatever its data: rows that only
- * mount what's in view, a page that loads the next page as you near the end,
- * a toolbar that stays pinned while the list scrolls under it, and a floor
- * that keeps the page from jumping when a row leaves. Rows are ListRows in
- * listGridClassName's grid; ListHoverScope around the list adds the gliding
- * hover. The list lives in a scroll root marked [data-scroll-root] whose
- * content is marked [data-scroll-content].
- */
-
 const ROW_GAP = 4
 const ROW_STRIDE = listRowHeight + ROW_GAP
 
@@ -36,13 +26,8 @@ type KeyboardSection = Readonly<{
 
 type KeyboardContextValue = Readonly<{
   register: (element: HTMLElement, section: KeyboardSection) => () => void
-  // Moves focus one row up or down, across sections. From a key the caller
-  // binds (j/k); `arrow` steps only while a row is focused.
   step: (event: KeyboardEvent, to: 1 | -1, arrow: boolean) => void
-  // Focuses the row with this key if one is shown; false when it isn't.
   focus: (key: string) => boolean
-  // While the keyboard moves focus, the row under a still pointer shouldn't
-  // light up; the pointer's next movement hands hover back.
   ignoreHoverUntilMouseMoves: () => void
 }>
 
@@ -59,20 +44,12 @@ const shownSections = (sections: Map<HTMLElement, KeyboardSection>) =>
     )
     .map(([, section]) => section)
 
-/*
- * Moves focus through every Rows inside it, in page order, as one list:
- * ArrowUp and ArrowDown while a row is focused, and whatever keys the caller
- * binds to `step` from useItemListKeyboard. `scope` is the hotkey scope the
- * arrows listen in.
- */
 function Keyboard({
   scope,
   onSectionsChange,
   children
 }: Readonly<{
   scope: string
-  // Runs whenever a Rows joins or changes, for focusing a row that only just
-  // arrived (the one you came back from).
   onSectionsChange?: () => void
   children: ReactNode
 }>) {
@@ -168,9 +145,6 @@ function Keyboard({
   )
 }
 
-// The keyboard around this list, for binding keys to `step`, focusing a row
-// by key (returning to the one you came from) and quieting hover. Outside a
-// Keyboard, it does nothing.
 export function useItemListKeyboard() {
   return use(KeyboardContext) ?? NO_KEYBOARD
 }
@@ -184,6 +158,7 @@ const NO_KEYBOARD: KeyboardContextValue = {
 
 function Rows({
   rowKeys,
+  renderKeys = rowKeys,
   navigable,
   scrollTo = null,
   total = 0,
@@ -191,54 +166,52 @@ function Rows({
   children
 }: Readonly<{
   rowKeys: ReadonlyArray<string>
-  // Rows the keyboard steps through; all of them unless this says no (a
-  // ticket still being created, say).
+  renderKeys?: ReadonlyArray<string>
   navigable?: (index: number) => boolean
   total?: number
   footer?: ReactNode
-  // Brings a row into view without moving focus (a ticket just created
-  // from a field that keeps it).
   scrollTo?: Readonly<{ index: number }> | null
   children: (index: number) => ReactNode
 }>) {
   const listRef = useRef<HTMLDivElement>(null)
-  const [reveal, setReveal] = useState<Readonly<{ index: number }> | null>(null)
+  const [reveal, setReveal] = useState<Readonly<{ key: string }> | null>(null)
   const keyboard = use(KeyboardContext)
   const keys = rowKeys.filter(
     (_, index) => navigable === undefined || navigable(index)
   )
   const keysSignature = keys.join("\n")
-  const latestKeys = useRef(rowKeys)
-  useLayoutEffect(() => {
-    latestKeys.current = rowKeys
-  })
   useLayoutEffect(() => {
     const element = listRef.current
     if (keyboard === null || element === null) return undefined
     return keyboard.register(element, {
       keys: keysSignature === "" ? [] : keysSignature.split("\n"),
-      reveal: (key) => setReveal({ index: latestKeys.current.indexOf(key) })
+      reveal: (key) => setReveal({ key })
     })
   }, [keyboard, keysSignature])
   const count = rowKeys.length
   const range = useVisibleRows(listRef, count, ROW_STRIDE)
-  const [focusedIndex, setFocusedIndex] = useState(-1)
-  const revealed = useRef<Readonly<{ index: number }> | null>(null)
-  const revealIndex = reveal?.index ?? -1
+  const [focusedKey, setFocusedKey] = useState<string | null>(null)
+  const focusedIndex = focusedKey === null ? -1 : rowKeys.indexOf(focusedKey)
+  const revealed = useRef<Readonly<{ key: string }> | null>(null)
+  const revealIndex = reveal === null ? -1 : rowKeys.indexOf(reveal.key)
   const scrolled = useRef<Readonly<{ index: number }> | null>(null)
   const scrollIndex = scrollTo?.index ?? -1
 
   useLayoutEffect(() => {
     if (reveal === null || reveal === revealed.current) return
+    if (revealIndex < 0) {
+      revealed.current = reveal
+      return
+    }
     const list = listRef.current
     const row = list?.querySelector<HTMLElement>(
-      `:scope > ul > li[aria-posinset="${reveal.index + 1}"]`
+      `:scope > ul > li[aria-posinset="${revealIndex + 1}"]`
     )
     const link = row?.querySelector<HTMLElement>("[data-item-link]")
     if (!list || !row || !link) return
     revealed.current = reveal
     link.focus({ preventScroll: true })
-    bringIntoView(list, row, reveal.index, "nearest")
+    bringIntoView(list, row, revealIndex, "nearest")
   })
 
   useLayoutEffect(() => {
@@ -287,7 +260,7 @@ function Rows({
         >
           {rows.map((index) => (
             <RowSlot
-              key={rowKeys[index]}
+              key={renderKeys[index]}
               rowKey={rowKeys[index]}
               index={index}
               count={count}
@@ -296,7 +269,7 @@ function Rows({
                   ? (index - first) * ROW_STRIDE
                   : undefined
               }
-              onFocus={setFocusedIndex}
+              onFocus={setFocusedKey}
               render={children}
             />
           ))}
@@ -315,8 +288,6 @@ function Rows({
   )
 }
 
-// The part of the scroll area rows can be read in: below the pinned toolbar
-// and the section header pinned under it.
 const visibleBand = (root: HTMLElement, row: HTMLElement) => {
   const rootRect = root.getBoundingClientRect()
   const pinned =
@@ -349,8 +320,6 @@ const bringIntoView = (
   root.scrollTop += top - target
 }
 
-// The list re-renders on its own when its position or the viewport moves;
-// rows whose data didn't change skip that render.
 const RowSlot = memo(function RowSlot({
   rowKey,
   index,
@@ -363,7 +332,7 @@ const RowSlot = memo(function RowSlot({
   index: number
   pinnedOffset: number | undefined
   count: number
-  onFocus: (index: number) => void
+  onFocus: (key: string) => void
   render: (index: number) => ReactNode
 }>) {
   return (
@@ -382,7 +351,7 @@ const RowSlot = memo(function RowSlot({
       data-item-key={rowKey}
       aria-posinset={index + 1}
       aria-setsize={count}
-      onFocusCapture={() => onFocus(index)}
+      onFocusCapture={() => onFocus(rowKey)}
     >
       {render(index)}
     </li>
@@ -400,7 +369,6 @@ function AutoLoad({
   cursor: string | null
   enabled: boolean
   loadMore: () => void
-  // How many rows before the end the next page starts loading.
   aheadRows: number
   rootSelector?: string
   children: ReactNode
@@ -410,9 +378,15 @@ function AutoLoad({
   useEffect(() => {
     const element = sentinel.current
     if (!element || !enabled || cursor === null) return undefined
+    let active = true
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (!entry.isIntersecting || requestedCursor.current === cursor) return
+        if (
+          !active ||
+          !entry.isIntersecting ||
+          requestedCursor.current === cursor
+        )
+          return
         requestedCursor.current = cursor
         loadMore()
       },
@@ -422,7 +396,10 @@ function AutoLoad({
       }
     )
     observer.observe(element)
-    return () => observer.disconnect()
+    return () => {
+      active = false
+      observer.disconnect()
+    }
   }, [cursor, enabled, loadMore, aheadRows, rootSelector])
   return (
     <div ref={sentinel} className="flex justify-center py-2">
@@ -497,13 +474,6 @@ function Toolbar({
   )
 }
 
-// Scrolled to the bottom, a list that loses a row (deleted, archived, moved
-// out of the view) would pull the page down by that row: the browser clamps
-// the scroll to the shorter page. The floor holds the page's old extent with
-// an invisible marker in the scroll root, so the rows below slide up into
-// the space instead, and gives the space back as you scroll up. It only
-// holds while some of the content stays in view, so a filter that empties
-// the list doesn't leave you facing a blank page.
 function ScrollFloor() {
   const marker = useRef<HTMLSpanElement>(null)
 
@@ -549,7 +519,6 @@ function ScrollFloor() {
   return <span ref={marker} hidden />
 }
 
-// The height one row takes in the list, its gap included.
 export const itemListRowStride = ROW_STRIDE
 
 export const ItemList = { Keyboard, Toolbar, Rows, AutoLoad, ScrollFloor }

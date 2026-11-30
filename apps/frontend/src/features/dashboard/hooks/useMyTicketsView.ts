@@ -17,11 +17,8 @@ const flagCodec = createLocalStorageCodec(Schema.Boolean)
 
 const DEFAULT_GROUPING: DashboardGrouping = "status"
 
-// Whether rows and cards name their project; off when the list is already
-// grouped by project.
 export const ProjectChipShown = createContext(true)
 
-// What My tickets shows, kept per person and organization.
 export function useMyTicketsView(orgSlug: string) {
   const key = `${useAtomValue(currentUserId) ?? ""}:${orgSlug}`
   const [grouping, setGrouping] = useLocalStorageState(

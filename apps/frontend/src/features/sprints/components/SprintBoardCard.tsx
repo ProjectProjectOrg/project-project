@@ -36,7 +36,6 @@ function SprintBoardCardImpl({
   pendingKey?: boolean
   ticket: Ticket
   members: ReadonlyArray<Member>
-  // On a board that mixes projects: the ticket's project, shown as a chip.
   project?: Project
 }>) {
   const onPatch = useAtomSet(update.patch(ticket.id))

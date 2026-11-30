@@ -32,8 +32,6 @@ const DEFAULT_HIDDEN: ReadonlyArray<DisplayProperty> = [
 
 const hiddenCodec = createLocalStorageCodec(Schema.Array(Schema.String))
 
-// A page that mixes projects keeps one set for itself instead of each
-// project's own: the name it is saved under and what starts hidden.
 export const DisplayPropertiesScope = createContext<Readonly<{
   name: string
   hidden: ReadonlyArray<DisplayProperty>

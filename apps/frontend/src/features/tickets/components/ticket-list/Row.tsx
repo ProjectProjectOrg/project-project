@@ -60,7 +60,6 @@ export type RowProps = Readonly<{
   members: ReadonlyArray<Member>
   contextParent?: ParentFilter
   showSprint?: boolean
-  // On a list that mixes projects: the ticket's project, shown as a chip.
   project?: Project
   pending?: boolean
   editable?: boolean

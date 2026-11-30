@@ -127,7 +127,11 @@ export function StatusGroupedList(props: GroupedListProps) {
             />
           }
           groups={value.columns
-            .filter((column) => column.phase !== "finished" && column.count > 0)
+            .filter(
+              (column) =>
+                (req.finished || column.phase !== "finished") &&
+                column.count > 0
+            )
             .map((column) => {
               const Icon = getStatusIcon(column.icon)
               return {

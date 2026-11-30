@@ -52,10 +52,7 @@ export type OrgTicketsRequest<View extends OrgTicketsView = OrgTicketsView> =
   Readonly<{
     _view: View
     params: Readonly<{ orgSlug: string }>
-    // Title or ticket id; absent when nothing is searched, so the unsearched
-    // view keeps one key.
     q?: string
-    // Also the tickets finished in the last few days.
     finished?: true
   }>
 
@@ -574,8 +571,13 @@ export const myTicketBoard = Atom.family((req: MyTicketsRequest) => {
   return Atom.readable(
     (get) => {
       const mine = get(myTickets(req))
-      return AsyncResult.flatMap(mine, ({ tickets }) => {
-        const slugs = [...new Set(tickets.map(({ project }) => project.slug))]
+      return AsyncResult.flatMap(mine, ({ tickets, statusCounts }) => {
+        const slugs = [
+          ...new Set([
+            ...tickets.map(({ project }) => project.slug),
+            ...statusCounts.map(({ projectSlug }) => projectSlug)
+          ])
+        ]
         lastSlugs = slugs
         return AsyncResult.map(
           AsyncResult.all([
@@ -615,7 +617,7 @@ export const myTicketBoard = Atom.family((req: MyTicketsRequest) => {
               )
             }))
             const finished = new Set(
-              columns
+              merged.columns
                 .filter((column) => column.phase === "finished")
                 .map((column) => column.key)
             )

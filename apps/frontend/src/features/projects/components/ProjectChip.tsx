@@ -3,7 +3,6 @@ import { Chip } from "@pp/ui/chip"
 
 import { ProjectIconTile } from "@/features/projects/components/ProjectIconTile"
 
-// Which project a ticket belongs to, on rows and cards that mix projects.
 export function ProjectChip({
   orgSlug,
   project

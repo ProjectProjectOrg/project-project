@@ -41,12 +41,8 @@ const VIEW_ITEMS: ReadonlyArray<SegmentedItem<MyTicketsView>> = [
   { key: "board", label: m.tickets_view_board(), icon: Columns3 }
 ]
 
-// My tickets leaves out what rows here never show: the sprint (rows don't
-// load each project's sprints) and the assignee (always you) stays offered
-// but starts hidden.
 const OFFERED = DISPLAY_PROPERTIES.filter((property) => property !== "sprint")
 
-// The backlog's search and View options, for the tickets assigned to you.
 export function MyTicketsToolbar({
   q,
   onSearch,

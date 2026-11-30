@@ -257,9 +257,7 @@ export type TicketIndexAssignedOptions = TicketIndexAssignedScope &
 
 export type TicketIndexAssignedScope = Readonly<{
   viewerId: string
-  // Finished tickets updated after this also count; null leaves them out.
   doneAfter: Date | null
-  // Title or ticket id, as the backlog's search matches.
   q?: string
 }>
 

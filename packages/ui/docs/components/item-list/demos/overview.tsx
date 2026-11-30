@@ -40,8 +40,6 @@ const TITLES = [
 ] as const
 const PRIORITIES: ReadonlyArray<Priority> = ["urgent", "medium", "low"]
 
-// Enough rows that only the ones in view mount: scroll and watch the
-// rows' count in the inspector stay small.
 const items = (status: Status, count: number) =>
   Array.from({ length: count }, (_, index) => {
     const project = PROJECTS[index % PROJECTS.length]

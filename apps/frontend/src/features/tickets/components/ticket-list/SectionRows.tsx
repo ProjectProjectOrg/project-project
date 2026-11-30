@@ -80,7 +80,8 @@ export function SectionRows({
       <SectionDropProvider drop={drop}>
         <RowSettings>
           <ItemList.Rows
-            rowKeys={items.map(({ key }) => key)}
+            rowKeys={items.map(({ ticket }) => ticket.id)}
+            renderKeys={items.map(({ key }) => key)}
             navigable={(index) => !items[index].pending}
             scrollTo={scrollTo}
             total={total}

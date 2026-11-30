@@ -76,3 +76,6 @@ export const markAllEntriesRead = (entries: InboxEntries, upTo: Date) =>
       ? readEntry(entry)
       : entry
   )
+
+export const unreadCount = (entries: InboxEntries) =>
+  entries.filter((entry) => entry.state === "unread").length
