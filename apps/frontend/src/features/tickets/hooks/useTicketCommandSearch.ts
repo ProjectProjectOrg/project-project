@@ -28,6 +28,10 @@ type ShownText = Readonly<{
 
 const NO_TEXT: ShownText = { query: "", hits: [] }
 
+type FinishedText = ReadonlyMap<string, ReadonlyArray<TicketTextHit>>
+
+const NO_FINISHED: FinishedText = new Map()
+
 const RECENT_LIMIT = 6
 const PROJECT_BONUS = 20
 const TITLE_LIMIT = 20
@@ -95,11 +99,14 @@ export function useTicketCommandSearch(
   const textQuery = inProject && query.length >= TEXT_SEARCH_MIN
   const [debounced] = useDebouncedValue(query, { wait: TEXT_SEARCH_WAIT_MS })
   const textSearch = textQuery && debounced.length >= TEXT_SEARCH_MIN
+  const [finished, setFinished] = useState<FinishedText>(NO_FINISHED)
+  const finishedKey = `${projectSlug}\u0000${debounced}`
+  const remembered = textSearch ? finished.get(finishedKey) : undefined
   const titlesResult = useAtomValue(
     inProject ? ticketTitles({ orgSlug, slug: projectSlug }) : idleTicketTitles
   )
   const textResult = useAtomValue(
-    textSearch
+    textSearch && remembered === undefined
       ? ticketTextSearch({
           params: { orgSlug, slug: projectSlug },
           q: debounced
@@ -110,12 +117,16 @@ export function useTicketCommandSearch(
     recentTickets(recentTicketsRequest(orgSlug))
   )
   const [shownText, setShownText] = useState<ShownText>(NO_TEXT)
-  if (
-    textSearch &&
-    Result.isSuccess(textResult) &&
-    shownText.hits !== textResult.value
-  ) {
-    setShownText({ query: debounced, hits: textResult.value })
+  const arrived =
+    textSearch && remembered === undefined && Result.isSuccess(textResult)
+      ? textResult.value
+      : undefined
+  if (arrived !== undefined) {
+    setFinished(new Map(finished).set(finishedKey, arrived))
+  }
+  const currentHits = remembered ?? arrived
+  if (currentHits !== undefined && shownText.hits !== currentHits) {
+    setShownText({ query: debounced, hits: currentHits })
   }
   const textHits = matchingTextHits(shownText, textQuery, query)
   if (query === "") return { recent: [], found: [] }
