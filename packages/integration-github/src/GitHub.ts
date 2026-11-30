@@ -132,6 +132,34 @@ export class GitHub extends Context.Service<
       knownBranches: ReadonlySet<string>,
       reserve?: number
     ) => Effect.Effect<RawProjectStates, RepoGone | RateLimited | GitHubError>
+    fetchUserProjectStates: (
+      owner: string,
+      name: string,
+      branches: ReadonlyArray<string>,
+      userId: string
+    ) => Effect.Effect<
+      RawProjectStates,
+      GitHubTokenExpired | RepoGone | RateLimited | GitHubError
+    >
+    discoverUserProjectStates: (
+      owner: string,
+      name: string,
+      branchQuery: string,
+      knownBranches: ReadonlySet<string>,
+      userId: string
+    ) => Effect.Effect<
+      RawProjectStates,
+      GitHubTokenExpired | RepoGone | RateLimited | GitHubError
+    >
+    branchExistsUser: (
+      owner: string,
+      name: string,
+      branch: string,
+      userId: string
+    ) => Effect.Effect<
+      boolean,
+      GitHubTokenExpired | RepoGone | RateLimited | GitHubError
+    >
     listInstallationBranches: (
       installationId: string,
       owner: string,
@@ -631,6 +659,63 @@ const make = Effect.gen(function* () {
     ).pipe(provideRequestServices)
   })
 
+  const fetchUserProjectStates = Effect.fn("GitHub.fetchUserProjectStates")(
+    function* (
+      owner: string,
+      name: string,
+      branches: ReadonlyArray<string>,
+      userId: string
+    ) {
+      const token = yield* tokenFor(userId)
+      return yield* ProjectState.fetchProjectStatesWithToken(
+        token,
+        owner,
+        name,
+        branches,
+        "user",
+        userId
+      ).pipe(provideRequestServices)
+    }
+  )
+
+  const discoverUserProjectStates = Effect.fn(
+    "GitHub.discoverUserProjectStates"
+  )(function* (
+    owner: string,
+    name: string,
+    branchQuery: string,
+    knownBranches: ReadonlySet<string>,
+    userId: string
+  ) {
+    const token = yield* tokenFor(userId)
+    return yield* ProjectState.discoverProjectStatesWithToken(
+      token,
+      owner,
+      name,
+      branchQuery,
+      knownBranches,
+      "user",
+      userId
+    ).pipe(provideRequestServices)
+  })
+
+  const branchExistsUser = Effect.fn("GitHub.branchExistsUser")(function* (
+    owner: string,
+    name: string,
+    branch: string,
+    userId: string
+  ) {
+    const token = yield* tokenFor(userId)
+    return yield* ProjectState.branchExistsWithToken(
+      token,
+      owner,
+      name,
+      branch,
+      "user",
+      userId
+    ).pipe(provideRequestServices)
+  })
+
   const listInstallationBranches = Effect.fn("GitHub.listInstallationBranches")(
     function* (
       installationId: string,
@@ -727,6 +812,9 @@ const make = Effect.gen(function* () {
     openPullRequestAsUser,
     fetchInstallationProjectStates,
     discoverInstallationProjectStates,
+    fetchUserProjectStates,
+    discoverUserProjectStates,
+    branchExistsUser,
     listInstallationBranches,
     branchExistsInstallation
   })

@@ -122,6 +122,12 @@ export class Markdown extends Context.Service<
       orgSlug: string,
       slug: string
     ) => Effect.Effect<ReadonlyArray<string>, MarkdownError>
+    scanTicketFiles: <Id extends string, A>(
+      orgSlug: string,
+      slug: string,
+      ids: ReadonlyArray<Id>,
+      select: (id: Id, content: string) => A | null
+    ) => Effect.Effect<ReadonlyArray<A>, MarkdownError>
     readGroupFile: (
       orgSlug: string,
       slug: string,
@@ -436,6 +442,44 @@ const make = Effect.gen(function* () {
       path: `orgs/${orgSlug}/projects/${slug}/tickets/${id}.md`,
       content
     }
+  })
+
+  const scanTicketFiles = Effect.fn("Markdown.scanTicketFiles")(function* <
+    Id extends string,
+    A
+  >(
+    orgSlug: string,
+    slug: string,
+    ids: ReadonlyArray<Id>,
+    select: (id: Id, content: string) => A | null
+  ) {
+    yield* ensureSafeOrgAndProject(orgSlug, slug)
+    const files = yield* Effect.forEach(
+      ids.filter((id) => isSafeTicketId(id)),
+      (id) => {
+        const file = ticketFilePath(orgSlug, slug, id)
+        return fs.readFileString(file, "utf8").pipe(
+          Effect.map((content) => select(id, content)),
+          Effect.catch((cause) =>
+            cause.reason._tag === "NotFound"
+              ? Effect.succeed(null)
+              : Effect.fail(
+                  new MarkdownError({
+                    cause,
+                    message: `read failed: ${file}`
+                  })
+                )
+          )
+        )
+      },
+      { concurrency: 64 }
+    )
+    const selected = files.filter((file) => file !== null)
+    yield* Effect.annotateCurrentSpan({
+      files: files.length,
+      selected: selected.length
+    })
+    return selected
   })
 
   const createTicketFile = Effect.fn("Markdown.createTicketFile")(function* (
@@ -1079,6 +1123,7 @@ const make = Effect.gen(function* () {
     writeTicketWithRegion,
     removeTicketFile,
     listTicketIds,
+    scanTicketFiles,
     readGroupFile,
     readGroupFileRaw,
     createGroupFile,

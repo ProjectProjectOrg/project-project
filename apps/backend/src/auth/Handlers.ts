@@ -24,11 +24,10 @@
 import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
 import { AppApi, CurrentUser } from "@pp/shared"
 import * as Effect from "effect/Effect"
-import { HttpServerRequest } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
 
-import { toWebHeaders } from "../http/toWebHeaders"
 import { AuthInstance } from "./config"
+import { activeOrganizationOf } from "./RequestSession"
 
 export const AuthHandlerLive = HttpApiBuilder.group(
   AppApi,
@@ -40,9 +39,7 @@ export const AuthHandlerLive = HttpApiBuilder.group(
         .handle("me", () =>
           Effect.gen(function* () {
             const user = yield* CurrentUser
-            const request = yield* HttpServerRequest.HttpServerRequest
-            const session = yield* ba.getSession(toWebHeaders(request.headers))
-            return yield* ba.me(user, session?.session.activeOrganizationId)
+            return yield* ba.me(user, yield* activeOrganizationOf(ba))
           }).pipe(Effect.orDie)
         )
         .handle("updateSettings", ({ payload }) =>

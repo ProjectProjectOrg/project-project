@@ -76,7 +76,16 @@ it.effect(
           return content === undefined
             ? Effect.fail(new NotFound())
             : Effect.succeed({ path: id, content })
-        }
+        },
+        scanRaw: (_org, _slug, ids, select) =>
+          Effect.succeed(
+            ids.flatMap((id) => {
+              const content = files.get(id)
+              const selected =
+                content === undefined ? null : select(id, content)
+              return selected === null ? [] : [selected]
+            })
+          )
       })
     )
 
@@ -95,6 +104,42 @@ it.effect(
     }).pipe(Effect.provide(layer))
   }
 )
+
+it.effect("textSearch never reads tickets the index marks archived", () => {
+  const files = new Map([
+    ["T-1", "---\nstatus: todo\ntype: null\ntitle: Live\n---\nneedle"],
+    ["T-2", "---\nstatus: todo\ntype: null\ntitle: Archived\n---\nneedle"]
+  ])
+  const requested: Array<string> = []
+  const docs = makeFakeTicketDocs([...files.keys()])
+  const layer = makeTicketsLayer(
+    "T",
+    Layer.succeed(TicketDocs.TicketDocs, {
+      ...docs.service,
+      scanRaw: (_org, _slug, ids, select) =>
+        Effect.sync(() => {
+          requested.push(...ids)
+          return ids.flatMap((id) => {
+            const content = files.get(id)
+            const selected = content === undefined ? null : select(id, content)
+            return selected === null ? [] : [selected]
+          })
+        })
+    }),
+    {
+      ticketIndex: makeFakeTicketIndex(new Map(), {
+        archivedIds: () => Effect.succeed(["T-2"])
+      })
+    }
+  )
+
+  return Effect.gen(function* () {
+    const queries = yield* TicketQueries.TicketQueries
+    const hits = yield* queries.textSearch({ q: "needle" })
+    expect(hits.map((hit) => hit.id)).toEqual(["T-1"])
+    expect(requested).toEqual(["T-1"])
+  }).pipe(Effect.provide(layer))
+})
 
 it.effect(
   "textSearch keeps the best matches when stronger hits finish later",
@@ -121,7 +166,18 @@ it.effect(
           return id === "T-10"
             ? Effect.yieldNow.pipe(Effect.andThen(file))
             : file
-        }
+        },
+        scanRaw: (_org, _slug, ids, select) =>
+          Effect.succeed(
+            ids
+              .toSorted((a, b) => Number(a === "T-10") - Number(b === "T-10"))
+              .flatMap((id) => {
+                const content = files.get(id)
+                const selected =
+                  content === undefined ? null : select(id, content)
+                return selected === null ? [] : [selected]
+              })
+          )
       })
     )
 

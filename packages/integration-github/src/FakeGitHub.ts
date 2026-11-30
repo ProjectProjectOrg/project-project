@@ -338,6 +338,22 @@ export const layer = (statePath: string) =>
             const now = yield* DateTime.nowAsDate
             return discoveredStates(repo, branchQuery, knownBranches, now)
           }),
+        fetchUserProjectStates: (owner, name, branches) =>
+          Effect.gen(function* () {
+            const { repo } = yield* repoOf(owner, name)
+            const now = yield* DateTime.nowAsDate
+            return projectStates(repo, branches, now)
+          }),
+        discoverUserProjectStates: (owner, name, branchQuery, knownBranches) =>
+          Effect.gen(function* () {
+            const { repo } = yield* repoOf(owner, name)
+            const now = yield* DateTime.nowAsDate
+            return discoveredStates(repo, branchQuery, knownBranches, now)
+          }),
+        branchExistsUser: (owner, name, branch) =>
+          repoOf(owner, name).pipe(
+            Effect.map(({ repo }) => repo.branches.includes(branch))
+          ),
         listInstallationBranches: (
           _installationId,
           owner,
