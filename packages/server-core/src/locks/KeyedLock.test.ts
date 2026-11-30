@@ -68,9 +68,9 @@ describe("KeyedLock", () => {
       Effect.provide(KeyedLock.layer),
       Effect.map(() =>
         expect(
-          spans
-            .filter((span) => Option.isNone(span.parent))
-            .map((span) => span.name)
+          spans.flatMap((span) =>
+            Option.isNone(span.parent) ? [span.name] : []
+          )
         ).toEqual(["KeyedLock.withLock"])
       )
     )
