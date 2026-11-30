@@ -26,7 +26,8 @@ import {
   isBuiltinTypeKey,
   isEpic,
   SprintCompletedImmutable,
-  sprintClaims
+  sprintClaims,
+  GitHubTokenExpired
 } from "@pp/shared"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -529,6 +530,9 @@ export const makeFakeGitHub = (
     openPullRequestAsUser: () => unexpected("GitHub.openPullRequestAsUser"),
     fetchInstallationProjectStates: () =>
       unexpected("GitHub.fetchInstallationProjectStates"),
+    fetchUserProjectStates: () => Effect.fail(new GitHubTokenExpired()),
+    discoverUserProjectStates: () => Effect.fail(new GitHubTokenExpired()),
+    branchExistsUser: () => Effect.fail(new GitHubTokenExpired()),
     discoverInstallationProjectStates:
       overrides.fetchInstallationProjectStates === undefined
         ? () => unexpected("GitHub.discoverInstallationProjectStates")
