@@ -489,6 +489,18 @@ export const BetterAuthLive = Layer.effect(
           catch: (cause) => new BetterAuth.BetterAuthError({ cause })
         })
       }),
+      getSessionWithCookies: Effect.fn("BetterAuth.getSessionWithCookies")(
+        function* (headers: Headers) {
+          const result = yield* Effect.tryPromise({
+            try: () => auth.api.getSession({ headers, returnHeaders: true }),
+            catch: (cause) => new BetterAuth.BetterAuthError({ cause })
+          })
+          return {
+            session: result.response,
+            setCookies: result.headers.getSetCookie()
+          }
+        }
+      ),
       getGithubAccessToken: Effect.fn("BetterAuth.getGithubAccessToken")(
         function* (userId: string) {
           const row = yield* attempt(() =>

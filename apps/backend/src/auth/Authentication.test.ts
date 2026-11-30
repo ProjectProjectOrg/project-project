@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
 import { Authentication } from "@pp/shared"
 import { APIError } from "better-auth/api"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { HttpRouter, HttpServer } from "effect/http"
 import {
@@ -25,7 +26,11 @@ const ProbeLive = HttpApiBuilder.group(ProbeApi, "probe", (handlers) =>
   handlers.handle("me", () => Effect.succeed("ok"))
 )
 
-const statusWhenSessionFailsWith = (cause: unknown) =>
+const epoch = DateTime.toDate(DateTime.makeUnsafe(0))
+
+const respondWith = (
+  getSessionWithCookies: BetterAuth.BetterAuth["Service"]["getSessionWithCookies"]
+) =>
   Effect.acquireUseRelease(
     Effect.sync(() =>
       HttpRouter.toWebHandler(
@@ -33,10 +38,7 @@ const statusWhenSessionFailsWith = (cause: unknown) =>
           Layer.provide(ProbeLive),
           Layer.provide(AuthenticationLive),
           Layer.provide(
-            Layer.mock(BetterAuth.BetterAuth, {
-              getSession: () =>
-                Effect.fail(new BetterAuth.BetterAuthError({ cause }))
-            })
+            Layer.mock(BetterAuth.BetterAuth, { getSessionWithCookies })
           ),
           Layer.provideMerge(HttpServer.layerServices)
         ),
@@ -44,16 +46,20 @@ const statusWhenSessionFailsWith = (cause: unknown) =>
       )
     ),
     ({ handler }) =>
-      Effect.promise(async () => {
-        const response = await handler(
+      Effect.promise(() =>
+        handler(
           new Request("http://localhost/me", {
             headers: { cookie: "better-auth.session_token=t" }
           })
         )
-        return response.status
-      }),
+      ),
     ({ dispose }) => Effect.promise(dispose)
   )
+
+const statusWhenSessionFailsWith = (cause: unknown) =>
+  respondWith(() =>
+    Effect.fail(new BetterAuth.BetterAuthError({ cause }))
+  ).pipe(Effect.map((response) => response.status))
 
 describe("AuthenticationLive", () => {
   it.effect("treats a Better Auth refusal as signed out", () =>
@@ -71,6 +77,29 @@ describe("AuthenticationLive", () => {
         new Error("connection refused")
       )
       expect(status).toBe(500)
+    })
+  )
+
+  it.effect("passes the cookies Better Auth refreshed on to the browser", () =>
+    Effect.gen(function* () {
+      const response = yield* respondWith(() =>
+        Effect.succeed({
+          session: {
+            user: {
+              id: "user-1",
+              email: "a@example.com",
+              name: "A",
+              createdAt: epoch
+            },
+            session: { id: "session-1", expiresAt: epoch }
+          },
+          setCookies: ["better-auth.session_data=fresh; Path=/; HttpOnly"]
+        })
+      )
+      expect(response.status).toBe(200)
+      expect(response.headers.getSetCookie()).toEqual([
+        expect.stringContaining("better-auth.session_data=fresh")
+      ])
     })
   )
 })

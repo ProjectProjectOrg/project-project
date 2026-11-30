@@ -41,7 +41,12 @@ import {
   viewerCookieName
 } from "@pp/shared"
 import * as Effect from "effect/Effect"
-import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http"
+import {
+  Cookies,
+  HttpEffect,
+  HttpServerRequest,
+  HttpServerResponse
+} from "effect/http"
 import * as Layer from "effect/Layer"
 
 import { toWebHeaders } from "../http/toWebHeaders"
@@ -56,15 +61,22 @@ export const AuthenticationLive = Layer.effect(
       sessionCookie: (httpEffect, _options) =>
         Effect.gen(function* () {
           const req = yield* HttpServerRequest.HttpServerRequest
-          const session = yield* ba
-            .getSession(toWebHeaders(req.headers))
+          const { session, setCookies } = yield* ba
+            .getSessionWithCookies(toWebHeaders(req.headers))
             .pipe(
               Effect.catchTag("BetterAuthError", (error) =>
                 isClientRefusal(error)
-                  ? Effect.succeed(null)
+                  ? Effect.succeed({ session: null, setCookies: [] })
                   : Effect.die(error)
               )
             )
+
+          if (setCookies.length > 0) {
+            const cookies = Cookies.fromSetCookie(setCookies)
+            yield* HttpEffect.appendPreResponseHandler((_request, response) =>
+              Effect.succeed(HttpServerResponse.mergeCookies(response, cookies))
+            )
+          }
 
           if (session === null) {
             yield* HttpEffect.appendPreResponseHandler((_request, response) =>

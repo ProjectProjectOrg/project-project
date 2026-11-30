@@ -17,7 +17,9 @@ pgTypes.register(2278, {
 
 export const PgLive = PgClient.layerConfig({
   url: Config.Redacted("DATABASE_URL"),
-  types: Config.succeed(pgTypes)
+  types: Config.succeed(pgTypes),
+  maxConnections: Config.succeed(20),
+  minConnections: Config.succeed(2)
 })
 
 export const DbLive = Layer.effect(Db, makeWithDefaults({ relations }))

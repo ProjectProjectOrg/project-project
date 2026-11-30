@@ -63,6 +63,13 @@ export class BetterAuth extends Context.Service<
       { user: AuthUser; session: AuthSession } | null,
       BetterAuthError
     >
+    getSessionWithCookies: (headers: Headers) => Effect.Effect<
+      Readonly<{
+        session: { user: AuthUser; session: AuthSession } | null
+        setCookies: ReadonlyArray<string>
+      }>,
+      BetterAuthError
+    >
     getGithubAccessToken: (
       userId: string
     ) => Effect.Effect<string, NoGithubToken | BetterAuthError>
