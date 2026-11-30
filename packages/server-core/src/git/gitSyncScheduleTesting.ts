@@ -74,10 +74,18 @@ export const gitTicketScheduleTestLayer = (
   })
 
 export const installationLimitsTestLayer = (
-  budget: BackgroundBudget = { allowed: true, retryAt: null },
+  budget:
+    | BackgroundBudget
+    | ((installationIds: ReadonlyArray<string>) => BackgroundBudget) = {
+    allowed: true,
+    retryAt: null
+  },
   webhooksArriving = false
 ) =>
   Layer.succeed(InstallationLimits, {
-    background: () => Effect.succeed(budget),
+    background: (installationIds) =>
+      Effect.succeed(
+        typeof budget === "function" ? budget(installationIds) : budget
+      ),
     webhooksArriving: () => Effect.succeed(webhooksArriving)
   })

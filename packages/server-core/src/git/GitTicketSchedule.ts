@@ -122,7 +122,11 @@ const make = Effect.gen(function* () {
           lastActivityAt: sql`excluded.last_activity_at`
         }
       })
-      .pipe(Effect.orDie)
+      .pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("Tickets could not be made due", cause)
+        )
+      )
   })
 
   const linkedProject = and(
@@ -269,7 +273,7 @@ const make = Effect.gen(function* () {
         failures
       }
     })
-    const markedDuring = sql`${githubTicketSync.lastActivityAt} > ${startedAt.toISOString()}::timestamptz`
+    const markedDuring = sql`${githubTicketSync.lastActivityAt} >= ${startedAt.toISOString()}::timestamptz`
     yield* db
       .insert(githubTicketSync)
       .values(values)

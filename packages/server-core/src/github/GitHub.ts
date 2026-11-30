@@ -87,7 +87,8 @@ export class GitHub extends Context.Service<
       owner: string,
       name: string,
       branchQuery: string,
-      knownBranches: ReadonlySet<string>
+      knownBranches: ReadonlySet<string>,
+      reserve?: number
     ) => Effect.Effect<RawProjectStates, RepoGone | RateLimited | GitHubError>
     listInstallationBranches: (
       installationId: string,

@@ -49,7 +49,7 @@ export class GitSyncSchedule extends Context.Service<
       projectId: string,
       outcome: DiscoveryOutcome
     ) => Effect.Effect<void>
-    recordFailure: (projectId: string) => Effect.Effect<void>
+    recordFailure: (projectId: string, startedAt: Date) => Effect.Effect<void>
     recordStatus: (
       projectId: string,
       status: SyncStatus,
@@ -90,11 +90,15 @@ const make = Effect.gen(function* () {
           target: githubProjectSync.projectId,
           set: {
             nextSyncAt: sql`least(${githubProjectSync.nextSyncAt}, excluded.next_sync_at)`,
-            requestedAt: sql`excluded.requested_at`,
-            lastActivityAt: sql`excluded.last_activity_at`
+            requestedAt: sql`greatest(${githubProjectSync.requestedAt}, excluded.requested_at)`,
+            lastActivityAt: sql`greatest(${githubProjectSync.lastActivityAt}, excluded.last_activity_at)`
           }
         })
-        .pipe(Effect.orDie)
+        .pipe(
+          Effect.catchCause((cause) =>
+            Effect.logWarning("Discovery could not be requested", cause)
+          )
+        )
     }
   )
 
@@ -148,16 +152,6 @@ const make = Effect.gen(function* () {
       .pipe(Effect.orDie)
   })
 
-  const write = (
-    projectId: string,
-    values: Omit<typeof githubProjectSync.$inferInsert, "projectId">
-  ) =>
-    db
-      .insert(githubProjectSync)
-      .values({ projectId, ...values })
-      .onConflictDoUpdate({ target: githubProjectSync.projectId, set: values })
-      .pipe(Effect.orDie)
-
   const statusValues = (status: SyncStatus) => ({
     tokenStatus: status.tokenStatus,
     repoStatus: status.repoStatus,
@@ -208,12 +202,13 @@ const make = Effect.gen(function* () {
   )
 
   const recordFailure = Effect.fn("GitSyncSchedule.recordFailure")(function* (
-    projectId: string
+    projectId: string,
+    startedAt: Date
   ) {
     const now = yield* DateTime.nowAsDate
     const previous = yield* current(projectId)
     const failures = (previous?.failures ?? 0) + 1
-    yield* write(projectId, {
+    const values = {
       nextSyncAt: nextDiscoveryAt({
         now,
         webhooksArriving: false,
@@ -222,7 +217,18 @@ const make = Effect.gen(function* () {
         retryAt: previous?.retryAt ?? null
       }),
       failures
-    })
+    }
+    yield* db
+      .insert(githubProjectSync)
+      .values({ projectId, ...values })
+      .onConflictDoUpdate({
+        target: githubProjectSync.projectId,
+        set: {
+          ...values,
+          nextSyncAt: sql`case when ${githubProjectSync.requestedAt} > ${startedAt.toISOString()}::timestamptz then ${githubProjectSync.nextSyncAt} else excluded.next_sync_at end`
+        }
+      })
+      .pipe(Effect.orDie)
   })
 
   const recordStatus = Effect.fn("GitSyncSchedule.recordStatus")(function* (

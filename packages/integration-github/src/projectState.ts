@@ -1,4 +1,9 @@
-import { type BranchListResponse, GitHubError, RepoGone } from "@pp/shared"
+import {
+  type BranchListResponse,
+  GitHubError,
+  RateLimited,
+  RepoGone
+} from "@pp/shared"
 import {
   branchMentionsTicketId,
   closingTicketIdsInText,
@@ -7,6 +12,7 @@ import {
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Match from "effect/Match"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 
 import { graphqlFor } from "./clients"
@@ -439,13 +445,35 @@ const branchListFromResponse = (data: ListBranchesResponse) => {
   } satisfies BranchListResponse
 }
 
+const stopAtReserve = (response: unknown, reserve: number | undefined) =>
+  Option.match(
+    reserve === undefined
+      ? Option.none()
+      : GitHubRequest.graphqlCostOf(response),
+    {
+      onNone: () => Effect.void,
+      onSome: (cost) =>
+        cost.remaining <= cost.limit * (reserve ?? 0)
+          ? Effect.fail(
+              new RateLimited({
+                resetAt: Math.ceil(
+                  DateTime.toEpochMillis(DateTime.makeUnsafe(cost.resetAt)) /
+                    1000
+                )
+              })
+            )
+          : Effect.void
+    }
+  )
+
 const discoverBranches = (
   gql: ReturnType<typeof graphqlFor>,
   owner: string,
   name: string,
   branchQuery: string,
   tokenSource: "user" | "installation",
-  scopeKey: string | undefined
+  scopeKey: string | undefined,
+  reserve: number | undefined
 ) =>
   Effect.gen(function* () {
     const discoveredBranches: Array<string> = []
@@ -478,6 +506,8 @@ const discoverBranches = (
           }),
         narrow(["RepoGone", "RateLimited"] as const)
       )
+      yield* stopAtReserve(response, reserve)
+
       const decoded = yield* decodeDiscoveredBranchesResponse(response).pipe(
         Effect.mapError((cause) =>
           GitHubError.invalidResponse("discoverProjectBranches", cause)
@@ -545,6 +575,8 @@ const discoverBranches = (
           }),
         narrow(["RepoGone", "RateLimited"] as const)
       )
+      yield* stopAtReserve(response, reserve)
+
       const decoded = yield* decodeOpenPullRequestsResponse(response).pipe(
         Effect.mapError((cause) =>
           GitHubError.invalidResponse("discoverProjectBranches", cause)
@@ -734,7 +766,8 @@ export const discoverProjectStatesWithToken = (
   branchQuery: string,
   knownBranches: ReadonlySet<string>,
   tokenSource: "user" | "installation",
-  scopeKey?: string
+  scopeKey?: string,
+  reserve?: number
 ) =>
   Effect.gen(function* () {
     const discovered = yield* discoverBranches(
@@ -743,7 +776,8 @@ export const discoverProjectStatesWithToken = (
       name,
       branchQuery,
       tokenSource,
-      scopeKey
+      scopeKey,
+      reserve
     )
     const newBranches = discovered.branches.filter(
       (branch) => !knownBranches.has(branch)
@@ -771,7 +805,7 @@ export const discoverProjectStatesWithToken = (
       defaultBranch: discovered.defaultBranch,
       existingBranches: new Set([
         ...states.existingBranches,
-        ...discovered.branches
+        ...discovered.branches.filter((branch) => knownBranches.has(branch))
       ]),
       openPullRequestText: discovered.openPullRequestText
     } satisfies RawProjectStates

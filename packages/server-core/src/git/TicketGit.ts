@@ -1212,8 +1212,12 @@ const make = Effect.gen(function* () {
     })
   })
 
+  const statusOnly = (status: SyncStatus) =>
+    ({ states: {}, transitioned: [], ...status }) satisfies GitStatesResponse
+
   const refreshTickets = Effect.fn("TicketGit.refreshTickets")(function* (
-    ticketIds: ReadonlyArray<string>
+    ticketIds: ReadonlyArray<string>,
+    background: boolean
   ) {
     const scope = yield* ProjectScope
     const startedAt = yield* DateTime.nowAsDate
@@ -1222,33 +1226,55 @@ const make = Effect.gen(function* () {
     const tickets = (yield* stackedTickets(scope)).filter((ticket) =>
       wanted.has(ticket.id)
     )
+    const unavailable = (ticket: StackedTicketEntry) => ({
+      ticketId: ticket.id,
+      load: ticket.branch === null ? ("settled" as const) : ("branch" as const),
+      changed: false,
+      failed: false,
+      retryAt: null
+    })
+    yield* ticketSchedule.forget(
+      scope.projectId,
+      tickets.flatMap((ticket) =>
+        ticket.archivedAt === null ? [] : [ticket.id]
+      )
+    )
+    const active = tickets.filter((ticket) => ticket.archivedAt === null)
     if (repositories.length === 0) {
       yield* ticketSchedule.record(
         scope.projectId,
         startedAt,
-        tickets.map((ticket) => ({
-          ticketId: ticket.id,
-          load: "settled",
-          changed: false,
-          failed: false,
-          retryAt: null
-        }))
+        active.map(unavailable)
       )
       return notConnected
     }
 
     const repositoryOf = (ticket: StackedTicketEntry) =>
       ProjectGithub.integrationForRepo(repositories, ticket.repoId)
-    const groups = repositories.flatMap((repository) => {
+    const groups = yield* Effect.forEach(repositories, (repository) => {
       const owned = tickets.filter(
         (ticket) =>
           ticket.branch !== null &&
           repositoryOf(ticket)?.repoId === repository.repoId
       )
-      return owned.length === 0 ? [] : [{ repository, tickets: owned }]
-    })
+      return owned.length === 0
+        ? Effect.succeed([])
+        : Effect.map(
+            background
+              ? installationLimits.background([repository.installationId])
+              : Effect.succeed({ allowed: true, retryAt: null }),
+            (budget) => [{ repository, tickets: owned, budget }]
+          )
+    }).pipe(Effect.map((all) => all.flat()))
+    const waiting = new Set<string>()
+    for (const group of groups) {
+      if (group.budget.allowed || group.budget.retryAt === null) continue
+      const ids = group.tickets.map((ticket) => ticket.id)
+      for (const id of ids) waiting.add(id)
+      yield* ticketSchedule.postpone(scope.projectId, ids, group.budget.retryAt)
+    }
     const results = yield* Effect.forEach(
-      groups,
+      groups.filter((group) => !waiting.has(group.tickets[0]?.id ?? "")),
       (group) =>
         refreshRepository(scope, group.repository, group.tickets).pipe(
           Effect.map((result) => ({ ...group, result }))
@@ -1261,28 +1287,14 @@ const make = Effect.gen(function* () {
       )
     )
     const now = yield* DateTime.nowAsDate
-    yield* ticketSchedule.forget(
-      scope.projectId,
-      tickets.flatMap((ticket) =>
-        ticket.archivedAt === null ? [] : [ticket.id]
-      )
-    )
     yield* ticketSchedule.record(
       scope.projectId,
       startedAt,
-      tickets
-        .filter((ticket) => ticket.archivedAt === null)
+      active
+        .filter((ticket) => !waiting.has(ticket.id))
         .map((ticket) => {
           const result = resultOf.get(ticket.id)
-          if (result === undefined) {
-            return {
-              ticketId: ticket.id,
-              load: "settled",
-              changed: false,
-              failed: false,
-              retryAt: null
-            }
-          }
+          if (result === undefined) return unavailable(ticket)
           const written = result.written.get(ticket.id)
           const current = {
             ...ticket,
@@ -1319,17 +1331,23 @@ const make = Effect.gen(function* () {
         })
     )
 
+    const stored = (yield* syncSchedule.status(scope.projectId)) ?? {
+      tokenStatus: "ok",
+      repoStatus: "ok"
+    }
+    const refreshed = new Set(
+      results.map(({ repository }) => repository.repoId)
+    )
+    const coversProject = repositories.every((repository) =>
+      refreshed.has(repository.repoId)
+    )
     const merged: GitStatesResponse =
       results.length === 0
-        ? ({
-            states: {},
-            transitioned: [],
-            ...((yield* syncSchedule.status(scope.projectId)) ?? {
-              tokenStatus: "ok",
-              repoStatus: "ok"
-            })
-          } satisfies GitStatesResponse)
-        : mergeGitStates(results.map(({ result }) => result.response))
+        ? statusOnly(stored)
+        : mergeGitStates([
+            ...results.map(({ result }) => result.response),
+            ...(coversProject ? [] : [statusOnly(stored)])
+          ])
     const changed =
       merged.transitioned.length > 0 ||
       (merged.changedTicketIds?.length ?? 0) > 0
@@ -1370,8 +1388,25 @@ const make = Effect.gen(function* () {
       tickets: ReadonlyArray<StackedTicketEntry>,
       knownIds: ReadonlySet<string>,
       branchQuery: string,
-      resolveId: (id: TicketId) => TicketId
+      resolveId: (id: TicketId) => TicketId,
+      background: boolean
     ) {
+      if (background) {
+        const budget = yield* installationLimits.background([
+          projectGithub.installationId
+        ])
+        if (!budget.allowed && budget.retryAt !== null) {
+          return {
+            status: {
+              tokenStatus: "ok",
+              repoStatus: "ok",
+              refreshStatus: "rate_limited",
+              retryAt: Math.ceil(budget.retryAt.getTime() / 1000)
+            } satisfies SyncStatus,
+            linked: []
+          }
+        }
+      }
       const knownBranches = new Set(
         tickets.flatMap((ticket) => [...ticketBranches(ticket)])
       )
@@ -1381,7 +1416,8 @@ const make = Effect.gen(function* () {
           projectGithub.repoOwner,
           projectGithub.repoName,
           branchQuery,
-          knownBranches
+          knownBranches,
+          background ? InstallationLimits.USER_RESERVE : undefined
         )
       )
       if (!result.ok) {
@@ -1488,6 +1524,11 @@ const make = Effect.gen(function* () {
             Effect.provideService(ActivityActor, ActivityActor.system("github"))
           )
           linked.push(ticketId)
+          yield* ticketSchedule.markDue(
+            project.projectId,
+            [ticketId],
+            SYNC_PRIORITY.webhook
+          )
         })
         yield* withTicketDocumentLock(
           project.orgSlug,
@@ -1518,138 +1559,101 @@ const make = Effect.gen(function* () {
     }
   )
 
-  const discoverBranches = Effect.fn("TicketGit.discoverBranches")(
-    function* () {
-      const scope = yield* ProjectScope
-      const startedAt = yield* DateTime.nowAsDate
-      const repositories = yield* projectGithubLinks.integrations()
-      const webhooksArriving = yield* installationLimits.webhooksArriving(
-        repositories.map((repository) => repository.installationId)
-      )
-      const record = (status: SyncStatus, changed: boolean) =>
-        syncSchedule.recordDiscovery(scope.projectId, {
-          startedAt,
-          status,
-          webhooksArriving,
-          changed
-        })
-      if (repositories.length === 0) {
-        yield* record(
-          Struct.pick(notConnected, ["tokenStatus", "repoStatus"]),
-          false
-        )
-        return []
-      }
-      const tickets = yield* stackedTickets(scope)
-      const discoveryTicket = tickets.find(
-        (ticket) => ticket.archivedAt === null
-      )
-      if (discoveryTicket === undefined) {
-        yield* record({ tokenStatus: "ok", repoStatus: "ok" }, false)
-        return []
-      }
-      const branchQuery = `${discoveryTicket.id.slice(0, discoveryTicket.id.lastIndexOf("-"))}-`
-      const knownIds = new Set<string>(tickets.map((ticket) => ticket.id))
-      const keys = yield* ticketIndex.projectKeys(scope)
-      const resolveId = (id: TicketId) => resolveTicketId(keys, id)
-      const repositoryOf = (ticket: StackedTicketEntry) =>
-        ProjectGithub.integrationForRepo(repositories, ticket.repoId)
-      const results = yield* Effect.forEach(
-        repositories,
-        (repository) =>
-          discoverRepository(
-            scope,
-            repository,
-            tickets.filter(
-              (ticket) =>
-                ticket.branch === null ||
-                repositoryOf(ticket)?.repoId === repository.repoId
-            ),
-            knownIds,
-            branchQuery,
-            resolveId
+  const discoverBranches = Effect.fn("TicketGit.discoverBranches")(function* (
+    background: boolean
+  ) {
+    const scope = yield* ProjectScope
+    const startedAt = yield* DateTime.nowAsDate
+    const repositories = yield* projectGithubLinks.integrations()
+    const webhooksArriving = yield* installationLimits.webhooksArriving(
+      repositories.map((repository) => repository.installationId)
+    )
+    const record = (status: SyncStatus, changed: boolean) =>
+      syncSchedule.recordDiscovery(scope.projectId, {
+        startedAt,
+        status,
+        webhooksArriving,
+        changed
+      })
+    if (repositories.length === 0) {
+      const status = Struct.pick(notConnected, ["tokenStatus", "repoStatus"])
+      yield* record(status, false)
+      return { linked: [], status }
+    }
+    const tickets = yield* stackedTickets(scope)
+    const discoveryTicket = tickets.find((ticket) => ticket.archivedAt === null)
+    if (discoveryTicket === undefined) {
+      const status: SyncStatus = { tokenStatus: "ok", repoStatus: "ok" }
+      yield* record(status, false)
+      return { linked: [], status }
+    }
+    const branchQuery = `${discoveryTicket.id.slice(0, discoveryTicket.id.lastIndexOf("-"))}-`
+    const knownIds = new Set<string>(tickets.map((ticket) => ticket.id))
+    const keys = yield* ticketIndex.projectKeys(scope)
+    const resolveId = (id: TicketId) => resolveTicketId(keys, id)
+    const repositoryOf = (ticket: StackedTicketEntry) =>
+      ProjectGithub.integrationForRepo(repositories, ticket.repoId)
+    const results = yield* Effect.forEach(
+      repositories,
+      (repository) =>
+        discoverRepository(
+          scope,
+          repository,
+          tickets.filter(
+            (ticket) =>
+              ticket.branch === null ||
+              repositoryOf(ticket)?.repoId === repository.repoId
           ),
-        { concurrency: 1 }
-      )
-      const linked = results.flatMap((result) => result.linked)
-      yield* ticketSchedule.markDue(
-        scope.projectId,
-        linked,
-        SYNC_PRIORITY.webhook
-      )
-      const status = mergeGitStates(
-        results.map((result) => ({
-          states: {},
-          transitioned: [],
-          ...result.status
-        }))
-      )
-      yield* record(
-        Struct.pick(status, [
-          "tokenStatus",
-          "repoStatus",
-          "refreshStatus",
-          "retryAt"
-        ]),
-        linked.length > 0
-      )
-      return linked
-    }
-  )
-
-  const backgroundBudget = Effect.fn("TicketGit.backgroundBudget")(
-    function* () {
-      const repositories = yield* projectGithubLinks.integrations()
-      return yield* installationLimits.background(
-        repositories.map((repository) => repository.installationId)
-      )
-    }
-  )
+          knownIds,
+          branchQuery,
+          resolveId,
+          background
+        ),
+      { concurrency: 1 }
+    )
+    const linked = results.flatMap((result) => result.linked)
+    const merged = mergeGitStates(
+      results.map((result) => ({
+        states: {},
+        transitioned: [],
+        ...result.status
+      }))
+    )
+    const status = Struct.pick(merged, [
+      "tokenStatus",
+      "repoStatus",
+      "refreshStatus",
+      "retryAt"
+    ])
+    yield* record(status, linked.length > 0)
+    return { linked, status }
+  })
 
   const refreshDue = Effect.fn("TicketGit.refreshDue")(function* (
     ticketIds: ReadonlyArray<string>
   ) {
-    const scope = yield* ProjectScope
-    const budget = yield* backgroundBudget()
-    if (!budget.allowed && budget.retryAt !== null) {
-      yield* ticketSchedule.postpone(scope.projectId, ticketIds, budget.retryAt)
-      return
-    }
-    yield* refreshTickets(ticketIds)
+    yield* refreshTickets(ticketIds, true)
   })
 
   const discoverDue = Effect.fn("TicketGit.discoverDue")(function* () {
-    const scope = yield* ProjectScope
-    const budget = yield* backgroundBudget()
-    if (!budget.allowed && budget.retryAt !== null) {
-      const startedAt = yield* DateTime.nowAsDate
-      yield* syncSchedule.recordDiscovery(scope.projectId, {
-        startedAt,
-        status: {
-          tokenStatus: "ok",
-          repoStatus: "ok",
-          refreshStatus: "rate_limited",
-          retryAt: budget.retryAt.getTime() / 1000
-        },
-        webhooksArriving: false,
-        changed: false
-      })
-      return
-    }
-    yield* discoverBranches()
+    yield* discoverBranches(true)
   })
 
   const runSync = Effect.fn("TicketGit.runSync")(function* () {
     const scope = yield* ProjectScope
-    const linked = yield* discoverBranches()
+    const discovery = yield* discoverBranches(false)
     const repositories = yield* projectGithubLinks.integrations()
     if (repositories.length === 0) return notConnected
     const tickets = yield* stackedTickets(scope)
     const active = yield* unsettled(repositories, tickets)
-    const refreshed = yield* refreshTickets(active.map((ticket) => ticket.id))
+    const refreshed = yield* refreshTickets(
+      active.map((ticket) => ticket.id),
+      false
+    )
     const stateNow = yield* readGitStates()
+    const linked = discovery.linked
     return {
-      ...refreshed,
+      ...mergeGitStates([refreshed, statusOnly(discovery.status)]),
       states: { ...stateNow.states, ...refreshed.states },
       stacks: { ...stateNow.stacks, ...refreshed.stacks },
       changedTicketIds: [
@@ -1663,6 +1667,7 @@ const make = Effect.gen(function* () {
   ) {
     const running = yield* FiberMap.get(syncs, scope.projectId)
     if (Option.isSome(running)) return running.value
+    const startedAt = yield* DateTime.nowAsDate
     return yield* FiberMap.run(
       syncs,
       scope.projectId,
@@ -1671,7 +1676,11 @@ const make = Effect.gen(function* () {
           Effect.logWarning("Git state sync failed", {
             projectId: scope.projectId,
             cause
-          }).pipe(Effect.andThen(syncSchedule.recordFailure(scope.projectId)))
+          }).pipe(
+            Effect.andThen(
+              syncSchedule.recordFailure(scope.projectId, startedAt)
+            )
+          )
         ),
         Effect.provideService(ProjectScope, scope)
       )
@@ -1686,7 +1695,7 @@ const make = Effect.gen(function* () {
   const refreshTicket = Effect.fn("TicketGit.refreshTicket")(function* (
     ticketId: string
   ) {
-    const refreshed = yield* refreshTickets([ticketId])
+    const refreshed = yield* refreshTickets([ticketId], false)
     const stateNow = yield* readGitStates()
     return {
       ...refreshed,

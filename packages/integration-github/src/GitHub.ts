@@ -129,7 +129,8 @@ export class GitHub extends Context.Service<
       owner: string,
       name: string,
       branchQuery: string,
-      knownBranches: ReadonlySet<string>
+      knownBranches: ReadonlySet<string>,
+      reserve?: number
     ) => Effect.Effect<RawProjectStates, RepoGone | RateLimited | GitHubError>
     listInstallationBranches: (
       installationId: string,
@@ -602,7 +603,8 @@ const make = Effect.gen(function* () {
     owner: string,
     name: string,
     branchQuery: string,
-    knownBranches: ReadonlySet<string>
+    knownBranches: ReadonlySet<string>,
+    reserve?: number
   ) {
     const token = yield* installationTokenFor(installationId)
     return yield* ProjectState.discoverProjectStatesWithToken(
@@ -612,7 +614,8 @@ const make = Effect.gen(function* () {
       branchQuery,
       knownBranches,
       "installation",
-      installationId
+      installationId,
+      reserve
     ).pipe(provideRequestServices)
   })
 

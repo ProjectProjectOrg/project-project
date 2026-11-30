@@ -638,8 +638,9 @@ export const Tools = Toolkit.make(
       "only that ticket's branches; without it, it also links branches and " +
       "pull requests that name a ticket, then refreshes every ticket still " +
       "in progress. A background sweep refreshes each ticket on its own " +
-      "schedule, within a minute of GitHub activity, so call this only " +
-      "when you need the result now. Returns the same " +
+      "schedule, usually within a minute of GitHub activity but later " +
+      "while GitHub's rate limit is low, so call this when you need the " +
+      "result now. Returns the same " +
       "shape as `get_git_state`; `transitioned` lists the status moves " +
       "and `changedTicketIds` the tickets written.",
     cli: {

@@ -57,7 +57,8 @@ import {
   gitSyncScheduleTestLayer,
   gitTicketScheduleTestLayer,
   installationLimitsTestLayer,
-  type MarkedDue
+  type MarkedDue,
+  type Postponed
 } from "./gitSyncScheduleTesting"
 import type * as GitTicketSchedule from "./GitTicketSchedule"
 import { SYNC_PRIORITY } from "./syncSchedule"
@@ -2656,3 +2657,98 @@ it.effect(
     }).pipe(Effect.provide(layer))
   }
 )
+
+it.effect(
+  "a background refresh postpones only the tickets of an installation at its reserve",
+  () => {
+    const docs = makeFakeTicketDocs(["T-1", "T-2"])
+    docs.documents.set("T-1", makeTicketDocument("T-1", { branch: "feat/one" }))
+    docs.documents.set(
+      "T-2",
+      makeTicketDocument("T-2", { branch: "feat/two", repo: "repo-2" })
+    )
+    const retryAt = isoDate("2026-04-01T13:00:00Z")
+    const postponed: Array<Postponed> = []
+    const checks: Array<GitTicketSchedule.TicketCheck> = []
+    const fetched: Array<string> = []
+    const layer = makeTicketsLayer("T", docs.layer, {
+      projects: makeFakeProjects("T"),
+      projectGithub: makeFakeProjectGithub({
+        integrations: () =>
+          Effect.succeed([
+            githubIntegration,
+            { ...secondGithubIntegration, installationId: "456" }
+          ])
+      }),
+      ticketIndex: makeFakeTicketIndex(docs.documents),
+      gitTicketSchedule: gitTicketScheduleTestLayer([], checks, postponed),
+      installationLimits: installationLimitsTestLayer((installationIds) =>
+        installationIds.includes("456")
+          ? { allowed: false, retryAt }
+          : { allowed: true, retryAt: null }
+      ),
+      github: makeFakeGitHub({
+        fetchInstallationProjectStates: (_i, _o, repo, branches) =>
+          Effect.sync(() => {
+            fetched.push(repo)
+            return emptyStates({ existingBranches: new Set(branches) })
+          })
+      })
+    })
+    return Effect.gen(function* () {
+      const git = yield* TicketGit.TicketGit
+      yield* git.refreshDue(["T-1", "T-2"])
+      expect(fetched).toEqual(["app"])
+      expect(postponed.map((entry) => [entry.ticketIds, entry.until])).toEqual([
+        [["T-2"], retryAt]
+      ])
+      expect(checks.map((check) => check.ticketId)).toEqual(["T-1"])
+    }).pipe(Effect.provide(layer))
+  }
+)
+
+it.effect("a ticket in a disconnected repository keeps being checked", () => {
+  const docs = makeFakeTicketDocs(["T-1"])
+  docs.documents.set(
+    "T-1",
+    makeTicketDocument("T-1", { branch: "feat/one", repo: "repo-gone" })
+  )
+  const checks: Array<GitTicketSchedule.TicketCheck> = []
+  const layer = makeTicketsLayer("T", docs.layer, {
+    projects: makeFakeProjects("T"),
+    projectGithub: twoRepositories,
+    ticketIndex: makeFakeTicketIndex(docs.documents),
+    gitTicketSchedule: gitTicketScheduleTestLayer([], checks)
+  })
+  return Effect.gen(function* () {
+    const git = yield* TicketGit.TicketGit
+    yield* git.refreshDue(["T-1"])
+    expect(checks.map((check) => [check.ticketId, check.load])).toEqual([
+      ["T-1", "branch"]
+    ])
+  }).pipe(Effect.provide(layer))
+})
+
+it.effect("a full sync reports a rate-limited discovery", () => {
+  const docs = makeFakeTicketDocs(["T-1"])
+  docs.documents.set("T-1", makeTicketDocument("T-1", { branch: "feat/T-1" }))
+  const layer = makeTicketsLayer("T", docs.layer, {
+    projects: makeFakeProjects("T"),
+    projectGithub: makeFakeProjectGithub({
+      integration: () => Effect.succeed(githubIntegration)
+    }),
+    ticketIndex: makeFakeTicketIndex(docs.documents),
+    github: makeFakeGitHub({
+      fetchInstallationProjectStates: (_i, _o, _r, branches) =>
+        Effect.succeed(emptyStates({ existingBranches: new Set(branches) })),
+      discoverInstallationProjectStates: () =>
+        Effect.fail(new RateLimited({ resetAt: 4102444800 }))
+    })
+  })
+  return Effect.gen(function* () {
+    const git = yield* TicketGit.TicketGit
+    const result = yield* git.syncGitStates()
+    expect(result.refreshStatus).toBe("rate_limited")
+    expect(result.retryAt).toBe(4102444800)
+  }).pipe(Effect.provide(layer))
+})

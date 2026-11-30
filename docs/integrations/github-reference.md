@@ -154,8 +154,10 @@ also on the request span) and stores the installation's remaining budget in
 `github_installation_budget`, so it survives a restart and is shared between
 instances; a rate-limited response stores an empty budget until the reset.
 Background work keeps the last 20% of an installation's hourly budget for
-people: when a project's installation is at or below it, the sweep postpones
-its due tickets and discovery until GitHub's reset. Creating a branch, opening
+people: the sweep postpones the due tickets and discovery of an installation
+at or below it until GitHub's reset, while other installations carry on, and
+background discovery stops between pages once a response shows the reserve
+reached, without linking from the partial scan. Creating a branch, opening
 a pull request and `sync_git_state` are never held back. Due tickets are
 refreshed in priority order: people's actions, then webhooks, then active pull
 requests, quiet pull requests and branches; discovery runs last.

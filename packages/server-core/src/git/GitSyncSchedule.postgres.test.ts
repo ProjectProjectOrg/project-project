@@ -129,6 +129,19 @@ describe.skipIf(!databaseUrl)("GitSyncSchedule", () => {
     }).pipe(Effect.provide(layer))
   )
 
+  it.live("keeps a discovery asked for while a failing run was going", () =>
+    Effect.gen(function* () {
+      const schedule = yield* GitSyncSchedule.GitSyncSchedule
+      const startedAt = DateTime.toDate(
+        DateTime.subtract(yield* DateTime.now, { seconds: 5 })
+      )
+      yield* schedule.requestDiscovery([projectIds[0]])
+      yield* schedule.recordFailure(projectIds[0], startedAt)
+      const due = yield* schedule.due(100)
+      expect(due.map((project) => project.projectId)).toContain(projectIds[0])
+    }).pipe(Effect.provide(layer))
+  )
+
   it.live("records a refresh's status without moving discovery", () =>
     Effect.gen(function* () {
       const schedule = yield* GitSyncSchedule.GitSyncSchedule

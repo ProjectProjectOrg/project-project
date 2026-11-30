@@ -122,6 +122,94 @@ describe("projectState", () => {
     expect(batch.query).toContain("after: $cursor0")
   })
 
+  it.effect(
+    "stops background discovery once the budget reaches the reserve",
+    () =>
+      Effect.gen(function* () {
+        graphql.mockResolvedValueOnce({
+          rateLimit: {
+            cost: 1,
+            remaining: 900,
+            limit: 5000,
+            resetAt: "2100-01-01T00:00:00Z"
+          },
+          repository: {
+            defaultBranchRef: { name: "main" },
+            pullRequests: {
+              nodes: [],
+              pageInfo: { hasNextPage: false, endCursor: null }
+            },
+            refs: {
+              nodes: [{ name: "feat/T-5" }],
+              pageInfo: { hasNextPage: true, endCursor: "next" }
+            }
+          }
+        })
+
+        const error = yield* run(
+          Effect.flip(
+            discoverProjectStatesWithToken(
+              "token",
+              "acme",
+              "app",
+              "T-",
+              new Set(),
+              "installation",
+              "installation-1",
+              0.2
+            )
+          )
+        )
+
+        expect(error._tag).toBe("RateLimited")
+        expect(graphql).toHaveBeenCalledTimes(1)
+      })
+  )
+
+  it.effect(
+    "leaves out a discovered branch that is gone by the state fetch",
+    () =>
+      Effect.gen(function* () {
+        graphql
+          .mockResolvedValueOnce({
+            repository: {
+              defaultBranchRef: { name: "main" },
+              pullRequests: {
+                nodes: [],
+                pageInfo: { hasNextPage: false, endCursor: null }
+              },
+              refs: {
+                nodes: [{ name: "feat/T-5" }],
+                pageInfo: { hasNextPage: false, endCursor: null }
+              }
+            }
+          })
+          .mockResolvedValueOnce({
+            repository: {
+              defaultBranchRef: { name: "main" },
+              b0: null,
+              p0: {
+                nodes: [],
+                pageInfo: { hasNextPage: false, endCursor: null }
+              }
+            }
+          })
+
+        const states = yield* run(
+          discoverProjectStatesWithToken(
+            "token",
+            "acme",
+            "app",
+            "T-",
+            new Set(),
+            "installation"
+          )
+        )
+
+        expect(states.existingBranches.size).toBe(0)
+      })
+  )
+
   it.effect("asks every query for its rate limit cost", () =>
     Effect.gen(function* () {
       const rateLimit = {

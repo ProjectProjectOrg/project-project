@@ -82,14 +82,17 @@ describe.skipIf(!databaseUrl)("GitTicketSchedule", () => {
 
   afterAll(async () => {
     if (pool) {
-      await pool.query(
-        "DELETE FROM ticket_index WHERE organization_id = ANY($1)",
-        [organizationIds]
-      )
-      await pool.query("DELETE FROM organization WHERE id = ANY($1)", [
-        organizationIds
-      ])
-      await pool.end()
+      try {
+        await pool.query(
+          "DELETE FROM ticket_index WHERE organization_id = ANY($1)",
+          [organizationIds]
+        )
+        await pool.query("DELETE FROM organization WHERE id = ANY($1)", [
+          organizationIds
+        ])
+      } finally {
+        await pool.end()
+      }
     }
   })
 

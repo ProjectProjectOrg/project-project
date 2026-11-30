@@ -148,7 +148,10 @@ const discoveredStates = (
   )
   return {
     ...states,
-    existingBranches: new Set([...states.existingBranches, ...discovered]),
+    existingBranches: new Set([
+      ...states.existingBranches,
+      ...discovered.filter((branch) => knownBranches.has(branch))
+    ]),
     openPullRequestText
   } satisfies RawProjectStates
 }

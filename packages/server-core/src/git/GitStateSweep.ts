@@ -75,11 +75,15 @@ export const sweep = Effect.gen(function* () {
       inProject(
         project,
         "Git state sweep could not discover branches",
-        git
-          .discoverDue()
-          .pipe(
-            Effect.tapCause(() => discoveries.recordFailure(project.projectId))
-          )
+        Effect.flatMap(DateTime.nowAsDate, (startedAt) =>
+          git
+            .discoverDue()
+            .pipe(
+              Effect.tapCause(() =>
+                discoveries.recordFailure(project.projectId, startedAt)
+              )
+            )
+        )
       ),
     { concurrency: 2, discard: true }
   )

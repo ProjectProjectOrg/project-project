@@ -727,10 +727,6 @@ const make = Effect.gen(function* () {
                 ),
               { concurrency: 1, discard: true }
             )
-            yield* markBranchDue(link, change.branch)
-            if (unknownBranch && change.state === "open") {
-              yield* syncSchedule.requestDiscovery([link.projectId])
-            }
             if (mergeLanded(linkChange)) {
               yield* landMergesInto(
                 deps,
@@ -741,6 +737,10 @@ const make = Effect.gen(function* () {
                 change.mergedAt ?? null,
                 mergedAtByPr
               )
+            }
+            yield* markBranchDue(link, change.branch)
+            if (unknownBranch && change.state === "open") {
+              yield* syncSchedule.requestDiscovery([link.projectId])
             }
           }),
         { concurrency: 1 }
