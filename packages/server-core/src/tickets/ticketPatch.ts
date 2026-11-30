@@ -222,7 +222,7 @@ export const rebaseTicketPatch = (
   original: TicketDocs.TicketDocument,
   next: TicketDocs.TicketDocument,
   current: TicketDocs.TicketDocument
-): TicketDocs.TicketDocument => {
+) => {
   const changed = new Set(
     patchableKeys.filter((key) => !sameField(key, next, original))
   )
@@ -250,7 +250,7 @@ export const rebaseTicketPatch = (
     body: pick("body"),
     rank: pick("rank"),
     sprint: pick("sprint")
-  }
+  } satisfies TicketDocs.TicketDocument
 }
 
 export const hierarchyChangeOf = (
