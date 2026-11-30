@@ -95,21 +95,17 @@ export const verification = pgTable(
   (table) => [index("verification_identifier_idx").on(table.identifier)]
 )
 
-export const organization = pgTable(
-  "organization",
-  {
-    id: text("id").primaryKey(),
-    name: text("name").notNull(),
-    slug: text("slug").notNull().unique(),
-    logo: text("logo"),
-    createdAt: timestamp("created_at").notNull(),
-    metadata: text("metadata"),
-    billingCustomerId: text("billing_customer_id"),
-    subscriptionStatus: text("subscription_status"),
-    deletedAt: timestamp("deleted_at")
-  },
-  (table) => [uniqueIndex("organization_slug_uidx").on(table.slug)]
-)
+export const organization = pgTable("organization", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  logo: text("logo"),
+  createdAt: timestamp("created_at").notNull(),
+  metadata: text("metadata"),
+  billingCustomerId: text("billing_customer_id"),
+  subscriptionStatus: text("subscription_status"),
+  deletedAt: timestamp("deleted_at")
+})
 
 export const member = pgTable(
   "member",
@@ -125,7 +121,6 @@ export const member = pgTable(
     createdAt: timestamp("created_at").notNull()
   },
   (table) => [
-    index("member_organizationId_idx").on(table.organizationId),
     index("member_userId_idx").on(table.userId),
     uniqueIndex("member_organization_user_uidx").on(
       table.organizationId,
@@ -326,7 +321,6 @@ export const oauthClientResource = pgTable(
       table.clientId,
       table.resourceId
     ),
-    index("oauthClientResource_clientId_idx").on(table.clientId),
     index("oauthClientResource_resourceId_idx").on(table.resourceId)
   ]
 )
