@@ -35,6 +35,7 @@
     "@pp/integration-github": "workspace:*",
     "@pp/integration-jira": "workspace:*",
     "@pp/integration-slack": "workspace:*",
+    "@pp/integration-t3code": "workspace:*",
     "@pp/server-core": "workspace:*",
     "@pp/shared": "workspace:*",
     "better-auth": "1.7.17",

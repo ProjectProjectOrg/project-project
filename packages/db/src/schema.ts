@@ -1652,6 +1652,66 @@ export const userFigmaOauthState = pgTable(
   (t) => [index("user_figma_oauth_state_user_idx").on(t.userId)]
 )
 
+/**
+ * A member's own T3 Code, connected over OAuth to its MCP endpoint. T3 Code
+ * issues a fixed-lifetime access token with no refresh token, so the row
+ * keeps its expiry and the member signs in again when it lapses.
+ */
+export const userT3codeIntegration = pgTable("user_t3code_integration", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  mcpUrl: text("mcp_url").notNull(),
+  issuer: text("issuer").notNull(),
+  revocationEndpoint: text("revocation_endpoint"),
+  clientId: text("client_id").notNull(),
+  encryptedAccessToken: text("encrypted_access_token").notNull(),
+  accessTokenNonce: text("access_token_nonce").notNull(),
+  accessTokenTag: text("access_token_tag").notNull(),
+  scopes: jsonb("scopes").$type<ReadonlyArray<string>>().notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  environmentId: text("environment_id").notNull(),
+  environmentLabel: text("environment_label"),
+  status: text("status", { enum: ["active", "reconnect_required"] })
+    .notNull()
+    .default("active"),
+  connectedAt: timestamp("connected_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  lastVerifiedAt: timestamp("last_verified_at", { withTimezone: true }),
+  lastCheckStatus: text("last_check_status", { enum: ["ok", "error"] }),
+  lastCheckError: text("last_check_error")
+})
+
+/** One pending sign-in: the PKCE verifier and the server it was started against. */
+export const userT3codeOauthState = pgTable(
+  "user_t3code_oauth_state",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    stateHash: text("state_hash").notNull().unique(),
+    codeVerifier: text("code_verifier").notNull(),
+    mcpUrl: text("mcp_url").notNull(),
+    resource: text("resource").notNull(),
+    authorizationServerUrl: text("authorization_server_url").notNull(),
+    authorizationServerMetadata: jsonb("authorization_server_metadata")
+      .$type<Readonly<Record<string, unknown>>>()
+      .notNull(),
+    clientId: text("client_id").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+  },
+  (t) => [index("user_t3code_oauth_state_user_idx").on(t.userId)]
+)
+
 export const userJiraIntegration = pgTable(
   "user_jira_integration",
   {

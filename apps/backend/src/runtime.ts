@@ -16,6 +16,7 @@ import { JiraMigrationRetentionLive } from "@pp/integration-jira/Retention"
 import * as TokenEndpoint from "@pp/integration-jira/TokenEndpoint"
 import * as Transport from "@pp/integration-jira/Transport"
 import { SlackServicesLive } from "@pp/integration-slack/Services"
+import * as T3CodeConnections from "@pp/integration-t3code/Connections"
 import * as Access from "@pp/server-core/access/Access"
 import * as TicketActivity from "@pp/server-core/activity/TicketActivity"
 import * as TicketActivityFeed from "@pp/server-core/activity/TicketActivityFeed"
@@ -90,6 +91,7 @@ import { JiraDestinationQueriesLive } from "./jira/DestinationQueriesLive"
 import { JiraHostLive } from "./jira/HostLive"
 import { JiraWorkflowsLive } from "./jira/WorkflowRuntime"
 import { SlackHostLive } from "./slack/HostLive"
+import { T3CodeHostLive } from "./t3code/HostLive"
 import * as TicketEvents from "./tickets/TicketEvents"
 
 const SlackLive = SlackServicesLive.pipe(
@@ -103,6 +105,10 @@ const FeedbackLive = FeedbackDeliveryWorkflowLive.pipe(
   Layer.provideMerge(FeedbackAttachments.layer),
   Layer.provideMerge(Bots.layer),
   Layer.provideMerge(FeedbackConfig.layer)
+)
+
+const T3CodeLive = T3CodeConnections.layer.pipe(
+  Layer.provideMerge(T3CodeHostLive.pipe(Layer.provide(SecretCrypto.layer)))
 )
 
 const EverhourIntegrationLive = EverhourServicesLive.pipe(
@@ -197,7 +203,8 @@ export const makeBackendServicesLive = <TE, TR, EE, ER, CE, CR>(
       Layer.provideMerge(Access.layer),
       Layer.provideMerge(GitHubLive),
       Layer.provideMerge(GitHubTicketEvents.layer),
-      Layer.provideMerge(ProjectGitAutomation.layer)
+      Layer.provideMerge(ProjectGitAutomation.layer),
+      Layer.provideMerge(T3CodeLive)
     )
     .pipe(
       Layer.provideMerge(EverhourIntegrationLive),

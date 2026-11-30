@@ -112,6 +112,7 @@ export const Keys = {
   everhourProject: (scope: string) => key(`everhour-project/${scope}`),
   /** The current user's Figma profile connection. */
   figmaProfile: () => key("figma-profile"),
+  t3codeProfile: () => key("t3code-profile"),
   /** This project's Figma connection. */
   figmaProject: (scope: string) => key(`figma-project/${scope}`),
   /** Figma links resolved for tickets in this project. */

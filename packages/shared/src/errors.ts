@@ -311,6 +311,46 @@ export class FigmaError extends Schema.TaggedError<FigmaError>()(
   { httpApiStatus: 502 }
 ) {}
 
+/** Why the address a member pasted can't be used to reach their T3 Code. */
+export const T3CodeAddressReason = Schema.Literals([
+  "invalid_url",
+  "not_https",
+  "not_public",
+  "unreachable",
+  "not_t3code"
+])
+export type T3CodeAddressReason = Schema.Schema.Type<typeof T3CodeAddressReason>
+
+export class T3CodeAddressInvalid extends Schema.TaggedError<T3CodeAddressInvalid>()(
+  "T3CodeAddressInvalid",
+  { reason: T3CodeAddressReason },
+  { httpApiStatus: 400 }
+) {}
+
+export class T3CodeNotConnected extends Schema.TaggedError<T3CodeNotConnected>()(
+  "T3CodeNotConnected",
+  {},
+  { httpApiStatus: 409 }
+) {}
+
+/** The sign-in ran out (`expired`) or T3 Code no longer accepts it (`revoked`). */
+export const T3CodeReconnectReason = Schema.Literals(["expired", "revoked"])
+export type T3CodeReconnectReason = Schema.Schema.Type<
+  typeof T3CodeReconnectReason
+>
+
+export class T3CodeReconnectRequired extends Schema.TaggedError<T3CodeReconnectRequired>()(
+  "T3CodeReconnectRequired",
+  { reason: T3CodeReconnectReason },
+  { httpApiStatus: 401 }
+) {}
+
+export class T3CodeError extends Schema.TaggedError<T3CodeError>()(
+  "T3CodeError",
+  { reason: Schema.String },
+  { httpApiStatus: 502 }
+) {}
+
 export class JiraNotConnected extends Schema.TaggedError<JiraNotConnected>()(
   "JiraNotConnected",
   {},

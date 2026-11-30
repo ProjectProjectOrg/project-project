@@ -1,4 +1,7 @@
+import { lookup } from "node:dns/promises"
 import { isIP } from "node:net"
+
+import * as Effect from "effect/Effect"
 
 type Ipv4Range = readonly [base: number, prefix: number]
 
@@ -104,4 +107,30 @@ export const isPublicAddress = (address: string) => {
     default:
       return false
   }
+}
+
+const PRIVATE_HOST_SUFFIX = /\.(localhost|local|internal|lan|home|corp)$/i
+
+/**
+ * Whether a server-side request to `url` would reach only public addresses:
+ * an IP literal is checked directly, a name must resolve, and every address
+ * it resolves to must be public. Single-label and private-suffix names never
+ * are.
+ */
+export const isPublicHost = (url: URL) => {
+  const host = url.hostname.replace(/^\[|\]$/g, "")
+  if (isIP(host) !== 0) return Effect.succeed(isPublicAddress(host))
+  if (!host.includes(".") || PRIVATE_HOST_SUFFIX.test(host)) {
+    return Effect.succeed(false)
+  }
+  return Effect.tryPromise(() =>
+    lookup(host, { all: true, verbatim: true })
+  ).pipe(
+    Effect.map(
+      (addresses) =>
+        addresses.length > 0 &&
+        addresses.every((entry) => isPublicAddress(entry.address))
+    ),
+    Effect.orElseSucceed(() => false)
+  )
 }

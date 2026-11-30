@@ -137,6 +137,8 @@ import { slackOAuthRoutes } from "./slack/OAuthRoutes"
 import { StatusesHandlerLive } from "./statuses/Handlers"
 import { StorageHandlerLive } from "./storage/Handlers"
 import { TicketSubscriptionsHandlerLive } from "./subscriptions/Handlers"
+import { T3CodeHandlerLive } from "./t3code/Handlers"
+import { t3codeOauthRoutes } from "./t3code/OAuthRoutes"
 import { TagsHandlerLive } from "./tags/Handlers"
 import { TicketsHandlerLive } from "./tickets/Handlers"
 import { ToolsRouteLive } from "./tools/http"
@@ -202,7 +204,12 @@ export const ApiRoutesLive = HttpApiBuilder.layer(AppApi).pipe(
   ),
   Layer.provide(EverhourHandlerLive),
   Layer.provide(
-    Layer.mergeAll(FigmaHandlerLive, SlackHandlerLive, LinkPreviewsHandlerLive)
+    Layer.mergeAll(
+      FigmaHandlerLive,
+      SlackHandlerLive,
+      LinkPreviewsHandlerLive,
+      T3CodeHandlerLive
+    )
   ),
   Layer.provide(JiraHandlerLive),
   Layer.provide(JiraMigrationsHandlerLive),
@@ -531,6 +538,7 @@ export const RouteLive = Layer.mergeAll(
   figmaOauthRoutes,
   slackOAuthRoutes,
   jiraOauthRoutes,
+  t3codeOauthRoutes,
   HttpRouter.add(
     "GET",
     "/api/figma-thumbnails/:orgSlug/:linkId",

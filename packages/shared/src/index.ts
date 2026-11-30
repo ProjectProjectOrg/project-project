@@ -44,6 +44,8 @@ export { FeedbackIntakeGuard } from "./feedback/FeedbackApi"
 export * from "./figma/Figma"
 export * from "./figma/urls"
 
+export * from "./t3code/T3Code"
+
 export * from "./subscriptions/TicketSubscribers"
 
 export * from "./github/GitAutomation"

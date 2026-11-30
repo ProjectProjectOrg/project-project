@@ -1,0 +1,40 @@
+# T3 Code integration
+
+Owns a member's connection to their own T3 Code: signing in to its MCP
+endpoint over OAuth, keeping the access token, and calling its MCP tools.
+Starting tickets in T3 Code builds on this (see PP-407).
+
+**Signing in.** The member pastes the MCP URL T3 Code shows under Settings →
+Sharing & access (its T3 Connect address plus `/mcp`). `Connections.beginConnect`
+discovers the OAuth server from it (RFC 9728, then RFC 8414), registers
+ProjectProject as a public client (T3 Code's client ids are signed and
+stateless) and returns T3 Code's approval URL with a PKCE challenge. The pending
+sign-in (hashed state, verifier, discovered metadata) lives in
+`user_t3code_oauth_state` for ten minutes. The backend's callback route calls
+`completeConnect`, which checks the state and the `iss` parameter (RFC 9207),
+exchanges the code, reads `t3_environment_read` to name the environment and
+prove the token works, and stores the token sealed in `user_t3code_integration`.
+A reconnect revokes the previous token; disconnecting revokes and deletes it.
+
+**Lifetime.** T3 Code issues a fixed 30-day token and no refresh token, so a
+connection needs reconnecting when it expires; a token T3 Code refuses earlier is
+marked `reconnect_required` as revoked. Renewal for MCP clients is being asked
+upstream: https://github.com/pingdotgg/t3code/discussions/31474.
+
+**MCP calls.** `McpClient.callTool` uses Effect's `RpcClient` with `McpSchema`
+over T3 Code's stateless protocol (`2026-07-28`): one JSON-RPC request per call,
+no session, with the `mcp-method` and `mcp-name` routing headers and the
+client's identity in `_meta`. OAuth discovery, registration and the code
+exchange use the MCP SDK's standalone functions.
+
+**Addresses.** The server fetches a URL a member typed, so every request, including
+endpoints read from discovery metadata, passes `T3CodeHost.isPublicUrl` and
+must be https; redirects are not followed. `T3CODE_ALLOW_LOCAL_ADDRESSES` lets
+development reach a T3 Code on loopback over http.
+
+The package depends on `@pp/db`, `@pp/shared`, Effect and the MCP SDK, with no
+dependency on `@pp/server-core` or either application. `T3CodeHost` supplies
+secret encryption, the address check and the public base URL; the backend
+provides it as `T3CodeHostLive`. HTTP handlers, the callback route and settings
+UI stay in the applications. Tables and migrations stay in `db`; contracts stay
+in `shared`. Tests run against a fake host and a fake MCP server on loopback.

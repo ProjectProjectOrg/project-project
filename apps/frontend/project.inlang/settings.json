@@ -22,7 +22,8 @@
       "./messages/{locale}/templates.json",
       "./messages/{locale}/slack.json",
       "./messages/{locale}/feedback.json",
-      "./messages/{locale}/inbox.json"
+      "./messages/{locale}/inbox.json",
+      "./messages/{locale}/t3code.json"
     ]
   }
 }
