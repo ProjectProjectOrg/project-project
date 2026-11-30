@@ -11,6 +11,7 @@ import {
 import { me } from "@/features/auth/atoms/auth"
 import {
   IntegrationDetail,
+  orgIntegrationsBack,
   IntegrationStatus
 } from "@/features/integrations/components/IntegrationDetail"
 import { IntegrationProjects } from "@/features/integrations/components/IntegrationProjects"
@@ -34,7 +35,7 @@ export function EverhourIntegrationPage() {
 
   return (
     <IntegrationDetail
-      orgSlug={orgSlug}
+      back={orgIntegrationsBack(orgSlug)}
       kind="everhour"
       name={m.project_settings_everhour_heading()}
       description={m.org_integrations_everhour_card()}
@@ -67,7 +68,7 @@ export function EverhourIntegrationPage() {
             <Button
               variant="tertiary"
               size="sm"
-              render={<Link to="/settings/profile/connections" />}
+              render={<Link to="/settings/profile/connections/everhour" />}
             >
               {m.org_integrations_personal_button()}
             </Button>

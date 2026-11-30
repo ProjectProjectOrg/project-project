@@ -26,14 +26,20 @@ import { Route as AuthedOrgsOrgSlugRouteRouteImport } from './routes/_authed/org
 import { Route as AuthedSettingsProfileIndexRouteImport } from './routes/_authed/settings/profile/index'
 import { Route as AuthedOrgsOrgSlugIndexRouteImport } from './routes/_authed/orgs/$orgSlug/index'
 import { Route as AuthedSettingsProfilePreferencesRouteImport } from './routes/_authed/settings/profile/preferences'
-import { Route as AuthedSettingsProfileConnectionsRouteImport } from './routes/_authed/settings/profile/connections'
 import { Route as AuthedSettingsProfileAgentsRouteImport } from './routes/_authed/settings/profile/agents'
 import { Route as AuthedSettingsProfileAccountRouteImport } from './routes/_authed/settings/profile/account'
 import { Route as AuthedOrgsOrgSlugMyTicketsRouteImport } from './routes/_authed/orgs/$orgSlug/my-tickets'
 import { Route as AuthedOrgsOrgSlugInboxRouteImport } from './routes/_authed/orgs/$orgSlug/inbox'
+import { Route as AuthedSettingsProfileConnectionsRouteRouteImport } from './routes/_authed/settings/profile/connections/route'
 import { Route as AuthedSettingsOrgsOrgSlugRouteRouteImport } from './routes/_authed/settings/orgs/$orgSlug/route'
+import { Route as AuthedSettingsProfileConnectionsIndexRouteImport } from './routes/_authed/settings/profile/connections/index'
 import { Route as AuthedSettingsOrgsOrgSlugIndexRouteImport } from './routes/_authed/settings/orgs/$orgSlug/index'
 import { Route as AuthedOrgsOrgSlugProjectsIndexRouteImport } from './routes/_authed/orgs/$orgSlug/projects/index'
+import { Route as AuthedSettingsProfileConnectionsT3codeRouteImport } from './routes/_authed/settings/profile/connections/t3code'
+import { Route as AuthedSettingsProfileConnectionsSlackRouteImport } from './routes/_authed/settings/profile/connections/slack'
+import { Route as AuthedSettingsProfileConnectionsGithubRouteImport } from './routes/_authed/settings/profile/connections/github'
+import { Route as AuthedSettingsProfileConnectionsFigmaRouteImport } from './routes/_authed/settings/profile/connections/figma'
+import { Route as AuthedSettingsProfileConnectionsEverhourRouteImport } from './routes/_authed/settings/profile/connections/everhour'
 import { Route as AuthedSettingsOrgsOrgSlugMembersRouteImport } from './routes/_authed/settings/orgs/$orgSlug/members'
 import { Route as AuthedSettingsOrgsOrgSlugGeneralRouteImport } from './routes/_authed/settings/orgs/$orgSlug/general'
 import { Route as AuthedSettingsOrgsOrgSlugTypesRouteRouteImport } from './routes/_authed/settings/orgs/$orgSlug/types/route'
@@ -172,12 +178,6 @@ const AuthedSettingsProfilePreferencesRoute =
     path: '/preferences',
     getParentRoute: () => AuthedSettingsProfileRouteRoute,
   } as any)
-const AuthedSettingsProfileConnectionsRoute =
-  AuthedSettingsProfileConnectionsRouteImport.update({
-    id: '/connections',
-    path: '/connections',
-    getParentRoute: () => AuthedSettingsProfileRouteRoute,
-  } as any)
 const AuthedSettingsProfileAgentsRoute =
   AuthedSettingsProfileAgentsRouteImport.update({
     id: '/agents',
@@ -201,11 +201,23 @@ const AuthedOrgsOrgSlugInboxRoute = AuthedOrgsOrgSlugInboxRouteImport.update({
   path: '/inbox',
   getParentRoute: () => AuthedOrgsOrgSlugRouteRoute,
 } as any)
+const AuthedSettingsProfileConnectionsRouteRoute =
+  AuthedSettingsProfileConnectionsRouteRouteImport.update({
+    id: '/connections',
+    path: '/connections',
+    getParentRoute: () => AuthedSettingsProfileRouteRoute,
+  } as any)
 const AuthedSettingsOrgsOrgSlugRouteRoute =
   AuthedSettingsOrgsOrgSlugRouteRouteImport.update({
     id: '/orgs/$orgSlug',
     path: '/orgs/$orgSlug',
     getParentRoute: () => AuthedSettingsRouteRoute,
+  } as any)
+const AuthedSettingsProfileConnectionsIndexRoute =
+  AuthedSettingsProfileConnectionsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthedSettingsProfileConnectionsRouteRoute,
   } as any)
 const AuthedSettingsOrgsOrgSlugIndexRoute =
   AuthedSettingsOrgsOrgSlugIndexRouteImport.update({
@@ -218,6 +230,36 @@ const AuthedOrgsOrgSlugProjectsIndexRoute =
     id: '/projects/',
     path: '/projects/',
     getParentRoute: () => AuthedOrgsOrgSlugRouteRoute,
+  } as any)
+const AuthedSettingsProfileConnectionsT3codeRoute =
+  AuthedSettingsProfileConnectionsT3codeRouteImport.update({
+    id: '/t3code',
+    path: '/t3code',
+    getParentRoute: () => AuthedSettingsProfileConnectionsRouteRoute,
+  } as any)
+const AuthedSettingsProfileConnectionsSlackRoute =
+  AuthedSettingsProfileConnectionsSlackRouteImport.update({
+    id: '/slack',
+    path: '/slack',
+    getParentRoute: () => AuthedSettingsProfileConnectionsRouteRoute,
+  } as any)
+const AuthedSettingsProfileConnectionsGithubRoute =
+  AuthedSettingsProfileConnectionsGithubRouteImport.update({
+    id: '/github',
+    path: '/github',
+    getParentRoute: () => AuthedSettingsProfileConnectionsRouteRoute,
+  } as any)
+const AuthedSettingsProfileConnectionsFigmaRoute =
+  AuthedSettingsProfileConnectionsFigmaRouteImport.update({
+    id: '/figma',
+    path: '/figma',
+    getParentRoute: () => AuthedSettingsProfileConnectionsRouteRoute,
+  } as any)
+const AuthedSettingsProfileConnectionsEverhourRoute =
+  AuthedSettingsProfileConnectionsEverhourRouteImport.update({
+    id: '/everhour',
+    path: '/everhour',
+    getParentRoute: () => AuthedSettingsProfileConnectionsRouteRoute,
   } as any)
 const AuthedSettingsOrgsOrgSlugMembersRoute =
   AuthedSettingsOrgsOrgSlugMembersRouteImport.update({
@@ -544,11 +586,11 @@ export interface FileRoutesByFullPath {
   '/changelog/$version': typeof AuthedChangelogVersionRoute
   '/settings/': typeof AuthedSettingsIndexRoute
   '/settings/orgs/$orgSlug': typeof AuthedSettingsOrgsOrgSlugRouteRouteWithChildren
+  '/settings/profile/connections': typeof AuthedSettingsProfileConnectionsRouteRouteWithChildren
   '/orgs/$orgSlug/inbox': typeof AuthedOrgsOrgSlugInboxRoute
   '/orgs/$orgSlug/my-tickets': typeof AuthedOrgsOrgSlugMyTicketsRoute
   '/settings/profile/account': typeof AuthedSettingsProfileAccountRoute
   '/settings/profile/agents': typeof AuthedSettingsProfileAgentsRoute
-  '/settings/profile/connections': typeof AuthedSettingsProfileConnectionsRoute
   '/settings/profile/preferences': typeof AuthedSettingsProfilePreferencesRoute
   '/orgs/$orgSlug/': typeof AuthedOrgsOrgSlugIndexRoute
   '/settings/profile/': typeof AuthedSettingsProfileIndexRoute
@@ -557,8 +599,14 @@ export interface FileRoutesByFullPath {
   '/settings/orgs/$orgSlug/types': typeof AuthedSettingsOrgsOrgSlugTypesRouteRouteWithChildren
   '/settings/orgs/$orgSlug/general': typeof AuthedSettingsOrgsOrgSlugGeneralRoute
   '/settings/orgs/$orgSlug/members': typeof AuthedSettingsOrgsOrgSlugMembersRoute
+  '/settings/profile/connections/everhour': typeof AuthedSettingsProfileConnectionsEverhourRoute
+  '/settings/profile/connections/figma': typeof AuthedSettingsProfileConnectionsFigmaRoute
+  '/settings/profile/connections/github': typeof AuthedSettingsProfileConnectionsGithubRoute
+  '/settings/profile/connections/slack': typeof AuthedSettingsProfileConnectionsSlackRoute
+  '/settings/profile/connections/t3code': typeof AuthedSettingsProfileConnectionsT3codeRoute
   '/orgs/$orgSlug/projects/': typeof AuthedOrgsOrgSlugProjectsIndexRoute
   '/settings/orgs/$orgSlug/': typeof AuthedSettingsOrgsOrgSlugIndexRoute
+  '/settings/profile/connections/': typeof AuthedSettingsProfileConnectionsIndexRoute
   '/settings/orgs/$orgSlug/integrations/storage': typeof AuthedSettingsOrgsOrgSlugIntegrationsStorageRouteRouteWithChildren
   '/settings/orgs/$orgSlug/projects/$slug': typeof AuthedSettingsOrgsOrgSlugProjectsSlugRouteRouteWithChildren
   '/settings/orgs/$orgSlug/types/sections': typeof AuthedSettingsOrgsOrgSlugTypesSectionsRouteRouteWithChildren
@@ -619,15 +667,20 @@ export interface FileRoutesByTo {
   '/orgs/$orgSlug/my-tickets': typeof AuthedOrgsOrgSlugMyTicketsRoute
   '/settings/profile/account': typeof AuthedSettingsProfileAccountRoute
   '/settings/profile/agents': typeof AuthedSettingsProfileAgentsRoute
-  '/settings/profile/connections': typeof AuthedSettingsProfileConnectionsRoute
   '/settings/profile/preferences': typeof AuthedSettingsProfilePreferencesRoute
   '/orgs/$orgSlug': typeof AuthedOrgsOrgSlugIndexRoute
   '/settings/profile': typeof AuthedSettingsProfileIndexRoute
   '/orgs/$orgSlug/projects/$slug': typeof AuthedOrgsOrgSlugProjectsSlugProjectHeaderIndexRoute
   '/settings/orgs/$orgSlug/general': typeof AuthedSettingsOrgsOrgSlugGeneralRoute
   '/settings/orgs/$orgSlug/members': typeof AuthedSettingsOrgsOrgSlugMembersRoute
+  '/settings/profile/connections/everhour': typeof AuthedSettingsProfileConnectionsEverhourRoute
+  '/settings/profile/connections/figma': typeof AuthedSettingsProfileConnectionsFigmaRoute
+  '/settings/profile/connections/github': typeof AuthedSettingsProfileConnectionsGithubRoute
+  '/settings/profile/connections/slack': typeof AuthedSettingsProfileConnectionsSlackRoute
+  '/settings/profile/connections/t3code': typeof AuthedSettingsProfileConnectionsT3codeRoute
   '/orgs/$orgSlug/projects': typeof AuthedOrgsOrgSlugProjectsIndexRoute
   '/settings/orgs/$orgSlug': typeof AuthedSettingsOrgsOrgSlugIndexRoute
+  '/settings/profile/connections': typeof AuthedSettingsProfileConnectionsIndexRoute
   '/orgs/$orgSlug/imports/projectproject/$importId': typeof AuthedOrgsOrgSlugImportsProjectprojectImportIdRoute
   '/orgs/$orgSlug/migrations/jira/$migrationId': typeof AuthedOrgsOrgSlugMigrationsJiraMigrationIdRoute
   '/orgs/$orgSlug/migrations/jira/new': typeof AuthedOrgsOrgSlugMigrationsJiraNewRoute
@@ -683,11 +736,11 @@ export interface FileRoutesById {
   '/_authed/changelog_/$version': typeof AuthedChangelogVersionRoute
   '/_authed/settings/': typeof AuthedSettingsIndexRoute
   '/_authed/settings/orgs/$orgSlug': typeof AuthedSettingsOrgsOrgSlugRouteRouteWithChildren
+  '/_authed/settings/profile/connections': typeof AuthedSettingsProfileConnectionsRouteRouteWithChildren
   '/_authed/orgs/$orgSlug/inbox': typeof AuthedOrgsOrgSlugInboxRoute
   '/_authed/orgs/$orgSlug/my-tickets': typeof AuthedOrgsOrgSlugMyTicketsRoute
   '/_authed/settings/profile/account': typeof AuthedSettingsProfileAccountRoute
   '/_authed/settings/profile/agents': typeof AuthedSettingsProfileAgentsRoute
-  '/_authed/settings/profile/connections': typeof AuthedSettingsProfileConnectionsRoute
   '/_authed/settings/profile/preferences': typeof AuthedSettingsProfilePreferencesRoute
   '/_authed/orgs/$orgSlug/': typeof AuthedOrgsOrgSlugIndexRoute
   '/_authed/settings/profile/': typeof AuthedSettingsProfileIndexRoute
@@ -696,8 +749,14 @@ export interface FileRoutesById {
   '/_authed/settings/orgs/$orgSlug/types': typeof AuthedSettingsOrgsOrgSlugTypesRouteRouteWithChildren
   '/_authed/settings/orgs/$orgSlug/general': typeof AuthedSettingsOrgsOrgSlugGeneralRoute
   '/_authed/settings/orgs/$orgSlug/members': typeof AuthedSettingsOrgsOrgSlugMembersRoute
+  '/_authed/settings/profile/connections/everhour': typeof AuthedSettingsProfileConnectionsEverhourRoute
+  '/_authed/settings/profile/connections/figma': typeof AuthedSettingsProfileConnectionsFigmaRoute
+  '/_authed/settings/profile/connections/github': typeof AuthedSettingsProfileConnectionsGithubRoute
+  '/_authed/settings/profile/connections/slack': typeof AuthedSettingsProfileConnectionsSlackRoute
+  '/_authed/settings/profile/connections/t3code': typeof AuthedSettingsProfileConnectionsT3codeRoute
   '/_authed/orgs/$orgSlug/projects/': typeof AuthedOrgsOrgSlugProjectsIndexRoute
   '/_authed/settings/orgs/$orgSlug/': typeof AuthedSettingsOrgsOrgSlugIndexRoute
+  '/_authed/settings/profile/connections/': typeof AuthedSettingsProfileConnectionsIndexRoute
   '/_authed/orgs/$orgSlug/projects/$slug/_projectHeader': typeof AuthedOrgsOrgSlugProjectsSlugProjectHeaderRouteRouteWithChildren
   '/_authed/settings/orgs/$orgSlug/integrations/storage': typeof AuthedSettingsOrgsOrgSlugIntegrationsStorageRouteRouteWithChildren
   '/_authed/settings/orgs/$orgSlug/projects/$slug': typeof AuthedSettingsOrgsOrgSlugProjectsSlugRouteRouteWithChildren
@@ -761,11 +820,11 @@ export interface FileRouteTypes {
     | '/changelog/$version'
     | '/settings/'
     | '/settings/orgs/$orgSlug'
+    | '/settings/profile/connections'
     | '/orgs/$orgSlug/inbox'
     | '/orgs/$orgSlug/my-tickets'
     | '/settings/profile/account'
     | '/settings/profile/agents'
-    | '/settings/profile/connections'
     | '/settings/profile/preferences'
     | '/orgs/$orgSlug/'
     | '/settings/profile/'
@@ -774,8 +833,14 @@ export interface FileRouteTypes {
     | '/settings/orgs/$orgSlug/types'
     | '/settings/orgs/$orgSlug/general'
     | '/settings/orgs/$orgSlug/members'
+    | '/settings/profile/connections/everhour'
+    | '/settings/profile/connections/figma'
+    | '/settings/profile/connections/github'
+    | '/settings/profile/connections/slack'
+    | '/settings/profile/connections/t3code'
     | '/orgs/$orgSlug/projects/'
     | '/settings/orgs/$orgSlug/'
+    | '/settings/profile/connections/'
     | '/settings/orgs/$orgSlug/integrations/storage'
     | '/settings/orgs/$orgSlug/projects/$slug'
     | '/settings/orgs/$orgSlug/types/sections'
@@ -836,15 +901,20 @@ export interface FileRouteTypes {
     | '/orgs/$orgSlug/my-tickets'
     | '/settings/profile/account'
     | '/settings/profile/agents'
-    | '/settings/profile/connections'
     | '/settings/profile/preferences'
     | '/orgs/$orgSlug'
     | '/settings/profile'
     | '/orgs/$orgSlug/projects/$slug'
     | '/settings/orgs/$orgSlug/general'
     | '/settings/orgs/$orgSlug/members'
+    | '/settings/profile/connections/everhour'
+    | '/settings/profile/connections/figma'
+    | '/settings/profile/connections/github'
+    | '/settings/profile/connections/slack'
+    | '/settings/profile/connections/t3code'
     | '/orgs/$orgSlug/projects'
     | '/settings/orgs/$orgSlug'
+    | '/settings/profile/connections'
     | '/orgs/$orgSlug/imports/projectproject/$importId'
     | '/orgs/$orgSlug/migrations/jira/$migrationId'
     | '/orgs/$orgSlug/migrations/jira/new'
@@ -899,11 +969,11 @@ export interface FileRouteTypes {
     | '/_authed/changelog_/$version'
     | '/_authed/settings/'
     | '/_authed/settings/orgs/$orgSlug'
+    | '/_authed/settings/profile/connections'
     | '/_authed/orgs/$orgSlug/inbox'
     | '/_authed/orgs/$orgSlug/my-tickets'
     | '/_authed/settings/profile/account'
     | '/_authed/settings/profile/agents'
-    | '/_authed/settings/profile/connections'
     | '/_authed/settings/profile/preferences'
     | '/_authed/orgs/$orgSlug/'
     | '/_authed/settings/profile/'
@@ -912,8 +982,14 @@ export interface FileRouteTypes {
     | '/_authed/settings/orgs/$orgSlug/types'
     | '/_authed/settings/orgs/$orgSlug/general'
     | '/_authed/settings/orgs/$orgSlug/members'
+    | '/_authed/settings/profile/connections/everhour'
+    | '/_authed/settings/profile/connections/figma'
+    | '/_authed/settings/profile/connections/github'
+    | '/_authed/settings/profile/connections/slack'
+    | '/_authed/settings/profile/connections/t3code'
     | '/_authed/orgs/$orgSlug/projects/'
     | '/_authed/settings/orgs/$orgSlug/'
+    | '/_authed/settings/profile/connections/'
     | '/_authed/orgs/$orgSlug/projects/$slug/_projectHeader'
     | '/_authed/settings/orgs/$orgSlug/integrations/storage'
     | '/_authed/settings/orgs/$orgSlug/projects/$slug'
@@ -1092,13 +1168,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedSettingsProfilePreferencesRouteImport
       parentRoute: typeof AuthedSettingsProfileRouteRoute
     }
-    '/_authed/settings/profile/connections': {
-      id: '/_authed/settings/profile/connections'
-      path: '/connections'
-      fullPath: '/settings/profile/connections'
-      preLoaderRoute: typeof AuthedSettingsProfileConnectionsRouteImport
-      parentRoute: typeof AuthedSettingsProfileRouteRoute
-    }
     '/_authed/settings/profile/agents': {
       id: '/_authed/settings/profile/agents'
       path: '/agents'
@@ -1127,12 +1196,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedOrgsOrgSlugInboxRouteImport
       parentRoute: typeof AuthedOrgsOrgSlugRouteRoute
     }
+    '/_authed/settings/profile/connections': {
+      id: '/_authed/settings/profile/connections'
+      path: '/connections'
+      fullPath: '/settings/profile/connections'
+      preLoaderRoute: typeof AuthedSettingsProfileConnectionsRouteRouteImport
+      parentRoute: typeof AuthedSettingsProfileRouteRoute
+    }
     '/_authed/settings/orgs/$orgSlug': {
       id: '/_authed/settings/orgs/$orgSlug'
       path: '/orgs/$orgSlug'
       fullPath: '/settings/orgs/$orgSlug'
       preLoaderRoute: typeof AuthedSettingsOrgsOrgSlugRouteRouteImport
       parentRoute: typeof AuthedSettingsRouteRoute
+    }
+    '/_authed/settings/profile/connections/': {
+      id: '/_authed/settings/profile/connections/'
+      path: '/'
+      fullPath: '/settings/profile/connections/'
+      preLoaderRoute: typeof AuthedSettingsProfileConnectionsIndexRouteImport
+      parentRoute: typeof AuthedSettingsProfileConnectionsRouteRoute
     }
     '/_authed/settings/orgs/$orgSlug/': {
       id: '/_authed/settings/orgs/$orgSlug/'
@@ -1147,6 +1230,41 @@ declare module '@tanstack/react-router' {
       fullPath: '/orgs/$orgSlug/projects/'
       preLoaderRoute: typeof AuthedOrgsOrgSlugProjectsIndexRouteImport
       parentRoute: typeof AuthedOrgsOrgSlugRouteRoute
+    }
+    '/_authed/settings/profile/connections/t3code': {
+      id: '/_authed/settings/profile/connections/t3code'
+      path: '/t3code'
+      fullPath: '/settings/profile/connections/t3code'
+      preLoaderRoute: typeof AuthedSettingsProfileConnectionsT3codeRouteImport
+      parentRoute: typeof AuthedSettingsProfileConnectionsRouteRoute
+    }
+    '/_authed/settings/profile/connections/slack': {
+      id: '/_authed/settings/profile/connections/slack'
+      path: '/slack'
+      fullPath: '/settings/profile/connections/slack'
+      preLoaderRoute: typeof AuthedSettingsProfileConnectionsSlackRouteImport
+      parentRoute: typeof AuthedSettingsProfileConnectionsRouteRoute
+    }
+    '/_authed/settings/profile/connections/github': {
+      id: '/_authed/settings/profile/connections/github'
+      path: '/github'
+      fullPath: '/settings/profile/connections/github'
+      preLoaderRoute: typeof AuthedSettingsProfileConnectionsGithubRouteImport
+      parentRoute: typeof AuthedSettingsProfileConnectionsRouteRoute
+    }
+    '/_authed/settings/profile/connections/figma': {
+      id: '/_authed/settings/profile/connections/figma'
+      path: '/figma'
+      fullPath: '/settings/profile/connections/figma'
+      preLoaderRoute: typeof AuthedSettingsProfileConnectionsFigmaRouteImport
+      parentRoute: typeof AuthedSettingsProfileConnectionsRouteRoute
+    }
+    '/_authed/settings/profile/connections/everhour': {
+      id: '/_authed/settings/profile/connections/everhour'
+      path: '/everhour'
+      fullPath: '/settings/profile/connections/everhour'
+      preLoaderRoute: typeof AuthedSettingsProfileConnectionsEverhourRouteImport
+      parentRoute: typeof AuthedSettingsProfileConnectionsRouteRoute
     }
     '/_authed/settings/orgs/$orgSlug/members': {
       id: '/_authed/settings/orgs/$orgSlug/members'
@@ -1501,20 +1619,50 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthedSettingsProfileConnectionsRouteRouteChildren {
+  AuthedSettingsProfileConnectionsEverhourRoute: typeof AuthedSettingsProfileConnectionsEverhourRoute
+  AuthedSettingsProfileConnectionsFigmaRoute: typeof AuthedSettingsProfileConnectionsFigmaRoute
+  AuthedSettingsProfileConnectionsGithubRoute: typeof AuthedSettingsProfileConnectionsGithubRoute
+  AuthedSettingsProfileConnectionsSlackRoute: typeof AuthedSettingsProfileConnectionsSlackRoute
+  AuthedSettingsProfileConnectionsT3codeRoute: typeof AuthedSettingsProfileConnectionsT3codeRoute
+  AuthedSettingsProfileConnectionsIndexRoute: typeof AuthedSettingsProfileConnectionsIndexRoute
+}
+
+const AuthedSettingsProfileConnectionsRouteRouteChildren: AuthedSettingsProfileConnectionsRouteRouteChildren =
+  {
+    AuthedSettingsProfileConnectionsEverhourRoute:
+      AuthedSettingsProfileConnectionsEverhourRoute,
+    AuthedSettingsProfileConnectionsFigmaRoute:
+      AuthedSettingsProfileConnectionsFigmaRoute,
+    AuthedSettingsProfileConnectionsGithubRoute:
+      AuthedSettingsProfileConnectionsGithubRoute,
+    AuthedSettingsProfileConnectionsSlackRoute:
+      AuthedSettingsProfileConnectionsSlackRoute,
+    AuthedSettingsProfileConnectionsT3codeRoute:
+      AuthedSettingsProfileConnectionsT3codeRoute,
+    AuthedSettingsProfileConnectionsIndexRoute:
+      AuthedSettingsProfileConnectionsIndexRoute,
+  }
+
+const AuthedSettingsProfileConnectionsRouteRouteWithChildren =
+  AuthedSettingsProfileConnectionsRouteRoute._addFileChildren(
+    AuthedSettingsProfileConnectionsRouteRouteChildren,
+  )
+
 interface AuthedSettingsProfileRouteRouteChildren {
+  AuthedSettingsProfileConnectionsRouteRoute: typeof AuthedSettingsProfileConnectionsRouteRouteWithChildren
   AuthedSettingsProfileAccountRoute: typeof AuthedSettingsProfileAccountRoute
   AuthedSettingsProfileAgentsRoute: typeof AuthedSettingsProfileAgentsRoute
-  AuthedSettingsProfileConnectionsRoute: typeof AuthedSettingsProfileConnectionsRoute
   AuthedSettingsProfilePreferencesRoute: typeof AuthedSettingsProfilePreferencesRoute
   AuthedSettingsProfileIndexRoute: typeof AuthedSettingsProfileIndexRoute
 }
 
 const AuthedSettingsProfileRouteRouteChildren: AuthedSettingsProfileRouteRouteChildren =
   {
+    AuthedSettingsProfileConnectionsRouteRoute:
+      AuthedSettingsProfileConnectionsRouteRouteWithChildren,
     AuthedSettingsProfileAccountRoute: AuthedSettingsProfileAccountRoute,
     AuthedSettingsProfileAgentsRoute: AuthedSettingsProfileAgentsRoute,
-    AuthedSettingsProfileConnectionsRoute:
-      AuthedSettingsProfileConnectionsRoute,
     AuthedSettingsProfilePreferencesRoute:
       AuthedSettingsProfilePreferencesRoute,
     AuthedSettingsProfileIndexRoute: AuthedSettingsProfileIndexRoute,

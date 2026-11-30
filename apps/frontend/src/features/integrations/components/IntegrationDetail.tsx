@@ -81,8 +81,19 @@ export const INTEGRATION_GRID_CLASS =
 
 export type IntegrationMetaItem = Readonly<{ label: string; value: ReactNode }>
 
+/** Where an integration's detail page leads back to. */
+export type IntegrationBack = Readonly<{ label: string }> & LinkProps
+
+/** Back to the organization's integrations. */
+export const orgIntegrationsBack = (orgSlug: string) =>
+  ({
+    label: m.org_settings_integrations_tab(),
+    to: "/settings/orgs/$orgSlug/integrations",
+    params: { orgSlug }
+  }) satisfies IntegrationBack
+
 export function IntegrationDetail({
-  orgSlug,
+  back,
   kind,
   name,
   description,
@@ -91,7 +102,7 @@ export function IntegrationDetail({
   meta,
   children
 }: Readonly<{
-  orgSlug: string
+  back: IntegrationBack
   kind: IntegrationKind
   name: string
   description: string
@@ -104,12 +115,11 @@ export function IntegrationDetail({
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-4">
         <Link
-          to="/settings/orgs/$orgSlug/integrations"
-          params={{ orgSlug }}
+          {...back}
           className="-ml-1 inline-flex w-fit items-center gap-1 rounded-md px-1 py-0.5 text-caption text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ChevronLeft className="size-3.5" strokeWidth={1.75} />
-          {m.org_settings_integrations_tab()}
+          {back.label}
         </Link>
         <header className="flex flex-wrap items-center gap-4">
           <IntegrationLogo kind={kind} size="lg" />

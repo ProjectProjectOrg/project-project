@@ -73,8 +73,8 @@ export const connectPersonalGithub = Api.runtime.fn(
       authData(
         authClient.linkSocial({
           provider: "github",
-          callbackURL: "/settings/profile/connections",
-          errorCallbackURL: "/settings/profile/connections",
+          callbackURL: "/settings/profile/connections/github",
+          errorCallbackURL: "/settings/profile/connections/github",
           scopes: ["repo", "read:org"]
         })
       )

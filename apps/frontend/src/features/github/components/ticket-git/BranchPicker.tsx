@@ -210,7 +210,7 @@ function BranchPickerList({
           {needsGithub ? (
             <DropdownMenuItem
               label={m.git_branch_picker_connect_github()}
-              render={<Link to="/settings/profile/connections" />}
+              render={<Link to="/settings/profile/connections/github" />}
             >
               <Plus />
               {m.git_branch_picker_connect_github()}

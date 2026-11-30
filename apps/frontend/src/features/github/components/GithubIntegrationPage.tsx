@@ -10,6 +10,7 @@ import { GithubApps } from "@/features/github/components/GithubApps"
 import { InstallationChoices } from "@/features/github/components/InstallationChoices"
 import {
   IntegrationDetail,
+  orgIntegrationsBack,
   IntegrationStatus
 } from "@/features/integrations/components/IntegrationDetail"
 import { useGithubAppState } from "@/features/integrations/hooks/useOrgIntegrations"
@@ -29,7 +30,7 @@ export function GithubIntegrationPage() {
 
   return (
     <IntegrationDetail
-      orgSlug={orgSlug}
+      back={orgIntegrationsBack(orgSlug)}
       kind="github"
       name={m.project_settings_github_heading()}
       description={m.org_integrations_github_card()}

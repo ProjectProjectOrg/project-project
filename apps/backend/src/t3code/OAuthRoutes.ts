@@ -25,7 +25,7 @@ const decodeCallbackQueryOption = Schema.decodeOption(CallbackQuery)
 const settingsRedirect = (t3codeError?: string) =>
   Effect.gen(function* () {
     const baseUrl = yield* publicBaseUrl.pipe(Effect.orDie)
-    const url = new URL("/settings/profile/connections", baseUrl)
+    const url = new URL("/settings/profile/connections/t3code", baseUrl)
     if (t3codeError === undefined) url.searchParams.set("t3codeConnected", "1")
     else url.searchParams.set("t3codeError", t3codeError)
     return HttpServerResponse.redirect(url.toString(), { status: 302 })

@@ -1,7 +1,6 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import { Button } from "@pp/ui/button"
 import { ConfirmButton } from "@pp/ui/confirm-button"
-import { cn } from "@pp/ui/lib/utils"
 import * as Exit from "effect/Exit"
 import * as Result from "effect/reactivity/AsyncResult"
 import { type FormEvent, useState } from "react"
@@ -12,21 +11,14 @@ import {
   connectEverhourProfileAtom,
   disconnectEverhourProfileAtom
 } from "@/features/everhour/atoms/everhour"
-import { IntegrationLogo } from "@/features/integrations/components/IntegrationLogo"
 import { describeCause } from "@/lib/errorMessage"
 import { m } from "@/paraglide/messages"
 
-export function EverhourRows({
-  everhour
-}: Readonly<{
-  everhour: Readonly<{
-    connected: boolean
-    everhourUserId: string | null
-    name: string | null
-    email: string | null
-    lastCheckError: string | null
-  }>
-}>) {
+/** The member's Everhour API key: paste one to connect, a new one to replace it. */
+export function EverhourApiKeyRow({
+  connected,
+  lastCheckError
+}: Readonly<{ connected: boolean; lastCheckError: string | null }>) {
   const [apiKey, setApiKey] = useState("")
   const connect = useAtomSet(connectEverhourProfileAtom, {
     mode: "promiseExit"
@@ -41,7 +33,7 @@ export function EverhourRows({
     ? m.profile_everhour_connect_error()
     : Result.isFailure(disconnectState)
       ? m.profile_everhour_disconnect_error()
-      : everhour.lastCheckError
+      : lastCheckError
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -52,25 +44,42 @@ export function EverhourRows({
   }
 
   return (
-    <>
-      <SettingsRow
-        icon={<IntegrationLogo kind="everhour" />}
-        label={m.profile_everhour_title()}
-        description={
-          <span className={cn(waiting && "animate-pulse")}>
-            {everhour.connected
-              ? (everhour.email ?? everhour.name ?? everhour.everhourUserId)
-              : m.profile_everhour_description()}
-          </span>
-        }
-        error={error}
-      >
-        {everhour.connected ? (
+    <SettingsRow
+      layout="stacked"
+      label={m.profile_everhour_api_key_label()}
+      description={
+        connected
+          ? m.profile_everhour_api_key_stored()
+          : m.profile_everhour_disconnected_description()
+      }
+      error={error}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <form className="flex flex-1 items-center gap-2" onSubmit={submit}>
+          <SettingsInput
+            type="password"
+            value={apiKey}
+            autoComplete="off"
+            placeholder={m.profile_everhour_api_key_placeholder()}
+            onChange={(event) => setApiKey(event.target.value)}
+          />
+          <Button
+            type="submit"
+            size="md"
+            variant={connected ? "tertiary" : "primary"}
+            disabled={waiting || !apiKey.trim()}
+          >
+            {connected
+              ? m.profile_everhour_update_button()
+              : m.profile_everhour_connect_button()}
+          </Button>
+        </form>
+        {connected ? (
           <ConfirmButton.Root>
             <ConfirmButton.Trigger
               type="button"
               variant="tertiary"
-              size="sm"
+              size="md"
               disabled={waiting}
             >
               {m.profile_everhour_disconnect_button()}
@@ -86,35 +95,7 @@ export function EverhourRows({
             </ConfirmButton.Confirm>
           </ConfirmButton.Root>
         ) : null}
-      </SettingsRow>
-      <SettingsRow
-        label={m.profile_everhour_api_key_label()}
-        description={
-          everhour.connected
-            ? m.profile_everhour_connected_status()
-            : m.profile_everhour_disconnected_description()
-        }
-      >
-        <form className="flex items-center gap-2" onSubmit={submit}>
-          <SettingsInput
-            type="password"
-            value={apiKey}
-            autoComplete="off"
-            placeholder={m.profile_everhour_api_key_placeholder()}
-            onChange={(event) => setApiKey(event.target.value)}
-          />
-          <Button
-            type="submit"
-            size="md"
-            variant={everhour.connected ? "tertiary" : "primary"}
-            disabled={waiting || !apiKey.trim()}
-          >
-            {everhour.connected
-              ? m.profile_everhour_update_button()
-              : m.profile_everhour_connect_button()}
-          </Button>
-        </form>
-      </SettingsRow>
-    </>
+      </div>
+    </SettingsRow>
   )
 }
