@@ -10,7 +10,6 @@ import {
   inboxCountRequest,
   unreadInboxCount
 } from "@/features/inbox/atoms/inbox"
-import { useInboxCountPolling } from "@/features/inbox/hooks/useInboxPolling"
 import { DashboardPins } from "@/features/pins/components/DashboardPins"
 import { useOrgActor } from "@/hooks/useActor"
 import { m } from "@/paraglide/messages"
@@ -65,7 +64,6 @@ function InboxRow({
   orgSlug,
   active
 }: Readonly<{ orgSlug: string; active: boolean }>) {
-  useInboxCountPolling(orgSlug)
   const result = useAtomValue(unreadInboxCount(inboxCountRequest(orgSlug)))
   const unread = AsyncResult.isSuccess(result) ? result.value : 0
   return (

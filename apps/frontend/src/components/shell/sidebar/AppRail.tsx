@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react"
 import type { Project, User } from "@pp/shared"
 import { LayoutDashboard, Plus, Search } from "@pp/ui/icons"
 import { KbdShortcut } from "@pp/ui/kbd"
@@ -9,6 +10,7 @@ import {
   SidebarRailSeparator
 } from "@pp/ui/sidebar"
 import { Link } from "@tanstack/react-router"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import { AccountMenu } from "@/components/shell/sidebar/AccountMenu"
 import {
@@ -16,6 +18,11 @@ import {
   SidebarScope
 } from "@/components/shell/sidebar/sidebarRoute"
 import { useOpenCommandMenu } from "@/features/command-menu/hooks/useOpenCommandMenu"
+import {
+  inboxCountRequest,
+  unreadInboxCount
+} from "@/features/inbox/atoms/inbox"
+import { useInboxCountPolling } from "@/features/inbox/hooks/useInboxPolling"
 import { WhatsNewRailItem } from "@/features/instance/components/WhatsNewRailItem"
 import { OrgSwitcher } from "@/features/organizations/components/OrgSwitcher"
 import { ProjectIconTile } from "@/features/projects/components/ProjectIconTile"
@@ -55,22 +62,10 @@ export function AppRail({
         </>
       }
     >
-      <SidebarRailItem
-        label={m.chrome_sidebar_dashboard()}
+      <DashboardItem
+        orgSlug={orgSlug}
         active={SidebarScope.$is("dashboard")(scope)}
-        render={
-          orgSlug === null ? (
-            <Link
-              activeOptions={{ exact: true, includeSearch: false }}
-              to="/"
-            />
-          ) : (
-            <Link to="/orgs/$orgSlug/inbox" params={{ orgSlug }} />
-          )
-        }
-      >
-        <LayoutDashboard />
-      </SidebarRailItem>
+      />
       {orgSlug === null ? null : (
         <>
           {projects.length > 0 ? <SidebarRailSeparator /> : null}
@@ -139,6 +134,56 @@ function ProjectTile({
         size="rail"
         seed={project.slug}
       />
+    </SidebarRailItem>
+  )
+}
+
+function DashboardItem({
+  orgSlug,
+  active
+}: Readonly<{ orgSlug: string | null; active: boolean }>) {
+  if (orgSlug === null)
+    return (
+      <SidebarRailItem
+        label={m.chrome_sidebar_dashboard()}
+        active={active}
+        render={
+          <Link activeOptions={{ exact: true, includeSearch: false }} to="/" />
+        }
+      >
+        <LayoutDashboard />
+      </SidebarRailItem>
+    )
+  return <OrgDashboardItem orgSlug={orgSlug} active={active} />
+}
+
+function OrgDashboardItem({
+  orgSlug,
+  active
+}: Readonly<{ orgSlug: string; active: boolean }>) {
+  useInboxCountPolling(orgSlug)
+  const result = useAtomValue(unreadInboxCount(inboxCountRequest(orgSlug)))
+  const unread = !active && AsyncResult.isSuccess(result) && result.value > 0
+  return (
+    <SidebarRailItem
+      label={
+        unread
+          ? m.chrome_sidebar_dashboard_unread()
+          : m.chrome_sidebar_dashboard()
+      }
+      tooltip={m.chrome_sidebar_dashboard()}
+      active={active}
+      render={<Link to="/orgs/$orgSlug/inbox" params={{ orgSlug }} />}
+    >
+      <span className="relative grid place-items-center">
+        <LayoutDashboard className="size-[18px]" />
+        {unread ? (
+          <span
+            aria-hidden
+            className="absolute -top-0.5 -right-0.5 size-[7px] rounded-full bg-foreground ring-2 ring-background"
+          />
+        ) : null}
+      </span>
     </SidebarRailItem>
   )
 }
