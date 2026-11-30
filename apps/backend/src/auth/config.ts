@@ -532,7 +532,7 @@ export const makeAuth = (settings: AuthSettings, db: AuthDb) => {
         }
       }),
       admin(),
-      jwt(),
+      jwt({ disableSettingJwtHeader: true }),
       mcp({
         loginPage: "/login",
         resource: mcpResource,
@@ -641,7 +641,12 @@ export const AuthInstanceLive = Layer.effect(
     const pool = yield* Effect.acquireRelease(
       Effect.sync(
         () =>
-          new Pool({ connectionString: Redacted.value(settings.databaseUrl) })
+          new Pool({
+            connectionString: Redacted.value(settings.databaseUrl),
+            max: 10,
+            min: 2,
+            idleTimeoutMillis: 60_000
+          })
       ),
       (pool) => Effect.promise(() => pool.end())
     )

@@ -657,4 +657,70 @@ describe.skipIf(!databaseUrl)("BetterAuth live", () => {
         }
       })
   )
+
+  it.live(
+    "refreshes the session cache cookie from the database without signing a JWT",
+    () =>
+      Effect.gen(function* () {
+        let signInUrl = ""
+        const writeSpy = vi
+          .spyOn(process.stdout, "write")
+          .mockImplementation((chunk: string | Uint8Array) => {
+            const text = String(chunk)
+            if (text.includes("[magic-link]")) signInUrl = text
+            return true
+          })
+        const tokenOnly = yield* Effect.promise(async () => {
+          await auth.api.signInMagicLink({
+            body: { email: ownerEmail },
+            headers: new Headers({ origin: "http://localhost:15999" })
+          })
+          const url = signInUrl.match(/url=(?<url>\S+)/)?.groups?.url
+          const response = await auth.handler(new Request(url!))
+          const token = response.headers
+            .getSetCookie()
+            .map((value) => value.split(";")[0])
+            .find((pair) => pair.startsWith("better-auth.session_token="))
+          return new Headers({ cookie: token! })
+        }).pipe(Effect.ensuring(Effect.sync(() => writeSpy.mockRestore())))
+
+        const { session, cacheCookies } = yield* Effect.gen(function* () {
+          const betterAuth = yield* BetterAuth.BetterAuth
+          return yield* betterAuth.getSessionWithCookies(tokenOnly)
+        }).pipe(Effect.provide(betterAuthLive))
+        expect(session?.user.id).toBe(ownerId)
+        expect(cacheCookies).toEqual([
+          expect.stringMatching(/^better-auth\.session_data=/)
+        ])
+
+        const { headers } = yield* Effect.promise(() =>
+          auth.api.getSession({ headers: tokenOnly, returnHeaders: true })
+        )
+        expect(headers.get("set-auth-jwt")).toBeNull()
+
+        yield* Effect.promise(() =>
+          pool.query(
+            `update "session" set expires_at = now() + interval '1 hour' where user_id = $1`,
+            [ownerId]
+          )
+        )
+        const dueForRefresh = yield* Effect.gen(function* () {
+          const betterAuth = yield* BetterAuth.BetterAuth
+          return yield* betterAuth.getSessionWithCookies(tokenOnly)
+        }).pipe(Effect.provide(betterAuthLive))
+        expect(dueForRefresh.session?.user.id).toBe(ownerId)
+        expect(dueForRefresh.cacheCookies).toEqual([
+          expect.stringMatching(/^better-auth\.session_data=/)
+        ])
+        const refreshed = yield* Effect.promise(() =>
+          pool.query<{ expires_at: Date }>(
+            `select expires_at from "session" where user_id = $1 order by expires_at desc limit 1`,
+            [ownerId]
+          )
+        )
+        expect(refreshed.rows[0].expires_at.getTime()).toBeGreaterThan(
+          DateTime.toEpochMillis(DateTime.nowUnsafe()) + 24 * 60 * 60 * 1000
+        )
+      })
+  )
 })
