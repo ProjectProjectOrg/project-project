@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "c01eddb8-baf9-4b25-b572-816b12667312",
+  "prevIds": [
+    "ff84d960-1901-4e47-8e3a-30b0c3cb51ba"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "github_project_sync",
+        "requested_at"
+      ],
+      "writes": [
+        "s|col|public.github_project_sync.requested_at",
+        "n|col|public.github_project_sync.requested_at",
+        "e|col|public.github_project_sync.requested_at"
+      ],
+      "reads": [
+        "n|tbl|public.github_project_sync",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "github_project_sync",
+        "name": "requested_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

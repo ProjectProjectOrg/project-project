@@ -1012,6 +1012,7 @@ export const makeFakeTicketIndex = (
     relationsOf: (_project, ticketId) =>
       Effect.sync(() => relationsOfDocuments(documents, ticketId)),
     relationEdges: () => Effect.sync(() => relationEdgesOfDocuments(documents)),
+    gitEntries: (project) => index.list(project),
     ...overrides
   }
   return Layer.mergeAll(

@@ -122,10 +122,15 @@ const syncLoad = (tickets: ReadonlyArray<StackedTicketEntry>) => {
   ) satisfies SyncLoad
 }
 
-type StackedTicketEntry = TicketIndex.TicketIndexEntry &
+type StackedTicketEntry = TicketIndex.TicketGitEntry &
   Readonly<{
     stack: ReadonlyArray<TicketBranchEntry>
   }>
+
+type SyncResult = Readonly<{
+  merged: GitStatesResponse
+  orphaned: ReadonlyArray<StackedTicketEntry>
+}>
 
 const sameStack = Schema.toEquivalence(Schema.Array(TicketBranchEntry))
 
@@ -306,6 +311,11 @@ export class TicketGit extends Context.Service<
       NotFound | Markdown.MarkdownError,
       ProjectScope
     >
+    refreshGitStates: () => Effect.Effect<
+      void,
+      NotFound | Markdown.MarkdownError,
+      ProjectScope
+    >
   }>
 >()("@pp/server-core/git/TicketGit") {}
 
@@ -322,7 +332,7 @@ const make = Effect.gen(function* () {
   const { gitView, detailOf, readTicket } = yield* TicketView.TicketView
   const syncs = yield* FiberMap.make<
     string,
-    GitStatesResponse,
+    SyncResult | null,
     NotFound | Markdown.MarkdownError
   >()
   const syncSchedule = yield* GitSyncSchedule.GitSyncSchedule
@@ -1161,7 +1171,7 @@ const make = Effect.gen(function* () {
     scope: ProjectScope["Service"]
   ) {
     const [indexed, stacks] = yield* Effect.all(
-      [ticketIndex.list(scope), ticketBranchIndex.stacksFor(scope)],
+      [ticketIndex.gitEntries(scope), ticketBranchIndex.stacksFor(scope)],
       { concurrency: 2 }
     )
     return indexed.map((ticket) =>
@@ -1266,7 +1276,7 @@ const make = Effect.gen(function* () {
         load: "settled",
         changed: false
       })
-      return notConnected
+      return null
     }
 
     const tickets = yield* stackedTickets(scope)
@@ -1317,6 +1327,14 @@ const make = Effect.gen(function* () {
       load: changed ? "open_pull_requests" : syncLoad(active),
       changed
     })
+    return { merged, orphaned }
+  })
+
+  const respondAfterSync = Effect.fn("TicketGit.respondAfterSync")(function* (
+    synced: SyncResult | null
+  ) {
+    if (synced === null) return notConnected
+    const { merged, orphaned } = synced
     const stateNow = yield* readGitStates()
     return {
       ...merged,
@@ -1357,8 +1375,15 @@ const make = Effect.gen(function* () {
 
   const syncGitStates = Effect.fn("TicketGit.syncGitStates")(function* () {
     const scope = yield* ProjectScope
-    return yield* Fiber.join(yield* startSync(scope))
+    return yield* respondAfterSync(yield* Fiber.join(yield* startSync(scope)))
   })
+
+  const refreshGitStates = Effect.fn("TicketGit.refreshGitStates")(
+    function* () {
+      const scope = yield* ProjectScope
+      yield* Fiber.join(yield* startSync(scope))
+    }
+  )
 
   const getGitState = Effect.fn("TicketGit.getGitState")(function* (
     ticketId: string | undefined,
@@ -1395,7 +1420,8 @@ const make = Effect.gen(function* () {
     unstackBranch,
     getGitState,
     listGitStates: readGitStates,
-    syncGitStates
+    syncGitStates,
+    refreshGitStates
   })
 })
 

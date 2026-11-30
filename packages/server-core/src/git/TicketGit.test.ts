@@ -132,6 +132,78 @@ it.effect("syncGitStates fetches only distinct ticket branches", () => {
 })
 
 it.effect(
+  "refreshGitStates syncs without reading the project back for a response",
+  () => {
+    const docs = makeFakeTicketDocs(["T-1", "T-2"])
+    docs.documents.set("T-1", makeTicketDocument("T-1", { branch: "feat/T-1" }))
+    let reads = 0
+    let fetches = 0
+    const layer = TicketServices.layer.pipe(
+      Layer.provide(gitAutomationTestLayer()),
+      Layer.provide(PassthroughLibrary),
+      Layer.provide(passthroughTicketActivity),
+      Layer.provide(docs.layer),
+      Layer.provide(makeFakeProjects("T")),
+      Layer.provide(makeFakeProjectMembers()),
+      Layer.provide(
+        makeFakeProjectGithub({
+          integration: () => Effect.succeed(githubIntegration)
+        })
+      ),
+      Layer.provide(FakeGroups),
+      Layer.provide(FakeComments),
+      Layer.provide(FakeUsers),
+      Layer.provide(makeFakeAttachments()),
+      Layer.provide(makeFakeFigmaLinks()),
+      Layer.provide(
+        makeFakeGitHub({
+          fetchInstallationProjectStates: () => {
+            fetches += 1
+            return Effect.succeed({
+              defaultBranch: "main",
+              openPullRequestText: new Map(),
+              fetchedAt: isoDate("2026-04-01T00:00:00Z"),
+              mergedPrsByBranch: new Map(),
+              existingBranches: new Set(["feat/T-1"]),
+              prByBranch: new Map()
+            })
+          }
+        })
+      ),
+      Layer.provide(
+        makeFakeTicketIndex(docs.documents, {
+          gitEntries: () =>
+            Effect.sync(() => {
+              reads += 1
+              return [...docs.documents.values()].map((document) =>
+                entryFromDocument(document)
+              )
+            })
+        })
+      ),
+      Layer.provide(FakeDb),
+      Layer.provide(
+        Layer.mergeAll(
+          pullRequestSnapshotsTestLayer(),
+          gitSyncScheduleTestLayer()
+        )
+      ),
+      Layer.provide(FinishedStatuses.baseline),
+      Layer.provideMerge(testInfra())
+    )
+
+    return Effect.gen(function* () {
+      const git = yield* TicketGit.TicketGit
+      yield* git.refreshGitStates()
+      expect({ fetches, reads }).toEqual({ fetches: 1, reads: 1 })
+
+      yield* git.syncGitStates()
+      expect({ fetches, reads }).toEqual({ fetches: 2, reads: 3 })
+    }).pipe(Effect.provide(layer))
+  }
+)
+
+it.effect(
   "syncGitStates skips a stale git write when a ticket branch changes during the fetch",
   () => {
     const clearedBranches: string[] = []

@@ -88,7 +88,12 @@ export const mergedPullRequestsForRepository = (
   repositoryId: string
 ) =>
   db
-    .select()
+    .select({
+      number: githubPullRequestReconciliation.number,
+      branch: githubPullRequestReconciliation.branch,
+      base: githubPullRequestReconciliation.base,
+      mergedAt: githubPullRequestReconciliation.mergedAt
+    })
     .from(githubPullRequestReconciliation)
     .where(
       and(

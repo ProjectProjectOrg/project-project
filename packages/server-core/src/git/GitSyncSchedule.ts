@@ -7,7 +7,7 @@ import {
   projectIntegrationLink
 } from "@pp/db/schema"
 import type { GitStatesResponse } from "@pp/shared"
-import { and, asc, eq, isNull, lte, or, sql } from "drizzle-orm"
+import { and, asc, eq, exists, isNull, lte, or, sql } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -43,7 +43,10 @@ const failed = (status: SyncStatus) =>
 export class GitSyncSchedule extends Context.Service<
   GitSyncSchedule,
   Readonly<{
-    requestSync: (projectIds: ReadonlyArray<string>) => Effect.Effect<void>
+    requestSync: (
+      projectIds: ReadonlyArray<string>,
+      options?: Readonly<{ activity: boolean }>
+    ) => Effect.Effect<void>
     due: (limit: number) => Effect.Effect<ReadonlyArray<DueProject>>
     recordSync: (projectId: string, outcome: SyncOutcome) => Effect.Effect<void>
     recordFailure: (projectId: string) => Effect.Effect<void>
@@ -65,7 +68,8 @@ const make = Effect.gen(function* () {
       )
 
   const requestSync = Effect.fn("GitSyncSchedule.requestSync")(function* (
-    projectIds: ReadonlyArray<string>
+    projectIds: ReadonlyArray<string>,
+    options: Readonly<{ activity: boolean }> = { activity: true }
   ) {
     if (projectIds.length === 0) return
     const now = yield* DateTime.nowAsDate
@@ -75,14 +79,18 @@ const make = Effect.gen(function* () {
         [...new Set(projectIds)].map((projectId) => ({
           projectId,
           nextSyncAt: now,
-          lastActivityAt: now
+          lastActivityAt: options.activity ? now : null,
+          requestedAt: now
         }))
       )
       .onConflictDoUpdate({
         target: githubProjectSync.projectId,
         set: {
           nextSyncAt: sql`least(${githubProjectSync.nextSyncAt}, excluded.next_sync_at)`,
-          lastActivityAt: sql`excluded.last_activity_at`
+          requestedAt: sql`excluded.requested_at`,
+          lastActivityAt: options.activity
+            ? sql`excluded.last_activity_at`
+            : sql`${githubProjectSync.lastActivityAt}`
         }
       })
       .pipe(Effect.orDie)
@@ -91,18 +99,13 @@ const make = Effect.gen(function* () {
   const due = Effect.fn("GitSyncSchedule.due")(function* (limit: number) {
     const now = yield* DateTime.nowAsDate
     return yield* db
-      .selectDistinctOn([projectIndex.id], {
+      .select({
         projectId: projectIndex.id,
         organizationId: projectIndex.organizationId,
         orgSlug: organization.slug,
-        slug: projectIndex.slug,
-        nextSyncAt: githubProjectSync.nextSyncAt
+        slug: projectIndex.slug
       })
-      .from(projectIntegrationLink)
-      .innerJoin(
-        projectIndex,
-        eq(projectIndex.id, projectIntegrationLink.projectId)
-      )
+      .from(projectIndex)
       .innerJoin(
         organization,
         and(
@@ -116,8 +119,18 @@ const make = Effect.gen(function* () {
       )
       .where(
         and(
-          eq(projectIntegrationLink.provider, "github"),
-          eq(projectIntegrationLink.status, "active"),
+          exists(
+            db
+              .select({ one: sql`1` })
+              .from(projectIntegrationLink)
+              .where(
+                and(
+                  eq(projectIntegrationLink.projectId, projectIndex.id),
+                  eq(projectIntegrationLink.provider, "github"),
+                  eq(projectIntegrationLink.status, "active")
+                )
+              )
+          ),
           publishedProject(),
           or(
             isNull(githubProjectSync.projectId),
@@ -125,19 +138,12 @@ const make = Effect.gen(function* () {
           )
         )
       )
-      .orderBy(asc(projectIndex.id))
-      .pipe(
-        Effect.map((rows) =>
-          rows
-            .toSorted(
-              (a, b) =>
-                (a.nextSyncAt?.getTime() ?? 0) - (b.nextSyncAt?.getTime() ?? 0)
-            )
-            .slice(0, limit)
-            .map(({ nextSyncAt: _next, ...project }) => project)
-        ),
-        Effect.orDie
+      .orderBy(
+        sql`${githubProjectSync.nextSyncAt} asc nulls first`,
+        asc(projectIndex.id)
       )
+      .limit(limit)
+      .pipe(Effect.orDie)
   })
 
   const write = (
@@ -187,7 +193,7 @@ const make = Effect.gen(function* () {
         target: githubProjectSync.projectId,
         set: {
           ...values,
-          nextSyncAt: sql`case when ${githubProjectSync.lastActivityAt} > ${outcome.startedAt.toISOString()}::timestamptz then ${githubProjectSync.nextSyncAt} else excluded.next_sync_at end`,
+          nextSyncAt: sql`case when greatest(${githubProjectSync.requestedAt}, ${githubProjectSync.lastActivityAt}) > ${outcome.startedAt.toISOString()}::timestamptz then ${githubProjectSync.nextSyncAt} else excluded.next_sync_at end`,
           lastActivityAt: sql`greatest(${githubProjectSync.lastActivityAt}, excluded.last_activity_at)`
         }
       })
