@@ -167,6 +167,33 @@ describe.skipIf(!databaseUrl)("GitTicketSchedule", () => {
     }).pipe(Effect.provide(layer))
   )
 
+  it.live(
+    "lists a landed ticket whose stack still has an unfinished layer",
+    () =>
+      Effect.gen(function* () {
+        yield* Effect.promise(() =>
+          pool.query(
+            "INSERT INTO ticket_branch (project_id,ticket_id,branch,position,pr,pr_state,landed) VALUES ($1,'C-3','feat/C-3-ui',0,4,'open',false)",
+            [projectIds[0]]
+          )
+        )
+        expect((yield* dueIds).toSorted()).toEqual(["C-1", "C-2", "C-3"])
+      }).pipe(Effect.provide(layer))
+  )
+
+  it.live("a forgotten ticket is due again while it is unsettled", () =>
+    Effect.gen(function* () {
+      const schedule = yield* GitTicketSchedule.GitTicketSchedule
+      yield* schedule.record(projectIds[0], yield* DateTime.nowAsDate, [
+        check("C-1", "settled"),
+        check("C-2", "settled")
+      ])
+      expect(yield* dueIds).toEqual([])
+      yield* schedule.forget(projectIds[0], ["C-1"])
+      expect(yield* dueIds).toEqual(["C-1"])
+    }).pipe(Effect.provide(layer))
+  )
+
   it.live("postpones tickets until a given time", () =>
     Effect.gen(function* () {
       const schedule = yield* GitTicketSchedule.GitTicketSchedule

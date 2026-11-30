@@ -1257,54 +1257,72 @@ const make = Effect.gen(function* () {
       )
     )
     const now = yield* DateTime.nowAsDate
+    yield* ticketSchedule.forget(
+      scope.projectId,
+      tickets.flatMap((ticket) =>
+        ticket.archivedAt === null ? [] : [ticket.id]
+      )
+    )
     yield* ticketSchedule.record(
       scope.projectId,
       startedAt,
-      tickets.map((ticket) => {
-        const result = resultOf.get(ticket.id)
-        if (result === undefined) {
+      tickets
+        .filter((ticket) => ticket.archivedAt === null)
+        .map((ticket) => {
+          const result = resultOf.get(ticket.id)
+          if (result === undefined) {
+            return {
+              ticketId: ticket.id,
+              load: "settled",
+              changed: false,
+              failed: false,
+              retryAt: null
+            }
+          }
+          const written = result.written.get(ticket.id)
+          const current = {
+            ...ticket,
+            ...(written === undefined
+              ? null
+              : {
+                  branch: written.branch,
+                  pr: written.pr,
+                  prState: written.prState,
+                  lastTransitionedPr: written.lastTransitionedPr,
+                  stack: written.stack ?? []
+                }),
+            ...(result.deleted.has(ticket.id) ? { branchDeletedAt: now } : null)
+          }
           return {
             ticketId: ticket.id,
-            load: "settled",
-            changed: false,
-            failed: false,
-            retryAt: null
+            load: ticketLoad(current),
+            changed:
+              (result.response.changedTicketIds ?? []).includes(ticket.id) ||
+              result.response.transitioned.some(
+                (record) => record.ticketId === ticket.id
+              ),
+            failed: !result.ok,
+            retryAt:
+              result.response.retryAt === undefined
+                ? null
+                : DateTime.toDate(
+                    DateTime.makeUnsafe(result.response.retryAt * 1000)
+                  )
           }
-        }
-        const written = result.written.get(ticket.id)
-        const current = {
-          ...ticket,
-          ...(written === undefined
-            ? null
-            : {
-                branch: written.branch,
-                pr: written.pr,
-                prState: written.prState,
-                lastTransitionedPr: written.lastTransitionedPr,
-                stack: written.stack ?? []
-              }),
-          ...(result.deleted.has(ticket.id) ? { branchDeletedAt: now } : null)
-        }
-        return {
-          ticketId: ticket.id,
-          load: ticketLoad(current),
-          changed:
-            (result.response.changedTicketIds ?? []).includes(ticket.id) ||
-            result.response.transitioned.some(
-              (record) => record.ticketId === ticket.id
-            ),
-          failed: !result.ok,
-          retryAt:
-            result.response.retryAt === undefined
-              ? null
-              : DateTime.toDate(
-                  DateTime.makeUnsafe(result.response.retryAt * 1000)
-                )
-        }
-      })
+        })
     )
 
-    const merged = mergeGitStates(results.map(({ result }) => result.response))
+    const merged: GitStatesResponse =
+      results.length === 0
+        ? ({
+            states: {},
+            transitioned: [],
+            ...((yield* syncSchedule.status(scope.projectId)) ?? {
+              tokenStatus: "ok",
+              repoStatus: "ok"
+            })
+          } satisfies GitStatesResponse)
+        : mergeGitStates(results.map(({ result }) => result.response))
     const changed =
       merged.transitioned.length > 0 ||
       (merged.changedTicketIds?.length ?? 0) > 0
@@ -1406,8 +1424,20 @@ const make = Effect.gen(function* () {
         const link = Effect.gen(function* () {
           const ticket = yield* readTicket(project, ticketId)
           const indexedTicket = indexed.get(ticketId)
+          if (
+            indexedTicket === undefined ||
+            ticket.updatedAt.getTime() !== indexedTicket.updatedAt.getTime()
+          ) {
+            return
+          }
           if (automaticBranch === undefined) {
-            if (ticket.branch !== (indexedTicket?.branch ?? null)) return
+            if (
+              ticket.branch !== indexedTicket.branch ||
+              ProjectGithub.integrationForRepo([projectGithub], ticket.repo)
+                ?.repoId !== projectGithub.repoId
+            ) {
+              return
+            }
           } else if (
             ticket.branch !== null ||
             ticket.branchAutoLinkDisabled ||

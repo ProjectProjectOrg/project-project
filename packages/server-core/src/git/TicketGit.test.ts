@@ -2569,3 +2569,52 @@ it.effect(
     }).pipe(Effect.provide(layer))
   }
 )
+
+it.effect(
+  "refreshing a ticket without a branch keeps the project's repository status",
+  () => {
+    const docs = makeFakeTicketDocs(["T-1"])
+    const layer = makeTicketsLayer("T", docs.layer, {
+      projects: makeFakeProjects("T"),
+      projectGithub: makeFakeProjectGithub({
+        integration: () => Effect.succeed(githubIntegration)
+      }),
+      ticketIndex: makeFakeTicketIndex(docs.documents)
+    })
+    return Effect.gen(function* () {
+      const git = yield* TicketGit.TicketGit
+      const result = yield* git.getGitState("T-1", { sync: true })
+      expect(result.repoStatus).toBe("ok")
+      expect(result.states["T-1"]).toMatchObject({ tag: "no_branch" })
+    }).pipe(Effect.provide(layer))
+  }
+)
+
+it.effect("an archived ticket leaves the refresh schedule", () => {
+  const docs = makeFakeTicketDocs(["T-1"])
+  docs.documents.set(
+    "T-1",
+    makeTicketDocument("T-1", {
+      branch: "feat/T-1",
+      archivedAt: isoDate("2026-03-31T00:00:00Z")
+    })
+  )
+  const checks: Array<GitTicketSchedule.TicketCheck> = []
+  const layer = makeTicketsLayer("T", docs.layer, {
+    projects: makeFakeProjects("T"),
+    projectGithub: makeFakeProjectGithub({
+      integration: () => Effect.succeed(githubIntegration)
+    }),
+    ticketIndex: makeFakeTicketIndex(docs.documents),
+    gitTicketSchedule: gitTicketScheduleTestLayer([], checks),
+    github: makeFakeGitHub({
+      fetchInstallationProjectStates: () =>
+        Effect.succeed(emptyStates({ existingBranches: new Set(["feat/T-1"]) }))
+    })
+  })
+  return Effect.gen(function* () {
+    const git = yield* TicketGit.TicketGit
+    yield* git.refreshDue(["T-1"])
+    expect(checks).toEqual([])
+  }).pipe(Effect.provide(layer))
+})

@@ -66,6 +66,7 @@ export const gitTicketScheduleTestLayer = (
       Effect.sync(() => {
         checks.push(...recorded)
       }),
+    forget: () => Effect.void,
     postpone: (projectId, ticketIds, until) =>
       Effect.sync(() => {
         postponed.push({ projectId, ticketIds, until })

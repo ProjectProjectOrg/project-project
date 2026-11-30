@@ -5,6 +5,7 @@ import {
   organization,
   projectIndex,
   projectIntegrationLink,
+  ticketBranch,
   ticketIndex
 } from "@pp/db/schema"
 import {
@@ -16,6 +17,7 @@ import {
   isNotNull,
   isNull,
   lte,
+  or,
   sql
 } from "drizzle-orm"
 import * as Context from "effect/Context"
@@ -65,6 +67,10 @@ export class GitTicketSchedule extends Context.Service<
       projectId: string,
       ticketIds: ReadonlyArray<string>,
       until: Date
+    ) => Effect.Effect<void>
+    forget: (
+      projectId: string,
+      ticketIds: ReadonlyArray<string>
     ) => Effect.Effect<void>
   }>
 >()("@pp/server-core/git/GitTicketSchedule") {}
@@ -182,7 +188,21 @@ const make = Effect.gen(function* () {
                 isNotNull(ticketIndex.branch),
                 isNull(ticketIndex.archivedAt),
                 isNull(ticketIndex.branchDeletedAt),
-                sql`not (coalesce(${ticketIndex.prState}, '') = 'merged' and ${ticketIndex.pr} is not null and ${ticketIndex.lastTransitionedPr} is not distinct from ${ticketIndex.pr})`,
+                or(
+                  sql`not (coalesce(${ticketIndex.prState}, '') = 'merged' and ${ticketIndex.pr} is not null and ${ticketIndex.lastTransitionedPr} is not distinct from ${ticketIndex.pr})`,
+                  exists(
+                    db
+                      .select({ one: sql`1` })
+                      .from(ticketBranch)
+                      .where(
+                        and(
+                          eq(ticketBranch.projectId, ticketIndex.projectId),
+                          eq(ticketBranch.ticketId, ticketIndex.ticketId),
+                          sql`not (coalesce(${ticketBranch.prState}, '') = 'merged' and ${ticketBranch.landed})`
+                        )
+                      )
+                  )
+                ),
                 linkedProject
               )
             )
@@ -290,7 +310,23 @@ const make = Effect.gen(function* () {
       .pipe(Effect.orDie)
   })
 
-  return GitTicketSchedule.of({ markDue, due, record, postpone })
+  const forget = Effect.fn("GitTicketSchedule.forget")(function* (
+    projectId: string,
+    ticketIds: ReadonlyArray<string>
+  ) {
+    if (ticketIds.length === 0) return
+    yield* db
+      .delete(githubTicketSync)
+      .where(
+        and(
+          eq(githubTicketSync.projectId, projectId),
+          inArray(githubTicketSync.ticketId, [...new Set(ticketIds)])
+        )
+      )
+      .pipe(Effect.orDie)
+  })
+
+  return GitTicketSchedule.of({ markDue, due, record, postpone, forget })
 })
 
 export const layer = Layer.effect(GitTicketSchedule, make)
