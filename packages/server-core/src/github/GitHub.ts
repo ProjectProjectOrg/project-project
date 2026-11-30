@@ -90,6 +90,34 @@ export class GitHub extends Context.Service<
       knownBranches: ReadonlySet<string>,
       reserve?: number
     ) => Effect.Effect<RawProjectStates, RepoGone | RateLimited | GitHubError>
+    fetchUserProjectStates: (
+      owner: string,
+      name: string,
+      branches: ReadonlyArray<string>,
+      userId: string
+    ) => Effect.Effect<
+      RawProjectStates,
+      GitHubTokenExpired | RepoGone | RateLimited | GitHubError
+    >
+    discoverUserProjectStates: (
+      owner: string,
+      name: string,
+      branchQuery: string,
+      knownBranches: ReadonlySet<string>,
+      userId: string
+    ) => Effect.Effect<
+      RawProjectStates,
+      GitHubTokenExpired | RepoGone | RateLimited | GitHubError
+    >
+    branchExistsUser: (
+      owner: string,
+      name: string,
+      branch: string,
+      userId: string
+    ) => Effect.Effect<
+      boolean,
+      GitHubTokenExpired | RepoGone | RateLimited | GitHubError
+    >
     listInstallationBranches: (
       installationId: string,
       owner: string,

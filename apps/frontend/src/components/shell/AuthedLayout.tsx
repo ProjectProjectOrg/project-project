@@ -74,7 +74,7 @@ function Shell({ user }: { user: User }) {
                 viewportRender={<motion.div layoutScroll />}
                 viewportProps={{ ref: trackScrolling, "data-scroll-root": "" }}
                 viewportClassName="relative isolate overscroll-y-none"
-                contentClassName="relative flex min-h-full flex-col"
+                contentClassName="relative flex min-h-full flex-col lg:has-[[data-page-fill]]:h-full"
               >
                 <div
                   ref={setBackdrop}
@@ -83,7 +83,7 @@ function Shell({ user }: { user: User }) {
                 />
                 <div
                   data-scroll-content
-                  className="relative flex flex-1 flex-col p-6 pt-3"
+                  className="relative flex flex-1 flex-col p-6 pt-3 lg:has-[[data-page-fill]]:min-h-0"
                 >
                   <PageBar user={user} />
                   <Outlet />
