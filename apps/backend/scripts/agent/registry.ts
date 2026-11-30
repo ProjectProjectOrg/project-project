@@ -35,10 +35,10 @@ export const Running = Schema.Struct({
   host: Schema.String,
   identity: Schema.String,
   launcher: TrackedProcess,
-  // Absent in markers written before child tracking; such markers are never
-  // cleared automatically because their children cannot be verified.
-  children: Schema.optional(Schema.Array(TrackedProcess))
+  children: Schema.optional(Schema.Array(TrackedProcess)),
+  spawning: Schema.optional(Schema.Boolean)
 })
+export type TrackedProcess = typeof TrackedProcess.Type
 export type Running = typeof Running.Type
 export const decodeRunning = Schema.decodeUnknownSync(Running)
 export const decodeEnvironment = Schema.decodeUnknownSync(Environment)
@@ -113,24 +113,13 @@ export async function processIdentity(pid: number) {
 }
 
 export type OwnerState =
-  | { readonly kind: "running" }
-  | { readonly kind: "other-host" }
-  /** The owner, its launcher and every recorded child have exited. */
-  | { readonly kind: "stale" }
-  /** The owner exited but processes it started are still alive. */
-  | {
-      readonly kind: "leftovers"
-      readonly processes: ReadonlyArray<{ pid: number; identity: string }>
-    }
-  /** The owner exited, but an older marker did not record its children. */
-  | { readonly kind: "unverified" }
+  | Readonly<{ kind: "running" }>
+  | Readonly<{ kind: "other-host" }>
+  | Readonly<{ kind: "stale" }>
+  | Readonly<{ kind: "leftovers"; processes: ReadonlyArray<TrackedProcess> }>
+  | Readonly<{ kind: "unverified" }>
 
-/**
- * Classifies a `running.json` owner. A process counts as alive only when its
- * PID still has the recorded start time and command, so a reused PID reads as
- * exited.
- */
-async function alive(tracked: { pid: number; identity: string }) {
+async function alive(tracked: TrackedProcess) {
   return (await processIdentity(tracked.pid)) === tracked.identity
 }
 
@@ -143,7 +132,7 @@ export async function ownerState(owner: Running) {
   const processes = tracked.filter((_, index) => states[index])
   if (processes.length > 0)
     return { kind: "leftovers", processes } satisfies OwnerState
-  return owner.children
+  return owner.children && !owner.spawning
     ? ({ kind: "stale" } satisfies OwnerState)
     : ({ kind: "unverified" } satisfies OwnerState)
 }

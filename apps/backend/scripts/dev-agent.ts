@@ -74,7 +74,7 @@ function unverifiedOwnerMessage(
 ) {
   return [
     `A previous dev:agent server for this worktree (pid ${pid}) exited without cleaning up.`,
-    "Its marker predates child-process tracking, so it cannot be cleared automatically.",
+    "Its marker does not record every process it started, so it cannot be cleared automatically.",
     "",
     "To recover:",
     `  1. Check nothing from it is still running:  pgrep -fl "${environment.worktree}/node_modules"`,
@@ -85,11 +85,6 @@ function unverifiedOwnerMessage(
   ].join("\n")
 }
 
-/**
- * Resolves `running.json` to the server that currently owns this worktree.
- * A marker whose server, launcher and recorded children have all exited is
- * cleared; anything that cannot be proven dead stops with recovery steps.
- */
 async function liveOwner(environment: Environment) {
   const resources = registry.resources(environment)
   const file = path.join(resources, "running.json")

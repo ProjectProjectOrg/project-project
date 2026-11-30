@@ -226,3 +226,15 @@ test("another host's marker is left alone", async () => {
     })
   ).toEqual({ kind: "other-host" })
 })
+
+test("a marker written while a child was spawning is never cleared automatically", async () => {
+  expect(
+    await ownerState({
+      ...(await exitedProcess()),
+      host: hostname(),
+      launcher: await exitedProcess(),
+      children: [],
+      spawning: true
+    })
+  ).toEqual({ kind: "unverified" })
+})

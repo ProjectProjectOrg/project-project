@@ -12,6 +12,7 @@ import {
   processIdentity,
   writeJson,
   type AgentRegistry,
+  type TrackedProcess,
   type Environment
 } from "./registry"
 
@@ -159,35 +160,48 @@ export async function runServers(
   const launcherIdentity = await processIdentity(process.ppid)
   if (!launcherIdentity)
     throw new Error("Cannot establish Portless process identity")
-  const marker = {
-    pid: process.pid,
-    host: hostname(),
-    identity,
-    launcher: { pid: process.ppid, identity: launcherIdentity },
-    children: [] as Array<{ pid: number; identity: string }>
-  }
-  await writeJson(runningFile, marker)
-  // Recording each long-lived child lets a later start prove that a crashed
-  // server left nothing behind before it clears the marker automatically.
-  const track = async (child: Subprocess) => {
+  const launcher = { pid: process.ppid, identity: launcherIdentity }
+  let children: ReadonlyArray<TrackedProcess> = []
+  const writeMarker = (spawning: boolean) =>
+    writeJson(runningFile, {
+      pid: process.pid,
+      host: hostname(),
+      identity,
+      launcher,
+      children,
+      spawning
+    })
+  await writeMarker(false)
+  const spawnTracked = async <Child extends Subprocess>(
+    spawn: () => Child
+  ) => {
+    await writeMarker(true)
+    const child = spawn()
     const childIdentity = await processIdentity(child.pid)
-    if (!childIdentity) return
-    marker.children.push({ pid: child.pid, identity: childIdentity })
-    await writeJson(runningFile, marker)
+    if (childIdentity)
+      children = [...children, { pid: child.pid, identity: childIdentity }]
+    await writeMarker(false)
+    return child
   }
   const stopper = path.join(resources, "stop")
   await rm(stopper, { force: true })
   const port = await freePort()
-  const backend = Bun.spawn(
-    [process.execPath, "--no-env-file", "--watch", "apps/backend/src/main.ts"],
-    {
-      cwd: environment.worktree,
-      env: { ...env, PORT: String(port), HOST: "127.0.0.1" },
-      stdout: "inherit",
-      stderr: "inherit"
-    }
+  const backend = await spawnTracked(() =>
+    Bun.spawn(
+      [
+        process.execPath,
+        "--no-env-file",
+        "--watch",
+        "apps/backend/src/main.ts"
+      ],
+      {
+        cwd: environment.worktree,
+        env: { ...env, PORT: String(port), HOST: "127.0.0.1" },
+        stdout: "inherit",
+        stderr: "inherit"
+      }
+    )
   )
-  await track(backend)
   let frontend: Subprocess<"ignore", "inherit", "inherit"> | undefined
   let gallery: Subprocess<"ignore", "inherit", "inherit"> | undefined
   const galleryName = `pp-${environment.id}-gallery.projectproject`
@@ -228,49 +242,53 @@ export async function runServers(
       stderr: "inherit"
     } as const
     if (production) {
-      const build = Bun.spawn(["node", vite, "build"], {
-        ...frontendOptions,
-        env: { ...frontendOptions.env, NODE_ENV: "production" },
-        signal: shutdown.signal
-      })
+      const build = await spawnTracked(() =>
+        Bun.spawn(["node", vite, "build"], {
+          ...frontendOptions,
+          env: { ...frontendOptions.env, NODE_ENV: "production" },
+          signal: shutdown.signal
+        })
+      )
       const built = (await build.exited) === 0
       if (shutdown.signal.aborted) return
       if (!built) throw new Error("The frontend production build failed")
     }
-    frontend = Bun.spawn(
-      [
-        "node",
-        vite,
-        ...(production ? ["preview"] : []),
-        "--host",
-        "127.0.0.1",
-        "--port",
-        frontendPort,
-        "--strictPort"
-      ],
-      frontendOptions
+    frontend = await spawnTracked(() =>
+      Bun.spawn(
+        [
+          "node",
+          vite,
+          ...(production ? ["preview"] : []),
+          "--host",
+          "127.0.0.1",
+          "--port",
+          frontendPort,
+          "--strictPort"
+        ],
+        frontendOptions
+      )
     )
-    await track(frontend)
     const galleryPort = await freePort()
-    gallery = Bun.spawn(
-      [
-        "node",
-        path.join(environment.worktree, "node_modules/vite/bin/vite.js"),
-        "--config",
-        "gallery/vite.config.ts",
-        "--host",
-        "127.0.0.1",
-        "--port",
-        String(galleryPort)
-      ],
-      {
-        cwd: path.join(environment.worktree, "packages/ui"),
-        env,
-        stdout: "inherit",
-        stderr: "inherit"
-      }
+    gallery = await spawnTracked(() =>
+      Bun.spawn(
+        [
+          "node",
+          path.join(environment.worktree, "node_modules/vite/bin/vite.js"),
+          "--config",
+          "gallery/vite.config.ts",
+          "--host",
+          "127.0.0.1",
+          "--port",
+          String(galleryPort)
+        ],
+        {
+          cwd: path.join(environment.worktree, "packages/ui"),
+          env,
+          stdout: "inherit",
+          stderr: "inherit"
+        }
+      )
     )
-    await track(gallery)
     await portless(registry, environment, env, [
       "alias",
       galleryName,
@@ -296,9 +314,7 @@ export async function runServers(
         gallery.exitCode !== null
       )
         throw new Error("An agent server exited")
-      // Portless runs this process in its own group, so a force-killed
-      // launcher would otherwise leave the servers running as orphans.
-      if (process.ppid !== marker.launcher.pid) {
+      if (process.ppid !== launcher.pid) {
         process.stderr.write(
           "Portless launcher exited; stopping agent servers\n"
         )
@@ -307,10 +323,6 @@ export async function runServers(
       await Bun.sleep(250)
     }
   } finally {
-    // T3 sends SIGTERM to the whole process group and SIGKILL five seconds
-    // later, so shut everything down in parallel well within that window.
-    // Signal handlers stay installed until the marker is gone so a second
-    // signal cannot kill this process halfway through cleanup.
     const children = [gallery, frontend, backend].filter(
       (child) => child !== undefined
     )
