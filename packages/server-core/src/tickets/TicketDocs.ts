@@ -386,6 +386,12 @@ export class TicketDocs extends Context.Service<
       onPersist?: Effect.Effect<void>,
       options?: TicketRemoveOptions
     ) => Effect.Effect<void, NotFound | Markdown.MarkdownError>
+    scanRaw: <Id extends string, A>(
+      orgSlug: string,
+      slug: string,
+      ids: ReadonlyArray<Id>,
+      select: (id: Id, content: string) => A | null
+    ) => Effect.Effect<ReadonlyArray<A>, Markdown.MarkdownError>
     readRaw: (
       orgSlug: string,
       slug: string,
@@ -402,7 +408,7 @@ const decodeSprintName = Schema.decodeUnknownOption(
   Schema.Struct({ name: Schema.String })
 )
 const encodeFrontmatter = Schema.encodeSync(TicketFrontmatter)
-const decodeTicketId = Schema.decodeUnknownEffect(TicketId)
+const isTicketId = Schema.is(TicketId)
 
 function toDocument(
   frontmatter: TicketFrontmatter,
@@ -480,11 +486,7 @@ const make = Effect.gen(function* () {
       {},
       markdown
         .listTicketIds(orgSlug, slug)
-        .pipe(
-          Effect.flatMap((ids) =>
-            Effect.forEach(ids, (id) => decodeTicketId(id).pipe(Effect.orDie))
-          )
-        )
+        .pipe(Effect.map((ids) => ids.filter(isTicketId)))
     )
   })
 
@@ -733,6 +735,13 @@ const make = Effect.gen(function* () {
     )
   })
 
+  const scanRaw = <Id extends string, A>(
+    orgSlug: string,
+    slug: string,
+    ids: ReadonlyArray<Id>,
+    select: (id: Id, content: string) => A | null
+  ) => markdown.scanTicketFiles(orgSlug, slug, ids, select)
+
   const readRaw = Effect.fn("TicketDocs.readRaw")(function* (
     orgSlug: string,
     slug: string,
@@ -754,7 +763,8 @@ const make = Effect.gen(function* () {
     write,
     update,
     remove,
-    readRaw
+    readRaw,
+    scanRaw
   })
 })
 

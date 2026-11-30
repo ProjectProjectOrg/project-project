@@ -73,6 +73,7 @@ const FakeTicketDocs = Layer.succeed(TicketDocs.TicketDocs, {
   write: () => unexpected("TicketDocs.write"),
   update: () => unexpected("TicketDocs.update"),
   remove: () => unexpected("TicketDocs.remove"),
+  scanRaw: () => Effect.succeed([]),
   readRaw: () => unexpected("TicketDocs.readRaw")
 } satisfies TicketDocs.TicketDocs["Service"])
 
@@ -106,6 +107,7 @@ const RebuildTicketDocs = Layer.succeed(TicketDocs.TicketDocs, {
   write: () => unexpected("TicketDocs.write"),
   update: () => unexpected("TicketDocs.update"),
   remove: () => unexpected("TicketDocs.remove"),
+  scanRaw: () => Effect.succeed([]),
   readRaw: () => unexpected("TicketDocs.readRaw")
 } satisfies TicketDocs.TicketDocs["Service"])
 
@@ -130,6 +132,7 @@ const StackRebuildTestLayer = TicketIndexServices.layer.pipe(
       write: () => unexpected("TicketDocs.write"),
       update: () => unexpected("TicketDocs.update"),
       remove: () => unexpected("TicketDocs.remove"),
+      scanRaw: () => Effect.succeed([]),
       readRaw: () => unexpected("TicketDocs.readRaw")
     } satisfies TicketDocs.TicketDocs["Service"])
   ),
@@ -298,6 +301,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
         write: () => unexpected("write"),
         update: () => unexpected("update"),
         remove: () => unexpected("remove"),
+        scanRaw: () => Effect.succeed([]),
         readRaw: () => unexpected("readRaw")
       } satisfies TicketDocs.TicketDocs["Service"])
       yield* Effect.gen(function* () {
@@ -344,6 +348,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
         write: () => unexpected("write"),
         update: () => unexpected("update"),
         remove: () => unexpected("remove"),
+        scanRaw: () => Effect.succeed([]),
         readRaw: () => unexpected("readRaw")
       } satisfies TicketDocs.TicketDocs["Service"])
       yield* Effect.gen(function* () {
@@ -405,6 +410,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
         write: () => unexpected("write"),
         update: () => unexpected("update"),
         remove: () => unexpected("remove"),
+        scanRaw: () => Effect.succeed([]),
         readRaw: () => unexpected("readRaw")
       } satisfies TicketDocs.TicketDocs["Service"])
       yield* Effect.gen(function* () {
@@ -895,6 +901,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
               write: () => unexpected("TicketDocs.write"),
               update: () => unexpected("TicketDocs.update"),
               remove: () => unexpected("TicketDocs.remove"),
+              scanRaw: () => Effect.succeed([]),
               readRaw: () => unexpected("TicketDocs.readRaw")
             } satisfies TicketDocs.TicketDocs["Service"])
           ),
@@ -961,6 +968,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
               write: () => unexpected("TicketDocs.write"),
               update: () => unexpected("TicketDocs.update"),
               remove: () => unexpected("TicketDocs.remove"),
+              scanRaw: () => Effect.succeed([]),
               readRaw: () => unexpected("TicketDocs.readRaw")
             } satisfies TicketDocs.TicketDocs["Service"])
           ),
@@ -1039,6 +1047,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
       write: () => unexpected("TicketDocs.write"),
       update: () => unexpected("TicketDocs.update"),
       remove: () => unexpected("TicketDocs.remove"),
+      scanRaw: () => Effect.succeed([]),
       readRaw: () => unexpected("TicketDocs.readRaw")
     } satisfies TicketDocs.TicketDocs["Service"])
     const indexLayer = TicketIndexServices.layer.pipe(
@@ -1289,6 +1298,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
             write: () => unexpected("TicketDocs.write"),
             update: () => unexpected("TicketDocs.update"),
             remove: () => unexpected("TicketDocs.remove"),
+            scanRaw: () => Effect.succeed([]),
             readRaw: () => unexpected("TicketDocs.readRaw")
           } satisfies TicketDocs.TicketDocs["Service"])
         ),
@@ -3489,6 +3499,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
         (document) => index.upsertTicket(project, document)
       )
 
+      expect(yield* index.archivedIds(project)).toEqual(["T-3"])
       const titles = yield* index.titles(project)
       expect([...titles].sort((a, b) => a.id.localeCompare(b.id))).toEqual([
         { id: "T-1", title: "Typed", status: "done", type: "bug" },

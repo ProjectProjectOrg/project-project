@@ -96,6 +96,7 @@ const feedLayer = (
           write: () => unexpected("TicketDocs.write"),
           update: () => unexpected("TicketDocs.update"),
           remove: () => unexpected("TicketDocs.remove"),
+          scanRaw: () => Effect.succeed([]),
           readRaw: () => unexpected("TicketDocs.readRaw")
         } satisfies TicketDocs.TicketDocs["Service"]),
         Layer.succeed(Users.Users, {

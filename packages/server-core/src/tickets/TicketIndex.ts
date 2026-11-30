@@ -375,6 +375,9 @@ export class TicketIndex extends Context.Service<
     titles: (
       project: TicketProject
     ) => Effect.Effect<ReadonlyArray<TicketTitle>>
+    archivedIds: (
+      project: TicketProject
+    ) => Effect.Effect<ReadonlyArray<string>>
     query: (
       project: TicketProject,
       query: TicketPageQuery,
@@ -1228,6 +1231,22 @@ const make = Effect.gen(function* () {
         Effect.map((rows) => rows.map(toGitEntry)),
         Effect.orDie
       )
+  })
+
+  const archivedIds = Effect.fn("TicketIndex.archivedIds")(function* (
+    project: TicketProject
+  ) {
+    const rows = yield* db
+      .select({ ticketId: ticketIndex.ticketId })
+      .from(ticketIndex)
+      .where(
+        and(
+          eq(ticketIndex.projectId, project.projectId),
+          isNotNull(ticketIndex.archivedAt)
+        )
+      )
+      .pipe(Effect.orDie)
+    return rows.map((row) => row.ticketId)
   })
 
   const titles = Effect.fn("TicketIndex.titles")(function* (
@@ -2501,6 +2520,7 @@ const make = Effect.gen(function* () {
     list,
     gitEntries,
     titles,
+    archivedIds,
     query,
     querySections,
     sequence,

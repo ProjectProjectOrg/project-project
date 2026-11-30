@@ -84,6 +84,7 @@ const makeFakeDocs = (initial: ReadonlyArray<TicketDocs.TicketDocument>) => {
       )
     },
     remove: () => Effect.die(new Error("unexpected TicketDocs.remove call")),
+    scanRaw: () => Effect.succeed([]),
     readRaw: () => Effect.die(new Error("unexpected TicketDocs.readRaw call"))
   }
   return { documents, writes, reads, shape }
@@ -104,6 +105,7 @@ const makeFakeIndex = (overrides: Partial<FakeIndexShape> = {}) => {
       Effect.die(new Error("unexpected TicketIndex.projectFor call")),
     list: () => Effect.succeed([]),
     gitEntries: () => Effect.succeed([]),
+    archivedIds: () => Effect.succeed([]),
     titles: () => Effect.succeed([]),
     query: () => Effect.succeed([]),
     querySections: () => Effect.succeed(new Map()),

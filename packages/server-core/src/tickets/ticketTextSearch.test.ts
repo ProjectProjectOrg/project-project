@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import { matchTicketText, searchWords } from "./ticketTextSearch"
+import { parseMarkdownFile } from "../markdown/fileContent"
+import { matchTicketText, rawTextFilter, searchWords } from "./ticketTextSearch"
 
 const body = [
   "## Context",
@@ -147,5 +148,66 @@ describe("matchTicketText", () => {
     const [[from, to]] = result.snippet.ranges
     expect(result.snippet.text.slice(from, to)).toBe("needle")
     expect(result.snippet.text.startsWith("…")).toBe(true)
+  })
+})
+
+describe("rawTextFilter", () => {
+  const file = (title: string, content: string) =>
+    `---\nid: T-1\ntitle: ${title}\nstatus: todo\ntype: null\n---\n${content}`
+  const cases: ReadonlyArray<readonly [string, string]> = [
+    [file("Formatting", "**perf**authentication"), "perfauthentication"],
+    [file("Mention", "Ask [Luuk](mention:user/u_1)."), "@luuk"],
+    [file("Link", "perf[render](https://example.com)ing"), "perfrendering"],
+    [file('"\\u0063ache"', "Description"), "cache"],
+    [file("'It''s done'", "Body"), "it's done"],
+    [file("Code", "`git`hub"), "github"],
+    [file("Code link", "`[a](b)`c"), "[a](b)c"],
+    [file("Underscores", "__x__y"), "xy"],
+    [file("Image", "![alt](https://example.com/a.png)text"), "alttext"],
+    [
+      file("Url", "See [docs](https://example.com/guide)."),
+      "https://example.com/guide"
+    ],
+    [file("a long\n  wrapped title", "Body"), "wrapped"],
+    [file("Heading", "# Hello world"), "hello"],
+    [file("Checkbox", "- [x] done item"), "done"],
+    [file("Backticks", "``x`"), "x"],
+    [file("Lines", "first `line\nsecond` line"), "second"],
+    [`\uFEFF${file("Bom", "byte order")}`, "order"],
+    [file("Crlf", "carriage\r\nreturn").replaceAll("\n", "\r\n"), "return"],
+    [file("Comments", body), "wouter"],
+    [file("Comments", body), "@wouter"],
+    [file("Comments", body), "flickers cold"],
+    [file("Kelvin", "\u212Aey points"), "key"],
+    [file("Accents", "Café **crème**"), "crème"],
+    [file("Snake", "Call `snake_case` here"), "snake_case"],
+    [file("Code link", "`[a](bc)d`"), "bc"],
+    [file("Code link", "`[x](y`z)"), "yz"],
+    [file(">-\n  A long folded\n  title that wraps", "Body"), "wraps"],
+    [file("'Sub-tickets: let tickets be parents'", "Body"), "parents"],
+    [file('"Quoted title"', "Body"), "quoted"]
+  ]
+
+  it.each(cases)(
+    "never rejects a ticket the matcher finds: %j %j",
+    (raw, query) => {
+      const words = searchWords(query)
+      const { data, content } = parseMarkdownFile(raw)
+      const match = matchTicketText(
+        { title: String(data.title), body: content },
+        words
+      )
+      expect(match).not.toBeNull()
+      expect(rawTextFilter(words)(raw)).toBe(true)
+    }
+  )
+
+  it("rejects a plain ticket without the words, before any parsing", () => {
+    expect(
+      rawTextFilter(["github"])(file("Sprint header", "The header flickers."))
+    ).toBe(false)
+    expect(
+      rawTextFilter(["zzqx"])(file("Sprint header", "**bold** and `code`"))
+    ).toBe(false)
   })
 })

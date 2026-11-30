@@ -182,6 +182,65 @@ const bestLine = (lines: ReadonlyArray<Line>, words: ReadonlyArray<string>) =>
       : best
   }, null)
 
+const visibleProse = (text: string) =>
+  text
+    .replace(/\[([^\]\n]*)\]\(mention:[^)\n]*\)/g, "@$1")
+    .replace(/!?\[([^\]\n]*)\]\([^)\n]*\)/g, "$1")
+    .replace(/(\*\*|__)/g, "")
+
+const visibleText = (text: string) =>
+  text
+    .split(/(`[^`\n]+`)/)
+    .map((part) =>
+      part.startsWith("`") ? part.slice(1, -1) : visibleProse(part)
+    )
+    .join("")
+
+const FRONTMATTER = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/
+const TITLE = /^title:[ \t]*(\S)/m
+
+const titleIsLiteralFor = (raw: string, apostrophe: boolean) => {
+  const frontmatter = FRONTMATTER.exec(raw)?.[1]
+  if (frontmatter === undefined) return false
+  const start = TITLE.exec(frontmatter)?.[1]
+  if (start === undefined) return false
+  if (start === "'") return !apostrophe
+  if (start === '"') return !frontmatter.includes("\\")
+  return !"!&*{[%@`".includes(start)
+}
+
+const ASCII_WORD = /^[a-z0-9]+$/
+const LOWERS_TO_ASCII = /[\u0130\u212A]/
+const MARKUP = /`|\[|\*\*|__/
+const FOLDABLE = /[`*_[]/
+const FOLDED_LINK = /!?\[([^\]\n`]*)\]\([^)\n`]*\)/g
+const FOLDED_MARKERS = /[`*_]/g
+
+export const rawTextFilter = (words: ReadonlyArray<string>) => {
+  if (words.length === 0) return () => false
+  if (words.some((word) => word.includes("://"))) return () => true
+  const apostrophe = words.some((word) => word.includes("'"))
+  const patterns = words.every((word) => ASCII_WORD.test(word))
+    ? words.map((word) => new RegExp(word, "i"))
+    : null
+  return (raw: string) => {
+    if (!titleIsLiteralFor(raw, apostrophe)) return true
+    if (patterns !== null && !LOWERS_TO_ASCII.test(raw)) {
+      const missing = patterns.filter((pattern) => !pattern.test(raw))
+      if (missing.length === 0) return true
+      if (!FOLDABLE.test(raw)) return false
+      const folded = raw.replace(FOLDED_LINK, "$1").replace(FOLDED_MARKERS, "")
+      return missing.every((pattern) => pattern.test(folded))
+    }
+    const lower = raw.toLowerCase()
+    const missing = words.filter((word) => !lower.includes(word))
+    if (missing.length === 0) return true
+    if (!MARKUP.test(raw)) return false
+    const visible = visibleText(lower)
+    return missing.every((word) => visible.includes(word))
+  }
+}
+
 export const matchTicketText = (
   source: TicketTextSource,
   words: ReadonlyArray<string>

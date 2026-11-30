@@ -84,6 +84,7 @@ const FakeTicketIndex = Layer.succeed(TicketIndex.TicketIndex, {
   projectFor: () => unexpected("TicketIndex.projectFor"),
   list: () => unexpected("TicketIndex.list"),
   gitEntries: () => unexpected("TicketIndex.gitEntries"),
+  archivedIds: () => Effect.succeed([]),
   titles: () => unexpected("TicketIndex.titles"),
   query: () => unexpected("TicketIndex.query"),
   querySections: () => unexpected("TicketIndex.querySections"),
@@ -222,6 +223,7 @@ const makeTicketDocs = (
         Effect.tap((next) => (onPersist ? onPersist(next) : Effect.void))
       ),
     remove: () => unexpected("TicketDocs.remove"),
+    scanRaw: () => Effect.succeed([]),
     readRaw: () => unexpected("TicketDocs.readRaw"),
     ...overrides
   }
