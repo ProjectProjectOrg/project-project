@@ -38,6 +38,7 @@ export const projectsOnPostgres = (
     update: unused,
     create: unused,
     remove: unused,
+    scanRaw: () => Effect.succeed([]),
     readRaw: unused,
     ...ticketDocs
   })

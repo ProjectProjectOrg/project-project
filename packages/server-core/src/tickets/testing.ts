@@ -160,6 +160,7 @@ export function makeFakeTicketDocs(initialIds: ReadonlyArray<string>) {
   )
 
   const service: TicketDocs.TicketDocs["Service"] = {
+    scanRaw: () => Effect.succeed([]),
     listIds: () =>
       Effect.succeed([...documents.keys()].map((id) => ticketId(id))),
     read: (_org: string, _slug: string, id: string) => {
@@ -850,6 +851,12 @@ export const makeFakeTicketIndex = (
             entryFromDocument(document, (id) => documents.get(id))
           )
       }),
+    archivedIds: () =>
+      Effect.sync(() =>
+        [...documents.values()].flatMap((document) =>
+          document.archivedAt == null ? [] : [document.id]
+        )
+      ),
     titles: () =>
       Effect.sync(() =>
         [...documents.values()]
