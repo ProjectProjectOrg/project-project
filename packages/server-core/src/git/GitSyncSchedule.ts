@@ -79,13 +79,15 @@ const make = Effect.gen(function* () {
         [...new Set(projectIds)].map((projectId) => ({
           projectId,
           nextSyncAt: now,
-          lastActivityAt: options.activity ? now : null
+          lastActivityAt: options.activity ? now : null,
+          requestedAt: now
         }))
       )
       .onConflictDoUpdate({
         target: githubProjectSync.projectId,
         set: {
           nextSyncAt: sql`least(${githubProjectSync.nextSyncAt}, excluded.next_sync_at)`,
+          requestedAt: sql`excluded.requested_at`,
           lastActivityAt: options.activity
             ? sql`excluded.last_activity_at`
             : sql`${githubProjectSync.lastActivityAt}`
@@ -191,7 +193,7 @@ const make = Effect.gen(function* () {
         target: githubProjectSync.projectId,
         set: {
           ...values,
-          nextSyncAt: sql`case when ${githubProjectSync.lastActivityAt} > ${outcome.startedAt.toISOString()}::timestamptz then ${githubProjectSync.nextSyncAt} else excluded.next_sync_at end`,
+          nextSyncAt: sql`case when greatest(${githubProjectSync.requestedAt}, ${githubProjectSync.lastActivityAt}) > ${outcome.startedAt.toISOString()}::timestamptz then ${githubProjectSync.nextSyncAt} else excluded.next_sync_at end`,
           lastActivityAt: sql`greatest(${githubProjectSync.lastActivityAt}, excluded.last_activity_at)`
         }
       })

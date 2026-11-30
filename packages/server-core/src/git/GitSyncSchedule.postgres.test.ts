@@ -129,6 +129,30 @@ describe.skipIf(!databaseUrl)("GitSyncSchedule", () => {
     }).pipe(Effect.provide(layer))
   )
 
+  it.live(
+    "keeps a project due when a CI event asks for a sync during its sync",
+    () =>
+      Effect.gen(function* () {
+        const schedule = yield* GitSyncSchedule.GitSyncSchedule
+        const startedAt = DateTime.toDate(
+          DateTime.subtract(yield* DateTime.now, { seconds: 5 })
+        )
+        yield* schedule.requestSync([projectIds[0]], { activity: false })
+        yield* schedule.recordSync(projectIds[0], {
+          startedAt,
+          status: {
+            tokenStatus: "ok",
+            repoStatus: "ok",
+            refreshStatus: "fresh"
+          },
+          load: "open_pull_requests",
+          changed: false
+        })
+        const due = yield* schedule.due(100)
+        expect(due.map((project) => project.projectId)).toContain(projectIds[0])
+      }).pipe(Effect.provide(layer))
+  )
+
   it.live("waits for GitHub's rate-limit reset, given in seconds", () =>
     Effect.gen(function* () {
       const schedule = yield* GitSyncSchedule.GitSyncSchedule

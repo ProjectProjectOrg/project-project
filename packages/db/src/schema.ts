@@ -657,6 +657,7 @@ export const githubProjectSync = pgTable(
     nextSyncAt: timestamp("next_sync_at", { withTimezone: true }).notNull(),
     lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
     lastActivityAt: timestamp("last_activity_at", { withTimezone: true }),
+    requestedAt: timestamp("requested_at", { withTimezone: true }),
     failures: integer("failures").notNull().default(0),
     tokenStatus: text("token_status", {
       enum: ["ok", "expired", "scope_insufficient"]

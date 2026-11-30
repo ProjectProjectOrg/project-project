@@ -1,0 +1,1 @@
+ALTER TABLE "github_project_sync" ADD COLUMN "requested_at" timestamp with time zone;
