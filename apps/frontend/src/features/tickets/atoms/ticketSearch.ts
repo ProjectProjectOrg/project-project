@@ -51,7 +51,8 @@ export const ticketTextSearch = Atom.family(
     return query("tickets", "textSearch", {
       params: req.params,
       query: { q: req.q },
-      reactivityKeys: [Keys.ticketLists(scope)]
+      reactivityKeys: [Keys.ticketLists(scope)],
+      timeToLive: 0
     })
   }
 )
