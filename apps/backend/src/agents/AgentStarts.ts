@@ -1,5 +1,5 @@
 import { Db } from "@pp/db"
-import { projectIndex, t3codeTicketStart } from "@pp/db/schema"
+import { agentStart, projectIndex } from "@pp/db/schema"
 import { T3CodeConnections } from "@pp/integration-t3code/Connections"
 import { T3CodeHost } from "@pp/integration-t3code/Host"
 import { T3CodeLauncher, type LaunchError } from "@pp/integration-t3code/Launch"
@@ -10,7 +10,7 @@ import {
 } from "@pp/server-core/activity/TicketActivity"
 import { InboxNotice } from "@pp/server-core/inbox/events"
 import * as KeyedLock from "@pp/server-core/locks/KeyedLock"
-import { T3CodeAssignees } from "@pp/server-core/tickets/T3CodeAssignees"
+import { AgentAssignees } from "@pp/server-core/tickets/AgentAssignees"
 import * as TicketDocs from "@pp/server-core/tickets/TicketDocs"
 import * as TicketQueries from "@pp/server-core/tickets/TicketQueries"
 import {
@@ -18,15 +18,15 @@ import {
   DEFAULT_T3CODE_PROMPT_TEMPLATE,
   UserId,
   T3CodeError,
-  type T3CodeStartError,
+  type AgentStartError,
   type TicketActivityChange,
   NotFound,
   ProjectScope,
   renderT3CodePrompt,
   ticketPromptValues,
-  type StartT3CodeTicketInput,
+  type StartAgentInput,
   suggestedBranchName,
-  type T3CodeTicketStart,
+  type AgentStart,
   type TicketDetail
 } from "@pp/shared"
 import { and, eq } from "drizzle-orm"
@@ -39,41 +39,42 @@ import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 
-type StartRow = typeof t3codeTicketStart.$inferSelect
+type StartRow = typeof agentStart.$inferSelect
 
 const makeUserId = Schema.decodeUnknownSync(UserId)
 
 const toStart = (row: StartRow) =>
   ({
+    provider: row.provider,
     threadId: row.threadId,
     link: row.link,
-    t3ProjectTitle: row.t3ProjectTitle,
+    location: row.location,
     startedAt: DateTime.fromDateUnsafe(row.startedAt)
-  }) satisfies T3CodeTicketStart
+  }) satisfies AgentStart
 
 const baseRefOf = (ticket: TicketDetail) =>
   ticket.branch === null ? "origin/HEAD" : `origin/${ticket.branch}`
 
 const byRequest = (userId: string, clientRequestId: string) =>
   and(
-    eq(t3codeTicketStart.userId, userId),
-    eq(t3codeTicketStart.clientRequestId, clientRequestId)
+    eq(agentStart.userId, userId),
+    eq(agentStart.clientRequestId, clientRequestId)
   )
 
-export class T3CodeTicketStarts extends Context.Service<
-  T3CodeTicketStarts,
+export class AgentStarts extends Context.Service<
+  AgentStarts,
   Readonly<{
     start: (
       ticketId: string,
-      input: StartT3CodeTicketInput
+      input: StartAgentInput
     ) => Effect.Effect<
-      T3CodeTicketStart,
+      AgentStart,
       LaunchError | NotFound,
       ProjectScope | ActivityActor
     >
-    assignees: (typeof T3CodeAssignees)["Service"]
+    assignees: (typeof AgentAssignees)["Service"]
   }>
->()("@pp/backend/t3code/TicketStarts/T3CodeTicketStarts") {}
+>()("@pp/backend/agents/AgentStarts") {}
 
 const make = Effect.gen(function* () {
   const db = yield* Db
@@ -87,20 +88,20 @@ const make = Effect.gen(function* () {
   const connections = yield* T3CodeConnections
   const crypto = yield* Crypto.Crypto
 
-  const findStart = Effect.fn("T3CodeTicketStarts.findStart")(function* (
+  const findStart = Effect.fn("AgentStarts.findStart")(function* (
     userId: string,
     clientRequestId: string
   ) {
     const rows = yield* db
       .select()
-      .from(t3codeTicketStart)
+      .from(agentStart)
       .where(byRequest(userId, clientRequestId))
       .limit(1)
       .pipe(Effect.orDie)
     return Option.fromNullishOr(rows[0])
   })
 
-  const promptFor = Effect.fn("T3CodeTicketStarts.promptFor")(function* (
+  const promptFor = Effect.fn("AgentStarts.promptFor")(function* (
     ticket: TicketDetail,
     edited: string | undefined
   ) {
@@ -130,7 +131,7 @@ const make = Effect.gen(function* () {
     )
   })
 
-  const recordChange = Effect.fn("T3CodeTicketStarts.recordChange")(function* (
+  const recordChange = Effect.fn("AgentStarts.recordChange")(function* (
     ticketId: string,
     change: TicketActivityChange,
     effects?: RecordEffects
@@ -160,14 +161,15 @@ const make = Effect.gen(function* () {
 
   const recordStart = (ticketId: string, row: StartRow) =>
     recordChange(ticketId, {
-      kind: "t3code_started",
+      kind: "agent_started",
+      provider: row.provider,
       threadId: row.threadId,
       link: row.link,
-      t3Project: row.t3ProjectTitle
+      location: row.location
     })
 
-  const start = Effect.fn("T3CodeTicketStarts.start")(
-    function* (ticketId: string, input: StartT3CodeTicketInput) {
+  const start = Effect.fn("AgentStarts.start")(
+    function* (ticketId: string, input: StartAgentInput) {
       const scope = yield* ProjectScope
       const existing = yield* findStart(scope.userId, input.clientRequestId)
       if (Option.isSome(existing)) {
@@ -194,14 +196,15 @@ const make = Effect.gen(function* () {
       })
 
       const [stored] = yield* db
-        .insert(t3codeTicketStart)
+        .insert(agentStart)
         .values({
           userId: scope.userId,
           clientRequestId: input.clientRequestId,
           projectId: scope.projectId,
           ticketId: ticket.id,
-          t3ProjectId: launched.t3ProjectId,
-          t3ProjectTitle: launched.t3ProjectTitle,
+          provider: input.provider,
+          locationId: launched.t3ProjectId,
+          location: launched.t3ProjectTitle,
           threadId: launched.threadId,
           link: launched.link,
           startedAt: yield* DateTime.nowAsDate
@@ -217,7 +220,7 @@ const make = Effect.gen(function* () {
       yield* recordStart(ticket.id, stored).pipe(
         Effect.onError(() =>
           db
-            .delete(t3codeTicketStart)
+            .delete(agentStart)
             .where(byRequest(scope.userId, input.clientRequestId))
             .pipe(Effect.orDie)
         )
@@ -230,13 +233,14 @@ const make = Effect.gen(function* () {
     })
   )
 
-  const recordFailure = (ticketId: string, error: T3CodeStartError) =>
+  const recordFailure = (ticketId: string, error: AgentStartError) =>
     Effect.gen(function* () {
       const scope = yield* ProjectScope
       yield* recordChange(
         ticketId,
         {
-          kind: "t3code_start_failed",
+          kind: "agent_start_failed",
+          provider: "t3code",
           owner: makeUserId(scope.userId),
           error: Predicate.isTagged(error, "T3CodeError")
             ? new T3CodeError({ reason: error.reason })
@@ -244,7 +248,11 @@ const make = Effect.gen(function* () {
         },
         {
           notices: [
-            InboxNotice.t3codeStartFailed({ userId: scope.userId, error })
+            InboxNotice.agentStartFailed({
+              userId: scope.userId,
+              provider: "t3code",
+              error
+            })
           ]
         }
       ).pipe(
@@ -257,7 +265,7 @@ const make = Effect.gen(function* () {
     Effect.gen(function* () {
       const scope = yield* ProjectScope
       const clientRequestId = yield* crypto.randomUUIDv7().pipe(Effect.orDie)
-      yield* start(ticketId, { clientRequestId }).pipe(
+      yield* start(ticketId, { provider: "t3code", clientRequestId }).pipe(
         Effect.provideService(ActivityActor, ActivityActor.user(scope.userId)),
         Effect.catchTags({
           NotFound: () => Effect.void,
@@ -268,7 +276,7 @@ const make = Effect.gen(function* () {
           T3CodeError: (error) => recordFailure(ticketId, error)
         }),
         Effect.catchCause((cause) =>
-          Effect.logError("T3 Code start from assignment failed", {
+          Effect.logError("Agent start from assignment failed", {
             ticketId,
             cause
           })
@@ -277,7 +285,7 @@ const make = Effect.gen(function* () {
       )
     })
 
-  return T3CodeTicketStarts.of({
+  return AgentStarts.of({
     start,
     assignees: {
       connected: (userId) =>
@@ -289,12 +297,12 @@ const make = Effect.gen(function* () {
   })
 })
 
-export const layer = Layer.effect(T3CodeTicketStarts, make)
+export const layer = Layer.effect(AgentStarts, make)
 
 export const assigneesLayer = Layer.effect(
-  T3CodeAssignees,
+  AgentAssignees,
   Effect.gen(function* () {
-    const starts = yield* T3CodeTicketStarts
+    const starts = yield* AgentStarts
     return starts.assignees
   })
 )

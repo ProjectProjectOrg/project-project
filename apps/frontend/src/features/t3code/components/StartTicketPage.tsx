@@ -1,5 +1,5 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
-import { type T3CodeTicketStart, ticketPromptValues } from "@pp/shared"
+import { type AgentStart, ticketPromptValues } from "@pp/shared"
 import { Button } from "@pp/ui/button"
 import { Composer } from "@pp/ui/composer"
 import * as Cause from "effect/Cause"
@@ -10,8 +10,8 @@ import * as Random from "effect/Random"
 import * as Result from "effect/reactivity/AsyncResult"
 import { type FormEvent, useState } from "react"
 
+import { startAgentAtom } from "@/features/agents/atoms/agents"
 import {
-  startT3CodeTicketAtom,
   t3codeCapabilitiesAtom,
   t3codeCapabilitiesRequest,
   t3codeLaunchSettingsAtom,
@@ -98,13 +98,13 @@ export function TicketT3CodeStartPage({
       ticketDetail(ticketRequest(ticket.orgSlug, ticket.slug, ticket.ticketId))
     )
   )
-  const start = useAtomSet(startT3CodeTicketAtom, { mode: "promiseExit" })
+  const start = useAtomSet(startAgentAtom, { mode: "promiseExit" })
   const [prompt, setPrompt] = useState<string | null>(null)
   const [clientRequestId] = useState(newRequestId)
   const [overrides, setOverrides] = useState<Partial<StartChoices>>({})
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
-  const [started, setStarted] = useState<T3CodeTicketStart | null>(null)
+  const [started, setStarted] = useState<AgentStart | null>(null)
 
   const readiness =
     profile === null ? null : startReadiness(profile, projects, ticket.slug)
@@ -141,8 +141,9 @@ export function TicketT3CodeStartPage({
       orgSlug: ticket.orgSlug,
       slug: ticket.slug,
       ticketId: ticket.ticketId,
-      clientRequestId,
-      overrides: {
+      input: {
+        provider: "t3code",
+        clientRequestId,
         promptTemplate: prompt ?? undefined,
         t3Project: overrides.t3Project ?? undefined,
         modelSelection: overrides.modelSelection,
@@ -205,7 +206,7 @@ export function TicketT3CodeStartPage({
           <Composer.Hint>
             {started === null
               ? m.t3code_start_hint()
-              : m.t3code_start_started({ project: started.t3ProjectTitle })}
+              : m.t3code_start_started({ project: started.location })}
           </Composer.Hint>
           <Composer.Actions>
             {started !== null ? (

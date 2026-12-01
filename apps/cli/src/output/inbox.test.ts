@@ -55,7 +55,8 @@ describe("pp inbox list", () => {
           kind: "updates",
           actor: { kind: "system", source: "t3code" },
           latest: {
-            kind: "t3code_start_failed",
+            kind: "agent_start_failed",
+            provider: "t3code",
             error: { _tag: "T3CodeReconnectRequired", reason: "revoked" }
           },
           excerpt: null

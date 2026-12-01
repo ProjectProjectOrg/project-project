@@ -1,8 +1,8 @@
+import { assigneeCountsAs } from "../agents/Agent"
 import type { UserId } from "../auth/User"
 import type { Estimate, EstimationMode } from "../estimates/Estimate"
 import { matchesEstimateFilter } from "../estimates/estimates"
 import { NO_TYPE_FILTER } from "../library/LibraryKey"
-import { assigneeCountsAs } from "../t3code/T3Code"
 import type { PullRequestState, TicketStatus } from "../tickets/Ticket"
 import type { TicketFilter, TicketListQuery } from "./Ticket"
 

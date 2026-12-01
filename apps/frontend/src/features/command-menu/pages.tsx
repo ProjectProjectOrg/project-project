@@ -168,7 +168,7 @@ const COMMAND_PAGES: Readonly<
   ticketStackBranch: ticketPage((props) => (
     <TicketBranchPickCommand {...props} mode="stack" />
   )),
-  ticketT3Code: ticketPage(TicketT3CodeStartPage),
+  ticketAgent: ticketPage(TicketT3CodeStartPage),
   switchOrg: SwitchOrgCommands,
   switchProject: SwitchProjectPage,
   createProject: CreateProjectPage,

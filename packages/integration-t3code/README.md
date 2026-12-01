@@ -61,10 +61,10 @@ ticket already has. The caller's `clientRequestId` makes a retry return
 the same thread. A thread runs at most at the mode the member approved
 ProjectProject for (`orchestrator_capabilities` reports it as `runtimeMode`),
 and T3 Code refuses a broader one, so a setting above it is left out and the
-thread runs at the approved mode; the settings page shows that limit. Filling the prompt, storing the start (`t3code_ticket_start`)
-and the ticket's activity stay in the backend (`apps/backend/src/t3code/TicketStarts.ts`);
+thread runs at the approved mode; the settings page shows that limit. Filling the prompt, storing the start (`agent_start`)
+and the ticket's activity stay in the backend (`apps/backend/src/agents/AgentStarts.ts`);
 ProjectProject only starts the thread and never changes the ticket's status or
-assignees. Assigning a ticket to `t3code:<memberId>` starts it the same way:
-`T3CodeAssignees` in `server-core` checks the change and calls the backend
+assignees. Assigning a ticket to `agent:t3code:<memberId>` starts it the same way:
+`AgentAssignees` in `server-core` checks the change and calls the backend
 after the write, which launches in the background with a fresh
-`clientRequestId` and records a failure as `t3code_start_failed`.
+`clientRequestId` and records a failure as `agent_start_failed`.

@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema"
 
+import { assigneeOwner } from "../agents/Agent"
 import {
   formatTicketMentionId,
   parseTicketMentionId,
@@ -9,7 +10,6 @@ import {
 import type { Estimate, EstimationMode } from "../estimates/Estimate"
 import { TypeKey } from "../library/LibraryKey"
 import { Slug } from "../projects/Project"
-import { t3CodeAssigneeOwner } from "../t3code/T3Code"
 import { TagName } from "../tags/Tag"
 import { isEpicType } from "./hierarchy"
 import { TicketId, TicketStatus } from "./Ticket"
@@ -114,14 +114,14 @@ export const planTicketMove = <T extends MovableTicket>(
       requestedStatus ?? defaultMoveStatus(ticket.status, destination.statuses),
     tags: ticket.tags.filter((tag) => knownTags.has(tag)),
     assignees: ticket.assignees.filter((id) =>
-      destination.memberIds.has(t3CodeAssigneeOwner(id) ?? id)
+      destination.memberIds.has(assigneeOwner(id))
     ),
     keepsEstimate,
     dropped: {
       type: keepsType ? null : ticket.type,
       tags: ticket.tags.filter((tag) => !knownTags.has(tag)),
       assignees: ticket.assignees.filter(
-        (id) => !destination.memberIds.has(t3CodeAssigneeOwner(id) ?? id)
+        (id) => !destination.memberIds.has(assigneeOwner(id))
       ),
       estimate: hasEstimate && !keepsEstimate
     }

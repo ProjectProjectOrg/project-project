@@ -70,7 +70,7 @@ describe("subscriptionIntents", () => {
 
   it("subscribes the owner when their T3 Code is assigned", () => {
     expect(
-      reasons(base, { ...base, assignees: [userId("t3code:ann")] })
+      reasons(base, { ...base, assignees: [userId("agent:t3code:ann")] })
     ).toEqual([["ann", "assigned"]])
   })
 

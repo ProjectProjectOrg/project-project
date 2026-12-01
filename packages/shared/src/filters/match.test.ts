@@ -292,7 +292,7 @@ describe("matchesTicketQuery", () => {
   })
 
   it("a member's T3 Code counts as that member in the assignee filter", () => {
-    const t = baseTicket({ assignees: ["t3code:user-a"] })
+    const t = baseTicket({ assignees: ["agent:t3code:user-a"] })
     expect(
       matchesTicketQuery(t, { assignee: ["mine"] }, userId("user-a"), "off")
     ).toBe(true)

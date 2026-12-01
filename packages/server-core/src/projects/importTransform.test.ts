@@ -188,12 +188,12 @@ it("remaps T3 Code owners in imported assignment activity", () => {
   expect(
     rewriteImportedChange(mapping, {
       kind: "assignees_changed",
-      added: ["t3code:old-ada"],
+      added: ["agent:t3code:old-ada"],
       removed: ["old-ada"]
     })
   ).toEqual({
     kind: "assignees_changed",
-    added: ["t3code:new-ada"],
+    added: ["agent:t3code:new-ada"],
     removed: ["new-ada"]
   })
 })

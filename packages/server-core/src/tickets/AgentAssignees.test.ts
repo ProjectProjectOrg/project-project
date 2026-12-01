@@ -3,7 +3,7 @@ import type { ActivityActor, ProjectScope } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import { expect } from "vitest"
 
-import { T3CodeAssignees } from "./T3CodeAssignees"
+import { AgentAssignees } from "./AgentAssignees"
 import {
   makeFakeTicketDocs,
   makeFakeTicketIndex,
@@ -13,8 +13,8 @@ import {
 } from "./testing"
 import * as TicketCommands from "./TicketCommands"
 
-const mine = "t3code:user-1"
-const theirs = "t3code:user-2"
+const mine = "agent:t3code:user-1"
+const theirs = "agent:t3code:user-2"
 
 const fixture = (
   documents: ReadonlyArray<ReturnType<typeof makeTicketDocument>>,
@@ -35,7 +35,7 @@ const fixture = (
   ) =>
     effect.pipe(
       Effect.provide(layer),
-      Effect.provideService(T3CodeAssignees, {
+      Effect.provideService(AgentAssignees, {
         connected: () => Effect.succeed(connected),
         assigned: (id) => Effect.sync(() => started.push(id))
       })
@@ -43,7 +43,7 @@ const fixture = (
   return { docs, started, run }
 }
 
-it.effect("assigning your T3 Code starts the ticket once", () => {
+it.effect("assigning your agent starts the ticket once", () => {
   const { started, run } = fixture([makeTicketDocument("T-1")])
   return run(
     Effect.gen(function* () {
@@ -56,7 +56,7 @@ it.effect("assigning your T3 Code starts the ticket once", () => {
   )
 })
 
-it.effect("creating a ticket assigned to your T3 Code starts it", () => {
+it.effect("creating a ticket assigned to your agent starts it", () => {
   const { started, run } = fixture([])
   return run(
     Effect.gen(function* () {
@@ -82,7 +82,7 @@ it.effect("assigning it again after unassigning starts it again", () => {
 })
 
 it.effect(
-  "another member's T3 Code can't be assigned or unassigned by you",
+  "another member's agent can't be assigned or unassigned by you",
   () => {
     const { docs, started, run } = fixture([
       makeTicketDocument("T-1"),
@@ -98,8 +98,8 @@ it.effect(
           .update("T-2", { assignees: [] })
           .pipe(Effect.flip)
         expect([added, removed]).toMatchObject([
-          { _tag: "T3CodeAssigneeRefused", reason: "not_yours" },
-          { _tag: "T3CodeAssigneeRefused", reason: "not_yours" }
+          { _tag: "AgentAssigneeRefused", reason: "not_yours" },
+          { _tag: "AgentAssigneeRefused", reason: "not_yours" }
         ])
         expect(docs.documents.get("T-2")?.assignees).toEqual([theirs])
         expect(started).toEqual([])
@@ -108,7 +108,7 @@ it.effect(
   }
 )
 
-it.effect("your T3 Code can't be assigned before you connect it", () => {
+it.effect("your agent can't be assigned before you connect it", () => {
   const { started, run } = fixture([makeTicketDocument("T-1")], false)
   return run(
     Effect.gen(function* () {
@@ -117,7 +117,7 @@ it.effect("your T3 Code can't be assigned before you connect it", () => {
         .update("T-1", { assignees: [mine] })
         .pipe(Effect.flip)
       expect(error).toMatchObject({
-        _tag: "T3CodeAssigneeRefused",
+        _tag: "AgentAssigneeRefused",
         reason: "not_connected"
       })
       expect(started).toEqual([])

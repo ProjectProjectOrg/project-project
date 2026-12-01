@@ -1,13 +1,13 @@
 import * as Match from "effect/Match"
 import * as Schema from "effect/Schema"
 
+import { AgentProvider, assigneeOwner } from "../agents/Agent"
 import { User, UserId } from "../auth/User"
 import { ImportedAuthor } from "../comments/Comment"
-import { T3CodeStartError } from "../errors"
+import { AgentStartError } from "../errors"
 import { Estimate } from "../estimates/Estimate"
 import { GroupKind } from "../groups/Group"
 import { GroupId } from "../groups/GroupId"
-import { t3CodeAssigneeOwner } from "../t3code/T3Code"
 import { TagName } from "../tags/Tag"
 import {
   StoredTicketType,
@@ -129,15 +129,17 @@ export const TicketActivityChange = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("pr_merged"), number: Schema.Finite }),
   Schema.Struct({ kind: Schema.Literal("pr_closed"), number: Schema.Finite }),
   Schema.Struct({
-    kind: Schema.Literal("t3code_started"),
+    kind: Schema.Literal("agent_started"),
+    provider: AgentProvider,
     threadId: Schema.String,
     link: Schema.NullOr(Schema.String),
-    t3Project: Schema.String
+    location: Schema.String
   }),
   Schema.Struct({
-    kind: Schema.Literal("t3code_start_failed"),
+    kind: Schema.Literal("agent_start_failed"),
+    provider: AgentProvider,
     owner: UserId,
-    error: T3CodeStartError
+    error: AgentStartError
   })
 ])
 export type TicketActivityChange = typeof TicketActivityChange.Type
@@ -147,8 +149,8 @@ export const activityPeople = (change: TicketActivityChangeEncoded) =>
   Match.value(change).pipe(
     Match.discriminators("kind")({
       assignees_changed: ({ added, removed }) =>
-        [...added, ...removed].map((id) => t3CodeAssigneeOwner(id) ?? id),
-      t3code_start_failed: ({ owner }) => [owner]
+        [...added, ...removed].map(assigneeOwner),
+      agent_start_failed: ({ owner }) => [owner]
     }),
     Match.orElse(() => [])
   )

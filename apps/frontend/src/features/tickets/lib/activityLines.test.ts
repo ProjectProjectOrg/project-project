@@ -41,10 +41,11 @@ const lines = (change: TicketActivityChangeEncoded) =>
 
 const started = (link: string | null) =>
   lines({
-    kind: "t3code_started",
+    kind: "agent_started",
+    provider: "t3code",
     threadId: "thread-1",
     link,
-    t3Project: "web"
+    location: "web"
   })[0]?.body
 
 describe("activityLines", () => {
@@ -327,7 +328,8 @@ describe("activityLines", () => {
   it("names whose T3 Code couldn't start the ticket, and why", () => {
     expect(
       lines({
-        kind: "t3code_start_failed",
+        kind: "agent_start_failed",
+        provider: "t3code",
         owner: "u1",
         error: new T3CodeReconnectRequired({ reason: "expired" })
       })

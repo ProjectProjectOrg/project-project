@@ -1,4 +1,4 @@
-import { t3CodeAssigneeOwner } from "@pp/shared"
+import { agentAssignee } from "@pp/shared"
 import {
   AnimatePresence,
   motion,
@@ -72,7 +72,7 @@ export function MemberAvatar({
     label === undefined
       ? { "aria-hidden": true }
       : { role: "img", "aria-label": label }
-  if (t3CodeAssigneeOwner(member.id) !== null)
+  if (agentAssignee(member.id) !== null)
     return (
       <Avatar
         {...labelling}

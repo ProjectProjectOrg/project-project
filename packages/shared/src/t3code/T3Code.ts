@@ -136,31 +136,6 @@ export const T3CodeOrgProjects = Schema.Struct({
 })
 export type T3CodeOrgProjects = Schema.Schema.Type<typeof T3CodeOrgProjects>
 
-export const StartT3CodeTicketInput = Schema.Struct({
-  t3Project: Schema.optional(
-    Schema.Struct({ id: Schema.String, title: Schema.String })
-  ),
-  modelSelection: Schema.optional(Schema.NullOr(T3CodeModelSelection)),
-  workspace: Schema.optional(T3CodeWorkspace),
-  clientRequestId: Schema.String.pipe(
-    Schema.check(Schema.isMinLength(8), Schema.isMaxLength(128))
-  ),
-  promptTemplate: Schema.optional(
-    Schema.String.pipe(Schema.check(Schema.isMaxLength(20_000)))
-  )
-})
-export type StartT3CodeTicketInput = Schema.Schema.Type<
-  typeof StartT3CodeTicketInput
->
-
-export const T3CodeTicketStart = Schema.Struct({
-  threadId: Schema.String,
-  link: Schema.NullOr(Schema.String),
-  t3ProjectTitle: Schema.String,
-  startedAt: Schema.DateTimeUtc
-})
-export type T3CodeTicketStart = Schema.Schema.Type<typeof T3CodeTicketStart>
-
 export const SetT3CodeProjectInput = Schema.Struct({
   t3ProjectId: Schema.NullOr(Schema.String),
   t3ProjectTitle: Schema.NullOr(Schema.String)
@@ -168,19 +143,3 @@ export const SetT3CodeProjectInput = Schema.Struct({
 export type SetT3CodeProjectInput = Schema.Schema.Type<
   typeof SetT3CodeProjectInput
 >
-
-const T3CODE_ASSIGNEE_PREFIX = "t3code:"
-
-export const t3CodeAssigneeId = (userId: string) =>
-  `${T3CODE_ASSIGNEE_PREFIX}${userId}`
-
-export const t3CodeAssigneeOwner = (assigneeId: string) =>
-  assigneeId.startsWith(T3CODE_ASSIGNEE_PREFIX)
-    ? assigneeId.slice(T3CODE_ASSIGNEE_PREFIX.length)
-    : null
-
-export const assigneeCountsAs = (assigneeId: string, userId: string) =>
-  assigneeId === userId || t3CodeAssigneeOwner(assigneeId) === userId
-
-export const personAssignees = (assignees: ReadonlyArray<string>) =>
-  assignees.filter((id) => t3CodeAssigneeOwner(id) === null)

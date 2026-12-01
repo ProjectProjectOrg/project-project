@@ -1,4 +1,4 @@
-import { t3CodeAssigneeId, t3CodeAssigneeOwner, type Member } from "@pp/shared"
+import { agentAssignee, agentAssigneeId, type Member } from "@pp/shared"
 
 import { m } from "@/paraglide/messages"
 
@@ -16,7 +16,7 @@ export const toggleAssignee = (assignees: ReadonlyArray<string>, id: string) =>
 
 const t3CodeOf = (owner: Person) =>
   ({
-    id: t3CodeAssigneeId(owner.id),
+    id: agentAssigneeId("t3code", owner.id),
     name: m.tickets_assignee_t3code({ name: owner.name || owner.email }),
     email: owner.email,
     username: null,
@@ -28,10 +28,10 @@ export const resolveAssignees = (
   people: ReadonlyArray<Person>
 ) =>
   assignees.flatMap<Assignee>((id) => {
-    const owner = t3CodeAssigneeOwner(id)
-    const member = people.find((each) => each.id === (owner ?? id))
+    const agent = agentAssignee(id)
+    const member = people.find((each) => each.id === (agent?.owner ?? id))
     if (member === undefined) return []
-    return [owner === null ? member : t3CodeOf(member)]
+    return [agent === null ? member : t3CodeOf(member)]
   })
 
 export const assigneeOptions = (
@@ -42,7 +42,7 @@ export const assigneeOptions = (
 ) =>
   members.flatMap<Assignee>((member) =>
     member.id === viewerId &&
-    (t3CodeConnected || assigned.includes(t3CodeAssigneeId(member.id)))
+    (t3CodeConnected || assigned.includes(agentAssigneeId("t3code", member.id)))
       ? [member, t3CodeOf(member)]
       : [member]
   )
@@ -52,8 +52,8 @@ export const editableAssignees = (
   viewerId: string | undefined
 ) =>
   assignees.filter((id) => {
-    const owner = t3CodeAssigneeOwner(id)
-    return owner === null || owner === viewerId
+    const agent = agentAssignee(id)
+    return agent === null || agent.owner === viewerId
   })
 
 export const unassignAll = (

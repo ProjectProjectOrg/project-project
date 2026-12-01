@@ -1,4 +1,4 @@
-import { extractMentionLinks, t3CodeAssigneeOwner } from "@pp/shared"
+import { assigneeOwner, extractMentionLinks } from "@pp/shared"
 
 import { parseCommentsRegion } from "../comments/comments-region"
 import type * as TicketDocs from "../tickets/TicketDocs"
@@ -76,7 +76,7 @@ export const commentChanges = (before: string, after: string) => {
 }
 
 const people = (assignees: ReadonlyArray<string>) =>
-  assignees.map((id) => t3CodeAssigneeOwner(id) ?? id)
+  assignees.map(assigneeOwner)
 
 export const subscriptionIntents = (
   before: SubscriptionSource | null,

@@ -8,7 +8,8 @@ import {
   InboxEvent,
   type ActivityCause,
   type InboxEventEncoded,
-  type T3CodeStartError
+  type AgentProvider,
+  type AgentStartError
 } from "@pp/shared"
 import * as Data from "effect/Data"
 import * as Schema from "effect/Schema"
@@ -30,7 +31,11 @@ export type InboxNotice = Data.TaggedEnum<{
     threadId: string | null
   }>
   commented: Readonly<{ authorId: string; commentId: string; threadId: string }>
-  t3codeStartFailed: Readonly<{ userId: string; error: T3CodeStartError }>
+  agentStartFailed: Readonly<{
+    userId: string
+    provider: AgentProvider
+    error: AgentStartError
+  }>
 }>
 export const InboxNotice = Data.taggedEnum<InboxNotice>()
 
@@ -185,11 +190,11 @@ export const stageInbox = (input: InboxInput) => {
       assigned: ({ userId }) => {
         direct.push(assignedDelivery(userId))
       },
-      t3codeStartFailed: ({ userId, error }) => {
+      agentStartFailed: ({ userId, provider, error }) => {
         direct.push({
           userId,
           key: updatesKey,
-          event: encodeEvent({ kind: "t3code_start_failed", error }),
+          event: encodeEvent({ kind: "agent_start_failed", provider, error }),
           commentId: null
         })
       }

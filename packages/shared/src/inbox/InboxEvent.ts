@@ -1,7 +1,8 @@
 import * as Schema from "effect/Schema"
 
+import { AgentProvider } from "../agents/Agent"
 import { UserId } from "../auth/User"
-import { T3CodeStartError } from "../errors"
+import { AgentStartError } from "../errors"
 import { TicketId, TicketStatus } from "../tickets/Ticket"
 
 export const InboxEvent = Schema.Union([
@@ -36,8 +37,9 @@ export const InboxEvent = Schema.Union([
     removed: Schema.Array(UserId)
   }),
   Schema.Struct({
-    kind: Schema.Literal("t3code_start_failed"),
-    error: T3CodeStartError
+    kind: Schema.Literal("agent_start_failed"),
+    provider: AgentProvider,
+    error: AgentStartError
   })
 ])
 export type InboxEvent = typeof InboxEvent.Type
