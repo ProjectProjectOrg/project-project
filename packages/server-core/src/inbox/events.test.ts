@@ -45,6 +45,15 @@ const statusTo = (to: string) =>
     }
   ] satisfies InboxInput["changes"]
 
+const githubStatusTo = (to: string) =>
+  [
+    {
+      ticketId: ticketId("T-1"),
+      cause: "git_automation",
+      change: { kind: "status_changed", from: status("todo"), to: status(to) }
+    }
+  ] satisfies InboxInput["changes"]
+
 const source: SubscriptionSource = {
   id: ticketId("T-1"),
   createdBy: "ann",
@@ -176,12 +185,24 @@ describe("stageInbox", () => {
     expect(
       stageInbox({
         ...base,
-        changes: statusTo("done").map((entry) => ({
-          ...entry,
-          cause: "git_automation" as const
-        }))
+        changes: githubStatusTo("done"),
+        finished: new Set(["done"])
       })
     ).toMatchObject({ notify: true, actor: { actorKind: "system" } })
+  })
+
+  it("tells no subscribers when GitHub moves a ticket, but still resolves and unblocks", () => {
+    expect(
+      stageInbox({
+        ...base,
+        changes: githubStatusTo("done"),
+        finished: new Set(["done"])
+      })
+    ).toMatchObject({
+      subscribers: [],
+      resolve: [{ kind: "finished" }],
+      unblockWith: ["done"]
+    })
   })
 
   it("tells subscribers about a comment and clears its author's mention in that thread", () => {

@@ -270,7 +270,7 @@ function InboxView({
   if (shown.length === 0) return <CaughtUp />
   const list = (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="relative min-h-0 flex-1 overflow-y-auto">
         <EntryList
           req={req}
           shown={shown}
@@ -310,7 +310,7 @@ function InboxView({
       </SplitPane.Panel>
       <SplitPane.Divider aria-label={m.inbox_resize_list()} />
       <SplitPane.Panel id="ticket" minSize={420}>
-        <div className="h-full overflow-y-auto px-6 pt-3 pb-6">
+        <div className="relative h-full overflow-y-auto px-6 pt-3 pb-6">
           {ticket ?? <NothingOpen />}
         </div>
       </SplitPane.Panel>

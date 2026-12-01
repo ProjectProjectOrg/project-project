@@ -101,9 +101,8 @@ export const stageInbox = (input: InboxInput) => {
     input.cause,
     ...own.map((entry) => entry.cause ?? input.cause)
   ].flatMap((cause) => (cause === null ? [] : [cause]))
-  const actor = causes.includes("git_automation")
-    ? ActivityActor.system("github")
-    : input.actor
+  const automated = causes.includes("git_automation")
+  const actor = automated ? ActivityActor.system("github") : input.actor
   const notify =
     !(actor.kind === "system" && actor.source === "import") &&
     !causes.some((cause) => CLEANUP_CAUSES.has(cause))
@@ -116,13 +115,14 @@ export const stageInbox = (input: InboxInput) => {
   for (const { change } of own) {
     switch (change.kind) {
       case "status_changed":
-        subscribers.push(
-          encodeEvent({
-            kind: "status_changed",
-            from: change.from,
-            to: change.to
-          })
-        )
+        if (!automated)
+          subscribers.push(
+            encodeEvent({
+              kind: "status_changed",
+              from: change.from,
+              to: change.to
+            })
+          )
         if (input.finished?.has(change.to) === true) {
           resolve.push({ kind: "finished" })
           if (!input.finished.has(change.from)) unblocks = true
