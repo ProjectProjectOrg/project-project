@@ -47,3 +47,20 @@ WHERE EXISTS (
   SELECT 1 FROM jsonb_array_elements("rows") AS "element"("row")
   WHERE "row"->'change'->>'kind' IN ('t3code_started', 't3code_start_failed')
 );
+--> statement-breakpoint
+UPDATE "ticket_activity_outbox"
+SET "inbox" = jsonb_set("inbox", '{direct}', (
+  SELECT jsonb_agg(
+    CASE "delivery"->'event'->>'kind'
+      WHEN 't3code_start_failed' THEN jsonb_set("delivery", '{event}',
+        ("delivery"->'event') || '{"kind": "agent_start_failed", "provider": "t3code"}'::jsonb)
+      ELSE "delivery"
+    END
+    ORDER BY "position"
+  )
+  FROM jsonb_array_elements("inbox"->'direct') WITH ORDINALITY AS "element"("delivery", "position")
+))
+WHERE EXISTS (
+  SELECT 1 FROM jsonb_array_elements("inbox"->'direct') AS "element"("delivery")
+  WHERE "delivery"->'event'->>'kind' = 't3code_start_failed'
+);
