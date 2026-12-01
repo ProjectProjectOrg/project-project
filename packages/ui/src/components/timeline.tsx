@@ -397,7 +397,7 @@ export function TimelineValue({
   children
 }: Readonly<{ icon?: ReactNode; children: ReactNode }>) {
   return (
-    <span className="inline-flex items-center gap-1 align-bottom whitespace-nowrap text-foreground [&>[data-slot=avatar]]:translate-y-px [&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:translate-y-px">
+    <span className="inline-flex items-center gap-1 align-bottom whitespace-nowrap text-foreground [&>svg]:size-3.5 [&>svg]:shrink-0">
       {icon}
       {children}
     </span>
