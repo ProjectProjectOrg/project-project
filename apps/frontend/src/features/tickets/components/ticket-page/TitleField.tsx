@@ -12,6 +12,7 @@ import {
   ticketRequest,
   updateTicketDetail
 } from "@/features/tickets/atoms/ticketDetail"
+import { useTicketTitleSize } from "@/features/tickets/components/ticket-page/ticketLayout"
 import { errorMessage } from "@/lib/errorMessage"
 import { mutationErrorText } from "@/lib/mutationError"
 import { m } from "@/paraglide/messages"
@@ -38,6 +39,7 @@ export function TitleField({
     m.tickets_title_save_error
   )
 
+  const titleSize = useTicketTitleSize()
   const [draft, setDraft] = useState<string | null>(null)
   const field = useRef<HTMLTextAreaElement>(null)
   const errorId = useId()
@@ -106,7 +108,8 @@ export function TitleField({
         }}
         className={cn(
           bareFieldStateClass,
-          "block w-full min-w-0 resize-none overflow-hidden rounded-sm bg-transparent px-2 py-1.5 text-display-compact font-semibold wrap-anywhere outline-none"
+          "block w-full min-w-0 resize-none overflow-hidden rounded-sm bg-transparent px-2 py-1.5 font-semibold wrap-anywhere outline-none",
+          titleSize
         )}
       />
       {error && (

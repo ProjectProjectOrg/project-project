@@ -18,8 +18,6 @@ import {
   type OrgTicketsValue
 } from "@/features/tickets/atoms/myTickets"
 
-const PROJECT_PRELOAD_CONCURRENCY = 4
-
 const projectSlugsOf = (
   lists: ReadonlyArray<Option.Option<OrgTicketsValue>>,
   byProject: Option.Option<MyTicketsByProjectValue>
@@ -37,46 +35,34 @@ const projectSlugsOf = (
 
 export const preloadMyTickets = (
   registry: Registry.AtomRegistry,
-  orgSlug: string
-) =>
-  Effect.gen(function* () {
-    const [lists, byProject] = yield* Effect.all(
-      [
-        Effect.all(
-          [
-            Registry.getResult(
-              registry,
-              myTickets(myTicketsRequest(orgSlug))
-            ).pipe(Effect.option)
-          ],
-          { concurrency: "unbounded" }
-        ),
-        Registry.getResult(
-          registry,
-          myTicketsByProject(myTicketsByProjectRequest(orgSlug))
-        ).pipe(Effect.option)
-      ],
-      { concurrency: "unbounded" }
-    )
-    yield* Effect.forEach(
-      projectSlugsOf(lists, byProject),
-      (slug) =>
-        Effect.all(
-          [
-            Registry.getResult(
-              registry,
-              project(projectRequest(orgSlug, slug))
-            ),
-            Registry.getResult(
-              registry,
-              statusesFor(statusesRequest(orgSlug, slug))
-            )
-          ],
-          { concurrency: "unbounded" }
-        ).pipe(Effect.ignore),
-      { concurrency: PROJECT_PRELOAD_CONCURRENCY, discard: true }
-    )
-  })
+  orgSlug: string,
+  scope: MyTicketsScope,
+  view: "list" | "board",
+  grouping: "project" | "status" | "none"
+) => {
+  warmMyTickets(registry, orgSlug, scope, view, grouping)
+  registry.mount(myTicketBoard(myTicketsRequest(orgSlug)))()
+  const projects = Effect.all(
+    [
+      Registry.getResult(registry, myTickets(myTicketsRequest(orgSlug))).pipe(
+        Effect.option
+      ),
+      Registry.getResult(
+        registry,
+        myTicketsByProject(myTicketsByProjectRequest(orgSlug))
+      ).pipe(Effect.option)
+    ],
+    { concurrency: "unbounded" }
+  ).pipe(
+    Effect.map(([mine, byProject]) => {
+      for (const slug of projectSlugsOf([mine], byProject)) {
+        registry.mount(project(projectRequest(orgSlug, slug)))()
+        registry.mount(statusesFor(statusesRequest(orgSlug, slug)))()
+      }
+    })
+  )
+  void Effect.runPromise(projects)
+}
 
 export const warmMyTickets = (
   registry: Registry.AtomRegistry,

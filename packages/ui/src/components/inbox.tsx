@@ -16,7 +16,16 @@ import {
 } from "./context-menu"
 import { Check } from "./icons"
 import { itemSurfaceClass } from "./item-link"
-import { ListHoverScope, useInListHoverScope } from "./list-row"
+import {
+  ListHoverScope,
+  rowLinkReachClass,
+  useRowSurfaceClass
+} from "./list-row"
+import {
+  ListSectionBody,
+  ListSectionHeader,
+  type ListSectionHeaderProps
+} from "./list-section"
 import { TextSwap } from "./text-swap"
 import { HoverSide } from "./tooltip"
 
@@ -75,21 +84,36 @@ function List({
   children
 }: Readonly<{ className?: string; children: ReactNode }>) {
   return (
-    <ListHoverScope className={cn("flex flex-col gap-3 px-2", className)}>
-      {children}
+    <ListHoverScope>
+      <div
+        className={cn(
+          "relative flex flex-col gap-3 px-2 [--list-icon:1.75rem]",
+          className
+        )}
+      >
+        {children}
+      </div>
     </ListHoverScope>
   )
 }
 
 function Group({
-  label,
-  className,
-  children
-}: Readonly<{ label: ReactNode; className?: string; children: ReactNode }>) {
+  children,
+  ...header
+}: Pick<
+  ListSectionHeaderProps,
+  "icon" | "label" | "count" | "countLabel" | "collapseLabel"
+> &
+  Readonly<{ children: ReactNode }>) {
+  const [collapsed, setCollapsed] = useState(false)
   return (
-    <section data-slot="inbox-group" className={cn("grid gap-1", className)}>
-      <h3 className="px-4 pb-0.5 text-micro text-muted-foreground">{label}</h3>
-      {children}
+    <section data-slot="inbox-group" className="flex flex-col">
+      <ListSectionHeader
+        {...header}
+        collapsed={collapsed}
+        onToggleCollapsed={() => setCollapsed((current) => !current)}
+      />
+      <ListSectionBody collapsed={collapsed}>{children}</ListSectionBody>
     </section>
   )
 }
@@ -113,7 +137,7 @@ function Row({
   ref,
   ...props
 }: RowProps) {
-  const inHoverScope = useInListHoverScope()
+  const surface = useRowSurfaceClass()
   const [hasMenu, setHasMenu] = useState(false)
   const row = (
     <div
@@ -123,13 +147,10 @@ function Row({
       data-selected={selected || undefined}
       {...props}
       className={cn(
-        "group/inbox-row group/reveal relative isolate grid min-h-14 grid-cols-[1.75rem_minmax(0,1fr)] items-center gap-x-2.5 gap-y-0.5 rounded-[20px] py-2 pr-3 pl-4 text-left outline-none [corner-shape:var(--button-corner)]",
+        "group/inbox-row group/reveal relative col-span-full grid h-14 grid-cols-[var(--list-icon)_minmax(0,1fr)] items-center gap-x-2 gap-y-0.5 py-2 pr-3 pl-[calc(var(--list-pad-start)+var(--list-lead)+var(--list-lead-gap))] text-left outline-none",
         itemSurfaceClass,
-        "transition-colors has-[[data-item-link]:focus-visible]:duration-0 not-data-selected:has-[[data-item-link]:focus-visible]:surface-lit",
-        "data-selected:bg-(--surface) data-selected:[--surface:color-mix(in_srgb,var(--surface-rest),var(--ink)_var(--mix-active))]",
-        "[&>[data-item-link]]:before:absolute [&>[data-item-link]]:before:inset-x-0 [&>[data-item-link]]:before:-inset-y-0.5 [&>[data-item-link]]:before:content-['']",
-        !inHoverScope &&
-          "not-in-data-keyboard-navigation:hover:surface-lit not-data-selected:data-[popup-open]:surface-lit",
+        surface,
+        rowLinkReachClass,
         className
       )}
     />
@@ -141,7 +162,7 @@ function Row({
           <ContextMenuTrigger render={row}>
             <span
               aria-hidden
-              className="pointer-events-none absolute top-1/2 left-1 size-1.5 -translate-y-1/2 scale-40 rounded-full bg-foreground opacity-0 transition-[scale,opacity] duration-150 ease-standard group-data-unread/inbox-row:scale-100 group-data-unread/inbox-row:opacity-100"
+              className="pointer-events-none absolute top-1/2 left-[calc(var(--list-pad-start)+var(--list-lead)/2)] size-1.5 -translate-1/2 scale-40 rounded-full bg-foreground opacity-0 transition-[scale,opacity] duration-150 ease-standard group-data-unread/inbox-row:scale-100 group-data-unread/inbox-row:opacity-100"
             />
             {children}
           </ContextMenuTrigger>
@@ -167,7 +188,7 @@ function Avatar({
       {reason !== undefined && (
         <span
           aria-hidden
-          className="absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-(--surface) text-foreground transition-colors [&_svg]:size-[11px]"
+          className="absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-(--surface) text-foreground transition-colors group-data-selected/inbox-row:bg-[color-mix(in_srgb,var(--surface),var(--foreground)_6%)] [&_svg]:size-[11px]"
         >
           {reason}
         </span>
@@ -179,6 +200,7 @@ function Avatar({
 function Message({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
+      data-slot="inbox-message"
       className={cn("flex min-w-0 items-center gap-1.5 text-body", className)}
       {...props}
     />
@@ -188,6 +210,7 @@ function Message({ className, ...props }: ComponentProps<"div">) {
 function Text({ className, children, ...props }: ComponentProps<"span">) {
   return (
     <span
+      data-slot="inbox-text"
       className={cn("group/inbox-text min-w-0 flex-1 truncate", className)}
       {...props}
     >
@@ -312,6 +335,21 @@ function RowContextMenu({
   )
 }
 
+function Reason({ className, ...props }: ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="inbox-reason"
+      className={cn(
+        "grid grid-cols-[1.75rem_minmax(0,1fr)] items-start gap-x-2 gap-y-1 rounded-[20px] py-3 pr-4 pl-6 shadow-[inset_0_0_0_1px_var(--border)] [corner-shape:var(--button-corner)] [&_[data-kind=said]]:text-foreground [&_[data-slot=inbox-message]]:items-start [&_[data-slot=inbox-text]]:whitespace-normal [&>:not(:first-child)]:col-start-2",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+export const inboxRowHeight = 56
+
 export const Inbox = {
   Header,
   Heading,
@@ -330,6 +368,7 @@ export const Inbox = {
   Ticket,
   Title,
   Resolved,
+  Reason,
   ContextMenu: RowContextMenu
 }
 

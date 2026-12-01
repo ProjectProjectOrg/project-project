@@ -5,7 +5,14 @@ import { KbdShortcut } from "@pp/ui/kbd"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@pp/ui/tooltip"
 import { useState } from "react"
 
-import { EARLIER, KEY_LABELS, TODAY, Row, type Entry } from "./parts/entries"
+import {
+  EARLIER,
+  KEY_LABELS,
+  TODAY,
+  Row,
+  group,
+  type Entry
+} from "./parts/entries"
 
 export default function InboxDemo() {
   const [entries, setEntries] = useState<ReadonlyArray<Entry>>(() => [
@@ -23,6 +30,8 @@ export default function InboxDemo() {
       current.map((entry) => ({ ...entry, unread: false }))
     )
   const unread = entries.filter((entry) => entry.unread).length
+  const today = entries.filter((entry) => entry.id !== EARLIER.id)
+  const earlier = entries.filter((entry) => entry.id === EARLIER.id)
   const remove = (id: string) =>
     setEntries((current) => current.filter((entry) => entry.id !== id))
   const row = (entry: Entry) => (
@@ -71,11 +80,11 @@ export default function InboxDemo() {
         </Inbox.HeaderActions>
       </Inbox.Header>
       <Inbox.List>
-        <Inbox.Group label="Today">
-          {entries.filter((entry) => entry.id !== EARLIER.id).map(row)}
+        <Inbox.Group {...group("Today", today.length)}>
+          {today.map(row)}
         </Inbox.Group>
-        <Inbox.Group label="Earlier">
-          {entries.filter((entry) => entry.id === EARLIER.id).map(row)}
+        <Inbox.Group {...group("Earlier", earlier.length)}>
+          {earlier.map(row)}
         </Inbox.Group>
       </Inbox.List>
     </div>

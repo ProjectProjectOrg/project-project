@@ -2,6 +2,10 @@ import { createFileRoute } from "@tanstack/react-router"
 import * as Schema from "effect/Schema"
 
 import { Crumb } from "@/components/shell/crumb"
+import {
+  githubIntegration,
+  githubOrgRequest
+} from "@/features/github/atoms/github"
 import { GithubIntegrationPage } from "@/features/github/components/GithubIntegrationPage"
 import { m } from "@/paraglide/messages"
 
@@ -14,7 +18,10 @@ export const Route = createFileRoute(
 )({
   component: GithubIntegrationPage,
   validateSearch: Schema.toStandardSchemaV1(GithubIntegrationSearchSchema),
-  loader: () => ({
-    crumb: Crumb.static({ label: m.project_settings_github_heading() })
-  })
+  loader: ({ context: { registry }, params: { orgSlug } }) => {
+    registry.mount(githubIntegration(githubOrgRequest(orgSlug)))()
+    return {
+      crumb: Crumb.static({ label: m.project_settings_github_heading() })
+    }
+  }
 })

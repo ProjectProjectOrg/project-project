@@ -20,7 +20,7 @@ The top list is live: move across it for the gliding highlight, right-click a ro
 
 ## Usage
 
-`Inbox` is a set of parts you compose. `Inbox.List` holds the groups and gives them one gliding hover (`ListHoverScope`). `Inbox.Group` labels a run of entries ("Today", "Earlier"). `Inbox.Row` takes the entry's state (`unread`, `selected`) and its parts read it from the row, so nothing is passed down twice. The app keeps the data, the mutations and the keyboard navigation.
+`Inbox` is a set of parts you compose. `Inbox.List` holds the groups and gives them one gliding hover (`ListHoverScope`). `Inbox.Group` labels a run of entries ("Today", "Earlier"). `Inbox.Row` takes the entry's state (`unread`, `selected`) and its parts read it from the row, so nothing is passed down twice. The app keeps the data and the mutations, and lays the rows out with `ItemList.Rows` (`rowHeight={inboxRowHeight}`), one per group, inside an `ItemList.Keyboard`, so j/k, focus and scrolling work as in the ticket lists.
 
 ```tsx
 import { DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut } from "@pp/ui/dropdown-menu"
@@ -44,7 +44,13 @@ import { TicketKey } from "@pp/ui/ticket-key"
   </Inbox.HeaderActions>
 </Inbox.Header>
 <Inbox.List>
-  <Inbox.Group label={m.inbox_group_today()}>
+  <Inbox.Group
+    icon={<CalendarDays strokeWidth={1.75} className="size-4" />}
+    label={m.inbox_group_today()}
+    count={today.length}
+    countLabel={m.inbox_group_count({ count: today.length })}
+    collapseLabel={m.inbox_group_collapse({ label: m.inbox_group_today() })}
+  >
     <Inbox.Row unread={entry.unread} selected={entry.id === selectedId}>
       <ItemLink render={<Link to="/orgs/$orgSlug/inbox" search={{ entry: entry.id }} />} aria-label={label} />
       <Inbox.Avatar reason={<AtSign strokeWidth={2} />}>
@@ -100,7 +106,7 @@ import { TicketKey } from "@pp/ui/ticket-key"
 | `Inbox.Heading` | `count`, `countLabel` | "Inbox" at title size, with the unread count beside it in muted caption figures. The count rolls when it changes (`TextSwap`) and is hidden at 0; `countLabel` is what a screen reader hears for it |
 | `Inbox.HeaderActions` | | The header's buttons, at its end: Mark all read |
 | `Inbox.List` | | The list: one gliding hover over every group |
-| `Inbox.Group` | `label` | A run of entries under a quiet caption |
+| `Inbox.Group` | `icon`, `label`, `count`, `countLabel`, `collapseLabel` | A run of entries under the backlog's section header (`ListSectionHeader`): sticky, collapsible, with the count beside the label |
 | `Inbox.Row` | `unread`, `selected`, `ref` | One entry. Draws the unread dot and sets `data-unread` / `data-selected` for its parts. Put an `ItemLink` first in it; its `aria-label` says the entry is unread, since the dot is only seen |
 | `Inbox.Avatar` | `reason` | The avatar column (a 28px `MemberAvatar`, or a logo for GitHub and agents), with the reason glyph on its corner: `AtSign` for a mention, `UserPlus` for an assignment, none for updates |
 | `Inbox.Message` | | The first line |
@@ -113,6 +119,7 @@ import { TicketKey } from "@pp/ui/ticket-key"
 | `Inbox.Ticket` | | The second line: a `TicketKey` and `Inbox.Title` |
 | `Inbox.Title` | | The ticket's title, cut off at the end |
 | `Inbox.Resolved` | | Put first in `Inbox.Ticket` when the entry was cleared from here (a reply sent): a green check and the note |
+| `Inbox.Reason` | | The entry on top of its open ticket: `Inbox.Avatar` first, then `Inbox.Message`, which wraps instead of cutting off, and an action under it |
 | `Inbox.ContextMenu` | `className` | The row's context menu (right-click or long-press), as wide as its longest item. Without it, right-click is the browser's |
 
 ## Rules
@@ -123,7 +130,7 @@ An entry is the thing a person clears, not the ticket: an assignment and two men
 
 ### The reason sits on the avatar
 
-A 16px glyph on the avatar's lower-right corner says why the entry is here: `@` for a mention (comment or description), a person-plus for an assignment, nothing for updates. Its disc takes the row's own surface (`--surface`), so it cuts cleanly out of the avatar on rest, hover and selected fills. Direct reasons don't get a coloured badge: the glyph and the bold unread line carry it.
+A 16px glyph on the avatar's lower-right corner says why the entry is here: `@` for a mention (comment or description), a person-plus for an assignment, nothing for updates. Its disc takes the row's own surface (`--surface`, tinted to match on the selected row), so it cuts cleanly out of the avatar on rest, hover and selected fills. Direct reasons don't get a coloured badge: the glyph and the bold unread line carry it.
 
 ### Who said it, then what
 
@@ -143,7 +150,7 @@ When a reply sent from the inbox succeeds, the entry is cleared, but its row sta
 
 ### Two lines, 56px
 
-A row is two lines (13px over 12px) with 8px above and below: 56px. Its corners are 20px with `--button-corner`, like every list row, and the hover highlight and focus ring share them. Rows in an `InboxList` share one gliding highlight, like the backlog.
+A row is two lines (13px over 12px) with 8px above and below: 56px. Its corners are 20px with `--button-corner`, like every list row, and the hover highlight and focus ring share them. Rows in an `InboxList` share one gliding highlight, like the backlog. The row's own fill (hover, focus, open menu, selected) is the ticket row's (`useRowSurfaceClass`), so the selected row is tinted the same way and moves with focus in the same frame.
 
 ### A quiet header
 
@@ -155,7 +162,11 @@ An empty inbox is good news, so it says so ("All caught up") in the standard `Em
 
 ### Today and Earlier
 
-`InboxGroup` labels runs of entries with a quiet 11px caption, aligned with the avatars. Groups keep the list scannable without section chrome.
+`Inbox.Group` heads each run of entries with the same section header as a status in the backlog: a calendar for Today, a clock for Earlier, the label and its count. It sticks to the top while its rows scroll under it, and the chevron collapses it. Collapsed groups drop out of j/k, as in the backlog.
+
+### The open ticket starts with why
+
+Beside the list, the open ticket leads with a bar shaped like the group header (project, key, its actions), on the same line as the list's first group, then `Inbox.Reason`: the same avatar and message as the selected row, in full. A comment links down to itself in the activity.
 
 ## Examples
 

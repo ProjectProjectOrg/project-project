@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router"
-import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 
 import { Crumb } from "@/components/shell/crumb"
+import { currentUserId } from "@/features/auth/atoms/auth"
 import { MyTicketsPage } from "@/features/dashboard/components/MyTicketsPage"
+import { readMyTicketsView } from "@/features/dashboard/hooks/useMyTicketsView"
 import { preloadMyTickets } from "@/features/dashboard/lib/preloadDashboard"
 import { m } from "@/paraglide/messages"
 
@@ -15,14 +16,19 @@ const MyTicketsSearch = Schema.Struct({
 export const Route = createFileRoute("/_authed/orgs/$orgSlug/my-tickets")({
   component: MyTicketsPage,
   validateSearch: Schema.toStandardSchemaV1(MyTicketsSearch),
-  loader: async ({
-    context: { registry },
-    params: { orgSlug },
-    abortController
-  }) => {
-    await Effect.runPromiseExit(preloadMyTickets(registry, orgSlug), {
-      signal: abortController.signal
-    })
+  loaderDeps: ({ search }) => ({ view: search.view, q: search.q }),
+  loader: ({ context: { registry }, params: { orgSlug }, deps }) => {
+    const { grouping, finished } = readMyTicketsView(
+      registry.get(currentUserId) ?? "",
+      orgSlug
+    )
+    preloadMyTickets(
+      registry,
+      orgSlug,
+      { q: deps.q ?? "", finished },
+      deps.view ?? "list",
+      grouping
+    )
     return {
       crumb: [
         Crumb.org({ orgSlug }),

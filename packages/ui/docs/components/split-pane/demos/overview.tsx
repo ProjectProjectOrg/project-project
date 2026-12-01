@@ -3,7 +3,7 @@ import { SplitPane, splitPaneDividerClass } from "@pp/ui/split-pane"
 import { TicketKey } from "@pp/ui/ticket-key"
 import { useState } from "react"
 
-import { EARLIER, TODAY, Row } from "../../inbox/demos/parts/entries"
+import { EARLIER, TODAY, Row, group } from "../../inbox/demos/parts/entries"
 
 function TicketStandIn() {
   return (
@@ -48,7 +48,7 @@ export default function Overview() {
           >
             <div className="h-full overflow-y-auto p-2">
               <Inbox.List>
-                <Inbox.Group label="Today">
+                <Inbox.Group {...group("Today", TODAY.length)}>
                   {TODAY.map((entry) => (
                     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- the demo's stand-in for the router link
                     <div key={entry.id} onClick={() => setSelected(entry.id)}>
@@ -56,7 +56,7 @@ export default function Overview() {
                     </div>
                   ))}
                 </Inbox.Group>
-                <Inbox.Group label="Earlier">
+                <Inbox.Group {...group("Earlier", 1)}>
                   <Row entry={EARLIER} />
                 </Inbox.Group>
               </Inbox.List>

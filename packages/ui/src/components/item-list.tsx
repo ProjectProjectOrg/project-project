@@ -46,16 +46,20 @@ const shownSections = (sections: Map<HTMLElement, KeyboardSection>) =>
 
 function Keyboard({
   scope,
+  start = null,
   onSectionsChange,
   children
 }: Readonly<{
   scope: string
+  start?: string | null
   onSectionsChange?: () => void
   children: ReactNode
 }>) {
   const sectionsChanged = useRef(onSectionsChange)
+  const startKey = useRef(start)
   useLayoutEffect(() => {
     sectionsChanged.current = onSectionsChange
+    startKey.current = start
   })
   const root = useRef<HTMLDivElement>(null)
   const sections = useRef(new Map<HTMLElement, KeyboardSection>())
@@ -102,9 +106,10 @@ function Keyboard({
             ? rowKeyOf(target)
             : null
         if (arrow && focused === null && target !== document.body) return
+        const from = arrow ? (focused ?? last.current) : last.current
         const next = stepItem(
           shownSections(sections.current).map(({ keys }) => keys),
-          focused ?? last.current,
+          from ?? startKey.current,
           to
         )
         if (next === null) return
@@ -160,6 +165,7 @@ function Rows({
   rowKeys,
   renderKeys = rowKeys,
   navigable,
+  rowHeight = listRowHeight,
   scrollTo = null,
   total = 0,
   footer = null,
@@ -168,6 +174,7 @@ function Rows({
   rowKeys: ReadonlyArray<string>
   renderKeys?: ReadonlyArray<string>
   navigable?: (index: number) => boolean
+  rowHeight?: number
   total?: number
   footer?: ReactNode
   scrollTo?: Readonly<{ index: number }> | null
@@ -189,7 +196,8 @@ function Rows({
     })
   }, [keyboard, keysSignature])
   const count = rowKeys.length
-  const range = useVisibleRows(listRef, count, ROW_STRIDE)
+  const stride = rowHeight + ROW_GAP
+  const range = useVisibleRows(listRef, count, stride)
   const [focusedKey, setFocusedKey] = useState<string | null>(null)
   const focusedIndex = focusedKey === null ? -1 : rowKeys.indexOf(focusedKey)
   const revealed = useRef<Readonly<{ key: string }> | null>(null)
@@ -211,7 +219,7 @@ function Rows({
     if (!list || !row || !link) return
     revealed.current = reveal
     link.focus({ preventScroll: true })
-    bringIntoView(list, row, revealIndex, "nearest")
+    bringIntoView(list, row, revealIndex, rowHeight, "nearest")
   })
 
   useLayoutEffect(() => {
@@ -222,7 +230,7 @@ function Rows({
     )
     if (!list || !row) return
     scrolled.current = scrollTo
-    bringIntoView(list, row, scrollTo.index, "created")
+    bringIntoView(list, row, scrollTo.index, rowHeight, "created")
   })
 
   const pinned = [focusedIndex, revealIndex, scrollIndex]
@@ -243,17 +251,17 @@ function Rows({
         data-loaded-rows={count}
         data-mounted-rows={rows.length}
         style={{
-          height: Math.max(0, Math.max(count, total) * ROW_STRIDE - ROW_GAP),
+          height: Math.max(0, Math.max(count, total) * stride - ROW_GAP),
           overflow: "clip",
           position: "relative"
         }}
       >
-        <div aria-hidden style={{ height: first * ROW_STRIDE }} />
+        <div aria-hidden style={{ height: first * stride }} />
         <ul
           className={listGridClassName}
           style={{
             gridTemplateRows: rows.length > length ? "0px" : undefined,
-            gridAutoRows: ROW_STRIDE,
+            gridAutoRows: stride,
             rowGap: 0,
             alignContent: "start"
           }}
@@ -264,9 +272,10 @@ function Rows({
               rowKey={rowKeys[index]}
               index={index}
               count={count}
+              height={rowHeight}
               pinnedOffset={
                 index < first || index >= first + length
-                  ? (index - first) * ROW_STRIDE
+                  ? (index - first) * stride
                   : undefined
               }
               onFocus={setFocusedKey}
@@ -277,7 +286,7 @@ function Rows({
         {reserved && (
           <div
             className="absolute inset-x-0 grid"
-            style={{ top: count * ROW_STRIDE, bottom: 0 }}
+            style={{ top: count * stride, bottom: 0 }}
           >
             {footer}
           </div>
@@ -304,19 +313,20 @@ const bringIntoView = (
   list: HTMLElement,
   row: HTMLElement,
   index: number,
+  height: number,
   placement: "nearest" | "created"
 ) => {
   const root = list.closest<HTMLElement>("[data-scroll-root]")
   if (!root) return
   const band = visibleBand(root, row)
-  const top = list.getBoundingClientRect().top + index * ROW_STRIDE
-  if (top >= band.top && top + listRowHeight <= band.bottom) return
+  const top = list.getBoundingClientRect().top + index * (height + ROW_GAP)
+  if (top >= band.top && top + height <= band.bottom) return
   const target =
     placement === "created"
       ? band.top + (band.bottom - band.top) / 3
       : top < band.top
         ? band.top
-        : band.bottom - listRowHeight
+        : band.bottom - height
   root.scrollTop += top - target
 }
 
@@ -325,6 +335,7 @@ const RowSlot = memo(function RowSlot({
   index,
   pinnedOffset,
   count,
+  height,
   onFocus,
   render
 }: Readonly<{
@@ -332,6 +343,7 @@ const RowSlot = memo(function RowSlot({
   index: number
   pinnedOffset: number | undefined
   count: number
+  height: number
   onFocus: (key: string) => void
   render: (index: number) => ReactNode
 }>) {
@@ -339,7 +351,7 @@ const RowSlot = memo(function RowSlot({
     <li
       className="col-span-full grid grid-cols-subgrid"
       style={{
-        height: listRowHeight,
+        height,
         gridRow: pinnedOffset === undefined ? undefined : 1,
         position: "relative",
         transform:

@@ -14,6 +14,7 @@ import {
   readInboxEntry,
   type InboxRequest
 } from "@/features/inbox/atoms/inbox"
+import { InboxEntryReason } from "@/features/inbox/components/InboxEntryReason"
 import { project, projectRequest } from "@/features/projects/atoms/projects"
 import { ProjectContext } from "@/features/projects/hooks/useProject"
 import { useProjectChanges } from "@/features/projects/hooks/useProjectChanges"
@@ -80,7 +81,6 @@ function Ticket({
     [orgSlug, slug, entry.ticket.id]
   )
   useCommandScope(scope)
-  useProjectChanges(orgSlug, slug, NO_REWARM)
   useProjectGitStatePolling(orgSlug, slug, gitConnected)
   useReadWhenLoaded(
     req,
@@ -90,17 +90,24 @@ function Ticket({
   useRefreshInboxOnComments(req, orgSlug, slug, entry)
   return (
     <HotkeysProvider scope="ticket">
-      <TicketLayoutContext value="pane">
-        <LoadedTicket
-          req={ticketReq}
-          stepper={null}
-          from={undefined}
-          autoFocusBody={false}
-          splitInto={NO_SPLIT}
-        />
-      </TicketLayoutContext>
+      <LoadedTicket
+        req={ticketReq}
+        stepper={null}
+        from={undefined}
+        autoFocusBody={false}
+        splitInto={NO_SPLIT}
+        intro={<InboxEntryReason orgSlug={orgSlug} entry={entry} />}
+      />
     </HotkeysProvider>
   )
+}
+
+export function InboxProjectChanges({
+  orgSlug,
+  slug
+}: Readonly<{ orgSlug: string; slug: string }>) {
+  useProjectChanges(orgSlug, slug, NO_REWARM)
+  return null
 }
 
 export function InboxTicketPane({
@@ -114,20 +121,22 @@ export function InboxTicketPane({
   const result = useAtomValue(project(projectReq))
   const refresh = useAtomRefresh(project(projectReq))
   return (
-    <AsyncView
-      result={result}
-      reset={refresh}
-      contained
-      onInitial={() => <TicketPageLoading />}
-      onSuccess={({ value }) => (
-        <ProjectContext.Provider value={projectReq}>
-          <Ticket
-            req={req}
-            entry={entry}
-            gitConnected={value.github !== null}
-          />
-        </ProjectContext.Provider>
-      )}
-    />
+    <TicketLayoutContext value="pane">
+      <AsyncView
+        result={result}
+        reset={refresh}
+        contained
+        onInitial={() => <TicketPageLoading />}
+        onSuccess={({ value }) => (
+          <ProjectContext.Provider value={projectReq}>
+            <Ticket
+              req={req}
+              entry={entry}
+              gitConnected={value.github !== null}
+            />
+          </ProjectContext.Provider>
+        )}
+      />
+    </TicketLayoutContext>
   )
 }

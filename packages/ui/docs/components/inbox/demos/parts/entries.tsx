@@ -14,6 +14,8 @@ import {
   AtSign,
   BellOff,
   Bot,
+  CalendarDays,
+  Clock,
   Copy,
   FileText,
   Hash,
@@ -30,6 +32,19 @@ import type { KeyLabels } from "@pp/ui/kbd"
 import { MemberAvatar } from "@pp/ui/member-avatar"
 import { TicketKey } from "@pp/ui/ticket-key"
 import type { ReactNode } from "react"
+
+export const group = (day: "Today" | "Earlier", count: number) => ({
+  icon:
+    day === "Today" ? (
+      <CalendarDays strokeWidth={1.75} className="size-4" />
+    ) : (
+      <Clock strokeWidth={1.75} className="size-4" />
+    ),
+  label: day,
+  count,
+  countLabel: `${count} notifications`,
+  collapseLabel: `Toggle section ${day}`
+})
 
 export type Entry = Readonly<{
   id: string

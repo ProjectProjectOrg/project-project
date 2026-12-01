@@ -24,7 +24,7 @@ import { getLocale } from "@/paraglide/runtime"
 
 const NO_STATUSES: ReadonlyArray<ProjectStatus> = []
 
-const reasonGlyph = (entry: InboxEntry) =>
+export const reasonGlyph = (entry: InboxEntry) =>
   entry.kind === "mentioned" ? (
     <AtSign strokeWidth={2} />
   ) : entry.kind === "assigned" ? (
@@ -43,6 +43,54 @@ function Excerpt({ parts }: Readonly<{ parts: ReadonlyArray<ExcerptPart> }>) {
   )
 }
 
+export function InboxEntryMessage({
+  orgSlug,
+  entry
+}: Readonly<{ orgSlug: string; entry: InboxEntry }>) {
+  const now = useNow()
+  const statuses = useAtomValue(
+    statusesFor(statusesRequest(orgSlug, entry.ticket.projectSlug))
+  )
+  const label = (status: string) =>
+    statusLabelFor(
+      status,
+      AsyncResult.isSuccess(statuses) ? statuses.value : NO_STATUSES
+    )
+  const actor = actorName(entry.actor)
+  const said = entry.excerpt !== null && entry.excerpt.length > 0
+  return (
+    <Inbox.Message>
+      <Inbox.Text>
+        <Inbox.Actor>{actor}</Inbox.Actor>
+        {said && entry.excerpt !== null ? (
+          <Inbox.Summary kind="said">
+            <Excerpt parts={entry.excerpt} />
+          </Inbox.Summary>
+        ) : (
+          <Inbox.Summary kind="event">
+            {eventSummary(entry, label)}
+          </Inbox.Summary>
+        )}
+      </Inbox.Text>
+      {entry.eventCount > 1 ? (
+        <Inbox.Count>
+          {m.inbox_more({ count: entry.eventCount - 1 })}
+        </Inbox.Count>
+      ) : null}
+      <Inbox.Time>
+        <time dateTime={entry.latestAt.toISOString()}>
+          {compactAge(
+            entry.latestAt,
+            now,
+            getLocale(),
+            m.common_time_just_now()
+          )}
+        </time>
+      </Inbox.Time>
+    </Inbox.Message>
+  )
+}
+
 export const InboxEntryRow = memo(function InboxEntryRow({
   req,
   entry,
@@ -55,18 +103,8 @@ export const InboxEntryRow = memo(function InboxEntryRow({
   selected: boolean
 }>) {
   const { orgSlug } = req.params
-  const now = useNow()
-  const statuses = useAtomValue(
-    statusesFor(statusesRequest(orgSlug, entry.ticket.projectSlug))
-  )
-  const label = (status: string) =>
-    statusLabelFor(
-      status,
-      AsyncResult.isSuccess(statuses) ? statuses.value : NO_STATUSES
-    )
   const actor = actorName(entry.actor)
   const unread = entry.state === "unread"
-  const said = entry.excerpt !== null && entry.excerpt.length > 0
   const labelArgs = {
     actor,
     key: entry.ticket.id,
@@ -92,35 +130,7 @@ export const InboxEntryRow = memo(function InboxEntryRow({
       <Inbox.Avatar reason={reasonGlyph(entry)}>
         <InboxActorMark actor={entry.actor} />
       </Inbox.Avatar>
-      <Inbox.Message>
-        <Inbox.Text>
-          <Inbox.Actor>{actor}</Inbox.Actor>
-          {said && entry.excerpt !== null ? (
-            <Inbox.Summary kind="said">
-              <Excerpt parts={entry.excerpt} />
-            </Inbox.Summary>
-          ) : (
-            <Inbox.Summary kind="event">
-              {eventSummary(entry, label)}
-            </Inbox.Summary>
-          )}
-        </Inbox.Text>
-        {entry.eventCount > 1 ? (
-          <Inbox.Count>
-            {m.inbox_more({ count: entry.eventCount - 1 })}
-          </Inbox.Count>
-        ) : null}
-        <Inbox.Time>
-          <time dateTime={entry.latestAt.toISOString()}>
-            {compactAge(
-              entry.latestAt,
-              now,
-              getLocale(),
-              m.common_time_just_now()
-            )}
-          </time>
-        </Inbox.Time>
-      </Inbox.Message>
+      <InboxEntryMessage orgSlug={orgSlug} entry={entry} />
       <Inbox.Ticket>
         {resolved ? <Inbox.Resolved>{m.inbox_cleared()}</Inbox.Resolved> : null}
         <TicketKey value={entry.ticket.id} />

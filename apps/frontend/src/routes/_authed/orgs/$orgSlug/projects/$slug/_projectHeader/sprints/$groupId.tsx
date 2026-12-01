@@ -18,6 +18,7 @@ import {
   sprintListRequest
 } from "@/features/sprints/atoms/sprintList"
 import { backlog, backlogRequest } from "@/features/tickets/atoms/backlog"
+import { epicsRequest, projectEpics } from "@/features/tickets/atoms/epics"
 import {
   SprintSearch,
   ticketQueryFromSearch
@@ -43,14 +44,15 @@ export const Route = createFileRoute(
     registry.mount(sprintDetail(sprintRequest(orgSlug, slug, id)))()
     registry.mount(sprintList(sprintListRequest(orgSlug, slug)))()
     registry.mount(statusesFor(statusesRequest(orgSlug, slug)))()
+    registry.mount(projectEpics(epicsRequest(orgSlug, slug)))()
     if (view === "list") {
       registry.mount(backlog(backlogRequest(orgSlug, slug, query)))()
     } else if (view === "board") {
       registry.mount(sprintBoard(boardRequest(orgSlug, slug, id)))()
     }
 
-    return loadEditableMarkdown().then(() => ({
-      crumb: Crumb.sprint({ orgSlug, slug, groupId: id })
-    }))
+    const editor = loadEditableMarkdown()
+    const loaded = { crumb: Crumb.sprint({ orgSlug, slug, groupId: id }) }
+    return view === "description" ? editor.then(() => loaded) : loaded
   }
 })
