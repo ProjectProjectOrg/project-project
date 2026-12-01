@@ -2,26 +2,25 @@ import {
   createContext,
   use,
   useLayoutEffect,
-  useRef,
   useState,
   type ComponentProps,
-  type Dispatch,
   type ReactNode,
-  type RefObject,
-  type SetStateAction
+  type RefObject
 } from "react"
 
-import type { ItemRect } from "../hooks/useFluidHover"
 import { cn } from "../lib/utils"
 import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuTrigger
 } from "./context-menu"
-import { FluidHoverHighlight } from "./fluid-hover-highlight"
 import { Check } from "./icons"
 import { itemSurfaceClass } from "./item-link"
-import { ListHoverScope, useInListHoverScope } from "./list-row"
+import {
+  ListHoverScope,
+  rowLinkReachClass,
+  useRowSurfaceClass
+} from "./list-row"
 import { TextSwap } from "./text-swap"
 import { HoverSide } from "./tooltip"
 
@@ -75,94 +74,13 @@ function HeaderActions({ className, ...props }: ComponentProps<"div">) {
   )
 }
 
-type Selected = Readonly<{ index: number; rect: ItemRect }>
-
-const sameSelected = (a: Selected | null, b: Selected | null) =>
-  a === b ||
-  (a !== null &&
-    b !== null &&
-    a.index === b.index &&
-    a.rect.top === b.rect.top &&
-    a.rect.left === b.rect.left &&
-    a.rect.width === b.rect.width &&
-    a.rect.height === b.rect.height)
-
-const selectedIn = (container: HTMLElement) => {
-  const rows = [
-    ...container.querySelectorAll<HTMLElement>('[data-slot="inbox-row"]')
-  ]
-  const index = rows.findIndex((row) => row.hasAttribute("data-selected"))
-  const row = rows[index]
-  if (row === undefined) return null
-  return {
-    index,
-    rect: {
-      top: row.offsetTop,
-      left: row.offsetLeft,
-      width: row.offsetWidth,
-      height: row.offsetHeight
-    }
-  } satisfies Selected
-}
-
-const measureSelected = (
-  container: HTMLElement | null,
-  set: Dispatch<SetStateAction<Selected | null>>
-) => {
-  const next = container === null ? null : selectedIn(container)
-  set((current) => (sameSelected(current, next) ? current : next))
-}
-
-// The selected row's fill glides to the next selection, like the hover.
-function SelectionHighlight({
-  container
-}: Readonly<{ container: HTMLDivElement | null }>) {
-  const [selected, setSelected] = useState<Selected | null>(null)
-  const sessionRef = useRef(0)
-  useLayoutEffect(() => {
-    const measure = () => measureSelected(container, setSelected)
-    measure()
-    if (container === null) return undefined
-    const resized = new ResizeObserver(measure)
-    const changed = new MutationObserver(measure)
-    resized.observe(container)
-    changed.observe(container, {
-      subtree: true,
-      childList: true,
-      attributeFilter: ["data-selected"]
-    })
-    return () => {
-      resized.disconnect()
-      changed.disconnect()
-    }
-  }, [container])
-  const itemRects: Array<ItemRect | undefined> = []
-  if (selected !== null) itemRects[selected.index] = selected.rect
-  return (
-    <FluidHoverHighlight
-      hover={{
-        activeIndex: selected?.index ?? null,
-        itemRects,
-        isMeasured: true,
-        sessionRef
-      }}
-      className="rounded-[20px] bg-[color-mix(in_srgb,var(--surface-rest),var(--ink)_var(--mix-active))] [corner-shape:var(--button-corner)]"
-    />
-  )
-}
-
 function List({
   className,
   children
 }: Readonly<{ className?: string; children: ReactNode }>) {
-  const [container, setContainer] = useState<HTMLDivElement | null>(null)
   return (
     <ListHoverScope>
-      <div
-        ref={setContainer}
-        className={cn("relative flex flex-col gap-3 px-2", className)}
-      >
-        <SelectionHighlight container={container} />
+      <div className={cn("relative flex flex-col gap-3 px-2", className)}>
         {children}
       </div>
     </ListHoverScope>
@@ -201,7 +119,7 @@ function Row({
   ref,
   ...props
 }: RowProps) {
-  const inHoverScope = useInListHoverScope()
+  const surface = useRowSurfaceClass()
   const [hasMenu, setHasMenu] = useState(false)
   const row = (
     <div
@@ -211,13 +129,10 @@ function Row({
       data-selected={selected || undefined}
       {...props}
       className={cn(
-        "group/inbox-row group/reveal relative isolate grid min-h-14 grid-cols-[1.75rem_minmax(0,1fr)] items-center gap-x-2.5 gap-y-0.5 rounded-[20px] py-2 pr-3 pl-4 text-left outline-none [corner-shape:var(--button-corner)]",
+        "group/inbox-row group/reveal relative grid min-h-14 grid-cols-[1.75rem_minmax(0,1fr)] items-center gap-x-2.5 gap-y-0.5 py-2 pr-3 pl-4 text-left outline-none",
         itemSurfaceClass,
-        "transition-colors has-[[data-item-link]:focus-visible]:duration-0 not-data-selected:has-[[data-item-link]:focus-visible]:surface-lit",
-        "data-selected:[--surface:color-mix(in_srgb,var(--surface-rest),var(--ink)_var(--mix-active))]",
-        "[&>[data-item-link]]:before:absolute [&>[data-item-link]]:before:inset-x-0 [&>[data-item-link]]:before:-inset-y-0.5 [&>[data-item-link]]:before:content-['']",
-        !inHoverScope &&
-          "not-in-data-keyboard-navigation:hover:surface-lit not-data-selected:data-[popup-open]:surface-lit",
+        surface,
+        rowLinkReachClass,
         className
       )}
     />
@@ -255,7 +170,7 @@ function Avatar({
       {reason !== undefined && (
         <span
           aria-hidden
-          className="absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-(--surface) text-foreground transition-colors [&_svg]:size-[11px]"
+          className="absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-(--surface) text-foreground transition-colors group-data-selected/inbox-row:bg-[color-mix(in_srgb,var(--surface),var(--foreground)_6%)] [&_svg]:size-[11px]"
         >
           {reason}
         </span>

@@ -58,7 +58,21 @@ const InHoverScopeContext = createContext(false)
 
 const ROW_SELECTOR = '[data-slot="list-row"], [data-slot="inbox-row"]'
 
-export const useInListHoverScope = () => use(InHoverScopeContext)
+// A row's own fill: lit on hover (unless a ListHoverScope's gliding highlight
+// is the hover), on keyboard focus and while a popup from it is open, and
+// tinted while selected. The row's link reaches into the gap between rows, so
+// the rows have no dead strip between them.
+export function useRowSurfaceClass() {
+  return cn(
+    use(InHoverScopeContext)
+      ? "in-data-keyboard-navigation:not-data-selected:has-[[data-popup-open]]:surface-lit in-data-keyboard-navigation:not-data-selected:data-[popup-open]:surface-lit"
+      : "not-in-data-keyboard-navigation:hover:surface-lit not-data-selected:has-[[data-popup-open]]:surface-lit not-data-selected:data-[popup-open]:surface-lit",
+    "isolate rounded-[20px] transition-colors [corner-shape:var(--button-corner)] in-data-keyboard-navigation:duration-0 has-[[data-item-link]:focus-visible]:duration-0 not-data-selected:has-[[data-item-link]:focus-visible]:surface-lit data-selected:bg-foreground/6"
+  )
+}
+
+export const rowLinkReachClass =
+  "[&>[data-item-link]]:before:absolute [&>[data-item-link]]:before:inset-x-0 [&>[data-item-link]]:before:-inset-y-0.5 [&>[data-item-link]]:before:content-['']"
 
 // How far past a row the pointer still holds the highlight: the 4px gap
 // between rows, but not a section header.
@@ -332,13 +346,8 @@ export function ListRow({
   ref,
   ...props
 }: ListRowProps) {
-  // In a ListHoverScope the gliding highlight is the hover; on its own the
-  // row fills itself.
-  const inHoverScope = use(InHoverScopeContext)
+  const surface = useRowSurfaceClass()
   const ticketColumns = priority !== undefined || ticketKey !== undefined
-  const ownHover = inHoverScope
-    ? "in-data-keyboard-navigation:not-data-selected:has-[[data-popup-open]]:surface-lit in-data-keyboard-navigation:not-data-selected:data-[popup-open]:surface-lit"
-    : "not-in-data-keyboard-navigation:hover:surface-lit not-data-selected:has-[[data-popup-open]]:surface-lit not-data-selected:data-[popup-open]:surface-lit"
   return (
     // Every hover in it opens below, tooltips and cards alike.
     <HoverSide side="bottom">
@@ -350,12 +359,8 @@ export function ListRow({
         className={cn(
           "group/reveal relative col-span-full grid grid-cols-subgrid items-center gap-x-(--list-row-gap) py-2 pr-3 pl-(--list-pad-start) text-left outline-none",
           itemSurfaceClass,
-          variant === "standalone" && ownHover,
-          variant === "standalone" &&
-            "isolate rounded-[20px] transition-colors [corner-shape:var(--button-corner)] in-data-keyboard-navigation:duration-0 has-[[data-item-link]:focus-visible]:duration-0 not-data-selected:has-[[data-item-link]:focus-visible]:surface-lit data-selected:bg-foreground/6",
-          // The link reaches into the gap between rows, so the rows have no
-          // dead strip between them.
-          "[&>[data-item-link]]:before:absolute [&>[data-item-link]]:before:inset-x-0 [&>[data-item-link]]:before:-inset-y-0.5 [&>[data-item-link]]:before:content-['']",
+          variant === "standalone" && surface,
+          rowLinkReachClass,
           className
         )}
       >
