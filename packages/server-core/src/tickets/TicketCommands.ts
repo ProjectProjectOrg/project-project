@@ -1227,16 +1227,14 @@ const make = Effect.gen(function* () {
     const source = yield* readTicket(scope, id)
     yield* requireSplit(source, retainedInput, newInputs)
 
-    yield* Effect.forEach(
-      input.results,
-      (result, index) =>
-        validateAssigneeChange(
-          userId,
-          index === 0 ? source.assignees : [],
-          result.assignees
-        ),
-      { discard: true }
+    const startsT3Code = yield* Effect.forEach(input.results, (result, index) =>
+      validateAssigneeChange(
+        userId,
+        index === 0 ? source.assignees : [],
+        result.assignees
+      )
     )
+    let retainedStartsT3Code = false
     yield* Effect.forEach(
       [...new Set(input.results.map((result) => result.status))],
       (status) => validateStatusExists(projectId, status),
@@ -1279,7 +1277,7 @@ const make = Effect.gen(function* () {
         Effect.gen(function* () {
           const original = yield* ticketDocs.read(orgSlug, slug, id)
           yield* requireSplit(original, retainedInput, newInputs)
-          yield* validateAssigneeChange(
+          retainedStartsT3Code = yield* validateAssigneeChange(
             userId,
             original.assignees,
             retainedInput.assignees
@@ -1477,6 +1475,16 @@ const make = Effect.gen(function* () {
         [],
         { finished, statusBefore: written.original.status }
       )
+    )
+    yield* Effect.forEach(
+      [
+        ...(retainedStartsT3Code ? [written.retained.id] : []),
+        ...written.createdDocuments.flatMap((document, index) =>
+          startsT3Code[index + 1] ? [document.id] : []
+        )
+      ],
+      startAssignedT3Code,
+      { discard: true }
     )
 
     return yield* Effect.all(
