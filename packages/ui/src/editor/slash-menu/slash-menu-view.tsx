@@ -141,13 +141,8 @@ export function SlashMenuFrame({
                 width: layout.fit.width,
                 left: layout.left,
                 ...(layout.placement.side === "above"
-                  ? {
-                      top: "auto",
-                      bottom:
-                        document.documentElement.clientHeight -
-                        layout.placement.bottom
-                    }
-                  : { top: layout.placement.top })
+                  ? { top: "auto", bottom: layout.inset }
+                  : { top: layout.inset })
               },
         className: cn(
           "fixed top-0 left-0 isolate",
@@ -200,10 +195,8 @@ type SlashMenuLayout = Readonly<{
   fit: SlashMenuFit
   placement: SlashMenuPlacement
   left: number
+  inset: number
 }>
-
-const edge = (placement: SlashMenuPlacement) =>
-  placement.side === "above" ? placement.bottom : placement.top
 
 const sameLayout = (a: SlashMenuLayout | null, b: SlashMenuLayout) =>
   a !== null &&
@@ -211,7 +204,7 @@ const sameLayout = (a: SlashMenuLayout | null, b: SlashMenuLayout) =>
   a.fit.width === b.fit.width &&
   a.left === b.left &&
   a.placement.side === b.placement.side &&
-  edge(a.placement) === edge(b.placement)
+  a.inset === b.inset
 
 const triggerRect = (query: string, fallback: DOMRect) => {
   const selection = window.getSelection()
@@ -265,7 +258,15 @@ function useSlashMenuLayout(
       height: menu.offsetHeight,
       bounds: slashMenuSpan(root)
     })
-    const next = { fit, placement, left: anchor.left + fit.offset }
+    const next = {
+      fit,
+      placement,
+      left: anchor.left + fit.offset,
+      inset:
+        placement.side === "above"
+          ? document.documentElement.clientHeight - placement.bottom
+          : placement.top
+    }
     setLayout((previous) => (sameLayout(previous, next) ? previous : next))
   }, [frameRef, menuRef, root, query, canPreview])
 
