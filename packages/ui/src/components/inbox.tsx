@@ -196,6 +196,7 @@ function Avatar({
 function Message({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
+      data-slot="inbox-message"
       className={cn("flex min-w-0 items-center gap-1.5 text-body", className)}
       {...props}
     />
@@ -205,6 +206,7 @@ function Message({ className, ...props }: ComponentProps<"div">) {
 function Text({ className, children, ...props }: ComponentProps<"span">) {
   return (
     <span
+      data-slot="inbox-text"
       className={cn("group/inbox-text min-w-0 flex-1 truncate", className)}
       {...props}
     >
@@ -330,6 +332,28 @@ function RowContextMenu({
 }
 
 // A row's height in px (`h-14`), for laying rows out in an ItemList.
+// Why an entry is in the inbox, on top of its open ticket: the row's avatar
+// and message, its text wrapping instead of cut off, with an action under
+// them. The avatar comes first.
+//
+//   <Inbox.Reason>
+//     <Inbox.Avatar reason={<AtSign />}>…</Inbox.Avatar>
+//     <Inbox.Message>…</Inbox.Message>
+//     <Button>Go to comment</Button>
+//   </Inbox.Reason>
+function Reason({ className, ...props }: ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="inbox-reason"
+      className={cn(
+        "grid grid-cols-[1.75rem_minmax(0,1fr)] items-start gap-x-2.5 gap-y-1 rounded-[20px] px-4 py-3 shadow-[inset_0_0_0_1px_var(--border)] [corner-shape:var(--button-corner)] [&_[data-kind=said]]:text-foreground [&_[data-slot=inbox-message]]:items-start [&_[data-slot=inbox-text]]:whitespace-normal [&>:not(:first-child)]:col-start-2",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
 export const inboxRowHeight = 56
 
 export const Inbox = {
@@ -350,6 +374,7 @@ export const Inbox = {
   Ticket,
   Title,
   Resolved,
+  Reason,
   ContextMenu: RowContextMenu
 }
 

@@ -14,6 +14,7 @@ import {
   readInboxEntry,
   type InboxRequest
 } from "@/features/inbox/atoms/inbox"
+import { InboxEntryReason } from "@/features/inbox/components/InboxEntryReason"
 import { project, projectRequest } from "@/features/projects/atoms/projects"
 import { ProjectContext } from "@/features/projects/hooks/useProject"
 import { useProjectChanges } from "@/features/projects/hooks/useProjectChanges"
@@ -95,6 +96,7 @@ function Ticket({
         from={undefined}
         autoFocusBody={false}
         splitInto={NO_SPLIT}
+        intro={<InboxEntryReason orgSlug={orgSlug} entry={entry} />}
       />
     </HotkeysProvider>
   )

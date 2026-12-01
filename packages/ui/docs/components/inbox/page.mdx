@@ -119,6 +119,7 @@ import { TicketKey } from "@pp/ui/ticket-key"
 | `Inbox.Ticket` | | The second line: a `TicketKey` and `Inbox.Title` |
 | `Inbox.Title` | | The ticket's title, cut off at the end |
 | `Inbox.Resolved` | | Put first in `Inbox.Ticket` when the entry was cleared from here (a reply sent): a green check and the note |
+| `Inbox.Reason` | | The entry on top of its open ticket: `Inbox.Avatar` first, then `Inbox.Message`, which wraps instead of cutting off, and an action under it |
 | `Inbox.ContextMenu` | `className` | The row's context menu (right-click or long-press), as wide as its longest item. Without it, right-click is the browser's |
 
 ## Rules
@@ -162,6 +163,10 @@ An empty inbox is good news, so it says so ("All caught up") in the standard `Em
 ### Today and Earlier
 
 `Inbox.Group` heads each run of entries with the same section header as a status in the backlog: a calendar for Today, a clock for Earlier, the label and its count. It sticks to the top while its rows scroll under it, and the chevron collapses it. Collapsed groups drop out of j/k, as in the backlog.
+
+### The open ticket starts with why
+
+Beside the list, the open ticket leads with a bar shaped like the group header (project, key, its actions), on the same line as the list's first group, then `Inbox.Reason`: the same avatar and message as the selected row, in full. A comment links down to itself in the activity.
 
 ## Examples
 

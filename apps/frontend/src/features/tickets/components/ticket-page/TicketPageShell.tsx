@@ -16,14 +16,21 @@ export function TicketPageShell({
   children: ReactNode
 }>) {
   const pane = use(TicketLayoutContext) === "pane"
+  // Beside a list, `back` leads a sticky bar shaped like the list's section
+  // headers, with the actions at its end, so both columns start on one line.
   if (pane)
     return (
-      <div className="@container/ticket w-full">
-        <div className="ticket-page grid w-full grid-cols-1 gap-x-10 gap-y-3 @3xl/ticket:grid-cols-[minmax(0,1fr)_16rem]">
-          <div className="flex items-center justify-end gap-2 @3xl/ticket:col-start-2 @3xl/ticket:justify-start @3xl/ticket:pl-5 [&>*]:shrink-0">
-            {actions}
+      <div className="@container/ticket flex w-full flex-col gap-3">
+        <div className="sticky top-0 z-20 -mb-1 surface-page pb-1">
+          <div className="flex h-10 items-center gap-2 rounded-xl surface-muted pr-2 pl-4 [corner-shape:var(--button-corner)]">
+            <div className="min-w-0 flex-1">{back}</div>
+            <div className="flex items-center gap-1 [&>*]:shrink-0">
+              {actions}
+            </div>
           </div>
-          <div className="flex w-full max-w-[42rem] min-w-0 flex-col gap-3 @3xl/ticket:col-start-1 @3xl/ticket:row-span-2 @3xl/ticket:row-start-1">
+        </div>
+        <div className="ticket-page grid w-full grid-cols-1 gap-x-10 gap-y-3 px-4 @3xl/ticket:grid-cols-[minmax(0,1fr)_16rem]">
+          <div className="flex w-full max-w-[42rem] min-w-0 flex-col gap-3 @3xl/ticket:col-start-1">
             {header}
             {children}
           </div>

@@ -117,6 +117,7 @@ export function TicketDetail() {
         from={from}
         autoFocusBody={atUrl && autoFocusBody}
         splitInto={atUrl ? (search.splitInto ?? []) : []}
+        intro={null}
       />
     </HotkeysProvider>
   )
@@ -127,13 +128,16 @@ export function LoadedTicket({
   stepper,
   from,
   autoFocusBody,
-  splitInto
+  splitInto,
+  intro
 }: Readonly<{
   req: TicketRequest
   stepper: ReactNode
   from: TicketPageSource | undefined
   autoFocusBody: boolean
   splitInto: ReadonlyArray<TicketId>
+  // Shown above the title, for example why the inbox opened this ticket.
+  intro: ReactNode
 }>) {
   const result = useAtomValue(ticketDetail(req))
   const project = useProject()
@@ -155,6 +159,7 @@ export function LoadedTicket({
         splitInto={splitInto}
         from={from}
         stepper={stepper}
+        intro={intro}
       />
     )
   })

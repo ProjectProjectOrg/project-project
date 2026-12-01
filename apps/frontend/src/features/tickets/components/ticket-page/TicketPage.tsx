@@ -54,6 +54,7 @@ import { TicketDiscussion } from "@/features/tickets/components/ticket-page/Tick
 import { TicketLayoutContext } from "@/features/tickets/components/ticket-page/ticketLayout"
 import { TicketPageHeader } from "@/features/tickets/components/ticket-page/TicketPageHeader"
 import { TicketPageShell } from "@/features/tickets/components/ticket-page/TicketPageShell"
+import { TicketPaneTitle } from "@/features/tickets/components/ticket-page/TicketPaneTitle"
 import { useTemplateSwap } from "@/features/tickets/components/ticket-page/useTemplateSwap"
 import { useEstimationMode } from "@/features/tickets/hooks/useEstimationMode"
 import { openBlockers } from "@/features/tickets/lib/relationGroups"
@@ -71,7 +72,8 @@ export function TicketPage({
   autoFocusBody = false,
   splitInto = NO_SPLIT_RESULTS,
   from,
-  stepper
+  stepper,
+  intro
 }: {
   ticket: TicketDetail
   members: ReadonlyArray<Member>
@@ -80,6 +82,7 @@ export function TicketPage({
   splitInto?: ReadonlyArray<TicketId>
   from?: TicketPageSource
   stepper: ReactNode
+  intro: ReactNode
 }) {
   const { orgSlug, slug } = useProjectRoute()
   const pane = use(TicketLayoutContext) === "pane"
@@ -110,7 +113,13 @@ export function TicketPage({
 
   return (
     <TicketPageShell
-      back={pane ? null : <TicketBackButton from={from} />}
+      back={
+        pane ? (
+          <TicketPaneTitle ticketId={ticket.id} />
+        ) : (
+          <TicketBackButton from={from} />
+        )
+      }
       aside={
         <TicketContextMenu
           ticket={ticket}
@@ -130,7 +139,7 @@ export function TicketPage({
             <div
               className={
                 pane
-                  ? "flex min-w-0 flex-col gap-5 px-2 @3xl/ticket:sticky @3xl/ticket:top-3 @3xl/ticket:pl-5"
+                  ? "flex min-w-0 flex-col gap-5 px-2 @3xl/ticket:sticky @3xl/ticket:top-14 @3xl/ticket:pl-5"
                   : "flex min-w-0 flex-col gap-5 px-2 lg:sticky lg:top-6 lg:max-h-[calc(100vh-8rem)] lg:[scrollbar-gutter:stable] lg:overflow-y-auto lg:pt-3 lg:pr-1 lg:pb-1 lg:pl-5"
               }
             >
@@ -249,6 +258,7 @@ export function TicketPage({
       }
       header={
         <>
+          {intro}
           {ticket.archivedAt !== null && (
             <p className="flex items-center gap-2 rounded-lg bg-muted px-3 py-2 text-caption text-muted-foreground">
               <Archive className="size-3.5 shrink-0" strokeWidth={1.75} />

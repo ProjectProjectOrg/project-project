@@ -8,7 +8,9 @@ import { TicketPageSkeleton } from "@/features/tickets/components/ticket-page/Ti
 export function TicketPageLoading() {
   const pane = use(TicketLayoutContext) === "pane"
   return pane ? (
-    <TicketPageSkeleton />
+    <div className="px-4">
+      <TicketPageSkeleton />
+    </div>
   ) : (
     createPortal(<LoaderOverlay active />, document.body)
   )
