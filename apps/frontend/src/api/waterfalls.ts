@@ -38,7 +38,11 @@ const markAfterLoaders = (router: AnyRouter) => {
           : undefined
       const mark = isAtomRegistry(registry) ? marks.get(registry) : undefined
       mark?.()
-      if (Predicate.isPromise(result)) void result.finally(() => mark?.())
+      if (Predicate.isPromise(result))
+        void result.then(
+          () => mark?.(),
+          () => mark?.()
+        )
       return result
     }
   }
