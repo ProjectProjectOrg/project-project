@@ -299,10 +299,10 @@ export function CreateTicketForm({
 function useDraftAttachments(orgSlug: string, slug: string | null) {
   const storage = useAtomValue(orgStorage(storageRequest(orgSlug)))
   const uploadsEnabled =
-    Result.isSuccess(storage) && storage.value.status === "active"
-  return slug === null
-    ? undefined
-    : { orgSlug, slug, ticketId: null, uploadsEnabled }
+    slug !== null &&
+    Result.isSuccess(storage) &&
+    storage.value.status === "active"
+  return { orgSlug, slug: slug ?? "", ticketId: null, uploadsEnabled }
 }
 
 function useCreationProject(request: CreateTicketRequest) {

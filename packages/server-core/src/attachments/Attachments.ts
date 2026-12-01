@@ -1053,6 +1053,18 @@ const make = Effect.gen(function* () {
       if (statuses.toLive.length > 0) {
         yield* db
           .update(attachmentIndex)
+          .set({ ticketId })
+          .where(
+            and(
+              inArray(attachmentIndex.id, statuses.toLive),
+              eq(attachmentIndex.status, "orphaned"),
+              eq(attachmentIndex.projectId, projectId),
+              isNull(attachmentIndex.ticketId)
+            )
+          )
+          .pipe(Effect.orDie)
+        yield* db
+          .update(attachmentIndex)
           .set({ status: "live", orphanedAt: null })
           .where(
             and(
