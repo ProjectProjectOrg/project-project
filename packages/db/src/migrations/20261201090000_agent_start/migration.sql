@@ -23,3 +23,27 @@ WHERE "change"->>'kind' = 't3code_start_failed';--> statement-breakpoint
 UPDATE "inbox_entry"
 SET "latest" = "latest" || '{"kind": "agent_start_failed", "provider": "t3code"}'::jsonb
 WHERE "latest"->>'kind' = 't3code_start_failed';
+--> statement-breakpoint
+UPDATE "ticket_activity_outbox"
+SET "rows" = (
+  SELECT jsonb_agg(
+    CASE "row"->'change'->>'kind'
+      WHEN 't3code_started' THEN jsonb_set("row", '{change}', jsonb_build_object(
+        'kind', 'agent_started',
+        'provider', 't3code',
+        'threadId', "row"->'change'->'threadId',
+        'link', "row"->'change'->'link',
+        'location', "row"->'change'->'t3Project'
+      ))
+      WHEN 't3code_start_failed' THEN jsonb_set("row", '{change}',
+        ("row"->'change') || '{"kind": "agent_start_failed", "provider": "t3code"}'::jsonb)
+      ELSE "row"
+    END
+    ORDER BY "position"
+  )
+  FROM jsonb_array_elements("rows") WITH ORDINALITY AS "element"("row", "position")
+)
+WHERE EXISTS (
+  SELECT 1 FROM jsonb_array_elements("rows") AS "element"("row")
+  WHERE "row"->'change'->>'kind' IN ('t3code_started', 't3code_start_failed')
+);
