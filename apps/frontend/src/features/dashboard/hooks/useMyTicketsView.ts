@@ -7,6 +7,7 @@ import type { DashboardGrouping } from "@/features/dashboard/components/GroupedT
 import { useDisplayProperties } from "@/features/tickets/hooks/useDisplayProperties"
 import {
   createLocalStorageCodec,
+  readLocalStorage,
   useLocalStorageState
 } from "@/hooks/useLocalStorageState"
 
@@ -19,15 +20,31 @@ const DEFAULT_GROUPING: DashboardGrouping = "status"
 
 export const ProjectChipShown = createContext(true)
 
+const groupingKey = (key: string) => `projectproject:dashboard-grouping:${key}`
+const finishedKey = (key: string) => `projectproject:my-tickets-finished:${key}`
+
+export const readMyTicketsView = (viewerId: string, orgSlug: string) => ({
+  grouping: readLocalStorage(
+    groupingKey(`${viewerId}:${orgSlug}`),
+    groupingCodec,
+    DEFAULT_GROUPING
+  ),
+  finished: readLocalStorage(
+    finishedKey(`${viewerId}:${orgSlug}`),
+    flagCodec,
+    false
+  )
+})
+
 export function useMyTicketsView(orgSlug: string) {
   const key = `${useAtomValue(currentUserId) ?? ""}:${orgSlug}`
   const [grouping, setGrouping] = useLocalStorageState(
-    `projectproject:dashboard-grouping:${key}`,
+    groupingKey(key),
     groupingCodec,
     DEFAULT_GROUPING
   )
   const [finished, setFinished] = useLocalStorageState(
-    `projectproject:my-tickets-finished:${key}`,
+    finishedKey(key),
     flagCodec,
     false
   )
