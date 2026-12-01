@@ -72,7 +72,7 @@ export const Route = createFileRoute(
           (viewerId === undefined
             ? undefined
             : readBacklogGrouping(viewerId, orgSlug, slug)))
-    if (grouping !== "sprint") {
+    if (grouping === "status" || grouping === undefined) {
       registry.mount(backlog(backlogRequest(orgSlug, slug, query)))()
     }
     if (grouping === "sprint") {
