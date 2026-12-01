@@ -17,6 +17,7 @@ import {
   sprintList,
   sprintListRequest
 } from "@/features/sprints/atoms/sprintList"
+import { tagsFor, tagsRequest } from "@/features/tags/atoms/tags"
 
 // Starts loading what every page of a project reads.
 export function mountProject(
@@ -28,6 +29,7 @@ export function mountProject(
   registry.mount(sprintList(sprintListRequest(orgSlug, slug)))()
   registry.mount(statusesFor(statusesRequest(orgSlug, slug)))()
   registry.mount(projectLibraryFor(projectLibraryRequest(orgSlug, slug)))()
+  registry.mount(tagsFor(tagsRequest(orgSlug, slug)))()
   registry.mount(
     everhourProjectStatusAtom(everhourProjectRequest(orgSlug, slug))
   )()
