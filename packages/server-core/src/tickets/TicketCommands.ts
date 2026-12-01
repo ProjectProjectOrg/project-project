@@ -64,7 +64,9 @@ import {
   HierarchyInvalid,
   TicketArchiveConflict,
   TicketChanged,
-  TicketMoveRejected
+  TicketMoveRejected,
+  personAssignees,
+  type T3CodeAssigneeRefused
 } from "@pp/shared"
 import { and, eq, inArray } from "drizzle-orm"
 import * as Context from "effect/Context"
@@ -92,6 +94,7 @@ import * as Projects from "../projects/Projects"
 import { readProjectDocument } from "../projects/readProjectDocument"
 import { statusOrder } from "../projects/statusOrder"
 import { compareByRank, rankBetween, ranksBetween } from "./ranks"
+import { checkT3CodeAssignees, startAssignedT3Code } from "./T3CodeAssignees"
 import * as TicketDocs from "./TicketDocs"
 import * as TicketDocumentLock from "./ticketDocumentLock"
 import {
@@ -168,6 +171,7 @@ type TicketFieldError =
   | UnknownStatus
   | UnknownTags
   | NonMemberAssignees
+  | T3CodeAssigneeRefused
   | EstimationOff
   | EstimateUnitMismatch
   | HierarchyInvalid
@@ -458,11 +462,24 @@ const make = Effect.gen(function* () {
 
   const validateAssigneesAreMembers = (assignees: ReadonlyArray<string>) =>
     Effect.gen(function* () {
+      const people = personAssignees(assignees)
       const members = yield* projectMembers.memberIds()
-      const invalid = assignees.filter((id) => !members.has(id))
+      const invalid = people.filter((id) => !members.has(id))
       if (invalid.length > 0) {
         return yield* new NonMemberAssignees({ userIds: invalid })
       }
+    })
+
+  const validateAssigneeChange = (
+    userId: string,
+    before: ReadonlyArray<string>,
+    after: ReadonlyArray<string>
+  ) =>
+    Effect.gen(function* () {
+      const startsT3Code = yield* checkT3CodeAssignees(userId, before, after)
+      const newcomers = after.filter((id) => !before.includes(id))
+      if (newcomers.length > 0) yield* validateAssigneesAreMembers(newcomers)
+      return startsT3Code
     })
 
   const hierarchyLookups = (project: TicketProject, viewerId: string) => {
@@ -773,14 +790,12 @@ const make = Effect.gen(function* () {
       assignees: (input.assignees ?? []).length > 0
     })
     const type = input.type ?? null
-    const [, , , expansion, projectKey, view] = yield* Effect.all(
+    const [, startsT3Code, , expansion, projectKey, view] = yield* Effect.all(
       [
         input.status === undefined
           ? Effect.void
           : validateStatusExists(projectId, input.status),
-        input.assignees === undefined || input.assignees.length === 0
-          ? Effect.void
-          : validateAssigneesAreMembers(input.assignees),
+        validateAssigneeChange(ownerId, [], input.assignees ?? []),
         validateEstimate(scope, input.estimate),
         expansionFor(scope, type),
         projects.key(),
@@ -846,6 +861,7 @@ const make = Effect.gen(function* () {
         commentsRegion: ""
       })
     )
+    if (startsT3Code) yield* startAssignedT3Code(document.id)
     return yield* detailOf(document, view)
   })
 
@@ -907,6 +923,7 @@ const make = Effect.gen(function* () {
         )
 
         let bodyChanged = input.body !== undefined
+        let startsT3Code = false
         const checkExpected = Effect.fnUntraced(function* (
           existing: TicketDocs.TicketDocument
         ) {
@@ -983,13 +1000,11 @@ const make = Effect.gen(function* () {
                     : { ...patched, body: retyped(existing.body) }
                 if (next.body !== existing.body) bodyChanged = true
                 if (input.assignees !== undefined) {
-                  const existingSet = new Set(existing.assignees)
-                  const newcomers = next.assignees.filter(
-                    (assigneeId) => !existingSet.has(assigneeId)
+                  startsT3Code = yield* validateAssigneeChange(
+                    userId,
+                    existing.assignees,
+                    next.assignees
                   )
-                  if (newcomers.length > 0) {
-                    yield* validateAssigneesAreMembers(newcomers)
-                  }
                 }
                 yield* validateHierarchy(
                   hierarchyLookups(scope, userId),
@@ -1060,6 +1075,7 @@ const make = Effect.gen(function* () {
                 relatedCount: entry.relatedCount,
                 duplicateCount: entry.duplicateCount
               }
+        if (startsT3Code) yield* startAssignedT3Code(id)
         return { ticket, orderKey }
       })
     )
@@ -1211,13 +1227,14 @@ const make = Effect.gen(function* () {
     const source = yield* readTicket(scope, id)
     yield* requireSplit(source, retainedInput, newInputs)
 
-    const sourceAssignees = new Set(source.assignees)
-    const newcomers = [
-      ...new Set(input.results.flatMap((result) => result.assignees))
-    ].filter((assignee) => !sourceAssignees.has(assignee))
-    if (newcomers.length > 0) {
-      yield* validateAssigneesAreMembers(newcomers)
-    }
+    const startsT3Code = yield* Effect.forEach(input.results, (result, index) =>
+      validateAssigneeChange(
+        userId,
+        index === 0 ? source.assignees : [],
+        result.assignees
+      )
+    )
+    let retainedStartsT3Code = false
     yield* Effect.forEach(
       [...new Set(input.results.map((result) => result.status))],
       (status) => validateStatusExists(projectId, status),
@@ -1260,6 +1277,11 @@ const make = Effect.gen(function* () {
         Effect.gen(function* () {
           const original = yield* ticketDocs.read(orgSlug, slug, id)
           yield* requireSplit(original, retainedInput, newInputs)
+          retainedStartsT3Code = yield* validateAssigneeChange(
+            userId,
+            original.assignees,
+            retainedInput.assignees
+          )
           yield* validateTypesExist(
             scope,
             input.results
@@ -1453,6 +1475,16 @@ const make = Effect.gen(function* () {
         [],
         { finished, statusBefore: written.original.status }
       )
+    )
+    yield* Effect.forEach(
+      [
+        ...(retainedStartsT3Code ? [written.retained.id] : []),
+        ...written.createdDocuments.flatMap((document, index) =>
+          startsT3Code[index + 1] ? [document.id] : []
+        )
+      ],
+      startAssignedT3Code,
+      { discard: true }
     )
 
     return yield* Effect.all(
@@ -2231,18 +2263,16 @@ const make = Effect.gen(function* () {
             GroupPolicy.can(scope, "sprint", "remove_ticket")
           )
         }
-        const newcomers = [
-          ...new Set(
-            originals.flatMap((existing, index) =>
-              patched[index].assignees.filter(
-                (assignee) => !existing.assignees.includes(assignee)
-              )
-            )
-          )
-        ]
-        if (newcomers.length > 0) {
-          yield* validateAssigneesAreMembers(newcomers)
-        }
+        const startsT3Code = yield* Effect.forEach(
+          originals,
+          (existing, index) =>
+            validateAssigneeChange(
+              userId,
+              existing.assignees,
+              patched[index].assignees
+            ),
+          { concurrency: 8 }
+        )
         const lookups = hierarchyLookups(scope, userId)
         for (const [index, existing] of originals.entries()) {
           yield* validateHierarchy(
@@ -2307,7 +2337,7 @@ const make = Effect.gen(function* () {
             }),
           { concurrency: BULK_WRITE_CONCURRENCY, discard: true }
         ).pipe(Effect.onError(() => revertWritten))
-        return { originals, nexts }
+        return { originals, nexts, startsT3Code }
       })
     const writeAll = withTicketLocks(
       scope,
@@ -2337,9 +2367,17 @@ const make = Effect.gen(function* () {
         )
       )
     )
-    const { originals, nexts } = yield* position === undefined
+    const { originals, nexts, startsT3Code } = yield* position === undefined
       ? writeAll
       : withRanksLock(scope, writeAll)
+    yield* Effect.forEach(
+      originals,
+      (original, index) =>
+        startsT3Code[index] && nexts[index] !== original
+          ? startAssignedT3Code(original.id)
+          : Effect.void,
+      { discard: true }
+    )
 
     const evicted = new Map<GroupId, Array<TicketId>>()
     for (const [index, original] of originals.entries()) {

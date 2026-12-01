@@ -1,15 +1,25 @@
 import { Db } from "@pp/db"
 import { projectIndex, t3codeTicketStart } from "@pp/db/schema"
+import { T3CodeConnections } from "@pp/integration-t3code/Connections"
 import { T3CodeHost } from "@pp/integration-t3code/Host"
 import { T3CodeLauncher, type LaunchError } from "@pp/integration-t3code/Launch"
 import { T3CodeLaunchSettings } from "@pp/integration-t3code/LaunchSettings"
-import { TicketActivity } from "@pp/server-core/activity/TicketActivity"
+import {
+  TicketActivity,
+  type RecordEffects
+} from "@pp/server-core/activity/TicketActivity"
+import { InboxNotice } from "@pp/server-core/inbox/events"
 import * as KeyedLock from "@pp/server-core/locks/KeyedLock"
+import { T3CodeAssignees } from "@pp/server-core/tickets/T3CodeAssignees"
 import * as TicketDocs from "@pp/server-core/tickets/TicketDocs"
 import * as TicketQueries from "@pp/server-core/tickets/TicketQueries"
 import {
-  type ActivityActor,
+  ActivityActor,
   DEFAULT_T3CODE_PROMPT_TEMPLATE,
+  UserId,
+  T3CodeError,
+  type T3CodeStartError,
+  type TicketActivityChange,
   NotFound,
   ProjectScope,
   renderT3CodePrompt,
@@ -21,12 +31,17 @@ import {
 } from "@pp/shared"
 import { and, eq } from "drizzle-orm"
 import * as Context from "effect/Context"
+import * as Crypto from "effect/Crypto"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
+import * as Schema from "effect/Schema"
 
 type StartRow = typeof t3codeTicketStart.$inferSelect
+
+const makeUserId = Schema.decodeUnknownSync(UserId)
 
 const toStart = (row: StartRow) =>
   ({
@@ -56,6 +71,7 @@ export class T3CodeTicketStarts extends Context.Service<
       LaunchError | NotFound,
       ProjectScope | ActivityActor
     >
+    assignees: (typeof T3CodeAssignees)["Service"]
   }>
 >()("@pp/backend/t3code/TicketStarts/T3CodeTicketStarts") {}
 
@@ -68,6 +84,8 @@ const make = Effect.gen(function* () {
   const settings = yield* T3CodeLaunchSettings
   const launcher = yield* T3CodeLauncher
   const keyedLock = yield* KeyedLock.KeyedLock
+  const connections = yield* T3CodeConnections
+  const crypto = yield* Crypto.Crypto
 
   const findStart = Effect.fn("T3CodeTicketStarts.findStart")(function* (
     userId: string,
@@ -112,9 +130,10 @@ const make = Effect.gen(function* () {
     )
   })
 
-  const recordStart = Effect.fn("T3CodeTicketStarts.recordStart")(function* (
+  const recordChange = Effect.fn("T3CodeTicketStarts.recordChange")(function* (
     ticketId: string,
-    row: StartRow
+    change: TicketActivityChange,
+    effects?: RecordEffects
   ) {
     const scope = yield* ProjectScope
     yield* keyedLock.withLock(
@@ -129,23 +148,23 @@ const make = Effect.gen(function* () {
             id: ticketId,
             content: TicketDocs.ticketFileContent(current)
           },
-          [
-            {
-              ticketId: current.id,
-              change: {
-                kind: "t3code_started",
-                threadId: row.threadId,
-                link: row.link,
-                t3Project: row.t3ProjectTitle
-              }
-            }
-          ],
+          [{ ticketId: current.id, change }],
           null,
-          Effect.void
+          Effect.void,
+          undefined,
+          effects
         )
       })
     )
   })
+
+  const recordStart = (ticketId: string, row: StartRow) =>
+    recordChange(ticketId, {
+      kind: "t3code_started",
+      threadId: row.threadId,
+      link: row.link,
+      t3Project: row.t3ProjectTitle
+    })
 
   const start = Effect.fn("T3CodeTicketStarts.start")(
     function* (ticketId: string, input: StartT3CodeTicketInput) {
@@ -211,7 +230,71 @@ const make = Effect.gen(function* () {
     })
   )
 
-  return T3CodeTicketStarts.of({ start })
+  const recordFailure = (ticketId: string, error: T3CodeStartError) =>
+    Effect.gen(function* () {
+      const scope = yield* ProjectScope
+      yield* recordChange(
+        ticketId,
+        {
+          kind: "t3code_start_failed",
+          owner: makeUserId(scope.userId),
+          error: Predicate.isTagged(error, "T3CodeError")
+            ? new T3CodeError({ reason: error.reason })
+            : error
+        },
+        {
+          notices: [
+            InboxNotice.t3codeStartFailed({ userId: scope.userId, error })
+          ]
+        }
+      ).pipe(
+        Effect.provideService(ActivityActor, ActivityActor.system("t3code"))
+      )
+    })
+
+  const serviceScope = yield* Effect.scope
+  const startAssigned = (ticketId: string) =>
+    Effect.gen(function* () {
+      const scope = yield* ProjectScope
+      const clientRequestId = yield* crypto.randomUUIDv7().pipe(Effect.orDie)
+      yield* start(ticketId, { clientRequestId }).pipe(
+        Effect.provideService(ActivityActor, ActivityActor.user(scope.userId)),
+        Effect.catchTags({
+          NotFound: () => Effect.void,
+          T3CodeNotConnected: (error) => recordFailure(ticketId, error),
+          T3CodeReconnectRequired: (error) => recordFailure(ticketId, error),
+          T3CodeProjectNotChosen: (error) => recordFailure(ticketId, error),
+          T3CodeCannotStartThreads: (error) => recordFailure(ticketId, error),
+          T3CodeError: (error) => recordFailure(ticketId, error)
+        }),
+        Effect.catchCause((cause) =>
+          Effect.logError("T3 Code start from assignment failed", {
+            ticketId,
+            cause
+          })
+        ),
+        Effect.forkIn(serviceScope)
+      )
+    })
+
+  return T3CodeTicketStarts.of({
+    start,
+    assignees: {
+      connected: (userId) =>
+        connections
+          .getProfile(userId)
+          .pipe(Effect.map((profile) => profile.connected)),
+      assigned: startAssigned
+    }
+  })
 })
 
 export const layer = Layer.effect(T3CodeTicketStarts, make)
+
+export const assigneesLayer = Layer.effect(
+  T3CodeAssignees,
+  Effect.gen(function* () {
+    const starts = yield* T3CodeTicketStarts
+    return starts.assignees
+  })
+)

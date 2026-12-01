@@ -184,6 +184,20 @@ it("rewrites activity references to renamed tickets and custom types", () => {
   })
 })
 
+it("remaps T3 Code owners in imported assignment activity", () => {
+  expect(
+    rewriteImportedChange(mapping, {
+      kind: "assignees_changed",
+      added: ["t3code:old-ada"],
+      removed: ["old-ada"]
+    })
+  ).toEqual({
+    kind: "assignees_changed",
+    added: ["t3code:new-ada"],
+    removed: ["new-ada"]
+  })
+})
+
 it("remaps a flag author and the structured references in its reason", () => {
   const flagged = transformImportedFile(mapping, identity, {
     path: "tickets/T-12.md",

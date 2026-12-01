@@ -46,6 +46,7 @@ import * as ProjectDocs from "../projects/ProjectDocs"
 import * as ProjectMembers from "../projects/ProjectMembers"
 import * as Projects from "../projects/Projects"
 import * as Users from "../users/Users"
+import { T3CodeAssignees } from "./T3CodeAssignees"
 import { entryFromDocument, fakeRanks } from "./testing"
 import * as TicketCommands from "./TicketCommands"
 import * as TicketDocs from "./TicketDocs"
@@ -439,6 +440,70 @@ const seedOriginal = Effect.gen(function* () {
     body: "Frontend and backend can move independently."
   })
 })
+
+it.effect(
+  "split keeps another member's T3 Code on the original but can't copy it",
+  () =>
+    Effect.gen(function* () {
+      yield* resetFakes
+      const tickets = yield* TicketCommands.TicketCommands
+      const docs = yield* TicketDocs.TicketDocs
+      const original = yield* seedOriginal
+      const theirs = "t3code:user-2"
+      yield* docs.write("org", "p", original.id, {
+        ...(yield* docs.read("org", "p", original.id)),
+        assignees: [theirs]
+      })
+
+      const copied = yield* tickets
+        .split(original.id, {
+          results: [
+            result("Detail page layout", "feat", [theirs]),
+            result("Sidebar API", "feat", [theirs])
+          ]
+        })
+        .pipe(Effect.flip)
+      const outcome = yield* tickets.split(original.id, {
+        results: [
+          result("Detail page layout", "feat", [theirs]),
+          result("Sidebar API", "feat")
+        ]
+      })
+
+      expect(copied).toMatchObject({
+        _tag: "T3CodeAssigneeRefused",
+        reason: "not_yours"
+      })
+      expect(outcome.retained.assignees).toEqual([theirs])
+    }).pipe(Effect.provide(TestLayer))
+)
+
+it.effect("split starts each result that newly gets your T3 Code", () =>
+  Effect.gen(function* () {
+    yield* resetFakes
+    const tickets = yield* TicketCommands.TicketCommands
+    const original = yield* seedOriginal
+    const mine = "t3code:user-1"
+    const started: Array<string> = []
+
+    const outcome = yield* tickets
+      .split(original.id, {
+        results: [
+          result("Detail page layout", "feat", [mine]),
+          result("Sidebar API", "feat", [mine]),
+          result("Docs", "chore")
+        ]
+      })
+      .pipe(
+        Effect.provideService(T3CodeAssignees, {
+          connected: () => Effect.succeed(true),
+          assigned: (id) => Effect.sync(() => started.push(id))
+        })
+      )
+
+    expect(started).toEqual([original.id, outcome.created[0]?.id])
+  }).pipe(Effect.provide(TestLayer))
+)
 
 it.effect("split retains the original and creates the remaining tickets", () =>
   Effect.gen(function* () {

@@ -41,6 +41,7 @@ import { EpicTextPrefix } from "@/features/tickets/components/ticket-list/EpicLa
 import { EstimateChip } from "@/features/tickets/components/ticket-list/EstimateField"
 import { TypeGlyph } from "@/features/tickets/components/TypeGlyph"
 import { useTicketTypes } from "@/features/tickets/hooks/useTicketTypes"
+import { resolveAssignees } from "@/features/tickets/lib/assignees"
 import {
   PRIORITY_LABELS,
   PRIORITY_META
@@ -222,11 +223,8 @@ function MetaRow({
   const estimation = useAtomValue(
     projectEstimation(projectRequest(scope.orgSlug, scope.slug))
   )
-  const visibleAssignees: Member[] = scope.members
-    ? ticket.assignees
-        .map((id) => scope.members?.find((member) => member.id === id))
-        .filter((member): member is Member => !!member)
-        .slice(0, 3)
+  const visibleAssignees = scope.members
+    ? resolveAssignees(ticket.assignees, scope.members).slice(0, 3)
     : []
   return (
     <div className="flex items-center gap-3 text-caption text-muted-foreground">

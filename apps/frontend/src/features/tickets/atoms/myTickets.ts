@@ -1,11 +1,12 @@
-import type {
-  AssignedStatusCount,
-  BulkDeleteTicketsInput,
-  OrgTicketRow,
-  Project,
-  RecentTicketActivity,
-  Ticket,
-  TicketId
+import {
+  assigneeCountsAs,
+  type AssignedStatusCount,
+  type BulkDeleteTicketsInput,
+  type OrgTicketRow,
+  type Project,
+  type RecentTicketActivity,
+  type Ticket,
+  type TicketId
 } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -395,7 +396,7 @@ const patchTickets = (
   })
 
 const stillMine = (key: OrgTicketKey) => (ticket: Ticket) =>
-  ticket.assignees.includes(key.viewerId)
+  ticket.assignees.some((id) => assigneeCountsAs(id, key.viewerId))
 
 const moveStatusCount = (
   counts: ReadonlyArray<AssignedStatusCount>,

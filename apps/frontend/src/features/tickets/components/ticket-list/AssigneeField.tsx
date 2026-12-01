@@ -1,5 +1,10 @@
 import { useAtomValue } from "@effect/atom-react"
-import { listEditBetween, type Member, type TicketId } from "@pp/shared"
+import {
+  applyListEdit,
+  listEditBetween,
+  type Member,
+  type TicketId
+} from "@pp/shared"
 import { Button, buttonClassName } from "@pp/ui/button"
 import {
   DropdownMenu,
@@ -23,7 +28,14 @@ import * as Match from "effect/Match"
 import type { ComponentProps } from "react"
 
 import { currentUserId } from "@/features/auth/atoms/auth"
-import { toggleAssignee } from "@/features/tickets/lib/assignees"
+import { useT3CodeConnected } from "@/features/t3code/components/T3CodeStartWarmer"
+import {
+  type Assignee,
+  assigneeOptions,
+  resolveAssignees,
+  toggleAssignee,
+  unassignAll
+} from "@/features/tickets/lib/assignees"
 import type { TicketEdit } from "@/features/tickets/lib/ticketPatch"
 import { appHotkeys, hotkeyKeys } from "@/lib/appHotkeys"
 import { keyLabels } from "@/lib/keyLabels"
@@ -31,16 +43,7 @@ import { m } from "@/paraglide/messages"
 
 type AssigneeVariant = "row" | "card" | "chip"
 
-export function resolveAssignees(
-  assignees: ReadonlyArray<string>,
-  members: ReadonlyArray<Member>
-) {
-  return assignees
-    .map((id) => members.find((member) => member.id === id))
-    .filter((member): member is Member => !!member)
-}
-
-export function rowLabel(resolved: ReadonlyArray<Member>) {
+export function rowLabel(resolved: ReadonlyArray<Assignee>) {
   if (resolved.length === 0) {
     return m.tickets_assignees_row_unassigned_aria_label()
   }
@@ -50,7 +53,7 @@ export function rowLabel(resolved: ReadonlyArray<Member>) {
   })
 }
 
-function chipLabel(resolved: ReadonlyArray<Member>) {
+function chipLabel(resolved: ReadonlyArray<Assignee>) {
   return Match.value(resolved.length).pipe(
     Match.when(0, () => m.tickets_assignee_unassigned()),
     Match.when(1, () => resolved[0].name),
@@ -63,7 +66,7 @@ export function Avatars({
   size,
   className
 }: {
-  resolved: ReadonlyArray<Member>
+  resolved: ReadonlyArray<Assignee>
   size: number
   className?: string
 }) {
@@ -97,7 +100,7 @@ function Trigger({
   // The assignees' names, shown with the shortcut like status and priority.
   value: string
   className?: string
-  resolved: ReadonlyArray<Member>
+  resolved: ReadonlyArray<Assignee>
 }) {
   if (variant === "chip") {
     return (
@@ -163,7 +166,9 @@ const rowButton = (empty: boolean) =>
 // Square around one face, as wide as a stack of them.
 const rowButtonClass = "w-auto min-w-6"
 
-function RowFace({ resolved }: Readonly<{ resolved: ReadonlyArray<Member> }>) {
+function RowFace({
+  resolved
+}: Readonly<{ resolved: ReadonlyArray<Assignee> }>) {
   return (
     <>
       {resolved.length === 0 && (
@@ -184,7 +189,7 @@ const filledRowButtonClass = buttonClassName({
   className: rowButtonClass
 })
 
-export const assigneeNames = (resolved: ReadonlyArray<Member>) =>
+export const assigneeNames = (resolved: ReadonlyArray<Assignee>) =>
   resolved.length === 0
     ? m.tickets_assignee_unassigned()
     : resolved.map((member) => member.name).join(", ")
@@ -327,11 +332,15 @@ function AssigneeOptions({
   ComponentProps<typeof AssigneeSelect>,
   "value" | "members" | "onChange" | "onClear"
 >) {
+  const viewerId = useAtomValue(currentUserId)
+  const t3CodeConnected = useT3CodeConnected()
   const assigned = new Set(value)
+  const unassign = unassignAll([value], viewerId)
   const toggle = (memberId: string) => onChange(toggleAssignee(value, memberId))
   const clear = () => {
     if (onClear !== undefined) onClear()
-    else if (value.length > 0) onChange([])
+    else if (unassign.remove.length > 0)
+      onChange(applyListEdit(value, unassign))
   }
   return (
     <>
@@ -349,28 +358,30 @@ function AssigneeOptions({
           <UserRound className="size-4" strokeWidth={1.75} />
           {m.tickets_assignee_unassigned()}
         </DropdownMenuCheckboxItem>
-        {members.map((member) => (
-          <DropdownMenuCheckboxItem
-            key={member.id}
-            label={
-              member.username
-                ? `${member.name} ${member.username}`
-                : member.name
-            }
-            checked={assigned.has(member.id)}
-            onCheckedChange={() => toggle(member.id)}
-          >
-            <MemberAvatar member={member} size={20} />
-            <div className="min-w-0 leading-tight">
-              <div className="truncate text-body">{member.name}</div>
-              {member.username && (
-                <div className="truncate text-micro text-muted-foreground tabular-nums">
-                  @{member.username}
-                </div>
-              )}
-            </div>
-          </DropdownMenuCheckboxItem>
-        ))}
+        {assigneeOptions(members, viewerId, t3CodeConnected, value).map(
+          (member) => (
+            <DropdownMenuCheckboxItem
+              key={member.id}
+              label={
+                member.username
+                  ? `${member.name} ${member.username}`
+                  : member.name
+              }
+              checked={assigned.has(member.id)}
+              onCheckedChange={() => toggle(member.id)}
+            >
+              <MemberAvatar member={member} size={20} />
+              <div className="min-w-0 leading-tight">
+                <div className="truncate text-body">{member.name}</div>
+                {member.username && (
+                  <div className="truncate text-micro text-muted-foreground tabular-nums">
+                    @{member.username}
+                  </div>
+                )}
+              </div>
+            </DropdownMenuCheckboxItem>
+          )
+        )}
       </DropdownMenuList>
       <DropdownMenuEmpty>{m.tickets_assignee_search_empty()}</DropdownMenuEmpty>
     </>
@@ -396,7 +407,6 @@ export function AssigneeField({
       onChange={(assignees) =>
         onPatch({ assignees: listEditBetween(ticket.assignees, assignees) })
       }
-      onClear={() => onPatch({ assignees: [] })}
       members={members}
       variant={variant}
       className={className}

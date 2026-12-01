@@ -168,3 +168,19 @@ export const SetT3CodeProjectInput = Schema.Struct({
 export type SetT3CodeProjectInput = Schema.Schema.Type<
   typeof SetT3CodeProjectInput
 >
+
+const T3CODE_ASSIGNEE_PREFIX = "t3code:"
+
+export const t3CodeAssigneeId = (userId: string) =>
+  `${T3CODE_ASSIGNEE_PREFIX}${userId}`
+
+export const t3CodeAssigneeOwner = (assigneeId: string) =>
+  assigneeId.startsWith(T3CODE_ASSIGNEE_PREFIX)
+    ? assigneeId.slice(T3CODE_ASSIGNEE_PREFIX.length)
+    : null
+
+export const assigneeCountsAs = (assigneeId: string, userId: string) =>
+  assigneeId === userId || t3CodeAssigneeOwner(assigneeId) === userId
+
+export const personAssignees = (assignees: ReadonlyArray<string>) =>
+  assignees.filter((id) => t3CodeAssigneeOwner(id) === null)

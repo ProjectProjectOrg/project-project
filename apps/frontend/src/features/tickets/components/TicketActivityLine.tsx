@@ -1,6 +1,5 @@
 import type {
   GroupKind,
-  Member,
   ProjectStatus,
   Tag,
   TicketPriority,
@@ -39,6 +38,7 @@ import {
   type ActivityLine,
   type ActivityLiteralIcon
 } from "@/features/tickets/lib/activityLines"
+import { type Person, resolveAssignees } from "@/features/tickets/lib/assignees"
 import {
   PRIORITY_LABELS,
   PRIORITY_META
@@ -55,7 +55,7 @@ const GROUP_ICONS: Readonly<Record<GroupKind, IconType>> = {
 }
 
 export type ActivityLookups = Readonly<{
-  members: ReadonlyArray<Member>
+  people: ReadonlyArray<Person>
   statuses: ReadonlyArray<ProjectStatus>
   tags: ReadonlyArray<Tag>
   types: ReadonlyArray<TypeDefinition>
@@ -135,12 +135,12 @@ function TypeValue({
 
 function People({
   ids,
-  members
-}: Readonly<{ ids: ReadonlyArray<string>; members: ReadonlyArray<Member> }>) {
+  people
+}: Readonly<{ ids: ReadonlyArray<string>; people: ReadonlyArray<Person> }>) {
   return (
     <TimelineValues>
       {ids.map((id) => {
-        const member = members.find((candidate) => candidate.id === id)
+        const [member] = resolveAssignees([id], people)
         return (
           <TimelineValue
             key={id}
@@ -242,7 +242,7 @@ function ActivityValueView({
     group: ({ groupKind, name }) => (
       <Value icon={GROUP_ICONS[groupKind]}>{name}</Value>
     ),
-    people: ({ ids }) => <People ids={ids} members={lookups.members} />,
+    people: ({ ids }) => <People ids={ids} people={lookups.people} />,
     tags: ({ names }) => <Tags names={names} tags={lookups.tags} />,
     ticket: ({ id }) => <TicketValue id={id} />,
     external: ({ text, href }) => <ExternalValue text={text} href={href} />

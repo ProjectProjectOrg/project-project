@@ -1,10 +1,13 @@
+import * as Match from "effect/Match"
 import * as Schema from "effect/Schema"
 
 import { User, UserId } from "../auth/User"
 import { ImportedAuthor } from "../comments/Comment"
+import { T3CodeStartError } from "../errors"
 import { Estimate } from "../estimates/Estimate"
 import { GroupKind } from "../groups/Group"
 import { GroupId } from "../groups/GroupId"
+import { t3CodeAssigneeOwner } from "../t3code/T3Code"
 import { TagName } from "../tags/Tag"
 import {
   StoredTicketType,
@@ -16,7 +19,8 @@ import {
 export const ActivitySystemSource = Schema.Literals([
   "github",
   "automation",
-  "import"
+  "import",
+  "t3code"
 ])
 export type ActivitySystemSource = typeof ActivitySystemSource.Type
 
@@ -129,10 +133,25 @@ export const TicketActivityChange = Schema.Union([
     threadId: Schema.String,
     link: Schema.NullOr(Schema.String),
     t3Project: Schema.String
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("t3code_start_failed"),
+    owner: UserId,
+    error: T3CodeStartError
   })
 ])
 export type TicketActivityChange = typeof TicketActivityChange.Type
 export type TicketActivityChangeEncoded = typeof TicketActivityChange.Encoded
+
+export const activityPeople = (change: TicketActivityChangeEncoded) =>
+  Match.value(change).pipe(
+    Match.discriminators("kind")({
+      assignees_changed: ({ added, removed }) =>
+        [...added, ...removed].map((id) => t3CodeAssigneeOwner(id) ?? id),
+      t3code_start_failed: ({ owner }) => [owner]
+    }),
+    Match.orElse(() => [])
+  )
 export type TicketActivityKind = TicketActivityChange["kind"]
 
 export const GIT_ACTIVITY_KINDS: ReadonlySet<TicketActivityKind> = new Set([

@@ -1,8 +1,10 @@
 import {
   activeEstimate,
+  assigneeCountsAs,
   estimateRank,
   type EstimationMode,
   type StatusPhaseOf,
+  t3CodeAssigneeOwner,
   type Ticket
 } from "@pp/shared"
 import * as Data from "effect/Data"
@@ -81,7 +83,10 @@ export const loadByAssignee = (
   const loads = new Map<string | null, { amount: number; tickets: number }>()
   for (const ticket of tickets) {
     const weight = weightOf(ticket, measure) ?? 0
-    const owners = ticket.assignees.length === 0 ? [null] : ticket.assignees
+    const owners =
+      ticket.assignees.length === 0
+        ? [null]
+        : new Set(ticket.assignees.map((id) => t3CodeAssigneeOwner(id) ?? id))
     for (const owner of owners) {
       const load = loads.get(owner) ?? { amount: 0, tickets: 0 }
       loads.set(owner, {
@@ -107,7 +112,7 @@ export const ownedBy = <T extends Pick<Ticket, "assignees">>(
   tickets.filter((ticket) =>
     assignee === null
       ? ticket.assignees.length === 0
-      : ticket.assignees.includes(assignee)
+      : ticket.assignees.some((id) => assigneeCountsAs(id, assignee))
   )
 
 const MIN_HISTORY_SPRINTS = 2

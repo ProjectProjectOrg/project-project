@@ -1,4 +1,4 @@
-import { extractMentionLinks } from "@pp/shared"
+import { extractMentionLinks, t3CodeAssigneeOwner } from "@pp/shared"
 
 import { parseCommentsRegion } from "../comments/comments-region"
 import type * as TicketDocs from "../tickets/TicketDocs"
@@ -75,17 +75,20 @@ export const commentChanges = (before: string, after: string) => {
   })
 }
 
+const people = (assignees: ReadonlyArray<string>) =>
+  assignees.map((id) => t3CodeAssigneeOwner(id) ?? id)
+
 export const subscriptionIntents = (
   before: SubscriptionSource | null,
   after: SubscriptionSource,
   comments = commentChanges(before?.commentsRegion ?? "", after.commentsRegion)
 ) => {
-  const previousAssignees = new Set<string>(before?.assignees ?? [])
+  const previousAssignees = new Set<string>(people(before?.assignees ?? []))
   const candidates = [
     ...(before === null
       ? [{ userId: after.createdBy, reason: "created" as const }]
       : []),
-    ...after.assignees
+    ...people(after.assignees)
       .filter((userId) => !previousAssignees.has(userId))
       .map((userId) => ({ userId, reason: "assigned" as const })),
     ...newlyMentioned(before?.body ?? "", after.body).map((userId) => ({

@@ -30,13 +30,18 @@ import {
 } from "@/features/projects/atoms/projectStatuses"
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
 import { boardStatusesFor } from "@/features/sprints/lib/boardUtils"
+import { useT3CodeConnected } from "@/features/t3code/components/T3CodeStartWarmer"
 import { TagMenuBody } from "@/features/tags/components/TagMenuBody"
 import { AssignMeItem } from "@/features/tickets/components/ticket-list/AssigneeField"
 import { typeMenuItems } from "@/features/tickets/components/ticket-list/typeMenuItems"
 import { useEstimationMode } from "@/features/tickets/hooks/useEstimationMode"
 import { useTicketTagMenu } from "@/features/tickets/hooks/useTicketTagMenu"
 import { useTicketTypes } from "@/features/tickets/hooks/useTicketTypes"
-import { toggleAssignee } from "@/features/tickets/lib/assignees"
+import {
+  assigneeOptions,
+  toggleAssignee,
+  unassignAll
+} from "@/features/tickets/lib/assignees"
 import {
   PRIORITY_LABELS,
   PRIORITY_META,
@@ -68,7 +73,7 @@ const viewerFirst = (
 
 export function TicketPropertySubmenus({
   ticket,
-  unassigned,
+  assigneeLists,
   members,
   editable,
   canAssign,
@@ -79,7 +84,7 @@ export function TicketPropertySubmenus({
     "status" | "priority" | "type" | "tags" | "assignees"
   > &
     Readonly<{ id: TicketId }>
-  unassigned: boolean
+  assigneeLists: ReadonlyArray<ReadonlyArray<string>>
   members: ReadonlyArray<Member>
   editable: boolean
   canAssign: boolean
@@ -127,7 +132,13 @@ export function TicketPropertySubmenus({
     }
   })
   const types = useTicketTypes(orgSlug, slug)
-  const assigned = new Set(ticket.assignees)
+  const options = assigneeOptions(
+    viewerFirst(members, viewerId),
+    viewerId,
+    useT3CodeConnected(),
+    assigneeLists.flat()
+  )
+  const unassign = unassignAll(assigneeLists, viewerId)
   const typeItems = typeMenuItems(types)
   const setAssignees = (assignees: ReadonlyArray<string>) =>
     onPatch({ assignees: listEditBetween(ticket.assignees, assignees) })
@@ -213,18 +224,12 @@ export function TicketPropertySubmenus({
                 members={members}
                 onChange={setAssignees}
               />
-              <DropdownMenuCheckboxItem
-                label={m.tickets_assignee_unassigned()}
-                closeOnClick={false}
-                checked={unassigned}
-                onCheckedChange={() => {
-                  if (!unassigned) onPatch({ assignees: [] })
-                }}
-              >
-                <UserRound className="size-4" strokeWidth={1.75} />
-                {m.tickets_assignee_unassigned()}
-              </DropdownMenuCheckboxItem>
-              {viewerFirst(members, viewerId).map((member) => (
+              <UnassignedItem
+                checked={assigneeLists.every((list) => list.length === 0)}
+                remove={unassign.remove}
+                onPatch={onPatch}
+              />
+              {options.map((member) => (
                 <DropdownMenuCheckboxItem
                   key={member.id}
                   label={
@@ -233,7 +238,7 @@ export function TicketPropertySubmenus({
                       : member.name
                   }
                   closeOnClick={false}
-                  checked={assigned.has(member.id)}
+                  checked={ticket.assignees.includes(member.id)}
                   onCheckedChange={() =>
                     setAssignees(toggleAssignee(ticket.assignees, member.id))
                   }
@@ -259,6 +264,30 @@ export function TicketPropertySubmenus({
         </DropdownMenuItem>
       )}
     </>
+  )
+}
+
+function UnassignedItem({
+  checked,
+  remove,
+  onPatch
+}: Readonly<{
+  checked: boolean
+  remove: ReadonlyArray<string>
+  onPatch: (patch: TicketEdit) => void
+}>) {
+  return (
+    <DropdownMenuCheckboxItem
+      label={m.tickets_assignee_unassigned()}
+      closeOnClick={false}
+      checked={checked}
+      onCheckedChange={() => {
+        if (remove.length > 0) onPatch({ assignees: { remove } })
+      }}
+    >
+      <UserRound className="size-4" strokeWidth={1.75} />
+      {m.tickets_assignee_unassigned()}
+    </DropdownMenuCheckboxItem>
   )
 }
 

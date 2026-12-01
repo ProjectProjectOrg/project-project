@@ -36,6 +36,7 @@ import { EstimateChip } from "@/features/tickets/components/ticket-list/Estimate
 import { BlockedLine } from "@/features/tickets/components/TicketHoverCard"
 import { TypeGlyph } from "@/features/tickets/components/TypeGlyph"
 import { useTicketTypes } from "@/features/tickets/hooks/useTicketTypes"
+import { resolveAssignees } from "@/features/tickets/lib/assignees"
 import {
   PRIORITY_LABELS,
   PRIORITY_META
@@ -114,10 +115,7 @@ function LoadedTicketPeek({
   const type = resolveType(types, ticket.type)
   const StatusIcon = status.icon
   const PriorityIcon = priority.icon
-  const assignees = ticket.assignees.flatMap((id) => {
-    const member = scope.members.find((candidate) => candidate.id === id)
-    return member === undefined ? [] : [member]
-  })
+  const assignees = resolveAssignees(ticket.assignees, scope.members)
   const body = ticket.body.trim()
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 px-4 pt-4 [&>:last-child]:pb-4">

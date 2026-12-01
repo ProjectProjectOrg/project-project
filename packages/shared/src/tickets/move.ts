@@ -9,6 +9,7 @@ import {
 import type { Estimate, EstimationMode } from "../estimates/Estimate"
 import { TypeKey } from "../library/LibraryKey"
 import { Slug } from "../projects/Project"
+import { t3CodeAssigneeOwner } from "../t3code/T3Code"
 import { TagName } from "../tags/Tag"
 import { isEpicType } from "./hierarchy"
 import { TicketId, TicketStatus } from "./Ticket"
@@ -112,13 +113,15 @@ export const planTicketMove = <T extends MovableTicket>(
     status:
       requestedStatus ?? defaultMoveStatus(ticket.status, destination.statuses),
     tags: ticket.tags.filter((tag) => knownTags.has(tag)),
-    assignees: ticket.assignees.filter((id) => destination.memberIds.has(id)),
+    assignees: ticket.assignees.filter((id) =>
+      destination.memberIds.has(t3CodeAssigneeOwner(id) ?? id)
+    ),
     keepsEstimate,
     dropped: {
       type: keepsType ? null : ticket.type,
       tags: ticket.tags.filter((tag) => !knownTags.has(tag)),
       assignees: ticket.assignees.filter(
-        (id) => !destination.memberIds.has(id)
+        (id) => !destination.memberIds.has(t3CodeAssigneeOwner(id) ?? id)
       ),
       estimate: hasEstimate && !keepsEstimate
     }

@@ -47,6 +47,7 @@ import {
   type TypeFilter,
   TicketStatus,
   EPIC_TYPE,
+  t3CodeAssigneeId,
   type ProjectKeys
 } from "@pp/shared"
 import {
@@ -461,6 +462,11 @@ export class TicketIndex extends Context.Service<
     ) => Effect.Effect<ReadonlyArray<RelationEdge>>
   }>
 >()("@pp/server-core/tickets/TicketIndex") {}
+
+const viewerAssignees = (viewerId: string) => [
+  viewerId,
+  t3CodeAssigneeId(viewerId)
+]
 
 const makeTicketId = Schema.decodeUnknownSync(TicketId)
 const makeGroupId = Schema.decodeUnknownSync(GroupId)
@@ -1027,7 +1033,10 @@ const ticketWhereConditions = (
     }
     if (requestedIds.length > 0) {
       assigneeConditions.push(
-        arrayOverlaps(ticketIndex.assignees, requestedIds)
+        arrayOverlaps(ticketIndex.assignees, [
+          ...requestedIds,
+          ...requestedIds.map(t3CodeAssigneeId)
+        ])
       )
     }
     conditions.push(or(...assigneeConditions) ?? drizzleSql`false`)
@@ -1654,7 +1663,7 @@ const make = Effect.gen(function* () {
   const finishedTicket = finishedStatus(parentRow)
 
   const assignedConditions = (scope: TicketIndexAssignedScope) => [
-    arrayContains(ticketIndex.assignees, [scope.viewerId]),
+    arrayOverlaps(ticketIndex.assignees, viewerAssignees(scope.viewerId)),
     scope.doneAfter === null
       ? drizzleSql`not ${finishedTicket}`
       : or(
@@ -1782,9 +1791,10 @@ const make = Effect.gen(function* () {
       from ${commentIndex}
       where ${viewerComments}
     )`
-    const viewerAssigned = arrayContains(ticketIndex.assignees, [
-      options.viewerId
-    ])
+    const viewerAssigned = arrayOverlaps(
+      ticketIndex.assignees,
+      viewerAssignees(options.viewerId)
+    )
     const viewerCreated = eq(ticketIndex.createdBy, options.viewerId)
     const activityKind = drizzleSql<string>`${ticketActivity.change}->>'kind'`
     const latestEvent = (alias: string, conditions: ReadonlyArray<SQL>) =>
@@ -1815,9 +1825,13 @@ const make = Effect.gen(function* () {
     const assignedEvent = latestEvent("assigned_event", [
       viewerAssigned,
       eq(activityKind, "assignees_changed"),
-      drizzleSql`${ticketActivity.change} @> jsonb_build_object(
-        'added', jsonb_build_array(${options.viewerId}::text)
-      )`
+      or(
+        ...viewerAssignees(options.viewerId).map(
+          (id) => drizzleSql`${ticketActivity.change} @> jsonb_build_object(
+            'added', jsonb_build_array(${id}::text)
+          )`
+        )
+      ) ?? drizzleSql`false`
     ])
     const gitVisible =
       options.gitProjectIds.length === 0

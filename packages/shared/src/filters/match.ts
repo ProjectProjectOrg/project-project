@@ -2,6 +2,7 @@ import type { UserId } from "../auth/User"
 import type { Estimate, EstimationMode } from "../estimates/Estimate"
 import { matchesEstimateFilter } from "../estimates/estimates"
 import { NO_TYPE_FILTER } from "../library/LibraryKey"
+import { assigneeCountsAs } from "../t3code/T3Code"
 import type { PullRequestState, TicketStatus } from "../tickets/Ticket"
 import type { TicketFilter, TicketListQuery } from "./Ticket"
 
@@ -68,8 +69,8 @@ export const matchesTicketFilter = (
     const hasWantedAssignee = ticket.assignees.some((ticketAssignee) =>
       filter.assignee?.some((wantedAssignee) =>
         wantedAssignee === "mine"
-          ? ticketAssignee === viewerId
-          : wantedAssignee === ticketAssignee
+          ? viewerId !== undefined && assigneeCountsAs(ticketAssignee, viewerId)
+          : assigneeCountsAs(ticketAssignee, wantedAssignee)
       )
     )
     if (!(wantsUnassigned && isUnassigned) && !hasWantedAssignee) return false

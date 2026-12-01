@@ -4,10 +4,12 @@ import { randomUUID } from "node:crypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { it } from "@effect/vitest"
 import { DbLive, PgLive } from "@pp/db"
+import { T3CodeConnections } from "@pp/integration-t3code/Connections"
 import { T3CodeHost } from "@pp/integration-t3code/Host"
 import { T3CodeLauncher, type LaunchInput } from "@pp/integration-t3code/Launch"
 import { T3CodeLaunchSettings } from "@pp/integration-t3code/LaunchSettings"
 import { TicketActivity } from "@pp/server-core/activity/TicketActivity"
+import { InboxNotice } from "@pp/server-core/inbox/events"
 import * as KeyedLock from "@pp/server-core/locks/KeyedLock"
 import { makeTicketDocument } from "@pp/server-core/tickets/testing"
 import * as TicketDocs from "@pp/server-core/tickets/TicketDocs"
@@ -16,13 +18,14 @@ import {
   ActivityActor,
   DEFAULT_T3CODE_PROMPT_TEMPLATE,
   ProjectScope,
-  T3CodeProjectNotChosen,
+  T3CodeError,
   type TicketActivityChange,
   TypeKey
 } from "@pp/shared"
 import { makeTicketDetail } from "@pp/shared/tickets/testing"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Schedule from "effect/Schedule"
 import { Client } from "pg"
 import { describe, expect } from "vitest"
 
@@ -91,9 +94,16 @@ const seed = Effect.gen(function* () {
 
 type Fixture = Effect.Success<typeof seed>
 
+const launchError = new T3CodeError({
+  reason: "t3code_launch_failed",
+  detail: "/Users/ann/code/repo is not a git checkout"
+})
+
 type Fake = Readonly<{
   launches: Array<LaunchInput>
   recorded: Array<TicketActivityChange>
+  recordedBy: Array<ActivityActor["Service"]>
+  notices: Array<InboxNotice>
   held: Array<string>
   heldWhileRecording: Array<ReadonlyArray<string>>
   launchFails: boolean
@@ -104,6 +114,8 @@ const fake = (overrides: Partial<Fake> = {}) =>
   ({
     launches: [],
     recorded: [],
+    recordedBy: [],
+    notices: [],
     held: [],
     heldWhileRecording: [],
     launchFails: false,
@@ -140,11 +152,26 @@ const servicesFor = (state: Fake) =>
           : Effect.succeed(makeTicketDocument(id))
     }),
     Layer.mock(TicketActivity, {
-      record: (_orgSlug, _slug, _document, changes, _cause, write) => {
-        state.recorded.push(...changes.map((entry) => entry.change))
-        state.heldWhileRecording.push([...state.held])
-        return write
-      }
+      record: (
+        _orgSlug,
+        _slug,
+        _document,
+        changes,
+        _cause,
+        write,
+        _events,
+        effects
+      ) =>
+        Effect.gen(function* () {
+          state.recorded.push(...changes.map((entry) => entry.change))
+          state.recordedBy.push(yield* ActivityActor)
+          state.notices.push(...(effects?.notices ?? []))
+          state.heldWhileRecording.push([...state.held])
+          return yield* write
+        })
+    }),
+    Layer.mock(T3CodeConnections, {
+      getProfile: () => Effect.die(new Error("not used"))
     }),
     Layer.succeed(
       KeyedLock.KeyedLock,
@@ -171,7 +198,7 @@ const servicesFor = (state: Fake) =>
       launch: (_userId, input) => {
         state.launches.push(input)
         return state.launchFails
-          ? Effect.fail(new T3CodeProjectNotChosen())
+          ? Effect.fail(launchError)
           : Effect.succeed({
               threadId: "thread-1",
               link: "https://t3.example/threads/thread-1",
@@ -182,6 +209,15 @@ const servicesFor = (state: Fake) =>
     })
   )
 
+const scopeOf = (fixture: Fixture) =>
+  ({
+    userId: fixture.userId,
+    organizationId: fixture.organizationId,
+    orgSlug: fixture.orgSlug,
+    projectId: fixture.projectId,
+    slug: fixture.slug
+  }) as ProjectScope["Service"]
+
 const start = (
   fixture: Fixture,
   state: Fake,
@@ -191,14 +227,24 @@ const start = (
   Effect.flatMap(TicketStarts.T3CodeTicketStarts, (starts) =>
     starts.start(ticket.id, { clientRequestId, promptTemplate })
   ).pipe(
-    Effect.provideService(ProjectScope, {
-      userId: fixture.userId,
-      organizationId: fixture.organizationId,
-      orgSlug: fixture.orgSlug,
-      projectId: fixture.projectId,
-      slug: fixture.slug
-    } as ProjectScope["Service"]),
+    Effect.provideService(ProjectScope, scopeOf(fixture)),
     Effect.provideService(ActivityActor, ActivityActor.user(fixture.userId)),
+    Effect.provide(servicesLayer(state))
+  )
+
+const assign = (fixture: Fixture, state: Fake) =>
+  Effect.gen(function* () {
+    const starts = yield* TicketStarts.T3CodeTicketStarts
+    yield* starts.assignees.assigned(ticket.id)
+    yield* Effect.sync(() => state.recorded.length).pipe(
+      Effect.repeat({
+        until: (count) => count > 0,
+        schedule: Schedule.spaced("5 millis")
+      }),
+      Effect.timeout("2 seconds")
+    )
+  }).pipe(
+    Effect.provideService(ProjectScope, scopeOf(fixture)),
     Effect.provide(servicesLayer(state))
   )
 
@@ -289,10 +335,45 @@ describe.skipIf(!databaseUrl)("Starting a ticket in T3 Code", () => {
       const fixture = yield* seed
       const state = fake({ launchFails: true })
       const error = yield* start(fixture, state, "request-1").pipe(Effect.flip)
-      expect(error._tag).toBe("T3CodeProjectNotChosen")
+      expect(error._tag).toBe("T3CodeError")
       expect(state.recorded).toEqual([])
       expect(yield* storedStarts(fixture)).toEqual([])
     }).pipe(Effect.scoped)
+  )
+
+  it.live("assigning starts the ticket as its owner", () =>
+    Effect.gen(function* () {
+      const fixture = yield* seed
+      const state = fake()
+      yield* assign(fixture, state)
+      expect(state.launches).toHaveLength(1)
+      expect(state.recorded).toMatchObject([{ kind: "t3code_started" }])
+      expect(state.recordedBy).toEqual([ActivityActor.user(fixture.userId)])
+    }).pipe(Effect.scoped)
+  )
+
+  it.live(
+    "a failed start from assigning is recorded on the ticket without its detail and sent to its owner",
+    () =>
+      Effect.gen(function* () {
+        const fixture = yield* seed
+        const state = fake({ launchFails: true })
+        yield* assign(fixture, state)
+        expect(state.recorded).toEqual([
+          {
+            kind: "t3code_start_failed",
+            owner: fixture.userId,
+            error: new T3CodeError({ reason: launchError.reason })
+          }
+        ])
+        expect(state.recordedBy).toEqual([ActivityActor.system("t3code")])
+        expect(state.notices).toEqual([
+          InboxNotice.t3codeStartFailed({
+            userId: fixture.userId,
+            error: launchError
+          })
+        ])
+      }).pipe(Effect.scoped)
   )
 
   it.live("forgets the start when its activity can't be recorded", () =>

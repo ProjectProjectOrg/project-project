@@ -1,4 +1,4 @@
-import type { TicketActivityEntry, TicketId } from "@pp/shared"
+import type { TicketActivityPage, TicketId } from "@pp/shared"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -24,7 +24,8 @@ export const ticketActivityRequest = (
 ) => ({ params: { orgSlug, slug, id } })
 
 export type TicketActivityView = Readonly<{
-  items: ReadonlyArray<TicketActivityEntry>
+  items: TicketActivityPage["items"]
+  people: TicketActivityPage["people"]
   hasOlder: boolean
 }>
 
@@ -71,9 +72,14 @@ export const ticketActivity = Atom.family((req: TicketActivityRequest) =>
       })
       const first = get(firstPage)
       if (!AsyncResult.isSuccess(first)) {
-        return AsyncResult.map(first, () => ({ items: [], hasOlder: false }))
+        return AsyncResult.map(first, () => ({
+          items: [],
+          people: [],
+          hasOlder: false
+        }))
       }
       const items = [...first.value.items]
+      const people = [...first.value.people]
       let nextCursor = first.value.nextCursor
       let waiting = first.waiting
       while (nextCursor !== null) {
@@ -83,10 +89,11 @@ export const ticketActivity = Atom.family((req: TicketActivityRequest) =>
         waiting ||= page.waiting
         if (!AsyncResult.isSuccess(page)) break
         items.push(...page.value.items)
+        people.push(...page.value.people)
         nextCursor = page.value.nextCursor
       }
       return AsyncResult.success<TicketActivityView>(
-        { items, hasOlder: nextCursor !== null },
+        { items, people, hasOlder: nextCursor !== null },
         { waiting }
       )
     },

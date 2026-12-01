@@ -10,6 +10,7 @@ import { Popover } from "@pp/ui/popover"
 import * as Result from "effect/reactivity/AsyncResult"
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
 
+import { currentUserId } from "@/features/auth/atoms/auth"
 import type { ProjectRequest } from "@/features/projects/atoms/projects"
 import { statusesFor } from "@/features/projects/atoms/projectStatuses"
 import {
@@ -28,6 +29,7 @@ import type { useTicketContextMenu } from "@/features/tickets/components/ticket-
 import { TicketHoverCard } from "@/features/tickets/components/TicketHoverCard"
 import { TicketViewSourceContext } from "@/features/tickets/hooks/ticketViewSource"
 import { useEstimationMode } from "@/features/tickets/hooks/useEstimationMode"
+import { unassignAll } from "@/features/tickets/lib/assignees"
 import { sharedTicketFields } from "@/features/tickets/lib/sharedTicketFields"
 import type { TicketEdit } from "@/features/tickets/lib/ticketPatch"
 import type { TicketNavigationSearch } from "@/features/tickets/lib/ticketSearch"
@@ -87,11 +89,10 @@ export function RowScope({
 function useRowPatch(source: RowSource) {
   const selection = useSelectionActions(source.key)
   const patchRow = useAtomSet(source.update.patch(source.ticket.id))
+  const many = selection.count > 1
   return {
-    shared:
-      selection.count > 1
-        ? sharedTicketFields(selection.selectedTickets)
-        : null,
+    shared: many ? sharedTicketFields(selection.selectedTickets) : null,
+    tickets: many ? selection.selectedTickets : [source.ticket],
     onPatch: (edit: TicketEdit) => {
       if (!selection.patch(edit)) patchRow(edit)
     }
@@ -147,7 +148,8 @@ function PriorityMenu({ menu, onOpenChange }: MenuProps) {
 }
 
 function AssigneeMenu({ menu, onOpenChange }: MenuProps) {
-  const { onPatch } = useRowPatch(menu.source)
+  const { tickets, onPatch } = useRowPatch(menu.source)
+  const viewerId = useAtomValue(currentUserId)
   const { assignees } = menu.source.ticket
   return (
     <DropdownMenu filterable open={menu.open} onOpenChange={onOpenChange}>
@@ -159,7 +161,14 @@ function AssigneeMenu({ menu, onOpenChange }: MenuProps) {
         onChange={(next) =>
           onPatch({ assignees: listEditBetween(assignees, next) })
         }
-        onClear={() => onPatch({ assignees: [] })}
+        onClear={() =>
+          onPatch({
+            assignees: unassignAll(
+              tickets.map((ticket) => ticket.assignees),
+              viewerId
+            )
+          })
+        }
       />
     </DropdownMenu>
   )

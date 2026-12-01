@@ -13,6 +13,8 @@ import type {
   TicketContext
 } from "@/features/command-menu/lib/commandMenu"
 import { project, projectRequest } from "@/features/projects/atoms/projects"
+import { useT3CodeConnected } from "@/features/t3code/components/T3CodeStartWarmer"
+import { assigneeOptions } from "@/features/tickets/lib/assignees"
 import { m } from "@/paraglide/messages"
 
 import {
@@ -48,9 +50,12 @@ export function TicketAssigneeCommands({
   const viewerId = useAtomValue(currentUserId)
   const { current, update } = useTicketMutation(ticket, selection)
   const assigned = new Set(current?.assignees ?? [])
-  const byId = new Map<string, Member>(
-    members.map((member) => [member.id, member])
-  )
+  const t3CodeConnected = useT3CodeConnected()
+  const options = assigneeOptions(members, viewerId, t3CodeConnected, [
+    ...assigned,
+    ...selection.flatMap((each) => each.assignees)
+  ])
+  const byId = new Map(options.map((option) => [option.id, option]))
   // Several tickets: toggles are staged, and Apply sends them all at once.
   const many = selection.length > 1
   const staged = useStagedToggles(selection.map((each) => each.assignees))
@@ -121,7 +126,7 @@ export function TicketAssigneeCommands({
                 keywords: ["me", "myself", "self"]
               }
             ]),
-        ...members.map((member) => ({
+        ...options.map((member) => ({
           value: member.id,
           label: member.name || member.email
         }))

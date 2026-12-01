@@ -1,4 +1,5 @@
 import {
+  activityPeople,
   decodeCursor,
   encodeCursor,
   ProjectScope,
@@ -87,9 +88,7 @@ const make = Effect.gen(function* () {
       return id === null ? [] : [id]
     })
     const mentionedIds = visible.flatMap((entry) =>
-      entry.change.kind === "assignees_changed"
-        ? [...entry.change.added, ...entry.change.removed]
-        : []
+      activityPeople(entry.change)
     )
     const userIds = new Set<string>([...actorIds, ...mentionedIds])
     if (!hasMore) userIds.add(ticket.createdBy)

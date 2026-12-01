@@ -5,10 +5,12 @@ import type {
   GroupKind,
   TicketActivityChange,
   TicketActivityEntry,
+  T3CodeStartError,
   TicketPriority,
   TypeKey
 } from "@pp/shared"
 import * as Data from "effect/Data"
+import * as Match from "effect/Match"
 
 import { ActivityItem } from "@/features/tickets/lib/activityGroups"
 import { formatEstimate } from "@/features/tickets/lib/estimateMeta"
@@ -270,6 +272,13 @@ const changeBodies = (change: TicketActivityChange) => {
           literal(`#${change.number}`, "pr_merged")
         )
       ]
+    case "t3code_start_failed":
+      return [
+        verb(
+          m.tickets_activity_t3code_start_failed(),
+          ActivityValue.people({ ids: [change.owner] })
+        )
+      ]
     case "t3code_started":
       return [
         verb(
@@ -286,13 +295,41 @@ const changeBodies = (change: TicketActivityChange) => {
   ]
 }
 
+const startFailure = (error: T3CodeStartError) =>
+  Match.valueTags(error, {
+    T3CodeNotConnected: () =>
+      m.tickets_activity_t3code_start_failed_not_connected(),
+    T3CodeReconnectRequired: ({ reason }) =>
+      reason === "expired"
+        ? m.tickets_activity_t3code_start_failed_reconnect_expired()
+        : m.tickets_activity_t3code_start_failed_reconnect_revoked(),
+    T3CodeProjectNotChosen: () =>
+      m.tickets_activity_t3code_start_failed_project_not_chosen(),
+    T3CodeCannotStartThreads: () =>
+      m.tickets_activity_t3code_start_failed_cannot_start_threads(),
+    T3CodeError: ({ reason, detail }) => {
+      if (reason === "t3code_unreachable")
+        return m.tickets_activity_t3code_start_failed_unreachable()
+      return detail === undefined
+        ? null
+        : m.tickets_activity_t3code_start_failed_refused({ detail })
+    }
+  })
+
+const causeText = (
+  change: TicketActivityChange,
+  cause: ActivityCause | null
+) =>
+  change.kind === "t3code_start_failed"
+    ? startFailure(change.error)
+    : cause === null
+      ? null
+      : CAUSES[cause]()
+
 const withCause = (
   bodies: ReadonlyArray<ActivityLineBody>,
-  cause: ActivityCause | null
-) => {
-  const text = cause === null ? null : CAUSES[cause]()
-  return bodies.map((body) => ({ body, cause: text }))
-}
+  text: string | null
+) => bodies.map((body) => ({ body, cause: text }))
 
 const entryLines = (entry: TicketActivityEntry) =>
   entry.kind === "created"
@@ -304,7 +341,10 @@ const entryLines = (entry: TicketActivityEntry) =>
         ],
         null
       )
-    : withCause(changeBodies(entry.change), entry.cause)
+    : withCause(
+        changeBodies(entry.change),
+        causeText(entry.change, entry.cause)
+      )
 
 export const activityLines = (item: ActivityItem) =>
   ActivityItem.$is("entry")(item)
@@ -317,5 +357,5 @@ export const activityLines = (item: ActivityItem) =>
             ActivityValue.group({ groupKind: "sprint", name: item.to })
           )
         ],
-        item.cause
+        item.cause === null ? null : CAUSES[item.cause]()
       )

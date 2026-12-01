@@ -41,6 +41,7 @@ const exitCodeByError: Readonly<
   UnknownStatus: ExitCode.invalidInput,
   UnknownTags: ExitCode.invalidInput,
   NonMemberAssignees: ExitCode.invalidInput,
+  T3CodeAssigneeRefused: ExitCode.forbidden,
   EstimationOff: ExitCode.invalidInput,
   EstimateUnitMismatch: ExitCode.invalidInput,
   HierarchyInvalid: ExitCode.invalidInput,
