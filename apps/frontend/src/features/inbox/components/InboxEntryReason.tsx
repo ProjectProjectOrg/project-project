@@ -17,7 +17,7 @@ export function InboxEntryReason({
   entry
 }: Readonly<{ orgSlug: string; entry: InboxEntry }>) {
   return (
-    <Inbox.Reason>
+    <Inbox.Reason className="-mx-4">
       <Inbox.Avatar reason={reasonGlyph(entry)}>
         <InboxActorMark actor={entry.actor} />
       </Inbox.Avatar>

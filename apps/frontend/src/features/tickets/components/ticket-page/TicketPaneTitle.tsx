@@ -17,17 +17,18 @@ export function TicketPaneTitle({
   const project = useProject()
   return (
     <span className="flex min-w-0 items-center gap-2">
-      <span
-        aria-hidden
-        // oxlint-disable-next-line shadcn/no-arbitrary-values -- ProjectIcon's corners at 16px (28% of the size), clipping an uploaded icon the same way
-        className="inline-flex size-4 shrink-0 items-center justify-center overflow-hidden rounded-[4px] text-body leading-none corner-squircle"
-      >
-        <ProjectIconDisplay
-          orgSlug={orgSlug}
-          icon={project.icon}
-          iconImage={project.iconImage}
-          size={16}
-        />
+      <span aria-hidden className="grid w-7 shrink-0 place-items-center">
+        <span
+          // oxlint-disable-next-line shadcn/no-arbitrary-values -- ProjectIcon's corners at 16px (28% of the size), clipping an uploaded icon the same way
+          className="inline-flex size-4 shrink-0 items-center justify-center overflow-hidden rounded-[4px] text-body leading-none corner-squircle"
+        >
+          <ProjectIconDisplay
+            orgSlug={orgSlug}
+            icon={project.icon}
+            iconImage={project.iconImage}
+            size={16}
+          />
+        </span>
       </span>
       <span className="truncate text-body font-semibold">{project.name}</span>
       <Link

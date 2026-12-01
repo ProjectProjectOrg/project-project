@@ -85,7 +85,12 @@ function List({
 }: Readonly<{ className?: string; children: ReactNode }>) {
   return (
     <ListHoverScope>
-      <div className={cn("relative flex flex-col gap-3 px-2", className)}>
+      <div
+        className={cn(
+          "relative flex flex-col gap-3 px-2 [--list-icon:1.75rem]",
+          className
+        )}
+      >
         {children}
       </div>
     </ListHoverScope>
@@ -143,7 +148,7 @@ function Row({
       data-selected={selected || undefined}
       {...props}
       className={cn(
-        "group/inbox-row group/reveal relative col-span-full grid h-14 grid-cols-[1.75rem_minmax(0,1fr)] items-center gap-x-2.5 gap-y-0.5 py-2 pr-3 pl-4 text-left outline-none",
+        "group/inbox-row group/reveal relative col-span-full grid h-14 grid-cols-[var(--list-icon)_minmax(0,1fr)] items-center gap-x-2 gap-y-0.5 py-2 pr-3 pl-[calc(var(--list-pad-start)+var(--list-lead)+var(--list-lead-gap))] text-left outline-none",
         itemSurfaceClass,
         surface,
         rowLinkReachClass,
@@ -158,7 +163,7 @@ function Row({
           <ContextMenuTrigger render={row}>
             <span
               aria-hidden
-              className="pointer-events-none absolute top-1/2 left-1 size-1.5 -translate-y-1/2 scale-40 rounded-full bg-foreground opacity-0 transition-[scale,opacity] duration-150 ease-standard group-data-unread/inbox-row:scale-100 group-data-unread/inbox-row:opacity-100"
+              className="pointer-events-none absolute top-1/2 left-[calc(var(--list-pad-start)+var(--list-lead)/2)] size-1.5 -translate-1/2 scale-40 rounded-full bg-foreground opacity-0 transition-[scale,opacity] duration-150 ease-standard group-data-unread/inbox-row:scale-100 group-data-unread/inbox-row:opacity-100"
             />
             {children}
           </ContextMenuTrigger>
@@ -346,7 +351,7 @@ function Reason({ className, ...props }: ComponentProps<"div">) {
     <div
       data-slot="inbox-reason"
       className={cn(
-        "grid grid-cols-[1.75rem_minmax(0,1fr)] items-start gap-x-2.5 gap-y-1 rounded-[20px] px-4 py-3 shadow-[inset_0_0_0_1px_var(--border)] [corner-shape:var(--button-corner)] [&_[data-kind=said]]:text-foreground [&_[data-slot=inbox-message]]:items-start [&_[data-slot=inbox-text]]:whitespace-normal [&>:not(:first-child)]:col-start-2",
+        "grid grid-cols-[1.75rem_minmax(0,1fr)] items-start gap-x-2 gap-y-1 rounded-[20px] py-3 pr-4 pl-6 shadow-[inset_0_0_0_1px_var(--border)] [corner-shape:var(--button-corner)] [&_[data-kind=said]]:text-foreground [&_[data-slot=inbox-message]]:items-start [&_[data-slot=inbox-text]]:whitespace-normal [&>:not(:first-child)]:col-start-2",
         className
       )}
       {...props}

@@ -22,9 +22,9 @@ export function TicketPageShell({
     return (
       <div className="@container/ticket flex w-full flex-col gap-3">
         <div className="sticky top-0 z-20 -mb-1 surface-page pb-1">
-          <div className="flex h-10 items-center gap-2 rounded-xl surface-muted pr-2 pl-4 [corner-shape:var(--button-corner)]">
+          <div className="flex h-10 items-center gap-2 rounded-xl surface-muted pr-2 pl-6 [corner-shape:var(--button-corner)]">
             <div className="min-w-0 flex-1">{back}</div>
-            <div className="flex items-center gap-1 [&>*]:shrink-0">
+            <div className="flex items-center gap-1 [&_[data-slot=button]]:size-6 [&>*]:shrink-0">
               {actions}
             </div>
           </div>

@@ -2,10 +2,15 @@ import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import type { TicketId } from "@pp/shared"
 import { Button } from "@pp/ui/button"
 import { MentionScopeProvider } from "@pp/ui/editor/mentions/scope"
-import { ArrowDownWideNarrow, ArrowUpNarrowWide } from "@pp/ui/icons"
+import {
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
+  ChevronRight
+} from "@pp/ui/icons"
+import { useLocation } from "@tanstack/react-router"
 import * as Result from "effect/reactivity/AsyncResult"
 import { AnimatePresence } from "motion/react"
-import { useMemo } from "react"
+import { use, useMemo, useState } from "react"
 
 import { comments, commentsRequest } from "@/features/comments/atoms/comments"
 import { commentThreads } from "@/features/comments/lib/commentThreads"
@@ -18,6 +23,7 @@ import {
   ticketActivity,
   ticketActivityRequest
 } from "@/features/tickets/atoms/ticketActivity"
+import { TicketLayoutContext } from "@/features/tickets/components/ticket-page/ticketLayout"
 import { TicketTimeline } from "@/features/tickets/components/TicketTimeline"
 import { useActivityOrder } from "@/features/tickets/hooks/useActivityOrder"
 import { useTicketParticipants } from "@/features/tickets/hooks/useTicketParticipants"
@@ -39,6 +45,16 @@ export function CommentsSection({
   const involved = useTicketParticipants(ticketId)
   const canComment = useProjectActor().call("ticketComments", "create")
   const [order, setOrder] = useActivityOrder()
+  // Beside a list the timeline starts folded, as the inbox already says why
+  // the ticket is open. A link to a comment unfolds it.
+  const hash = useLocation({ select: (location) => location.hash })
+  const pane = use(TicketLayoutContext) === "pane"
+  const [open, setOpen] = useState(!pane || hash !== "")
+  const [linked, setLinked] = useState(hash)
+  if (hash !== linked) {
+    setLinked(hash)
+    if (hash !== "") setOpen(true)
+  }
 
   const rows = Result.isSuccess(result) ? result.value : undefined
   const threads = useMemo(
@@ -65,9 +81,32 @@ export function CommentsSection({
     >
       <section className="flex flex-col gap-3 [--fs-body:13px] [--lh-body:20px] [--text-body--line-height:20px] [--text-body:13px]">
         <div className="flex items-center gap-1 pl-(--ticket-box-offset)">
-          <h2 className="text-title-compact/5 text-foreground">
-            {m.tickets_activity_tab()}
-          </h2>
+          {pane ? (
+            <h2 className="-ml-2">
+              <button
+                type="button"
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+                className="group focus-ring inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-title-compact/5 text-muted-foreground transition-colors outline-none [corner-shape:var(--button-corner)] hover:bg-hover hover:text-foreground"
+              >
+                <span className="text-foreground">
+                  {m.tickets_activity_tab()}
+                </span>
+                {threads.length > 0 && (
+                  <span className="tabular-nums">{threads.length}</span>
+                )}
+                <ChevronRight
+                  className="size-3.5 transition-transform group-aria-expanded:rotate-90"
+                  strokeWidth={1.75}
+                  aria-hidden
+                />
+              </button>
+            </h2>
+          ) : (
+            <h2 className="text-title-compact/5 text-foreground">
+              {m.tickets_activity_tab()}
+            </h2>
+          )}
           <Button
             type="button"
             variant="ghost"
@@ -81,21 +120,23 @@ export function CommentsSection({
           <SubscribeToggle ticketId={ticketId} className="mr-2 ml-auto" />
         </div>
         <div className="flex flex-col gap-4">
-          <TicketTimeline
-            key={ticketContentKey({ orgSlug, slug, id: ticketId })}
-            ticketId={ticketId}
-            order={order}
-            comments={threads}
-            renderComment={({ value: thread }) => (
-              <AnimatePresence initial={true}>
-                <CommentThread
-                  thread={thread}
-                  ticketId={ticketId}
-                  canReply={canComment}
-                />
-              </AnimatePresence>
-            )}
-          />
+          {open && (
+            <TicketTimeline
+              key={ticketContentKey({ orgSlug, slug, id: ticketId })}
+              ticketId={ticketId}
+              order={order}
+              comments={threads}
+              renderComment={({ value: thread }) => (
+                <AnimatePresence initial={true}>
+                  <CommentThread
+                    thread={thread}
+                    ticketId={ticketId}
+                    canReply={canComment}
+                  />
+                </AnimatePresence>
+              )}
+            />
+          )}
           {Result.isFailure(result) && (
             <p className="text-body text-destructive">
               {m.comments_load_failed()}

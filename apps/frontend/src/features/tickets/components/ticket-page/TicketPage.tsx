@@ -111,6 +111,33 @@ export function TicketPage({
     undo: undoSwap
   } = useTemplateSwap(ticket.type, patchTicket)
 
+  const properties = (
+    <>
+      <span data-ticket-field="status" className="contents">
+        <StatusSelect
+          value={ticket.status}
+          onChange={(status) => updateTicket({ status })}
+          disabled={!canEdit}
+          blocked={blocked}
+          showLabel
+        />
+      </span>
+      <span data-ticket-field="type" className="contents">
+        <TypeBadgeTrigger ticket={ticket} onPatch={onTypePatch} />
+      </span>
+      <span data-ticket-field="priority" className="contents">
+        <PriorityBadgeTrigger ticket={ticket} onPatch={updateTicket} />
+      </span>
+      <span data-ticket-field="assignee" className="contents">
+        <AssigneePicker
+          ticket={ticket}
+          members={members}
+          onPatch={updateTicket}
+        />
+      </span>
+    </>
+  )
+
   return (
     <TicketPageShell
       back={
@@ -144,36 +171,14 @@ export function TicketPage({
               }
             >
               <fieldset disabled={!canEdit} className="contents">
-                <MetaRow
-                  inset="control"
-                  label={m.tickets_page_group_properties()}
-                >
-                  <span data-ticket-field="status" className="contents">
-                    <StatusSelect
-                      value={ticket.status}
-                      onChange={(status) => updateTicket({ status })}
-                      disabled={!canEdit}
-                      blocked={blocked}
-                      showLabel
-                    />
-                  </span>
-                  <span data-ticket-field="type" className="contents">
-                    <TypeBadgeTrigger ticket={ticket} onPatch={onTypePatch} />
-                  </span>
-                  <span data-ticket-field="priority" className="contents">
-                    <PriorityBadgeTrigger
-                      ticket={ticket}
-                      onPatch={updateTicket}
-                    />
-                  </span>
-                  <span data-ticket-field="assignee" className="contents">
-                    <AssigneePicker
-                      ticket={ticket}
-                      members={members}
-                      onPatch={updateTicket}
-                    />
-                  </span>
-                </MetaRow>
+                {pane ? null : (
+                  <MetaRow
+                    inset="control"
+                    label={m.tickets_page_group_properties()}
+                  >
+                    {properties}
+                  </MetaRow>
+                )}
                 <MetaRow label={m.tickets_page_group_time()}>
                   {estimation !== "off" && (
                     <div className="-ml-2.5 [&_[data-slot=button]]:h-7">
@@ -279,6 +284,16 @@ export function TicketPage({
               onTitleEnter={() => descriptionRef.current?.focus()}
               meta={<SubTicketOf ticket={ticket} from={from} />}
             />
+            {pane && (
+              // Beside a list the properties sit under the title, where
+              // they're in view, with each button's label on the title's edge.
+              <fieldset
+                disabled={!canEdit}
+                className="-ml-0.5 flex flex-wrap gap-1 [&_[data-slot=button]]:h-7"
+              >
+                {properties}
+              </fieldset>
+            )}
           </div>
           {ticket.flag !== null && (
             <FlagNote
