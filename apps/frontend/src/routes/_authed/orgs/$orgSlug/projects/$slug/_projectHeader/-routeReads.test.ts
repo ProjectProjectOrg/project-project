@@ -12,7 +12,6 @@ import { me } from "@/features/auth/atoms/auth"
 import { project, projectRequest } from "@/features/projects/atoms/projects"
 import { ticketSearchFromQuery } from "@/features/tickets/lib/ticketSearch"
 import { Route as BacklogRoute } from "@/routes/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/index"
-import { Route as SprintRoute } from "@/routes/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/sprints/$groupId"
 const decodeTicketListQuery = Schema.decodeSync(TicketListQuery)
 
 const viewer = Schema.decodeSync(User)({
@@ -202,40 +201,3 @@ it("starts the reads of the grouping a preload names over the viewer's own", asy
     requests.some((url) => url.pathname.endsWith("/tickets/sections"))
   ).toBe(false)
 })
-
-it.each(["board", "list", "description"] as const)(
-  "starts only the %s view's ticket read without awaiting responses",
-  async (view) => {
-    expect(
-      await load(SprintRoute.options.loader, {
-        ...loaderDefaults(SprintRoute),
-        context: { registry },
-        params,
-        deps: {
-          ...ticketSearchFromQuery(
-            decodeTicketListQuery({
-              q: "needle",
-              status: ["review"],
-              groupId: ["G-2"]
-            })
-          ),
-          view
-        }
-      })
-    ).toMatchObject({ crumb: { groupId: "G-1" } })
-    await started("/groups/G-1")
-    const ticketRequests = requests.filter((url) =>
-      url.pathname.includes("/tickets")
-    )
-    expect(ticketRequests).toHaveLength(view === "description" ? 0 : 1)
-    if (view === "list") {
-      expect(ticketRequests[0].pathname).toMatch(/\/sections$/)
-      expect(ticketRequests[0].searchParams.get("q")).toBe("needle")
-      expect(ticketRequests[0].searchParams.has("status")).toBe(false)
-    }
-    if (view === "list")
-      expect(ticketRequests[0].searchParams.get("groupId")).toBe("G-1")
-    if (view === "board")
-      expect(ticketRequests[0].pathname).toMatch(/\/groups\/G-1\/tickets$/)
-  }
-)

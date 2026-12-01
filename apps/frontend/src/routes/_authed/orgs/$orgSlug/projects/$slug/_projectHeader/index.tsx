@@ -12,6 +12,7 @@ import {
   sprintListRequest
 } from "@/features/sprints/atoms/sprintList"
 import { backlog, backlogRequest } from "@/features/tickets/atoms/backlog"
+import { epicsRequest, projectEpics } from "@/features/tickets/atoms/epics"
 import {
   epicSections,
   epicSectionsRequest
@@ -63,6 +64,7 @@ export const Route = createFileRoute(
     registry.mount(project(projectRequest(orgSlug, slug)))()
     registry.mount(sprintList(sprintListRequest(orgSlug, slug)))()
     registry.mount(statusesFor(statusesRequest(orgSlug, slug)))()
+    registry.mount(projectEpics(epicsRequest(orgSlug, slug)))()
     const viewerId = registry.get(currentUserId)
     const view = search.view ?? readViewPreference(orgSlug, slug, "backlog")
     const grouping =
