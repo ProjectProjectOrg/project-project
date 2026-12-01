@@ -29,6 +29,7 @@ import {
   ticketDetail,
   ticketRequest
 } from "@/features/tickets/atoms/ticketDetail"
+import { openTicket } from "@/features/tickets/commands"
 import type { TicketPageProps } from "@/features/tickets/components/command-pages/TicketFieldCommands"
 import { TicketIdText } from "@/features/tickets/components/TicketIdText"
 import { ticketUrl } from "@/features/tickets/lib/ticketClipboard"
@@ -101,6 +102,7 @@ export function TicketT3CodeStartPage({
   )
   const req = ticketRequest(ticket.orgSlug, ticket.slug, ticket.ticketId)
   const start = useAtomSet(startAgentAtom(req))
+  const starting = useAtomValue(startAgentAtom(req)).waiting
   const setLast = useAtomSet(lastAgentStart(req))
   const [draft, setDraft] = useState<Draft>({ mode: "note", text: "" })
   const [clientRequestId] = useState(newRequestId)
@@ -126,7 +128,7 @@ export function TicketT3CodeStartPage({
       ? null
       : blocker(readiness)
   const template = settings?.promptTemplate ?? settings?.defaultPromptTemplate
-  const canStart = blocked === null && template !== undefined
+  const canStart = blocked === null && template !== undefined && !starting
 
   const openSettings = () => {
     env.navigate(SETTINGS_PATH)
@@ -152,7 +154,7 @@ export function TicketT3CodeStartPage({
     }
     setLast({ input, modelSelection: choices.modelSelection })
     start(input)
-    env.close()
+    openTicket(ticket, env)
   }
 
   const editFullPrompt = () => {
