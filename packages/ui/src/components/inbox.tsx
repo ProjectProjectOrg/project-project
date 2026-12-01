@@ -97,7 +97,6 @@ function List({
   )
 }
 
-// A run of entries under the backlog's sticky, collapsible section header.
 function Group({
   children,
   ...header
@@ -336,16 +335,6 @@ function RowContextMenu({
   )
 }
 
-// A row's height in px (`h-14`), for laying rows out in an ItemList.
-// Why an entry is in the inbox, on top of its open ticket: the row's avatar
-// and message, its text wrapping instead of cut off, with an action under
-// them. The avatar comes first.
-//
-//   <Inbox.Reason>
-//     <Inbox.Avatar reason={<AtSign />}>…</Inbox.Avatar>
-//     <Inbox.Message>…</Inbox.Message>
-//     <Button>Go to comment</Button>
-//   </Inbox.Reason>
 function Reason({ className, ...props }: ComponentProps<"div">) {
   return (
     <div

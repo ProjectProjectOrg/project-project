@@ -51,7 +51,6 @@ function Keyboard({
   children
 }: Readonly<{
   scope: string
-  // Where steps start before any row has been focused or hovered.
   start?: string | null
   onSectionsChange?: () => void
   children: ReactNode
@@ -107,8 +106,6 @@ function Keyboard({
             ? rowKeyOf(target)
             : null
         if (arrow && focused === null && target !== document.body) return
-        // Arrows move from the focused row; letter keys from wherever the
-        // pointer or focus was last, so a row hovered after a click wins.
         const from = arrow ? (focused ?? last.current) : last.current
         const next = stepItem(
           shownSections(sections.current).map(({ keys }) => keys),

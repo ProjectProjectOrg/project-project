@@ -10,8 +10,6 @@ import {
 } from "@/features/inbox/components/InboxEntryRow"
 import { m } from "@/paraglide/messages"
 
-// The entry on top of its open ticket, so the pane starts with why it's here.
-// A comment links down to itself in the activity, which opens its thread.
 export function InboxEntryReason({
   orgSlug,
   entry

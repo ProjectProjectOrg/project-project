@@ -64,10 +64,6 @@ const creatorFrom = { opacity: 0, filter: "blur(6px)", x: 12 }
 const headingFrom = { opacity: 0, filter: "blur(6px)", x: -12 }
 const morphTo = { opacity: 1, filter: "blur(0px)", x: 0 }
 
-// Stuck: the header sits on its sticky line (`marker`, which rides along
-// with it) while the spot it rests at in the flow (`rest`, which scrolls with
-// the rows) has passed above that line. A header resting on the line, like
-// the first one in a list, needs `rest` to tell the two apart.
 function useStuck() {
   const marker = useRef<HTMLSpanElement>(null)
   const rest = useRef<HTMLSpanElement>(null)

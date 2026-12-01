@@ -16,8 +16,6 @@ export function TicketPageShell({
   children: ReactNode
 }>) {
   const pane = use(TicketLayoutContext) === "pane"
-  // Beside a list, `back` leads a sticky bar shaped like the list's section
-  // headers, with the actions at its end, so both columns start on one line.
   if (pane)
     return (
       <div className="@container/ticket flex w-full flex-col gap-3">

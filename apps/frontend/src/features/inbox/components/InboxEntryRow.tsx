@@ -43,8 +43,6 @@ function Excerpt({ parts }: Readonly<{ parts: ReadonlyArray<ExcerptPart> }>) {
   )
 }
 
-// Who did what and when, as one line in the row and in full on top of the
-// open ticket.
 export function InboxEntryMessage({
   orgSlug,
   entry

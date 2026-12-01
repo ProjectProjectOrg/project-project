@@ -33,7 +33,6 @@ import { MemberAvatar } from "@pp/ui/member-avatar"
 import { TicketKey } from "@pp/ui/ticket-key"
 import type { ReactNode } from "react"
 
-// A group's header props: Today or Earlier, with its count.
 export const group = (day: "Today" | "Earlier", count: number) => ({
   icon:
     day === "Today" ? (

@@ -48,8 +48,6 @@ const markAfterLoaders = (router: AnyRouter) => {
   }
 }
 
-// Dev only: warns when a page's render starts a request that no loader
-// started, so the request waits for the render instead of running beside it.
 export function watchWaterfalls(router: AnyRouter, registry: AtomRegistry) {
   let known = new Set(queryKeys(registry))
   const warned = new Set<string>()

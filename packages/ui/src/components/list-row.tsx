@@ -58,10 +58,6 @@ const InHoverScopeContext = createContext(false)
 
 const ROW_SELECTOR = '[data-slot="list-row"], [data-slot="inbox-row"]'
 
-// A row's own fill: lit on hover (unless a ListHoverScope's gliding highlight
-// is the hover), on keyboard focus and while a popup from it is open, and
-// tinted while selected. The row's link reaches into the gap between rows, so
-// the rows have no dead strip between them.
 export function useRowSurfaceClass() {
   return cn(
     use(InHoverScopeContext)

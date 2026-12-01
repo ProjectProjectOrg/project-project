@@ -5,9 +5,6 @@ import { inboxEntries, inboxRequest } from "@/features/inbox/atoms/inbox"
 import { mountProject } from "@/features/projects/lib/mountProject"
 import { fillTicketContent } from "@/features/tickets/atoms/ticketContentFill"
 
-// Once the first page of entries is in, fills every entry's ticket in bulk
-// (a request per project) and starts the project reads the ticket pane needs,
-// so opening an entry is instant.
 export const warmInbox = (registry: Registry.AtomRegistry, orgSlug: string) => {
   const entries = inboxEntries(inboxRequest(orgSlug))
   registry.mount(entries)()

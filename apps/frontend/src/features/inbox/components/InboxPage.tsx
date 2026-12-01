@@ -178,7 +178,6 @@ function EntryList({
   older: Older | null
 }>) {
   const groups = groupByDay(shown, nowDate())
-  // A keyboard step lands on a row by focusing it; the inbox opens that entry.
   const selectFocused = (event: FocusEvent<HTMLDivElement>) => {
     if (!isKeyboardNavigating(event.target)) return
     const key =
@@ -330,7 +329,6 @@ function EntryPanes({
       older={older}
     />
   )
-  // Beside the ticket the list scrolls on its own; narrow, the page scrolls it.
   const list = wide ? (
     <div
       ref={trackScrolling}

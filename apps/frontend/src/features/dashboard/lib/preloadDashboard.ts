@@ -33,8 +33,6 @@ const projectSlugsOf = (
       : [])
   ])
 
-// Starts what the page shows first (the current view and the summary), then,
-// once the lists are in, each project's details and statuses for the rows.
 export const preloadMyTickets = (
   registry: Registry.AtomRegistry,
   orgSlug: string,

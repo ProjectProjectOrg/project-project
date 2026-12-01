@@ -45,8 +45,6 @@ export function CommentsSection({
   const involved = useTicketParticipants(ticketId)
   const canComment = useProjectActor().call("ticketComments", "create")
   const [order, setOrder] = useActivityOrder()
-  // Beside a list the timeline starts folded, as the inbox already says why
-  // the ticket is open. A link to a comment unfolds it.
   const hash = useLocation({ select: (location) => location.hash })
   const pane = use(TicketLayoutContext) === "pane"
   const [open, setOpen] = useState(!pane || hash !== "")
@@ -87,7 +85,7 @@ export function CommentsSection({
                 type="button"
                 aria-expanded={open}
                 onClick={() => setOpen(!open)}
-                className="group focus-ring inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-title-compact/5 text-muted-foreground transition-colors outline-none [corner-shape:var(--button-corner)] hover:bg-hover hover:text-foreground"
+                className="group focus-ring inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-title-compact/5 text-muted-foreground transition-[color,background-color,scale] duration-100 outline-none [corner-shape:var(--button-corner)] hover:bg-hover hover:text-foreground active:scale-97"
               >
                 <span className="text-foreground">
                   {m.tickets_activity_tab()}

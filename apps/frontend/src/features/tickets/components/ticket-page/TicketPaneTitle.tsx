@@ -8,8 +8,6 @@ import {
   useProjectRoute
 } from "@/features/projects/hooks/useProject"
 
-// The pane bar's lead: which project the ticket is in, and its key, which
-// opens the full ticket page.
 export function TicketPaneTitle({
   ticketId
 }: Readonly<{ ticketId: TicketId }>) {

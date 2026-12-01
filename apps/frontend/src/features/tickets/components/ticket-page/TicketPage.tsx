@@ -285,8 +285,6 @@ export function TicketPage({
               meta={<SubTicketOf ticket={ticket} from={from} />}
             />
             {pane && (
-              // Beside a list the properties sit under the title, where
-              // they're in view, with each button's label on the title's edge.
               <fieldset
                 disabled={!canEdit}
                 className="-my-1.5 -ml-0.5 flex flex-wrap gap-1 [&_[data-slot=button]]:h-7"

@@ -136,7 +136,6 @@ export function LoadedTicket({
   from: TicketPageSource | undefined
   autoFocusBody: boolean
   splitInto: ReadonlyArray<TicketId>
-  // Shown above the title, for example why the inbox opened this ticket.
   intro: ReactNode
 }>) {
   const result = useAtomValue(ticketDetail(req))
