@@ -1,0 +1,9 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "agents_dismiss": "Dismiss",
+  "agents_retry": "Try again",
+  "agents_start": "Start an agent…",
+  "agents_start_another": "Start another agent…",
+  "agents_starting": "Starting {model}…",
+  "agents_title": "Agents"
+}

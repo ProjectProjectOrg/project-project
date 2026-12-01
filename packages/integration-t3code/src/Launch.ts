@@ -50,6 +50,7 @@ export type LaunchedThread = Readonly<{
   link: string | null
   t3ProjectId: string
   t3ProjectTitle: string
+  modelSelection: T3CodeModelSelection | null
 }>
 
 export type LaunchError =
@@ -205,7 +206,8 @@ const make = Effect.gen(function* () {
       threadId: launched.threadId,
       link: launched.link ?? null,
       t3ProjectId: t3Project.id,
-      t3ProjectTitle: t3Project.title
+      t3ProjectTitle: t3Project.title,
+      modelSelection: model
     } satisfies LaunchedThread
   })
 

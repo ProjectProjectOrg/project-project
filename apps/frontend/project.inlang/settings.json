@@ -23,6 +23,7 @@
       "./messages/{locale}/slack.json",
       "./messages/{locale}/feedback.json",
       "./messages/{locale}/inbox.json",
+      "./messages/{locale}/agents.json",
       "./messages/{locale}/t3code.json"
     ]
   }

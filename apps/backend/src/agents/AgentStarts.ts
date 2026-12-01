@@ -29,7 +29,7 @@ import {
   type AgentStart,
   type TicketDetail
 } from "@pp/shared"
-import { and, eq } from "drizzle-orm"
+import { and, desc, eq } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as Crypto from "effect/Crypto"
 import * as DateTime from "effect/DateTime"
@@ -49,6 +49,7 @@ const toStart = (row: StartRow) =>
     threadId: row.threadId,
     link: row.link,
     location: row.location,
+    modelSelection: row.modelSelection,
     startedAt: DateTime.fromDateUnsafe(row.startedAt)
   }) satisfies AgentStart
 
@@ -64,6 +65,9 @@ const byRequest = (userId: string, clientRequestId: string) =>
 export class AgentStarts extends Context.Service<
   AgentStarts,
   Readonly<{
+    list: (
+      ticketId: string
+    ) => Effect.Effect<ReadonlyArray<AgentStart>, never, ProjectScope>
     start: (
       ticketId: string,
       input: StartAgentInput
@@ -129,6 +133,23 @@ const make = Effect.gen(function* () {
       edited ?? launchSettings.promptTemplate ?? DEFAULT_T3CODE_PROMPT_TEMPLATE,
       values
     )
+  })
+
+  const list = Effect.fn("AgentStarts.list")(function* (ticketId: string) {
+    const scope = yield* ProjectScope
+    const rows = yield* db
+      .select()
+      .from(agentStart)
+      .where(
+        and(
+          eq(agentStart.userId, scope.userId),
+          eq(agentStart.projectId, scope.projectId),
+          eq(agentStart.ticketId, ticketId)
+        )
+      )
+      .orderBy(desc(agentStart.startedAt))
+      .pipe(Effect.orDie)
+    return rows.map(toStart)
   })
 
   const recordChange = Effect.fn("AgentStarts.recordChange")(function* (
@@ -207,6 +228,7 @@ const make = Effect.gen(function* () {
           location: launched.t3ProjectTitle,
           threadId: launched.threadId,
           link: launched.link,
+          modelSelection: launched.modelSelection,
           startedAt: yield* DateTime.nowAsDate
         })
         .onConflictDoNothing()
@@ -286,6 +308,7 @@ const make = Effect.gen(function* () {
     })
 
   return AgentStarts.of({
+    list,
     start,
     assignees: {
       connected: (userId) =>

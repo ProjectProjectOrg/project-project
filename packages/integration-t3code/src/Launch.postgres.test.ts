@@ -250,7 +250,12 @@ describe.skipIf(!databaseUrl)("T3 Code launch", () => {
         threadId: "thread-1",
         link: "https://t3.example/threads/thread-1",
         t3ProjectId: "t3-web",
-        t3ProjectTitle: "web"
+        t3ProjectTitle: "web",
+        modelSelection: {
+          instanceId: "claude",
+          model: "opus",
+          options: { effort: "high" }
+        }
       })
       expect(calls).toEqual([
         {
