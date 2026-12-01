@@ -56,6 +56,8 @@ export function CommentsSection({
   }
 
   const rows = Result.isSuccess(result) ? result.value : undefined
+  if (!open && rows?.some((row) => row.pending || row.failed !== null))
+    setOpen(true)
   const threads = useMemo(
     () =>
       commentThreads(rows ?? []).map((thread) => ({
