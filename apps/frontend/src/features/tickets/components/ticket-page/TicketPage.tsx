@@ -289,7 +289,7 @@ export function TicketPage({
               // they're in view, with each button's label on the title's edge.
               <fieldset
                 disabled={!canEdit}
-                className="-ml-0.5 flex flex-wrap gap-1 [&_[data-slot=button]]:h-7"
+                className="-my-1.5 -ml-0.5 flex flex-wrap gap-1 [&_[data-slot=button]]:h-7"
               >
                 {properties}
               </fieldset>
