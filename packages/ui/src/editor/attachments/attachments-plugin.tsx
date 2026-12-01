@@ -14,6 +14,7 @@ import {
   $createTextNode,
   $getSelection,
   $insertNodes,
+  $isParagraphNode,
   $isRangeSelection,
   $nodesOfType,
   COMMAND_PRIORITY_LOW,
@@ -56,6 +57,7 @@ function $breakAfterFileTile() {
   const { anchor } = selection
   if (anchor.type !== "element") return
   const parent = anchor.getNode()
+  if (!$isParagraphNode(parent)) return
   const last = parent.getLastChild()
   if (anchor.offset !== parent.getChildrenSize()) return
   if (!$isAttachmentNode(last) || last.getKind() === "image") return
