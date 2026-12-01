@@ -16,4 +16,10 @@ SET "change" = jsonb_build_object(
   'link', "change"->'link',
   'location', "change"->'t3Project'
 )
-WHERE "change"->>'kind' = 't3code_started';
+WHERE "change"->>'kind' = 't3code_started';--> statement-breakpoint
+UPDATE "ticket_activity"
+SET "change" = "change" || '{"kind": "agent_start_failed", "provider": "t3code"}'::jsonb
+WHERE "change"->>'kind' = 't3code_start_failed';--> statement-breakpoint
+UPDATE "inbox_entry"
+SET "latest" = "latest" || '{"kind": "agent_start_failed", "provider": "t3code"}'::jsonb
+WHERE "latest"->>'kind' = 't3code_start_failed';

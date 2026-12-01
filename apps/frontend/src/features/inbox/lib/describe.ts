@@ -36,6 +36,6 @@ export const eventSummary = (
       split: ({ into }) => m.inbox_event_split({ count: into.length }),
       reassigned: () => m.inbox_event_reassigned(),
       agent_start_failed: ({ error }) =>
-        m.inbox_event_agent_start_failed({ reason: appErrorMessage(error) })
+        m.inbox_event_t3code_start_failed({ reason: appErrorMessage(error) })
     })
   )
