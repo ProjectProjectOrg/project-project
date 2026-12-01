@@ -129,7 +129,7 @@ function Row({
       data-selected={selected || undefined}
       {...props}
       className={cn(
-        "group/inbox-row group/reveal relative grid min-h-14 grid-cols-[1.75rem_minmax(0,1fr)] items-center gap-x-2.5 gap-y-0.5 py-2 pr-3 pl-4 text-left outline-none",
+        "group/inbox-row group/reveal relative col-span-full grid h-14 grid-cols-[1.75rem_minmax(0,1fr)] items-center gap-x-2.5 gap-y-0.5 py-2 pr-3 pl-4 text-left outline-none",
         itemSurfaceClass,
         surface,
         rowLinkReachClass,
@@ -314,6 +314,9 @@ function RowContextMenu({
     <ContextMenuContent className={className}>{children}</ContextMenuContent>
   )
 }
+
+// A row's height in px (`h-14`), for laying rows out in an ItemList.
+export const inboxRowHeight = 56
 
 export const Inbox = {
   Header,

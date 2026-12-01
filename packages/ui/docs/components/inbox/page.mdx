@@ -20,7 +20,7 @@ The top list is live: move across it for the gliding highlight, right-click a ro
 
 ## Usage
 
-`Inbox` is a set of parts you compose. `Inbox.List` holds the groups and gives them one gliding hover (`ListHoverScope`). `Inbox.Group` labels a run of entries ("Today", "Earlier"). `Inbox.Row` takes the entry's state (`unread`, `selected`) and its parts read it from the row, so nothing is passed down twice. The app keeps the data, the mutations and the keyboard navigation.
+`Inbox` is a set of parts you compose. `Inbox.List` holds the groups and gives them one gliding hover (`ListHoverScope`). `Inbox.Group` labels a run of entries ("Today", "Earlier"). `Inbox.Row` takes the entry's state (`unread`, `selected`) and its parts read it from the row, so nothing is passed down twice. The app keeps the data and the mutations, and lays the rows out with `ItemList.Rows` (`rowHeight={inboxRowHeight}`), one per group, inside an `ItemList.Keyboard`, so j/k, focus and scrolling work as in the ticket lists.
 
 ```tsx
 import { DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut } from "@pp/ui/dropdown-menu"
@@ -123,7 +123,7 @@ An entry is the thing a person clears, not the ticket: an assignment and two men
 
 ### The reason sits on the avatar
 
-A 16px glyph on the avatar's lower-right corner says why the entry is here: `@` for a mention (comment or description), a person-plus for an assignment, nothing for updates. Its disc takes the row's own surface (`--surface`), so it cuts cleanly out of the avatar on rest, hover and selected fills. Direct reasons don't get a coloured badge: the glyph and the bold unread line carry it.
+A 16px glyph on the avatar's lower-right corner says why the entry is here: `@` for a mention (comment or description), a person-plus for an assignment, nothing for updates. Its disc takes the row's own surface (`--surface`, tinted to match on the selected row), so it cuts cleanly out of the avatar on rest, hover and selected fills. Direct reasons don't get a coloured badge: the glyph and the bold unread line carry it.
 
 ### Who said it, then what
 
@@ -143,7 +143,7 @@ When a reply sent from the inbox succeeds, the entry is cleared, but its row sta
 
 ### Two lines, 56px
 
-A row is two lines (13px over 12px) with 8px above and below: 56px. Its corners are 20px with `--button-corner`, like every list row, and the hover highlight and focus ring share them. Rows in an `InboxList` share one gliding highlight, like the backlog. The selected row's fill glides too: moving the selection (`j`/`k`, or deleting the selected entry) slides it to the next row instead of one row going dark as another lights up.
+A row is two lines (13px over 12px) with 8px above and below: 56px. Its corners are 20px with `--button-corner`, like every list row, and the hover highlight and focus ring share them. Rows in an `InboxList` share one gliding highlight, like the backlog. The row's own fill (hover, focus, open menu, selected) is the ticket row's (`useRowSurfaceClass`), so the selected row is tinted the same way and moves with focus in the same frame.
 
 ### A quiet header
 

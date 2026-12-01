@@ -19,12 +19,14 @@ export function InboxEntryKeys({
   req,
   shown,
   selected,
-  select
+  select,
+  listShown
 }: Readonly<{
   req: InboxRequest
   shown: ReadonlyArray<ShownEntry>
   selected: InboxEntry | null
   select: (entry: InboxEntry | null) => void
+  listShown: boolean
 }>) {
   const keyboard = useItemListKeyboard()
   const go = (entry: InboxEntry | null) => {
@@ -38,8 +40,12 @@ export function InboxEntryKeys({
   const readAll = useAtomSet(readAllInboxEntries(req))
   const act = useAtomSet(actedInboxEntry(req))
   const id = selected?.id ?? null
-  useHotkey(appHotkeys["inbox.next"], () => go(stepEntry(shown, id, 1)))
-  useHotkey(appHotkeys["inbox.previous"], () => go(stepEntry(shown, id, -1)))
+  const step = (event: KeyboardEvent, to: 1 | -1) =>
+    listShown
+      ? keyboard.step(event, to, false)
+      : select(stepEntry(shown, id, to))
+  useHotkey(appHotkeys["inbox.next"], (event) => step(event, 1))
+  useHotkey(appHotkeys["inbox.previous"], (event) => step(event, -1))
   useHotkey(appHotkeys["inbox.toggle-read"], () => {
     if (selected === null) return
     act(selected.id)

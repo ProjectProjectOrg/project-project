@@ -9,8 +9,10 @@ import {
   EmptyTitle
 } from "@pp/ui/empty"
 import { ArrowLeft, Inbox as InboxIcon, InboxUnread } from "@pp/ui/icons"
-import { Inbox } from "@pp/ui/inbox"
+import { Inbox, inboxRowHeight } from "@pp/ui/inbox"
 import { ItemList } from "@pp/ui/item-list"
+import { isKeyboardNavigating } from "@pp/ui/lib/keyboard"
+import { trackScrolling } from "@pp/ui/lib/scrolling"
 import { SplitPane } from "@pp/ui/split-pane"
 import { TextSwap } from "@pp/ui/text-swap"
 import { ShortcutTooltip } from "@pp/ui/tooltip"
@@ -18,7 +20,13 @@ import { HotkeysProvider } from "@tanstack/react-hotkeys"
 import { getRouteApi, Link } from "@tanstack/react-router"
 import * as DateTime from "effect/DateTime"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
-import { useCallback, useMemo, useState, useSyncExternalStore } from "react"
+import {
+  useCallback,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type FocusEvent
+} from "react"
 
 import { AsyncView } from "@/components/shell/AsyncView"
 import { PageFill, PageHeader } from "@/components/shell/Page"
@@ -41,7 +49,6 @@ import {
   InboxProjectChanges,
   InboxTicketPane
 } from "@/features/inbox/components/InboxTicketPane"
-import { useEntryListKeyboard } from "@/features/inbox/hooks/useEntryListKeyboard"
 import { useInboxPolling } from "@/features/inbox/hooks/useInboxPolling"
 import { unreadCount } from "@/features/inbox/lib/entries"
 import {
@@ -163,24 +170,35 @@ function EntryList({
   select: (entry: InboxEntry | null) => void
   older: Older | null
 }>) {
-  const list = useEntryListKeyboard(shown, selected, select)
   const groups = groupByDay(shown, nowDate())
+  // A keyboard step lands on a row by focusing it; the inbox opens that entry.
+  const selectFocused = (event: FocusEvent<HTMLDivElement>) => {
+    if (!isKeyboardNavigating(event.target)) return
+    const key =
+      event.target.closest<HTMLElement>("[data-item-key]")?.dataset.itemKey
+    const entry = shown.find((item) => item.entry.id === key)?.entry
+    if (entry !== undefined && entry.id !== selected) select(entry)
+  }
   const group = (label: string, items: ReadonlyArray<ShownEntry>) =>
     items.length === 0 ? null : (
       <Inbox.Group label={label}>
-        {items.map(({ entry, resolved }) => (
-          <InboxEntryRow
-            key={entry.id}
-            req={req}
-            entry={entry}
-            resolved={resolved}
-            selected={entry.id === selected}
-          />
-        ))}
+        <ItemList.Rows
+          rowKeys={items.map(({ entry }) => entry.id)}
+          rowHeight={inboxRowHeight}
+        >
+          {(index) => (
+            <InboxEntryRow
+              req={req}
+              entry={items[index].entry}
+              resolved={items[index].resolved}
+              selected={items[index].entry.id === selected}
+            />
+          )}
+        </ItemList.Rows>
       </Inbox.Group>
     )
   return (
-    <div ref={list} className="pb-2">
+    <div className="pb-2" onFocus={selectFocused}>
       <Inbox.List>
         {group(m.inbox_group_today(), groups.today)}
         {group(m.inbox_group_earlier(), groups.earlier)}
@@ -237,13 +255,15 @@ function InboxView({
       }),
     [navigate]
   )
+  const wide = useWide()
   return (
-    <ItemList.Keyboard scope="inbox-list">
+    <ItemList.Keyboard scope="inbox-list" start={selected?.id ?? null}>
       <InboxEntryKeys
         req={req}
         shown={shown}
         selected={selected}
         select={select}
+        listShown={wide || selected === null}
       />
       {shown.length === 0 ? (
         <CaughtUp />
@@ -254,6 +274,7 @@ function InboxView({
           selected={selected}
           select={select}
           older={older}
+          wide={wide}
         />
       )}
     </ItemList.Keyboard>
@@ -265,27 +286,38 @@ function EntryPanes({
   shown,
   selected,
   select,
-  older
+  older,
+  wide
 }: Readonly<{
   req: InboxRequest
   shown: ReadonlyArray<ShownEntry>
   selected: InboxEntry | null
   select: (entry: InboxEntry | null) => void
   older: Older | null
+  wide: boolean
 }>) {
-  const wide = useWide()
-  const list = (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="relative min-h-0 flex-1 overflow-y-auto">
-        <EntryList
-          req={req}
-          shown={shown}
-          selected={selected?.id ?? null}
-          select={select}
-          older={older}
-        />
+  const entries = (
+    <EntryList
+      req={req}
+      shown={shown}
+      selected={selected?.id ?? null}
+      select={select}
+      older={older}
+    />
+  )
+  // Beside the ticket the list scrolls on its own; narrow, the page scrolls it.
+  const list = wide ? (
+    <div
+      ref={trackScrolling}
+      data-scroll-root=""
+      className="relative h-full overflow-y-auto"
+    >
+      <div data-scroll-content className="relative">
+        {entries}
       </div>
     </div>
+  ) : (
+    entries
   )
   const ticket =
     selected === null ? null : (

@@ -73,7 +73,7 @@ export const InboxEntryRow = memo(function InboxEntryRow({
     title: entry.ticket.title
   }
   return (
-    <Inbox.Row unread={unread} selected={selected} data-item-key={entry.id}>
+    <Inbox.Row unread={unread} selected={selected}>
       <ItemLink
         render={
           <Link
