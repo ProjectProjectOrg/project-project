@@ -10,14 +10,15 @@ import {
 } from "@pp/ui/empty"
 import { ArrowLeft, Inbox as InboxIcon, InboxUnread } from "@pp/ui/icons"
 import { Inbox } from "@pp/ui/inbox"
+import { ItemList } from "@pp/ui/item-list"
 import { SplitPane } from "@pp/ui/split-pane"
 import { TextSwap } from "@pp/ui/text-swap"
 import { ShortcutTooltip } from "@pp/ui/tooltip"
-import { HotkeysProvider, useHotkey } from "@tanstack/react-hotkeys"
+import { HotkeysProvider } from "@tanstack/react-hotkeys"
 import { getRouteApi, Link } from "@tanstack/react-router"
 import * as DateTime from "effect/DateTime"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
-import { useMemo, useState, useSyncExternalStore } from "react"
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react"
 
 import { AsyncView } from "@/components/shell/AsyncView"
 import { PageFill, PageHeader } from "@/components/shell/Page"
@@ -34,18 +35,19 @@ import {
   unreadInboxEntry,
   type InboxRequest
 } from "@/features/inbox/atoms/inbox"
+import { InboxEntryKeys } from "@/features/inbox/components/InboxEntryKeys"
 import { InboxEntryRow } from "@/features/inbox/components/InboxEntryRow"
 import {
   InboxProjectChanges,
   InboxTicketPane
 } from "@/features/inbox/components/InboxTicketPane"
+import { useEntryListKeyboard } from "@/features/inbox/hooks/useEntryListKeyboard"
 import { useInboxPolling } from "@/features/inbox/hooks/useInboxPolling"
 import { unreadCount } from "@/features/inbox/lib/entries"
 import {
   groupByDay,
   rememberEntries,
   shownEntries,
-  stepEntry,
   type SeenEntries,
   type ShownEntry
 } from "@/features/inbox/lib/visit"
@@ -152,13 +154,16 @@ function EntryList({
   req,
   shown,
   selected,
+  select,
   older
 }: Readonly<{
   req: InboxRequest
   shown: ReadonlyArray<ShownEntry>
   selected: InboxEntryId | null
+  select: (entry: InboxEntry | null) => void
   older: Older | null
 }>) {
+  const list = useEntryListKeyboard(shown, selected, select)
   const groups = groupByDay(shown, nowDate())
   const group = (label: string, items: ReadonlyArray<ShownEntry>) =>
     items.length === 0 ? null : (
@@ -175,7 +180,7 @@ function EntryList({
       </Inbox.Group>
     )
   return (
-    <div className="pb-2">
+    <div ref={list} className="pb-2">
       <Inbox.List>
         {group(m.inbox_group_today(), groups.today)}
         {group(m.inbox_group_earlier(), groups.earlier)}
@@ -196,44 +201,6 @@ function EntryList({
   )
 }
 
-function useEntryKeys(
-  req: InboxRequest,
-  shown: ReadonlyArray<ShownEntry>,
-  selected: InboxEntry | null,
-  select: (entry: InboxEntry | null) => void
-) {
-  const key = { req, id: selected?.id ?? ("" as InboxEntryId) }
-  const read = useAtomSet(readInboxEntry(key))
-  const unread = useAtomSet(unreadInboxEntry(key))
-  const remove = useAtomSet(deleteInboxEntry(key))
-  const readAll = useAtomSet(readAllInboxEntries(req))
-  const act = useAtomSet(actedInboxEntry(req))
-  const id = selected?.id ?? null
-  useHotkey(appHotkeys["inbox.next"], () => select(stepEntry(shown, id, 1)))
-  useHotkey(appHotkeys["inbox.previous"], () =>
-    select(stepEntry(shown, id, -1))
-  )
-  useHotkey(appHotkeys["inbox.toggle-read"], () => {
-    if (selected === null) return
-    act(selected.id)
-    if (selected.state === "unread") read({ revision: selected.revision })
-    else unread({ prediction: selected })
-  })
-  useHotkey(appHotkeys["inbox.delete"], () => {
-    if (selected === null) return
-    const next = stepEntry(shown, selected.id, 1)
-    act(selected.id)
-    remove({
-      payload: { revision: selected.revision },
-      prediction: selected
-    })
-    select(next?.id === selected.id ? stepEntry(shown, selected.id, -1) : next)
-  })
-  useHotkey(appHotkeys["inbox.mark-all-read"], () =>
-    readAll({ upTo: nowDate() })
-  )
-}
-
 type Older = Readonly<{ loading: boolean; show: () => void }>
 
 function InboxView({
@@ -248,7 +215,6 @@ function InboxView({
   older: Older | null
 }>) {
   const navigate = routeApi.useNavigate()
-  const wide = useWide()
   const [seen, setSeen] = useState<SeenEntries>(() =>
     rememberEntries(new Map(), latest)
   )
@@ -263,21 +229,59 @@ function InboxView({
   )
   const selected =
     shown.find((item) => item.entry.id === selectedId)?.entry ?? null
-  const select = (entry: InboxEntry | null) =>
-    void navigate({
-      search: entry === null ? {} : { entry: entry.id },
-      replace: true
-    })
-  useEntryKeys(req, shown, selected, select)
+  const select = useCallback(
+    (entry: InboxEntry | null) =>
+      void navigate({
+        search: entry === null ? {} : { entry: entry.id },
+        replace: true
+      }),
+    [navigate]
+  )
+  return (
+    <ItemList.Keyboard scope="inbox-list">
+      <InboxEntryKeys
+        req={req}
+        shown={shown}
+        selected={selected}
+        select={select}
+      />
+      {shown.length === 0 ? (
+        <CaughtUp />
+      ) : (
+        <EntryPanes
+          req={req}
+          shown={shown}
+          selected={selected}
+          select={select}
+          older={older}
+        />
+      )}
+    </ItemList.Keyboard>
+  )
+}
 
-  if (shown.length === 0) return <CaughtUp />
+function EntryPanes({
+  req,
+  shown,
+  selected,
+  select,
+  older
+}: Readonly<{
+  req: InboxRequest
+  shown: ReadonlyArray<ShownEntry>
+  selected: InboxEntry | null
+  select: (entry: InboxEntry | null) => void
+  older: Older | null
+}>) {
+  const wide = useWide()
   const list = (
     <div className="flex h-full min-h-0 flex-col">
       <div className="relative min-h-0 flex-1 overflow-y-auto">
         <EntryList
           req={req}
           shown={shown}
-          selected={selectedId}
+          selected={selected?.id ?? null}
+          select={select}
           older={older}
         />
       </div>
