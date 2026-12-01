@@ -19,6 +19,17 @@
   "inbox_event_status_changed": "moved it to {status}",
   "inbox_event_t3code_start_failed": "couldn't start it: {reason}",
   "inbox_event_unblocked": "unblocked it: {ticket} is done",
+  "inbox_group_collapse": "Toggle section {label}",
+  "inbox_group_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} notification",
+        "countPlural=*": "{count} notifications"
+      }
+    }
+  ],
   "inbox_group_earlier": "Earlier",
   "inbox_group_today": "Today",
   "inbox_mark_all_read": "Mark all read",

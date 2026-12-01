@@ -23,7 +23,8 @@ import {
   MENTION,
   REPLIED,
   UPDATES,
-  Row
+  Row,
+  group
 } from "./parts/entries"
 
 function Cell({
@@ -78,7 +79,10 @@ export default function Overview() {
   return (
     <div className="@container grid w-full gap-6 rounded-xl surface-page p-3">
       <Inbox.List>
-        <Inbox.Group label="Today: right-click a row for its menu">
+        <Inbox.Group
+          {...group("Today", 4)}
+          label="Today: right-click a row for its menu"
+        >
           <Row entry={MENTION} />
           <Row entry={ASSIGNED} />
           <Row entry={DESCRIPTION} />

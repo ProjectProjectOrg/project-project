@@ -44,7 +44,13 @@ import { TicketKey } from "@pp/ui/ticket-key"
   </Inbox.HeaderActions>
 </Inbox.Header>
 <Inbox.List>
-  <Inbox.Group label={m.inbox_group_today()}>
+  <Inbox.Group
+    icon={<CalendarDays strokeWidth={1.75} className="size-4" />}
+    label={m.inbox_group_today()}
+    count={today.length}
+    countLabel={m.inbox_group_count({ count: today.length })}
+    collapseLabel={m.inbox_group_collapse({ label: m.inbox_group_today() })}
+  >
     <Inbox.Row unread={entry.unread} selected={entry.id === selectedId}>
       <ItemLink render={<Link to="/orgs/$orgSlug/inbox" search={{ entry: entry.id }} />} aria-label={label} />
       <Inbox.Avatar reason={<AtSign strokeWidth={2} />}>
@@ -100,7 +106,7 @@ import { TicketKey } from "@pp/ui/ticket-key"
 | `Inbox.Heading` | `count`, `countLabel` | "Inbox" at title size, with the unread count beside it in muted caption figures. The count rolls when it changes (`TextSwap`) and is hidden at 0; `countLabel` is what a screen reader hears for it |
 | `Inbox.HeaderActions` | | The header's buttons, at its end: Mark all read |
 | `Inbox.List` | | The list: one gliding hover over every group |
-| `Inbox.Group` | `label` | A run of entries under a quiet caption |
+| `Inbox.Group` | `icon`, `label`, `count`, `countLabel`, `collapseLabel` | A run of entries under the backlog's section header (`ListSectionHeader`): sticky, collapsible, with the count beside the label |
 | `Inbox.Row` | `unread`, `selected`, `ref` | One entry. Draws the unread dot and sets `data-unread` / `data-selected` for its parts. Put an `ItemLink` first in it; its `aria-label` says the entry is unread, since the dot is only seen |
 | `Inbox.Avatar` | `reason` | The avatar column (a 28px `MemberAvatar`, or a logo for GitHub and agents), with the reason glyph on its corner: `AtSign` for a mention, `UserPlus` for an assignment, none for updates |
 | `Inbox.Message` | | The first line |
@@ -155,7 +161,7 @@ An empty inbox is good news, so it says so ("All caught up") in the standard `Em
 
 ### Today and Earlier
 
-`InboxGroup` labels runs of entries with a quiet 11px caption, aligned with the avatars. Groups keep the list scannable without section chrome.
+`Inbox.Group` heads each run of entries with the same section header as a status in the backlog: a calendar for Today, a clock for Earlier, the label and its count. It sticks to the top while its rows scroll under it, and the chevron collapses it. Collapsed groups drop out of j/k, as in the backlog.
 
 ## Examples
 

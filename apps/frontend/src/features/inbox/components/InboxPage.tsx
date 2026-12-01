@@ -8,7 +8,13 @@ import {
   EmptyMedia,
   EmptyTitle
 } from "@pp/ui/empty"
-import { ArrowLeft, Inbox as InboxIcon, InboxUnread } from "@pp/ui/icons"
+import {
+  ArrowLeft,
+  CalendarDays,
+  Clock,
+  Inbox as InboxIcon,
+  InboxUnread
+} from "@pp/ui/icons"
 import { Inbox, inboxRowHeight } from "@pp/ui/inbox"
 import { ItemList } from "@pp/ui/item-list"
 import { isKeyboardNavigating } from "@pp/ui/lib/keyboard"
@@ -25,7 +31,8 @@ import {
   useMemo,
   useState,
   useSyncExternalStore,
-  type FocusEvent
+  type FocusEvent,
+  type ReactNode
 } from "react"
 
 import { AsyncView } from "@/components/shell/AsyncView"
@@ -179,9 +186,19 @@ function EntryList({
     const entry = shown.find((item) => item.entry.id === key)?.entry
     if (entry !== undefined && entry.id !== selected) select(entry)
   }
-  const group = (label: string, items: ReadonlyArray<ShownEntry>) =>
+  const group = (
+    icon: ReactNode,
+    label: string,
+    items: ReadonlyArray<ShownEntry>
+  ) =>
     items.length === 0 ? null : (
-      <Inbox.Group label={label}>
+      <Inbox.Group
+        icon={icon}
+        label={label}
+        count={items.length}
+        countLabel={m.inbox_group_count({ count: items.length })}
+        collapseLabel={m.inbox_group_collapse({ label })}
+      >
         <ItemList.Rows
           rowKeys={items.map(({ entry }) => entry.id)}
           rowHeight={inboxRowHeight}
@@ -200,8 +217,16 @@ function EntryList({
   return (
     <div className="pb-2" onFocus={selectFocused}>
       <Inbox.List>
-        {group(m.inbox_group_today(), groups.today)}
-        {group(m.inbox_group_earlier(), groups.earlier)}
+        {group(
+          <CalendarDays strokeWidth={1.75} className="size-4" />,
+          m.inbox_group_today(),
+          groups.today
+        )}
+        {group(
+          <Clock strokeWidth={1.75} className="size-4" />,
+          m.inbox_group_earlier(),
+          groups.earlier
+        )}
       </Inbox.List>
       {older === null ? null : (
         <div className="px-4 pt-2">
@@ -306,13 +331,14 @@ function EntryPanes({
     />
   )
   // Beside the ticket the list scrolls on its own; narrow, the page scrolls it.
+  // The 4px inset lets a group header tell stuck from resting, so it lifts.
   const list = wide ? (
     <div
       ref={trackScrolling}
       data-scroll-root=""
-      className="relative h-full overflow-y-auto"
+      className="relative h-full overflow-y-auto overscroll-y-none"
     >
-      <div data-scroll-content className="relative">
+      <div data-scroll-content className="relative pt-1">
         {entries}
       </div>
     </div>

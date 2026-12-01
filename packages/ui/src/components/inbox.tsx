@@ -21,6 +21,11 @@ import {
   rowLinkReachClass,
   useRowSurfaceClass
 } from "./list-row"
+import {
+  ListSectionBody,
+  ListSectionHeader,
+  type ListSectionHeaderProps
+} from "./list-section"
 import { TextSwap } from "./text-swap"
 import { HoverSide } from "./tooltip"
 
@@ -87,15 +92,24 @@ function List({
   )
 }
 
+// A run of entries under the backlog's sticky, collapsible section header.
 function Group({
-  label,
-  className,
-  children
-}: Readonly<{ label: ReactNode; className?: string; children: ReactNode }>) {
+  children,
+  ...header
+}: Pick<
+  ListSectionHeaderProps,
+  "icon" | "label" | "count" | "countLabel" | "collapseLabel"
+> &
+  Readonly<{ children: ReactNode }>) {
+  const [collapsed, setCollapsed] = useState(false)
   return (
-    <section data-slot="inbox-group" className={cn("grid gap-1", className)}>
-      <h3 className="px-4 pb-0.5 text-micro text-muted-foreground">{label}</h3>
-      {children}
+    <section data-slot="inbox-group" className="flex flex-col">
+      <ListSectionHeader
+        {...header}
+        collapsed={collapsed}
+        onToggleCollapsed={() => setCollapsed((current) => !current)}
+      />
+      <ListSectionBody collapsed={collapsed}>{children}</ListSectionBody>
     </section>
   )
 }
