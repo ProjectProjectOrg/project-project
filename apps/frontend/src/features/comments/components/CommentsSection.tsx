@@ -7,7 +7,7 @@ import {
   ArrowUpNarrowWide,
   ChevronRight
 } from "@pp/ui/icons"
-import { useLocation } from "@tanstack/react-router"
+import { useLocation, useNavigate } from "@tanstack/react-router"
 import * as Result from "effect/reactivity/AsyncResult"
 import { AnimatePresence } from "motion/react"
 import { use, useMemo, useState } from "react"
@@ -48,6 +48,7 @@ export function CommentsSection({
   const hash = useLocation({ select: (location) => location.hash })
   const pane = use(TicketLayoutContext) === "pane"
   const [open, setOpen] = useState(!pane || hash !== "")
+  const navigate = useNavigate()
   const [linked, setLinked] = useState(hash)
   if (hash !== linked) {
     setLinked(hash)
@@ -84,7 +85,16 @@ export function CommentsSection({
               <button
                 type="button"
                 aria-expanded={open}
-                onClick={() => setOpen(!open)}
+                onClick={() => {
+                  setOpen(!open)
+                  if (open && hash !== "")
+                    void navigate({
+                      to: ".",
+                      search: (previous) => previous,
+                      hash: "",
+                      replace: true
+                    })
+                }}
                 className="group focus-ring inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-title-compact/5 text-muted-foreground transition-[color,background-color,scale] duration-100 outline-none [corner-shape:var(--button-corner)] hover:bg-hover hover:text-foreground active:scale-97"
               >
                 <span className="text-foreground">
