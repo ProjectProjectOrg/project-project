@@ -380,7 +380,7 @@ function EntryPanes({
       </SplitPane.Panel>
       <SplitPane.Divider aria-label={m.inbox_resize_list()} />
       <SplitPane.Panel id="ticket" minSize={420}>
-        <div className="relative h-full overflow-y-auto px-2 pb-6">
+        <div className="relative h-full overflow-y-auto overscroll-y-none px-2 pb-6">
           {ticket ?? <NothingOpen />}
         </div>
       </SplitPane.Panel>
