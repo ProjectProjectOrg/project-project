@@ -1,14 +1,22 @@
-import type { TicketActivityActor } from "@pp/shared"
+import type { ActivitySystemSource, TicketActivityActor } from "@pp/shared"
 import claudeLogo from "@pp/ui/assets/logos/claude.svg"
 import codexDarkLogo from "@pp/ui/assets/logos/codex_dark.svg"
 import codexLightLogo from "@pp/ui/assets/logos/codex_light.svg"
 import githubDarkLogo from "@pp/ui/assets/logos/github_dark.svg"
 import githubLightLogo from "@pp/ui/assets/logos/github_light.svg"
 import { Avatar, AvatarFallback } from "@pp/ui/avatar"
-import { Bot, Import } from "@pp/ui/icons"
+import { Bot, Import, T3CodeMark, type IconType } from "@pp/ui/icons"
 import { MemberAvatar } from "@pp/ui/member-avatar"
 
 const SIZE = 28
+
+const SYSTEM_ICONS: Readonly<
+  Record<Exclude<ActivitySystemSource, "github">, IconType>
+> = {
+  automation: Bot,
+  import: Import,
+  t3code: T3CodeMark
+}
 
 const AGENT_LOGOS = [
   { match: "claude", light: claudeLogo, dark: claudeLogo },
@@ -47,7 +55,7 @@ export function InboxActorMark({
   if (actor.kind === "system") {
     if (actor.source === "github")
       return <LogoMark light={githubLightLogo} dark={githubDarkLogo} />
-    const Icon = actor.source === "import" ? Import : Bot
+    const Icon = SYSTEM_ICONS[actor.source]
     return (
       <Avatar aria-hidden className="size-7">
         <AvatarFallback>

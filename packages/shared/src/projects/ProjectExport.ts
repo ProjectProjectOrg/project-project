@@ -4,7 +4,11 @@ import { CommentOrigin, ImportedSource } from "../comments/Comment"
 import { EstimationMode } from "../estimates/Estimate"
 import { GitAutomationEvent } from "../github/GitAutomation"
 import { StatusPhase } from "../statuses/Status"
-import { ActivityCause, TicketActivityChange } from "../tickets/TicketActivity"
+import {
+  ActivityCause,
+  ActivitySystemSource,
+  TicketActivityChange
+} from "../tickets/TicketActivity"
 import { ProjectBanner, ProjectIconImage, Role } from "./Project"
 
 export const PROJECT_EXPORT_FORMAT_VERSION = 1
@@ -81,9 +85,7 @@ export const ProjectExportManifest = Schema.Struct({
       actorUserId: Schema.NullOr(Schema.String),
       actorClientId: Schema.NullOr(Schema.String),
       actorClientName: Schema.NullOr(Schema.String),
-      actorSource: Schema.NullOr(
-        Schema.Literals(["github", "automation", "import"])
-      ),
+      actorSource: Schema.NullOr(ActivitySystemSource),
       importedName: Schema.NullOr(Schema.String),
       importedSource: Schema.NullOr(ImportedSource),
       importedId: Schema.NullOr(Schema.String),

@@ -1,4 +1,8 @@
-import { extractMentionLinks, TicketFlag } from "@pp/shared"
+import {
+  extractMentionLinks,
+  t3CodeAssigneeOwner,
+  TicketFlag
+} from "@pp/shared"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 
@@ -21,7 +25,7 @@ const frontmatterUserIds = (content: string) =>
     onSome: ({ createdBy, updatedBy, assignees = [], flag }) => [
       ...(createdBy === undefined ? [] : [createdBy]),
       ...(updatedBy === undefined ? [] : [updatedBy]),
-      ...assignees,
+      ...assignees.map((id) => t3CodeAssigneeOwner(id) ?? id),
       ...(flag === undefined || flag === null ? [] : [flag.by])
     ]
   })

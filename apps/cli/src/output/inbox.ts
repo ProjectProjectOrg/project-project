@@ -34,7 +34,8 @@ const happened = (event: Entry["latest"]) =>
       moved: ({ fromProject, fromId }) =>
         `moved it here from ${fromProject} (${fromId})`,
       split: ({ into }) => `split it into ${into.join(", ")}`,
-      reassigned: () => "changed its assignees"
+      reassigned: () => "changed its assignees",
+      t3code_start_failed: () => "couldn't start it"
     })
   )
 

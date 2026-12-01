@@ -1,7 +1,12 @@
 import { Db } from "@pp/db"
 import { publishedProject } from "@pp/db/projectVisibility"
 import { commentIndex, organization, projectIndex } from "@pp/db/schema"
-import { TagName, TicketStatus, type ActivityActor } from "@pp/shared"
+import {
+  assigneeCountsAs,
+  TagName,
+  TicketStatus,
+  type ActivityActor
+} from "@pp/shared"
 import { and, eq, inArray, notInArray } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
@@ -226,14 +231,16 @@ const make = Effect.gen(function* () {
             (ticket) => {
               if (
                 finished.has(ticket.status) ||
-                !ticket.assignees.includes(userId)
+                !ticket.assignees.some((id) => assigneeCountsAs(id, userId))
               ) {
                 return Effect.succeed(ticket)
               }
               return DateTime.nowAsDate.pipe(
                 Effect.map((updatedAt) => ({
                   ...ticket,
-                  assignees: ticket.assignees.filter((id) => id !== userId),
+                  assignees: ticket.assignees.filter(
+                    (id) => !assigneeCountsAs(id, userId)
+                  ),
                   updatedAt
                 }))
               )

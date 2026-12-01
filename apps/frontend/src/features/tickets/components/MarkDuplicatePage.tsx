@@ -38,6 +38,7 @@ import {
   ticketRequest
 } from "@/features/tickets/atoms/ticketDetail"
 import { TicketStatusIcon } from "@/features/tickets/components/ticket-marks/TicketStatusIcon"
+import { resolveAssignees } from "@/features/tickets/lib/assignees"
 import { linkedTicket } from "@/features/tickets/lib/relationGroups"
 import { statusLabelFor } from "@/features/tickets/lib/ticketMeta"
 import { m } from "@/paraglide/messages"
@@ -271,10 +272,7 @@ function TicketSummary({
   current: boolean
 }>) {
   const { orgSlug, slug } = useProjectRoute()
-  const assignees = ticket.assignees.flatMap((id) => {
-    const member = members.find((candidate) => candidate.id === id)
-    return member ? [member] : []
-  })
+  const assignees = resolveAssignees(ticket.assignees, members)
   return (
     <section className="flex flex-col gap-2 py-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted-foreground">

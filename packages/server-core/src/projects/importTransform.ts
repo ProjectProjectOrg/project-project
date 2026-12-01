@@ -4,6 +4,8 @@ import {
   TicketFlag,
   parseCommentMentionId,
   formatCommentMentionId,
+  t3CodeAssigneeId,
+  t3CodeAssigneeOwner,
   type CommentOrigin,
   type ImportedAuthor,
   type TicketActivityChangeEncoded
@@ -139,6 +141,13 @@ const commentOf = (mapping: ImportMapping, comment: CommentBlock) => {
   } satisfies CommentBlock
 }
 
+const importedAssignee = (mapping: ImportMapping, id: string) => {
+  const owner = t3CodeAssigneeOwner(id)
+  const target = mapping.users.get(owner ?? id)
+  if (target === undefined) return undefined
+  return owner === null ? target : t3CodeAssigneeId(target)
+}
+
 const transformTicket = (mapping: ImportMapping, content: string) => {
   const { data, content: body } = parseMarkdownFile(content)
   const { description, region } = splitDescriptionAndCommentsRegion(body)
@@ -172,7 +181,7 @@ const transformTicket = (mapping: ImportMapping, content: string) => {
   }
   if (Array.isArray(data.assignees))
     frontmatter.assignees = stringsIn(data.assignees).flatMap((id) => {
-      const target = mapping.users.get(id)
+      const target = importedAssignee(mapping, id)
       return target === undefined ? [] : [target]
     })
   const comments = parseCommentsRegion(region).map((comment) =>
@@ -259,8 +268,12 @@ export const rewriteImportedChange = (
   Match.value(change).pipe(
     Match.discriminator("kind")("assignees_changed", (change) => ({
       ...change,
-      added: change.added.map((id) => mapping.users.get(id) ?? id),
-      removed: change.removed.map((id) => mapping.users.get(id) ?? id)
+      added: change.added.map((id) => importedAssignee(mapping, id) ?? id),
+      removed: change.removed.map((id) => importedAssignee(mapping, id) ?? id)
+    })),
+    Match.discriminator("kind")("t3code_start_failed", (change) => ({
+      ...change,
+      owner: mapping.users.get(change.owner) ?? change.owner
     })),
     Match.discriminator("kind")("split", (change) => ({
       ...change,

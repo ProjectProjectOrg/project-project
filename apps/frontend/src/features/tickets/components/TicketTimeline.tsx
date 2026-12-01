@@ -8,7 +8,7 @@ import claudeLogo from "@pp/ui/assets/logos/claude.svg"
 import codexDarkLogo from "@pp/ui/assets/logos/codex_dark.svg"
 import codexLightLogo from "@pp/ui/assets/logos/codex_light.svg"
 import { Avatar, AvatarFallback } from "@pp/ui/avatar"
-import { Bot, GitBranch, Import, type IconType } from "@pp/ui/icons"
+import { Bot, GitBranch, Import, T3CodeMark, type IconType } from "@pp/ui/icons"
 import { cn } from "@pp/ui/lib/utils"
 import { MemberAvatar } from "@pp/ui/member-avatar"
 import {
@@ -56,13 +56,15 @@ import { m } from "@/paraglide/messages"
 const SYSTEM_ICONS: Readonly<Record<ActivitySystemSource, IconType>> = {
   github: GitBranch,
   automation: Bot,
-  import: Import
+  import: Import,
+  t3code: T3CodeMark
 }
 
 const SYSTEM_NAMES: Readonly<Record<ActivitySystemSource, () => string>> = {
   github: () => m.tickets_activity_actor_github(),
   automation: () => m.tickets_activity_actor_automation(),
-  import: () => m.tickets_activity_actor_import()
+  import: () => m.tickets_activity_actor_import(),
+  t3code: () => m.tickets_activity_actor_t3code()
 }
 
 const AGENT_LOGOS = [
@@ -289,7 +291,7 @@ export function TicketTimeline<C>({
   }
 
   const lookups: ActivityLookups = {
-    members: project.members,
+    people: [...project.members, ...(activity?.people ?? [])],
     statuses: AsyncResult.isSuccess(statusesResult) ? statusesResult.value : [],
     tags: AsyncResult.isSuccess(tagsResult) ? tagsResult.value : [],
     types

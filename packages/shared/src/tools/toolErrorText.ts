@@ -62,6 +62,10 @@ const messages: Messages<ToolError> = {
     `Unknown tags: ${tags.join(", ")}. Discover the project's tags via list_tags.`,
   NonMemberAssignees: ({ userIds }) =>
     `${userIds.join(", ")} ${userIds.length === 1 ? "isn't a member" : "aren't members"} of this project; discover members via list_members.`,
+  T3CodeAssigneeRefused: ({ assigneeIds, reason }) =>
+    reason === "not_connected"
+      ? "Connect your T3 Code in ProjectProject before assigning tickets to it."
+      : `Only its owner can assign or unassign ${assigneeIds.join(", ")}; a member's T3 Code is personal.`,
   EstimationOff: () =>
     "Estimation is off in this project, so tickets can't take an estimate.",
   EstimateUnitMismatch: ({ unit, estimation }) =>

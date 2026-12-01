@@ -258,8 +258,8 @@ function TicketMenuItems({
       <Fragment key="properties">
         <TicketPropertySubmenus
           ticket={checks}
-          unassigned={(single ? [ticket] : selectedTickets).every(
-            (each) => each.assignees.length === 0
+          assigneeLists={(single ? [ticket] : selectedTickets).map(
+            (each) => each.assignees
           )}
           members={members}
           editable={can.edit}

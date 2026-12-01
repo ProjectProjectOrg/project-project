@@ -172,6 +172,7 @@ export const makeBackendServicesLive = <TE, TR, EE, ER, CE, CR>(
 ) =>
   Layer.mergeAll(Tags.layer, ProjectReferences.layer)
     .pipe(
+      Layer.provideMerge(T3CodeTicketStarts.assigneesLayer),
       Layer.provideMerge(T3CodeTicketStarts.layer),
       Layer.provideMerge(T3CodeProjectIcons.layer),
       Layer.provideMerge(FeedbackIntake.layer),

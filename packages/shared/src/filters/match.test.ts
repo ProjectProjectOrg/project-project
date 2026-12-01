@@ -291,6 +291,15 @@ describe("matchesTicketQuery", () => {
     ).toBe(false)
   })
 
+  it("a member's T3 Code counts as that member in the assignee filter", () => {
+    const t = baseTicket({ assignees: ["t3code:user-a"] })
+    expect(
+      matchesTicketQuery(t, { assignee: ["mine"] }, userId("user-a"), "off")
+    ).toBe(true)
+    expect(matchesTicketFilter(t, { assignee: [userId("user-a")] })).toBe(true)
+    expect(matchesTicketFilter(t, { assignee: [userId("user-b")] })).toBe(false)
+  })
+
   it("unassigned assignee selector matches tickets without assignees", () => {
     const unassigned = baseTicket({ assignees: [] })
     const assigned = baseTicket({ assignees: ["user-a"] })

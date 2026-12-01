@@ -7,7 +7,8 @@ import {
   ActivityActor,
   InboxEvent,
   type ActivityCause,
-  type InboxEventEncoded
+  type InboxEventEncoded,
+  type T3CodeStartError
 } from "@pp/shared"
 import * as Data from "effect/Data"
 import * as Schema from "effect/Schema"
@@ -19,7 +20,7 @@ import {
   newlyMentioned,
   type SubscriptionSource
 } from "../subscriptions/intents"
-import { assignedKey, mentionKey } from "./entries"
+import { assignedKey, mentionKey, updatesKey } from "./entries"
 
 export type InboxNotice = Data.TaggedEnum<{
   assigned: Readonly<{ userId: string }>
@@ -29,6 +30,7 @@ export type InboxNotice = Data.TaggedEnum<{
     threadId: string | null
   }>
   commented: Readonly<{ authorId: string; commentId: string; threadId: string }>
+  t3codeStartFailed: Readonly<{ userId: string; error: T3CodeStartError }>
 }>
 export const InboxNotice = Data.taggedEnum<InboxNotice>()
 
@@ -182,6 +184,14 @@ export const stageInbox = (input: InboxInput) => {
       },
       assigned: ({ userId }) => {
         direct.push(assignedDelivery(userId))
+      },
+      t3codeStartFailed: ({ userId, error }) => {
+        direct.push({
+          userId,
+          key: updatesKey,
+          event: encodeEvent({ kind: "t3code_start_failed", error }),
+          commentId: null
+        })
       }
     })
   }

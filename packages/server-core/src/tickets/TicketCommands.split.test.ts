@@ -440,6 +440,43 @@ const seedOriginal = Effect.gen(function* () {
   })
 })
 
+it.effect(
+  "split keeps another member's T3 Code on the original but can't copy it",
+  () =>
+    Effect.gen(function* () {
+      yield* resetFakes
+      const tickets = yield* TicketCommands.TicketCommands
+      const docs = yield* TicketDocs.TicketDocs
+      const original = yield* seedOriginal
+      const theirs = "t3code:user-2"
+      yield* docs.write("org", "p", original.id, {
+        ...(yield* docs.read("org", "p", original.id)),
+        assignees: [theirs]
+      })
+
+      const copied = yield* tickets
+        .split(original.id, {
+          results: [
+            result("Detail page layout", "feat", [theirs]),
+            result("Sidebar API", "feat", [theirs])
+          ]
+        })
+        .pipe(Effect.flip)
+      const outcome = yield* tickets.split(original.id, {
+        results: [
+          result("Detail page layout", "feat", [theirs]),
+          result("Sidebar API", "feat")
+        ]
+      })
+
+      expect(copied).toMatchObject({
+        _tag: "T3CodeAssigneeRefused",
+        reason: "not_yours"
+      })
+      expect(outcome.retained.assignees).toEqual([theirs])
+    }).pipe(Effect.provide(TestLayer))
+)
+
 it.effect("split retains the original and creates the remaining tickets", () =>
   Effect.gen(function* () {
     yield* resetFakes

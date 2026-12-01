@@ -1111,7 +1111,7 @@ export const ticketActivity = pgTable(
     actorClientId: text("actor_client_id"),
     actorClientName: text("actor_client_name"),
     actorSource: text("actor_source", {
-      enum: ["github", "automation", "import"]
+      enum: ["github", "automation", "import", "t3code"]
     }),
     importedName: text("imported_name"),
     importedSource: text("imported_source", {
@@ -1268,7 +1268,7 @@ export const inboxEntry = pgTable(
     actorClientId: text("actor_client_id"),
     actorClientName: text("actor_client_name"),
     actorSource: text("actor_source", {
-      enum: ["github", "automation", "import"]
+      enum: ["github", "automation", "import", "t3code"]
     }),
     readByClientName: text("read_by_client_name"),
     createdAt: timestamp("created_at", { withTimezone: true })

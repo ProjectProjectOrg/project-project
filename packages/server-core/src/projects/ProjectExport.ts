@@ -14,6 +14,7 @@ import {
   user
 } from "@pp/db/schema"
 import {
+  activityPeople,
   NotFound,
   resolveLibrary,
   blockLookupFor,
@@ -355,9 +356,7 @@ const make = Effect.gen(function* () {
         ...rows.members.map((m) => m.userId),
         ...rows.activity.flatMap((a) => [
           ...(a.actorUserId === null ? [] : [a.actorUserId]),
-          ...(a.change.kind === "assignees_changed"
-            ? [...a.change.added, ...a.change.removed]
-            : [])
+          ...activityPeople(a.change)
         ]),
         ...rows.comments.flatMap((c) =>
           c.authorId === null ? [] : [c.authorId]

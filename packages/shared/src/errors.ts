@@ -367,6 +367,15 @@ export class T3CodeError extends Schema.TaggedError<T3CodeError>()(
   { httpApiStatus: 502 }
 ) {}
 
+export const T3CodeStartError = Schema.Union([
+  T3CodeNotConnected,
+  T3CodeReconnectRequired,
+  T3CodeProjectNotChosen,
+  T3CodeCannotStartThreads,
+  T3CodeError
+])
+export type T3CodeStartError = typeof T3CodeStartError.Type
+
 export class JiraNotConnected extends Schema.TaggedError<JiraNotConnected>()(
   "JiraNotConnected",
   {},
@@ -440,6 +449,15 @@ export class NonMemberAssignees extends Schema.TaggedError<NonMemberAssignees>()
   "NonMemberAssignees",
   { userIds: Schema.Array(Schema.String) },
   { httpApiStatus: 400 }
+) {}
+
+export class T3CodeAssigneeRefused extends Schema.TaggedError<T3CodeAssigneeRefused>()(
+  "T3CodeAssigneeRefused",
+  {
+    assigneeIds: Schema.Array(Schema.String),
+    reason: Schema.Literals(["not_yours", "not_connected"])
+  },
+  { httpApiStatus: 403 }
 ) {}
 
 export class EstimationOff extends Schema.TaggedError<EstimationOff>()(
@@ -758,6 +776,7 @@ export const TicketFieldErrors = [
   UnknownStatus,
   UnknownTags,
   NonMemberAssignees,
+  T3CodeAssigneeRefused,
   EstimationOff,
   EstimateUnitMismatch,
   HierarchyInvalid,

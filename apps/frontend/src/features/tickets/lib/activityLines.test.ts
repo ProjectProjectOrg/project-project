@@ -1,4 +1,5 @@
 import {
+  T3CodeReconnectRequired,
   TicketActivityChange,
   TicketId,
   TypeKey,
@@ -321,6 +322,24 @@ describe("activityLines", () => {
         value: ActivityValue.external({ text: "web", href: null })
       })
     )
+  })
+
+  it("names whose T3 Code couldn't start the ticket, and why", () => {
+    expect(
+      lines({
+        kind: "t3code_start_failed",
+        owner: "u1",
+        error: new T3CodeReconnectRequired({ reason: "expired" })
+      })
+    ).toEqual([
+      {
+        body: ActivityLineBody.verb({
+          verb: m.tickets_activity_t3code_start_failed(),
+          value: ActivityValue.people({ ids: ["u1"] })
+        }),
+        cause: m.tickets_activity_t3code_start_failed_reconnect_expired()
+      }
+    ])
   })
 
   it("appends the cause to every line of a caused change", () => {
