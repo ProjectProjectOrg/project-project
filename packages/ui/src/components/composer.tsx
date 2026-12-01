@@ -194,7 +194,7 @@ function Hint({ className, children }: Readonly<ComponentProps<"span">>) {
     <span
       data-slot="composer-hint"
       className={cn(
-        "flex min-w-0 items-start gap-1.5 px-2.5 py-1.5 text-caption text-muted-foreground",
+        "flex min-w-0 items-start gap-1.5 py-1.5 pr-2.5 pl-2 text-caption text-muted-foreground",
         className
       )}
     >

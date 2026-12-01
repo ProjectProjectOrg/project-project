@@ -12,17 +12,36 @@ export const AttachmentsHandlerLive = HttpApiBuilder.group(
     handlers
       .handle("prepareProject", ({ payload }) =>
         Effect.flatMap(Attachments.Attachments, (attachments) =>
-          attachments.prepare(null, payload)
+          attachments.prepare(Attachments.UploadOwner.ProjectImage(), payload)
         ).pipe(dieOnMarkdown)
       )
       .handle("commitProject", ({ params }) =>
         Effect.flatMap(Attachments.Attachments, (attachments) =>
-          attachments.commit(null, params.attachmentId)
+          attachments.commit(
+            Attachments.UploadOwner.ProjectImage(),
+            params.attachmentId
+          )
+        ).pipe(dieOnMarkdown)
+      )
+      .handle("prepareDraft", ({ payload }) =>
+        Effect.flatMap(Attachments.Attachments, (attachments) =>
+          attachments.prepare(Attachments.UploadOwner.Draft(), payload)
+        ).pipe(dieOnMarkdown)
+      )
+      .handle("commitDraft", ({ params }) =>
+        Effect.flatMap(Attachments.Attachments, (attachments) =>
+          attachments.commit(
+            Attachments.UploadOwner.Draft(),
+            params.attachmentId
+          )
         ).pipe(dieOnMarkdown)
       )
       .handle("prepare", ({ params, payload }) =>
         Effect.flatMap(Attachments.Attachments, (attachments) =>
-          attachments.prepare(params.id, payload)
+          attachments.prepare(
+            Attachments.UploadOwner.Ticket({ ticketId: params.id }),
+            payload
+          )
         ).pipe(dieOnMarkdown)
       )
       .handle("list", ({ query }) =>
@@ -42,7 +61,10 @@ export const AttachmentsHandlerLive = HttpApiBuilder.group(
       )
       .handle("commit", ({ params }) =>
         Effect.flatMap(Attachments.Attachments, (attachments) =>
-          attachments.commit(params.id, params.attachmentId)
+          attachments.commit(
+            Attachments.UploadOwner.Ticket({ ticketId: params.id }),
+            params.attachmentId
+          )
         ).pipe(dieOnMarkdown)
       )
 )

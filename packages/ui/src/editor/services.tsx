@@ -24,6 +24,13 @@ export type TicketTarget = Readonly<{
   ticketId: TicketId
 }>
 
+// Where an upload goes: a ticket, or its project while the ticket is being written.
+export type UploadTarget = Readonly<{
+  orgSlug: string
+  slug: string
+  ticketId: TicketId | null
+}>
+
 export type UploadInput = Readonly<{
   file: File
   signal: AbortSignal
@@ -80,7 +87,7 @@ export type EditorServices = Readonly<{
     scope: Readonly<{ orgSlug: string; slug: string }>
   ) => ReactNode
   LinkPreview: DataComponent<{ url: string }, LinkPreviewView>
-  AttachmentUpload: DataComponent<{ target: TicketTarget }, UploadAttachment>
+  AttachmentUpload: DataComponent<{ target: UploadTarget }, UploadAttachment>
   FigmaLinks: DataComponent<{ target: TicketTarget }, FigmaLinks>
   // Opens the block library (the slash menu's "Browse blocks").
   openBlockGallery: () => void

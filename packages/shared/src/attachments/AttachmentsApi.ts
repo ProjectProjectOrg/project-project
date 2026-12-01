@@ -121,6 +121,49 @@ export const AttachmentsGroup = HttpApiGroup.make("attachments")
       .middleware(ProjectAccess)
   )
   .add(
+    HttpApiEndpoint.post(
+      "prepareDraft",
+      "/orgs/:orgSlug/projects/:slug/attachments/drafts/prepare",
+      {
+        params: ProjectPath,
+        payload: PrepareAttachmentInput,
+        success: PrepareAttachmentResult,
+        error: [
+          AttachmentTooLarge,
+          AttachmentTypeRejected,
+          StorageNotConnected,
+          StorageConfigMissing,
+          StorageError
+        ]
+      }
+    )
+      .annotate(RequiresProject, { attachment: ["upload"] })
+      .middleware(ProjectAccess)
+  )
+  .add(
+    HttpApiEndpoint.post(
+      "commitDraft",
+      "/orgs/:orgSlug/projects/:slug/attachments/drafts/:attachmentId/commit",
+      {
+        params: Schema.Struct({
+          ...ProjectPath.fields,
+          attachmentId: Schema.String
+        }),
+        success: Attachment,
+        error: [
+          AttachmentNotUploaded,
+          AttachmentTooLarge,
+          AttachmentTypeRejected,
+          StorageNotConnected,
+          StorageConfigMissing,
+          StorageError
+        ]
+      }
+    )
+      .annotate(RequiresProject, { attachment: ["upload"] })
+      .middleware(ProjectAccess)
+  )
+  .add(
     HttpApiEndpoint.get("list", "/orgs/:orgSlug/attachments", {
       params: OrgPath,
       query: AttachmentListParams,

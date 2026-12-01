@@ -6,6 +6,7 @@ import {
   CurrentUser,
   isAttachmentDeletable,
   OrgScope,
+  ProjectScope,
   type OrgRole as Role
 } from "@pp/shared"
 import * as DateTime from "effect/DateTime"
@@ -1275,3 +1276,48 @@ for (const imageSlot of ["banner", "icon"]) {
     }
   )
 }
+
+const prepareAs = (owner: Attachments.UploadOwner) =>
+  Attachments.Attachments.pipe(
+    Effect.flatMap((attachments) =>
+      Effect.result(
+        attachments.prepare(owner, {
+          filename: "spec.pdf",
+          contentType: "application/pdf",
+          byteSize: 1024
+        })
+      )
+    ),
+    Effect.provide(
+      Attachments.layer.pipe(
+        Layer.provide(databaseLayer(() => Effect.succeed([]))),
+        Layer.provide(stubOrgStorage),
+        Layer.provide(
+          Layer.mock(S3Storage.S3Storage, {
+            presignPut: () => Effect.succeed("https://signed.example/put")
+          })
+        ),
+        Layer.provide(stubAccess("member"))
+      )
+    ),
+    Effect.provideService(ProjectScope, projectScope("member", "pm"))
+  )
+
+describe("prepare without a ticket", () => {
+  it.effect("takes any allowed file for a ticket still being written", () =>
+    Effect.gen(function* () {
+      const result = yield* prepareAs(Attachments.UploadOwner.Draft())
+      expect(result._tag).toBe("Success")
+    })
+  )
+
+  it.effect("takes only raster images for a project image", () =>
+    Effect.gen(function* () {
+      const result = yield* prepareAs(Attachments.UploadOwner.ProjectImage())
+      expect(result).toMatchObject({
+        _tag: "Failure",
+        failure: { _tag: "AttachmentTypeRejected" }
+      })
+    })
+  )
+})

@@ -263,4 +263,33 @@ describe.skipIf(!databaseUrl)("orphanProject", () => {
         expect((yield* statuses())[expired]).toBeUndefined()
       }).pipe(Effect.provide(layer))
   )
+
+  it.effect("gives a draft upload to the ticket whose body uses it", () =>
+    Effect.gen(function* () {
+      const draft = organizationId
+        .replaceAll("-", "")
+        .slice(0, 26)
+        .toUpperCase()
+      yield* Effect.promise(() =>
+        pool.query(
+          "INSERT INTO attachment_index (id, organization_id, org_slug, project_id, object_key, filename, content_type, byte_size, status, orphaned_at, uploaded_by) VALUES ($1, $2, $3, $4, $1, $1, 'image/png', 1, 'orphaned', now(), 'user-1')",
+          [draft, organizationId, orgSlug, survivor]
+        )
+      )
+      const attachments = yield* Attachments.Attachments
+      yield* attachments.reconcileTicket(
+        orgSlug,
+        "survivor",
+        "SURV-2",
+        `![shot](/api/attachments/${orgSlug}/${draft})`
+      )
+      const row = yield* Effect.promise(() =>
+        pool.query<{ status: string; ticket_id: string | null }>(
+          "SELECT status, ticket_id FROM attachment_index WHERE id = $1",
+          [draft]
+        )
+      )
+      expect(row.rows).toStrictEqual([{ status: "live", ticket_id: "SURV-2" }])
+    }).pipe(Effect.provide(layer))
+  )
 })

@@ -10,6 +10,7 @@ import { Button } from "@pp/ui/button"
 import { Composer } from "@pp/ui/composer"
 import { MentionScopeProvider } from "@pp/ui/editor/mentions/scope"
 import { Input } from "@pp/ui/input"
+import { cn } from "@pp/ui/lib/utils"
 import { PopoverClose } from "@pp/ui/popover"
 import { useNavigate } from "@tanstack/react-router"
 import * as Exit from "effect/Exit"
@@ -32,6 +33,7 @@ import {
   projectsFor,
   projectsRequest
 } from "@/features/projects/atoms/projects"
+import { orgStorage, storageRequest } from "@/features/projects/atoms/storage"
 import { ProjectSelect } from "@/features/projects/components/ProjectSelect"
 import { ProjectContext } from "@/features/projects/hooks/useProject"
 import {
@@ -107,7 +109,9 @@ export function CreateTicketForm({
   const [title, setTitle] = useState(request.title ?? "")
   const initialBody = request.body ?? ""
   const [description, setDescription] = useState(initialBody)
+  const [uploading, setUploading] = useState(false)
   const scope = { orgSlug, slug: slug ?? "" }
+  const attachments = useDraftAttachments(orgSlug, slug)
   const creatorType = useCreatorType({
     ...scope,
     epics: related?.kind !== "subTicket",
@@ -166,7 +170,8 @@ export function CreateTicketForm({
     clearFailure
   } = useCreateSubmission({ create: createTicket, link, done })
   const linkFailed = Submission.$is("linkFailed")(submission)
-  const canSubmit = slug !== null && trimmed !== "" && (!locked || linkFailed)
+  const canSubmit =
+    slug !== null && trimmed !== "" && !uploading && (!locked || linkFailed)
 
   const submit = (event?: FormEvent) => {
     event?.preventDefault()
@@ -223,6 +228,8 @@ export function CreateTicketForm({
             markdown={initialBody}
             editable={!locked}
             onDraftChange={setDescription}
+            onUploadsPendingChange={setUploading}
+            attachments={attachments}
             placeholder={m.tickets_create_dialog_description_placeholder()}
           />
         </MentionScopeProvider>
@@ -260,9 +267,9 @@ export function CreateTicketForm({
           </Composer.Fields>
         )}
         <Composer.Footer>
-          {body === "" && (
-            <Composer.Hint>{startText(creatorType.start)}</Composer.Hint>
-          )}
+          <Composer.Hint className={cn(body !== "" && "invisible")}>
+            {startText(creatorType.start)}
+          </Composer.Hint>
           <Composer.Actions>
             {inCommandMenu ? (
               <Button type="button" variant="ghost" size="sm" onClick={onDone}>
@@ -287,6 +294,15 @@ export function CreateTicketForm({
       </Composer.Tray>
     </form>
   )
+}
+
+function useDraftAttachments(orgSlug: string, slug: string | null) {
+  const storage = useAtomValue(orgStorage(storageRequest(orgSlug)))
+  const uploadsEnabled =
+    slug !== null &&
+    Result.isSuccess(storage) &&
+    storage.value.status === "active"
+  return { orgSlug, slug: slug ?? "", ticketId: null, uploadsEnabled }
 }
 
 function useCreationProject(request: CreateTicketRequest) {

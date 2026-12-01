@@ -237,6 +237,23 @@ export const validateUploadRequest = (input: {
   return null
 }
 
+export type UploadOwner = Data.TaggedEnum<{
+  Ticket: Readonly<{ ticketId: string }>
+  ProjectImage: {}
+  Draft: {}
+}>
+export const UploadOwner = Data.taggedEnum<UploadOwner>()
+
+const ownerTicketId = UploadOwner.$match({
+  Ticket: ({ ticketId }) => ticketId,
+  ProjectImage: () => null,
+  Draft: () => null
+})
+
+const ownerRejectsType = (owner: UploadOwner, contentType: string) =>
+  UploadOwner.$is("ProjectImage")(owner) &&
+  !isRasterImageContentType(contentType)
+
 export type AttachmentUploadError =
   | NotFound
   | AttachmentTooLarge
@@ -249,7 +266,7 @@ export class Attachments extends Context.Service<
   Attachments,
   Readonly<{
     prepare: (
-      ticketId: string | null,
+      owner: UploadOwner,
       input: Omit<PrepareAttachmentInput, "byteSize"> & {
         readonly byteSize?: number
       }
@@ -259,7 +276,7 @@ export class Attachments extends Context.Service<
       ProjectScope
     >
     commit: (
-      ticketId: string | null,
+      owner: UploadOwner,
       attachmentId: string
     ) => Effect.Effect<
       Attachment,
@@ -425,7 +442,7 @@ const make = Effect.gen(function* () {
     or(publishedProject(projectIndex), isNull(projectIndex.slug))!
 
   const prepare = Effect.fn("Attachments.prepare")(function* (
-    ticketId: string | null,
+    owner: UploadOwner,
     input: Omit<PrepareAttachmentInput, "byteSize"> & {
       readonly byteSize?: number
     }
@@ -433,12 +450,11 @@ const make = Effect.gen(function* () {
     const { orgSlug, slug, userId, organizationId, projectId } =
       yield* ProjectScope
 
-    if (ticketId === null) {
-      if (!isRasterImageContentType(input.contentType))
-        return yield* new AttachmentTypeRejected({
-          contentType: input.contentType
-        })
-    }
+    if (ownerRejectsType(owner, input.contentType))
+      return yield* new AttachmentTypeRejected({
+        contentType: input.contentType
+      })
+    const ticketId = ownerTicketId(owner)
 
     const invalid = validateUploadRequest(input)
     if (invalid) return yield* Effect.fail(uploadRejection(invalid))
@@ -492,10 +508,11 @@ const make = Effect.gen(function* () {
   })
 
   const commit = Effect.fn("Attachments.commit")(function* (
-    ticketId: string | null,
+    owner: UploadOwner,
     attachmentId: string
   ) {
     const { orgSlug, projectId } = yield* ProjectScope
+    const ticketId = ownerTicketId(owner)
 
     const rows = yield* db
       .select()
@@ -516,7 +533,7 @@ const make = Effect.gen(function* () {
     const row = rows[0]
     if (!row) return yield* new NotFound()
 
-    if (row.status === "live") {
+    if (row.status !== "pending") {
       return toAttachment(row)
     }
 
@@ -535,13 +552,12 @@ const make = Effect.gen(function* () {
     }
 
     const observedContentType = head.contentType ?? row.contentType
-    const invalid =
-      ticketId === null && !isRasterImageContentType(observedContentType)
-        ? AttachmentValidationError.type({ contentType: observedContentType })
-        : validateUploadRequest({
-            contentType: observedContentType,
-            byteSize: head.byteSize
-          })
+    const invalid = ownerRejectsType(owner, observedContentType)
+      ? AttachmentValidationError.type({ contentType: observedContentType })
+      : validateUploadRequest({
+          contentType: observedContentType,
+          byteSize: head.byteSize
+        })
 
     const sizeMismatch = head.byteSize !== row.byteSize
 
@@ -632,7 +648,7 @@ const make = Effect.gen(function* () {
     ticketId: string,
     file: Readonly<{ filename: string; contentType: string; bytes: Uint8Array }>
   ) {
-    const prepared = yield* prepare(ticketId, {
+    const prepared = yield* prepare(UploadOwner.Ticket({ ticketId }), {
       filename: file.filename,
       contentType: file.contentType,
       byteSize: file.bytes.byteLength
@@ -653,7 +669,7 @@ const make = Effect.gen(function* () {
           Effect.fail(mapS3Unavailable(error))
         )
       )
-    return yield* commit(ticketId, prepared.id)
+    return yield* commit(UploadOwner.Ticket({ ticketId }), prepared.id)
   })
 
   const resolveForServing = Effect.fn("Attachments.resolveForServing")(
@@ -1035,6 +1051,18 @@ const make = Effect.gen(function* () {
       }
 
       if (statuses.toLive.length > 0) {
+        yield* db
+          .update(attachmentIndex)
+          .set({ ticketId })
+          .where(
+            and(
+              inArray(attachmentIndex.id, statuses.toLive),
+              eq(attachmentIndex.status, "orphaned"),
+              eq(attachmentIndex.projectId, projectId),
+              isNull(attachmentIndex.ticketId)
+            )
+          )
+          .pipe(Effect.orDie)
         yield* db
           .update(attachmentIndex)
           .set({ status: "live", orphanedAt: null })

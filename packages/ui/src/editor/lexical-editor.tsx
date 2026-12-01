@@ -52,7 +52,10 @@ import { SubmitShortcutPlugin } from "../editor/submit-shortcut-plugin"
 import { editorTheme } from "../editor/theme"
 import { cn } from "../lib/utils"
 import { AttachmentExtension } from "./attachments/attachment-extension"
-import { AttachmentsPlugin } from "./attachments/attachments-plugin"
+import {
+  AttachmentsPlugin,
+  PendingUploadsPlugin
+} from "./attachments/attachments-plugin"
 import { HintExtension } from "./blocks/definition-mode"
 import { hasBlockGutter, type EditorBlocks } from "./blocks/editor-blocks"
 import { EditorBlocksProvider } from "./blocks/editor-blocks-context"
@@ -95,6 +98,8 @@ export interface LexicalEditorProps {
   onDraftChange?: (markdown: string) => void
   onSubmit?: () => void
   onStatusChange?: (status: SaveStatus) => void
+  // True while an attachment is uploading or failed, so it isn't in the markdown yet.
+  onUploadsPendingChange?: (pending: boolean) => void
   debounceMs?: number
   className?: string
   placeholder?: string
@@ -149,6 +154,7 @@ export function LexicalEditor({
   onDraftChange,
   onSubmit,
   onStatusChange,
+  onUploadsPendingChange,
   debounceMs = 600,
   className,
   placeholder = m.editor_placeholder(),
@@ -286,7 +292,7 @@ export function LexicalEditor({
   const submitHint = useId()
   const figmaOrgSlug = attachments?.orgSlug
   const figmaProjectSlug = attachments?.slug
-  const figmaTicketId = attachments?.ticketId
+  const figmaTicketId = attachments?.ticketId ?? undefined
   const figmaTarget = useMemo(
     () =>
       figmaOrgSlug === undefined ||
@@ -348,6 +354,9 @@ export function LexicalEditor({
               slug={attachments.slug}
               ticketId={attachments.ticketId}
             />
+          ) : null}
+          {onUploadsPendingChange !== undefined ? (
+            <PendingUploadsPlugin onChange={onUploadsPendingChange} />
           ) : null}
           {onSubmit !== undefined ? (
             <>

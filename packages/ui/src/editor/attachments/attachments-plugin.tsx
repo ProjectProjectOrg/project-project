@@ -12,7 +12,10 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import {
   $createTextNode,
+  $getSelection,
   $insertNodes,
+  $isParagraphNode,
+  $isRangeSelection,
   $nodesOfType,
   COMMAND_PRIORITY_LOW,
   DRAGOVER_COMMAND,
@@ -25,14 +28,18 @@ import { useMountedRef } from "../../hooks/useMountedRef"
 import { m } from "../messages"
 import {
   useEditorServices,
-  type TicketTarget,
-  type UploadAttachment
+  type UploadAttachment,
+  type UploadTarget
 } from "../services"
-import { AttachmentNode, $createAttachmentNode } from "./attachment-node"
+import {
+  AttachmentNode,
+  $createAttachmentNode,
+  $isAttachmentNode
+} from "./attachment-node"
 import { PastedPart, splitPastedAttachments } from "./pasted-attachments"
 import { staleUploadIds } from "./stale-uploads"
 
-export type AttachmentsPluginProps = TicketTarget
+export type AttachmentsPluginProps = UploadTarget
 
 export function AttachmentsPlugin(target: AttachmentsPluginProps) {
   const { AttachmentUpload } = useEditorServices()
@@ -41,6 +48,40 @@ export function AttachmentsPlugin(target: AttachmentsPluginProps) {
       {(upload) => <AttachmentCommands upload={upload} />}
     </AttachmentUpload>
   )
+}
+
+// A caret right after a file tile is drawn as tall as the tile, half hidden by its edge.
+function $breakAfterFileTile() {
+  const selection = $getSelection()
+  if (!$isRangeSelection(selection) || !selection.isCollapsed()) return
+  const { anchor } = selection
+  if (anchor.type !== "element") return
+  const parent = anchor.getNode()
+  if (!$isParagraphNode(parent)) return
+  const last = parent.getLastChild()
+  if (anchor.offset !== parent.getChildrenSize()) return
+  if (!$isAttachmentNode(last) || last.getKind() === "image") return
+  selection.insertParagraph()
+}
+
+export function PendingUploadsPlugin({
+  onChange
+}: Readonly<{ onChange: (pending: boolean) => void }>) {
+  const [editor] = useLexicalComposerContext()
+  useEffect(() => {
+    let last = false
+    return editor.registerUpdateListener(({ editorState }) => {
+      const pending = editorState.read(() =>
+        $nodesOfType(AttachmentNode).some(
+          (node) => node.getUploadId() !== undefined
+        )
+      )
+      if (pending === last) return
+      last = pending
+      onChange(pending)
+    })
+  }, [editor, onChange])
+  return null
 }
 
 function AttachmentCommands({
@@ -110,6 +151,7 @@ function AttachmentCommands({
       const list = Array.from(files)
       if (list.length === 0) return
       setRejection(null)
+      let inserted = false
       for (const file of list) {
         const contentType = attachmentUploadContentType(file.name, file.type)
         if (!isAllowedAttachmentContentType(contentType)) {
@@ -140,8 +182,10 @@ function AttachmentCommands({
             })
           ])
         })
+        inserted = true
         startUpload(uploadId, file)
       }
+      if (inserted) editor.update($breakAfterFileTile)
     },
     [editor, startUpload]
   )
