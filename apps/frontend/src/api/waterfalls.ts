@@ -57,7 +57,7 @@ export function watchWaterfalls(router: AnyRouter, registry: AtomRegistry) {
   router.subscribe("onBeforeLoad", () => {
     known = new Set(queryKeys(registry))
   })
-  router.subscribe("onResolved", () => {
+  router.subscribe("onRendered", () => {
     const route = router.state.matches.at(-1)?.routeId ?? "?"
     for (const key of queryKeys(registry)) {
       if (known.has(key) || !empty(registry, key)) continue
