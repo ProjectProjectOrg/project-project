@@ -188,4 +188,13 @@ describe("activityItems", () => {
       ])
     ).toEqual(["later", "out", "epic", "old"])
   })
+
+  it("leaves joining and quickly leaving the same sprint apart", () => {
+    expect(
+      lines([
+        membership("out", "2026-10-16T12:00:05", "group_removed", "Sprint 12"),
+        membership("in", "2026-10-16T12:00:00", "group_added", "Sprint 12")
+      ])
+    ).toEqual(["out", "in"])
+  })
 })

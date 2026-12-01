@@ -122,6 +122,7 @@ const sprintMembership = (entry: TicketActivityEntry) => {
 
 const pairs = (a: SprintMembership, b: SprintMembership) =>
   a.direction !== b.direction &&
+  a.name !== b.name &&
   a.entry.cause === b.entry.cause &&
   Math.abs(a.entry.occurredAt.getTime() - b.entry.occurredAt.getTime()) <=
     SPRINT_MOVE_WINDOW_MS
