@@ -21,7 +21,9 @@ Page loaders start independent reads together once their inputs are known. Mount
 reads without awaiting them unless their result determines authentication,
 access, existence, or a redirect. Preserve genuine permission prerequisites.
 Components remain able to start a missing read if router loader data is reused
-after its atom has expired.
+after its atom has expired. In dev, `api/waterfalls.ts` logs a `[waterfall]`
+warning when a route renders a read that neither a loader nor an earlier page
+started, and that has no cached or preloaded value.
 
 Start ticket detail and comments together, including during ticket hover
 prefetch. On a cold open, keep the full-screen loader up until the ticket route

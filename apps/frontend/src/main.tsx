@@ -13,6 +13,7 @@ import ReactDOM from "react-dom/client"
 import { m } from "@/paraglide/messages"
 
 import { SNAPSHOT_STORAGE_KEY } from "./api/querySnapshot"
+import { watchWaterfalls } from "./api/waterfalls"
 import { createSessionCache } from "./features/auth/lib/sessionCache"
 import { signedInViewer } from "./features/auth/lib/viewerCookie"
 import { appHotkeys } from "./lib/appHotkeys"
@@ -27,8 +28,8 @@ provideEditorMessages(m)
 
 const history = createBrowserHistory()
 const sessions = createSessionCache(
-  (registry) =>
-    createRouter({
+  (registry) => {
+    const router = createRouter({
       routeTree,
       history,
       parseSearch,
@@ -37,7 +38,10 @@ const sessions = createSessionCache(
       scrollRestoration: true,
       scrollToTopSelectors: ["[data-scroll-root]"],
       context: { registry }
-    }),
+    })
+    if (import.meta.env.DEV) watchWaterfalls(router, registry)
+    return router
+  },
   import.meta.env.BUILD_ID,
   signedInViewer()
 )
