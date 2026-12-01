@@ -47,6 +47,25 @@ describe("pp inbox list", () => {
     expect(text).toContain("moved it from todo to done")
   })
 
+  it("says why T3 Code couldn't start a ticket", () => {
+    const text = human(
+      [
+        presentInboxEntry({
+          ...entry,
+          kind: "updates",
+          actor: { kind: "system", source: "t3code" },
+          latest: {
+            kind: "t3code_start_failed",
+            error: { _tag: "T3CodeReconnectRequired", reason: "revoked" }
+          },
+          excerpt: null
+        })
+      ],
+      "details"
+    )
+    expect(text).toContain("T3CodeReconnectRequired: revoked")
+  })
+
   it("leaves anything that isn't an entry as it is", () => {
     expect(presentInboxEntry({ other: true })).toEqual({ other: true })
   })
