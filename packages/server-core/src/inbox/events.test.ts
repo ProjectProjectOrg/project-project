@@ -179,9 +179,27 @@ describe("stageInbox", () => {
         changes: statusTo("done").map((entry) => ({
           ...entry,
           cause: "git_automation" as const
-        }))
+        })),
+        finished: new Set(["done"])
       })
     ).toMatchObject({ notify: true, actor: { actorKind: "system" } })
+  })
+
+  it("tells no subscribers when GitHub moves a ticket, but still resolves and unblocks", () => {
+    expect(
+      stageInbox({
+        ...base,
+        changes: statusTo("done").map((entry) => ({
+          ...entry,
+          cause: "git_automation" as const
+        })),
+        finished: new Set(["done"])
+      })
+    ).toMatchObject({
+      subscribers: [],
+      resolve: [{ kind: "finished" }],
+      unblockWith: ["done"]
+    })
   })
 
   it("tells subscribers about a comment and clears its author's mention in that thread", () => {
