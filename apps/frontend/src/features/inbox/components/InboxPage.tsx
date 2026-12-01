@@ -35,7 +35,10 @@ import {
   type InboxRequest
 } from "@/features/inbox/atoms/inbox"
 import { InboxEntryRow } from "@/features/inbox/components/InboxEntryRow"
-import { InboxTicketPane } from "@/features/inbox/components/InboxTicketPane"
+import {
+  InboxProjectChanges,
+  InboxTicketPane
+} from "@/features/inbox/components/InboxTicketPane"
 import { useInboxPolling } from "@/features/inbox/hooks/useInboxPolling"
 import { unreadCount } from "@/features/inbox/lib/entries"
 import {
@@ -282,7 +285,13 @@ function InboxView({
   )
   const ticket =
     selected === null ? null : (
-      <InboxTicketPane key={selected.id} req={req} entry={selected} />
+      <>
+        <InboxProjectChanges
+          orgSlug={req.params.orgSlug}
+          slug={selected.ticket.projectSlug}
+        />
+        <InboxTicketPane key={selected.id} req={req} entry={selected} />
+      </>
     )
   if (!wide)
     return ticket === null ? (

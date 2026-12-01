@@ -80,7 +80,6 @@ function Ticket({
     [orgSlug, slug, entry.ticket.id]
   )
   useCommandScope(scope)
-  useProjectChanges(orgSlug, slug, NO_REWARM)
   useProjectGitStatePolling(orgSlug, slug, gitConnected)
   useReadWhenLoaded(
     req,
@@ -99,6 +98,14 @@ function Ticket({
       />
     </HotkeysProvider>
   )
+}
+
+export function InboxProjectChanges({
+  orgSlug,
+  slug
+}: Readonly<{ orgSlug: string; slug: string }>) {
+  useProjectChanges(orgSlug, slug, NO_REWARM)
+  return null
 }
 
 export function InboxTicketPane({
