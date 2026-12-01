@@ -1,3 +1,4 @@
+import { t3CodeAssigneeOwner } from "@pp/shared"
 import {
   AnimatePresence,
   motion,
@@ -17,6 +18,7 @@ import {
   AvatarGroupCount,
   AvatarImage
 } from "./avatar"
+import { T3CodeMark } from "./icons"
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip"
 
 export type AvatarSubject = Readonly<{
@@ -66,11 +68,25 @@ export function MemberAvatar({
     () => (member.image ? undefined : orbAvatarUrl(member.id, size)),
     [member.id, member.image, size]
   )
+  const labelling =
+    label === undefined
+      ? { "aria-hidden": true }
+      : { role: "img", "aria-label": label }
+  if (t3CodeAssigneeOwner(member.id) !== null)
+    return (
+      <Avatar
+        {...labelling}
+        className={cn("inline-flex", className)}
+        style={{ width: size, height: size }}
+      >
+        <AvatarFallback>
+          <T3CodeMark size={Math.round(size * 0.6)} />
+        </AvatarFallback>
+      </Avatar>
+    )
   return (
     <Avatar
-      {...(label === undefined
-        ? { "aria-hidden": true }
-        : { role: "img", "aria-label": label })}
+      {...labelling}
       className={cn("inline-flex", className)}
       style={{ width: size, height: size }}
     >
