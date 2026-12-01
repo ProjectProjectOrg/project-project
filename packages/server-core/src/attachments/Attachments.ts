@@ -533,7 +533,7 @@ const make = Effect.gen(function* () {
     const row = rows[0]
     if (!row) return yield* new NotFound()
 
-    if (row.status === "live") {
+    if (row.status !== "pending") {
       return toAttachment(row)
     }
 
