@@ -9,6 +9,7 @@ import {
   type ReactNode,
   type RefObject
 } from "react"
+import { flushSync } from "react-dom"
 
 import type { ItemRect } from "../hooks/useFluidHover"
 import { cn } from "../lib/utils"
@@ -203,9 +204,14 @@ export function ListHoverScope({
     }
     root.addEventListener("scroll", onScroll, { passive: true })
     const scrolling = new MutationObserver(() => {
-      if (scrollRoot?.hasAttribute("data-scroll-active"))
+      if (scrollRoot?.hasAttribute("data-scroll-active")) {
         scrolled.current = true
-      schedule()
+        schedule()
+        return
+      }
+      // The highlight shows again this frame: move it to the row now, not after a paint on the old one.
+      cancelAnimationFrame(frame.current)
+      flushSync(track)
     })
     if (scrollRoot) {
       scrolling.observe(scrollRoot, { attributeFilter: ["data-scroll-active"] })
@@ -240,7 +246,7 @@ export function ListHoverScope({
       cancelAnimationFrame(frame.current)
       litRow.current?.removeAttribute("data-hover-highlight")
     }
-  }, [schedule])
+  }, [schedule, track])
 
   const itemRects: Array<ItemRect | undefined> = []
   if (hovered !== null) itemRects[hovered.index] = hovered.rect
