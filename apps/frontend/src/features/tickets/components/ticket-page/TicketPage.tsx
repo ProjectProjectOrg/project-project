@@ -223,7 +223,10 @@ export function TicketPage({
                   />
                 </MetaRow>
               )}
-              <TicketAgents ticketId={ticket.id} />
+              <TicketAgents
+                ticketId={ticket.id}
+                archived={ticket.archivedAt !== null}
+              />
               <TicketDesignLinks ticket={ticket} />
             </div>
           </aside>

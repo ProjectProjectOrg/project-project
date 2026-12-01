@@ -1,4 +1,4 @@
-import { useAtomSet, useAtomValue } from "@effect/atom-react"
+import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import type {
   AgentStart,
   T3CodeCapabilities,
@@ -55,15 +55,18 @@ const agentDetail = (
 
 const NO_STARTS: ReadonlyArray<AgentStart> = []
 
-export function TicketAgents({ ticketId }: Readonly<{ ticketId: TicketId }>) {
+type TicketAgentsProps = Readonly<{ ticketId: TicketId; archived: boolean }>
+
+export function TicketAgents(props: TicketAgentsProps) {
   const connected = useT3CodeConnected()
-  return connected ? <ConnectedAgents ticketId={ticketId} /> : null
+  return connected ? <ConnectedAgents {...props} /> : null
 }
 
-function ConnectedAgents({ ticketId }: Readonly<{ ticketId: TicketId }>) {
+function ConnectedAgents({ ticketId, archived }: TicketAgentsProps) {
   const { orgSlug, slug } = useProjectRoute()
   const req = ticketRequest(orgSlug, slug, ticketId)
   const startsResult = useAtomValue(ticketAgents(req))
+  const reload = useAtomRefresh(ticketAgents(req))
   const starts = Result.isSuccess(startsResult) ? startsResult.value : NO_STARTS
   const attempt = useAtomValue(startAgentAtom(req))
   const start = useAtomSet(startAgentAtom(req))
@@ -77,6 +80,8 @@ function ConnectedAgents({ ticketId }: Readonly<{ ticketId: TicketId }>) {
   const openPage = useOpenTicketPage(ticketId)
   const busy = attempt.waiting
   const failed = !busy && Result.isFailure(attempt) && last !== null
+  if (archived && starts.length === 0 && Result.isSuccess(startsResult))
+    return null
   return (
     <MetaRow inset="control" label={m.agents_title()}>
       {busy && last !== null ? (
@@ -112,17 +117,35 @@ function ConnectedAgents({ ticketId }: Readonly<{ ticketId: TicketId }>) {
           </span>
         </div>
       ) : null}
-      <AgentThreads starts={starts} capabilities={capabilities} />
-      <Button
-        variant="ghost"
-        size="sm"
-        tone="muted"
-        onClick={() => openPage("ticketAgent")}
-      >
-        {starts.length === 0 && !busy && !failed
-          ? m.agents_start()
-          : m.agents_start_another()}
-      </Button>
+      {Result.isFailure(startsResult) ? (
+        <div role="alert" className="flex flex-col items-start gap-1 px-2.5">
+          <p className="text-caption text-destructive">
+            {errorMessage(Cause.squash(startsResult.cause))}
+          </p>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-ml-2.5"
+            onClick={reload}
+          >
+            {m.agents_retry()}
+          </Button>
+        </div>
+      ) : (
+        <AgentThreads starts={starts} capabilities={capabilities} />
+      )}
+      {archived ? null : (
+        <Button
+          variant="ghost"
+          size="sm"
+          tone="muted"
+          onClick={() => openPage("ticketAgent")}
+        >
+          {starts.length === 0 && !busy && !failed
+            ? m.agents_start()
+            : m.agents_start_another()}
+        </Button>
+      )}
     </MetaRow>
   )
 }
