@@ -28,6 +28,6 @@ export const AUTO_LINK_MATCHERS = [URL_MATCHER, EMAIL_MATCHER]
 export interface AttachmentsTarget {
   readonly orgSlug: string
   readonly slug: string
-  readonly ticketId: TicketId
+  readonly ticketId: TicketId | null
   readonly uploadsEnabled: boolean
 }

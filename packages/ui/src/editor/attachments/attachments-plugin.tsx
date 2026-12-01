@@ -25,14 +25,14 @@ import { useMountedRef } from "../../hooks/useMountedRef"
 import { m } from "../messages"
 import {
   useEditorServices,
-  type TicketTarget,
-  type UploadAttachment
+  type UploadAttachment,
+  type UploadTarget
 } from "../services"
 import { AttachmentNode, $createAttachmentNode } from "./attachment-node"
 import { PastedPart, splitPastedAttachments } from "./pasted-attachments"
 import { staleUploadIds } from "./stale-uploads"
 
-export type AttachmentsPluginProps = TicketTarget
+export type AttachmentsPluginProps = UploadTarget
 
 export function AttachmentsPlugin(target: AttachmentsPluginProps) {
   const { AttachmentUpload } = useEditorServices()

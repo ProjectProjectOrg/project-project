@@ -45,7 +45,7 @@ export type UploadedAttachment = Readonly<{
 export type UploadAttachmentRequest = Readonly<{
   orgSlug: string
   slug: string
-  id: TicketId
+  id: TicketId | null
 }>
 
 export type UploadProjectImageRequest = Readonly<{
@@ -56,7 +56,7 @@ export type UploadProjectImageRequest = Readonly<{
 export const uploadAttachmentRequest = (
   orgSlug: string,
   slug: string,
-  id: TicketId
+  id: TicketId | null
 ) => ({ orgSlug, slug, id })
 
 export const uploadProjectImageRequest = (orgSlug: string, slug: string) => ({
@@ -114,26 +114,38 @@ export const uploadAttachment = Atom.family((req: UploadAttachmentRequest) =>
   Api.runtime.fn(
     Effect.fn("uploadAttachment")(function* (input: UploadAttachmentInput) {
       yield* ensureNotAborted(input)
+      const { orgSlug, slug, id } = req
+      const payload = {
+        filename: input.file.name,
+        contentType: attachmentUploadContentType(
+          input.file.name,
+          input.file.type
+        ),
+        byteSize: input.file.size
+      }
       const prepared = yield* Api.use((client) =>
-        client.attachments.prepare({
-          params: req,
-          payload: {
-            filename: input.file.name,
-            contentType: attachmentUploadContentType(
-              input.file.name,
-              input.file.type
-            ),
-            byteSize: input.file.size
-          }
-        })
+        id === null
+          ? client.attachments.prepareDraft({
+              params: { orgSlug, slug },
+              payload
+            })
+          : client.attachments.prepare({
+              params: { orgSlug, slug, id },
+              payload
+            })
       )
       yield* ensureNotAborted(input)
       yield* transferAttachment(input, prepared.uploadUrl)
       yield* ensureNotAborted(input)
+      const attachmentId = prepared.id
       const committed = yield* Api.use((client) =>
-        client.attachments.commit({
-          params: { ...req, attachmentId: prepared.id }
-        })
+        id === null
+          ? client.attachments.commitDraft({
+              params: { orgSlug, slug, attachmentId }
+            })
+          : client.attachments.commit({
+              params: { orgSlug, slug, id, attachmentId }
+            })
       )
       yield* Reactivity.invalidate([Keys.attachments(req.orgSlug)])
       return {

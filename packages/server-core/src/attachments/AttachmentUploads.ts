@@ -137,7 +137,10 @@ const make = Effect.gen(function* () {
       )
     )
       return yield* new StorageConfigMissing()
-    const prepared = yield* attachments.prepare(ticketId, input)
+    const prepared = yield* attachments.prepare(
+      Attachments.UploadOwner.Ticket({ ticketId }),
+      input
+    )
     const attachmentId = yield* decodeAttachmentId(prepared.id).pipe(
       Effect.orDie
     )
@@ -285,7 +288,10 @@ const make = Effect.gen(function* () {
                 )
             }
             const { id, url, filename, contentType } =
-              yield* attachments.commit(grant.ticketId, grant.attachmentId)
+              yield* attachments.commit(
+                Attachments.UploadOwner.Ticket({ ticketId: grant.ticketId }),
+                grant.attachmentId
+              )
             return { id, url, filename, contentType }
           }).pipe(Effect.provideService(ProjectScope, scope))
         )

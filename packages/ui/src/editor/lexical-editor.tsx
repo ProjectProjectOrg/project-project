@@ -286,7 +286,7 @@ export function LexicalEditor({
   const submitHint = useId()
   const figmaOrgSlug = attachments?.orgSlug
   const figmaProjectSlug = attachments?.slug
-  const figmaTicketId = attachments?.ticketId
+  const figmaTicketId = attachments?.ticketId ?? undefined
   const figmaTarget = useMemo(
     () =>
       figmaOrgSlug === undefined ||
