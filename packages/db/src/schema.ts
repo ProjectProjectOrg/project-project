@@ -42,7 +42,8 @@ import {
   AgentProvider,
   AvatarSource,
   ChipColors,
-  EditorPreference
+  EditorPreference,
+  type T3CodeModelSelection
 } from "@pp/shared"
 import type {
   ProjectImport,
@@ -1730,6 +1731,7 @@ export const agentStart = pgTable(
     location: text("location").notNull(),
     threadId: text("thread_id").notNull(),
     link: text("link"),
+    modelSelection: jsonb("model_selection").$type<T3CodeModelSelection>(),
     startedAt: timestamp("started_at", { withTimezone: true }).notNull()
   },
   (t) => [

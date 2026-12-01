@@ -260,6 +260,31 @@ const slackMessage = ({ reason }: SlackError) => {
   }
 }
 
+const t3CodeMessage = ({ reason, detail }: T3CodeError) => {
+  if (detail !== undefined) return m.t3code_error_refused({ detail })
+  switch (reason) {
+    case "t3code_unreachable":
+    case "t3code_verify_unreachable":
+      return m.t3code_error_unreachable()
+    case "t3code_thread_unreadable":
+    case "t3code_capabilities_unreadable":
+    case "t3code_projects_unreadable":
+    case "t3code_identity_unreadable":
+      return m.t3code_error_unreadable()
+    case "t3code_registration_failed":
+    case "t3code_authorize_failed":
+    case "t3code_token_exchange_failed":
+    case "t3code_token_invalid":
+    case "t3code_oauth_state_invalid":
+    case "t3code_issuer_mismatch":
+      return m.t3code_error_sign_in_failed()
+    case "t3code_secret_storage_unavailable":
+      return m.t3code_error_storage_unavailable()
+    default:
+      return m.t3code_error_generic()
+  }
+}
+
 type Messages = {
   readonly [K in AppError["_tag"]]: (
     error: Extract<AppError, Readonly<{ _tag: K }>>
@@ -415,12 +440,7 @@ const messages: Messages = {
     }),
   T3CodeProjectNotChosen: () => m.t3code_error_project_not_chosen(),
   T3CodeCannotStartThreads: () => m.t3code_error_cannot_start_threads(),
-  T3CodeError: ({ reason, detail }) =>
-    reason === "t3code_unreachable"
-      ? m.t3code_error_unreachable()
-      : detail === undefined
-        ? m.t3code_error_generic()
-        : m.t3code_error_refused({ detail }),
+  T3CodeError: t3CodeMessage,
   JiraNotConnected: () => m.jira_import_error_not_connected(),
   JiraReconnectRequired: () => m.jira_import_error_reconnect(),
   JiraAccessDenied: () => m.jira_import_error_access_denied(),

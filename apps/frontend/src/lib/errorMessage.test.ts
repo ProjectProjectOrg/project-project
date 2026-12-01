@@ -8,7 +8,8 @@ import {
   UnknownType,
   LibraryConflict,
   LibraryContentRejected,
-  StatusChangeRejected
+  StatusChangeRejected,
+  T3CodeError
 } from "@pp/shared"
 import { HttpClientError, TransportError } from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
@@ -134,6 +135,16 @@ describe("invalid request", () => {
       )
     ).toBe(
       "The server couldn't read this request. Refresh the page and try again."
+    )
+  })
+})
+
+describe("T3 Code errors", () => {
+  it("asks to update T3 Code when its reply can't be read", () => {
+    expect(
+      errorMessage(new T3CodeError({ reason: "t3code_thread_unreadable" }))
+    ).toBe(
+      "Your T3 Code answered in a way ProjectProject doesn't understand. Update T3 Code and try again."
     )
   })
 })

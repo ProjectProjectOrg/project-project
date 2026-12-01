@@ -1,16 +1,16 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
-import { type AgentStart, ticketPromptValues } from "@pp/shared"
+import { type StartAgentInput, ticketPromptValues } from "@pp/shared"
 import { Button } from "@pp/ui/button"
 import { Composer } from "@pp/ui/composer"
-import * as Cause from "effect/Cause"
+import { T3CodeMark } from "@pp/ui/icons"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as Match from "effect/Match"
 import * as Random from "effect/Random"
 import * as Result from "effect/reactivity/AsyncResult"
 import { type FormEvent, useState } from "react"
 
-import { startAgentAtom } from "@/features/agents/atoms/agents"
+import { lastAgentStart, startAgentAtom } from "@/features/agents/atoms/agents"
+import { withInstructions } from "@/features/agents/lib/startPrompt"
 import {
   t3codeCapabilitiesAtom,
   t3codeCapabilitiesRequest,
@@ -32,7 +32,6 @@ import {
 import type { TicketPageProps } from "@/features/tickets/components/command-pages/TicketFieldCommands"
 import { TicketIdText } from "@/features/tickets/components/TicketIdText"
 import { ticketUrl } from "@/features/tickets/lib/ticketClipboard"
-import { errorMessage } from "@/lib/errorMessage"
 import { m } from "@/paraglide/messages"
 
 import { PromptEditor } from "./prompt-editor/PromptEditor"
@@ -50,6 +49,8 @@ const newRequestId = () =>
       ([a, b]) => `start-${a.toString(36).slice(2)}${b.toString(36).slice(2)}`
     )
   )
+
+type Draft = Readonly<{ mode: "note" | "full"; text: string }>
 
 const blocker = (readiness: StartReadiness) =>
   Match.value(readiness).pipe(
@@ -98,13 +99,12 @@ export function TicketT3CodeStartPage({
       ticketDetail(ticketRequest(ticket.orgSlug, ticket.slug, ticket.ticketId))
     )
   )
-  const start = useAtomSet(startAgentAtom, { mode: "promiseExit" })
-  const [prompt, setPrompt] = useState<string | null>(null)
+  const req = ticketRequest(ticket.orgSlug, ticket.slug, ticket.ticketId)
+  const start = useAtomSet(startAgentAtom(req))
+  const setLast = useAtomSet(lastAgentStart(req))
+  const [draft, setDraft] = useState<Draft>({ mode: "note", text: "" })
   const [clientRequestId] = useState(newRequestId)
   const [overrides, setOverrides] = useState<Partial<StartChoices>>({})
-  const [busy, setBusy] = useState(false)
-  const [failure, setFailure] = useState<string | null>(null)
-  const [started, setStarted] = useState<AgentStart | null>(null)
 
   const readiness =
     profile === null ? null : startReadiness(profile, projects, ticket.slug)
@@ -125,34 +125,43 @@ export function TicketT3CodeStartPage({
     (StartReadiness.$is("noProject")(readiness) && choices.t3Project !== null)
       ? null
       : blocker(readiness)
-  const canStart = blocked === null && !busy && started === null
+  const template = settings?.promptTemplate ?? settings?.defaultPromptTemplate
+  const canStart = blocked === null && template !== undefined
 
   const openSettings = () => {
     env.navigate(SETTINGS_PATH)
     env.close()
   }
 
-  const submit = async (event?: FormEvent) => {
+  const promptTemplate = (template: string) => {
+    if (draft.mode === "full") return draft.text
+    const note = draft.text.trim()
+    return note === "" ? undefined : withInstructions(template, note)
+  }
+
+  const submit = (event?: FormEvent) => {
     event?.preventDefault()
     if (!canStart) return
-    setBusy(true)
-    setFailure(null)
-    const exit = await start({
-      orgSlug: ticket.orgSlug,
-      slug: ticket.slug,
-      ticketId: ticket.ticketId,
-      input: {
-        provider: "t3code",
-        clientRequestId,
-        promptTemplate: prompt ?? undefined,
-        t3Project: overrides.t3Project ?? undefined,
-        modelSelection: overrides.modelSelection,
-        workspace: overrides.workspace
-      }
+    const input: StartAgentInput = {
+      provider: "t3code",
+      clientRequestId,
+      promptTemplate: promptTemplate(template),
+      t3Project: overrides.t3Project ?? undefined,
+      modelSelection: overrides.modelSelection,
+      workspace: overrides.workspace
+    }
+    setLast({ input, modelSelection: choices.modelSelection })
+    start(input)
+    env.close()
+  }
+
+  const editFullPrompt = () => {
+    if (template === undefined) return
+    const note = draft.text.trim()
+    setDraft({
+      mode: "full",
+      text: note === "" ? template : withInstructions(template, note)
     })
-    setBusy(false)
-    if (Exit.isSuccess(exit)) setStarted(exit.value)
-    else setFailure(errorMessage(Cause.squash(exit.cause)))
   }
 
   const values =
@@ -166,30 +175,48 @@ export function TicketT3CodeStartPage({
   return (
     <form onSubmit={submit} className="flex flex-col">
       <Composer.Header>
-        <h2 className="truncate text-body font-normal text-muted-foreground">
-          <TicketIdText id={ticket.ticketId}>
-            {m.t3code_start_title({ id: ticket.ticketId })}
-          </TicketIdText>
+        <h2 className="flex min-w-0 items-center justify-between gap-3 text-body font-normal text-muted-foreground">
+          <span className="truncate">
+            <TicketIdText id={ticket.ticketId}>
+              {m.t3code_start_title({ id: ticket.ticketId })}
+            </TicketIdText>
+          </span>
+          <span className="flex shrink-0 items-center gap-1.5 text-caption">
+            {m.t3code_start_via()}
+            <T3CodeMark
+              role="img"
+              aria-label={m.t3code_start_via_label()}
+              className="h-2.5 w-auto"
+            />
+          </span>
         </h2>
       </Composer.Header>
       <Composer.Body>
-        {settings === null ? (
+        {settings === null || template === undefined ? (
           <div className="min-h-24" />
         ) : (
           <PromptEditor
+            key={draft.mode}
             variant="start"
-            value={settings.promptTemplate ?? settings.defaultPromptTemplate}
-            label={m.t3code_start_prompt_label()}
+            value={draft.mode === "full" ? draft.text : ""}
+            label={
+              draft.mode === "full"
+                ? m.t3code_start_prompt_label()
+                : m.t3code_start_note_label()
+            }
+            placeholder={
+              draft.mode === "note"
+                ? m.t3code_start_note_placeholder()
+                : undefined
+            }
             values={values}
-            editable={!busy && started === null}
-            onChange={setPrompt}
-            onSubmit={() => void submit()}
+            editable
+            onChange={(text) => setDraft({ mode: draft.mode, text })}
+            onSubmit={submit}
           />
         )}
       </Composer.Body>
-      <Composer.Error>
-        {started === null ? (failure ?? blocked?.reason ?? null) : null}
-      </Composer.Error>
+      <Composer.Error>{blocked?.reason ?? null}</Composer.Error>
       <Composer.Tray>
         <Composer.Fields>
           <StartFields
@@ -203,52 +230,28 @@ export function TicketT3CodeStartPage({
           />
         </Composer.Fields>
         <Composer.Footer>
-          <Composer.Hint>
-            {started === null
-              ? m.t3code_start_hint()
-              : m.t3code_start_started({ project: started.location })}
-          </Composer.Hint>
+          {draft.mode === "note" && template !== undefined ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={editFullPrompt}
+            >
+              {m.t3code_start_edit_full_prompt()}
+            </Button>
+          ) : null}
           <Composer.Actions>
-            {started !== null ? (
-              <>
-                {started.link === null ? null : (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      if (started.link !== null) {
-                        window.open(started.link, "_blank", "noreferrer")
-                      }
-                    }}
-                  >
-                    {m.t3code_start_open_thread()}
-                  </Button>
-                )}
-                <Button type="button" size="sm" onClick={env.close}>
-                  {m.t3code_start_done()}
-                </Button>
-              </>
+            <Button type="button" variant="ghost" size="sm" onClick={env.close}>
+              {m.common_cancel_button()}
+            </Button>
+            {blocked?.fix == null ? (
+              <Button type="submit" size="sm" disabled={!canStart}>
+                {m.t3code_start_submit()}
+              </Button>
             ) : (
-              <>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={env.close}
-                >
-                  {m.common_cancel_button()}
-                </Button>
-                {blocked?.fix == null ? (
-                  <Button type="submit" size="sm" disabled={!canStart}>
-                    {busy ? m.t3code_start_starting() : m.t3code_start_submit()}
-                  </Button>
-                ) : (
-                  <Button type="button" size="sm" onClick={openSettings}>
-                    {blocked.fix}
-                  </Button>
-                )}
-              </>
+              <Button type="button" size="sm" onClick={openSettings}>
+                {blocked.fix}
+              </Button>
             )}
           </Composer.Actions>
         </Composer.Footer>

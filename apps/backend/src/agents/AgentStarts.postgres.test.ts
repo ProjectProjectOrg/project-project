@@ -203,11 +203,18 @@ const servicesFor = (state: Fake) =>
               threadId: "thread-1",
               link: "https://t3.example/threads/thread-1",
               t3ProjectId: "t3-web",
-              t3ProjectTitle: "web"
+              t3ProjectTitle: "web",
+              modelSelection: opus
             })
       }
     })
   )
+
+const opus = {
+  instanceId: "claude",
+  model: "opus",
+  options: { effort: "high" }
+}
 
 const scopeOf = (fixture: Fixture) =>
   ({
@@ -249,6 +256,14 @@ const assign = (fixture: Fixture, state: Fake) =>
     )
   }).pipe(
     Effect.provideService(ProjectScope, scopeOf(fixture)),
+    Effect.provide(servicesLayer(state))
+  )
+
+const listStarts = (fixture: Fixture, state: Fake, userId: string) =>
+  Effect.flatMap(AgentStarts.AgentStarts, (starts) =>
+    starts.list(ticket.id)
+  ).pipe(
+    Effect.provideService(ProjectScope, { ...scopeOf(fixture), userId }),
     Effect.provide(servicesLayer(state))
   )
 
@@ -320,6 +335,19 @@ describe.skipIf(!databaseUrl)("Starting a ticket in T3 Code", () => {
         "Fix {{ticket.id}}.\n\nKeep it small."
       )
       expect(state.launches[0]?.message).toBe("Fix T-1.\n\nKeep it small.")
+    }).pipe(Effect.scoped)
+  )
+
+  it.live("lists a member's own starts on the ticket with their model", () =>
+    Effect.gen(function* () {
+      const fixture = yield* seed
+      const state = fake()
+      const started = yield* start(fixture, state, "request-1")
+      expect(yield* listStarts(fixture, state, fixture.userId)).toEqual([
+        started
+      ])
+      expect(started.modelSelection).toEqual(opus)
+      expect(yield* listStarts(fixture, state, "someone-else")).toEqual([])
     }).pipe(Effect.scoped)
   )
 

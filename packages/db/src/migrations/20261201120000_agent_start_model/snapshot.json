@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "f76fd792-438b-4038-b263-06cdb34602eb",
+  "prevIds": [
+    "5d0c7a1e-3b8f-4e62-9a7d-2f4c1b8e6a93"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "agent_start",
+        "model_selection"
+      ],
+      "writes": [
+        "s|col|public.agent_start.model_selection",
+        "n|col|public.agent_start.model_selection",
+        "e|col|public.agent_start.model_selection"
+      ],
+      "reads": [
+        "n|tbl|public.agent_start",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "agent_start",
+        "name": "model_selection",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

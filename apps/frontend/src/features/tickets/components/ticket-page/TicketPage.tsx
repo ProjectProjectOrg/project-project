@@ -13,6 +13,7 @@ import { useNavigate } from "@tanstack/react-router"
 import * as Result from "effect/reactivity/AsyncResult"
 import { use, type ReactNode } from "react"
 
+import { TicketAgents } from "@/features/agents/components/TicketAgents"
 import { TicketTimeSection } from "@/features/everhour/components/TicketTimePanel"
 import { TicketGitPanel } from "@/features/github/components/ticket-git/TicketGit"
 import {
@@ -222,6 +223,7 @@ export function TicketPage({
                   />
                 </MetaRow>
               )}
+              <TicketAgents ticketId={ticket.id} />
               <TicketDesignLinks ticket={ticket} />
             </div>
           </aside>

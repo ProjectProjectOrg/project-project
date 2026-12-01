@@ -317,6 +317,7 @@ type PromptEditorProps = Readonly<{
     | Readonly<{
         variant: "start"
         label: string
+        placeholder?: string
         values: T3CodePromptValues | null
         editable: boolean
       }>
@@ -354,6 +355,13 @@ export function PromptEditor(props: PromptEditorProps) {
                   className="focus-ring block min-h-40 w-full rounded-lg border border-(--field-line) bg-field px-3 py-2 text-body leading-7 whitespace-pre-wrap outline-none"
                 />
               )
+            }
+            placeholder={
+              start && props.placeholder !== undefined ? (
+                <p className="pointer-events-none absolute inset-x-0 top-0 text-body leading-7 text-muted-foreground">
+                  {props.placeholder}
+                </p>
+              ) : null
             }
             ErrorBoundary={LexicalErrorBoundary}
           />

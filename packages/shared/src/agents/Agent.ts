@@ -26,6 +26,7 @@ export const AgentStart = Schema.Struct({
   threadId: Schema.String,
   link: Schema.NullOr(Schema.String),
   location: Schema.String,
+  modelSelection: Schema.NullOr(T3CodeModelSelection),
   startedAt: Schema.DateTimeUtc
 })
 export type AgentStart = typeof AgentStart.Type

@@ -8,7 +8,13 @@ export const AgentsHandlerLive = HttpApiBuilder.group(
   AppApi,
   "agents",
   (handlers) =>
-    handlers.handle("start", ({ params, payload }) =>
-      Effect.flatMap(AgentStarts, (starts) => starts.start(params.id, payload))
-    )
+    handlers
+      .handle("list", ({ params }) =>
+        Effect.flatMap(AgentStarts, (starts) => starts.list(params.id))
+      )
+      .handle("start", ({ params, payload }) =>
+        Effect.flatMap(AgentStarts, (starts) =>
+          starts.start(params.id, payload)
+        )
+      )
 )
