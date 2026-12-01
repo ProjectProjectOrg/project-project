@@ -1,9 +1,7 @@
 import type {
   ConnectT3CodeInput,
   SetT3CodeProjectInput,
-  StartT3CodeTicketInput,
   T3CodeOrgProjects,
-  TicketId,
   UpdateT3CodeLaunchSettingsInput
 } from "@pp/shared"
 import * as Effect from "effect/Effect"
@@ -33,35 +31,6 @@ export const t3codeProfileAtom = Atom.family((_req: T3CodeProfileRequest) =>
 export const connectT3CodeAtom = Api.runtime.fn(
   Effect.fn("connectT3Code")(function* (input: ConnectT3CodeInput) {
     return yield* Api.use((client) => client.t3code.connect({ payload: input }))
-  })
-)
-
-export type StartT3CodeTicketRequest = Readonly<{
-  orgSlug: string
-  slug: string
-  ticketId: TicketId
-  clientRequestId: string
-  overrides: Pick<
-    StartT3CodeTicketInput,
-    "promptTemplate" | "t3Project" | "modelSelection" | "workspace"
-  >
-}>
-
-export const startT3CodeTicketAtom = Api.runtime.fn(
-  Effect.fn("startT3CodeTicket")(function* (input: StartT3CodeTicketRequest) {
-    return yield* Api.use((client) =>
-      client.t3code.startTicket({
-        params: {
-          orgSlug: input.orgSlug,
-          slug: input.slug,
-          id: input.ticketId
-        },
-        payload: {
-          ...input.overrides,
-          clientRequestId: input.clientRequestId
-        }
-      })
-    )
   })
 )
 

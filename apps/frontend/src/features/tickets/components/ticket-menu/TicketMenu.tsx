@@ -323,7 +323,7 @@ function TicketMenuItems({
       </Fragment>
     ),
     single && !archived && t3codeConnected && (
-      <StartInT3CodeItem key="t3code" onOpen={() => openPage("ticketT3Code")} />
+      <StartAgentItem key="agent" onOpen={() => openPage("ticketAgent")} />
     ),
     single && subscribable && (
       <Fragment key="subscribe">
@@ -416,13 +416,13 @@ function TicketMenuItems({
   ))
 }
 
-function StartInT3CodeItem({ onOpen }: Readonly<{ onOpen: () => void }>) {
+function StartAgentItem({ onOpen }: Readonly<{ onOpen: () => void }>) {
   return (
     <DropdownMenuItem onClick={onOpen} className="cursor-pointer">
       <T3CodeMark className="size-4" />
       {m.t3code_start_menu_item()}
       <DropdownMenuShortcut
-        keys={appHotkeys["tickets.start-t3code"].defaultHotkey}
+        keys={appHotkeys["tickets.start-agent"].defaultHotkey}
         keyLabels={keyLabels()}
       />
     </DropdownMenuItem>

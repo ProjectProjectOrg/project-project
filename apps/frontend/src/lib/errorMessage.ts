@@ -70,7 +70,7 @@ import type {
   FeedbackInProgress,
   FeedbackRejected,
   NonMemberAssignees,
-  T3CodeAssigneeRefused,
+  AgentAssigneeRefused,
   OAuthConsentRejected,
   OrgConflict,
   OrgRestoreRejected,
@@ -137,7 +137,7 @@ export type AppError =
   | LibraryConflict
   | LibraryContentRejected
   | NonMemberAssignees
-  | T3CodeAssigneeRefused
+  | AgentAssigneeRefused
   | OAuthConsentRejected
   | OrgConflict
   | OrgRestoreRejected
@@ -319,7 +319,7 @@ const messages: Messages = {
   UnknownStatus: () => m.error_unknown(),
   UnknownTags: () => m.error_unknown(),
   NonMemberAssignees: () => m.error_unknown(),
-  T3CodeAssigneeRefused: ({ reason }) =>
+  AgentAssigneeRefused: ({ reason }) =>
     reason === "not_connected"
       ? m.t3code_error_assignee_not_connected()
       : m.t3code_error_assignee_not_yours(),

@@ -4,8 +4,8 @@ import {
   TicketFlag,
   parseCommentMentionId,
   formatCommentMentionId,
-  t3CodeAssigneeId,
-  t3CodeAssigneeOwner,
+  agentAssignee,
+  agentAssigneeId,
   type CommentOrigin,
   type ImportedAuthor,
   type TicketActivityChangeEncoded
@@ -142,10 +142,10 @@ const commentOf = (mapping: ImportMapping, comment: CommentBlock) => {
 }
 
 const importedAssignee = (mapping: ImportMapping, id: string) => {
-  const owner = t3CodeAssigneeOwner(id)
-  const target = mapping.users.get(owner ?? id)
+  const agent = agentAssignee(id)
+  const target = mapping.users.get(agent?.owner ?? id)
   if (target === undefined) return undefined
-  return owner === null ? target : t3CodeAssigneeId(target)
+  return agent === null ? target : agentAssigneeId(agent.provider, target)
 }
 
 const transformTicket = (mapping: ImportMapping, content: string) => {
@@ -271,7 +271,7 @@ export const rewriteImportedChange = (
       added: change.added.map((id) => importedAssignee(mapping, id) ?? id),
       removed: change.removed.map((id) => importedAssignee(mapping, id) ?? id)
     })),
-    Match.discriminator("kind")("t3code_start_failed", (change) => ({
+    Match.discriminator("kind")("agent_start_failed", (change) => ({
       ...change,
       owner: mapping.users.get(change.owner) ?? change.owner
     })),

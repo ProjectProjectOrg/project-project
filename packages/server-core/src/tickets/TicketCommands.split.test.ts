@@ -46,7 +46,7 @@ import * as ProjectDocs from "../projects/ProjectDocs"
 import * as ProjectMembers from "../projects/ProjectMembers"
 import * as Projects from "../projects/Projects"
 import * as Users from "../users/Users"
-import { T3CodeAssignees } from "./T3CodeAssignees"
+import { AgentAssignees } from "./AgentAssignees"
 import { entryFromDocument, fakeRanks } from "./testing"
 import * as TicketCommands from "./TicketCommands"
 import * as TicketDocs from "./TicketDocs"
@@ -449,7 +449,7 @@ it.effect(
       const tickets = yield* TicketCommands.TicketCommands
       const docs = yield* TicketDocs.TicketDocs
       const original = yield* seedOriginal
-      const theirs = "t3code:user-2"
+      const theirs = "agent:t3code:user-2"
       yield* docs.write("org", "p", original.id, {
         ...(yield* docs.read("org", "p", original.id)),
         assignees: [theirs]
@@ -471,7 +471,7 @@ it.effect(
       })
 
       expect(copied).toMatchObject({
-        _tag: "T3CodeAssigneeRefused",
+        _tag: "AgentAssigneeRefused",
         reason: "not_yours"
       })
       expect(outcome.retained.assignees).toEqual([theirs])
@@ -483,7 +483,7 @@ it.effect("split starts each result that newly gets your T3 Code", () =>
     yield* resetFakes
     const tickets = yield* TicketCommands.TicketCommands
     const original = yield* seedOriginal
-    const mine = "t3code:user-1"
+    const mine = "agent:t3code:user-1"
     const started: Array<string> = []
 
     const outcome = yield* tickets
@@ -495,7 +495,7 @@ it.effect("split starts each result that newly gets your T3 Code", () =>
         ]
       })
       .pipe(
-        Effect.provideService(T3CodeAssignees, {
+        Effect.provideService(AgentAssignees, {
           connected: () => Effect.succeed(true),
           assigned: (id) => Effect.sync(() => started.push(id))
         })

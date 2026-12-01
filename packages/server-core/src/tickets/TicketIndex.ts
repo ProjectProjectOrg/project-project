@@ -47,7 +47,7 @@ import {
   type TypeFilter,
   TicketStatus,
   EPIC_TYPE,
-  t3CodeAssigneeId,
+  agentAssigneeIds,
   type ProjectKeys
 } from "@pp/shared"
 import {
@@ -465,7 +465,7 @@ export class TicketIndex extends Context.Service<
 
 const viewerAssignees = (viewerId: string) => [
   viewerId,
-  t3CodeAssigneeId(viewerId)
+  ...agentAssigneeIds(viewerId)
 ]
 
 const makeTicketId = Schema.decodeUnknownSync(TicketId)
@@ -1035,7 +1035,7 @@ const ticketWhereConditions = (
       assigneeConditions.push(
         arrayOverlaps(ticketIndex.assignees, [
           ...requestedIds,
-          ...requestedIds.map(t3CodeAssigneeId)
+          ...requestedIds.flatMap(agentAssigneeIds)
         ])
       )
     }

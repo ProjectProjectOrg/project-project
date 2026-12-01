@@ -1,10 +1,10 @@
+import { agentsCommands } from "@/features/agents/commands"
 import { feedbackCommands } from "@/features/feedback/commands"
 import { gitCommands } from "@/features/github/commands"
 import { organizationCommands } from "@/features/organizations/commands"
 import { profileCommands } from "@/features/profile/commands"
 import { projectCommands } from "@/features/projects/commands"
 import { sprintCommands } from "@/features/sprints/commands"
-import { t3codeCommands } from "@/features/t3code/commands"
 import { ticketCommands } from "@/features/tickets/commands"
 import { relationCommands } from "@/features/tickets/relationCommands"
 
@@ -16,7 +16,7 @@ export const commandRegistry: ReadonlyArray<Command> = [
   ...ticketCommands,
   ...relationCommands,
   ...gitCommands,
-  ...t3codeCommands,
+  ...agentsCommands,
   ...sprintCommands,
   ...projectCommands,
   ...organizationCommands,

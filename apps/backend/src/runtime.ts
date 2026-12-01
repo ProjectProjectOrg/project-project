@@ -80,6 +80,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as Layer from "effect/Layer"
 
 import { OrgAccessLive, ProjectAccessLive } from "./access/AccessMiddleware"
+import * as AgentStarts from "./agents/AgentStarts"
 import { AuthenticationLive } from "./auth/Authentication"
 import { BetterAuthLive } from "./auth/BetterAuth"
 import { AuthInstanceLive } from "./auth/config"
@@ -93,7 +94,6 @@ import { JiraWorkflowsLive } from "./jira/WorkflowRuntime"
 import { SlackHostLive } from "./slack/HostLive"
 import { T3CodeHostLive } from "./t3code/HostLive"
 import * as T3CodeProjectIcons from "./t3code/ProjectIcons"
-import * as T3CodeTicketStarts from "./t3code/TicketStarts"
 import * as TicketEvents from "./tickets/TicketEvents"
 
 const SlackLive = SlackServicesLive.pipe(
@@ -172,8 +172,8 @@ export const makeBackendServicesLive = <TE, TR, EE, ER, CE, CR>(
 ) =>
   Layer.mergeAll(Tags.layer, ProjectReferences.layer)
     .pipe(
-      Layer.provideMerge(T3CodeTicketStarts.assigneesLayer),
-      Layer.provideMerge(T3CodeTicketStarts.layer),
+      Layer.provideMerge(AgentStarts.assigneesLayer),
+      Layer.provideMerge(AgentStarts.layer),
       Layer.provideMerge(T3CodeProjectIcons.layer),
       Layer.provideMerge(FeedbackIntake.layer),
       Layer.provideMerge(SystemProjects.layer),

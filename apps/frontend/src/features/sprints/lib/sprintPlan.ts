@@ -1,10 +1,10 @@
 import {
   activeEstimate,
   assigneeCountsAs,
+  assigneeOwner,
   estimateRank,
   type EstimationMode,
   type StatusPhaseOf,
-  t3CodeAssigneeOwner,
   type Ticket
 } from "@pp/shared"
 import * as Data from "effect/Data"
@@ -86,7 +86,7 @@ export const loadByAssignee = (
     const owners =
       ticket.assignees.length === 0
         ? [null]
-        : new Set(ticket.assignees.map((id) => t3CodeAssigneeOwner(id) ?? id))
+        : new Set(ticket.assignees.map(assigneeOwner))
     for (const owner of owners) {
       const load = loads.get(owner) ?? { amount: 0, tickets: 0 }
       loads.set(owner, {

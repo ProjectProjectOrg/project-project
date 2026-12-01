@@ -38,7 +38,12 @@
 // Then run `bun run db:generate` to produce the first migration, and
 // `bun run db:migrate` to apply it against the running Postgres.
 
-import { AvatarSource, ChipColors, EditorPreference } from "@pp/shared"
+import {
+  AgentProvider,
+  AvatarSource,
+  ChipColors,
+  EditorPreference
+} from "@pp/shared"
 import type {
   ProjectImport,
   ReferenceKind,
@@ -1709,8 +1714,8 @@ export const userT3codeProjectLink = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.projectId] })]
 )
 
-export const t3codeTicketStart = pgTable(
-  "t3code_ticket_start",
+export const agentStart = pgTable(
+  "agent_start",
   {
     userId: text("user_id")
       .notNull()
@@ -1720,15 +1725,16 @@ export const t3codeTicketStart = pgTable(
       .notNull()
       .references(() => projectIndex.id, { onDelete: "cascade" }),
     ticketId: text("ticket_id").notNull(),
-    t3ProjectId: text("t3_project_id").notNull(),
-    t3ProjectTitle: text("t3_project_title").notNull(),
+    provider: text("provider", { enum: AgentProvider.literals }).notNull(),
+    locationId: text("location_id").notNull(),
+    location: text("location").notNull(),
     threadId: text("thread_id").notNull(),
     link: text("link"),
     startedAt: timestamp("started_at", { withTimezone: true }).notNull()
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.clientRequestId] }),
-    index("t3code_ticket_start_ticket_idx").on(t.projectId, t.ticketId)
+    index("agent_start_ticket_idx").on(t.projectId, t.ticketId)
   ]
 )
 

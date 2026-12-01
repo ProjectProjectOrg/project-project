@@ -142,7 +142,7 @@ export const appHotkeys = defineAppHotkeys({
     hotkey: "F",
     meta: { name: m.tickets_command_flag(), group: ticket }
   },
-  "tickets.start-t3code": {
+  "tickets.start-agent": {
     hotkey: "Shift+T",
     meta: { name: m.t3code_start_command(), group: ticket }
   },

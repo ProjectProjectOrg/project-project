@@ -93,6 +93,7 @@ import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 
 import { TicketActivityHandlerLive } from "./activity/Handlers"
+import { AgentsHandlerLive } from "./agents/Handlers"
 import { AttachmentsHandlerLive } from "./attachments/Handlers"
 import { attachmentRoutes } from "./attachments/Routes"
 import { attachmentUploadRoute } from "./attachments/UploadRoutes"
@@ -209,7 +210,8 @@ export const ApiRoutesLive = HttpApiBuilder.layer(AppApi).pipe(
       FigmaHandlerLive,
       SlackHandlerLive,
       LinkPreviewsHandlerLive,
-      T3CodeHandlerLive
+      T3CodeHandlerLive,
+      AgentsHandlerLive
     )
   ),
   Layer.provide(JiraHandlerLive),

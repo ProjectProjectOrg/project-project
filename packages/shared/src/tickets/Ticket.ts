@@ -240,8 +240,8 @@ const ticketFieldDocs = {
     `or \`{ unit: "time", minutes: 1-${ESTIMATE_MAX_MINUTES} }\`; \`null\` clears it.`,
   tags: "Tag names; each must exist on the project (`list_tags`).",
   assignees:
-    "User ids of project members (`list_members`). `t3code:<your user id>` assigns your own connected T3 Code, " +
-    "which starts the ticket there; only its owner can add or remove a `t3code:` assignee, so keep other members' ones.",
+    "User ids of project members (`list_members`). `agent:t3code:<your user id>` assigns your own connected T3 Code, " +
+    "which starts the ticket there; only its owner can add or remove an `agent:` assignee, so keep other members' ones.",
   body: "The description as CommonMark markdown, which may contain named blocks.",
   parent:
     "The id of an epic (making this one of its tickets) or of a ticket (making this a sub-ticket).",

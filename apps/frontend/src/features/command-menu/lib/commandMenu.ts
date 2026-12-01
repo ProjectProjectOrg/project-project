@@ -109,7 +109,7 @@ export type CommandPage =
   | "ticketBranch"
   | "ticketLinkBranch"
   | "ticketStackBranch"
-  | "ticketT3Code"
+  | "ticketAgent"
   | "switchOrg"
   | "switchProject"
   | "createProject"

@@ -61,7 +61,7 @@ describe("loadByAssignee", () => {
   it("credits a T3 Code's tickets to its owner, once per ticket", () => {
     expect(
       loadByAssignee(
-        [ticket(3, ["a", "t3code:a"]), ticket(5, ["t3code:a"])],
+        [ticket(3, ["a", "agent:t3code:a"]), ticket(5, ["agent:t3code:a"])],
         points
       )
     ).toEqual([{ assignee: "a", amount: 8, tickets: 2 }])

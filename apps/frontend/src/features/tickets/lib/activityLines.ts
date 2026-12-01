@@ -1,11 +1,11 @@
 import type {
   ActivityCause,
+  AgentStartError,
   RelationSide,
   Estimate,
   GroupKind,
   TicketActivityChange,
   TicketActivityEntry,
-  T3CodeStartError,
   TicketPriority,
   TypeKey
 } from "@pp/shared"
@@ -272,18 +272,18 @@ const changeBodies = (change: TicketActivityChange) => {
           literal(`#${change.number}`, "pr_merged")
         )
       ]
-    case "t3code_start_failed":
+    case "agent_start_failed":
       return [
         verb(
           m.tickets_activity_t3code_start_failed(),
           ActivityValue.people({ ids: [change.owner] })
         )
       ]
-    case "t3code_started":
+    case "agent_started":
       return [
         verb(
           m.tickets_activity_t3code_started(),
-          ActivityValue.external({ text: change.t3Project, href: change.link })
+          ActivityValue.external({ text: change.location, href: change.link })
         )
       ]
   }
@@ -295,7 +295,7 @@ const changeBodies = (change: TicketActivityChange) => {
   ]
 }
 
-const startFailure = (error: T3CodeStartError) =>
+const startFailure = (error: AgentStartError) =>
   Match.valueTags(error, {
     T3CodeNotConnected: () =>
       m.tickets_activity_t3code_start_failed_not_connected(),
@@ -320,7 +320,7 @@ const causeText = (
   change: TicketActivityChange,
   cause: ActivityCause | null
 ) =>
-  change.kind === "t3code_start_failed"
+  change.kind === "agent_start_failed"
     ? startFailure(change.error)
     : cause === null
       ? null

@@ -6,6 +6,7 @@ import {
 } from "effect/http-api"
 import * as Schema from "effect/Schema"
 
+import { AgentsGroup } from "./agents/AgentsApi"
 import { AttachmentsGroup } from "./attachments/AttachmentsApi"
 import {
   AuthGroup,
@@ -87,6 +88,7 @@ export const AppApi = HttpApi.make("projectproject")
   .add(EverhourGroup)
   .add(FigmaGroup)
   .add(T3CodeGroup)
+  .add(AgentsGroup)
   .add(LinkPreviewsGroup)
   .add(JiraGroup)
   .add(JiraMigrationsGroup)

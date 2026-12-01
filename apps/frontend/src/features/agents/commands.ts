@@ -5,10 +5,10 @@ import { onLiveTicket } from "@/features/tickets/commands"
 import { appHotkeys } from "@/lib/appHotkeys"
 import { m } from "@/paraglide/messages"
 
-export const t3codeCommands: ReadonlyArray<Command> = [
+export const agentsCommands: ReadonlyArray<Command> = [
   Command.page({
-    id: "t3code.start",
-    hotkey: appHotkeys["tickets.start-t3code"],
+    id: "agents.start",
+    hotkey: appHotkeys["tickets.start-agent"],
     group: "ticketActions",
     label: m.t3code_start_command,
     icon: T3CodeMark,
@@ -17,6 +17,6 @@ export const t3codeCommands: ReadonlyArray<Command> = [
       context.t3codeConnected &&
       onLiveTicket(context) &&
       context.selection.length <= 1,
-    page: "ticketT3Code"
+    page: "ticketAgent"
   })
 ]

@@ -29,7 +29,7 @@ import * as Schedule from "effect/Schedule"
 import { Client } from "pg"
 import { describe, expect } from "vitest"
 
-import * as TicketStarts from "./TicketStarts"
+import * as AgentStarts from "./AgentStarts"
 
 const databaseUrl = process.env.PROJECTPROJECT_TEST_DATABASE_URL
 if (databaseUrl) {
@@ -130,7 +130,7 @@ const ticket = makeTicketDetail({
 })
 
 const servicesLayer = (state: Fake) =>
-  TicketStarts.layer.pipe(
+  AgentStarts.layer.pipe(
     Layer.provide(servicesFor(state)),
     Layer.provide(DbLive.pipe(Layer.provideMerge(PgLive))),
     Layer.provide(BunServices.layer)
@@ -224,8 +224,12 @@ const start = (
   clientRequestId: string,
   promptTemplate?: string
 ) =>
-  Effect.flatMap(TicketStarts.T3CodeTicketStarts, (starts) =>
-    starts.start(ticket.id, { clientRequestId, promptTemplate })
+  Effect.flatMap(AgentStarts.AgentStarts, (starts) =>
+    starts.start(ticket.id, {
+      provider: "t3code",
+      clientRequestId,
+      promptTemplate
+    })
   ).pipe(
     Effect.provideService(ProjectScope, scopeOf(fixture)),
     Effect.provideService(ActivityActor, ActivityActor.user(fixture.userId)),
@@ -234,7 +238,7 @@ const start = (
 
 const assign = (fixture: Fixture, state: Fake) =>
   Effect.gen(function* () {
-    const starts = yield* TicketStarts.T3CodeTicketStarts
+    const starts = yield* AgentStarts.AgentStarts
     yield* starts.assignees.assigned(ticket.id)
     yield* Effect.sync(() => state.recorded.length).pipe(
       Effect.repeat({
@@ -251,7 +255,7 @@ const assign = (fixture: Fixture, state: Fake) =>
 const storedStarts = (fixture: Fixture) =>
   withClient((client) =>
     client.query<{ thread_id: string; ticket_id: string }>(
-      `select thread_id, ticket_id from t3code_ticket_start where user_id = $1`,
+      `select thread_id, ticket_id from agent_start where user_id = $1`,
       [fixture.userId]
     )
   ).pipe(Effect.map((result) => result.rows))
@@ -267,7 +271,7 @@ describe.skipIf(!databaseUrl)("Starting a ticket in T3 Code", () => {
         expect(result).toMatchObject({
           threadId: "thread-1",
           link: "https://t3.example/threads/thread-1",
-          t3ProjectTitle: "web"
+          location: "web"
         })
         expect(state.launches).toEqual([
           {
@@ -281,10 +285,11 @@ describe.skipIf(!databaseUrl)("Starting a ticket in T3 Code", () => {
         ])
         expect(state.recorded).toEqual([
           {
-            kind: "t3code_started",
+            kind: "agent_started",
+            provider: "t3code",
             threadId: "thread-1",
             link: "https://t3.example/threads/thread-1",
-            t3Project: "web"
+            location: "web"
           }
         ])
         expect(yield* storedStarts(fixture)).toEqual([
@@ -347,7 +352,7 @@ describe.skipIf(!databaseUrl)("Starting a ticket in T3 Code", () => {
       const state = fake()
       yield* assign(fixture, state)
       expect(state.launches).toHaveLength(1)
-      expect(state.recorded).toMatchObject([{ kind: "t3code_started" }])
+      expect(state.recorded).toMatchObject([{ kind: "agent_started" }])
       expect(state.recordedBy).toEqual([ActivityActor.user(fixture.userId)])
     }).pipe(Effect.scoped)
   )
@@ -361,15 +366,17 @@ describe.skipIf(!databaseUrl)("Starting a ticket in T3 Code", () => {
         yield* assign(fixture, state)
         expect(state.recorded).toEqual([
           {
-            kind: "t3code_start_failed",
+            kind: "agent_start_failed",
+            provider: "t3code",
             owner: fixture.userId,
             error: new T3CodeError({ reason: launchError.reason })
           }
         ])
         expect(state.recordedBy).toEqual([ActivityActor.system("t3code")])
         expect(state.notices).toEqual([
-          InboxNotice.t3codeStartFailed({
+          InboxNotice.agentStartFailed({
             userId: fixture.userId,
+            provider: "t3code",
             error: launchError
           })
         ])

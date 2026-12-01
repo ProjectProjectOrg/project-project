@@ -42,9 +42,9 @@ describe("toggleAssignee", () => {
 
 describe("resolveAssignees", () => {
   it("shows a member's T3 Code under its owner's name and photo", () => {
-    expect(resolveAssignees(["t3code:ana"], [ana])).toEqual([
+    expect(resolveAssignees(["agent:t3code:ana"], [ana])).toEqual([
       {
-        id: "t3code:ana",
+        id: "agent:t3code:ana",
         name: m.tickets_assignee_t3code({ name: "Ana" }),
         email: ana.email,
         username: null,
@@ -58,7 +58,7 @@ describe("assigneeOptions", () => {
   it("offers only the viewer's own T3 Code, right after them, once it's connected", () => {
     expect(
       assigneeOptions([ana, me], "me", true, []).map((option) => option.id)
-    ).toEqual(["ana", "me", "t3code:me"])
+    ).toEqual(["ana", "me", "agent:t3code:me"])
     expect(
       assigneeOptions([ana, me], "me", false, []).map((option) => option.id)
     ).toEqual(["ana", "me"])
@@ -66,10 +66,10 @@ describe("assigneeOptions", () => {
 
   it("keeps offering the viewer's T3 Code while it's assigned, so it can be removed", () => {
     expect(
-      assigneeOptions([me], "me", false, ["t3code:me"]).map(
+      assigneeOptions([me], "me", false, ["agent:t3code:me"]).map(
         (option) => option.id
       )
-    ).toEqual(["me", "t3code:me"])
+    ).toEqual(["me", "agent:t3code:me"])
   })
 })
 
@@ -78,11 +78,11 @@ describe("unassignAll", () => {
     expect(
       unassignAll(
         [
-          ["ana", "t3code:ana", "t3code:me"],
+          ["ana", "agent:t3code:ana", "agent:t3code:me"],
           ["ana", "bo"]
         ],
         "me"
       )
-    ).toEqual({ remove: ["ana", "t3code:me", "bo"] })
+    ).toEqual({ remove: ["ana", "agent:t3code:me", "bo"] })
   })
 })
