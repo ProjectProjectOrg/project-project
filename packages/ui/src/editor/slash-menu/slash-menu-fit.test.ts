@@ -71,7 +71,7 @@ describe("placeSlashMenu", () => {
   it("sits above the caret line when it fits", () => {
     expect(
       placeSlashMenu({ caret: { top: 600, bottom: 620 }, height, bounds })
-    ).toEqual({ side: "above", top: 180 })
+    ).toEqual({ side: "above", bottom: 596 })
   })
 
   it("drops below the caret line when the top of the column is too close", () => {

@@ -140,7 +140,9 @@ export function SlashMenuFrame({
             : {
                 width: layout.fit.width,
                 left: layout.left,
-                top: layout.placement.top
+                ...(layout.placement.side === "above"
+                  ? { top: "auto", bottom: layout.inset }
+                  : { top: layout.inset })
               },
         className: cn(
           "fixed top-0 left-0 isolate",
@@ -193,6 +195,7 @@ type SlashMenuLayout = Readonly<{
   fit: SlashMenuFit
   placement: SlashMenuPlacement
   left: number
+  inset: number
 }>
 
 const sameLayout = (a: SlashMenuLayout | null, b: SlashMenuLayout) =>
@@ -201,7 +204,7 @@ const sameLayout = (a: SlashMenuLayout | null, b: SlashMenuLayout) =>
   a.fit.width === b.fit.width &&
   a.left === b.left &&
   a.placement.side === b.placement.side &&
-  a.placement.top === b.placement.top
+  a.inset === b.inset
 
 const triggerRect = (query: string, fallback: DOMRect) => {
   const selection = window.getSelection()
@@ -255,19 +258,31 @@ function useSlashMenuLayout(
       height: menu.offsetHeight,
       bounds: slashMenuSpan(root)
     })
-    const next = { fit, placement, left: anchor.left + fit.offset }
+    const next = {
+      fit,
+      placement,
+      left: anchor.left + fit.offset,
+      inset:
+        placement.side === "above"
+          ? document.documentElement.clientHeight - placement.bottom
+          : placement.top
+    }
     setLayout((previous) => (sameLayout(previous, next) ? previous : next))
   }, [frameRef, menuRef, root, query, canPreview])
 
   useLayoutEffect(measure)
 
   useLayoutEffect(() => {
+    // The menu animates its height, so its side can change after render.
+    const observer = new ResizeObserver(measure)
+    if (menuRef.current !== null) observer.observe(menuRef.current)
     window.addEventListener("resize", measure)
     document.addEventListener("scroll", measure, true)
     return () => {
+      observer.disconnect()
       window.removeEventListener("resize", measure)
       document.removeEventListener("scroll", measure, true)
     }
-  }, [measure])
+  }, [measure, menuRef])
   return layout
 }
