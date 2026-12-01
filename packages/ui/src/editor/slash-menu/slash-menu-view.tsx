@@ -140,7 +140,14 @@ export function SlashMenuFrame({
             : {
                 width: layout.fit.width,
                 left: layout.left,
-                top: layout.placement.top
+                ...(layout.placement.side === "above"
+                  ? {
+                      top: "auto",
+                      bottom:
+                        document.documentElement.clientHeight -
+                        layout.placement.bottom
+                    }
+                  : { top: layout.placement.top })
               },
         className: cn(
           "fixed top-0 left-0 isolate",
@@ -195,13 +202,16 @@ type SlashMenuLayout = Readonly<{
   left: number
 }>
 
+const edge = (placement: SlashMenuPlacement) =>
+  placement.side === "above" ? placement.bottom : placement.top
+
 const sameLayout = (a: SlashMenuLayout | null, b: SlashMenuLayout) =>
   a !== null &&
   a.fit.preview === b.fit.preview &&
   a.fit.width === b.fit.width &&
   a.left === b.left &&
   a.placement.side === b.placement.side &&
-  a.placement.top === b.placement.top
+  edge(a.placement) === edge(b.placement)
 
 const triggerRect = (query: string, fallback: DOMRect) => {
   const selection = window.getSelection()
@@ -262,12 +272,16 @@ function useSlashMenuLayout(
   useLayoutEffect(measure)
 
   useLayoutEffect(() => {
+    // The menu animates its height, so its side can change after render.
+    const observer = new ResizeObserver(measure)
+    if (menuRef.current !== null) observer.observe(menuRef.current)
     window.addEventListener("resize", measure)
     document.addEventListener("scroll", measure, true)
     return () => {
+      observer.disconnect()
       window.removeEventListener("resize", measure)
       document.removeEventListener("scroll", measure, true)
     }
-  }, [measure])
+  }, [measure, menuRef])
   return layout
 }

@@ -2,10 +2,9 @@ export type SlashMenuBounds = Readonly<{ left: number; right: number }>
 
 export type SlashMenuSpan = Readonly<{ top: number; bottom: number }>
 
-export type SlashMenuPlacement = Readonly<{
-  side: "above" | "below"
-  top: number
-}>
+export type SlashMenuPlacement =
+  | Readonly<{ side: "above"; bottom: number }>
+  | Readonly<{ side: "below"; top: number }>
 
 export type SlashMenuFit = Readonly<{
   preview: boolean
@@ -59,9 +58,9 @@ export const placeSlashMenu = ({
   height: number
   bounds: SlashMenuSpan
 }>) => {
-  const above = caret.top - SLASH_MENU_GAP - height
-  return above >= bounds.top + SLASH_MENU_GUTTER
-    ? ({ side: "above", top: above } satisfies SlashMenuPlacement)
+  const bottom = caret.top - SLASH_MENU_GAP
+  return bottom - height >= bounds.top + SLASH_MENU_GUTTER
+    ? ({ side: "above", bottom } satisfies SlashMenuPlacement)
     : ({
         side: "below",
         top: caret.bottom + SLASH_MENU_GAP
