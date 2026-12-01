@@ -49,8 +49,8 @@ export const Route = createFileRoute(
       registry.mount(sprintBoard(boardRequest(orgSlug, slug, id)))()
     }
 
-    return loadEditableMarkdown().then(() => ({
-      crumb: Crumb.sprint({ orgSlug, slug, groupId: id })
-    }))
+    const editor = loadEditableMarkdown()
+    const loaded = { crumb: Crumb.sprint({ orgSlug, slug, groupId: id }) }
+    return view === "description" ? editor.then(() => loaded) : loaded
   }
 })
