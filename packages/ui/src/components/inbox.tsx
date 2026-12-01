@@ -116,18 +116,17 @@ const measureSelected = (
 // The selected row's fill glides to the next selection, like the hover.
 function SelectionHighlight({
   container
-}: Readonly<{ container: RefObject<HTMLDivElement | null> }>) {
+}: Readonly<{ container: HTMLDivElement | null }>) {
   const [selected, setSelected] = useState<Selected | null>(null)
   const sessionRef = useRef(0)
   useLayoutEffect(() => {
-    const node = container.current
-    const measure = () => measureSelected(node, setSelected)
+    const measure = () => measureSelected(container, setSelected)
     measure()
-    if (node === null) return undefined
+    if (container === null) return undefined
     const resized = new ResizeObserver(measure)
     const changed = new MutationObserver(measure)
-    resized.observe(node)
-    changed.observe(node, {
+    resized.observe(container)
+    changed.observe(container, {
       subtree: true,
       childList: true,
       attributeFilter: ["data-selected"]
@@ -156,14 +155,14 @@ function List({
   className,
   children
 }: Readonly<{ className?: string; children: ReactNode }>) {
-  const ref = useRef<HTMLDivElement>(null)
+  const [container, setContainer] = useState<HTMLDivElement | null>(null)
   return (
     <ListHoverScope>
       <div
-        ref={ref}
+        ref={setContainer}
         className={cn("relative flex flex-col gap-3 px-2", className)}
       >
-        <SelectionHighlight container={ref} />
+        <SelectionHighlight container={container} />
         {children}
       </div>
     </ListHoverScope>
