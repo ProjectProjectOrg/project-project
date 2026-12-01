@@ -1,7 +1,6 @@
 import {
   createContext,
   use,
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -120,14 +119,23 @@ function SelectionHighlight({
 }: Readonly<{ container: RefObject<HTMLDivElement | null> }>) {
   const [selected, setSelected] = useState<Selected | null>(null)
   const sessionRef = useRef(0)
-  useLayoutEffect(() => measureSelected(container.current, setSelected))
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = container.current
-    const observer = new ResizeObserver(() =>
-      measureSelected(node, setSelected)
-    )
-    if (node !== null) observer.observe(node)
-    return () => observer.disconnect()
+    const measure = () => measureSelected(node, setSelected)
+    measure()
+    if (node === null) return undefined
+    const resized = new ResizeObserver(measure)
+    const changed = new MutationObserver(measure)
+    resized.observe(node)
+    changed.observe(node, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ["data-selected"]
+    })
+    return () => {
+      resized.disconnect()
+      changed.disconnect()
+    }
   }, [container])
   const itemRects: Array<ItemRect | undefined> = []
   if (selected !== null) itemRects[selected.index] = selected.rect
