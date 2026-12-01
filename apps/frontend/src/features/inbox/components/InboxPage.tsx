@@ -331,14 +331,13 @@ function EntryPanes({
     />
   )
   // Beside the ticket the list scrolls on its own; narrow, the page scrolls it.
-  // The 4px inset lets a group header tell stuck from resting, so it lifts.
   const list = wide ? (
     <div
       ref={trackScrolling}
       data-scroll-root=""
       className="relative h-full overflow-y-auto overscroll-y-none"
     >
-      <div data-scroll-content className="relative pt-1">
+      <div data-scroll-content className="relative">
         {entries}
       </div>
     </div>

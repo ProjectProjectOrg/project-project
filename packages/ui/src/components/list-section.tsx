@@ -64,33 +64,46 @@ const creatorFrom = { opacity: 0, filter: "blur(6px)", x: 12 }
 const headingFrom = { opacity: 0, filter: "blur(6px)", x: -12 }
 const morphTo = { opacity: 1, filter: "blur(0px)", x: 0 }
 
+// Stuck: the header sits on its sticky line (`marker`, which rides along
+// with it) while the spot it rests at in the flow (`rest`, which scrolls with
+// the rows) has passed above that line. A header resting on the line, like
+// the first one in a list, needs `rest` to tell the two apart.
 function useStuck() {
   const marker = useRef<HTMLSpanElement>(null)
+  const rest = useRef<HTMLSpanElement>(null)
   useEffect(() => {
-    const target = marker.current
-    const header = target?.parentElement
+    const onLine = marker.current
+    const resting = rest.current
+    const header = onLine?.parentElement
     const root = header?.closest<HTMLElement>("[data-scroll-root]")
-    if (!target || !header || !root) return undefined
+    if (!onLine || !resting || !header || !root) return undefined
+    const above = new Map<Element, boolean>()
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        const top = entry.rootBounds?.top
+      (entries) => {
+        for (const entry of entries) {
+          const top = entry.rootBounds?.top
+          above.set(
+            entry.target,
+            top !== undefined &&
+              entry.boundingClientRect.top < top &&
+              (entry.target === resting || entry.intersectionRatio > 0)
+          )
+        }
         header.toggleAttribute(
           "data-stuck",
-          top !== undefined &&
-            entry.intersectionRatio > 0 &&
-            entry.boundingClientRect.top < top &&
-            root.scrollTop > 0
+          (above.get(onLine) ?? false) && (above.get(resting) ?? false)
         )
       },
       { root, threshold: [0, 0.5, 1] }
     )
-    observer.observe(target)
+    observer.observe(onLine)
+    observer.observe(resting)
     return () => {
       observer.disconnect()
       header.removeAttribute("data-stuck")
     }
   }, [])
-  return marker
+  return { marker, rest }
 }
 
 export function ListSectionHeader({
@@ -109,10 +122,15 @@ export function ListSectionHeader({
   // The header stays where it is on screen while the rows under it open or
   // close, instead of the page jumping by their height.
   const toggle = (anchor: Element) => keepInPlace(anchor, onToggleCollapsed)
-  const marker = useStuck()
+  const { marker, rest } = useStuck()
   return (
     // Every hover in it opens below, tooltips and cards alike.
     <HoverSide side="bottom">
+      <span
+        ref={rest}
+        aria-hidden="true"
+        className="pointer-events-none absolute h-px w-px translate-y-[calc(-1*var(--list-sticky-top,0px))]"
+      />
       <div
         ref={ref}
         data-slot="list-section-header"
