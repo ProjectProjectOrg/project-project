@@ -2,8 +2,8 @@ import { createFileRoute } from "@tanstack/react-router"
 import * as Schema from "effect/Schema"
 
 import { Crumb } from "@/components/shell/crumb"
-import { inboxEntries, inboxRequest } from "@/features/inbox/atoms/inbox"
 import { InboxPage } from "@/features/inbox/components/InboxPage"
+import { warmInbox } from "@/features/inbox/lib/warmInbox"
 import { m } from "@/paraglide/messages"
 
 const InboxSearch = Schema.Struct({
@@ -14,7 +14,7 @@ export const Route = createFileRoute("/_authed/orgs/$orgSlug/inbox")({
   component: InboxPage,
   validateSearch: Schema.toStandardSchemaV1(InboxSearch),
   loader: ({ context: { registry }, params: { orgSlug } }) => {
-    registry.mount(inboxEntries(inboxRequest(orgSlug)))()
+    warmInbox(registry, orgSlug)
     return {
       crumb: [
         Crumb.org({ orgSlug }),

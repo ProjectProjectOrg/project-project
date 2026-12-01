@@ -90,15 +90,13 @@ function Ticket({
   useRefreshInboxOnComments(req, orgSlug, slug, entry)
   return (
     <HotkeysProvider scope="ticket">
-      <TicketLayoutContext value="pane">
-        <LoadedTicket
-          req={ticketReq}
-          stepper={null}
-          from={undefined}
-          autoFocusBody={false}
-          splitInto={NO_SPLIT}
-        />
-      </TicketLayoutContext>
+      <LoadedTicket
+        req={ticketReq}
+        stepper={null}
+        from={undefined}
+        autoFocusBody={false}
+        splitInto={NO_SPLIT}
+      />
     </HotkeysProvider>
   )
 }
@@ -114,20 +112,22 @@ export function InboxTicketPane({
   const result = useAtomValue(project(projectReq))
   const refresh = useAtomRefresh(project(projectReq))
   return (
-    <AsyncView
-      result={result}
-      reset={refresh}
-      contained
-      onInitial={() => <TicketPageLoading />}
-      onSuccess={({ value }) => (
-        <ProjectContext.Provider value={projectReq}>
-          <Ticket
-            req={req}
-            entry={entry}
-            gitConnected={value.github !== null}
-          />
-        </ProjectContext.Provider>
-      )}
-    />
+    <TicketLayoutContext value="pane">
+      <AsyncView
+        result={result}
+        reset={refresh}
+        contained
+        onInitial={() => <TicketPageLoading />}
+        onSuccess={({ value }) => (
+          <ProjectContext.Provider value={projectReq}>
+            <Ticket
+              req={req}
+              entry={entry}
+              gitConnected={value.github !== null}
+            />
+          </ProjectContext.Provider>
+        )}
+      />
+    </TicketLayoutContext>
   )
 }
