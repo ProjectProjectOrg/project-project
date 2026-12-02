@@ -7,6 +7,7 @@ import { it } from "@effect/vitest"
 import { DbLive, migrationsFolder } from "@pp/db"
 import { orgScope, projectScope } from "@pp/server-core/access/testing"
 import { passthroughTicketActivity } from "@pp/server-core/activity/testing"
+import * as Docs from "@pp/server-core/docs/Docs"
 import * as LibraryDocs from "@pp/server-core/library/LibraryDocs"
 import * as KeyedLock from "@pp/server-core/locks/KeyedLock"
 import * as Markdown from "@pp/server-core/markdown/Markdown"
@@ -150,6 +151,7 @@ describe.skipIf(!databaseUrl)("project import", () => {
       Layer.provide(ticketDocs),
       Layer.provide(Users.layer),
       Layer.provide(ProjectDocs.layer),
+      Layer.provideMerge(Docs.layer.pipe(Layer.provide(KeyedLock.layer))),
       Layer.provideMerge(LibraryDocs.layer.pipe(Layer.provide(markdown))),
       Layer.provideMerge(markdown),
       Layer.provide(storage),

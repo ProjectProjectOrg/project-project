@@ -41,7 +41,8 @@ import {
   ProjectIdentifierTaken,
   ProjectImportInvalid,
   type ProjectImportInvalidKind,
-  ProjectImportStateConflict
+  ProjectImportStateConflict,
+  isDocPath
 } from "@pp/shared"
 import {
   and,
@@ -69,6 +70,7 @@ import { Activity, Workflow, WorkflowEngine } from "effect/workflow"
 import { createTarDecoder } from "modern-tar"
 import { ulid } from "ulid"
 
+import * as Docs from "../docs/Docs"
 import * as LibraryDocs from "../library/LibraryDocs"
 import { parseMarkdownFile, markdownFileContent } from "../markdown/fileContent"
 import type * as Markdown from "../markdown/Markdown"
@@ -101,6 +103,13 @@ const MARKDOWN_TOTAL_MAX_BYTES = 256 * 1024 * 1024
 const RETENTION_DAYS = 30
 const DOCUMENT_BATCH_SIZE = 50
 const SAFE_PATH = /^(?!.*\.\.)[A-Za-z0-9_-][A-Za-z0-9_./-]*$/
+const DOC_FILE = /^docs\/(.+)\.md$/
+const DOC_FOLDER_KEEP = /^docs\/(.+)\/\.keep$/
+
+const isSafePath = (path: string) => {
+  const doc = DOC_FILE.exec(path) ?? DOC_FOLDER_KEEP.exec(path)
+  return doc === null ? SAFE_PATH.test(path) : isDocPath(doc[1])
+}
 
 const decodeVersion = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Struct({ formatVersion: Schema.Int }))
@@ -230,6 +239,7 @@ const make = Effect.gen(function* () {
   const s3 = yield* S3Storage.S3Storage
   const projectDocs = yield* ProjectDocs.ProjectDocs
   const maintenance = yield* TicketIndexMaintenance.TicketIndexMaintenance
+  const docs = yield* Docs.Docs
   const engine = yield* WorkflowEngine.WorkflowEngine
   const provided = yield* Effect.context<
     | Db
@@ -479,7 +489,7 @@ const make = Effect.gen(function* () {
       }
       if (name.startsWith(`${PROJECT_EXPORT_MARKDOWN_DIR}/`)) {
         const path = name.slice(PROJECT_EXPORT_MARKDOWN_DIR.length + 1)
-        if (!SAFE_PATH.test(path)) return yield* invalid("unsafe_path")
+        if (!isSafePath(path)) return yield* invalid("unsafe_path")
         const bytes = yield* readEntry(
           entry.body,
           entry.header.size,
@@ -879,7 +889,7 @@ const make = Effect.gen(function* () {
         orgSlug,
         projectSlug: configuration.slug,
         documents: plan.documents,
-        isAllowedPath: (path) => SAFE_PATH.test(path)
+        isAllowedPath: isSafePath
       },
       lockAttempt(id, attempt)
     ).pipe(asFailure)
@@ -906,14 +916,14 @@ const make = Effect.gen(function* () {
     attempt: number
   ) {
     const { plan, orgSlug, configuration } = yield* loadAttempt(id, attempt)
-    yield* maintenance
-      .rebuildProject({
-        orgSlug,
-        organizationId: plan.identity.organizationId,
-        projectId: plan.identity.id,
-        slug: configuration.slug
-      })
-      .pipe(asFailure)
+    const project = {
+      orgSlug,
+      organizationId: plan.identity.organizationId,
+      projectId: plan.identity.id,
+      slug: configuration.slug
+    }
+    yield* maintenance.rebuildProject(project).pipe(asFailure)
+    yield* docs.rebuildIndex(project).pipe(asFailure)
   })
 
   const stageReferenceCandidates = Effect.fn(
