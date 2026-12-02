@@ -41,7 +41,8 @@ import {
   ProjectIdentifierTaken,
   ProjectImportInvalid,
   type ProjectImportInvalidKind,
-  ProjectImportStateConflict
+  ProjectImportStateConflict,
+  isDocPath
 } from "@pp/shared"
 import {
   and,
@@ -69,6 +70,7 @@ import { Activity, Workflow, WorkflowEngine } from "effect/workflow"
 import { createTarDecoder } from "modern-tar"
 import { ulid } from "ulid"
 
+import * as Docs from "../docs/Docs"
 import * as LibraryDocs from "../library/LibraryDocs"
 import {
   DESCRIPTION_HISTORY_FILE,
@@ -106,8 +108,11 @@ const MARKDOWN_TOTAL_MAX_BYTES = 256 * 1024 * 1024
 const RETENTION_DAYS = 30
 const DOCUMENT_BATCH_SIZE = 50
 const SAFE_PATH = /^(?!.*\.\.)[A-Za-z0-9_-][A-Za-z0-9_./-]*$/
+const DOC_FILE = /^docs\/(.+)\.md$/
 
 const isAllowedMarkdownPath = (path: string) => {
+  const doc = DOC_FILE.exec(path)
+  if (doc !== null) return isDocPath(doc[1])
   if (!SAFE_PATH.test(path)) return false
   const first = path
     .split("/")
@@ -244,6 +249,7 @@ const make = Effect.gen(function* () {
   const s3 = yield* S3Storage.S3Storage
   const projectDocs = yield* ProjectDocs.ProjectDocs
   const maintenance = yield* TicketIndexMaintenance.TicketIndexMaintenance
+  const docs = yield* Docs.Docs
   const engine = yield* WorkflowEngine.WorkflowEngine
   const provided = yield* Effect.context<
     | Db
@@ -924,14 +930,14 @@ const make = Effect.gen(function* () {
     attempt: number
   ) {
     const { plan, orgSlug, configuration } = yield* loadAttempt(id, attempt)
-    yield* maintenance
-      .rebuildProject({
-        orgSlug,
-        organizationId: plan.identity.organizationId,
-        projectId: plan.identity.id,
-        slug: configuration.slug
-      })
-      .pipe(asFailure)
+    const project = {
+      orgSlug,
+      organizationId: plan.identity.organizationId,
+      projectId: plan.identity.id,
+      slug: configuration.slug
+    }
+    yield* maintenance.rebuildProject(project).pipe(asFailure)
+    yield* docs.rebuildIndex(project).pipe(asFailure)
   })
 
   const stageReferenceCandidates = Effect.fn(

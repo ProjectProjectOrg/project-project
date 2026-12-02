@@ -1,0 +1,216 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "e257a9a0-39af-44b3-9030-89d9aabba810",
+  "prevIds": [
+    "f76fd792-438b-4038-b263-06cdb34602eb",
+    "4c505b29-e58e-4294-b58d-51546de8c0a7"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "doc_index"
+      ],
+      "writes": [
+        "s|tbl|public.doc_index",
+        "n|tbl|public.doc_index",
+        "e|tbl|public.doc_index",
+        "n|rel|public.doc_index",
+        "n|type|public.doc_index",
+        "n|rel|public.doc_index_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "doc_index",
+        "doc_index_doc_id_uidx"
+      ],
+      "writes": [
+        "s|idx|public.doc_index_doc_id_uidx",
+        "n|idx|public.doc_index_doc_id_uidx",
+        "e|idx|public.doc_index_doc_id_uidx",
+        "n|rel|public.doc_index_doc_id_uidx"
+      ],
+      "reads": [
+        "n|tbl|public.doc_index",
+        "n|sch|public",
+        "n|col|public.doc_index.project_id",
+        "n|col|public.doc_index.doc_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "doc_index"
+      ],
+      "writes": [
+        "s|fk|public.doc_index.doc_index_project_id_project_index_id_fkey",
+        "n|fk|public.doc_index.doc_index_project_id_project_index_id_fkey",
+        "e|fk|public.doc_index.doc_index_project_id_project_index_id_fkey",
+        "n|con|public.doc_index.doc_index_project_id_project_index_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.doc_index",
+        "n|sch|public",
+        "n|tbl|public.project_index",
+        "n|sch|public",
+        "n|col|public.doc_index.project_id",
+        "n|col|public.project_index.id",
+        "e|uniqueness|public.project_index.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "doc_index",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_index",
+        "name": "project_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_index",
+        "name": "kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_index",
+        "name": "path",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_index",
+        "name": "doc_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_index",
+        "name": "doc_index_doc_id_uidx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "doc_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_index",
+        "name": "doc_index_project_id_project_index_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "project_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "project_index",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_index",
+        "name": "doc_index_pkey",
+        "columns": [
+          "project_id",
+          "kind",
+          "path"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}
