@@ -3,7 +3,7 @@ import * as Data from "effect/Data"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 
-export type ProjectPage = "backlog" | "sprints" | "about" | "settings"
+export type ProjectPage = "backlog" | "sprints" | "docs" | "about" | "settings"
 
 export type ProjectRoute = Readonly<{
   page: ProjectPage
@@ -26,7 +26,7 @@ const SETTINGS_PATH = /^\/settings(?:\/|$)/
 
 export const isSettingsPath = (pathname: string) => SETTINGS_PATH.test(pathname)
 
-const PROJECT_SECTIONS = ["sprints", "about", "settings"] as const
+const PROJECT_SECTIONS = ["sprints", "docs", "about", "settings"] as const
 
 const decodeTicketId = Schema.decodeUnknownOption(TicketId)
 const decodeGroupId = Schema.decodeUnknownOption(GroupId)
@@ -98,6 +98,7 @@ export function sidebarScope(
 export const PROJECT_PAGE_PATHS = {
   backlog: "/orgs/$orgSlug/projects/$slug",
   sprints: "/orgs/$orgSlug/projects/$slug/sprints",
+  docs: "/orgs/$orgSlug/projects/$slug/docs",
   about: "/orgs/$orgSlug/projects/$slug/about",
   settings: "/settings/orgs/$orgSlug/projects/$slug"
 } as const satisfies Record<ProjectPage, string>
@@ -106,6 +107,7 @@ export type ProjectNavActive =
   | "backlog"
   | "sprints"
   | "current"
+  | "docs"
   | "about"
   | null
 
@@ -128,6 +130,13 @@ export function projectNavActive(
 export const SETTINGS_PANEL = "settings"
 export const DASHBOARD_PANEL = "dash"
 
+const DOCS_PANEL = "docs:"
+
+export const docsPanel = (slug: string) => `${DOCS_PANEL}${slug}`
+
+const isSubPanel = (key: string) =>
+  key === SETTINGS_PANEL || key.startsWith(DOCS_PANEL)
+
 // The rail's order, top to bottom, for panelTransition.
 export const railOrder = (projects: ReadonlyArray<{ slug: string }>) => [
   DASHBOARD_PANEL,
@@ -142,8 +151,9 @@ export function panelTransition(
   order: ReadonlyArray<string>
 ) {
   if (from === to) return "none"
-  if (to === SETTINGS_PANEL) return "forward"
-  if (from === SETTINGS_PANEL) return "back"
+  if (isSubPanel(from) && isSubPanel(to)) return "none"
+  if (isSubPanel(to)) return "forward"
+  if (isSubPanel(from)) return "back"
   const before = order.indexOf(from)
   const after = order.indexOf(to)
   if (before === -1 || after === -1) return "none"

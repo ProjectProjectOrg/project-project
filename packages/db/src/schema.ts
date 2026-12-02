@@ -1318,7 +1318,7 @@ export const sidebarPin = pgTable(
     userId: text("user_id").notNull(),
     organizationId: text("organization_id").notNull(),
     projectId: uuid("project_id").notNull(),
-    kind: text("kind", { enum: ["ticket", "sprint"] }).notNull(),
+    kind: text("kind", { enum: ["ticket", "sprint", "doc"] }).notNull(),
     ref: text("ref").notNull(),
     orderKey: text("order_key").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })

@@ -12,6 +12,11 @@ import * as Result from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
 import {
+  DocCrumb,
+  DocFolderCrumb,
+  useDocFolders
+} from "@/features/docs/components/DocCrumbs"
+import {
   libraryView,
   orgScope,
   projectScope
@@ -71,6 +76,8 @@ export function Breadcrumbs({ className }: { className?: string }) {
   const lastTicket =
     last !== undefined && Crumb.$is("ticket")(last) ? last : null
   const parent = useTrailParent(lastTicket)
+  const lastDoc = last !== undefined && Crumb.$is("doc")(last) ? last : null
+  const folders = useDocFolders(lastDoc)
   if (crumbs.length === 0) return null
   return (
     <Trail label={m.nav_breadcrumb_label()} className={className}>
@@ -85,6 +92,17 @@ export function Breadcrumbs({ className }: { className?: string }) {
           parent={parent}
         />
       )}
+      {lastDoc === null
+        ? null
+        : folders.map((folder, depth) => (
+            <DocFolderCrumb
+              // oxlint-disable-next-line react/no-array-index-key -- a folder crumb is its depth, so renaming a folder rolls its name in place
+              key={`doc-folder-${depth}`}
+              orgSlug={lastDoc.orgSlug}
+              slug={lastDoc.slug}
+              folder={folder}
+            />
+          ))}
       {last ? <CrumbItem key={keys.at(-1)} crumb={last} /> : null}
     </Trail>
   )
@@ -115,6 +133,9 @@ function CrumbItem({ crumb }: Readonly<{ crumb: Crumb }>) {
     ),
     ticket: ({ orgSlug, slug, id }) => (
       <TicketCrumb orgSlug={orgSlug} slug={slug} id={id} />
+    ),
+    doc: ({ orgSlug, slug, id }) => (
+      <DocCrumb orgSlug={orgSlug} slug={slug} id={id} />
     ),
     sprint: ({ orgSlug, slug, groupId }) => (
       <SprintCrumb orgSlug={orgSlug} slug={slug} groupId={groupId} />

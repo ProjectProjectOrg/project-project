@@ -6,6 +6,7 @@ import { it } from "@effect/vitest"
 import { DbLive, PgLive } from "@pp/db"
 import {
   ActivityActor,
+  DocId,
   GroupColor,
   GroupId,
   type GroupKind,
@@ -179,6 +180,16 @@ const ticket = (id: string) =>
 const sprint = (id: string) =>
   PinTarget.cases.sprint.make({ ref: GroupId.make(id) })
 
+const doc = (id: string) => PinTarget.cases.doc.make({ ref: DocId.make(id) })
+
+const insertDoc = (fixture: Fixture, id: string, path: string) =>
+  withClient((client) =>
+    client.query(
+      `insert into doc_index (project_id, kind, path, doc_id) values ($1, 'doc', $2, $3)`,
+      [fixture.projectId, path, id]
+    )
+  )
+
 const createGroup = (fixture: Fixture, id: string, kind: GroupKind) =>
   Effect.flatMap(GroupDocs.GroupDocs, (docs) =>
     docs.create(fixture.orgSlug, fixture.slug, {
@@ -279,6 +290,31 @@ describe.skipIf(!databaseUrl)("sidebar pins", () => {
               endsAt: isoDate("2026-11-16T00:00:00Z"),
               completedAt: null
             }
+          })
+        ])
+      }).pipe(Effect.scoped, Effect.provide(TestLayer))
+  )
+
+  it.live(
+    "lists a doc pin by the doc's current path and drops missing docs",
+    () =>
+      Effect.gen(function* () {
+        const fixture = yield* seed
+        const pins = yield* SidebarPins.SidebarPins
+        yield* insertDoc(fixture, "abcd1234", "guides/setup")
+        yield* pins.pin(doc("abcd1234")).pipe(inProject(fixture))
+        yield* insertPin(fixture, fixture.projectId, "doc", "zzzz9999")
+        yield* withClient((client) =>
+          client.query(
+            `update doc_index set path = 'handbook/setup' where doc_id = 'abcd1234'`
+          )
+        )
+        const listed = yield* pins.list().pipe(inOrg(fixture))
+        expect(listed).toEqual([
+          expect.objectContaining({
+            _tag: "doc",
+            ref: "abcd1234",
+            doc: { path: "handbook/setup" }
           })
         ])
       }).pipe(Effect.scoped, Effect.provide(TestLayer))

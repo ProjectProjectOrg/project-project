@@ -1,9 +1,10 @@
 import { Db } from "@pp/db"
-import { sidebarPin, ticketIndex } from "@pp/db/schema"
+import { docIndex, sidebarPin, ticketIndex } from "@pp/db/schema"
 import {
   NotFound,
   OrgScope,
   type PinKind,
+  PinnedDoc,
   type PinnedSprint,
   type PinOrderKey,
   PinTarget,
@@ -63,7 +64,9 @@ type PinnedTicket = Readonly<{
   parent: string | null
 }>
 
-type Found = Readonly<{ ticket: PinnedTicket } | { sprint: PinnedSprint }>
+type Found = Readonly<
+  { ticket: PinnedTicket } | { sprint: PinnedSprint } | { doc: PinnedDoc }
+>
 
 type PinRow = Readonly<{
   kind: PinKind
@@ -73,6 +76,7 @@ type PinRow = Readonly<{
   status: string | null
   archivedAt: Date | null
   parent: string | null
+  docPath: string | null
 }>
 
 const orNotFound = <A>(option: Option.Option<A>) =>
@@ -80,6 +84,7 @@ const orNotFound = <A>(option: Option.Option<A>) =>
 
 const decodePin = Schema.decodeUnknownOption(Schema.toType(SidebarPin))
 const decodeTarget = Schema.decodeUnknownOption(PinTarget)
+const decodeDoc = Schema.decodeUnknownOption(PinnedDoc)
 
 const compareBytes = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
@@ -157,10 +162,32 @@ const make = Effect.gen(function* () {
         )
       )
 
+  const docOf = (scope: PinScope, id: string) =>
+    db
+      .select({ path: docIndex.path })
+      .from(docIndex)
+      .where(
+        and(
+          eq(docIndex.projectId, scope.projectId),
+          eq(docIndex.kind, "doc"),
+          eq(docIndex.docId, id)
+        )
+      )
+      .limit(1)
+      .pipe(
+        Effect.orDie,
+        Effect.flatMap(([row]) =>
+          orNotFound(decodeDoc(row === undefined ? null : { path: row.path }))
+        ),
+        Effect.map((doc) => ({ doc }))
+      )
+
   const resolve = (scope: PinScope, target: PinTarget) =>
     PinTarget.isAnyOf(["ticket"])(target)
       ? ticketOf(scope, target.ref)
-      : sprintOf(scope, target.ref)
+      : PinTarget.isAnyOf(["doc"])(target)
+        ? docOf(scope, target.ref)
+        : sprintOf(scope, target.ref)
 
   const whereTarget = (scope: PinScope, target: PinTarget) =>
     and(
@@ -195,18 +222,24 @@ const make = Effect.gen(function* () {
     const target = yield* targetOf(row.kind, row.ref)
     const found: Found = PinTarget.isAnyOf(["sprint"])(target)
       ? yield* sprintOf(scope, target.ref)
-      : {
-          ticket: yield* orNotFound(
-            row.title === null || row.status === null
-              ? Option.none()
-              : Option.some({
-                  title: row.title,
-                  status: row.status,
-                  archivedAt: row.archivedAt,
-                  parent: row.parent
-                })
-          )
-        }
+      : PinTarget.isAnyOf(["doc"])(target)
+        ? {
+            doc: yield* orNotFound(
+              decodeDoc(row.docPath === null ? null : { path: row.docPath })
+            )
+          }
+        : {
+            ticket: yield* orNotFound(
+              row.title === null || row.status === null
+                ? Option.none()
+                : Option.some({
+                    title: row.title,
+                    status: row.status,
+                    archivedAt: row.archivedAt,
+                    parent: row.parent
+                  })
+            )
+          }
     return yield* pinOf(scope, target, row.orderKey, found)
   })
 
@@ -226,7 +259,8 @@ const make = Effect.gen(function* () {
         title: ticketIndex.title,
         status: ticketIndex.status,
         archivedAt: ticketIndex.archivedAt,
-        parent: ticketIndex.parent
+        parent: ticketIndex.parent,
+        docPath: docIndex.path
       })
       .from(sidebarPin)
       .leftJoin(
@@ -235,6 +269,15 @@ const make = Effect.gen(function* () {
           eq(sidebarPin.kind, "ticket"),
           eq(ticketIndex.projectId, sidebarPin.projectId),
           eq(ticketIndex.ticketId, sidebarPin.ref)
+        )
+      )
+      .leftJoin(
+        docIndex,
+        and(
+          eq(sidebarPin.kind, "doc"),
+          eq(docIndex.projectId, sidebarPin.projectId),
+          eq(docIndex.kind, "doc"),
+          eq(docIndex.docId, sidebarPin.ref)
         )
       )
       .where(

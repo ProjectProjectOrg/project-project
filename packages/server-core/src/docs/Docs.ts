@@ -2,6 +2,8 @@ import { Db } from "@pp/db"
 import { publishedProject } from "@pp/db/projectVisibility"
 import { docIndex, organization, projectIndex } from "@pp/db/schema"
 import {
+  ancestorFolders,
+  parentFolder,
   type CreateDocInput,
   type DocFolderInput,
   type DocTree,
@@ -35,7 +37,6 @@ import {
 } from "../markdown/fileContent"
 import * as Markdown from "../markdown/Markdown"
 import type { TicketProject } from "../tickets/ticketProject"
-import { ancestorFolders, isWithin, parentFolder } from "./docPaths"
 
 type DocProject = Pick<TicketProject, "orgSlug" | "slug" | "projectId">
 
@@ -44,6 +45,9 @@ type IndexRow = typeof docIndex.$inferInsert
 const KEEP_FILE = ".keep"
 const ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
 const INSERT_BATCH = 500
+
+const isWithin = (path: string, folder: string) =>
+  path.toLowerCase().startsWith(`${folder.toLowerCase()}/`)
 
 const failed = (message: string) => (cause: unknown) =>
   new Markdown.MarkdownError({ cause, message })

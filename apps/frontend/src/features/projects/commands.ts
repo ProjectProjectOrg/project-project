@@ -1,5 +1,6 @@
 import {
   CalendarClock,
+  FileText,
   FolderKanban,
   FolderPlus,
   Info,
@@ -86,6 +87,18 @@ export const projectCommands: ReadonlyArray<Command> = [
     when: inProject,
     run: (context, env) => {
       env.navigate(`${projectPath(context)}/about`)
+      env.close()
+    }
+  }),
+  Command.run({
+    id: "project.docs",
+    group: "navigation",
+    label: m.chrome_command_menu_go_docs,
+    icon: FileText,
+    keywords: ["documentation", "wiki", "pages", "notes"],
+    when: inProject,
+    run: (context, env) => {
+      env.navigate(`${projectPath(context)}/docs`)
       env.close()
     }
   })

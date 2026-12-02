@@ -1,4 +1,4 @@
-import type { GroupId, TicketId } from "@pp/shared"
+import type { DocId, GroupId, TicketId } from "@pp/shared"
 import * as Data from "effect/Data"
 
 import type { LibraryKind } from "@/features/library/lib/libraryModel"
@@ -18,6 +18,11 @@ export type Crumb = Data.TaggedEnum<{
     orgSlug: string
     slug: string
     id: TicketId
+  }>
+  doc: Readonly<{
+    orgSlug: string
+    slug: string
+    id: DocId
   }>
   sprint: Readonly<{
     orgSlug: string

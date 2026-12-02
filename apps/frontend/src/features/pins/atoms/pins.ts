@@ -50,7 +50,9 @@ export const pinItem = Atom.family(
         const params = { ...req.params, slug }
         return PinTarget.isAnyOf(["ticket"])(payload)
           ? client.sidebarPins.pin({ params, payload })
-          : client.sidebarPins.pin({ params, payload })
+          : PinTarget.isAnyOf(["sprint"])(payload)
+            ? client.sidebarPins.pin({ params, payload })
+            : client.sidebarPins.pin({ params, payload })
       },
       confirm: withPin,
       publish: () => [Keys.pins(req.params.orgSlug)]
