@@ -55,12 +55,8 @@ export function DocTreeItems({
     <>
       {creating === null ? null : (
         <DocNameInput
-          icon={creating.kind === "create-doc" ? <FileText /> : <Folder />}
-          label={
-            creating.kind === "create-doc"
-              ? m.project_docs_new_doc()
-              : m.project_docs_new_folder()
-          }
+          icon={<Folder />}
+          label={m.project_docs_new_folder()}
           initial={creating.initial}
           error={creating.error}
           onSubmit={(name) => tree.submit(creating, name)}
@@ -182,16 +178,7 @@ function NodeMenu({ node }: Readonly<{ node: DocNode }>) {
         </DropdownMenuItem>
         {node.kind === "folder" ? (
           <>
-            <DropdownMenuItem
-              onClick={() =>
-                tree.edit({
-                  kind: "create-doc",
-                  folder: node.path,
-                  initial: "",
-                  error: null
-                })
-              }
-            >
+            <DropdownMenuItem onClick={() => tree.createDoc(node.path)}>
               <FilePlus2 />
               {m.project_docs_new_doc_here()}
             </DropdownMenuItem>

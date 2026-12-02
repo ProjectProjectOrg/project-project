@@ -6,7 +6,7 @@ import * as Result from "effect/reactivity/AsyncResult"
 
 import { PageContainer, PageHeader } from "@/components/shell/Page"
 import { docsFor, docsRequest } from "@/features/docs/atoms/docs"
-import { useNewDoc } from "@/features/docs/hooks/useNewDoc"
+import { useCreateDoc } from "@/features/docs/hooks/useCreateDoc"
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
 import { useProjectActor } from "@/hooks/useActor"
 import { m } from "@/paraglide/messages"
@@ -15,7 +15,7 @@ export function DocsHome() {
   const { orgSlug, slug } = useProjectRoute()
   const result = useAtomValue(docsFor(docsRequest(orgSlug, slug)))
   const canWrite = ProjectPolicy.canWriteDocs(useProjectActor())
-  const newDoc = useNewDoc(orgSlug, slug)
+  const createDoc = useCreateDoc()
   const empty = Result.isSuccess(result) && result.value.docs.length === 0
   return (
     <PageContainer width="focused">
@@ -27,7 +27,10 @@ export function DocsHome() {
       </PageHeader>
       {canWrite ? (
         <div>
-          <Button variant="secondary" onClick={() => newDoc(null)}>
+          <Button
+            variant="secondary"
+            onClick={() => void createDoc({ orgSlug, slug, folder: null })}
+          >
             <FilePlus2 />
             {m.project_docs_new_doc()}
           </Button>

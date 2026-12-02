@@ -31,6 +31,23 @@ export const docPathIn = (folder: string | null, typed: string) => {
     : Option.getOrNull(decodePath(folder === null ? name : `${folder}/${name}`))
 }
 
+export const freeDocPath = (
+  tree: DocTree,
+  folder: string | null,
+  base: string
+) => {
+  const taken = new Set(
+    [...tree.docs.map((doc) => doc.path), ...allFolders(tree)].flatMap(
+      (path) =>
+        parentFolder(path) === folder ? [docName(path).toLowerCase()] : []
+    )
+  )
+  const name = Array.from({ length: taken.size + 1 }, (_, index) =>
+    index === 0 ? base : `${base} ${index + 1}`
+  ).find((candidate) => !taken.has(candidate.toLowerCase()))
+  return name === undefined ? null : docPathIn(folder, name)
+}
+
 const byName = (a: DocNode, b: DocNode) =>
   a.kind === b.kind
     ? a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) ||

@@ -1,6 +1,6 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { ProjectPolicy } from "@pp/access/policies"
-import { docName, DocId, type Doc } from "@pp/shared"
+import { DocId, type Doc } from "@pp/shared"
 import { Button } from "@pp/ui/button"
 import { MentionScopeProvider } from "@pp/ui/editor/mentions/scope"
 import { getRouteApi } from "@tanstack/react-router"
@@ -18,6 +18,7 @@ import { NotFoundPage } from "@/components/shell/NotFoundPage"
 import { PageContainer, PageHeader } from "@/components/shell/Page"
 import { docFor, docRequest, updateDoc } from "@/features/docs/atoms/docs"
 import { DocPinButton } from "@/features/docs/components/DocPinButton"
+import { DocTitle } from "@/features/docs/components/DocTitle"
 import { EditableMarkdown } from "@/features/editor/components/DeferredEditableMarkdown"
 import {
   useProject,
@@ -101,7 +102,7 @@ function DocView({ doc }: Readonly<{ doc: Doc }>) {
   return (
     <PageContainer width="focused">
       <PageHeader className="flex-row items-center justify-between gap-3">
-        <h1 className="min-w-0 truncate">{docName(doc.path)}</h1>
+        <DocTitle doc={doc} canEdit={canEdit} />
         <DocPinButton id={doc.id} path={doc.path} />
       </PageHeader>
       {conflict.kind === "none" ? null : (

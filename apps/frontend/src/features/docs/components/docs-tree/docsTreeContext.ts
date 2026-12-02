@@ -6,7 +6,7 @@ import type { DocNode } from "@/features/docs/lib/docTree"
 
 export type DocsEditing =
   | Readonly<{
-      kind: "create-doc" | "create-folder"
+      kind: "create-folder"
       folder: string | null
       initial: string
       error: string | null
@@ -25,6 +25,7 @@ export type DocsTree = Readonly<{
   editing: DocsEditing | null
   edit: (editing: DocsEditing | null) => void
   submit: (editing: DocsEditing, name: string) => void
+  createDoc: (folder: string | null) => void
   isOpen: (folder: string) => boolean
   toggle: (folder: string) => void
   left: (path: string, kind: DocNode["kind"]) => void

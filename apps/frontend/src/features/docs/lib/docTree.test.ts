@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest"
 import {
   docTreeNodes,
   droppedPath,
+  freeDocPath,
   withFolderMoved,
   withoutFolder,
   type DocNode
@@ -115,5 +116,19 @@ describe("droppedPath", () => {
     expect(droppedPath({ kind: "folder", path: "Guides" }, "Guides/Deep")).toBe(
       null
     )
+  })
+})
+
+describe("freeDocPath", () => {
+  it("takes the first name in the folder no doc or folder has, in any letter case", () => {
+    const docs = tree(
+      [
+        ["aaaaaaaa", "guides/untitled"],
+        ["bbbbbbbb", "Untitled 3"]
+      ],
+      ["guides/Untitled 2"]
+    )
+    expect(freeDocPath(docs, "guides", "Untitled")).toBe("guides/Untitled 3")
+    expect(freeDocPath(docs, null, "Untitled")).toBe("Untitled")
   })
 })

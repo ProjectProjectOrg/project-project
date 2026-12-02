@@ -2,7 +2,7 @@ import { ProjectPolicy } from "@pp/access/policies"
 import { FilePlus2 } from "@pp/ui/icons"
 
 import { Command } from "@/features/command-menu/lib/commands"
-import { newDocRequest } from "@/features/docs/atoms/newDoc"
+import { createUntitledDoc } from "@/features/docs/lib/createUntitledDoc"
 import { m } from "@/paraglide/messages"
 
 export const docCommands: ReadonlyArray<Command> = [
@@ -18,12 +18,12 @@ export const docCommands: ReadonlyArray<Command> = [
       ProjectPolicy.canWriteDocs(projectActor),
     run: ({ orgSlug, projectSlug }, env) => {
       if (projectSlug === null) return
-      env.registry.set(newDocRequest, {
-        orgSlug,
-        slug: projectSlug,
-        folder: null
-      })
-      env.open("createDoc")
+      env.close()
+      void createUntitledDoc(
+        env.registry,
+        { orgSlug, slug: projectSlug, folder: null },
+        env.navigate
+      )
     }
   })
 ]

@@ -27,7 +27,6 @@ import { useContext, useEffect, useRef, useState, type RefObject } from "react"
 
 import { fireMutation } from "@/api/viewMutation"
 import {
-  createDoc,
   createDocFolder,
   docsFor,
   docsRequest,
@@ -47,13 +46,13 @@ import {
   type DocsTree
 } from "@/features/docs/components/docs-tree/docsTreeContext"
 import { DocTreeItems } from "@/features/docs/components/docs-tree/DocTreeItem"
+import { useCreateDoc } from "@/features/docs/hooks/useCreateDoc"
 import {
   docPathIn,
   docTreeNodes,
   droppedPath,
   isWithin
 } from "@/features/docs/lib/docTree"
-import { pendingDocId } from "@/features/docs/lib/pendingDocId"
 import { projectRequest } from "@/features/projects/atoms/projects"
 import { ProjectContext } from "@/features/projects/hooks/useProject"
 import { useProjectActor } from "@/hooks/useActor"
@@ -89,8 +88,6 @@ function DocsPanel({ req }: Readonly<{ req: DocsRequest }>) {
   const root = useRef<HTMLDivElement>(null)
   useRootDrop(root, tree.move)
   const nodes = loaded === null ? [] : docTreeNodes(loaded)
-  const startCreate = (kind: "create-doc" | "create-folder") =>
-    tree.edit({ kind, folder: null, initial: "", error: null })
   return (
     <DocsTreeContext value={tree}>
       <SidebarPanelHeader
@@ -100,13 +97,20 @@ function DocsPanel({ req }: Readonly<{ req: DocsRequest }>) {
             <span className="flex gap-0.5">
               <SidebarRowAction
                 label={m.project_docs_new_doc()}
-                onClick={() => startCreate("create-doc")}
+                onClick={() => tree.createDoc(null)}
               >
                 <FilePlus2 />
               </SidebarRowAction>
               <SidebarRowAction
                 label={m.project_docs_new_folder()}
-                onClick={() => startCreate("create-folder")}
+                onClick={() =>
+                  tree.edit({
+                    kind: "create-folder",
+                    folder: null,
+                    initial: "",
+                    error: null
+                  })
+                }
               >
                 <FolderPlus />
               </SidebarRowAction>
@@ -137,6 +141,7 @@ function DocsPanel({ req }: Readonly<{ req: DocsRequest }>) {
 function useDocsTreeState(req: DocsRequest, loaded: DocTree | null) {
   const registry = useContext(RegistryContext)
   const navigate = useNavigate()
+  const create = useCreateDoc()
   const canWrite = ProjectPolicy.canWriteDocs(useProjectActor())
   const params = useParams({ strict: false })
   const activeId = Option.getOrNull(decodeDocId(params.id))
@@ -193,18 +198,12 @@ function useDocsTreeState(req: DocsRequest, loaded: DocTree | null) {
       ).then(retry)
       return
     }
-    if (current.kind === "create-folder") {
-      void fireMutation(registry, createDocFolder(req), { path }).then(retry)
-      return
-    }
-    void fireMutation(registry, createDoc(req), {
-      payload: { path, content: "" },
-      prediction: { id: pendingDocId() }
-    })
-      .then(retry)
-      .then((created) => {
-        if (created !== null) void navigate({ to: `${docsPath}/${created.id}` })
-      })
+    void fireMutation(registry, createDocFolder(req), { path }).then(retry)
+  }
+
+  const createDoc = (folder: string | null) => {
+    setNotice(null)
+    void create({ ...req.params, folder }).then(setNotice)
   }
 
   const move = (node: DraggedNode, folder: string | null) => {
@@ -235,6 +234,7 @@ function useDocsTreeState(req: DocsRequest, loaded: DocTree | null) {
     move,
     edit: setEditing,
     submit,
+    createDoc,
     isOpen,
     toggle: (folder) =>
       setToggled((current) => new Map(current).set(folder, !isOpen(folder))),

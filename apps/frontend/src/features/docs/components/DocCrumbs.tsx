@@ -20,7 +20,7 @@ import {
   docsFor,
   docsRequest
 } from "@/features/docs/atoms/docs"
-import { useNewDoc } from "@/features/docs/hooks/useNewDoc"
+import { useCreateDoc } from "@/features/docs/hooks/useCreateDoc"
 import { docsIn } from "@/features/docs/lib/docTree"
 import {
   projectActor,
@@ -78,7 +78,7 @@ function FolderMenu({
 }>) {
   const tree = useAtomValue(docsFor(docsRequest(orgSlug, slug)))
   const actor = useAtomValue(projectActor(projectRequest(orgSlug, slug)))
-  const newDoc = useNewDoc(orgSlug, slug)
+  const createDoc = useCreateDoc()
   const docs = Result.isSuccess(tree) ? docsIn(tree.value, folder) : []
   return (
     <DropdownMenu>
@@ -104,7 +104,9 @@ function FolderMenu({
         {ProjectPolicy.canWriteDocs(actor) ? (
           <>
             {docs.length === 0 ? null : <DropdownMenuSeparator />}
-            <DropdownMenuItem onClick={() => newDoc(folder)}>
+            <DropdownMenuItem
+              onClick={() => void createDoc({ orgSlug, slug, folder })}
+            >
               <FilePlus2 />
               {m.project_docs_new_doc_here()}
             </DropdownMenuItem>
