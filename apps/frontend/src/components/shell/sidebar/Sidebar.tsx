@@ -15,6 +15,7 @@ import { PanelHeader } from "@/components/shell/sidebar/PanelHeader"
 import { ProjectPanel } from "@/components/shell/sidebar/ProjectPanel"
 import {
   DASHBOARD_PANEL,
+  docsPanel,
   isSettingsPath,
   railOrder,
   SETTINGS_PANEL,
@@ -22,6 +23,7 @@ import {
   SidebarScope
 } from "@/components/shell/sidebar/sidebarRoute"
 import { usePanelTransition } from "@/components/shell/sidebar/usePanelTransition"
+import { DocsSidebar } from "@/features/docs/components/DocsSidebar"
 import { WhatsNewCard } from "@/features/instance/components/WhatsNewCard"
 import { ProjectBannerWarmup } from "@/features/projects/components/ProjectBannerWarmup"
 import { useScopedProject } from "@/features/projects/hooks/useScopedProject"
@@ -61,6 +63,7 @@ export function SidebarContent({ user }: Readonly<{ user: User }>) {
     scope,
     inProject,
     project,
+    inDocs,
     panelKey
   } = useSidebarRoute(user)
   const transition = usePanelTransition(panelKey, railOrder(projects))
@@ -87,7 +90,7 @@ export function SidebarContent({ user }: Readonly<{ user: User }>) {
         transition={transition}
         footer={<WhatsNewCard />}
         header={
-          inSettings ? undefined : (
+          inSettings || inDocs ? undefined : (
             <PanelHeader orgSlug={orgSlug} project={project} />
           )
         }
@@ -99,6 +102,8 @@ export function SidebarContent({ user }: Readonly<{ user: User }>) {
             project={settingsProject}
             backHref={backHref}
           />
+        ) : inDocs && project !== undefined && orgSlug !== null ? (
+          <DocsSidebar orgSlug={orgSlug} project={project} />
         ) : project !== undefined && orgSlug !== null && inProject !== null ? (
           <ProjectPanel
             orgSlug={orgSlug}
@@ -146,11 +151,14 @@ function useSidebarRoute(user: User) {
     inProject === null
       ? undefined
       : projects.find((candidate) => candidate.slug === inProject.slug)
+  const inDocs = !inSettings && inProject?.route.page === "docs"
   const panelKey = inSettings
     ? SETTINGS_PANEL
     : project === undefined
       ? DASHBOARD_PANEL
-      : project.slug
+      : inDocs
+        ? docsPanel(project.slug)
+        : project.slug
   return {
     orgSlug,
     slug,
@@ -161,6 +169,7 @@ function useSidebarRoute(user: User) {
     scope,
     inProject,
     project,
+    inDocs,
     panelKey
   }
 }

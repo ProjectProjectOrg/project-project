@@ -1,5 +1,6 @@
 import type { ComponentType } from "react"
 
+import { CreateDocPage } from "@/features/docs/components/CreateDocPage"
 import { SendFeedbackPage } from "@/features/feedback/components/SendFeedbackPage"
 import {
   GithubRegisterAppCommand,
@@ -173,6 +174,7 @@ const COMMAND_PAGES: Readonly<
   switchProject: SwitchProjectPage,
   createProject: CreateProjectPage,
   createSprint: CreateSprintPage,
+  createDoc: CreateDocPage,
   createTicket: CreateTicketPage,
   sendFeedback: SendFeedbackPage,
   theme: ThemeCommands,

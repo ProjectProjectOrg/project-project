@@ -1,6 +1,7 @@
 import {
   PinOrderKey,
   type PinKind,
+  type PinnedDoc,
   type PinnedTicket,
   type PinnedSprint,
   PinTarget,
@@ -18,6 +19,7 @@ export type PinRef = Readonly<{
 export type PinPrediction =
   | Readonly<{ ticket: PinnedTicket }>
   | Readonly<{ sprint: PinnedSprint }>
+  | Readonly<{ doc: PinnedDoc }>
 
 const decodeOrderKey = Schema.decodeSync(PinOrderKey)
 
@@ -67,6 +69,13 @@ export const predictPin = (
       ref: payload.ref,
       orderKey,
       sprint: prediction.sprint
+    })
+  if (PinTarget.isAnyOf(["doc"])(payload) && "doc" in prediction)
+    return SidebarPin.cases.doc.make({
+      projectSlug,
+      ref: payload.ref,
+      orderKey,
+      doc: prediction.doc
     })
   return null
 }
@@ -190,7 +199,9 @@ export const ticketLinkOf = (display: PinPrediction) =>
 export const predictionOf = (pin: SidebarPin) =>
   SidebarPin.isAnyOf(["ticket"])(pin)
     ? { ticket: pin.ticket }
-    : { sprint: pin.sprint }
+    : SidebarPin.isAnyOf(["sprint"])(pin)
+      ? { sprint: pin.sprint }
+      : { doc: pin.doc }
 
 // One row of the Pinned list: a pin, or the live row for what you're viewing.
 export type PinRowSpec = Readonly<{

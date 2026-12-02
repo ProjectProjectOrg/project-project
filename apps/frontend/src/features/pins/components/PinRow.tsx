@@ -1,6 +1,6 @@
 import { useAtomSet } from "@effect/atom-react"
-import { sprintState, type PinTarget } from "@pp/shared"
-import { Pin, PinOff } from "@pp/ui/icons"
+import { docName, sprintState, type PinTarget } from "@pp/shared"
+import { FileText, Pin, PinOff } from "@pp/ui/icons"
 import { SidebarRow, SidebarRowAction } from "@pp/ui/sidebar"
 import { Link } from "@tanstack/react-router"
 
@@ -65,6 +65,7 @@ export function PinRow(props: PinRowProps & Readonly<{ pinned: boolean }>) {
 function PinRowView({
   orgSlug,
   slug,
+  target,
   display,
   active,
   highlight = false,
@@ -105,6 +106,24 @@ function PinRowView({
       />
     )
   }
+  if ("doc" in display)
+    return (
+      <SidebarRow
+        live={live}
+        active={active}
+        highlight={highlight}
+        icon={<FileText />}
+        label={docName(display.doc.path)}
+        action={action}
+        render={
+          <Link
+            activeOptions={{ exact: true, includeSearch: false }}
+            to="/orgs/$orgSlug/projects/$slug/docs/$id"
+            params={{ orgSlug, slug, id: target.ref }}
+          />
+        }
+      />
+    )
   const { sprint } = display
   return (
     <SidebarRow

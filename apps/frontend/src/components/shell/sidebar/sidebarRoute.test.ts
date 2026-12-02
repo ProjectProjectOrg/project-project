@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  docsPanel,
   panelTransition,
   projectNavActive,
   sidebarScope,
@@ -111,5 +112,13 @@ describe("panelTransition", () => {
   it("drills forward into settings and back out of it", () => {
     expect(panelTransition("atlas", "settings", order)).toBe("forward")
     expect(panelTransition("settings", "dash", order)).toBe("back")
+  })
+
+  it("drills into a project's docs and back, and swaps between projects' docs in place", () => {
+    expect(panelTransition("atlas", docsPanel("atlas"), order)).toBe("forward")
+    expect(panelTransition(docsPanel("atlas"), "atlas", order)).toBe("back")
+    expect(
+      panelTransition(docsPanel("atlas"), docsPanel("billing"), order)
+    ).toBe("none")
   })
 })

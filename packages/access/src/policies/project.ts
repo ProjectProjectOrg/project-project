@@ -7,8 +7,11 @@ import type { PolicyActor } from "./actor"
 
 export type Update = Readonly<{ body?: boolean; settings?: boolean }>
 
+export const canWriteDocs = (actor: PolicyActor) =>
+  actor.permissions.can({ docs: ["write"] })
+
 export const canUpdate = (actor: PolicyActor, update: Update) =>
-  (!update.body || actor.permissions.can({ docs: ["write"] })) &&
+  (!update.body || canWriteDocs(actor)) &&
   (!update.settings || actor.permissions.can({ settings: ["manage"] }))
 
 export const inviteOrgRole = (role: ProjectRoleName) =>

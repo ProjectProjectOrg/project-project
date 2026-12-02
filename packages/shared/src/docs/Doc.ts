@@ -14,6 +14,19 @@ export const isDocName = (name: string) =>
 export const isDocPath = (path: string) =>
   path.length <= 512 && path.split("/").every(isDocName)
 
+export const docName = (path: string) => path.slice(path.lastIndexOf("/") + 1)
+
+export const parentFolder = (path: string) => {
+  const slash = path.lastIndexOf("/")
+  return slash === -1 ? null : path.slice(0, slash)
+}
+
+export const ancestorFolders = (path: string) =>
+  path
+    .split("/")
+    .slice(0, -1)
+    .map((_, index, names) => names.slice(0, index + 1).join("/"))
+
 export const DocId = Schema.String.pipe(
   Schema.check(Schema.isPattern(/^[a-z0-9]{8}$/u)),
   Schema.brand("DocId")

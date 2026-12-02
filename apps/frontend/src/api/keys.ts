@@ -1,4 +1,4 @@
-import type { GroupId, TicketId } from "@pp/shared"
+import type { DocId, GroupId, TicketId } from "@pp/shared"
 import * as Brand from "effect/Brand"
 
 export type ReactivityKey = Brand.Branded<string, "ReactivityKey">
@@ -62,6 +62,10 @@ export const Keys = {
   sprint: (scope: string, id: GroupId) => key(`sprint/${scope}/${id}`),
   /** This project's tag definitions. */
   tags: (scope: string) => key(`tags/${scope}`),
+  /** The project's docs tree. */
+  docs: (scope: string) => key(`docs/${scope}`),
+  /** One doc's content. */
+  doc: (scope: string, id: DocId) => key(`doc/${scope}/${id}`),
   /** Ticket-derived tag usage in this project. */
   tagUsage: (scope: string) => key(`tag-usage/${scope}`),
   /** One organization's block and template library. */
