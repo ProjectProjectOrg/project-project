@@ -103,6 +103,7 @@ function ScrollArea({
             <ScrollAreaPrimitive.Content
               data-slot="scroll-area-content"
               className={contentClassName}
+              style={orientation === "vertical" ? { minWidth: 0 } : undefined}
             >
               {children}
             </ScrollAreaPrimitive.Content>
