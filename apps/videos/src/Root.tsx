@@ -11,6 +11,10 @@ import {
   NumberKeysClip
 } from "./compositions/NumberKeysClip"
 import {
+  T3CODE_START_FRAMES,
+  T3CodeStartClip
+} from "./compositions/T3CodeStartClip"
+import {
   WHATS_NEW_CARD_FRAMES,
   WhatsNewCardClip
 } from "./compositions/WhatsNewCardClip"
@@ -44,6 +48,13 @@ export function Root() {
         id="number-keys-in-pickers"
         component={NumberKeysClip}
         durationInFrames={NUMBER_KEYS_FRAMES}
+        defaultProps={CLIP_DEFAULT_PROPS}
+        {...CLIP}
+      />
+      <Composition
+        id="t3code-start"
+        component={T3CodeStartClip}
+        durationInFrames={T3CODE_START_FRAMES}
         defaultProps={CLIP_DEFAULT_PROPS}
         {...CLIP}
       />
