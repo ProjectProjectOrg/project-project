@@ -111,6 +111,22 @@ export const TicketFlag = Schema.Struct({
 })
 export type TicketFlag = typeof TicketFlag.Type
 
+export const TicketLink = Schema.Struct({
+  id: TicketId,
+  open: Schema.Boolean.annotate({
+    description:
+      "Whether the link counts: the other ticket is not archived and, for blockers, not in a finished status."
+  })
+})
+export type TicketLink = typeof TicketLink.Type
+
+export const TicketLinks = Schema.Struct({
+  blockedBy: Schema.Array(TicketLink),
+  blocking: Schema.Array(TicketLink),
+  related: Schema.Array(TicketLink)
+})
+export type TicketLinks = typeof TicketLinks.Type
+
 export const Ticket = Schema.Struct({
   id: TicketId,
   title: Schema.String,
@@ -150,6 +166,10 @@ export const Ticket = Schema.Struct({
   openBlockingCount: Schema.optional(Schema.Number),
   relatedCount: Schema.optional(Schema.Number),
   duplicateCount: Schema.optional(Schema.Number),
+  links: Schema.optional(TicketLinks).annotate({
+    description:
+      "The tickets this one is blocked by, blocking and related to, behind the relation counts."
+  }),
   archivedAt: Schema.NullOr(Schema.DateFromString),
   createdBy: Schema.String,
   createdAt: Schema.DateFromString,

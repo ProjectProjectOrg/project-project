@@ -21,7 +21,10 @@ import {
 } from "@/features/projects/atoms/projects"
 import { ticketRowActions } from "@/features/tickets/atoms/markRowRelation"
 import type { ParentGrouping } from "@/features/tickets/lib/backlogGrouping"
-import { removeFromSections } from "@/features/tickets/lib/deletedTickets"
+import {
+  removeFromSections,
+  sectionTickets
+} from "@/features/tickets/lib/deletedTickets"
 import {
   patchEpicSectionsRow,
   replaceEpicSectionsRow,
@@ -223,10 +226,8 @@ export const updateEpicSectionsTicket = Atom.family(
 export const epicSectionsTicketUpdates = Atom.family(
   (req: EpicSectionsRequest) => ({
     patch: (id: TicketId) => updateEpicSectionsTicket({ req, id }),
-    ...ticketRowActions(
-      epicSections(req),
-      req.params,
-      (value, id, change) =>
+    ...ticketRowActions(epicSections(req), req.params, {
+      patch: (value, id, change) =>
         patchEpicSectionsRow(
           value,
           id,
@@ -234,12 +235,13 @@ export const epicSectionsTicketUpdates = Atom.family(
           req.query,
           DateTime.toDate(DateTime.nowUnsafe())
         ),
-      (value, input) => ({
+      drop: (value, input) => ({
         ...value,
         ...removeFromSections(value, input)
       }),
-      req.query.archived === true
-    )
+      tickets: sectionTickets,
+      archived: req.query.archived === true
+    })
   })
 )
 

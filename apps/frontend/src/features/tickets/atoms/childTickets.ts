@@ -226,23 +226,22 @@ export const updateChildTicket = Atom.family(({ req, id }: ChildTicketKey) =>
 
 export const childTicketUpdates = Atom.family((req: ChildTicketsRequest) => ({
   patch: (id: TicketId) => updateChildTicket({ req, id }),
-  ...ticketRowActions(
-    childTickets(req),
-    req.params,
-    (rows, id, change) =>
+  ...ticketRowActions(childTickets(req), req.params, {
+    patch: (rows, id, change) =>
       rows.map((row) =>
         row.ticket.id === id
           ? { ...row, ticket: applyTicketPatch(row.ticket, change) }
           : row
       ),
-    (value, input) => {
+    drop: (value, input) => {
       const ids = deletedTicketIds(
         value.map((row) => row.ticket),
         input
       )
       return value.filter((row) => !ids.has(row.ticket.id))
-    }
-  )
+    },
+    tickets: (rows) => rows.map((row) => row.ticket)
+  })
 }))
 
 export const bulkUpdateChildTickets = Atom.family((req: ChildTicketsRequest) =>

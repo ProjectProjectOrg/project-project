@@ -31,6 +31,7 @@ import {
   TagName,
   TicketActivityChange,
   TicketId,
+  TicketLinks,
   TicketRank,
   tryDecodeCursor,
   type EstimateFilterValue,
@@ -170,6 +171,7 @@ export type TicketIndexEntry = Readonly<{
   openBlockingCount: number
   relatedCount: number
   duplicateCount: number
+  links: TicketLinks
   flag: TicketFlag | null
   archivedAt: Date | null
   createdBy: string
@@ -187,6 +189,7 @@ export type TicketGitEntry = Omit<
   | "openBlockingCount"
   | "relatedCount"
   | "duplicateCount"
+  | "links"
 >
 
 export type TicketRankGap = Readonly<{
@@ -802,6 +805,59 @@ const relatedCountOf = (row: SQL) => drizzleSql<number>`(
     and ${columnOf(linkedRow, ticketIndex.archivedAt)} is null
 )`
 
+// The blocked_by links one way, each with whether it counts toward the
+// open blocker or blocking count.
+const blockerLinksOf = (row: SQL, direction: keyof typeof relationEnds) => {
+  const { self, other } = relationEnds[direction]
+  return drizzleSql`coalesce((
+  select json_agg(json_build_object(
+    'id', ${columnOf(linkedRow, ticketIndex.ticketId)},
+    'open', ${isOpenLinked}
+  ) order by ${columnOf(linkedRow, ticketIndex.ticketId)})
+  from ${ticketRelationIndex} r
+  join ${ticketIndex} as ${linkedRow}
+    on ${columnOf(linkedRow, ticketIndex.projectId)} = r.project_id
+    and ${columnOf(linkedRow, ticketIndex.ticketId)} = r.${drizzleSql.identifier(other)}
+  where r.project_id = ${columnOf(row, ticketIndex.projectId)}
+    and r.${drizzleSql.identifier(self)} = ${columnOf(row, ticketIndex.ticketId)}
+    and r.kind = 'blocked_by'
+), '[]'::json)`
+}
+
+const relatedLinksOf = (row: SQL) => drizzleSql`coalesce((
+  select json_agg(
+    json_build_object('id', related.id, 'open', related.open)
+    order by related.id
+  )
+  from (
+    select distinct ${columnOf(linkedRow, ticketIndex.ticketId)} as id,
+      ${columnOf(linkedRow, ticketIndex.archivedAt)} is null as open
+    from ${ticketRelationIndex} r
+    join ${ticketIndex} as ${linkedRow}
+      on ${columnOf(linkedRow, ticketIndex.projectId)} = r.project_id
+      and ${columnOf(linkedRow, ticketIndex.ticketId)} = case
+        when r.from_ticket_id = ${columnOf(row, ticketIndex.ticketId)}
+        then r.to_ticket_id
+        else r.from_ticket_id
+      end
+    where r.project_id = ${columnOf(row, ticketIndex.projectId)}
+      and (
+        r.from_ticket_id = ${columnOf(row, ticketIndex.ticketId)}
+        or r.to_ticket_id = ${columnOf(row, ticketIndex.ticketId)}
+      )
+      and r.kind = 'related'
+  ) related
+), '[]'::json)`
+
+const decodeTicketLinks = Schema.decodeUnknownSync(TicketLinks)
+
+const linksOf = (row: SQL) =>
+  drizzleSql<TicketLinks>`json_build_object(
+  'blockedBy', ${blockerLinksOf(row, "out")},
+  'blocking', ${blockerLinksOf(row, "in")},
+  'related', ${relatedLinksOf(row)}
+)`.mapWith(decodeTicketLinks)
+
 const parentColumn = (column: AnyPgColumn) => drizzleSql`(
   select ${columnOf(parentTicketRow, column)} from ${ticketIndex} as ${parentTicketRow}
   where ${columnOf(parentTicketRow, ticketIndex.projectId)} = ${columnOf(parentRow, ticketIndex.projectId)}
@@ -832,6 +888,7 @@ const entryColumns = {
     .mapWith(Number)
     .as("open_blocking_count"),
   relatedCount: relatedCountOf(parentRow).mapWith(Number).as("related_count"),
+  links: linksOf(parentRow).as("links"),
   duplicateCount: directedCountOf(
     parentRow,
     "in",
@@ -855,6 +912,7 @@ type EntryRow = TicketIndexRow &
     openBlockingCount: number
     relatedCount: number
     duplicateCount: number
+    links: TicketLinks
   }>
 
 const notEpic = drizzleSql`${ticketIndex.type} is distinct from ${EPIC_TYPE}`
@@ -1202,7 +1260,8 @@ const make = Effect.gen(function* () {
     openBlockerCount: row.openBlockerCount,
     openBlockingCount: row.openBlockingCount,
     relatedCount: row.relatedCount,
-    duplicateCount: row.duplicateCount
+    duplicateCount: row.duplicateCount,
+    links: row.links
   })
 
   const list = Effect.fn("TicketIndex.list")(function* (

@@ -6,6 +6,9 @@ import {
   type Ticket,
   type TicketDetail,
   type TicketFlag,
+  type TicketId,
+  type TicketLink,
+  type TicketLinks,
   type TicketParent,
   type TicketPosition,
   type TicketRank,
@@ -40,20 +43,24 @@ export type TicketEdit = Omit<
     position?: TicketMove
   }>
 
-export type TicketPrediction = TicketEdit &
-  Readonly<{
-    incrementRelation?:
-      | "openBlockerCount"
-      | "openBlockingCount"
-      | "relatedCount"
-      | "duplicateCount"
-  }>
+export type LinkField = keyof TicketLinks
 
-const flagInput = (flag: TicketFlag | null | undefined) => {
-  if (flag === undefined) return {}
-  if (flag === null) return { flag: null }
-  return { flag: flag.reason === undefined ? {} : { reason: flag.reason } }
-}
+// A relation the server will make or end. A row changes its counts only
+// through its links, so a link it already has changes nothing.
+export type RelationChange =
+  | Readonly<{ kind: "link"; field: LinkField; other: TicketId; open: boolean }>
+  | Readonly<{ kind: "unlink"; other: TicketId }>
+  | Readonly<{ kind: "duplicate" }>
+
+export type TicketPrediction = TicketEdit &
+  Readonly<{ relation?: RelationChange }>
+
+const flagInput = (flag: TicketFlag | null) =>
+  flag === null
+    ? null
+    : flag.reason === undefined
+      ? {}
+      : { reason: flag.reason }
 
 export const toUpdateInput = ({
   parent,
@@ -64,7 +71,7 @@ export const toUpdateInput = ({
   ...edit,
   ...(parent === undefined ? {} : { parent: parent?.id ?? null }),
   ...(position === undefined ? {} : { position: position.to }),
-  ...flagInput(flag)
+  ...(flag === undefined ? {} : { flag: flagInput(flag) })
 })
 
 const composed = <A>(
@@ -75,12 +82,21 @@ const composed = <A>(
     ? (next ?? pending)
     : composeListEdit(pending, next)
 
+const movedTo = (
+  pending: TicketMove | undefined,
+  next: TicketMove | undefined
+) =>
+  next === undefined
+    ? pending
+    : { ...next, rank: next.rank ?? pending?.rank ?? null }
+
 export const mergeTicketEdit = (pending: TicketEdit, next: TicketEdit) => {
   return {
     ...pending,
     ...next,
     tags: composed(pending.tags, next.tags),
-    assignees: composed(pending.assignees, next.assignees)
+    assignees: composed(pending.assignees, next.assignees),
+    position: movedTo(pending.position, next.position)
   }
 }
 
@@ -114,11 +130,54 @@ export const fromBulkPatch = (
       : {})
 })
 
+const openCount = (links: ReadonlyArray<TicketLink>) =>
+  links.filter((link) => link.open).length
+
+const relink = (
+  ticket: Ticket,
+  update: (
+    field: LinkField,
+    links: ReadonlyArray<TicketLink>
+  ) => ReadonlyArray<TicketLink>
+) => {
+  const links = ticket.links
+  if (links === undefined) return ticket
+  const next = {
+    blockedBy: update("blockedBy", links.blockedBy),
+    blocking: update("blocking", links.blocking),
+    related: update("related", links.related)
+  } satisfies TicketLinks
+  const shift = (field: LinkField, count: number | undefined) =>
+    (count ?? 0) + openCount(next[field]) - openCount(links[field])
+  return {
+    ...ticket,
+    links: next,
+    openBlockerCount: shift("blockedBy", ticket.openBlockerCount),
+    openBlockingCount: shift("blocking", ticket.openBlockingCount),
+    relatedCount: shift("related", ticket.relatedCount)
+  }
+}
+
+const applyRelation = (ticket: Ticket, change: RelationChange) => {
+  switch (change.kind) {
+    case "duplicate":
+      return { ...ticket, duplicateCount: (ticket.duplicateCount ?? 0) + 1 }
+    case "link":
+      return relink(ticket, (field, links) =>
+        field !== change.field || links.some((link) => link.id === change.other)
+          ? links
+          : [...links, { id: change.other, open: change.open }]
+      )
+    case "unlink":
+      return relink(ticket, (_field, links) =>
+        links.filter((link) => link.id !== change.other)
+      )
+  }
+}
+
 /** Apply a server patch to a list row. Fields absent from the patch are kept. */
 export function applyTicketPatch(ticket: Ticket, patch: TicketPrediction) {
-  const count = patch.incrementRelation
-  if (count !== undefined)
-    return { ...ticket, [count]: (ticket[count] ?? 0) + 1 }
+  if (patch.relation !== undefined) return applyRelation(ticket, patch.relation)
   return {
     ...ticket,
     title: patch.title ?? ticket.title,

@@ -19,6 +19,10 @@ import * as Schema from "effect/Schema"
 import { describe, expect, it, vi } from "vitest"
 
 import { stubFetch } from "@/api/testFetch"
+import {
+  statusesFor,
+  statusesRequest
+} from "@/features/projects/atoms/projectStatuses"
 import type { TicketEdit } from "@/features/tickets/lib/ticketPatch"
 
 import { applyTicketPatch } from "../lib/ticketPatch"
@@ -81,8 +85,9 @@ const fetchStub = stubFetch()
 
 describe("backlog optimistic update", () => {
   it("shows both ends of a new blocker relation in the initiating list before the write returns", async () => {
-    const source = ticket
-    const target = makeTicket({ id: TicketId.make("T-2") })
+    const links = { blockedBy: [], blocking: [], related: [] }
+    const source = { ...ticket, links }
+    const target = makeTicket({ id: TicketId.make("T-2"), links })
     const writes: Array<(response: Response) => void> = []
     fetchStub.set((input, init) => {
       if (init?.method === "POST")
@@ -93,13 +98,16 @@ describe("backlog optimistic update", () => {
     })
     const registry = AtomRegistry.make()
     const view = backlog(req)
+    const statuses = statusesFor(statusesRequest("acme", "web"))
     registry.mount(view)
+    registry.mount(statuses)
     try {
-      await vi.waitFor(() =>
+      await vi.waitFor(() => {
         expect(registry.get(view)).toMatchObject({
           value: { counts: { total: 2 } }
         })
-      )
+        expect(AsyncResult.isSuccess(registry.get(statuses))).toBe(true)
+      })
       const sent = backlogTicketUpdates(req).mark(registry, {
         source,
         target,

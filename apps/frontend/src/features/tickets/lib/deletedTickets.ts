@@ -29,6 +29,13 @@ export const subtractDeletedCounts = (
 
 type CountedSection = Readonly<{ count: number; page: TicketRowPage }>
 
+export const sectionTickets = (
+  value: Readonly<{ sections: ReadonlyArray<CountedSection> }>
+) =>
+  value.sections.flatMap((section) =>
+    section.page.items.map((row) => row.ticket)
+  )
+
 export const removeFromSections = <S extends CountedSection>(
   value: Readonly<{
     sections: ReadonlyArray<S>
@@ -38,12 +45,7 @@ export const removeFromSections = <S extends CountedSection>(
   input: BulkDeleteTicketsInput,
   adjust?: (section: S, removed: ReadonlyArray<Ticket>) => S
 ) => {
-  const ids = deletedTicketIds(
-    value.sections.flatMap((section) =>
-      section.page.items.map((row) => row.ticket)
-    ),
-    input
-  )
+  const ids = deletedTicketIds(sectionTickets(value), input)
   const removed: Array<Ticket> = []
   const sections = value.sections.map((section) => {
     const deleted = section.page.items
