@@ -387,7 +387,7 @@ const patchRow = (
       estimates: shiftEstimates(
         section.estimates,
         before,
-        staysVisible ? found.ticket : null,
+        found.ticket,
         value.viewer.phaseOf
       ),
       page: {
