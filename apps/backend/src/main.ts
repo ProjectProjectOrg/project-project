@@ -67,6 +67,7 @@ import { SlackRuntimeLive } from "@pp/integration-slack/Runtime"
 import { TicketActivityRecoveryLive } from "@pp/server-core/activity/TicketActivityRecoveryLive"
 import { AttachmentReaperLive } from "@pp/server-core/attachments/AttachmentReaperLive"
 import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
+import { DocIndexRebuildLive } from "@pp/server-core/docs/Docs"
 import { FeedbackDispatcherLive } from "@pp/server-core/feedback/FeedbackDelivery"
 import { GitStateSweepLive } from "@pp/server-core/git/GitStateSweep"
 import { SprintMigrationLive } from "@pp/server-core/groups/SprintMigration"
@@ -103,6 +104,7 @@ import { ChangelogMediaRouteLive } from "./changelog/mediaRoute"
 import { ChangelogHandlerLive } from "./changelog/readChangelog"
 import { CliInstallRouteLive } from "./cli/InstallRoutes"
 import { CommentsHandlerLive } from "./comments/Handlers"
+import { DocsHandlerLive } from "./docs/DocsHandlers"
 import { EverhourHandlerLive } from "./everhour/Handlers"
 import { everhourWebhookRoutes } from "./everhour/WebhookRoutes"
 import {
@@ -201,7 +203,8 @@ export const ApiRoutesLive = HttpApiBuilder.layer(AppApi).pipe(
     Layer.mergeAll(
       ProjectsHandlerLive,
       ProjectImportsHandlerLive,
-      ProjectReferencesHandlerLive
+      ProjectReferencesHandlerLive,
+      DocsHandlerLive
     )
   ),
   Layer.provide(EverhourHandlerLive),
@@ -587,7 +590,10 @@ const ServerLive = HttpRouter.serve(RouteLive).pipe(
   Layer.provide(BackendInfrastructureLive)
 )
 
-const ReconcilerLive = TicketIndexReconcilerLive.pipe(
+const ReconcilerLive = Layer.mergeAll(
+  TicketIndexReconcilerLive,
+  DocIndexRebuildLive
+).pipe(
   Layer.provide(RankBackfillLive),
   Layer.provide(BackendHttpServicesLive),
   Layer.provide(BackendInfrastructureLive)

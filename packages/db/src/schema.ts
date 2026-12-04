@@ -1049,6 +1049,22 @@ export const ticketRelationIndex = pgTable(
   ]
 )
 
+export const docIndex = pgTable(
+  "doc_index",
+  {
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projectIndex.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["doc", "folder"] }).notNull(),
+    path: text("path").notNull(),
+    docId: text("doc_id")
+  },
+  (t) => [
+    primaryKey({ columns: [t.projectId, t.kind, t.path] }),
+    uniqueIndex("doc_index_doc_id_uidx").on(t.projectId, t.docId)
+  ]
+)
+
 export const commentIndex = pgTable(
   "comment_index",
   {
