@@ -2243,8 +2243,18 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
         expect(t1?.duplicateCount).toBe(1)
         const [t6] = yield* index.list(project, ["T-6"])
         expect(t6?.duplicateCount).toBe(0)
+        expect(t1?.links).toEqual({
+          blockedBy: [
+            { id: "T-2", open: true },
+            { id: "T-3", open: false },
+            { id: "T-4", open: false }
+          ],
+          blocking: [],
+          related: [{ id: "T-5", open: true }]
+        })
         const [t2] = yield* index.list(project, ["T-2"])
         expect(t2?.openBlockingCount).toBe(1)
+        expect(t2?.links.blocking).toEqual([{ id: "T-1", open: true }])
         const [t5] = yield* index.list(project, ["T-5"])
         expect(t5?.relatedCount).toBe(1)
 
@@ -3647,6 +3657,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
             openBlockingCount: _openBlockingCount,
             relatedCount: _relatedCount,
             duplicateCount: _duplicateCount,
+            links: _links,
             ...entry
           }) => entry
         )

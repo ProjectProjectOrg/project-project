@@ -29,21 +29,15 @@ export const applyListEdit = <A>(
 export const composeListEdit = <A>(first: ListEdit<A>, then: ListEdit<A>) => {
   if (isReplacement(then)) return then
   if (isReplacement(first)) return applyListEdit(first, then)
-  const added = new Set(then.add)
   const removed = new Set(then.remove)
   return {
     add: [
       ...new Set([
         ...(first.add ?? []).filter((value) => !removed.has(value)),
-        ...added
+        ...(then.add ?? [])
       ])
     ],
-    remove: [
-      ...new Set([
-        ...(first.remove ?? []).filter((value) => !added.has(value)),
-        ...removed
-      ])
-    ]
+    remove: [...new Set([...(first.remove ?? []), ...removed])]
   }
 }
 

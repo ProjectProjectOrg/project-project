@@ -572,6 +572,7 @@ export const entryFromDocument = (
     openBlockingCount: 0,
     relatedCount: 0,
     duplicateCount: 0,
+    links: { blockedBy: [], blocking: [], related: [] },
     prDraft: entry.prDraft ?? false,
     prBase: entry.prBase ?? null,
     ignoredBranches: entry.ignoredBranches ?? [],

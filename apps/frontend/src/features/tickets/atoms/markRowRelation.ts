@@ -2,6 +2,7 @@ import {
   finishedStatusSlugs,
   type BulkDeleteTicketsInput,
   type LinkedTicket,
+  type Ticket,
   type TicketId
 } from "@pp/shared"
 import type * as Exit from "effect/Exit"
@@ -20,10 +21,11 @@ import {
   statusesRequest
 } from "@/features/projects/atoms/projectStatuses"
 
+import { deletedTicketIds } from "../lib/deletedTickets"
 import type { AddRelation } from "../lib/relationGroups"
-import type { TicketPrediction } from "../lib/ticketPatch"
+import type { LinkField, TicketPrediction } from "../lib/ticketPatch"
 import type { BulkTicketsRequest } from "./bulkTickets"
-import { removeFromView } from "./removeTickets"
+import { removeFromView, type TicketRemoval } from "./removeTickets"
 
 type RowRelation = AddRelation & Readonly<{ source: LinkedTicket }>
 export type MarkRowRelation = (
@@ -31,36 +33,60 @@ export type MarkRowRelation = (
   relation: RowRelation
 ) => Promise<Exit.Exit<unknown, unknown>>
 
-const fields = {
-  blockedBy: ["openBlockerCount", "openBlockingCount"],
-  blocking: ["openBlockingCount", "openBlockerCount"],
-  related: ["relatedCount", "relatedCount"]
-} as const
+type Patch<V> = (value: V, id: TicketId, change: TicketPrediction) => V
+
+const sides = {
+  blockedBy: ["blockedBy", "blocking"],
+  blocking: ["blocking", "blockedBy"],
+  related: ["related", "related"]
+} as const satisfies Record<
+  AddRelation["kind"],
+  readonly [LinkField, LinkField]
+>
+
+const NONE_CLOSED: ReadonlySet<string> = new Set()
+
+const finishedStatuses = (registry: AtomRegistry, path: BulkTicketsRequest) => {
+  const statuses = statusesFor(statusesRequest(path.orgSlug, path.slug))
+  if (!registry.getNodes().has(statuses)) return null
+  const result = registry.get(statuses)
+  return Result.isSuccess(result) ? finishedStatusSlugs(result.value) : null
+}
 
 const markRelationInView = <V, E>(
   view: OptimisticView<V, E>,
   path: BulkTicketsRequest,
-  patch: (value: V, id: TicketId, change: TicketPrediction) => V
+  patch: Patch<V>
 ) =>
   ((registry, relation) => {
-    const statuses = registry.get(
-      statusesFor(statusesRequest(path.orgSlug, path.slug))
-    )
-    const finished = finishedStatusSlugs(Result.getOrElse(statuses, () => []))
+    const closed =
+      relation.kind === "related"
+        ? NONE_CLOSED
+        : finishedStatuses(registry, path)
     const scope = projectScope(path.orgSlug, path.slug)
     const mutation = viewMutation(view, {
       name: "markRowRelation",
       predict: (value, { kind, source, target }: RowRelation) => {
-        const [forward, inverse] = fields[kind]
-        const counted = (other: LinkedTicket) =>
-          other.archivedAt === null &&
-          (kind === "related" || !finished.has(other.status))
-        const next = counted(target)
-          ? patch(value, source.id, { incrementRelation: forward })
-          : value
-        return counted(source)
-          ? patch(next, target.id, { incrementRelation: inverse })
-          : next
+        if (closed === null) return value
+        const open = (other: LinkedTicket) =>
+          other.archivedAt === null && !closed.has(other.status)
+        const [forward, inverse] = sides[kind]
+        const linked = patch(value, source.id, {
+          relation: {
+            kind: "link",
+            field: forward,
+            other: target.id,
+            open: open(target)
+          }
+        })
+        return patch(linked, target.id, {
+          relation: {
+            kind: "link",
+            field: inverse,
+            other: source.id,
+            open: open(source)
+          }
+        })
       },
       call: (client, { kind, source, target }) =>
         client.tickets.mark({
@@ -79,19 +105,60 @@ const markRelationInView = <V, E>(
       .finally(unmount)
   }) satisfies MarkRowRelation
 
+const unlinkRemoved = <V>(
+  value: V,
+  removed: ReadonlyArray<TicketId>,
+  tickets: ReadonlyArray<Ticket>,
+  patch: Patch<V>
+) => {
+  const gone = new Set(removed)
+  return tickets
+    .filter(
+      (ticket) =>
+        !gone.has(ticket.id) &&
+        Object.values(ticket.links ?? {}).some((links) =>
+          links.some((link) => gone.has(link.id))
+        )
+    )
+    .reduce(
+      (next, ticket) =>
+        removed.reduce(
+          (row, other) =>
+            patch(row, ticket.id, { relation: { kind: "unlink", other } }),
+          next
+        ),
+      value
+    )
+}
+
 export const ticketRowActions = <V, E>(
   view: OptimisticView<V, E>,
   path: BulkTicketsRequest,
-  patch: (value: V, id: TicketId, change: TicketPrediction) => V,
-  drop: (value: V, input: BulkDeleteTicketsInput) => V,
-  archived = false
+  {
+    patch,
+    drop,
+    tickets,
+    archived = false
+  }: Readonly<{
+    patch: Patch<V>
+    drop: (value: V, input: BulkDeleteTicketsInput) => V
+    tickets: (value: V) => ReadonlyArray<Ticket>
+    archived?: boolean
+  }>
 ) => ({
   mark: markRelationInView(view, path, patch),
-  remove: removeFromView(view, path, (value, input) => {
-    const next =
+  remove: removeFromView(view, path, (value, input: TicketRemoval) => {
+    const kept =
       input.kind === "archive" && archived ? value : drop(value, input)
+    if (input.kind === "unarchive") return kept
+    const next = unlinkRemoved(
+      kept,
+      [...deletedTicketIds(tickets(value), input)],
+      tickets(value),
+      patch
+    )
     return input.kind === "archive" && input.duplicateOf !== undefined
-      ? patch(next, input.duplicateOf, { incrementRelation: "duplicateCount" })
+      ? patch(next, input.duplicateOf, { relation: { kind: "duplicate" } })
       : next
   })
 })

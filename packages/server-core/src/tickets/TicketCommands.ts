@@ -1073,7 +1073,8 @@ const make = Effect.gen(function* () {
                 openBlockerCount: entry.openBlockerCount,
                 openBlockingCount: entry.openBlockingCount,
                 relatedCount: entry.relatedCount,
-                duplicateCount: entry.duplicateCount
+                duplicateCount: entry.duplicateCount,
+                links: entry.links
               }
         if (startsAgents) yield* startAssignedAgents(id)
         return { ticket, orderKey }

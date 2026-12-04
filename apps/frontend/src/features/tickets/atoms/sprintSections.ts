@@ -39,7 +39,10 @@ import {
   sprintAssignmentKeys
 } from "@/features/sprints/atoms/sprintList"
 import { ticketRowActions } from "@/features/tickets/atoms/markRowRelation"
-import { removeFromSections } from "@/features/tickets/lib/deletedTickets"
+import {
+  removeFromSections,
+  sectionTickets
+} from "@/features/tickets/lib/deletedTickets"
 import type { TicketPrediction } from "@/features/tickets/lib/ticketPatch"
 import {
   insertByOrderKey,
@@ -481,10 +484,8 @@ export const updateSprintSectionsTicket = Atom.family(
 export const sprintSectionsTicketUpdates = Atom.family(
   (req: SprintSectionsRequest) => ({
     patch: (id: TicketId) => updateSprintSectionsTicket({ req, id }),
-    ...ticketRowActions(
-      sprintSections(req),
-      req.params,
-      (value, id, change) =>
+    ...ticketRowActions(sprintSections(req), req.params, {
+      patch: (value, id, change) =>
         patchRow(
           value,
           id,
@@ -492,7 +493,7 @@ export const sprintSectionsTicketUpdates = Atom.family(
           req.query,
           DateTime.toDate(DateTime.nowUnsafe())
         ),
-      (value, input) => ({
+      drop: (value, input) => ({
         ...value,
         ...removeFromSections(value, input, (section, removed) => ({
           ...section,
@@ -503,8 +504,9 @@ export const sprintSectionsTicketUpdates = Atom.family(
           )
         }))
       }),
-      req.query.archived === true
-    )
+      tickets: sectionTickets,
+      archived: req.query.archived === true
+    })
   })
 )
 

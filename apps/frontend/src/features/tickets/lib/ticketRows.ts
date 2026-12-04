@@ -255,7 +255,7 @@ export const patchTicketRow = (
   now: Date
 ) => {
   const patched = applyTicketPatch(row.ticket, patch)
-  if (patch.incrementRelation !== undefined) return { ...row, ticket: patched }
+  if (patch.relation !== undefined) return { ...row, ticket: patched }
   const ticket = { ...patched, updatedAt: now }
   return {
     ...row,

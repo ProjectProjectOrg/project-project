@@ -51,6 +51,16 @@ describe("pickBlock", () => {
   ] as const)("%s %s is %s", (kind, target, expected) => {
     expect(pickBlock(relations, kind, target)).toBe(expected)
   })
+
+  it("blocks from a list row's links alone", () => {
+    const links = {
+      blockedBy: [{ id: ticketId("T-2"), open: true }],
+      blocking: [{ id: ticketId("T-3"), open: true }],
+      related: []
+    }
+    expect(pickBlock(links, "blockedBy", "T-2")).toBe("linked")
+    expect(pickBlock(links, "blockedBy", "T-3")).toBe("loop")
+  })
 })
 
 describe("openBlockers", () => {

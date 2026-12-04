@@ -54,8 +54,8 @@ export type TicketMentionTarget = Readonly<{
 
 export const parseTicketMentionId = (id: string) => {
   const slash = id.indexOf("/")
-  return slash < 0
-    ? { projectSlug: null, ticketId: id }
+  return slash <= 0
+    ? { projectSlug: null, ticketId: id.slice(slash + 1) }
     : { projectSlug: id.slice(0, slash), ticketId: id.slice(slash + 1) }
 }
 
