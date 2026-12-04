@@ -80,9 +80,14 @@ export function MarkTicketCommand({
   const registry = useContext(RegistryContext)
   const req = ticketRequest(orgSlug, slug, ticketId)
   const detail = useAtomValue(ticketDetail(req))
+  const row = pointedAt(commandMenuRow(useAtomValue(commandMenuState)), {
+    orgSlug,
+    slug,
+    ticketId
+  })
   const relations = Result.isSuccess(detail)
     ? detail.value.relations
-    : EMPTY_TICKET_RELATIONS
+    : (row?.row.links ?? EMPTY_TICKET_RELATIONS)
   const setDuplicate = useAtomSet(markDuplicateRequest)
   const [search, setSearch] = useState("")
   const [debounced] = useDebouncedValue(search.trim(), { wait: 150 })
@@ -143,11 +148,6 @@ export function MarkTicketCommand({
       onDuplicate()
       return
     }
-    const row = pointedAt(commandMenuRow(registry.get(commandMenuState)), {
-      orgSlug,
-      slug,
-      ticketId
-    })
     const input = { kind, target: linkedTicket(target) }
     void runTicketAction(
       registry,
