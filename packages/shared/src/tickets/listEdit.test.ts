@@ -23,6 +23,15 @@ describe("composeListEdit", () => {
       applyListEdit(current, composeListEdit(first, then)).toSorted()
     ).toEqual(applyListEdit(applyListEdit(current, first), then).toSorted())
   })
+
+  it("puts a value removed and added back at the end, like applying both edits", () => {
+    const current = ["a", "b"]
+    const first = { remove: ["a"] }
+    const then = { add: ["a"] }
+    expect(applyListEdit(current, composeListEdit(first, then))).toEqual(
+      applyListEdit(applyListEdit(current, first), then)
+    )
+  })
 })
 
 describe("listEditBetween", () => {

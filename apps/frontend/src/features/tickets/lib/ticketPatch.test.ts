@@ -1,4 +1,4 @@
-import { TagName } from "@pp/shared"
+import { TagName, TicketId, TicketRank } from "@pp/shared"
 import { makeTicketDetail } from "@pp/shared/tickets/testing"
 import * as Schema from "effect/Schema"
 import { describe, expect, it } from "vitest"
@@ -11,6 +11,8 @@ import {
 } from "./ticketPatch"
 
 const base = makeTicketDetail({ title: "Before" })
+const id = Schema.decodeSync(TicketId)
+const rank = Schema.decodeSync(TicketRank)("m")
 
 describe("applyTicketPatch", () => {
   it("overrides only the provided fields", () => {
@@ -54,6 +56,14 @@ describe("mergeTicketEdit", () => {
     )
     expect(merged.priority).toBe("high")
     expect(applyTicketPatch(base, merged).tags).toEqual(["a", "b"])
+  })
+
+  it("keeps the queued rank when a later move has none", () => {
+    const merged = mergeTicketEdit(
+      { position: { to: { after: id("T-1") }, rank } },
+      { position: { to: { before: id("T-2") }, rank: null } }
+    )
+    expect(merged.position).toEqual({ to: { before: id("T-2") }, rank })
   })
 })
 
