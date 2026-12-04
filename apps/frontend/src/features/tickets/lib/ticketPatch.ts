@@ -45,8 +45,6 @@ export type TicketEdit = Omit<
 
 export type LinkField = keyof TicketLinks
 
-// A relation the server will make or end. A row changes its counts only
-// through its links, so a link it already has changes nothing.
 export type RelationChange =
   | Readonly<{ kind: "link"; field: LinkField; other: TicketId; open: boolean }>
   | Readonly<{ kind: "unlink"; other: TicketId }>

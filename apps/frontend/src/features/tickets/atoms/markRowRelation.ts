@@ -21,6 +21,7 @@ import {
   statusesRequest
 } from "@/features/projects/atoms/projectStatuses"
 
+import { deletedTicketIds } from "../lib/deletedTickets"
 import type { AddRelation } from "../lib/relationGroups"
 import type { LinkField, TicketPrediction } from "../lib/ticketPatch"
 import type { BulkTicketsRequest } from "./bulkTickets"
@@ -34,7 +35,6 @@ export type MarkRowRelation = (
 
 type Patch<V> = (value: V, id: TicketId, change: TicketPrediction) => V
 
-// The link each side of a mark gains: the source's, then the target's.
 const sides = {
   blockedBy: ["blockedBy", "blocking"],
   blocking: ["blocking", "blockedBy"],
@@ -46,8 +46,6 @@ const sides = {
 
 const NONE_CLOSED: ReadonlySet<string> = new Set()
 
-// The project's finished statuses, or null while they are not loaded.
-// Reading never starts a request.
 const finishedStatuses = (registry: AtomRegistry, path: BulkTicketsRequest) => {
   const statuses = statusesFor(statusesRequest(path.orgSlug, path.slug))
   if (!registry.getNodes().has(statuses)) return null
@@ -61,8 +59,6 @@ const markRelationInView = <V, E>(
   patch: Patch<V>
 ) =>
   ((registry, relation) => {
-    // Related tickets count in any status; blockers only while open, which
-    // the list cannot tell before the statuses load.
     const closed =
       relation.kind === "related"
         ? NONE_CLOSED
@@ -109,7 +105,6 @@ const markRelationInView = <V, E>(
       .finally(unmount)
   }) satisfies MarkRowRelation
 
-// A removed ticket stops counting for every row linked to it.
 const unlinkRemoved = <V>(
   value: V,
   removed: ReadonlyArray<TicketId>,
@@ -156,7 +151,12 @@ export const ticketRowActions = <V, E>(
     const kept =
       input.kind === "archive" && archived ? value : drop(value, input)
     if (input.kind === "unarchive") return kept
-    const next = unlinkRemoved(kept, input.tickets, tickets(value), patch)
+    const next = unlinkRemoved(
+      kept,
+      [...deletedTicketIds(tickets(value), input)],
+      tickets(value),
+      patch
+    )
     return input.kind === "archive" && input.duplicateOf !== undefined
       ? patch(next, input.duplicateOf, { relation: { kind: "duplicate" } })
       : next

@@ -207,6 +207,54 @@ describe("backlog optimistic update", () => {
     }
   )
 
+  it("unlinks rows from sub-tickets deleted along with their parent", async () => {
+    const child = makeTicket({
+      id: decodeTicketIdSync("T-3"),
+      parent: { id: ticket.id, title: ticket.title, type: null },
+      links: { blockedBy: [], blocking: [], related: [] }
+    })
+    const blocked = makeTicket({
+      id: decodeTicketIdSync("T-2"),
+      openBlockerCount: 1,
+      links: {
+        blockedBy: [{ id: child.id, open: true }],
+        blocking: [],
+        related: []
+      }
+    })
+    fetchStub.set((_input, init) =>
+      init?.method === "POST"
+        ? new Promise<Response>(() => {})
+        : Promise.resolve(sections([ticket, blocked, child]))
+    )
+    const registry = AtomRegistry.make()
+    const view = backlog(req)
+    registry.mount(view)
+    try {
+      await vi.waitFor(() =>
+        expect(registry.get(view)).toMatchObject({
+          value: { counts: { total: 3 } }
+        })
+      )
+      void backlogTicketUpdates(req).remove(registry, {
+        kind: "delete",
+        tickets: [ticket.id],
+        cascadeSubTickets: true
+      })
+      expect(registry.get(view)).toMatchObject({
+        value: {
+          sections: {
+            todo: {
+              items: [{ ticket: { id: blocked.id, openBlockerCount: 0 } }]
+            }
+          }
+        }
+      })
+    } finally {
+      registry.dispose()
+    }
+  })
+
   it.each(["archive", "unarchive"] as const)(
     "removes the selected rows from their %s view and restores them on failure",
     async (kind) => {

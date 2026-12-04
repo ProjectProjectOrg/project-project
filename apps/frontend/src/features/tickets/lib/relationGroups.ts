@@ -137,7 +137,6 @@ const LINKED_GROUPS: Readonly<
   duplicateOf: null
 }
 
-// The ticket detail's relations, or a list row's links while it loads.
 type PickLinks = Readonly<
   Partial<
     Record<

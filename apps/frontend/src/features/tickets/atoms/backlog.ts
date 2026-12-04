@@ -340,7 +340,6 @@ export const backlogTicketUpdates = Atom.family((req: BacklogRequest) => ({
         req.query.sort,
         DateTime.toDate(DateTime.nowUnsafe())
       )
-      // The not-blocked view loses a row the moment it gains an open blocker.
       return req.query.blocked === false &&
         openBlockers(next, id) > openBlockers(value, id)
         ? removeBacklogRows(next, { tickets: [id] })

@@ -805,8 +805,6 @@ const relatedCountOf = (row: SQL) => drizzleSql<number>`(
     and ${columnOf(linkedRow, ticketIndex.archivedAt)} is null
 )`
 
-// The blocked_by links one way, each with whether it counts toward the
-// open blocker or blocking count.
 const blockerLinksOf = (row: SQL, direction: keyof typeof relationEnds) => {
   const { self, other } = relationEnds[direction]
   return drizzleSql`coalesce((
