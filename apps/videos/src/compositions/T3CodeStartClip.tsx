@@ -38,22 +38,6 @@ import { useCurrentFrame } from "remotion"
 import { Fold, Stage, useSettledFrame, type ClipProps } from "../parts/clip"
 import { ease, frames, mix, press, progress } from "../parts/motion"
 
-/*
- * Start a ticket in your own T3 Code, 7 seconds, on a ticket's page:
- *
- *   0.5  the ticket's "…" menu opens and "Start an agent…" is picked
- *   1.5  the start page opens in the command menu, waiting for a note
- *   1.9  a note is typed; its $skill turns into a skill
- *   2.9  "Edit full prompt" shows the whole prompt with the ticket's fields
- *        (at rest through the middle frame)
- *   4.7  Start: the menu closes and the ticket's Agents says Starting…,
- *        then lists the new thread
- *
- * The menu, the start page and the Agents property are drawn from the
- * app's own classes and @pp/ui parts so the frame can drive them; copy is
- * the app's. Times are the app's, slowed by SLOW.
- */
-
 export const T3CODE_START_FRAMES = 210
 
 const SLOW = 2
@@ -62,7 +46,6 @@ const FADE_FRAMES = frames(transitions.fade.duration * SLOW)
 
 const ZOOM = 1.4
 
-// Beats, in frames.
 const MENU = 16
 const LIT = 30
 const PICK = 40
@@ -172,7 +155,6 @@ function TicketPane({ frame }: Readonly<{ frame: number }>) {
   )
 }
 
-// The ticket page's MetaRow: a caption over its controls.
 function Property({
   label,
   children
@@ -205,8 +187,6 @@ function Value({
   )
 }
 
-// TicketAgents: "Starting {model}…" while T3 Code takes the start, then
-// the thread, with the button to start another.
 function Agents({ frame }: Readonly<{ frame: number }>) {
   const starting =
     ease(frame, STARTING, STARTING + POP_FRAMES) *
@@ -252,7 +232,6 @@ type Row = Readonly<{
   pick?: boolean
 }>
 
-// The single ticket's menu, section by section, as TicketMenu builds it.
 const SECTIONS: ReadonlyArray<ReadonlyArray<Row>> = [
   [
     { icon: CircleDot, label: "Status", submenu: true },
@@ -271,8 +250,6 @@ const SECTIONS: ReadonlyArray<ReadonlyArray<Row>> = [
   ]
 ]
 
-// Drawn from the menu's own classes: it grows out of its "…" button, the
-// highlight lands on "Start an agent…" and the pick closes it.
 function TicketMenu({ frame }: Readonly<{ frame: number }>) {
   const open = ease(frame, MENU, MENU + POP_FRAMES)
   const close = ease(frame, PICK + 4, PICK + 4 + FADE_FRAMES)
@@ -334,8 +311,6 @@ function TicketMenu({ frame }: Readonly<{ frame: number }>) {
   )
 }
 
-// The command menu's dialog holding TicketT3CodeStartPage: a note first,
-// then the full prompt, Start.
 function StartDialog({ frame }: Readonly<{ frame: number }>) {
   const open = ease(frame, PAGE, PAGE + POP_FRAMES)
   const close = ease(frame, START + 4, START + 4 + FADE_FRAMES)
@@ -469,7 +444,6 @@ function Caret({ shown }: Readonly<{ shown: boolean }>) {
   )
 }
 
-// SkillNode's look: a $skill reads as the merged state's badge.
 function Skill({ children }: Readonly<{ children: string }>) {
   return (
     <span className="pp-badge rounded-md px-1 py-0.5 [--badge-tone:var(--state-merged)] [box-decoration-break:clone]">
@@ -478,7 +452,6 @@ function Skill({ children }: Readonly<{ children: string }>) {
   )
 }
 
-// PromptFieldNode's look: the field's name as a label chip.
 function Field({ children }: Readonly<{ children: string }>) {
   return (
     <Chip kind="label" className="mx-0.5">
@@ -487,7 +460,6 @@ function Field({ children }: Readonly<{ children: string }>) {
   )
 }
 
-// The note as the editor shows it: a $ followed by a letter is a skill.
 function Note({ text }: Readonly<{ text: string }>) {
   const at = text.search(/\$[A-Za-z]/)
   if (at === -1) return text
@@ -499,7 +471,6 @@ function Note({ text }: Readonly<{ text: string }>) {
   )
 }
 
-// The default prompt with the note in place of {{instructions}}.
 function FullPrompt() {
   return (
     <>
