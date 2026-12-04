@@ -45,6 +45,7 @@ import { ChecklistShortcutExtension } from "../editor/checklist-markdown"
 import { CodeHighlightExtension } from "../editor/code-highlight"
 import { FormattingToolbarPlugin } from "../editor/formatting-toolbar"
 import { HorizontalRuleShortcutExtension } from "../editor/horizontal-rule"
+import { InlineCodeExitExtension } from "../editor/inline-code-exit-extension"
 import { LinePlaceholderPlugin } from "../editor/line-placeholder-plugin"
 import { ListTabExtension } from "../editor/list-tab-extension"
 import { registerMarkdownPaste } from "../editor/markdown-paste"
@@ -201,6 +202,7 @@ export function LexicalEditor({
         ChecklistShortcutExtension,
         MdastShortcutsExtension,
         ListTabExtension,
+        InlineCodeExitExtension,
         LinkExtension,
         configExtension(ClickableLinkExtension, {
           newTab: true,
