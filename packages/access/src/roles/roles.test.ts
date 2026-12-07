@@ -175,4 +175,18 @@ describe("project roles", () => {
       )
     }
   })
+
+  it("gives a client no GitHub, Everhour, settings or member access", () => {
+    expect(
+      Project.client.can(
+        {
+          github: ["read"],
+          time: ["read"],
+          settings: ["manage"],
+          members: ["manage"]
+        },
+        "OR"
+      )
+    ).toBe(false)
+  })
 })

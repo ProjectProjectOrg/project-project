@@ -123,6 +123,59 @@ describe("Better Auth plugin wiring", () => {
     }
   })
 
+  it("rejects invite acceptance when the signed-in recipient email is not verified", async () => {
+    const organizationPlugin = testOrganizationPlugin()
+    const { client, signInWithTestUser, signInWithUser } =
+      await getTestInstance(
+        {
+          plugins: [organizationPlugin],
+          emailAndPassword: {
+            enabled: true,
+            requireEmailVerification: false
+          }
+        },
+        { clientOptions: { plugins: [organizationClient()] } }
+      )
+
+    const owner = await signInWithTestUser()
+    let invitationId: string | undefined
+
+    await owner.runWithUser(async () => {
+      const { data: organization, error: createError } =
+        await client.organization.create({
+          name: "Demo",
+          slug: "demo"
+        })
+      expect(createError).toBeNull()
+
+      const { data: invitation, error: inviteError } =
+        await client.organization.inviteMember({
+          email: "invited@example.com",
+          role: "member",
+          organizationId: organization!.id
+        })
+      expect(inviteError).toBeNull()
+      invitationId = invitation!.id
+    })
+
+    const { error: signUpError } = await client.signUp.email({
+      email: "invited@example.com",
+      password: "password123",
+      name: "Invited User"
+    })
+    expect(signUpError).toBeNull()
+
+    const invited = await signInWithUser("invited@example.com", "password123")
+    const { error } = await client.organization.acceptInvitation({
+      invitationId: invitationId!,
+      fetchOptions: { headers: invited.headers }
+    })
+
+    expect(error?.message).toBe(
+      "Email verification required before accepting or rejecting invitation"
+    )
+  })
+
   it("disables public self-serve organization creation", () => {
     const orgPlugin = configuredPlugin("organization")
     expect(orgPlugin.options?.allowUserToCreateOrganization).toBe(false)

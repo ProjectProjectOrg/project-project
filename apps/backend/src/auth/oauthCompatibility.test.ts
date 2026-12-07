@@ -43,6 +43,10 @@ const decodeUnknownProtectedResourceMetadataSync = Schema.decodeUnknownSync(
   })
 )
 
+const decodeUnknownClientMetadataSupportSync = Schema.decodeUnknownSync(
+  Schema.Struct({ client_id_metadata_document_supported: Schema.Boolean })
+)
+
 // oxlint-disable-next-line typescript/no-floating-promises -- bun hoists vi.mock above the imports, where it cannot be awaited
 vi.mock("./cimdTransport", () => ({
   fetchClientMetadataResource: vi.fn()
@@ -634,6 +638,17 @@ describe.skipIf(!databaseUrl)("MCP OAuth provider compatibility", () => {
         client.id
       ])
     }
+  })
+
+  it("advertises Client ID Metadata Document support", async () => {
+    const response = await httpFetch(
+      `${baseUrl}/.well-known/oauth-authorization-server/api/auth`
+    )
+    expect(response.status).toBe(200)
+    const metadata = decodeUnknownClientMetadataSupportSync(
+      await response.json()
+    )
+    expect(metadata.client_id_metadata_document_supported).toBe(true)
   })
 
   it("accepts an HTTPS metadata URL as client_id", async () => {
