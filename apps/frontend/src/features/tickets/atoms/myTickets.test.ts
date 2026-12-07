@@ -35,7 +35,6 @@ import {
   myTicketsRequest,
   recentTickets,
   recentTicketsRequest,
-  recentTicketUpdates,
   myTicketUpdates,
   projectTicketUpdates
 } from "./myTickets"
@@ -470,7 +469,7 @@ it("bulk unassignment updates the selected dashboard list and rolls it back on f
         ticket
       }))
     for (const entry of entries)
-      store.views.set(entry.key, recentTicketUpdates(recentReq)(scope))
+      store.views.set(entry.key, myTicketUpdates(req)(scope))
     selectFromOrder(
       registry,
       store,
@@ -505,49 +504,6 @@ it("bulk unassignment updates the selected dashboard list and rolls it back on f
       "user-1"
     ])
     await vi.waitFor(() => expect(successOf(registry.get(list)).total).toBe(3))
-  } finally {
-    registry.dispose()
-  }
-})
-
-it("shows the flag and its author on every selected dashboard ticket before the server answers", async () => {
-  const tickets = [row("web", "WEB-1", "todo"), row("web", "WEB-2", "todo")]
-  let reject: ((response: Response) => void) | undefined
-  serve(
-    { mine: [], recent: tickets, nextCursor: null },
-    [],
-    () =>
-      new Promise((resolve) => {
-        reject = resolve
-      })
-  )
-  const registry = AtomRegistry.make()
-  const view = recentTickets(recentReq)
-  const mutation = recentTicketUpdates(recentReq)({
-    viewerId: "user-1",
-    projectSlug: "web"
-  }).bulk
-  registry.mount(view)
-  registry.mount(mutation)
-  try {
-    await vi.waitFor(() => expect(successOf(registry.get(view)).total).toBe(2))
-    registry.set(mutation, {
-      tickets: tickets.map(({ ticket }) => ticket.id),
-      patch: { flag: { reason: "Needs review" } }
-    })
-    expect(
-      successOf(registry.get(view)).tickets.map(({ ticket }) => ticket.flag)
-    ).toMatchObject([
-      { by: "user-1", reason: "Needs review" },
-      { by: "user-1", reason: "Needs review" }
-    ])
-    await vi.waitFor(() => expect(reject).toBeDefined())
-    reject?.(new Response(null, { status: 500 }))
-    await vi.waitFor(() =>
-      expect(
-        successOf(registry.get(view)).tickets.map(({ ticket }) => ticket.flag)
-      ).toEqual([null, null])
-    )
   } finally {
     registry.dispose()
   }

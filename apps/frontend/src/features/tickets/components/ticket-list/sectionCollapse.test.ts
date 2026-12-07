@@ -2,15 +2,10 @@
 import { act, cleanup, renderHook } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 
-import {
-  resetSectionCollapseMemory,
-  useCollapsedInRecord,
-  useCollapsedInSet
-} from "./sectionCollapse"
+import { useCollapsedInRecord, useCollapsedInSet } from "./sectionCollapse"
 
 afterEach(() => {
   cleanup()
-  resetSectionCollapseMemory()
   window.localStorage.clear()
 })
 
@@ -32,16 +27,16 @@ describe("useCollapsedInSet", () => {
 
   it("keeps search toggles out of localStorage", () => {
     const { result } = renderHook(() =>
-      useCollapsedInSet("status-collapse", "todo", "needle")
+      useCollapsedInSet("status-search", "todo", "needle")
     )
     act(() => result.current[1]())
     expect(result.current[0]).toBe(true)
-    expect(window.localStorage.getItem("status-collapse")).toBeNull()
+    expect(window.localStorage.getItem("status-search")).toBeNull()
   })
 
   it("keeps search collapse when the query string changes", () => {
     const { result, rerender } = renderHook(
-      ({ q }) => useCollapsedInSet("status-collapse", "todo", q),
+      ({ q }) => useCollapsedInSet("status-requery", "todo", q),
       { initialProps: { q: "foo" } }
     )
     act(() => result.current[1]())
@@ -70,13 +65,13 @@ describe("useCollapsedInRecord", () => {
 
   it("resets search collapse when the query string changes", () => {
     const { result, rerender } = renderHook(
-      ({ q }) => useCollapsedInRecord("sprint-collapse", "S-1", q, false),
+      ({ q }) => useCollapsedInRecord("sprint-search", "S-1", q, false),
       { initialProps: { q: "foo" } }
     )
     act(() => result.current[1]())
     expect(result.current[0]).toBe(true)
     rerender({ q: "bar" })
     expect(result.current[0]).toBe(false)
-    expect(window.localStorage.getItem("sprint-collapse")).toBeNull()
+    expect(window.localStorage.getItem("sprint-search")).toBeNull()
   })
 })

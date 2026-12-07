@@ -149,7 +149,3 @@ export function useCollapsedInRecord(
   }, [defaultCollapsed, id, searchQuery, setMemorySnapshot, setPersisted])
   return [collapsed, toggle] as const
 }
-
-export function resetSectionCollapseMemory() {
-  memory.clear()
-}

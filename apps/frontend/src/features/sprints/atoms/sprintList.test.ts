@@ -18,10 +18,10 @@ import { stubFetch } from "@/api/testFetch"
 import { fireMutation } from "@/api/viewMutation"
 import { backlog, backlogRequest } from "@/features/tickets/atoms/backlog"
 import {
+  myTicketsByProjectRequest,
   myTicketsRequest,
   myTicketUpdates,
-  recentTicketsRequest,
-  recentTicketUpdates
+  projectTicketUpdates
 } from "@/features/tickets/atoms/myTickets"
 import {
   createSelectionStore,
@@ -798,7 +798,7 @@ describe("ticket membership mutations", () => {
     )
     store.views.set(
       selectionKey("web", ticketB),
-      recentTicketUpdates(recentTicketsRequest("acme"))(scope)
+      projectTicketUpdates(myTicketsByProjectRequest("acme"))(scope)
     )
     registry.mount(membership)
     const membershipIds = () => [
