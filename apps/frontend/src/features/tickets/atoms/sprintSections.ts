@@ -353,6 +353,11 @@ const patchRow = (
   let fromSection: SprintSectionKey | undefined
   let staysCounted = true
   let staysVisible = true
+  const target =
+    patch.sprint === undefined ? undefined : sprintSectionKey(patch.sprint)
+  const leaves =
+    target !== undefined &&
+    !value.sections.some((section) => section.key === target)
   const patchedSections = value.sections.map((section) => {
     const items: Array<TicketRow> = []
     let found: TicketRow | undefined
@@ -367,18 +372,22 @@ const patchRow = (
       fromSection = section.key
       found = patchTicketRow(row, patch, query.sort, now)
       patched = found
-      staysCounted = matchesTicketQuery(
-        found.ticket,
-        { ...query, status: undefined },
-        value.viewer.id,
-        value.viewer.estimation
-      )
-      staysVisible = matchesTicketQuery(
-        found.ticket,
-        query,
-        value.viewer.id,
-        value.viewer.estimation
-      )
+      staysCounted =
+        !leaves &&
+        matchesTicketQuery(
+          found.ticket,
+          { ...query, status: undefined },
+          value.viewer.id,
+          value.viewer.estimation
+        )
+      staysVisible =
+        !leaves &&
+        matchesTicketQuery(
+          found.ticket,
+          query,
+          value.viewer.id,
+          value.viewer.estimation
+        )
     }
     if (found === undefined || before === undefined) return section
     return {
@@ -387,7 +396,7 @@ const patchRow = (
       estimates: shiftEstimates(
         section.estimates,
         before,
-        found.ticket,
+        leaves ? null : found.ticket,
         value.viewer.phaseOf
       ),
       page: {
@@ -560,6 +569,18 @@ const insertCreated = (
     status,
     DateTime.toDate(DateTime.nowUnsafe())
   )
+  const estimates = shiftEstimates(
+    existing?.estimates ?? null,
+    null,
+    row.ticket,
+    value.viewer.phaseOf
+  )
+  const estimated = {
+    ...value,
+    sections: value.sections.map((section) =>
+      section.key === key ? { ...section, estimates } : section
+    )
+  }
   if (
     !matchesTicketQuery(
       row.ticket,
@@ -568,7 +589,7 @@ const insertCreated = (
       input.prediction.estimation
     )
   )
-    return value
+    return estimated
   const isVisible =
     !req.query.status?.length || req.query.status.includes(status)
   const counts = {
@@ -578,16 +599,11 @@ const insertCreated = (
       [status]: (value.counts.byStatus[status] ?? 0) + 1
     }
   }
-  if (!isVisible) return { ...value, counts }
+  if (!isVisible) return { ...estimated, counts }
   const nextSection: SprintSectionValue = {
     key,
     count: (existing?.count ?? 0) + 1,
-    estimates: shiftEstimates(
-      existing?.estimates ?? null,
-      null,
-      row.ticket,
-      value.viewer.phaseOf
-    ),
+    estimates,
     page: { ...page, items: [row, ...page.items] }
   }
   return {

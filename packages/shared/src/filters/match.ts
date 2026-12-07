@@ -6,6 +6,11 @@ import { NO_TYPE_FILTER } from "../library/LibraryKey"
 import type { PullRequestState, TicketStatus } from "../tickets/Ticket"
 import type { TicketFilter, TicketListQuery } from "./Ticket"
 
+export const foldForSearch = (text: string) =>
+  Array.from(text, (letter) => (letter === "İ" ? "i" : letter.toLowerCase()))
+    .join("")
+    .replaceAll("ς", "σ")
+
 export type MatchableTicket = Readonly<{
   id: string
   title: string
@@ -127,11 +132,11 @@ export const matchesTicketQuery = (
   if (!matchesTicketFilter(ticket, query, viewerId, estimation)) return false
 
   if (query.q !== undefined) {
-    const needle = query.q.trim().toLowerCase()
+    const needle = foldForSearch(query.q.trim())
     if (needle.length > 0) {
       if (
-        !ticket.title.toLowerCase().includes(needle) &&
-        !ticket.id.toLowerCase().includes(needle)
+        !foldForSearch(ticket.title).includes(needle) &&
+        !foldForSearch(ticket.id).includes(needle)
       ) {
         return false
       }
