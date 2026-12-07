@@ -1,53 +1,4 @@
-/*
-This oracle owns the promise that a list's filter means the same thing on
-both sides: the tickets the server lists for a query are exactly the
-tickets `matchesTicketQuery` accepts. Every list guesses with
-`matchesTicketQuery` whether an edited row still belongs (the sprint,
-backlog and epic sections, the board, view counts, quick create), and the
-server's own test fake uses it as the list filter, so the two must agree.
-
-```ts
-server.query(tickets, { tags: ["ui"], q: "οδος" }).ids
-  == tickets.filter((t) => matchesTicketQuery(t, query, viewer, "points")).ids
-search("σ") // → finds "ΟΔΟΣ": both sides fold case the same way
-```
-
-Why can they disagree? The server filters in SQL and the client in
-TypeScript, written apart. Search is the sharpest case: Postgres lowercases
-by its locale, letter by letter, while JavaScript lowercases a whole string
-with context, so a Greek word ending in Σ, or a Turkish İ, lowercases
-differently on each side.
-
-Law A1, adopted by Luuk Munneke (GitHub Atchferox), 2026-12-04, with his
-decision the same day that search folds case the same way on both sides:
-each letter is lowercased on its own, İ becomes i, and ς counts as σ. For
-every set of tickets and every list query (status, type, excluded type,
-assignee, tags, branch, pull request, parent, estimate, flag, updated
-after, search, archived), the server lists exactly the tickets
-`matchesTicketQuery` accepts, and both are the tickets the model accepts:
-
-- archived: a ticket shows only in the view of its own kind;
-- a list filter that names nothing matches nothing;
-- type `none` is a ticket without a type;
-- assignee: `mine` is the viewer, `unassigned` a ticket with nobody on it,
-  and an agent assignee counts as the person who owns it;
-- estimate: the project's unit decides; `stale` is an estimate in another
-  unit;
-- updated after: strictly later;
-- search: the trimmed, folded query is part of the folded title or id;
-  an empty query matches everything.
-
-How the oracle knows. The model applies those rules to the generated
-tickets. The driver writes the tickets into the real ticket index in
-Postgres, runs the query through `TicketIndex.query`, and runs
-`matchesTicketQuery` over every ticket the index holds.
-
-Limits. The blocked filter is not generated: it reads the open blocker
-count, which the row-relation oracle owns. An agent id in the assignee
-filter is not generated: only the API can send one. Sub-tickets nested under
-a matching parent depend on another row and are not judged. Needs a
-migrated test database in PROJECTPROJECT_TEST_DATABASE_URL.
-*/
+import * as shared from "@pp/shared"
 import {
   type ConstructedHistory,
   differs,
@@ -59,7 +10,14 @@ import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
 import type { SqlError } from "effect/sql/SqlError"
-import fc from "fast-check"
+import {
+  array,
+  boolean,
+  constantFrom,
+  oneof,
+  record,
+  subarray
+} from "fast-check"
 
 const IDS = ["T-1", "T-2", "T-3"] as const
 type Id = (typeof IDS)[number]
@@ -71,8 +29,6 @@ const TIMES = [
   "2026-01-01T00:00:00.001Z",
   "2026-01-02T00:00:00.000Z"
 ] as const
-// Letters whose case differs between languages and libraries, and the
-// characters a LIKE pattern treats specially.
 const LETTERS = [
   "a",
   "i",
@@ -149,8 +105,6 @@ const owner = (assignee: string) =>
 const unique = <A>(values: ReadonlyArray<A> | undefined) =>
   values === undefined ? undefined : [...new Set(values)]
 
-// Drafts may repeat list values and block a ticket by itself; every reader
-// drops those first.
 const normalized = (history: History) => {
   const q = history.query
   const tickets = { ...history.tickets }
@@ -172,16 +126,17 @@ const normalized = (history: History) => {
   }
 }
 
+const someOf = <A>(
+  wanted: ReadonlyArray<A> | undefined,
+  ok: (a: A) => boolean
+) => wanted === undefined || wanted.some(ok)
+
 const accepts = (
   id: Id,
   ticket: Ticket,
   query: Query,
   tickets: Readonly<Record<Id, Ticket>>
 ) => {
-  const someOf = <A>(
-    wanted: ReadonlyArray<A> | undefined,
-    ok: (a: A) => boolean
-  ) => wanted === undefined || wanted.some(ok)
   const typeKey = ticket.type === null ? "none" : ticket.type
   const parent = ticket.parent && id !== "T-1" ? "T-1" : "none"
   const active = ticket.estimate === "points"
@@ -189,6 +144,12 @@ const accepts = (
   const blocker = ticket.blockedBy === null ? null : tickets[ticket.blockedBy]
   const blocked =
     blocker !== null && !blocker.archived && blocker.status !== "done"
+  const estimateMatches = {
+    none: !active,
+    any: active,
+    stale: ticket.estimate !== "none" && !active,
+    M: false
+  } satisfies Record<NonNullable<Query["estimate"]>[number], boolean>
   return (
     ticket.archived === (query.archived === true) &&
     someOf(query.status, (s) => s === ticket.status) &&
@@ -207,15 +168,7 @@ const accepts = (
     (query.flagged === undefined || query.flagged === ticket.flagged) &&
     (query.blocked === undefined || query.blocked === blocked) &&
     someOf(query.parent, (p) => p === parent) &&
-    someOf(query.estimate, (e) =>
-      e === "none"
-        ? !active
-        : e === "any"
-          ? active
-          : e === "stale"
-            ? ticket.estimate !== "none" && !active
-            : false
-    ) &&
+    someOf(query.estimate, (e) => estimateMatches[e]) &&
     (query.updatedAfter === undefined ||
       Date.parse(ticket.updatedAt) > Date.parse(query.updatedAfter)) &&
     (needle === "" ||
@@ -234,48 +187,54 @@ const expected = (history: History) => {
 const isLetter = (letter: string): letter is (typeof LETTERS)[number] =>
   LETTERS.some((each) => each === letter)
 
-const text = fc.array(fc.constantFrom(...LETTERS), { maxLength: 5 }).map(
+const decodeString = Schema.decodeUnknownSync(Schema.String)
+const decodeQuery = Schema.decodeSync(shared.TicketListQuery)
+const decodeEstimate = Schema.decodeUnknownSync(shared.Estimate)
+
+const unexpected = () => Effect.die(new Error("unexpected TicketDocs call"))
+
+const sql = (
+  query: (client: SqlClient.SqlClient) => Effect.Effect<unknown, SqlError>
+) =>
+  Effect.flatMap(SqlClient.SqlClient, (client) => Effect.asVoid(query(client)))
+
+const text = array(constantFrom(...LETTERS), { maxLength: 5 }).map(
   (letters) => letters.join(""),
   (value) => {
-    if (typeof value !== "string") throw new Error("not a string")
-    const letters = Array.from(value)
+    const letters = Array.from(decodeString(value))
     if (!letters.every(isLetter)) throw new Error("not generator letters")
     return letters
   }
 )
 
-const ticket = fc.record({
+const ticket = record({
   title: text,
-  status: fc.constantFrom(...STATUSES),
-  type: fc.constantFrom(...TYPES),
-  tags: fc.subarray(["ui", "api"]),
-  branch: fc.boolean(),
-  pr: fc.boolean(),
-  assignees: fc.subarray(PEOPLE),
-  parent: fc.boolean(),
-  estimate: fc.constantFrom(
-    "none" as const,
-    "points" as const,
-    "tshirt" as const
-  ),
-  flagged: fc.boolean(),
-  archived: fc.boolean(),
-  updatedAt: fc.constantFrom(...TIMES),
-  blockedBy: fc.constantFrom(null, ...IDS)
+  status: constantFrom(...STATUSES),
+  type: constantFrom(...TYPES),
+  tags: subarray(["ui", "api"]),
+  branch: boolean(),
+  pr: boolean(),
+  assignees: subarray(PEOPLE),
+  parent: boolean(),
+  estimate: constantFrom("none" as const, "points" as const, "tshirt" as const),
+  flagged: boolean(),
+  archived: boolean(),
+  updatedAt: constantFrom(...TIMES),
+  blockedBy: constantFrom(null, ...IDS)
 })
 
 const list = <A extends string>(...values: ReadonlyArray<A>) =>
-  fc.array(fc.constantFrom(...values), { maxLength: 3 })
+  array(constantFrom(...values), { maxLength: 3 })
 
 const filters = {
-  archived: fc.boolean(),
+  archived: boolean(),
   status: list(...STATUSES),
   type: list("none" as const, "bug" as const, "chore" as const),
   excludeType: list("none" as const, "bug" as const),
   assignee: list("mine" as const, "unassigned" as const, "u1" as const),
   tags: list("ui" as const, "api" as const),
-  hasBranch: fc.boolean(),
-  hasPr: fc.boolean(),
+  hasBranch: boolean(),
+  hasPr: boolean(),
   parent: list("none" as const, "T-1" as const),
   estimate: list(
     "none" as const,
@@ -283,26 +242,24 @@ const filters = {
     "stale" as const,
     "M" as const
   ),
-  flagged: fc.boolean(),
-  blocked: fc.boolean(),
-  updatedAfter: fc.constantFrom(...TIMES),
+  flagged: boolean(),
+  blocked: boolean(),
+  updatedAfter: constantFrom(...TIMES),
   q: text
 }
 
-// Most queries hold one filter, so each filter decides the answer; some
-// hold any mix.
-const arbitrary = fc.record({
-  tickets: fc.record({ "T-1": ticket, "T-2": ticket, "T-3": ticket }),
-  query: fc.oneof(
+const arbitrary = record({
+  tickets: record({ "T-1": ticket, "T-2": ticket, "T-3": ticket }),
+  query: oneof(
     {
       weight: 3,
-      arbitrary: fc.oneof(
+      arbitrary: oneof(
         ...Object.entries(filters).map(([key, value]) =>
-          fc.record({ [key]: value })
+          record({ [key]: value })
         )
       )
     },
-    { weight: 1, arbitrary: fc.record(filters, { requiredKeys: [] }) }
+    { weight: 1, arbitrary: record(filters, { requiredKeys: [] }) }
   )
 })
 
@@ -483,16 +440,15 @@ const runtime = (async () => {
     await import("../packages/server-core/src/git/TicketBranchIndex")
   const TicketDocs =
     await import("../packages/server-core/src/tickets/TicketDocs")
-  const none = () => Effect.die(new Error("unexpected TicketDocs call"))
   const docs = Layer.succeed(TicketDocs.TicketDocs, {
-    listIds: none,
-    read: none,
-    create: none,
-    write: none,
-    update: none,
-    remove: none,
+    listIds: unexpected,
+    read: unexpected,
+    create: unexpected,
+    write: unexpected,
+    update: unexpected,
+    remove: unexpected,
     scanRaw: () => Effect.succeed([]),
-    readRaw: none
+    readRaw: unexpected
   })
   return ManagedRuntime.make(
     Layer.mergeAll(
@@ -502,17 +458,14 @@ const runtime = (async () => {
   )
 })()
 
-type Observe = (checkpoint: string, value: unknown) => void
-
 let histories = 0
 
-const observeQuery = async (history: History, observe: Observe) => {
+const observeQuery = async (history: History) => {
   if (databaseUrl === undefined)
     throw new Error(
       "set PROJECTPROJECT_TEST_DATABASE_URL to a migrated database"
     )
-  const [shared, testing, TicketIndex] = await Promise.all([
-    import("@pp/shared"),
+  const [testing, TicketIndex] = await Promise.all([
     import("../packages/server-core/src/tickets/testing"),
     import("../packages/server-core/src/tickets/TicketIndex")
   ])
@@ -520,10 +473,6 @@ const observeQuery = async (history: History, observe: Observe) => {
   const stamp = `${Math.floor(performance.timeOrigin)}${histories++}`
   const org = `oracle-${stamp}`
   const project = `00000000-0000-4000-8000-${stamp.slice(-12).padStart(12, "0")}`
-  const sql = (
-    run: (client: SqlClient.SqlClient) => Effect.Effect<unknown, SqlError>
-  ) =>
-    Effect.flatMap(SqlClient.SqlClient, (client) => Effect.asVoid(run(client)))
   await run.runPromise(
     Effect.andThen(
       sql(
@@ -539,45 +488,46 @@ const observeQuery = async (history: History, observe: Observe) => {
   try {
     const sort = { key: "id", dir: "asc" } as const
     const viewer = shared.UserId.make("viewer")
-    const filter = Schema.decodeSync(shared.TicketListQuery)({
-      ...history.query,
-      sort
-    })
-    const estimate = Schema.decodeUnknownSync(shared.Estimate)
-    const ids = await run.runPromise(
+    const filter = decodeQuery({ ...history.query, sort })
+    return await run.runPromise(
       Effect.gen(function* () {
         const index = yield* TicketIndex.TicketIndex
         const project = yield* index.projectFor(org, org)
         for (const id of IDS) {
           const t = history.tickets[id]
-          yield* index.upsertTicket(
-            project,
-            testing.makeTicketDocument(id, {
-              title: t.title,
-              status: testing.ticketStatus(t.status),
-              type: t.type === null ? null : shared.TypeKey.make(t.type),
-              tags: t.tags.map((tag) => shared.TagName.make(tag)),
-              branch: t.branch ? "feature" : null,
-              pr: t.pr ? 7 : null,
-              assignees: [...t.assignees],
-              ...(t.parent && id !== "T-1"
-                ? { parent: testing.ticketId("T-1") }
-                : {}),
-              ...(t.estimate === "points"
-                ? { estimate: estimate({ unit: "points", value: 3 }) }
-                : t.estimate === "tshirt"
-                  ? { estimate: estimate({ unit: "tshirt", value: "M" }) }
-                  : {}),
-              ...(t.flagged
-                ? { flag: { by: "u1", at: testing.isoDate(TIMES[0]) } }
-                : {}),
-              ...(t.blockedBy === null
-                ? {}
-                : { blockedBy: [testing.ticketId(t.blockedBy)] }),
-              archivedAt: t.archived ? testing.isoDate(TIMES[2]) : null,
-              updatedAt: testing.isoDate(t.updatedAt)
-            })
-          )
+          let document = testing.makeTicketDocument(id, {
+            title: t.title,
+            status: testing.ticketStatus(t.status),
+            type: t.type === null ? null : shared.TypeKey.make(t.type),
+            tags: t.tags.map((tag) => shared.TagName.make(tag)),
+            branch: t.branch ? "feature" : null,
+            pr: t.pr ? 7 : null,
+            assignees: [...t.assignees],
+            archivedAt: t.archived ? testing.isoDate(TIMES[2]) : null,
+            updatedAt: testing.isoDate(t.updatedAt)
+          })
+          if (t.parent && id !== "T-1")
+            document = { ...document, parent: testing.ticketId("T-1") }
+          if (t.estimate !== "none")
+            document = {
+              ...document,
+              estimate: decodeEstimate(
+                t.estimate === "points"
+                  ? { unit: "points", value: 3 }
+                  : { unit: "tshirt", value: "M" }
+              )
+            }
+          if (t.flagged)
+            document = {
+              ...document,
+              flag: { by: "u1", at: testing.isoDate(TIMES[0]) }
+            }
+          if (t.blockedBy !== null)
+            document = {
+              ...document,
+              blockedBy: [testing.ticketId(t.blockedBy)]
+            }
+          yield* index.upsertTicket(project, document)
         }
         const listed = yield* index.query(project, filter, {
           viewerId: "viewer",
@@ -598,16 +548,15 @@ const observeQuery = async (history: History, observe: Observe) => {
         return {
           server: listed.map((row) => row.entry.id),
           client: every
-            .filter((row) =>
+            .flatMap((row) =>
               shared.matchesTicketQuery(row.entry, filter, viewer, "points")
+                ? [row.entry.id]
+                : []
             )
-            .map((row) => row.entry.id)
             .toSorted()
         }
       })
     )
-    observe("server", ids.server)
-    observe("client", ids.client)
   } finally {
     await run.runPromise(
       sql((s) => s`delete from organization where id = ${org}`)
@@ -642,7 +591,9 @@ oracleProperty({
   model: (history) => expected(normalized(history)),
   driver: async (history, observe) => {
     try {
-      await observeQuery(normalized(history), observe)
+      const ids = await observeQuery(normalized(history))
+      observe("server", ids.server)
+      observe("client", ids.client)
     } catch (error) {
       observe("error", String(error))
     }

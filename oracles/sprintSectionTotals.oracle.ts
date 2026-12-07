@@ -1,66 +1,3 @@
-/*
-This oracle owns the promise that the sprint view's numbers, guessed the
-moment rows are edited, dragged to another sprint, archived or deleted, are
-the numbers the server will send, and that they stay right when the writes
-answer and the view refetches. Each sprint section shows a count, the rows,
-and an estimate summary; the view shows a total and counts per status.
-`updateSprintSectionsTicket`, `bulkUpdateSprintSectionsTickets`,
-`bulkMoveSprintSectionsTickets` and `sprintSectionsTicketUpdates` change all
-of them before the server answers.
-
-```ts
-// view filtered to type: chore; G-1 holds T-1 (chore, 5 pts) and T-2 (bug, 3 pts)
-G-1 // → count 1, rows [T-1], estimate committed 8: the estimate is the whole sprint
-edit(T-1, { type: "bug" }) // → G-1 count 0, rows [], estimate committed 8
-move(T-1, G-2) in a view filtered to G-1 // → G-1 count 1, rows [T-2], estimate 3
-```
-
-Why can the guess be wrong? The filter decides which rows a section shows
-and counts, but not its estimate, so an edit that hides a row changes one
-and not the other. And a sprint filter hides whole sections, so a row can
-move to a sprint the view does not show.
-
-Laws B1, B2 and B3, adopted by Luuk Munneke (GitHub Atchferox),
-2026-12-04, with his decisions the same day that a sprint's estimate is the
-whole sprint, whatever the filter; that an edit to a ticket the view does
-not hold leaves the view as it was until the refetch; and that a quick
-created row shows at the top of its section, newest first, until it
-answers.
-
-B1: after any series of edits (status, type, estimate, sprint), bulk edits,
-dragged selections, archives, deletes and quick creates on rows and
-sections the view shows, each section the view shows has the rows, in id
-order after any quick created rows, and the count the server
-would return for the edited tickets: the non-archived tickets in that
-sprint (or in no sprint, for the unscheduled section) that match the view's
-filters. This holds while the writes are open, once they answer, and after
-the view refetches.
-
-B2: each sprint section's estimate is the summary of every non-archived
-ticket in that sprint, whatever the view's filters, in the project's unit:
-for points, the points committed, in a started status and in a finished
-status; for t-shirt sizes, the tickets of each size; and for both, the
-number without an estimate in that unit. The unscheduled section has none.
-
-B3: the view's total is the sum of the section counts; its counts per
-status count the same tickets with the status filter left out.
-
-How the oracle knows. The model keeps every ticket, the ones the filters
-hide too, and builds the sections the way `TicketQueries.sprintSections`
-does: the sections are the sprints the sprint filter names, or every open
-sprint and the unscheduled section; counts and rows follow the filters;
-estimates follow `ticketIndex.sprintTickets`, which takes no filter. The
-driver loads the real sprint view against a stubbed server that serves
-that snapshot and holds every write open, runs each step through the real
-mutations, and records the view after each step. When the history says so,
-the server then answers every write with the edited tickets, the view is
-recorded again, and the server serves its new snapshot to the refetch.
-
-Limits. Writes never fail, so rollback is not judged. Every row is on the
-first page: paging is not generated. Assignee, tag and search filters and
-sub-tickets are not generated. Quick creates never answer, and created
-rows are not edited. The server always sends an order key.
-*/
 import {
   type ConstructedHistory,
   differs,
@@ -70,7 +7,15 @@ import {
 } from "@tanstack/oracles"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import fc from "fast-check"
+import * as Schema from "effect/Schema"
+import {
+  array,
+  boolean,
+  constant,
+  constantFrom,
+  oneof,
+  record
+} from "fast-check"
 import { vi } from "vitest"
 
 const IDS = ["T-1", "T-2", "T-3", "T-4"] as const
@@ -87,8 +32,8 @@ const PHASES = {
   done: "finished"
 } as const satisfies Record<Status, string>
 const SIZES = ["XS", "S", "M", "L", "XL"] as const
-// Points are numbers, t-shirt sizes strings.
-const ESTIMATES = [null, 1, 3, 5, "S", "M"] as const
+const POINTS = [1, 3, 5] as const
+const ESTIMATES = [null, ...POINTS, "S", "M"] as const
 type Estimate = (typeof ESTIMATES)[number]
 type Unit = "points" | "tshirt"
 
@@ -112,8 +57,6 @@ type Step =
   | Readonly<{ kind: "delete"; ticket: Id }>
   | Readonly<{ kind: "create"; sprint: Sprint; type: Type; status: Status }>
 
-// A view shows one type or every type, the open statuses or every status,
-// and one sprint or every open sprint with the unscheduled section.
 type View = Readonly<{
   type: "chore" | null
   status: "open" | null
@@ -135,9 +78,11 @@ type State = Readonly<{
   created: ReadonlyArray<Ticket>
 }>
 
-const touched = (step: Step): ReadonlyArray<Id> =>
+const NONE: ReadonlyArray<Id> = []
+
+const touched = (step: Step) =>
   step.kind === "create"
-    ? []
+    ? NONE
     : step.kind === "bulk" || step.kind === "drop"
       ? step.tickets
       : [step.ticket]
@@ -146,14 +91,27 @@ const matches = (view: View, ticket: Ticket, withStatus: boolean) =>
   (view.type === null || view.type === ticket.type) &&
   (!withStatus || view.status === null || OPEN.includes(ticket.status))
 
-const sectionKeys = (view: View): ReadonlyArray<Sprint> =>
-  view.sprint === null ? [...SPRINTS, null] : [view.sprint]
+const sectionKeys = (view: View) => {
+  const keys: ReadonlyArray<Sprint> =
+    view.sprint === null ? [...SPRINTS, null] : [view.sprint]
+  return keys
+}
+
+const isPoints = (estimate: Estimate): estimate is (typeof POINTS)[number] =>
+  POINTS.some((points) => points === estimate)
+
+const isSize = (estimate: Estimate): estimate is Extract<Estimate, string> =>
+  SIZES.some((size) => size === estimate)
 
 const active = (unit: Unit, estimate: Estimate) =>
-  estimate !== null &&
-  (unit === "points"
-    ? typeof estimate === "number"
-    : typeof estimate === "string")
+  unit === "points" ? isPoints(estimate) : isSize(estimate)
+
+const encodeEstimate = (value: Estimate) =>
+  value === null
+    ? null
+    : isPoints(value)
+      ? { unit: "points" as const, value }
+      : { unit: "tshirt" as const, value }
 
 const estimateOf = (unit: Unit, tickets: ReadonlyArray<Ticket>) => {
   const unestimated = tickets.filter((t) => !active(unit, t.estimate)).length
@@ -170,8 +128,7 @@ const estimateOf = (unit: Unit, tickets: ReadonlyArray<Ticket>) => {
     }
   const sum = (keep: (ticket: Ticket) => boolean) =>
     tickets.reduce(
-      (total, t) =>
-        total + (typeof t.estimate === "number" && keep(t) ? t.estimate : 0),
+      (total, t) => total + (isPoints(t.estimate) && keep(t) ? t.estimate : 0),
       0
     )
   return {
@@ -183,24 +140,21 @@ const estimateOf = (unit: Unit, tickets: ReadonlyArray<Ticket>) => {
   }
 }
 
-// A created ticket is a row named "new" at the top of its section, newest
-// first, until its write answers.
 const serverView = (history: History, state: State) => {
   const { view } = history
   const entries = [
     ...state.created
       .map((ticket) => ({ id: "new" as const, ticket }))
       .toReversed(),
-    ...IDS.filter((id) => !state.removed.has(id)).map((id) => ({
-      id,
-      ticket: state.tickets[id]
-    }))
+    ...IDS.flatMap((id) =>
+      state.removed.has(id) ? [] : [{ id, ticket: state.tickets[id] }]
+    )
   ]
   const sections = sectionKeys(view).map((key) => {
     const members = entries.filter((entry) => entry.ticket.sprint === key)
-    const rows = members
-      .filter((entry) => matches(view, entry.ticket, true))
-      .map((entry) => entry.id)
+    const rows = members.flatMap((entry) =>
+      matches(view, entry.ticket, true) ? [entry.id] : []
+    )
     return {
       key: key ?? "unscheduled",
       count: rows.length,
@@ -261,10 +215,6 @@ const initialState = (history: History) => ({
   created: []
 })
 
-// The user acts on rows the view shows, creates tickets in sections the
-// view shows, and a ticket is not blocked by itself; every reader drops the
-// rest first. The last step may edit a ticket the view does not hold, as an
-// edit sent from elsewhere would. Writes for created tickets never answer.
 const normalized = (history: History) => {
   const tickets = { ...history.tickets }
   for (const id of IDS)
@@ -311,8 +261,6 @@ const statesAfter = (history: History) => {
   return states
 }
 
-// An edit to a ticket the view does not hold leaves the view as it was
-// until the refetch.
 const blind = (history: History, state: State, step: Step) =>
   step.kind === "edit" && !shownIds(history, state).includes(step.ticket)
 
@@ -331,84 +279,84 @@ const expected = (history: History) => {
     : views
 }
 
-const ticket = fc.record({
-  sprint: fc.constantFrom(...SPRINTS, null),
-  type: fc.constantFrom(...TYPES),
-  status: fc.constantFrom(...STATUSES),
-  estimate: fc.constantFrom(...ESTIMATES),
-  blockedBy: fc.constantFrom(null, ...IDS)
+const ticket = record({
+  sprint: constantFrom(...SPRINTS, null),
+  type: constantFrom(...TYPES),
+  status: constantFrom(...STATUSES),
+  estimate: constantFrom(...ESTIMATES),
+  blockedBy: constantFrom(null, ...IDS)
 })
 
-const patch = fc.oneof(
-  fc.record({ status: fc.constantFrom(...STATUSES) }),
-  fc.record({ type: fc.constantFrom(...TYPES) }),
-  fc.record({ estimate: fc.constantFrom(...ESTIMATES) }),
-  fc.record({ sprint: fc.constantFrom(...SPRINTS, null) })
+const patch = oneof(
+  record({ status: constantFrom(...STATUSES) }),
+  record({ type: constantFrom(...TYPES) }),
+  record({ estimate: constantFrom(...ESTIMATES) }),
+  record({ sprint: constantFrom(...SPRINTS, null) })
 )
 
-const selection = fc.array(fc.constantFrom(...IDS), {
+const selection = array(constantFrom(...IDS), {
   minLength: 1,
   maxLength: 3
 })
 
-const step = fc.oneof(
+const step = oneof(
   {
     weight: 4,
-    arbitrary: fc.record({
-      kind: fc.constant("edit" as const),
-      ticket: fc.constantFrom(...IDS),
+    arbitrary: record({
+      kind: constant("edit" as const),
+      ticket: constantFrom(...IDS),
       patch
     })
   },
   {
     weight: 1,
-    arbitrary: fc.record({
-      kind: fc.constant("bulk" as const),
+    arbitrary: record({
+      kind: constant("bulk" as const),
       tickets: selection,
       patch
     })
   },
   {
     weight: 1,
-    arbitrary: fc.record({
-      kind: fc.constant("drop" as const),
+    arbitrary: record({
+      kind: constant("drop" as const),
       tickets: selection,
-      sprint: fc.constantFrom(...SPRINTS, null)
+      sprint: constantFrom(...SPRINTS, null)
     })
   },
   {
     weight: 1,
-    arbitrary: fc.record({
-      kind: fc.constant("create" as const),
-      sprint: fc.constantFrom(...SPRINTS, null),
-      type: fc.constantFrom(...TYPES),
-      status: fc.constantFrom(...STATUSES)
+    arbitrary: record({
+      kind: constant("create" as const),
+      sprint: constantFrom(...SPRINTS, null),
+      type: constantFrom(...TYPES),
+      status: constantFrom(...STATUSES)
     })
   },
   {
     weight: 1,
-    arbitrary: fc.record({
-      kind: fc.constantFrom("archive" as const, "delete" as const),
-      ticket: fc.constantFrom(...IDS)
+    arbitrary: record({
+      kind: constantFrom("archive" as const, "delete" as const),
+      ticket: constantFrom(...IDS)
     })
   }
 )
 
-const arbitrary = fc.record({
-  unit: fc.constantFrom("points" as const, "tshirt" as const),
-  view: fc.record({
-    type: fc.constantFrom(null, "chore" as const),
-    status: fc.constantFrom(null, "open" as const),
-    sprint: fc.constantFrom(null, "G-1" as const)
+const arbitrary = record({
+  unit: constantFrom("points" as const, "tshirt" as const),
+  view: record({
+    type: constantFrom(null, "chore" as const),
+    status: constantFrom(null, "open" as const),
+    sprint: constantFrom(null, "G-1" as const)
   }),
-  tickets: fc.record({
+  tickets: record({
     "T-1": ticket,
     "T-2": ticket,
     "T-3": ticket,
     "T-4": ticket
   }),
-  steps: fc.array(step, { minLength: 1, maxLength: 5 }),
-  answer: fc.boolean()
+  steps: array(step, { minLength: 1, maxLength: 5 }),
+  answer: boolean()
 })
 
 const states = [
@@ -664,8 +612,6 @@ const constructed: ReadonlyArray<ConstructedHistory<History>> = [
   }
 ]
 
-// One fetch for the whole file: the HTTP client keeps the first fetch it
-// reads. Each history swaps in its own server.
 let server: (
   input: RequestInfo | URL,
   init?: RequestInit
@@ -688,8 +634,6 @@ type Write = Readonly<{
   answer: (response: Response) => void
 }>
 
-// The stubbed server: it serves the snapshot of `state()` and holds every
-// write until `writes` are answered by the driver.
 const serve = async (history: History) => {
   const shared = await import("@pp/shared")
   const { makeTicket, makeTicketDetail } =
@@ -701,9 +645,11 @@ const serve = async (history: History) => {
   const fields = (state: State, id: Id) => {
     const t = state.tickets[id]
     const linked = (ids: ReadonlyArray<Id>) =>
-      ids
-        .filter((other) => !state.removed.has(other))
-        .map((other) => ({ id: shared.TicketId.make(other), open: true }))
+      ids.flatMap((other) =>
+        state.removed.has(other)
+          ? []
+          : [{ id: shared.TicketId.make(other), open: true }]
+      )
     const blocking = IDS.filter(
       (other) => state.tickets[other].blockedBy === id
     )
@@ -711,12 +657,7 @@ const serve = async (history: History) => {
       id: shared.TicketId.make(id),
       type: shared.TypeKey.make(t.type),
       status: shared.TicketStatus.make(t.status),
-      estimate:
-        t.estimate === null
-          ? null
-          : typeof t.estimate === "number"
-            ? ({ unit: "points", value: t.estimate } as const)
-            : ({ unit: "tshirt", value: t.estimate } as const),
+      estimate: encodeEstimate(t.estimate),
       links: {
         blockedBy: linked(t.blockedBy === null ? [] : [t.blockedBy]),
         blocking: linked(blocking),
@@ -775,8 +716,6 @@ const serve = async (history: History) => {
   return {
     open: () => writes.length,
     answered: () => answered,
-    // Answers each open write with the tickets as the server holds them
-    // after every step, and serves that snapshot from then on.
     answerAll: (final: State) => {
       current = final
       answered += writes.length
@@ -792,8 +731,8 @@ const serve = async (history: History) => {
         else if (write.path.endsWith("/tickets/bulk"))
           write.answer(
             Response.json({
-              tickets: IDS.filter((each) => !final.removed.has(each)).map(
-                (each) => row(final, each).ticket
+              tickets: IDS.flatMap((each) =>
+                final.removed.has(each) ? [] : [row(final, each).ticket]
               ),
               sprint: null
             })
@@ -809,13 +748,9 @@ const serve = async (history: History) => {
   }
 }
 
-type Observe = (checkpoint: string, value: unknown) => void
-
-// Each history gets its own project: atom families keep their write queues
-// per request, and a write left open must not hold up the next history.
 let histories = 0
 
-const observeView = async (history: History, observe: Observe) => {
+const observeView = async function* (history: History) {
   const stub = await serve(history)
   const project = `project-${histories++}`
   const { GroupId, TicketId, TicketStatus, TypeKey, sprintSectionKey } =
@@ -826,18 +761,19 @@ const observeView = async (history: History, observe: Observe) => {
     await import("../apps/frontend/src/features/tickets/atoms/sprintSections")
   const { statusesFor, statusesRequest } =
     await import("../apps/frontend/src/features/projects/atoms/projectStatuses")
-  const req = sprints.sprintSectionsRequest("org", project, {
-    sort: { key: "id", dir: "asc" },
-    ...(history.view.type === null
-      ? {}
-      : { type: [TypeKey.make(history.view.type)] }),
-    ...(history.view.status === null
-      ? {}
-      : { status: OPEN.map((status) => TicketStatus.make(status)) }),
-    ...(history.view.sprint === null
-      ? {}
-      : { groupId: [groupId(history.view.sprint)] })
-  })
+  let query: Parameters<typeof sprints.sprintSectionsRequest>[2] = {
+    sort: { key: "id", dir: "asc" }
+  }
+  if (history.view.type !== null)
+    query = { ...query, type: [TypeKey.make(history.view.type)] }
+  if (history.view.status !== null)
+    query = {
+      ...query,
+      status: OPEN.map((status) => TicketStatus.make(status))
+    }
+  if (history.view.sprint !== null)
+    query = { ...query, groupId: [groupId(history.view.sprint)] }
+  const req = sprints.sprintSectionsRequest("org", project, query)
   const registry = AtomRegistry.make()
   try {
     const view = sprints.sprintSections(req)
@@ -876,12 +812,6 @@ const observeView = async (history: History, observe: Observe) => {
         }
       }
     }
-    const estimate = (value: Estimate) =>
-      value === null
-        ? null
-        : typeof value === "number"
-          ? { unit: "points" as const, value }
-          : { unit: "tshirt" as const, value }
     const edit = (p: Patch) =>
       "sprint" in p
         ? { sprint: p.sprint === null ? null : groupId(p.sprint) }
@@ -889,14 +819,14 @@ const observeView = async (history: History, observe: Observe) => {
           ? { type: TypeKey.make(p.type) }
           : "status" in p
             ? { status: TicketStatus.make(p.status) }
-            : { estimate: estimate(p.estimate) }
-    observe("step 0", read().value)
+            : { estimate: encodeEstimate(p.estimate) }
+    yield { checkpoint: "step 0", value: read().value }
     const updates = sprints.sprintSectionsTicketUpdates(req)
     const bulk = sprints.bulkUpdateSprintSectionsTickets(req)
     const drop = sprints.bulkMoveSprintSectionsTickets(req)
     registry.mount(bulk)
     registry.mount(drop)
-    history.steps.forEach((step, index) => {
+    for (const [index, step] of history.steps.entries()) {
       if (step.kind === "edit") {
         const mutation = sprints.updateSprintSectionsTicket({
           req,
@@ -912,20 +842,25 @@ const observeView = async (history: History, observe: Observe) => {
           )
         })
         registry.mount(mutation)
-        registry.set(mutation, {
+        const input = {
           payload: {
             title: "new",
             type: TypeKey.make(step.type),
             status: TicketStatus.make(step.status)
           },
-          ...(step.sprint === null ? {} : { sprint: groupId(step.sprint) }),
           prediction: {
             clientId: `created-${index}`,
             createdBy: "user-1",
             projectPrefix: "T",
             estimation: history.unit
           }
-        })
+        }
+        registry.set(
+          mutation,
+          step.sprint === null
+            ? input
+            : { ...input, sprint: groupId(step.sprint) }
+        )
       } else if (step.kind === "bulk")
         registry.set(bulk, {
           tickets: step.tickets.map((id) => TicketId.make(id)),
@@ -942,8 +877,8 @@ const observeView = async (history: History, observe: Observe) => {
           kind: step.kind,
           tickets: [TicketId.make(step.ticket)]
         })
-      observe(`step ${index + 1}`, read().value)
-    })
+      yield { checkpoint: `step ${index + 1}`, value: read().value }
+    }
     if (!history.answer) return
     const all = statesAfter(history)
     await vi.waitFor(
@@ -956,11 +891,16 @@ const observeView = async (history: History, observe: Observe) => {
       },
       { timeout: 5000 }
     )
-    observe("settled", read().value)
+    yield { checkpoint: "settled", value: read().value }
   } finally {
     registry.dispose()
   }
 }
+
+const Counted = Schema.Struct({
+  sections: Schema.Array(Schema.Struct({ count: Schema.Finite }))
+})
+const isCounted = Schema.is(Counted)
 
 const LAW = "B1-B3 sprint view numbers equal the server's"
 
@@ -1004,7 +944,10 @@ oracleProperty({
   model: (history) => expected(normalized(history)),
   driver: async (history, observe) => {
     try {
-      await observeView(normalized(history), observe)
+      for await (const { checkpoint, value } of observeView(
+        normalized(history)
+      ))
+        observe(checkpoint, value)
     } catch (error) {
       observe("error", String(error))
     }
@@ -1033,20 +976,13 @@ oracleProperty({
       history: { constructed: "a move to the other sprint" },
       corrupt: (trace) =>
         trace.map((o) =>
-          o.checkpoint === "step 1" &&
-          typeof o.value === "object" &&
-          o.value !== null &&
-          "sections" in o.value &&
-          Array.isArray(o.value.sections)
+          o.checkpoint === "step 1" && isCounted(o.value)
             ? {
                 ...o,
                 value: {
                   ...o.value,
-                  sections: o.value.sections.map(
-                    (section: { count: number }, i: number) =>
-                      i === 0
-                        ? { ...section, count: section.count + 1 }
-                        : section
+                  sections: o.value.sections.map((section, i) =>
+                    i === 0 ? { ...section, count: section.count + 1 } : section
                   )
                 }
               }
