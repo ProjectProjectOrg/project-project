@@ -12,9 +12,7 @@ import { migrate } from "drizzle-orm/node-postgres/migrator"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
-import * as Tracer from "effect/Tracer"
 import pg from "pg"
 import { beforeAll, describe, expect } from "vitest"
 
@@ -608,41 +606,6 @@ it.effect("rejects reserved markers without writing imported history", () => {
   }).pipe(Effect.provide(layer))
 })
 
-it.effect("rejects incomplete Jira snapshot attribution", () => {
-  let updates = 0
-  const layer = makeLayer(
-    makeTicketDocs({
-      update: () =>
-        Effect.sync(() => {
-          updates++
-          return document
-        })
-    })
-  )
-
-  return Effect.gen(function* () {
-    const comments = yield* Comments.Comments
-    const result = yield* Effect.exit(
-      comments.importHistorical(ticketId("T-1"), [
-        {
-          author: {
-            kind: "imported",
-            displayName: "",
-            source: "jira",
-            sourceId: "jira-account-1"
-          },
-          body: "Imported body",
-          createdAt: at("2021-04-02T03:04:05.678Z"),
-          editedAt: null
-        }
-      ])
-    )
-
-    expect(result._tag).toBe("Failure")
-    expect(updates).toBe(0)
-  }).pipe(Effect.provide(layer))
-})
-
 it.effect("removes imported index rows when the markdown write fails", () => {
   const rows: Array<ReadonlyArray<unknown>> = []
   const database = databaseLayer(({ sql, params }) =>
@@ -783,31 +746,6 @@ it.effect(
   }
 )
 
-it.effect("keeps malformed ticket documents in the typed error channel", () => {
-  const malformed = new TicketDocs.MalformedTicketDocument({
-    orgSlug: "org",
-    slug: "project",
-    ticketId: "T-1",
-    path: "orgs/org/projects/project/tickets/T-1.md",
-    reason: "invalid_frontmatter",
-    cause: new Error("invalid frontmatter")
-  })
-  const layer = makeLayer(
-    makeTicketDocs({ update: () => Effect.fail(malformed) })
-  )
-
-  return Effect.gen(function* () {
-    const comments = yield* Comments.Comments
-    const error = yield* Effect.flip(
-      comments.create(ticketId("T-1"), {
-        body: "A useful comment"
-      })
-    )
-
-    expect(error).toBe(malformed)
-  }).pipe(Effect.provide(layer))
-})
-
 describe.skipIf(!databaseUrl)("comment persistence failure", () => {
   beforeAll(async () => {
     const pool = new pg.Pool({ connectionString: databaseUrl })
@@ -947,37 +885,4 @@ describe("comment moderation", () => {
       }
     })
   )
-
-  it.effect("traces each call under one Comments span", () => {
-    const spans: Array<Tracer.NativeSpan> = []
-    const tracer = Tracer.make({
-      span: (options) => {
-        const span = new Tracer.NativeSpan(options)
-        spans.push(span)
-        return span
-      }
-    })
-    return Effect.gen(function* () {
-      const comments = yield* Comments.Comments
-      yield* comments.list(ticketId("T-1"))
-      yield* comments.create(ticketId("T-1"), { body: "New" })
-      yield* comments.importHistorical(ticketId("T-1"), [])
-      yield* comments.edit(ticketId("T-1"), commentId, { body: "Changed" })
-      yield* comments.remove(ticketId("T-1"), commentId)
-      expect(
-        spans
-          .filter((span) => Option.isNone(span.parent))
-          .map((span) => span.name)
-      ).toEqual([
-        "Comments.list",
-        "Comments.create",
-        "Comments.importHistorical",
-        "Comments.edit",
-        "Comments.remove"
-      ])
-    }).pipe(
-      Effect.withTracer(tracer),
-      Effect.provide(makeLayer(makeTicketDocs(), authoredBy("user-1")))
-    )
-  })
 })

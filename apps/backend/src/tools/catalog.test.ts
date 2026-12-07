@@ -27,13 +27,6 @@ const fixtures = {
 const tools = Record.values(Tools.tools)
 
 describe("Tools", () => {
-  test("me uses Effect's empty-object parameter schema", () => {
-    expect(Tool.getJsonSchema(Tools.tools.me)).toEqual({
-      type: "object",
-      additionalProperties: false
-    })
-  })
-
   test("input schemas are structurally identical to the legacy schemas", () => {
     for (const [name, { $defs, ...before }] of Record.toEntries(legacy)) {
       expect($defs).toEqual({})

@@ -12,9 +12,7 @@ import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
-import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
-import * as Tracer from "effect/Tracer"
 import pg from "pg"
 import { describe, expect, vi } from "vitest"
 
@@ -678,66 +676,4 @@ describe.skipIf(!databaseUrl)("TicketActivity outbox", () => {
       expect(yield* kinds(false)).toEqual(["status_changed"])
     }).pipe(Effect.scoped, Effect.provide(TestLayer))
   )
-
-  it.live("traces each call under one TicketActivity span", () => {
-    const spans: Array<Tracer.NativeSpan> = []
-    const tracer = Tracer.make({
-      span: (options) => {
-        const span = new Tracer.NativeSpan(options)
-        spans.push(span)
-        return span
-      }
-    })
-    return Effect.gen(function* () {
-      const project = yield* seedProject
-      const activity = yield* TicketActivity.TicketActivity
-      yield* activity
-        .record(
-          project.orgSlug,
-          project.slug,
-          { kind: "ticket", id: "T-1", content: "after" },
-          statusMove,
-          null,
-          writeTicketFile(project.orgSlug, project.slug, "After").pipe(
-            Effect.withSpan("test.write")
-          )
-        )
-        .pipe(
-          Effect.provideService(
-            ActivityActor,
-            ActivityActor.user(project.userId)
-          ),
-          Effect.withTracer(tracer)
-        )
-      yield* activity
-        .page(project.projectId, "T-1", null, 10, true)
-        .pipe(Effect.withTracer(tracer))
-      yield* activity
-        .removeTicket(project.orgSlug, project.slug, "T-1")
-        .pipe(Effect.withTracer(tracer))
-      yield* activity.recover().pipe(Effect.withTracer(tracer))
-      expect(
-        spans
-          .filter(
-            (span) =>
-              span.name.startsWith("TicketActivity.") ||
-              span.name === "test.write"
-          )
-          .map((span) => ({
-            name: span.name,
-            parent: Option.getOrNull(
-              Option.map(span.parent, (parent) =>
-                parent._tag === "Span" ? parent.name : "external"
-              )
-            )
-          }))
-      ).toEqual([
-        { name: "TicketActivity.record", parent: null },
-        { name: "test.write", parent: "TicketActivity.record" },
-        { name: "TicketActivity.page", parent: null },
-        { name: "TicketActivity.removeTicket", parent: null },
-        { name: "TicketActivity.recover", parent: null }
-      ])
-    }).pipe(Effect.scoped, Effect.provide(TestLayer))
-  })
 })

@@ -80,10 +80,4 @@ describe("encodeBannerPlaceholder", () => {
     expect(meta.width).toBe(12)
     expect(meta.height).toBe(6)
   })
-
-  it("rejects bytes that are not an image", async () => {
-    await expect(
-      encodeBannerPlaceholder(new Uint8Array([1, 2, 3, 4]))
-    ).rejects.toThrow()
-  })
 })

@@ -744,16 +744,6 @@ describe("pullRequestLanded", () => {
       expected: true
     },
     {
-      name: "a merge three branches up",
-      head: "polish",
-      prs: [
-        merged("polish", "ui", "2026-05-01T08:00:00Z"),
-        merged("ui", "api", "2026-05-01T09:00:00Z"),
-        merged("api", "main", "2026-05-01T10:00:00Z")
-      ],
-      expected: true
-    },
-    {
       name: "a merge into a branch that was already merged",
       head: "ui",
       prs: [

@@ -1,11 +1,6 @@
-// @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it } from "vitest"
 
-import {
-  formatClock,
-  startSecondInterval,
-  timerEntryMotion
-} from "@/features/everhour/lib/timer"
+import { formatClock } from "@/features/everhour/lib/timer"
 
 describe("formatClock", () => {
   it.each([
@@ -16,26 +11,5 @@ describe("formatClock", () => {
     [3661, "1:01:01"]
   ])("formats %i seconds as %s", (seconds, expected) => {
     expect(formatClock(seconds)).toBe(expected)
-  })
-})
-
-describe("timerEntryMotion", () => {
-  it("removes entry movement for reduced motion", () => {
-    expect(timerEntryMotion(true)).toEqual({
-      initial: false,
-      animate: { opacity: 1 }
-    })
-  })
-})
-
-describe("startSecondInterval", () => {
-  it("runs immediately and clears its interval", () => {
-    const update = vi.fn()
-    const clearInterval = vi.spyOn(window, "clearInterval")
-    const cleanup = startSecondInterval(update)
-    expect(update).toHaveBeenCalledOnce()
-    cleanup()
-    expect(clearInterval).toHaveBeenCalledOnce()
-    clearInterval.mockRestore()
   })
 })

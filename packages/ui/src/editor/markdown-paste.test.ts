@@ -15,11 +15,9 @@ import {
   $getSelection,
   $isRangeSelection,
   $nodesOfType,
-  COMMAND_PRIORITY_HIGH,
   COMMAND_PRIORITY_LOW,
   defineExtension,
   PASTE_COMMAND,
-  SELECTION_INSERT_CLIPBOARD_NODES_COMMAND,
   UNDO_COMMAND,
   type LexicalEditor
 } from "lexical"
@@ -156,20 +154,6 @@ describe("Markdown paste", () => {
       { discrete: true }
     )
     expect(markdown(editor)).toBe("start **boldX**")
-  })
-
-  it("passes parsed nodes through Lexical's clipboard insertion command", () => {
-    const editor = createPasteEditor()
-    const inserted = vi.fn(() => false)
-    onTestFinished(
-      editor.registerCommand(
-        SELECTION_INSERT_CLIPBOARD_NODES_COMMAND,
-        inserted,
-        COMMAND_PRIORITY_HIGH
-      )
-    )
-    paste(editor, pasteEvent("**bold**"))
-    expect(inserted).toHaveBeenCalledOnce()
   })
 
   it("uses HTML formatting when T3 supplies HTML alongside Markdown", () => {

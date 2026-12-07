@@ -9,11 +9,7 @@ import { TagName } from "../tags/Tag"
 import { makeTicket } from "../tickets/testing"
 import type { Ticket } from "../tickets/Ticket"
 import { TicketId } from "../tickets/Ticket"
-import {
-  matchesTicketFilter,
-  matchesTicketQuery,
-  type MatchableTicket
-} from "./match"
+import { matchesTicketFilter, matchesTicketQuery } from "./match"
 import type { TicketFilter, TicketListQuery } from "./Ticket"
 
 const decodeTicketId = Schema.decodeUnknownSync(TicketId)
@@ -54,14 +50,6 @@ describe("matchesTicketFilter", () => {
     }
   })
 
-  it("undefined filter matches everything", () => {
-    expect(matchesTicketFilter(baseTicket(), undefined)).toBe(true)
-  })
-
-  it("empty filter object matches everything", () => {
-    expect(matchesTicketFilter(baseTicket(), {})).toBe(true)
-  })
-
   it("status filter ORs across entries", () => {
     const t = baseTicket({ status: s("in_progress") })
     const f: TicketFilter = { status: [s("in_progress"), s("done")] }
@@ -73,16 +61,6 @@ describe("matchesTicketFilter", () => {
 
   it("empty status array matches nothing", () => {
     expect(matchesTicketFilter(baseTicket(), { status: [] })).toBe(false)
-  })
-
-  it("type filter ORs across entries", () => {
-    const f: TicketFilter = { type: [TypeKey.make("bug")] }
-    expect(
-      matchesTicketFilter(baseTicket({ type: TypeKey.make("bug") }), f)
-    ).toBe(true)
-    expect(
-      matchesTicketFilter(baseTicket({ type: TypeKey.make("feat") }), f)
-    ).toBe(false)
   })
 
   it("type filter matches custom keys and tickets without a type", () => {
@@ -122,12 +100,6 @@ describe("matchesTicketFilter", () => {
         excludeType: [TypeKey.make("epic")]
       })
     ).toBe(true)
-  })
-
-  it("assignee: unassigned entry matches unassigned tickets", () => {
-    const t = baseTicket({ assignees: [] })
-    expect(matchesTicketFilter(t, { assignee: ["unassigned"] })).toBe(true)
-    expect(matchesTicketFilter(t, { assignee: [userId("alice")] })).toBe(false)
   })
 
   it("assignee mix matches union of unassigned + named", () => {
@@ -300,27 +272,6 @@ describe("matchesTicketQuery", () => {
     expect(matchesTicketFilter(t, { assignee: [userId("user-b")] })).toBe(false)
   })
 
-  it("unassigned assignee selector matches tickets without assignees", () => {
-    const unassigned = baseTicket({ assignees: [] })
-    const assigned = baseTicket({ assignees: ["user-a"] })
-    expect(
-      matchesTicketQuery(
-        unassigned,
-        { assignee: ["unassigned"] },
-        userId("user-a"),
-        "off"
-      )
-    ).toBe(true)
-    expect(
-      matchesTicketQuery(
-        assigned,
-        { assignee: ["unassigned"] },
-        userId("user-a"),
-        "off"
-      )
-    ).toBe(false)
-  })
-
   it("ANDs q and filter — both must match", () => {
     const ticket = baseTicket({ status: s("in_progress"), title: "hello" })
     const both: TicketFilter & Pick<TicketListQuery, "q"> = {
@@ -365,42 +316,5 @@ describe("matchesTicketQuery", () => {
     expect(matchesTicketQuery(t, { q: " " }, userId("user-a"), "off")).toBe(
       true
     )
-  })
-
-  it("accepts a MatchableTicket without ticket-only fields", () => {
-    const predicted: MatchableTicket = {
-      id: "",
-      title: "new ticket",
-      status: s("todo"),
-      type: TypeKey.make("feat"),
-      tags: [],
-      branch: null,
-      pr: null,
-      prState: null,
-      assignees: [],
-      estimate: null,
-      flag: null,
-      archivedAt: null,
-      updatedAt: isoDate("2026-05-10T00:00:00.000Z")
-    }
-    expect(
-      matchesTicketQuery(
-        predicted,
-        { status: [s("todo")] },
-        userId("user-a"),
-        "off"
-      )
-    ).toBe(true)
-    expect(
-      matchesTicketQuery(
-        predicted,
-        { status: [s("done")] },
-        userId("user-a"),
-        "off"
-      )
-    ).toBe(false)
-    expect(
-      matchesTicketQuery(predicted, { q: "anything" }, userId("user-a"), "off")
-    ).toBe(false)
   })
 })

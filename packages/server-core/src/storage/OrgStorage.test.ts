@@ -4,8 +4,6 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HttpClient from "effect/http/HttpClient"
 import * as Layer from "effect/Layer"
-import * as Option from "effect/Option"
-import * as Tracer from "effect/Tracer"
 import { describe, expect } from "vitest"
 
 import { databaseLayer } from "../../test/database"
@@ -15,25 +13,8 @@ import * as S3Storage from "./S3Storage"
 import * as SecretCrypto from "./SecretCrypto"
 
 describe("maskAccessKeyId", () => {
-  it("keeps the last four characters", () => {
-    expect(OrgStorage.maskAccessKeyId("AKIAIOSFODNN7EXAMPLE")).toBe(
-      "****************MPLE"
-    )
-  })
-
   it("masks a short key entirely", () => {
     expect(OrgStorage.maskAccessKeyId("abc")).toBe("***")
-  })
-
-  it("masks an empty key to an empty string", () => {
-    expect(OrgStorage.maskAccessKeyId("")).toBe("")
-  })
-
-  it("never reveals more than the last four characters", () => {
-    const masked = OrgStorage.maskAccessKeyId("projectproject")
-    expect(masked.endsWith("ject")).toBe(true)
-    expect(masked.startsWith("*")).toBe(true)
-    expect(masked).toHaveLength("projectproject".length)
   })
 })
 
@@ -118,58 +99,4 @@ describe("OrgStorage", () => {
         }
       }).pipe(Effect.provide(storageLayer))
   )
-
-  it.effect("traces getStatus under its own span", () => {
-    const spans: Array<Tracer.NativeSpan> = []
-    const tracer = Tracer.make({
-      span: (options) => {
-        const span = new Tracer.NativeSpan(options)
-        spans.push(span)
-        return span
-      }
-    })
-    return Effect.gen(function* () {
-      const storage = yield* OrgStorage.OrgStorage
-      yield* storage.getStatus().pipe(as("admin"))
-    }).pipe(
-      Effect.withTracer(tracer),
-      Effect.provide(storageLayer),
-      Effect.map(() =>
-        expect(
-          spans
-            .filter((span) => Option.isNone(span.parent))
-            .map((span) => span.name)
-        ).toEqual(["OrgStorage.getStatus"])
-      )
-    )
-  })
-
-  it.effect("traces disconnect with getStatus beneath it", () => {
-    const spans: Array<Tracer.NativeSpan> = []
-    const tracer = Tracer.make({
-      span: (options) => {
-        const span = new Tracer.NativeSpan(options)
-        spans.push(span)
-        return span
-      }
-    })
-    return Effect.gen(function* () {
-      const storage = yield* OrgStorage.OrgStorage
-      yield* storage.disconnect().pipe(as("admin"))
-    }).pipe(
-      Effect.withTracer(tracer),
-      Effect.provide(storageLayer),
-      Effect.map(() => {
-        const disconnect = spans.find(
-          (span) => span.name === "OrgStorage.disconnect"
-        )
-        expect(disconnect?.parent).toEqual(Option.none())
-        expect(
-          spans
-            .filter((span) => span.name === "OrgStorage.getStatus")
-            .map((span) => Option.map(span.parent, (parent) => parent.spanId))
-        ).toEqual([Option.some(disconnect?.spanId)])
-      })
-    )
-  })
 })

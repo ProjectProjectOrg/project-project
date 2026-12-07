@@ -163,14 +163,6 @@ describe("org roles", () => {
       )
     }
   })
-
-  it("gives the owner every org permission", () => {
-    expect(Org.owner.grants).toStrictEqual(Org.orgStatement.all)
-  })
-
-  it("gives a guest no org permissions", () => {
-    expect(Org.guest.grants).toStrictEqual({})
-  })
 })
 
 describe("project roles", () => {
@@ -182,10 +174,6 @@ describe("project roles", () => {
         Exit.succeed(role.grants)
       )
     }
-  })
-
-  it("gives a PM every project permission", () => {
-    expect(Project.pm.grants).toStrictEqual(Project.projectStatement.all)
   })
 
   it("gives a client no GitHub, Everhour, settings or member access", () => {

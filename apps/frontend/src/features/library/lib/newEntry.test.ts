@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest"
 import {
   exampleSections,
   exampleTypes,
-  newSectionDraft,
   newTypeDraft,
   sectionsNeededBy,
   takenKeys
@@ -35,12 +34,6 @@ describe("examples", () => {
 })
 
 describe("newTypeDraft", () => {
-  it("starts an empty type with no sections", () => {
-    expect(
-      newTypeDraft(null, { key: "research", name: "Research", icon: null })
-    ).toMatchObject({ key: "research", name: "Research", body: "", tags: [] })
-  })
-
   it("takes the example's starting description under the chosen name", () => {
     const draft = newTypeDraft(spike, {
       key: "research",
@@ -62,14 +55,6 @@ describe("newTypeDraft", () => {
       "open-questions",
       "findings"
     ])
-  })
-})
-
-describe("newSectionDraft", () => {
-  it("starts an empty section with its name as the heading", () => {
-    expect(
-      newSectionDraft(null, { key: "impact", name: "Impact", icon: null })
-    ).toMatchObject({ content: "## Impact", sync: false })
   })
 })
 

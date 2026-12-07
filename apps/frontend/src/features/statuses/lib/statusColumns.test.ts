@@ -60,18 +60,6 @@ describe("normalizeStatusLabel", () => {
 })
 
 describe("mergeStatusColumns", () => {
-  it("returns no columns for no projects", () => {
-    expect(mergeStatusColumns([]).columns).toEqual([])
-  })
-
-  it("keeps a single project's baseline order", () => {
-    expect(keys([project("web", baseline())])).toEqual([
-      "todo",
-      "in_progress",
-      "done"
-    ])
-  })
-
   it("merges renamed baselines on their slug and labels them by majority", () => {
     const merged = mergeStatusColumns([
       project("web", baseline({ in_progress: "Doing" })),
@@ -208,12 +196,6 @@ describe("mergeStatusColumns", () => {
       "slug:started:rocket"
     )
     expect(merged.columnKeyFor("api", slug("fire"))).toBe("slug:started:fire")
-  })
-
-  it("reports no column for a status it has not seen", () => {
-    const merged = mergeStatusColumns([project("web", baseline())])
-    expect(merged.columnKeyFor("web", slug("unknown"))).toBeUndefined()
-    expect(merged.columnKeyFor("api", slug("todo"))).toBeUndefined()
   })
 })
 

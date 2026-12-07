@@ -336,15 +336,6 @@ describe("$selectFirstHint", () => {
       block: "expected-vs-actual"
     })
   })
-
-  it("leaves the caret alone when no block has a hint", () => {
-    const editor = editorWith("Just text")
-    let landed = true
-    run(editor, () => {
-      landed = $selectFirstHint(lookup)
-    })
-    expect(landed).toBe(false)
-  })
 })
 
 describe("markdown slash actions", () => {

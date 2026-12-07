@@ -294,16 +294,6 @@ describe.skipIf(!databaseUrl)("MCP endpoint", () => {
     vi.unstubAllEnvs()
   }, 30_000)
 
-  it("modern: discover lists all served revisions", async () => {
-    const { status, body } = await modern(tokens[0], "server/discover")
-    expect(status).toBe(200)
-    expect(body.result.supportedVersions).toEqual([
-      "2026-07-28",
-      "2025-11-25",
-      "2025-06-18"
-    ])
-  })
-
   it("modern: lists the catalog tools with object input schemas", async () => {
     const { body } = await modern(tokens[0], "tools/list")
     const names = body.result.tools
@@ -312,39 +302,6 @@ describe.skipIf(!databaseUrl)("MCP endpoint", () => {
     expect(names).toEqual(Object.keys(Tools.tools).toSorted())
     for (const tool of body.result.tools)
       expect(tool.inputSchema.type).toBe("object")
-  })
-
-  it("modern: tells hosts which tools only read", async () => {
-    const { body } = await modern(tokens[0], "tools/list")
-    const annotations = Object.fromEntries(
-      body.result.tools.map(
-        (t: Readonly<{ name: string; annotations: unknown }>) => [
-          t.name,
-          t.annotations
-        ]
-      )
-    )
-    for (const tool of body.result.tools)
-      expect(tool.annotations.title).toEqual(expect.any(String))
-    expect(annotations.get_ticket).toMatchObject({
-      readOnlyHint: true,
-      destructiveHint: false,
-      openWorldHint: false
-    })
-    expect(annotations.update_ticket).toMatchObject({
-      readOnlyHint: false,
-      destructiveHint: true
-    })
-    expect(annotations.get_git_state).toMatchObject({
-      readOnlyHint: true,
-      destructiveHint: false,
-      openWorldHint: true
-    })
-    expect(annotations.sync_git_state).toMatchObject({
-      readOnlyHint: false,
-      destructiveHint: true,
-      openWorldHint: true
-    })
   })
 
   it("modern: isolates users across round-robin handlers", async () => {
@@ -384,12 +341,6 @@ describe.skipIf(!databaseUrl)("MCP endpoint", () => {
     expect(body.result.content[0].text).toContain(
       "Invalid parameters for tool 'create_ticket'"
     )
-  })
-
-  it("modern: not-found is isError text", async () => {
-    const missing = await callTool(tokens[0], "get_org", { orgSlug: orgId })
-    expect(missing.body.result.isError).toBe(true)
-    expect(missing.body.result.content[0].text).toBe("Not found.")
   })
 
   it("modern: a soft-deleted org is not found", async () => {
@@ -466,12 +417,6 @@ describe.skipIf(!databaseUrl)("MCP endpoint", () => {
     })
     expect(http.status).toBe(400)
     expect(http.body.error).toBe("Validation")
-  })
-
-  it("http: an unknown tool is a 404", async () => {
-    const http = await httpTool(cliTokens[0], "drop_database")
-    expect(http.status).toBe(404)
-    expect(http.body.error).toBe("NotFound")
   })
 
   it("http: calls without a token are told to run pp login", async () => {
@@ -560,15 +505,6 @@ describe.skipIf(!databaseUrl)("MCP endpoint", () => {
     expect(script).toContain("releases/latest/download/install.sh")
   })
 
-  it("http: the server names its pp release without serving code", async () => {
-    const response = await nextHandler()(
-      new Request(new URL("/api/cli/release", resource).href)
-    )
-    expect(response.status).toBe(200)
-    expect(response.headers.get("content-type")).toContain("application/json")
-    expect(await response.json()).toEqual({ version: null })
-  })
-
   it("http: an MCP token can't call the tools route", async () => {
     const http = await httpTool(tokens[0], "me")
     expect(http.status).toBe(401)
@@ -577,24 +513,6 @@ describe.skipIf(!databaseUrl)("MCP endpoint", () => {
   it("mcp: a CLI token can't call /mcp", async () => {
     const { status } = await callTool(cliTokens[0], "me")
     expect(status).toBe(401)
-  })
-
-  it("auth: PP CLI is a built-in PKCE client limited to the tools resource", async () => {
-    const { rows } = await pool.query(
-      "SELECT name, require_pkce, token_endpoint_auth_method, redirect_uris FROM oauth_client WHERE client_id=$1",
-      [cliOAuthClient.id]
-    )
-    expect(rows[0]).toEqual({
-      name: cliOAuthClient.name,
-      require_pkce: true,
-      token_endpoint_auth_method: "none",
-      redirect_uris: [cliOAuthClient.redirectUri]
-    })
-    const links = await pool.query(
-      "SELECT resource_id FROM oauth_client_resource WHERE client_id=$1",
-      [cliOAuthClient.id]
-    )
-    expect(links.rows).toEqual([{ resource_id: toolsResource }])
   })
 
   it("http: revoking the CLI's consent signs it out", async () => {

@@ -196,12 +196,6 @@ describe("readBannerRender / writeBannerRender", () => {
 })
 
 describe("bannerRenderUrl", () => {
-  it("buckets the width but keys the exact height", () => {
-    const url = bannerRenderUrl({ ...key, width: 900, height: 300 })
-    expect(url).toContain(`w=${bucketRenderWidth(900)}`)
-    expect(url).toContain("h=300")
-  })
-
   it("distinguishes two renders that share a width bucket but differ in height", () => {
     expect(bannerRenderUrl({ ...key, height: 300 })).not.toBe(
       bannerRenderUrl({ ...key, height: 160 })

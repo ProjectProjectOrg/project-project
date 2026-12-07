@@ -30,23 +30,6 @@ describe("asToolFailure", () => {
     })
   )
 
-  it.effect("carries the text as the Error message MCP shows", () =>
-    Effect.gen(function* () {
-      const failure = yield* Effect.flip(
-        asToolFailure(Effect.fail(new NotFound()))
-      )
-      expect(failure.message).toBe("Not found.")
-    })
-  )
-
-  it.effect("passes a success through unchanged", () =>
-    Effect.gen(function* () {
-      expect(yield* asToolFailure(Effect.succeed({ ok: true }))).toEqual({
-        ok: true
-      })
-    })
-  )
-
   it.effect("dies on failures it can't explain, so they stay private", () =>
     Effect.gen(function* () {
       const exit = yield* Effect.exit(

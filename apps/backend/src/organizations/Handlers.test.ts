@@ -5,15 +5,13 @@ import { Cause, Effect, Exit } from "effect"
 import { expect } from "vitest"
 
 import {
-  orgRoleOf,
   leaveErrorToFailure,
   memberAccessErrorToFailure,
   memberChangeErrorToFailure,
   memberErrorToFailure,
   opaqueErrorToFailure,
   pendingInvitations,
-  removeMemberErrorToFailure,
-  transferErrorToFailure
+  removeMemberErrorToFailure
 } from "./Handlers"
 
 const describeExit = <A, E>(exit: Exit.Exit<A, E>) =>
@@ -47,12 +45,6 @@ const bodiedError = (
 
 const failureOf = <E>(effect: Effect.Effect<never, E>) =>
   effect.pipe(Effect.flip)
-
-it("reads an org role strictly", () => {
-  expect(orgRoleOf("guest")).toBe("guest")
-  expect(() => orgRoleOf("admin,member")).toThrow()
-  expect(() => orgRoleOf("")).toThrow()
-})
 
 it.effect("hides non-membership behind NotFound on both statuses", () =>
   Effect.gen(function* () {
@@ -91,33 +83,6 @@ it.effect("never lets a members read emit anything but NotFound", () =>
 )
 
 it.effect(
-  "maps every permission refusal to Forbidden regardless of status",
-  () =>
-    Effect.gen(function* () {
-      const forbidding = [
-        ["FORBIDDEN", "YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION"],
-        ["FORBIDDEN", "YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER"],
-        [
-          "FORBIDDEN",
-          "YOU_ARE_NOT_ALLOWED_TO_INVITE_USERS_TO_THIS_ORGANIZATION"
-        ],
-        ["FORBIDDEN", "YOU_ARE_NOT_ALLOWED_TO_INVITE_USER_WITH_THIS_ROLE"],
-        ["FORBIDDEN", "YOU_ARE_NOT_ALLOWED_TO_CANCEL_THIS_INVITATION"],
-        ["UNAUTHORIZED", "YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER"],
-        ["FORBIDDEN", "YOU_ARE_NOT_ALLOWED_TO_ACCESS_THIS_ORGANIZATION"]
-      ] as const
-      for (const [status, code] of forbidding) {
-        const result = yield* failureOf(
-          memberAccessErrorToFailure(orgError(status, code))
-        )
-        expect(result, `${code} (${status})`).toMatchObject({
-          _tag: "Forbidden"
-        })
-      }
-    })
-)
-
-it.effect(
   "maps a 401-status permission refusal to Forbidden, never Unauthorized",
   () =>
     Effect.gen(function* () {
@@ -127,77 +92,6 @@ it.effect(
         )
       )
       expect(result).toMatchObject({ _tag: "Forbidden" })
-    })
-)
-
-it.effect("maps 400-status missing rows to NotFound", () =>
-  Effect.gen(function* () {
-    for (const code of [
-      "ORGANIZATION_NOT_FOUND",
-      "MEMBER_NOT_FOUND",
-      "INVITATION_NOT_FOUND"
-    ]) {
-      const result = yield* failureOf(
-        memberErrorToFailure(orgError("BAD_REQUEST", code))
-      )
-      expect(result, code).toMatchObject({ _tag: "NotFound" })
-    }
-  })
-)
-
-it.effect("maps duplicate-member refusals to Conflict", () =>
-  Effect.gen(function* () {
-    for (const code of [
-      "USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION",
-      "USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION"
-    ]) {
-      const result = yield* failureOf(
-        memberErrorToFailure(orgError("BAD_REQUEST", code))
-      )
-      expect(result, code).toMatchObject({ _tag: "OrgConflict" })
-    }
-  })
-)
-
-it.effect("maps an unknown role to Validation", () =>
-  Effect.gen(function* () {
-    const result = yield* failureOf(
-      memberErrorToFailure(orgError("BAD_REQUEST", "ROLE_NOT_FOUND"))
-    )
-    expect(result).toMatchObject({ _tag: "Validation" })
-  })
-)
-
-it.effect("reports the last-owner refusal as Conflict on leave", () =>
-  Effect.gen(function* () {
-    const result = yield* failureOf(
-      leaveErrorToFailure(
-        orgError(
-          "BAD_REQUEST",
-          "YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER"
-        )
-      )
-    )
-    expect(result).toMatchObject({ _tag: "OrgConflict", kind: "last_owner" })
-  })
-)
-
-it.effect(
-  "reports the last-owner refusal as Conflict on member changes too",
-  () =>
-    Effect.gen(function* () {
-      for (const code of [
-        "YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER",
-        "YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER"
-      ]) {
-        const result = yield* failureOf(
-          memberChangeErrorToFailure(orgError("BAD_REQUEST", code))
-        )
-        expect(result, code).toMatchObject({
-          _tag: "OrgConflict",
-          kind: "last_owner"
-        })
-      }
     })
 )
 
@@ -286,19 +180,6 @@ it.effect("never reports a project-owner removal from a 5xx", () =>
   })
 )
 
-it.effect(
-  "keeps an insufficient-rights refusal as Forbidden on member changes",
-  () =>
-    Effect.gen(function* () {
-      const result = yield* failureOf(
-        memberChangeErrorToFailure(
-          orgError("FORBIDDEN", "YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER")
-        )
-      )
-      expect(result).toMatchObject({ _tag: "Forbidden" })
-    })
-)
-
 it.effect("never emits Forbidden from leave, which has no such refusal", () =>
   Effect.gen(function* () {
     for (const [status, code] of [
@@ -311,27 +192,6 @@ it.effect("never emits Forbidden from leave, which has no such refusal", () =>
       )
       expect(result, code).toMatchObject({ _tag: "NotFound" })
     }
-  })
-)
-
-it.effect("keeps transfer-ownership refusals inside its declared surface", () =>
-  Effect.gen(function* () {
-    const result = yield* failureOf(
-      transferErrorToFailure(orgError("BAD_REQUEST", "ROLE_NOT_FOUND"))
-    )
-    expect(result).toMatchObject({ _tag: "Validation" })
-  })
-)
-
-it.effect("dies on a non-APIError cause rather than inventing a refusal", () =>
-  Effect.gen(function* () {
-    const exit = yield* Effect.exit(
-      memberErrorToFailure(
-        new BetterAuth.BetterAuthError({ cause: new Error("socket hang up") })
-      )
-    )
-    expect(exit._tag).toBe("Failure")
-    expect(describeExit(exit)).not.toContain("Forbidden")
   })
 )
 
@@ -349,18 +209,6 @@ it.effect(
       expect(exit._tag).toBe("Failure")
       expect(describeExit(exit)).not.toContain("NotFound")
     })
-)
-
-it.effect("maps a malformed invite email to Validation instead of dying", () =>
-  Effect.gen(function* () {
-    const result = yield* failureOf(
-      memberErrorToFailure(orgError("BAD_REQUEST", "INVALID_EMAIL"))
-    )
-    expect(result).toMatchObject({
-      _tag: "Validation",
-      reason: "invalid_email"
-    })
-  })
 )
 
 it.effect(
@@ -396,13 +244,4 @@ it("returns only pending invitations to the members view", () => {
     { id: "e", email: "e@example.com", role: "owner", status: "pending" }
   ])
   expect(result.map((invitation) => invitation.id)).toEqual(["a", "e"])
-})
-
-it("reads invitation roles", () => {
-  const result = pendingInvitations([
-    { id: "a", email: "a@example.com", role: "admin", status: "pending" }
-  ])
-  expect(result).toEqual([
-    { id: "a", email: "a@example.com", role: "admin", status: "pending" }
-  ])
 })

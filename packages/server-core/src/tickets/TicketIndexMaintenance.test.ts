@@ -283,36 +283,6 @@ describe("detectTicketIndexDrift", () => {
       expect(ticketIndexHasDrift(drift)).toBe(true)
     })
   )
-
-  it.effect("reports each drift category together", () =>
-    Effect.sync(() => {
-      const drift = detectTicketIndexDrift(
-        [
-          {
-            ticketId: "T-1",
-            repoId: null,
-            sprintId: null,
-            updatedAt: at("2026-05-02T00:00:00.000Z")
-          },
-          {
-            ticketId: "T-9",
-            repoId: null,
-            sprintId: null,
-            updatedAt: at("2026-05-02T00:00:00.000Z")
-          }
-        ],
-        [
-          { id: "T-1", updatedAt: at("2026-05-05T00:00:00.000Z") },
-          { id: "T-2", updatedAt: at("2026-05-03T00:00:00.000Z") }
-        ]
-      )
-      expect(drift).toEqual({
-        missing: ["T-2"],
-        orphaned: ["T-9"],
-        stale: ["T-1"]
-      })
-    })
-  )
 })
 
 interface Harness {

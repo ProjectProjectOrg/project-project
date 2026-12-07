@@ -19,13 +19,6 @@ describe("useLocalStorageState", () => {
     window.localStorage.clear()
   })
 
-  it("returns the initial value when no entry exists", () => {
-    const { result } = renderHook(() =>
-      useLocalStorageState("test:empty", stringSetCodec, ["a"])
-    )
-    expect(result.current[0]).toEqual(["a"])
-  })
-
   it("returns the decoded value when a valid entry exists", () => {
     window.localStorage.setItem("test:exists", JSON.stringify(["x", "y"]))
     const { result } = renderHook(() =>

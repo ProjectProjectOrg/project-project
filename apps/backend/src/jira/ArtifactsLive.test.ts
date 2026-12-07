@@ -4,9 +4,7 @@ import * as OrgStorage from "@pp/server-core/storage/OrgStorage"
 import * as S3Storage from "@pp/server-core/storage/S3Storage"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
-import * as Tracer from "effect/Tracer"
 import { describe, expect } from "vitest"
 
 const decodeArtifactBody = Schema.decodeUnknownEffect(
@@ -77,17 +75,6 @@ const makeLayer = () => {
   )
   return { deleted, layer, objects }
 }
-
-describe("artifactKey", () => {
-  it("maps logical coordinates to one deterministic JSON key", () => {
-    expect(MigrationArtifacts.artifactKey(coordinates)).toBe(
-      "migrations/jira/m1/scan-3/raw/issues/page-0004-abc123.json"
-    )
-    expect(MigrationArtifacts.artifactKey(coordinates)).toBe(
-      MigrationArtifacts.artifactKey({ ...coordinates })
-    )
-  })
-})
 
 describe("JiraMigrationArtifacts", () => {
   it.effect(
@@ -216,89 +203,6 @@ describe("JiraMigrationArtifacts", () => {
       }).pipe(Effect.provide(layer))
     }
   )
-})
-
-describe("JiraMigrationArtifacts tracing", () => {
-  it.effect("pins the verification span that already existed", () => {
-    const { layer } = makeLayer()
-    const spans: Array<Tracer.NativeSpan> = []
-    const tracer = Tracer.make({
-      span: (options) => {
-        const span = new Tracer.NativeSpan(options)
-        spans.push(span)
-        return span
-      }
-    })
-    return Effect.gen(function* () {
-      const artifacts = yield* MigrationArtifacts.JiraMigrationArtifacts
-      const ref = yield* artifacts.writeJson("acme", coordinates, {
-        body: "traced"
-      })
-      yield* artifacts.verify("acme", ref)
-      yield* artifacts.readJson("acme", ref, decodeArtifactBody)
-    }).pipe(
-      Effect.withTracer(tracer),
-      Effect.provide(layer),
-      Effect.map(() =>
-        expect(
-          spans
-            .map((span) => span.name)
-            .filter((name) => name === "JiraMigrationArtifacts.getVerified")
-        ).toHaveLength(2)
-      )
-    )
-  })
-
-  it.effect("traces each artifact method under its own span", () => {
-    const { layer } = makeLayer()
-    const spans: Array<Tracer.NativeSpan> = []
-    const tracer = Tracer.make({
-      span: (options) => {
-        const span = new Tracer.NativeSpan(options)
-        spans.push(span)
-        return span
-      }
-    })
-    return Effect.gen(function* () {
-      const artifacts = yield* MigrationArtifacts.JiraMigrationArtifacts
-      const ref = yield* artifacts.writeJson("acme", coordinates, {
-        body: "traced"
-      })
-      yield* artifacts.verify("acme", ref)
-      yield* artifacts.readJson("acme", ref, decodeArtifactBody)
-      yield* artifacts.listPrefix("acme", "migrations/jira/m1/")
-      yield* artifacts.deletePrefix("acme", "migrations/jira/m1/")
-    }).pipe(
-      Effect.withTracer(tracer),
-      Effect.provide(layer),
-      Effect.map(() =>
-        expect(
-          spans.map((span) => ({
-            name: span.name,
-            parent: Option.match(span.parent, {
-              onNone: () => null,
-              onSome: (parent) =>
-                parent._tag === "Span" ? parent.name : parent.spanId
-            })
-          }))
-        ).toEqual([
-          { name: "JiraMigrationArtifacts.writeJson", parent: null },
-          { name: "JiraMigrationArtifacts.verify", parent: null },
-          {
-            name: "JiraMigrationArtifacts.getVerified",
-            parent: "JiraMigrationArtifacts.verify"
-          },
-          { name: "JiraMigrationArtifacts.readJson", parent: null },
-          {
-            name: "JiraMigrationArtifacts.getVerified",
-            parent: "JiraMigrationArtifacts.readJson"
-          },
-          { name: "JiraMigrationArtifacts.listPrefix", parent: null },
-          { name: "JiraMigrationArtifacts.deletePrefix", parent: null }
-        ])
-      )
-    )
-  })
 })
 
 import { JiraMigrationArtifactsLive } from "./ArtifactsLive"

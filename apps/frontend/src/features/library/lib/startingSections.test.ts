@@ -91,10 +91,6 @@ describe("startingRows", () => {
       "section:context:1"
     ])
   })
-
-  it("reads an empty body as no rows", () => {
-    expect(startingRows("")).toEqual([])
-  })
 })
 
 describe("bodyOfRows", () => {

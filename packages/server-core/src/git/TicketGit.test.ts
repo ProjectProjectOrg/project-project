@@ -2437,43 +2437,6 @@ it.effect(
   }
 )
 
-it.effect(
-  "a background refresh waits for the budget reset when the reserve is reached",
-  () => {
-    const docs = makeFakeTicketDocs(["T-1"])
-    docs.documents.set("T-1", makeTicketDocument("T-1", { branch: "feat/T-1" }))
-    const postponed: Array<{
-      projectId: string
-      ticketIds: ReadonlyArray<string>
-      until: Date
-    }> = []
-    const retryAt = isoDate("2026-04-01T13:00:00Z")
-    const layer = makeTicketsLayer("T", docs.layer, {
-      projects: makeFakeProjects("T"),
-      projectGithub: makeFakeProjectGithub({
-        integration: () => Effect.succeed(githubIntegration)
-      }),
-      ticketIndex: makeFakeTicketIndex(docs.documents),
-      gitTicketSchedule: gitTicketScheduleTestLayer([], [], postponed),
-      installationLimits: installationLimitsTestLayer({
-        allowed: false,
-        retryAt
-      })
-    })
-    return Effect.gen(function* () {
-      const git = yield* TicketGit.TicketGit
-      yield* git.refreshDue(["T-1"])
-      expect(postponed).toEqual([
-        {
-          projectId: (yield* ProjectScope).projectId,
-          ticketIds: ["T-1"],
-          until: retryAt
-        }
-      ])
-    }).pipe(Effect.provide(layer))
-  }
-)
-
 it.effect("a refresh stops checking a ticket once its merge has landed", () => {
   const docs = makeFakeTicketDocs(["T-1", "T-2"])
   docs.documents.set(

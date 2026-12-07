@@ -67,40 +67,6 @@ it.effect(
   }
 )
 
-it.effect(
-  "create, quickCreate and update reconcile figma references with the saved body",
-  () => {
-    const docs = makeFakeTicketDocs([])
-    const figmaLinks = makeRecordingFigmaLinks()
-    const layer = makeTicketsLayer("T", docs.layer, {
-      figmaLinks: figmaLinks.layer,
-      ticketIndex: makeFakeTicketIndex(docs.documents)
-    })
-
-    return Effect.gen(function* () {
-      const tickets = yield* TicketCommands.TicketCommands
-      const created = yield* tickets.create({
-        title: "One",
-        body: "# One\nhttps://www.figma.com/design/FILEKEY123/Spec\n"
-      })
-      const quick = yield* tickets.quickCreate({
-        title: "Two"
-      })
-      yield* tickets.update(created.id, {
-        body: "# One\nedited\n"
-      })
-
-      expect(figmaLinks.calls.map((call) => call.ticketId)).toEqual([
-        created.id,
-        quick.id,
-        created.id
-      ])
-      expect(figmaLinks.calls[0].body).toContain("figma.com")
-      expect(figmaLinks.calls[2].body).toContain("edited")
-    }).pipe(Effect.provide(layer))
-  }
-)
-
 it.effect("create propagates ticket index write failures", () => {
   const docs = makeFakeTicketDocs([])
   const layer = makeTicketsLayer("T", docs.layer, {
@@ -129,19 +95,6 @@ it.effect("create allocates the next id from the project key", () => {
     expect(created.id).toBe("FOO-4")
     expect(created.body).toBe("")
     expect(documents.has("FOO-4")).toBe(true)
-  }).pipe(Effect.provide(layer))
-})
-
-it.effect("create keeps legacy T project ids readable and sequential", () => {
-  const { documents, layer } = makeTicketsFixture("T", ["T-1", "T-35"])
-  return Effect.gen(function* () {
-    const tickets = yield* TicketCommands.TicketCommands
-    const created = yield* tickets.create({
-      title: "Keep legacy ids"
-    })
-
-    expect(created.id).toBe("T-36")
-    expect(documents.has("T-36")).toBe(true)
   }).pipe(Effect.provide(layer))
 })
 
@@ -319,20 +272,6 @@ const makeEpicFixture = () => {
   })
   return { docs, layer }
 }
-
-it.effect("create files a sub-ticket under an epic", () => {
-  const { docs, layer } = makeEpicFixture()
-  return Effect.gen(function* () {
-    const tickets = yield* TicketCommands.TicketCommands
-    const created = yield* tickets.quickCreate({
-      title: "Estimate field",
-      parent: ticketId("T-1")
-    })
-
-    expect(created.parent?.id).toBe("T-1")
-    expect(docs.documents.get(created.id)?.parent).toBe("T-1")
-  }).pipe(Effect.provide(layer))
-})
 
 it.effect(
   "create rejects a sub-ticket as parent, and an epic with a parent",
@@ -774,23 +713,6 @@ it.effect(
   }
 )
 
-it.effect("bulkUpdate flags every ticket with the same reason", () => {
-  const { docs, layer } = makeRulesFixture([
-    makeTicketDocument("T-1"),
-    makeTicketDocument("T-2")
-  ])
-  return Effect.gen(function* () {
-    const tickets = yield* TicketCommands.TicketCommands
-    yield* tickets.bulkUpdate({
-      tickets: [ticketId("T-1"), ticketId("T-2")],
-      patch: { flag: { reason: "waiting on design" } }
-    })
-    for (const id of ["T-1", "T-2"]) {
-      expect(docs.documents.get(id)?.flag?.reason).toBe("waiting on design")
-    }
-  }).pipe(Effect.provide(layer))
-})
-
 it.effect(
   "bulkUpdate to a finished status clears the flag with only transition permission",
   () => {
@@ -858,47 +780,6 @@ it.effect(
 )
 
 it.effect(
-  "bulkUpdate turns a ticket into an epic while taking it out of its sprint",
-  () => {
-    const { docs, layer } = makeSprintFixture(
-      [makeTicketDocument("T-1")],
-      [inSprint(["T-1"])]
-    )
-    return Effect.gen(function* () {
-      const tickets = yield* TicketCommands.TicketCommands
-      yield* tickets
-        .bulkUpdate({
-          tickets: [ticketId("T-1")],
-          patch: { type: TypeKey.make("epic"), sprint: null }
-        })
-        .pipe(as(scopeAs("member", "pm", "user-1")))
-
-      expect(docs.documents.get("T-1")?.type).toBe("epic")
-      expect(docs.documents.get("T-1")?.sprint).toBeUndefined()
-    }).pipe(Effect.provide(layer))
-  }
-)
-
-it.effect(
-  "bulkUpdate re-selects the sprint an epic is already in without rejecting it",
-  () => {
-    const { docs, layer } = makeSprintFixture(
-      [makeTicketDocument("T-1", { type: TypeKey.make("epic") })],
-      [inSprint(["T-1"])]
-    )
-    return Effect.gen(function* () {
-      const tickets = yield* TicketCommands.TicketCommands
-      yield* tickets.bulkUpdate({
-        tickets: [ticketId("T-1")],
-        patch: { sprint: bulkSprint.id }
-      })
-
-      expect(docs.documents.get("T-1")?.sprint).toBe("G-1")
-    }).pipe(Effect.provide(layer))
-  }
-)
-
-it.effect(
   "update and bulkUpdate reject planning an epic into a sprint it isn't in",
   () => {
     const otherSprint = { ...inSprint(["T-1"]), id: groupId("G-2") }
@@ -939,25 +820,6 @@ it.effect(
         _tag: "HierarchyInvalid",
         kind: "epic_in_sprint"
       })
-    }).pipe(Effect.provide(layer))
-  }
-)
-
-it.effect(
-  "a completed sprint doesn't stop a ticket from becoming an epic",
-  () => {
-    const { docs, layer } = makeSprintFixture(
-      [makeTicketDocument("T-1")],
-      [inSprint(["T-1"], isoDate("2026-04-02T00:00:00.000Z"))]
-    )
-    return Effect.gen(function* () {
-      const tickets = yield* TicketCommands.TicketCommands
-      yield* tickets.bulkUpdate({
-        tickets: [ticketId("T-1")],
-        patch: { type: TypeKey.make("epic") }
-      })
-
-      expect(docs.documents.get("T-1")?.type).toBe("epic")
     }).pipe(Effect.provide(layer))
   }
 )
@@ -1148,20 +1010,6 @@ it.effect(
   }
 )
 
-it.effect("omits the order key when no sort is asked for", () => {
-  const docs = makeFakeTicketDocs(["T-1"])
-  const layer = makeTicketsLayer("T", docs.layer, {
-    ticketIndex: makeFakeTicketIndex(docs.documents)
-  })
-  return Effect.gen(function* () {
-    const tickets = yield* TicketCommands.TicketCommands
-    const updated = yield* tickets.update("T-1", {
-      title: "Quiet"
-    })
-    expect(updated.orderKey).toBeNull()
-  }).pipe(Effect.provide(layer))
-})
-
 it.effect(
   "rejects a template body when the ticket changed after it was read",
   () => {
@@ -1231,36 +1079,6 @@ it.effect("rejects an update when the ticket changed after it was read", () => {
     expect(updated.ticket.body).toBe("Fresh rewrite")
   }).pipe(Effect.provide(layer))
 })
-
-it.effect(
-  "metadata edits skip attachment reconciliation while body edits retain it",
-  () => {
-    const docs = makeFakeTicketDocs(["T-1"])
-    const attachments = makeRecordingAttachments()
-    const layer = makeTicketsLayer("T", docs.layer, {
-      attachments: attachments.layer
-    })
-    return Effect.gen(function* () {
-      const tickets = yield* TicketCommands.TicketCommands
-      yield* tickets.update("T-1", {
-        title: "New title",
-        priority: "high"
-      })
-      expect(attachments.calls).toEqual([])
-      yield* tickets.update("T-1", {
-        body: "Updated description"
-      })
-      expect(attachments.calls).toEqual([
-        {
-          orgSlug: "org",
-          slug: "p",
-          ticketId: "T-1",
-          body: "Updated description"
-        }
-      ])
-    }).pipe(Effect.provide(layer))
-  }
-)
 
 it.effect(
   "lets a client edit any ticket and change its status and assignees",

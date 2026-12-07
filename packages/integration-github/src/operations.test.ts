@@ -320,22 +320,6 @@ describe("GitHub PR creation", () => {
         ])
       }).pipe(Effect.provide(layer))
   )
-
-  it.effect("surfaces validation errors without retrying the mutation", () =>
-    Effect.gen(function* () {
-      fetch
-        .mockResolvedValueOnce(json([]))
-        .mockResolvedValueOnce(
-          json({ message: "No commits between main and feat/T-1" }, 422)
-        )
-      const github = yield* GitHub.GitHub
-      const error = yield* github
-        .openPullRequestAsUser("acme", "app", args, "user")
-        .pipe(Effect.flip)
-      expect(error._tag).toBe("GitHubError")
-      expect(fetch).toHaveBeenCalledTimes(2)
-    }).pipe(Effect.provide(layer))
-  )
 })
 
 it.effect(

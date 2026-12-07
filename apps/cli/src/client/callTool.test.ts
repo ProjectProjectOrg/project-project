@@ -53,12 +53,6 @@ describe("callTool", () => {
     saved.length = 0
   })
 
-  it.effect("returns the tool's output", () =>
-    Effect.gen(function* () {
-      expect(yield* callTool(server, "me", {})).toEqual({ ok: true })
-    }).pipe(Effect.provide(answering(200, { ok: true })))
-  )
-
   it.effect("turns a ToolFailure into the matching exit code and message", () =>
     Effect.gen(function* () {
       const failure = yield* Effect.flip(

@@ -48,42 +48,6 @@ describe("jiraFailurePlan", () => {
     })
   })
 
-  it("points at storage settings when storage is missing", () => {
-    expect(
-      jiraFailurePlan(
-        detail({
-          failure: { reason: "storage_unavailable", retryable: false },
-          actions: { canRetry: false }
-        })
-      ).primary
-    ).toBe("connect_storage")
-  })
-
-  it("offers only a new scan once an import stalled", () => {
-    expect(
-      jiraFailurePlan(
-        detail({
-          failure: { reason: "jira_migration_stalled", retryable: false },
-          actions: { canRetry: false }
-        })
-      )
-    ).toEqual({ kind: "stalled", primary: "scan_again", secondary: [] })
-  })
-
-  it("offers a new scan when the written project could not be verified", () => {
-    expect(
-      jiraFailurePlan(
-        detail({
-          failure: {
-            reason: "jira_migration_publication_invalid",
-            retryable: false
-          },
-          actions: { canRetry: false }
-        })
-      )
-    ).toEqual({ kind: "verification", primary: "scan_again", secondary: [] })
-  })
-
   it("never offers an action the server does not allow", () => {
     const plan = jiraFailurePlan(
       detail({

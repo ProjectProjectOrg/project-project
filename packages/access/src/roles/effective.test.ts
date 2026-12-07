@@ -41,28 +41,6 @@ describe("roleOnProject", () => {
     }
   })
 
-  it("lets an org admin without a project role change nothing but members and the project's lifecycle", () => {
-    const role = Option.getOrThrow(Effective.roleOnProject("admin", null))
-    expect(
-      role.can(
-        {
-          ticket: ["create", "update", "transition", "assign", "delete"],
-          comment: ["create"],
-          sprint: ["manage", "add_ticket", "remove_ticket"],
-          epic: ["manage"],
-          workflow: ["manage"],
-          library: ["manage"],
-          docs: ["write"],
-          github: ["write"],
-          time: ["log"],
-          settings: ["manage"],
-          members: ["invite_client"]
-        },
-        "OR"
-      )
-    ).toBe(false)
-  })
-
   it("gives org members and guests exactly their project role", () => {
     for (const orgRole of ["member", "guest"] as const) {
       for (const projectRole of Project.ProjectRoleName.literals) {

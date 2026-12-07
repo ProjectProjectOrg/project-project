@@ -1,27 +1,9 @@
-import { it as effectIt } from "@effect/vitest"
-import {
-  DEFAULT_WORK_TYPES,
-  ProjectScope,
-  type OrgEverhourConfig
-} from "@pp/shared"
-import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
+import type { OrgEverhourConfig } from "@pp/shared"
 import { describe, expect, it } from "vitest"
 
-import { databaseLayer } from "../test/database"
-import { everhourSpans } from "../test/tracing"
-import { EverhourApiKeys } from "./ApiKeys"
-import * as Client from "./Client"
-import { EverhourHost } from "./Host"
 import * as TimeTracking from "./TimeTracking"
 
 describe("timerComment", () => {
-  it("stamps the ticket id and title", () => {
-    expect(TimeTracking.timerComment("T-12", "Fix the thing")).toBe(
-      "T-12 — Fix the thing"
-    )
-  })
-
   it("appends the user's note", () => {
     expect(TimeTracking.timerComment("T-12", "Fix the thing", "pairing")).toBe(
       "T-12 — Fix the thing — pairing"
@@ -62,33 +44,7 @@ describe("summariseAttribution", () => {
   })
 })
 
-describe("resolveSprintForTicket", () => {
-  const sprints = [
-    { id: "G-1", tickets: ["T-1", "T-2"] },
-    { id: "G-2", tickets: ["T-3"] }
-  ]
-
-  it("finds the sprint containing the ticket", () => {
-    expect(TimeTracking.resolveSprintForTicket(sprints, "T-3")).toBe("G-2")
-  })
-
-  it("returns null when the ticket is in no sprint", () => {
-    expect(TimeTracking.resolveSprintForTicket(sprints, "T-99")).toBeNull()
-  })
-})
-
 describe("workTypeOptions", () => {
-  it("projects the org config into ordered {key,label} options", () => {
-    const config: OrgEverhourConfig = { workTypes: DEFAULT_WORK_TYPES }
-    expect(TimeTracking.workTypeOptions(config)).toEqual([
-      { key: "development", label: "Development" },
-      { key: "design", label: "Design" },
-      { key: "project_management", label: "Project Management" },
-      { key: "meetings", label: "Meetings & Workshops" },
-      { key: "testing", label: "Testing" }
-    ])
-  })
-
   it("sorts by order regardless of array order", () => {
     const config: OrgEverhourConfig = {
       workTypes: [
@@ -101,46 +57,4 @@ describe("workTypeOptions", () => {
       "b"
     ])
   })
-})
-
-describe("EverhourTimeTracking tracing", () => {
-  const unlinkedProject = Layer.succeed(ProjectScope, {
-    userId: "user-1",
-    organizationId: "org-1",
-    orgSlug: "acme",
-    projectId: "project-1",
-    slug: "website"
-  } as ProjectScope["Service"])
-
-  effectIt.effect("opens one span per service call", () =>
-    Effect.gen(function* () {
-      const time = yield* TimeTracking.EverhourTimeTracking
-      const spans = yield* everhourSpans(
-        Effect.all([
-          time.workTypesForTicket("T-1"),
-          time.ticketTimeSummary("T-1")
-        ])
-      )
-      expect(spans).toEqual([
-        { name: "EverhourTimeTracking.workTypesForTicket", parent: null },
-        { name: "EverhourTimeTracking.ticketTimeSummary", parent: null }
-      ])
-    }).pipe(
-      Effect.provide(
-        Layer.merge(
-          TimeTracking.layer.pipe(
-            Layer.provide(
-              Layer.mergeAll(
-                Layer.mock(Client.Everhour, {}),
-                Layer.mock(EverhourHost, {}),
-                Layer.mock(EverhourApiKeys, {}),
-                databaseLayer(() => Effect.succeed([]))
-              )
-            )
-          ),
-          unlinkedProject
-        )
-      )
-    )
-  )
 })

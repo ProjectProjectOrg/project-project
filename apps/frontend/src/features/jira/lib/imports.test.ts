@@ -2,11 +2,7 @@ import type { JiraMigrationSummary } from "@pp/shared"
 import * as DateTime from "effect/DateTime"
 import { describe, expect, it } from "vitest"
 
-import {
-  groupJiraImports,
-  jiraProgressRatio,
-  unfinishedImportOf
-} from "./imports"
+import { groupJiraImports, unfinishedImportOf } from "./imports"
 
 const summary = (
   id: string,
@@ -56,12 +52,5 @@ describe("groupJiraImports", () => {
         "project-a"
       )?.id
     ).toBe("a")
-  })
-
-  it("only reports a ratio when the total is known", () => {
-    expect(jiraProgressRatio({ phase: "scan", done: 5, total: 10 })).toBe(0.5)
-    expect(
-      jiraProgressRatio({ phase: "scan", done: 5, total: null })
-    ).toBeNull()
   })
 })

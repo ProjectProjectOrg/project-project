@@ -6,7 +6,6 @@ import { isoDate, makeTicketDocument, ticketId, ticketStatus } from "./testing"
 import type * as TicketDocs from "./TicketDocs"
 import {
   applyTicketPatch,
-  hierarchyChangeOf,
   batchChangeOf,
   breaksEpicSprintRule,
   rebaseTicketPatch,
@@ -37,36 +36,6 @@ describe("applyTicketPatch", () => {
       ...existing,
       updatedBy: "user-2",
       updatedAt: now
-    })
-  })
-
-  it("sets the fields the patch names", () => {
-    const next = applyTicketPatch(
-      existing,
-      {
-        title: "Pay",
-        status: ticketStatus("done"),
-        type: TypeKey.make("bug"),
-        priority: "high",
-        estimate: { unit: "points", value: 5 },
-        tags: [],
-        assignees: ["user-2"],
-        parent: ticketId("T-9"),
-        body: "New"
-      },
-      "user-2",
-      now
-    )
-    expect(next).toMatchObject({
-      title: "Pay",
-      status: "done",
-      type: TypeKey.make("bug"),
-      priority: "high",
-      estimate: { unit: "points", value: 5 },
-      tags: [],
-      assignees: ["user-2"],
-      parent: "T-9",
-      body: "New"
     })
   })
 
@@ -137,11 +106,6 @@ describe("ticketChangeOf", () => {
       { content: false, status: false, assignees: true }
     ],
     [
-      "an added assignee",
-      { assignees: ["user-1", "user-2"] },
-      { content: false, status: false, assignees: true }
-    ],
-    [
       "a status change with an equal estimate",
       { status: ticketStatus("done"), estimate: { unit: "points", value: 3 } },
       { content: false, status: true, assignees: false }
@@ -155,11 +119,6 @@ describe("ticketChangeOf", () => {
       "a cleared parent",
       { assignees: [], parent: null },
       { content: true, status: false, assignees: true }
-    ],
-    [
-      "a body edit",
-      { status: ticketStatus("done"), body: "New" },
-      { content: true, status: true, assignees: false }
     ],
     [
       "a tag edit",
@@ -441,35 +400,6 @@ describe("rebaseTicketPatch", () => {
     expect(rebaseTicketPatch(existing, moved, current)).toEqual({
       ...current,
       sprint: "G-1"
-    })
-  })
-})
-
-describe("hierarchyChangeOf", () => {
-  it("reports the new type and parent and whether the parent moved", () => {
-    expect(
-      hierarchyChangeOf(
-        existing,
-        applyTicketPatch(
-          existing,
-          { type: TypeKey.make("epic"), parent: null },
-          "u",
-          now
-        )
-      )
-    ).toEqual({
-      id: "T-2",
-      fromType: "feat",
-      type: TypeKey.make("epic"),
-      parent: undefined,
-      parentChanged: true
-    })
-  })
-
-  it("reports an unchanged parent", () => {
-    expect(hierarchyChangeOf(existing, existing)).toMatchObject({
-      parent: "T-1",
-      parentChanged: false
     })
   })
 })

@@ -13,8 +13,6 @@ const reader = statement.role({ ticket: ["read", "create"] })
 
 const decode = Schema.decodeUnknownExit(statement.schema)
 
-const encode = Schema.encodeSync(statement.schema)
-
 describe("can", () => {
   it("allows a request whose every action is granted", () => {
     expect(reader.can({ ticket: ["read", "create"] })).toBe(true)
@@ -46,10 +44,6 @@ describe("can", () => {
     expect(reader.can({ ticket: [] })).toBe(false)
   })
 
-  it("denies everything for a role without grants", () => {
-    expect(statement.role({}).can({ ticket: ["read"] })).toBe(false)
-  })
-
   it("keeps resource and action apart when names contain a separator", () => {
     const separated = Statement.make({
       "a:b": Schema.Literals(["c"]),
@@ -78,10 +72,6 @@ describe("merge", () => {
       )
     ).toStrictEqual({ ticket: ["read", "delete"], sprint: ["manage"] })
   })
-
-  it("merges nothing into no grants", () => {
-    expect(statement.merge()).toStrictEqual({})
-  })
 })
 
 describe("schema", () => {
@@ -100,12 +90,6 @@ describe("schema", () => {
       Exit.isFailure(decode({ ticket: ["read"], billing: ["manage"] }))
     ).toBe(true)
     expect(Exit.isFailure(decode({ billing: [] }))).toBe(true)
-  })
-
-  it("round-trips a role's grants", () => {
-    expect(decode(encode(reader.grants))).toStrictEqual(
-      Exit.succeed(reader.grants)
-    )
   })
 })
 

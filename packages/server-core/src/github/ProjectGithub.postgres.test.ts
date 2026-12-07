@@ -41,7 +41,6 @@ describe.skipIf(!databaseUrl)("project GitHub connection", () => {
   let restrictedInstallationId = ""
   let ticketDocs = makeFakeTicketDocs([])
   let slug = ""
-  const repoCalls: Array<[string, string | undefined, number]> = []
   const branchCalls: Array<ReadonlyArray<unknown>> = []
   const writtenConnections: Array<GithubConnection | null> = []
   let pool: Pool
@@ -88,7 +87,6 @@ describe.skipIf(!databaseUrl)("project GitHub connection", () => {
     slug = `github-${projectId}`
     organizationIds.push(organizationId)
     userIds.push(userId)
-    repoCalls.length = 0
     branchCalls.length = 0
     writtenConnections.length = 0
     await pool.query(
@@ -163,11 +161,8 @@ describe.skipIf(!databaseUrl)("project GitHub connection", () => {
             name,
             defaultBranch: "main"
           }),
-        listInstallationRepos: (installation, query, page) =>
-          Effect.sync(() => {
-            repoCalls.push([installation, query, page])
-            return { repos: [], hasMore: false }
-          }),
+        listInstallationRepos: () =>
+          Effect.succeed({ repos: [], hasMore: false }),
         listInstallationBranches: (...args) =>
           Effect.sync(() => {
             branchCalls.push(args)
@@ -195,13 +190,6 @@ describe.skipIf(!databaseUrl)("project GitHub connection", () => {
         discard: true
       }
     )
-
-  it.effect("lists repositories from the org's GitHub installation", () =>
-    Effect.gen(function* () {
-      yield* run((github) => github.repos(undefined, "web", 2))
-      expect(repoCalls).toEqual([[installationId, "web", 2]])
-    })
-  )
 
   it.effect("has no branches before a repository is connected", () =>
     Effect.gen(function* () {

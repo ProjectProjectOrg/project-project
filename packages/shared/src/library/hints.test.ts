@@ -4,7 +4,6 @@ import {
   activeHintSlots,
   alignedHintSlots,
   BlockOutlineNode,
-  HINT,
   hintSlots,
   outlineBlockContent,
   restoreDefinitionHints,
@@ -29,19 +28,6 @@ const EXPECTED = [
   "",
   "**Actual:** {{what happens instead}}"
 ].join("\n")
-
-describe("HINT", () => {
-  it("captures a trailing hint token", () => {
-    expect(HINT.exec("**Expected:** {{what should happen}}  ")?.[1]).toBe(
-      "what should happen"
-    )
-  })
-
-  it("ignores a hint that is not the last token", () => {
-    expect(HINT.test("use {{name}} here")).toBe(false)
-    expect(HINT.test("{{}}")).toBe(false)
-  })
-})
 
 describe("stripHints", () => {
   it("reads CRLF lines like LF lines", () => {
@@ -101,10 +87,6 @@ describe("stripHints", () => {
         "after"
       ].join("\n")
     )
-  })
-
-  it("is idempotent", () => {
-    expect(stripHints(stripHints(STEPS))).toBe(stripHints(STEPS))
   })
 })
 

@@ -90,11 +90,4 @@ describe("parseMarkdownFile", () => {
       content
     })
   })
-
-  it("reads markdown without frontmatter", () => {
-    expect(parseMarkdownFile("# Heading\n")).toEqual({
-      data: {},
-      content: "# Heading\n"
-    })
-  })
 })

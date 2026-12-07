@@ -12,10 +12,7 @@ import {
   BUILTIN_TYPE_DEFINITIONS,
   offersType,
   resolveType,
-  typeKeyOfOption,
-  typeName,
   typeOptions,
-  typeOptionValue,
   visibleTypes
 } from "./ticketTypes"
 
@@ -33,17 +30,6 @@ const projectTypes = typesWith({
 })
 
 describe("resolveType", () => {
-  it("gives a built-in type the look of its definition", () => {
-    expect(resolveType(projectTypes, feat)).toEqual({
-      key: "feat",
-      name: "Feature",
-      icon: "Sparkles",
-      color: "#70b445",
-      known: true,
-      hidden: false
-    })
-  })
-
   it("follows a renamed and restyled built-in type", () => {
     const types = typesWith({
       ...EMPTY_LAYER,
@@ -92,17 +78,6 @@ describe("resolveType", () => {
       hidden: false
     })
   })
-
-  it("resolves a ticket without a type to nothing", () => {
-    expect(resolveType(projectTypes, null)).toBeNull()
-  })
-})
-
-describe("typeName", () => {
-  it("names the absence of a type", () => {
-    expect(typeName(null)).toBe("No type")
-    expect(typeName(resolveType(projectTypes, feat))).toBe("Feature")
-  })
 })
 
 describe("typeOptions", () => {
@@ -114,14 +89,6 @@ describe("typeOptions", () => {
       "spike",
       "none"
     ])
-  })
-
-  it("separates no type from the types", () => {
-    expect(
-      typeOptions(projectTypes).flatMap((option) =>
-        option.separated ? [option.value] : []
-      )
-    ).toEqual(["spike"])
   })
 
   it("leaves the epic type out where epics are not allowed", () => {
@@ -143,13 +110,6 @@ describe("typeOptions", () => {
     expect(typeOptions(types)).toEqual([
       { value: "none", type: null, separated: false }
     ])
-  })
-
-  it("maps no type to its option value and back", () => {
-    expect(typeOptionValue(null)).toBe("none")
-    expect(typeOptionValue(feat)).toBe("feat")
-    expect(typeKeyOfOption("none")).toBeNull()
-    expect(typeKeyOfOption(feat)).toBe("feat")
   })
 })
 

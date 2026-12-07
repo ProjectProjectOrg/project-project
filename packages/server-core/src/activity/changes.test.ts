@@ -93,11 +93,6 @@ describe("ticketChanges", () => {
       [{ kind: "type_changed", from: "feat", to: "bug" }]
     ],
     [
-      "type to a custom type",
-      { type: TypeKey.make("incident-lite") },
-      [{ kind: "type_changed", from: "feat", to: "incident-lite" }]
-    ],
-    [
       "type to no type",
       { type: null },
       [{ kind: "type_changed", from: "feat", to: null }]

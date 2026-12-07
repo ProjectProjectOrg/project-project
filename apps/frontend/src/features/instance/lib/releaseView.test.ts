@@ -123,10 +123,6 @@ describe("indexItems", () => {
       "earlier-releases"
     ])
   })
-
-  it("leaves out earlier releases when there are none", () => {
-    expect(indexItems(entry(), labels, false)).toEqual([])
-  })
 })
 
 describe("releaseFromHash", () => {

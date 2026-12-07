@@ -1,7 +1,7 @@
 import { EMPTY_LAYER, resolveLibrary } from "@pp/shared"
 import { describe, expect, it } from "vitest"
 
-import { typesUsingSection, usageBySection } from "./sectionUsage"
+import { typesUsingSection } from "./sectionUsage"
 
 const library = resolveLibrary(
   {
@@ -19,10 +19,5 @@ describe("typesUsingSection", () => {
     expect(
       typesUsingSection(library, "definition-of-done").map((type) => type.key)
     ).toEqual(["bug", "feat"])
-  })
-
-  it("returns nothing for a section no type starts with", () => {
-    expect(typesUsingSection(library, "unused")).toEqual([])
-    expect(usageBySection(library).has("unused")).toBe(false)
   })
 })

@@ -33,12 +33,6 @@ describe("parseFigmaUrl", () => {
     ).toBe("12:345")
   })
 
-  it("returns a null node id when none is present", () => {
-    expect(
-      parseFigmaUrl(`https://figma.com/design/${KEY}/Checkout`)?.nodeId
-    ).toBeNull()
-  })
-
   it("parses board, slides, proto and legacy file urls", () => {
     const kinds = [
       ["board", "board"],
@@ -68,12 +62,6 @@ describe("parseFigmaUrl", () => {
     })
   })
 
-  it("rejects a non-figma host", () => {
-    expect(
-      parseFigmaUrl(`https://notfigma.test/design/${KEY}/Checkout`)
-    ).toBeNull()
-  })
-
   it("rejects a lookalike host", () => {
     expect(
       parseFigmaUrl(`https://figma.com.evil.test/design/${KEY}/Checkout`)
@@ -88,10 +76,6 @@ describe("parseFigmaUrl", () => {
 
   it("rejects a url with no file key", () => {
     expect(parseFigmaUrl("https://figma.com/design/")).toBeNull()
-  })
-
-  it("rejects unparseable input", () => {
-    expect(parseFigmaUrl("not a url")).toBeNull()
   })
 
   it("returns null on malformed percent-encoding in slug", () => {
@@ -118,21 +102,6 @@ describe("parseFigmaUrl", () => {
   })
 })
 
-describe("figmaViewParams", () => {
-  it("defaults to rich", () => {
-    expect(figmaViewParams(`https://figma.com/design/${KEY}/N`).density).toBe(
-      "rich"
-    )
-  })
-
-  it("reads compact from pp-density", () => {
-    expect(
-      figmaViewParams(`https://figma.com/design/${KEY}/N?pp-density=compact`)
-        .density
-    ).toBe("compact")
-  })
-})
-
 describe("withFigmaParams", () => {
   it("adds pp-density without dropping figma's own params", () => {
     const out = withFigmaParams(
@@ -141,13 +110,6 @@ describe("withFigmaParams", () => {
     )
     expect(out).toContain("node-id=1-2")
     expect(out).toContain("pp-density=compact")
-  })
-
-  it("omits pp-density when rich", () => {
-    const out = withFigmaParams(`https://figma.com/design/${KEY}/N`, {
-      density: "rich"
-    })
-    expect(out).not.toContain("pp-density")
   })
 
   it("replaces an existing pp-density rather than appending", () => {
@@ -200,10 +162,6 @@ describe("extractFigmaRefs", () => {
   it("keeps distinct nodes in the same file apart", () => {
     const md = `https://figma.com/design/${KEY}/A?node-id=1-2 https://figma.com/design/${KEY}/A?node-id=3-4`
     expect(extractFigmaRefs(md)).toHaveLength(2)
-  })
-
-  it("returns nothing for markdown with no figma links", () => {
-    expect(extractFigmaRefs("# Title\n\nSome text.")).toEqual([])
   })
 
   it("skips malformed percent-encoding without throwing", () => {

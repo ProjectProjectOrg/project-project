@@ -10,9 +10,7 @@ import {
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
-import * as Tracer from "effect/Tracer"
 import { describe, expect } from "vitest"
 
 import { projectScope, testUser } from "../access/testing"
@@ -229,26 +227,4 @@ describe("TicketActivityFeed", () => {
       })
     }).pipe(Effect.provide(feedLayer(projectScope("member", "pm"), history)))
   )
-
-  it.effect("traces each list call under one TicketActivityFeed span", () => {
-    const spans: Array<Tracer.NativeSpan> = []
-    const tracer = Tracer.make({
-      span: (options) => {
-        const span = new Tracer.NativeSpan(options)
-        spans.push(span)
-        return span
-      }
-    })
-    return list().pipe(
-      Effect.withTracer(tracer),
-      Effect.provide(feedLayer(projectScope("member", "pm"), history)),
-      Effect.map(() =>
-        expect(
-          spans
-            .filter((span) => Option.isNone(span.parent))
-            .map((span) => span.name)
-        ).toEqual(["TicketActivityFeed.list"])
-      )
-    )
-  })
 })

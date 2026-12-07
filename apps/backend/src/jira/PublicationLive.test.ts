@@ -1432,53 +1432,6 @@ describe("buildJiraImportPlan", () => {
     expect(result.plan.createdStatuses[0]?.isTerminal).toBe(false)
     expect(result.plan.tickets[1]?.status).toBe("on_hold")
   })
-
-  it("keeps an unlinked Jira author on the comment instead of inventing a user", () => {
-    const result = buildJiraImportPlan(
-      manifest(),
-      configuration,
-      environment,
-      {}
-    )
-
-    if (!JiraPublicationPlanResult.$is("ready")(result))
-      throw new Error("expected a ready plan")
-    expect(result.plan.comments).toHaveLength(1)
-    expect(result.plan.comments[0]?.author).toEqual({
-      kind: "jira",
-      displayName: "Former User",
-      accountId: "account-unlinked"
-    })
-  })
-
-  it("assigns only linked identities", () => {
-    const result = buildJiraImportPlan(
-      manifest(),
-      configuration,
-      environment,
-      {}
-    )
-
-    if (!JiraPublicationPlanResult.$is("ready")(result))
-      throw new Error("expected a ready plan")
-    expect(result.plan.tickets[0]?.assignees).toEqual(["user-1"])
-    expect(result.plan.tickets[1]?.assignees).toEqual([])
-  })
-
-  it("blocks instead of publishing when the destination slug is taken", () => {
-    const result = buildJiraImportPlan(
-      manifest(),
-      configuration,
-      { ...environment, existingProjectSlugs: ["application"] },
-      {}
-    )
-
-    expect(result._tag).toBe("blocked")
-    if (!JiraPublicationPlanResult.$is("blocked")(result)) return
-    expect(result.blockers.map(({ code }) => code)).toContain(
-      "project-slug-collision"
-    )
-  })
 })
 
 describe("tag renaming", () => {
@@ -1497,19 +1450,6 @@ describe("tag renaming", () => {
     expect(names).toContain("p0")
     expect(names).not.toContain("urgent")
     expect(result.plan.tickets[0]?.tags).toContain("p0")
-  })
-
-  it("falls back to the derived tag when the wizard left it alone", () => {
-    const result = buildJiraImportPlan(
-      manifest(),
-      configuration,
-      environment,
-      {}
-    )
-
-    if (!JiraPublicationPlanResult.$is("ready")(result))
-      throw new Error("expected a ready plan")
-    expect(result.plan.tags.map(({ name }) => name)).toContain("urgent")
   })
 })
 

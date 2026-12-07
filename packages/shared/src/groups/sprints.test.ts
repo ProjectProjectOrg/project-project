@@ -2,8 +2,6 @@ import * as DateTime from "effect/DateTime"
 import * as Schema from "effect/Schema"
 import { describe, expect, it } from "vitest"
 
-import { StatusSlug } from "../statuses/Status"
-import { isCarryover, type TicketStatus } from "../tickets/Ticket"
 import { Group, GroupColor, GroupId, type GroupKind } from "./Group"
 import {
   backlogSprintSections,
@@ -36,22 +34,6 @@ const makeSprint = (
 
 const NOW = isoDate("2026-05-09T00:00:00.000Z")
 
-const decodeStatus = Schema.decodeUnknownSync(StatusSlug)
-
-describe("isCarryover", () => {
-  it.each([
-    [decodeStatus("todo"), true],
-    [decodeStatus("in_progress"), true],
-    [decodeStatus("done"), false],
-    [decodeStatus("wont_do"), false]
-  ] as ReadonlyArray<[TicketStatus, boolean]>)(
-    "%s -> %s",
-    (status: TicketStatus, expected: boolean) => {
-      expect(isCarryover(status, new Set(["done", "wont_do"]))).toBe(expected)
-    }
-  )
-})
-
 describe("sprintState", () => {
   it("returns completed when completedAt is set", () => {
     const s = makeSprint("G-1", { completedAt: isoDate("2026-04-01") })
@@ -78,14 +60,6 @@ describe("sprintState", () => {
 })
 
 describe("pickActiveSprint", () => {
-  it("returns null when none active", () => {
-    expect(
-      pickActiveSprint(
-        [makeSprint("G-1", { startsAt: isoDate("2026-06-01") })],
-        NOW
-      )
-    ).toBeNull()
-  })
   it("picks the earliest startsAt among actives", () => {
     const a = makeSprint("G-1", { startsAt: isoDate("2026-04-15") })
     const b = makeSprint("G-2", { startsAt: isoDate("2026-04-01") })

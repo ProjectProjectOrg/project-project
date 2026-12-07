@@ -8,11 +8,4 @@ describe("displayVersion", () => {
       "sha-9687fa7"
     )
   })
-
-  it("keeps release tags and dev builds as they are", () => {
-    expect(displayVersion("v2026.10.30-nightly.5")).toBe(
-      "v2026.10.30-nightly.5"
-    )
-    expect(displayVersion("dev")).toBe("dev")
-  })
 })

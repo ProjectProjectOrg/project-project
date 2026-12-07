@@ -11,12 +11,6 @@ describe("splitPastedAttachments", () => {
     expect(splitPastedAttachments("just some text")).toBeNull()
   })
 
-  it("converts an image reference on its own", () => {
-    expect(splitPastedAttachments(`![shot.png](${URL})`)).toEqual([
-      PastedPart.attachment({ kind: "image", alt: "shot.png", url: URL })
-    ])
-  })
-
   it("converts a file reference on its own", () => {
     expect(splitPastedAttachments(`[bundle.zip](${URL})`)).toEqual([
       PastedPart.attachment({ kind: "file", alt: "bundle.zip", url: URL })

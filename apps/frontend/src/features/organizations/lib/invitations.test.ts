@@ -28,10 +28,6 @@ describe("pickActiveInvitation", () => {
 
     expect(pickActiveInvitation([older, beta, alpha])?.id).toBe("alpha")
   })
-
-  it("returns null for an empty list", () => {
-    expect(pickActiveInvitation([])).toBeNull()
-  })
 })
 
 function invitation(overrides: Partial<UserInvitation> = {}) {

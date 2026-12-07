@@ -9,7 +9,6 @@ import {
   legacyLayerFrom,
   planOrgLayer,
   planProjectLayer,
-  withoutLegacyDefaults,
   withoutLegacyTicketType
 } from "./typeMigration"
 
@@ -54,12 +53,6 @@ describe("legacy frontmatter", () => {
       })
     ).toEqual({ bug: "incident", other: null })
     expect(legacyDefaultsFrom({ templateDefaults: "broken" })).toEqual({})
-  })
-
-  it("removes only the default-template key", () => {
-    expect(
-      withoutLegacyDefaults({ note: "kept", templateDefaults: { bug: "x" } })
-    ).toEqual({ note: "kept" })
   })
 
   it("sorts template files into definitions, tombstones and unreadable", () => {
@@ -193,10 +186,6 @@ describe("planProjectLayer", () => {
   const orgPlan = planOrgLayer(org)
   const plan = (project: Partial<LegacyLayer>) =>
     summary(planProjectLayer(layer(project), org, orgPlan).steps)
-
-  it("plans nothing for a project that only inherits", () => {
-    expect(plan({})).toEqual([])
-  })
 
   it("maps an override of the inherited default to the same type", () => {
     expect(

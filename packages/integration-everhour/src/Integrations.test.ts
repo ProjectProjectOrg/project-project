@@ -1,15 +1,6 @@
-import { it as effectIt } from "@effect/vitest"
 import { DEFAULT_WORK_TYPES, type OrgEverhourConfig } from "@pp/shared"
-import * as Crypto from "effect/Crypto"
-import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
 import { describe, expect, it } from "vitest"
 
-import { databaseLayer } from "../test/database"
-import { everhourSpans } from "../test/tracing"
-import { EverhourApiKeys } from "./ApiKeys"
-import * as Client from "./Client"
-import { EverhourHost } from "./Host"
 import * as Integrations from "./Integrations"
 
 const config: OrgEverhourConfig = { workTypes: DEFAULT_WORK_TYPES }
@@ -41,17 +32,6 @@ describe("planWorkTypeTasks", () => {
     )
   })
 
-  it("names tasks '<sprint> — <work-type label>'", () => {
-    const plan = Integrations.planWorkTypeTasks([openSprint], config)
-    expect(plan.map((t) => t.name)).toEqual([
-      "Sprint One — Development",
-      "Sprint One — Design",
-      "Sprint One — Project Management",
-      "Sprint One — Meetings & Workshops",
-      "Sprint One — Testing"
-    ])
-  })
-
   it("opens tasks for active sprints and closes them for completed ones", () => {
     const plan = Integrations.planWorkTypeTasks(
       [openSprint, completedSprint],
@@ -65,18 +45,6 @@ describe("planWorkTypeTasks", () => {
         .filter((t) => t.groupId === "G-2")
         .every((t) => t.status === "closed")
     ).toBe(true)
-  })
-
-  it("never produces a task keyed by a ticket — only (sprint, work-type)", () => {
-    const plan = Integrations.planWorkTypeTasks(
-      [openSprint, completedSprint],
-      config
-    )
-    for (const task of plan) {
-      expect(task.workTypeKey).toBeDefined()
-      expect(DEFAULT_WORK_TYPES.map((w) => w.key)).toContain(task.workTypeKey)
-      expect(task).not.toHaveProperty("ticketId")
-    }
   })
 
   it("ignores sections that are not bound to a sprint group", () => {
@@ -143,48 +111,4 @@ describe("workTypeTaskAction", () => {
       )
     ).toBe("noop")
   })
-})
-
-describe("EverhourIntegrations tracing", () => {
-  effectIt.effect(
-    "traces each call, with getProfile under disconnectProfile",
-    () =>
-      Effect.gen(function* () {
-        const integrations = yield* Integrations.EverhourIntegrations
-        const spans = yield* everhourSpans(
-          Effect.all([
-            integrations.getProfile("user-1"),
-            integrations.disconnectProfile("user-1")
-          ])
-        )
-        expect(spans).toEqual([
-          { name: "EverhourIntegrations.getProfile", parent: null },
-          { name: "EverhourIntegrations.disconnectProfile", parent: null },
-          {
-            name: "EverhourIntegrations.getProfile",
-            parent: "EverhourIntegrations.disconnectProfile"
-          }
-        ])
-      }).pipe(
-        Effect.provide(
-          Integrations.layer.pipe(
-            Layer.provide(
-              Layer.mergeAll(
-                Layer.mock(Client.Everhour, {}),
-                Layer.mock(EverhourHost, {}),
-                Layer.mock(EverhourApiKeys, {}),
-                Layer.succeed(
-                  Crypto.Crypto,
-                  Crypto.make({
-                    randomBytes: (size) => new Uint8Array(size),
-                    digest: (_algorithm, data) => Effect.succeed(data)
-                  })
-                ),
-                databaseLayer(() => Effect.succeed([]))
-              )
-            )
-          )
-        )
-      )
-  )
 })

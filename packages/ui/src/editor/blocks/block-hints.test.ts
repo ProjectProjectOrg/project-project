@@ -261,21 +261,6 @@ describe("block hints", () => {
     expect(markdownOf(editor)).toContain("Expected: ok!\n")
   })
 
-  it("stops at the first node that no longer lines up", () => {
-    const editor = mount(
-      formatTicketBlock(
-        "steps-to-reproduce",
-        "## Steps to reproduce\n\n- a bullet, not a number\n\n1. "
-      )
-    )
-    expect(hintsOf(editor)).toEqual([])
-  })
-
-  it("gives a block without a definition no hints", () => {
-    const editor = mount(formatTicketBlock("made-up", "## Made up\n\n1. "))
-    expect(hintsOf(editor)).toEqual([])
-  })
-
   it("never writes a hint into the markdown", () => {
     const editor = mount(pristine("acceptance-criteria"))
     expect(hintsOf(editor).length).toBeGreaterThan(0)

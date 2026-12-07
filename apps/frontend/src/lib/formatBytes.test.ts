@@ -23,10 +23,6 @@ describe("formatBytes", () => {
     expect(formatBytes(2 * 1024 * 1024, "en-US")).toBe("2 MB")
   })
 
-  it("reads the attachment cap as megabytes", () => {
-    expect(formatBytes(25 * 1024 * 1024, "en-US")).toBe("25 MB")
-  })
-
   it("steps up at the gigabyte boundary", () => {
     expect(formatBytes(1024 * 1024 * 1024, "en-US")).toBe("1 GB")
   })

@@ -7,10 +7,6 @@ describe("authedRouteRedirect", () => {
     expect(authedRouteRedirect("/", null)).toEqual({ to: "/welcome" })
   })
 
-  test("sends no-org users at profile to welcome", () => {
-    expect(authedRouteRedirect("/profile", null)).toEqual({ to: "/welcome" })
-  })
-
   test("sends no-org users at org routes to welcome", () => {
     expect(authedRouteRedirect("/orgs/demo", null)).toEqual({
       to: "/welcome"

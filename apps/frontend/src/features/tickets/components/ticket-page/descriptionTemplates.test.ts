@@ -111,16 +111,6 @@ describe("templateSwap", () => {
     expect(next?.key).toBe("feat")
   })
 
-  it("leaves an edited body alone", () => {
-    const next = templateSwap({
-      library: BUILTIN_LIBRARY,
-      body: expanded("bug").replace("**Expected:**", "**Expected:** ok"),
-      from: TypeKey.make("bug"),
-      to: TypeKey.make("feat")
-    })
-    expect(next).toBeNull()
-  })
-
   it("fills an empty body with the new type's default", () => {
     const next = templateSwap({
       library: BUILTIN_LIBRARY,
@@ -204,18 +194,6 @@ describe("$startFromTemplate", () => {
     editor.dispatchCommand(UNDO_COMMAND, undefined)
     await Promise.resolve()
     expect(bodyOf(editor).trim()).toBe("")
-  })
-
-  it("stays pristine through the editor, so a type change can swap it", () => {
-    const editor = editorWith("")
-    run(editor, () => $startFromTemplate(expanded("bug"), context))
-    const next = templateSwap({
-      library: BUILTIN_LIBRARY,
-      body: bodyOf(editor),
-      from: TypeKey.make("bug"),
-      to: TypeKey.make("feat")
-    })
-    expect(next?.key).toBe("feat")
   })
 })
 

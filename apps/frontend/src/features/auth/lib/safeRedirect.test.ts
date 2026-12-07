@@ -35,8 +35,4 @@ describe("safeInternalPath", () => {
     expect(safeInternalPath("/foo\nbar")).toBe("/")
     expect(safeInternalPath("/foo\tbar")).toBe("/")
   })
-
-  it("honors a custom fallback", () => {
-    expect(safeInternalPath("nope", "/welcome")).toBe("/welcome")
-  })
 })

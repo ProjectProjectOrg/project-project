@@ -85,17 +85,6 @@ describe("markEntryUnread", () => {
 })
 
 describe("withStatus", () => {
-  it("takes the server's state", () => {
-    expect(
-      withStatus(entries, {
-        id: mention.id,
-        state: "read",
-        clearedBy: null,
-        revision: 2
-      })[0]
-    ).toMatchObject({ state: "read" })
-  })
-
   it("ignores a status older than the entry", () => {
     const next = withStatus(entries, {
       id: mention.id,

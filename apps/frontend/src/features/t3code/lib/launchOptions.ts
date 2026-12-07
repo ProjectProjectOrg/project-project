@@ -38,17 +38,6 @@ export const modelName = (
   return model?.label ?? selection.model
 }
 
-export const modelLabel = (
-  capabilities: T3CodeCapabilities | null,
-  selection: Pick<T3CodeModelSelection, "instanceId" | "model">
-) => {
-  const provider = capabilities?.providers.find(
-    (candidate) => candidate.instanceId === selection.instanceId
-  )
-  const name = modelName(capabilities, selection)
-  return provider === undefined ? name : `${name} · ${provider.name}`
-}
-
 export const allowedRuntimeModes = <Mode extends string>(
   capabilities: T3CodeCapabilities | null,
   selection: T3CodeModelSelection | null,

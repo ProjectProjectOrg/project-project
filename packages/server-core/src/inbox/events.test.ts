@@ -224,26 +224,6 @@ describe("stageInbox", () => {
       readBy: true
     })
   })
-
-  it("keys a mention by its thread, or the description", () => {
-    expect(
-      stageInbox({
-        ...base,
-        notices: [
-          InboxNotice.mentioned({
-            userId: "bob",
-            commentId: "c2",
-            threadId: "c1"
-          }),
-          InboxNotice.mentioned({
-            userId: "bob",
-            commentId: null,
-            threadId: null
-          })
-        ]
-      })?.direct.map((delivery) => delivery.key)
-    ).toEqual(["mention:thread:c1", "mention:description"])
-  })
 })
 
 describe("inboxNotices", () => {

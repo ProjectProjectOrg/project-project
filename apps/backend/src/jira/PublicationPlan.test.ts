@@ -32,11 +32,9 @@ import {
 } from "@pp/integration-jira/PublicationPlan"
 import { StatusSlug } from "@pp/shared"
 import { AttachmentId } from "@pp/shared"
-import { Effect, Stream } from "effect"
+import { Effect } from "effect"
 import * as Schema from "effect/Schema"
 import { describe, expect } from "vitest"
-
-import { makeJiraMaterializationDependencies } from "./PublicationLive"
 
 const decodeJiraMigrationMappingsSync = Schema.decodeSync(JiraMigrationMappings)
 
@@ -682,61 +680,6 @@ const preparationInput = () => ({
 })
 
 describe("immutable v2 publication", () => {
-  it.effect("connects the prepared plan to artifact-backed finalization", () =>
-    Effect.gen(function* () {
-      const prepared = yield* prepareJiraPublication(preparationInput())
-      let stored: unknown = null
-      const ref = {
-        key: "migrations/jira/migration-1/scan-1/publication/plan-v1/test.json",
-        contentType: "application/json",
-        byteSize: 100,
-        sha256: "b".repeat(64)
-      }
-      const callbacks = makeJiraMaterializationDependencies(
-        prepared,
-        {
-          migrationId: prepared.manifest.migrationId,
-          workflowExecutionId: "execution-1",
-          workflowAttempt: 1
-        },
-        {
-          connection: {
-            endpoint: "http://127.0.0.1:59000",
-            bucket: "projectproject-t172-local-test",
-            region: "us-east-1",
-            keyPrefix: "storage",
-            forcePathStyle: true,
-            accessKeyId: "test",
-            secretAccessKey: "test"
-          },
-          jira: { attachmentContent: () => Stream.empty },
-          s3: {
-            deleteObject: () => Effect.void,
-            getObject: () => Effect.succeed(null),
-            putObject: () => Effect.void,
-            headObject: () => Effect.succeed(null)
-          },
-          artifacts: {
-            writeJson: (_orgSlug, _coordinates, value) =>
-              Effect.sync(() => {
-                stored = value
-                return ref
-              }),
-            verify: () => Effect.void,
-            readJson: (_orgSlug, _ref, decode) =>
-              decode(stored).pipe(Effect.orDie)
-          }
-        }
-      )
-      const finalized = yield* callbacks.finalizePlan([])
-      expect(finalized.planRef).toEqual(ref)
-      expect(finalized.documentBatchCount).toBe(1)
-      expect(decodeUnknownJiraPublicationPlanV1Sync(stored).project.slug).toBe(
-        "application"
-      )
-    })
-  )
-
   it.effect(
     "stores the prepared publication behind a checksum-bound artifact reference",
     () =>

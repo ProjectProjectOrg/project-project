@@ -442,11 +442,6 @@ const patchMine: PatchView<OrgTicketsValue> = (value, key, update) => {
   }
 }
 
-const patchRecent: PatchView<OrgTicketsValue> = (value, key, update) => ({
-  ...value,
-  tickets: patchTickets(value.tickets, key, update, true)
-})
-
 const patchByProject: PatchView<MyTicketsByProjectValue> = (
   value,
   key,
@@ -563,14 +558,6 @@ export const projectTicketUpdates = bindOrgTicketUpdates(
     value.groups
       .find((group) => group.project.slug === slug)
       ?.tickets.map((row) => row.ticket) ?? []
-)
-
-export const recentTicketUpdates = bindOrgTicketUpdates(
-  "updateRecentTicket",
-  recentTickets,
-  patchRecent,
-  deleteOrgTickets,
-  orgProjectTickets
 )
 
 const statusesOf = (req: MyTicketsRequest, slug: string) =>

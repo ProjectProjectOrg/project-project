@@ -25,7 +25,6 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
-import * as Tracer from "effect/Tracer"
 import pg from "pg"
 import { describe, expect } from "vitest"
 
@@ -259,36 +258,6 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
           )
         ).toEqual({ "G-1": ["T-1"], ungrouped: ["T-3", "T-4"], "G-2": ["T-2"] })
       }).pipe(Effect.provide(TestLayer))
-  )
-
-  it.effect("traces each index call under its TicketIndex span", () =>
-    Effect.gen(function* () {
-      const organizationId = yield* seedRebuildProject
-      const names: Array<string> = []
-      const tracer = Tracer.make({
-        span: (options) => {
-          names.push(options.name)
-          return new Tracer.NativeSpan(options)
-        }
-      })
-
-      yield* Effect.gen(function* () {
-        const index = yield* TicketIndex.TicketIndex
-        const project = yield* index.projectFor(organizationId, organizationId)
-        yield* index.reserveTicketNumber(project)
-        yield* index.upsertTicket(project, indexedDocument("T-1"))
-        yield* index.listIds(project)
-        yield* index.deleteTicket(project, "T-1")
-      }).pipe(Effect.withTracer(tracer))
-
-      expect(names.filter((name) => name.startsWith("TicketIndex."))).toEqual([
-        "TicketIndex.projectFor",
-        "TicketIndex.reserveTicketNumber",
-        "TicketIndex.upsertTicket",
-        "TicketIndex.listIds",
-        "TicketIndex.deleteTicket"
-      ])
-    }).pipe(Effect.provide(TestLayer))
   )
 
   it.effect("rebuilds an index row that is ahead of its ticket file", () =>

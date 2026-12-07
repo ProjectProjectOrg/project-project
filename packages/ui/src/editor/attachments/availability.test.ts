@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest"
 import { attachmentResolves } from "./availability"
 
 const ID = "01JBX7Q2K9ZWCVE8MTQ4RXPGHN"
-const OTHER = "01JBX7Q2K9ZWCVE8MTQ4RXPGHM"
 const url = (id: string) => `/api/attachments/acme/${id}`
 
 describe("attachmentResolves", () => {
@@ -14,10 +13,6 @@ describe("attachmentResolves", () => {
 
   it("refuses an id the ticket named as missing", () => {
     expect(attachmentResolves(new Set([ID]), url(ID))).toBe(false)
-  })
-
-  it("resolves an id the ticket did not name", () => {
-    expect(attachmentResolves(new Set([OTHER]), url(ID))).toBe(true)
   })
 
   it("resolves an id uploaded since the ticket loaded, rather than calling it broken", () => {

@@ -7,9 +7,6 @@ Self-host setup is documented in the [Slack setup guide](../../docs/integrations
 Socket Mode uses SDK 3.1.0 and requires Bun 1.4.4 or newer. Bun 1.4.4 fixes
 the missing Undici ping and heartbeat diagnostics APIs that caused SDK 3 to
 reconnect repeatedly ([Bun #37110](https://github.com/oven-sh/bun/issues/37110)).
-Run `bun run test` in this package when changing the SDK or runtime: the test
-keeps a real local connection open through heartbeat checks, then verifies
-event acknowledgement.
 
 The package depends on `@pp/db`, `@pp/shared` and Effect, with no dependency on
 `@pp/server-core` or either application. `SlackHost` describes the PP capabilities

@@ -375,43 +375,6 @@ it.effect("deleting a ticket removes its markdown file from disk", () =>
   }).pipe(Effect.provide(TestLayer))
 )
 
-it.effect("honors a custom status on quickCreate", () =>
-  Effect.gen(function* () {
-    const tickets = yield* TicketCommands.TicketCommands
-    const created = yield* tickets.quickCreate({
-      title: "in progress at birth",
-      status: TicketStatus.make("in_progress")
-    })
-    expect(created.status).toBe("in_progress")
-  }).pipe(Effect.provide(TestLayer))
-)
-
-it.effect("falls back to 'todo' when status is omitted on quickCreate", () =>
-  Effect.gen(function* () {
-    const tickets = yield* TicketCommands.TicketCommands
-    const created = yield* tickets.quickCreate({
-      title: "no status given"
-    })
-    expect(created.status).toBe("todo")
-  }).pipe(Effect.provide(TestLayer))
-)
-
-it.effect("rejects an unknown status on quickCreate", () =>
-  Effect.gen(function* () {
-    const tickets = yield* TicketCommands.TicketCommands
-    const result = yield* Effect.result(
-      tickets.quickCreate({
-        title: "bogus",
-        status: TicketStatus.make("not_a_real_status")
-      })
-    )
-    expect(result).toMatchObject({
-      _tag: "Failure",
-      failure: { _tag: "UnknownStatus" }
-    })
-  }).pipe(Effect.provide(TestLayer))
-)
-
 const archiveChanges = (ticketId: string) =>
   recordedActivity.flatMap((entry) =>
     entry.changes

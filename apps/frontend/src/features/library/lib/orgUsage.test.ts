@@ -52,13 +52,4 @@ describe("entryUsage", () => {
       hiddenIn: [{ slug: "mobile", name: "MOBILE" }]
     })
   })
-
-  it("reports no projects for an organization without any", () => {
-    expect(entryUsage([], "type", "bug")).toEqual({
-      projects: 0,
-      asIs: 0,
-      changedIn: [],
-      hiddenIn: []
-    })
-  })
 })

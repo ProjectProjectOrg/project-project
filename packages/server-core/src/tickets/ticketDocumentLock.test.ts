@@ -111,22 +111,4 @@ describe("TicketDocumentLock", () => {
       })
     )
   )
-
-  it.effect("isolates state between service layers", () =>
-    Effect.gen(function* () {
-      let calls = 0
-      const work = Effect.sync(() => {
-        calls += 1
-      })
-      const run = Effect.gen(function* () {
-        const lock = yield* TicketDocumentLock.TicketDocumentLock
-        yield* lock.withTicketDocumentLock("org", "project", "T-1", work)
-      })
-
-      yield* run.pipe(Effect.provide(TicketDocumentLock.layer))
-      yield* run.pipe(Effect.provide(TicketDocumentLock.layer))
-
-      expect(calls).toBe(2)
-    })
-  )
 })

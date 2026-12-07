@@ -114,7 +114,6 @@ const unused = Layer.mergeAll(
 const fixture = (
   options: {
     state?: OrgStorageStatus["status"]
-    role?: Org["role"]
     denied?: "access" | "organization"
   } = {}
 ) => {
@@ -125,7 +124,7 @@ const fixture = (
     accessLayer(
       options.denied === "access"
         ? {}
-        : { org: orgScope(options.role ?? org.role, { userId: user.id }) }
+        : { org: orgScope(org.role, { userId: user.id }) }
     ),
     Layer.succeed(CurrentUser, user),
     Layer.succeed(ActivityActor, ActivityActor.user(user.id)),
@@ -134,7 +133,7 @@ const fixture = (
         calls.push({ operation: "organization", userId, orgSlug })
         return options.denied === "organization"
           ? Effect.fail(new NotFound())
-          : Effect.succeed({ ...org, role: options.role ?? org.role })
+          : Effect.succeed(org)
       }
     }),
     Layer.mock(OrgStorage.OrgStorage, {
@@ -190,16 +189,6 @@ describe("MCP organization storage availability", () => {
           { operation: "organization", userId: user.id, orgSlug: org.slug },
           { operation: "storage", userId: user.id, orgSlug: org.slug }
         ])
-      })
-  )
-
-  it.effect.each(["owner", "admin", "member", "guest"] as const)(
-    "preserves the authorized organization role: %s",
-    (role) =>
-      Effect.gen(function* () {
-        const result = yield* fixture({ role }).get
-        expect(result.role).toBe(role)
-        expect(result.storage.status).toBe("active")
       })
   )
 

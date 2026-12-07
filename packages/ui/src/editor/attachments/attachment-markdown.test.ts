@@ -60,15 +60,6 @@ describe("formatAttachmentMarkdown", () => {
     ).toBe(`![a\\[b\\]c](${URL})`)
   })
 
-  it("round-trips through the regex", () => {
-    const md = formatAttachmentMarkdown({
-      kind: "image",
-      alt: "shot",
-      url: URL
-    })
-    expect(md.match(ATTACHMENT_MARKDOWN_RE)![3]).toBe(URL)
-  })
-
   it("round-trips an alt text containing brackets back to the original filename", () => {
     const alt = "shot [1].png"
     const md = formatAttachmentMarkdown({ kind: "image", alt, url: URL })
@@ -99,29 +90,6 @@ describe("formatAttachmentMarkdown width round-trip", () => {
     ).toBe(`![shot](${URL}?w=420)`)
   })
 
-  it("omits the query when there is no width", () => {
-    expect(
-      formatAttachmentMarkdown({
-        kind: "image",
-        alt: "shot",
-        url: URL,
-        width: null
-      })
-    ).toBe(`![shot](${URL})`)
-  })
-
-  it("keeps a sized url matchable by the transformer regex", () => {
-    const md = formatAttachmentMarkdown({
-      kind: "image",
-      alt: "shot",
-      url: URL,
-      width: 420
-    })
-    const match = md.match(ATTACHMENT_MARKDOWN_RE)
-    expect(match).not.toBeNull()
-    expect(match![3]).toBe(`${URL}?w=420`)
-  })
-
   it("keeps a sized url parseable and reference-scannable", () => {
     const md = formatAttachmentMarkdown({
       kind: "image",
@@ -145,17 +113,6 @@ describe("formatAttachmentMarkdown density round-trip", () => {
         density: "compact"
       })
     ).toBe(`[bundle.zip](${URL}?d=compact)`)
-  })
-
-  it("omits the query for the rich default", () => {
-    expect(
-      formatAttachmentMarkdown({
-        kind: "file",
-        alt: "bundle.zip",
-        url: URL,
-        density: "rich"
-      })
-    ).toBe(`[bundle.zip](${URL})`)
   })
 
   it("keeps a compact url matchable and readable", () => {

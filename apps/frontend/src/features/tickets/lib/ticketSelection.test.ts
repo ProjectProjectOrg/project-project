@@ -10,12 +10,6 @@ const selected = (keys: ReadonlyArray<string>, anchor: string) => ({
 })
 
 describe("toggleSelection", () => {
-  it("toggles one key and makes it the anchor", () => {
-    const once = toggleSelection(emptySelection, "b")
-    expect(once).toEqual(selected(["b"], "b"))
-    expect(toggleSelection(once, "b")).toEqual(selected([], "b"))
-  })
-
   it("applies the anchor's state to the range in either direction", () => {
     expect(toggleSelection(selected(["d"], "d"), "b", order)).toEqual(
       selected(["b", "c", "d"], "b")

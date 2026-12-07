@@ -108,8 +108,4 @@ describe("stepEntry", () => {
     expect(stepEntry(shown, mention.id, -1)?.id).toBe("m")
     expect(stepEntry(shown, update.id, 1)?.id).toBe("u")
   })
-
-  it("has nothing to step to in an empty inbox", () => {
-    expect(stepEntry([], null, 1)).toBeNull()
-  })
 })

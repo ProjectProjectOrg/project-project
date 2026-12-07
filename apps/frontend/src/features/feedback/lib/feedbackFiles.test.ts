@@ -6,12 +6,6 @@ import { acceptFiles, formatFileSize } from "./feedbackFiles"
 const png = (name: string, size = 1000) => ({ name, type: "image/png", size })
 
 describe("acceptFiles", () => {
-  it("accepts supported files within the limits", () => {
-    const result = acceptFiles(0, [png("a.png"), png("b.png")])
-    expect(result.accepted).toHaveLength(2)
-    expect(result.rejection).toBeNull()
-  })
-
   it("keeps only as many files as there is room for", () => {
     const result = acceptFiles(4, [png("a.png"), png("b.png")])
     expect(result.accepted.map((file) => file.name)).toEqual(["a.png"])

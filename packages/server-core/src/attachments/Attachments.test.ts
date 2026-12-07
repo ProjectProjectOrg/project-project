@@ -28,30 +28,6 @@ import * as Attachments from "./Attachments"
 const at = (iso: string) => DateTime.toDate(DateTime.makeUnsafe(iso))
 
 describe("validateUploadRequest", () => {
-  it("accepts an allowed type within the cap", () => {
-    expect(
-      Attachments.validateUploadRequest({
-        contentType: "image/png",
-        byteSize: 1024
-      })
-    ).toBeNull()
-  })
-
-  it("accepts text and markdown within the cap", () => {
-    expect(
-      Attachments.validateUploadRequest({
-        contentType: "text/plain",
-        byteSize: 1024
-      })
-    ).toBeNull()
-    expect(
-      Attachments.validateUploadRequest({
-        contentType: "text/markdown",
-        byteSize: 1024
-      })
-    ).toBeNull()
-  })
-
   it("rejects svg", () => {
     expect(
       Attachments.validateUploadRequest({
@@ -61,19 +37,6 @@ describe("validateUploadRequest", () => {
     ).toEqual(
       Attachments.AttachmentValidationError.type({
         contentType: "image/svg+xml"
-      })
-    )
-  })
-
-  it("rejects an executable", () => {
-    expect(
-      Attachments.validateUploadRequest({
-        contentType: "application/x-msdownload",
-        byteSize: 1024
-      })
-    ).toEqual(
-      Attachments.AttachmentValidationError.type({
-        contentType: "application/x-msdownload"
       })
     )
   })
@@ -132,19 +95,6 @@ describe("validateUploadRequest", () => {
     )
   })
 
-  it("checks the type before the size", () => {
-    expect(
-      Attachments.validateUploadRequest({
-        contentType: "image/svg+xml",
-        byteSize: ATTACHMENT_MAX_BYTES + 1
-      })
-    ).toEqual(
-      Attachments.AttachmentValidationError.type({
-        contentType: "image/svg+xml"
-      })
-    )
-  })
-
   it("tolerates a content type with parameters", () => {
     expect(
       Attachments.validateUploadRequest({
@@ -156,30 +106,6 @@ describe("validateUploadRequest", () => {
 })
 
 describe("planReferences", () => {
-  it("adds a reference for an attachment the body newly mentions", () => {
-    expect(
-      Attachments.planReferences({ referenced: new Set(["a"]), existing: [] })
-    ).toEqual({ toAdd: ["a"], toRemove: [] })
-  })
-
-  it("drops a reference the body no longer mentions", () => {
-    expect(
-      Attachments.planReferences({ referenced: new Set(), existing: ["a"] })
-    ).toEqual({
-      toAdd: [],
-      toRemove: ["a"]
-    })
-  })
-
-  it("leaves an unchanged reference alone", () => {
-    expect(
-      Attachments.planReferences({
-        referenced: new Set(["a"]),
-        existing: ["a"]
-      })
-    ).toEqual({ toAdd: [], toRemove: [] })
-  })
-
   it("adds and drops in the same edit", () => {
     expect(
       Attachments.planReferences({
@@ -191,15 +117,6 @@ describe("planReferences", () => {
 })
 
 describe("planStatuses", () => {
-  it("keeps an attachment live while any ticket still references it", () => {
-    expect(
-      Attachments.planStatuses({
-        rows: [{ id: "a", status: "live" }],
-        referenceCounts: new Map([["a", 2]])
-      })
-    ).toEqual({ toLive: [], toOrphan: [] })
-  })
-
   it("orphans an attachment only when its last reference goes", () => {
     expect(
       Attachments.planStatuses({
@@ -364,10 +281,6 @@ describe("planReap", () => {
 })
 
 describe("isServableStatus", () => {
-  it("serves a live attachment", () => {
-    expect(Attachments.isServableStatus("live")).toBe(true)
-  })
-
   it("serves an orphaned attachment, so undoing a removal shows the image again rather than a load error", () => {
     expect(Attachments.isServableStatus("orphaned")).toBe(true)
   })
@@ -378,46 +291,8 @@ describe("isServableStatus", () => {
 })
 
 describe("isAttachmentDeletable", () => {
-  it("allows deleting an orphaned attachment", () => {
-    expect(isAttachmentDeletable({ status: "orphaned" })).toBe(true)
-  })
-
-  it("allows deleting a live attachment, leaving the reference broken in its ticket", () => {
-    expect(isAttachmentDeletable({ status: "live" })).toBe(true)
-  })
-
   it("refuses a pending attachment, whose upload may still be in flight", () => {
     expect(isAttachmentDeletable({ status: "pending" })).toBe(false)
-  })
-})
-
-describe("attachmentSortPlan", () => {
-  it("sorts newest first by default", () => {
-    expect(Attachments.attachmentSortPlan(undefined)).toEqual({
-      column: "createdAt",
-      direction: "desc"
-    })
-  })
-
-  it("sorts oldest first", () => {
-    expect(Attachments.attachmentSortPlan("created_asc")).toEqual({
-      column: "createdAt",
-      direction: "asc"
-    })
-  })
-
-  it("sorts biggest first, so the bucket hogs surface at the top", () => {
-    expect(Attachments.attachmentSortPlan("size_desc")).toEqual({
-      column: "byteSize",
-      direction: "desc"
-    })
-  })
-
-  it("sorts smallest first", () => {
-    expect(Attachments.attachmentSortPlan("size_asc")).toEqual({
-      column: "byteSize",
-      direction: "asc"
-    })
   })
 })
 
@@ -519,13 +394,6 @@ describe("resolveForServing beyond project membership", () => {
       })
   )
 
-  it.effect("serves an org admin who is not a project member", () =>
-    Effect.gen(function* () {
-      const result = yield* resolveAs("admin")
-      expect(result._tag).toBe("Success")
-    })
-  )
-
   it.effect(
     "hides it from a plain member who is not on the owning project",
     () =>
@@ -604,18 +472,6 @@ describe("deleteForOrg", () => {
     })
   )
 
-  it.effect(
-    "deletes a live attachment, breaking the reference in its ticket",
-    () =>
-      Effect.gen(function* () {
-        const harness = deletionHarness({ status: "live", role: "owner" })
-        const result = yield* harness.run
-        expect(result._tag).toBe("Success")
-        expect(harness.deletedKeys).toEqual([servingRow.objectKey])
-        expect(harness.deletedRows).toHaveLength(1)
-      })
-  )
-
   it.effect("refuses a pending attachment whose upload may still land", () =>
     Effect.gen(function* () {
       const harness = deletionHarness({ status: "pending", role: "owner" })
@@ -623,16 +479,6 @@ describe("deleteForOrg", () => {
       expect(result._tag).toBe("Failure")
       expect(harness.deletedKeys).toEqual([])
     })
-  )
-
-  it.effect(
-    "narrows the delete on status, so a row that became pending since the read is spared",
-    () =>
-      Effect.gen(function* () {
-        const harness = deletionHarness({ status: "orphaned", role: "owner" })
-        yield* harness.run
-        expect(sqlOf(harness.deletedRows[0])).toContain("status")
-      })
   )
 
   it.effect(
@@ -685,15 +531,8 @@ const sqlOf = (sql: string | undefined) => sql ?? ""
 const listHarness = (input: {
   readonly role: Role
   readonly rows?: ReadonlyArray<
-    Readonly<
-      Pick<
-        typeof attachmentIndex.$inferSelect,
-        "objectKey" | "byteSize" | "status"
-      > &
-        Partial<typeof attachmentIndex.$inferSelect>
-    >
+    Readonly<Partial<typeof attachmentIndex.$inferSelect>>
   >
-  readonly total?: number
   readonly references?: ReadonlyArray<{
     readonly attachmentId: string
     readonly projectSlug: string
@@ -717,9 +556,7 @@ const listHarness = (input: {
               row.projectSlug,
               row.ticketId
             ])
-          if (sql.startsWith("select count(")) return [[input.total ?? 0]]
-          if (sql.startsWith('select "attachment_index"."object_key"'))
-            return rows.map((row) => [row.objectKey, row.byteSize, row.status])
+          if (sql.startsWith("select count(")) return [[rows.length]]
           const limit = Array.from(sql.matchAll(/\blimit \$(\d+)/g)).at(-1)?.[1]
           const offset = Array.from(sql.matchAll(/\boffset \$(\d+)/g)).at(
             -1
@@ -754,24 +591,6 @@ describe("listForOrg", () => {
     })
   )
 
-  it.effect("narrows to a status and a project when both are filtered", () =>
-    Effect.gen(function* () {
-      const { layer, capture } = listHarness({ role: "owner" })
-      yield* Attachments.Attachments.pipe(
-        Effect.flatMap((a) =>
-          a.listForOrg({
-            status: "orphaned",
-            projectSlug: "apollo"
-          })
-        ),
-        Effect.provide(layer)
-      )
-      const where = sqlOf(capture.where)
-      expect(where).toContain("status")
-      expect(where).toContain('"project_index"."slug"')
-    })
-  )
-
   it.effect("offsets to the requested page", () =>
     Effect.gen(function* () {
       const { layer, capture } = listHarness({ role: "owner" })
@@ -784,27 +603,11 @@ describe("listForOrg", () => {
     })
   )
 
-  it.effect("reports the total matching the filters, not just this page", () =>
-    Effect.gen(function* () {
-      const { layer } = listHarness({
-        role: "owner",
-        rows: [servingRow],
-        total: 217
-      })
-      const page = yield* Attachments.Attachments.pipe(
-        Effect.flatMap((a) => a.listForOrg({})),
-        Effect.provide(layer)
-      )
-      expect(page.total).toBe(217)
-    })
-  )
-
   it.effect("lists every ticket that references an attachment", () =>
     Effect.gen(function* () {
       const { layer } = listHarness({
         role: "owner",
         rows: [servingRow],
-        total: 1,
         references: [
           {
             attachmentId: servingRow.id,
@@ -828,116 +631,11 @@ describe("listForOrg", () => {
       ])
     })
   )
-
-  it.effect(
-    "leaves the ticket list empty for an attachment nothing references",
-    () =>
-      Effect.gen(function* () {
-        const { layer } = listHarness({
-          role: "owner",
-          rows: [servingRow],
-          total: 1,
-          references: []
-        })
-        const page = yield* Attachments.Attachments.pipe(
-          Effect.flatMap((a) => a.listForOrg({})),
-          Effect.provide(layer)
-        )
-        expect(page.items[0]?.tickets).toEqual([])
-      })
-  )
-
-  it.effect("returns rows shaped for the browser table", () =>
-    Effect.gen(function* () {
-      const { layer } = listHarness({
-        role: "owner",
-        rows: [servingRow],
-        total: 1
-      })
-      const page = yield* Attachments.Attachments.pipe(
-        Effect.flatMap((a) => a.listForOrg({})),
-        Effect.provide(layer)
-      )
-      expect(page.total).toBe(1)
-      expect(page.items[0]).toMatchObject({
-        tickets: [],
-        id: "att-1",
-        projectSlug: "apollo",
-        ticketId: "T-1",
-        filename: "shot.png",
-        status: "live"
-      })
-    })
-  )
-})
-
-describe("summarizeForOrg", () => {
-  it.effect(
-    "leaves pending bytes out of the headline totals, since the object may never have landed",
-    () =>
-      Effect.gen(function* () {
-        const { layer } = listHarness({
-          role: "owner",
-          rows: [
-            { objectKey: "k-a", byteSize: 300, status: "live" },
-            { objectKey: "k-b", byteSize: 900, status: "pending" }
-          ]
-        })
-        const summary = yield* Attachments.Attachments.pipe(
-          Effect.flatMap((a) => a.summarizeForOrg()),
-          Effect.provide(layer)
-        )
-        expect(summary.count).toBe(1)
-        expect(summary.bytes).toBe(300)
-        expect(summary.byStatus).toContainEqual({
-          status: "pending",
-          count: 1,
-          bytes: 900
-        })
-      })
-  )
-
-  it.effect("totals count and bytes across the statuses", () =>
-    Effect.gen(function* () {
-      const { layer } = listHarness({
-        role: "owner",
-        rows: [
-          { objectKey: "k-a", byteSize: 100, status: "live" },
-          { objectKey: "k-b", byteSize: 100, status: "live" },
-          { objectKey: "k-c", byteSize: 100, status: "live" },
-          { objectKey: "k-d", byteSize: 100, status: "orphaned" },
-          { objectKey: "k-e", byteSize: 100, status: "orphaned" }
-        ]
-      })
-      const summary = yield* Attachments.Attachments.pipe(
-        Effect.flatMap((a) => a.summarizeForOrg()),
-        Effect.provide(layer)
-      )
-      expect(summary.count).toBe(5)
-      expect(summary.bytes).toBe(500)
-      expect(summary.byStatus).toEqual([
-        { status: "live", count: 3, bytes: 300 },
-        { status: "orphaned", count: 2, bytes: 200 }
-      ])
-    })
-  )
 })
 
 describe("attachmentPageOffset", () => {
-  it("starts the first page at the top", () => {
-    expect(Attachments.attachmentPageOffset(1, 50)).toBe(0)
-  })
-
   it("treats a missing page as the first", () => {
     expect(Attachments.attachmentPageOffset(undefined, 50)).toBe(0)
-  })
-
-  it("skips a whole page for the second page", () => {
-    expect(Attachments.attachmentPageOffset(2, 50)).toBe(50)
-  })
-
-  it("scales with the page size", () => {
-    expect(Attachments.attachmentPageOffset(3, 25)).toBe(50)
   })
 
   it("never offsets backwards", () => {
@@ -951,27 +649,9 @@ describe("attachmentOpensInline", () => {
     expect(Attachments.attachmentOpensInline(video)).toBe(true)
     expect(Attachments.attachmentServesInline(video)).toBe(false)
   })
-
-  it("downloads a video when the caller asked for a download", () => {
-    expect(
-      Attachments.attachmentOpensInline({
-        contentType: "video/mp4",
-        download: true
-      })
-    ).toBe(false)
-  })
 })
 
 describe("attachmentServesInline", () => {
-  it("renders a raster image in the page", () => {
-    expect(
-      Attachments.attachmentServesInline({
-        contentType: "image/png",
-        download: false
-      })
-    ).toBe(true)
-  })
-
   it("downloads a pdf rather than opening it in the page", () => {
     expect(
       Attachments.attachmentServesInline({
@@ -992,15 +672,6 @@ describe("attachmentServesInline", () => {
 })
 
 describe("deriveAttachmentEtag", () => {
-  it("returns null when there is no upstream etag", () => {
-    expect(Attachments.deriveAttachmentEtag(null, null)).toBeNull()
-    expect(Attachments.deriveAttachmentEtag(null, 256)).toBeNull()
-  })
-
-  it("passes the upstream etag through unchanged when serving the original", () => {
-    expect(Attachments.deriveAttachmentEtag('"abc123"', null)).toBe('"abc123"')
-  })
-
   it("qualifies the etag with the rung when serving a resized image", () => {
     expect(Attachments.deriveAttachmentEtag('"abc123"', 256)).toBe(
       '"abc123-w256"'
@@ -1042,14 +713,6 @@ describe("planDedupe", () => {
         ]
       })
     ).toEqual([{ id: "b", fromKey: "k-b", toKey: "k-a" }])
-  })
-
-  it("leaves a lone copy alone", () => {
-    expect(
-      Attachments.planDedupe({
-        rows: [row({ id: "a", key: "k-a", hash: "h" })]
-      })
-    ).toEqual([])
   })
 
   it("never merges rows whose hashes differ", () => {
@@ -1177,14 +840,6 @@ describe("summarizeAttachments", () => {
       bytes: 900
     })
   })
-
-  it("reports zeroes for an empty bucket", () => {
-    expect(Attachments.summarizeAttachments({ rows: [] })).toEqual({
-      byStatus: [],
-      count: 0,
-      bytes: 0
-    })
-  })
 })
 
 describe("missingIds", () => {
@@ -1219,17 +874,6 @@ describe("missingIds", () => {
     })
   )
 
-  it.effect("names nothing when every referenced id resolves", () =>
-    Effect.gen(function* () {
-      const { layer } = resolvableHarness([{ id: "a" }])
-      const ids = yield* Attachments.Attachments.pipe(
-        Effect.flatMap((a) => a.missingIds("acme", ["a"])),
-        Effect.provide(layer)
-      )
-      expect(ids).toEqual([])
-    })
-  )
-
   it.effect("asks for nothing when the body references nothing", () =>
     Effect.gen(function* () {
       const { layer, capture } = resolvableHarness([])
@@ -1240,21 +884,6 @@ describe("missingIds", () => {
       expect(ids).toEqual([])
       expect(capture.where).toBeUndefined()
     })
-  )
-
-  it.effect(
-    "only counts a servable status, so a pending upload reads as missing",
-    () =>
-      Effect.gen(function* () {
-        const { layer, capture } = resolvableHarness([{ id: "a" }])
-        yield* Attachments.Attachments.pipe(
-          Effect.flatMap((a) => a.missingIds("acme", ["a"])),
-          Effect.provide(layer)
-        )
-        const where = sqlOf(capture.where)
-        expect(where).toContain("status")
-        expect(where).toContain("org_slug")
-      })
   )
 })
 

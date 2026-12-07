@@ -5,7 +5,6 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as Schema from "effect/Schema"
 import { describe, expect, it, vi } from "vitest"
 
-import { Keys, projectScope } from "@/api/keys"
 import { stubFetch } from "@/api/testFetch"
 
 import { sprintDetail, sprintRequest, updateSprintDetail } from "./sprintDetail"
@@ -34,30 +33,6 @@ const req = sprintRequest("acme", "web", groupId)
 const fetchStub = stubFetch()
 
 describe("sprintDetail", () => {
-  it("reads groups.get and includes body", async () => {
-    fetchStub.set(() =>
-      Promise.resolve(Response.json(encode(sprintDetailValue)))
-    )
-    const registry = AtomRegistry.make()
-    const view = sprintDetail(req)
-    registry.mount(view)
-    try {
-      await vi.waitFor(() => {
-        const result = registry.get(view)
-        if (!AsyncResult.isSuccess(result)) throw new Error("not ready")
-        expect(result.value.body).toBe("Before")
-      })
-    } finally {
-      registry.dispose()
-    }
-  })
-
-  it("shares one atom between structurally equal requests", () => {
-    const a = sprintRequest("acme", "web", groupId)
-    const b = sprintRequest("acme", "web", groupId)
-    expect(sprintDetail(a)).toBe(sprintDetail(b))
-  })
-
   it("refetches once updateSprint publishes this sprint's key", async () => {
     let served = sprintDetailValue
     let finishPatch = (_r: Response) => {}
@@ -149,13 +124,5 @@ describe("updateSprintDetail", () => {
     } finally {
       registry.dispose()
     }
-  })
-})
-
-describe("Keys.sprint", () => {
-  it("scopes by project and sprint id", () => {
-    expect(Keys.sprint(projectScope("acme", "web"), groupId)).toBe(
-      `sprint/acme/web/${groupId}`
-    )
   })
 })

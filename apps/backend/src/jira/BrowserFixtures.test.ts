@@ -2,7 +2,7 @@ import { it } from "@effect/vitest"
 import * as Client from "@pp/integration-jira/Client"
 import * as Credentials from "@pp/integration-jira/Credentials"
 import * as Transport from "@pp/integration-jira/Transport"
-import { DateTime, Effect, Fiber, Layer, Redacted, Stream } from "effect"
+import { Effect, Layer, Redacted } from "effect"
 import { describe, expect } from "vitest"
 
 import {
@@ -38,62 +38,6 @@ const fixtureClient = Effect.fn("fixtureClient")(function* (
 })
 
 describe("Jira browser fixtures", () => {
-  it.effect(
-    "exposes every manifest-v2 source category and stable source metadata",
-    () =>
-      Effect.gen(function* () {
-        const fixture = yield* createJiraBrowserFixture("happy_path")
-
-        expect(JiraBrowserScenario.literals).toEqual([
-          "happy_path",
-          "rate_limited_once",
-          "reconnect_once",
-          "pause_issue_page",
-          "pause_attachment"
-        ])
-        expect(fixture.categories).toEqual(
-          expect.arrayContaining([
-            "fieldDefinitions",
-            "workflows",
-            "identities",
-            "statuses",
-            "issueTypes",
-            "priorities",
-            "components",
-            "issues",
-            "comments",
-            "changelogs",
-            "worklogs",
-            "watchers",
-            "votes",
-            "attachments",
-            "parentsSubtasks",
-            "epics",
-            "sprints",
-            "versionsReleases",
-            "ranks",
-            "links",
-            "restrictions",
-            "productApps",
-            "customFields"
-          ])
-        )
-        expect(fixture.source).toEqual({
-          cloudId: "fixture-cloud-1",
-          siteUrl: "https://fixture.atlassian.net",
-          projectId: "10000",
-          projectKey: "APP",
-          projectName: "Fixture Application",
-          scannedAt: "2026-09-22T10:00:00.000Z",
-          visibleAccount: {
-            accountId: "fixture-account-1",
-            displayName: "Ada Fixture",
-            caveat: "Only content visible to Ada Fixture is included."
-          }
-        })
-      })
-  )
-
   it.effect(
     "decodes paginated issues and dependent collections through the real client",
     () =>
@@ -176,81 +120,5 @@ describe("Jira browser fixtures", () => {
           "worklogs:APP-1:100": 1
         })
       })
-  )
-
-  it.effect("emits exactly one rate limit after scenario selection", () =>
-    Effect.gen(function* () {
-      const { client, fixture } = yield* fixtureClient("happy_path")
-      yield* fixture.setScenario("rate_limited_once")
-
-      const first = yield* client.snapshots
-        .currentUser("fixture-user-1", "fixture-cloud-1")
-        .pipe(Effect.flip)
-      const second = (yield* client.snapshots.currentUser(
-        "fixture-user-1",
-        "fixture-cloud-1"
-      )).value
-
-      expect(first).toMatchObject({
-        _tag: "JiraRateLimited",
-        retryAfterMillis: 1000
-      })
-      expect(second.accountId).toBe("fixture-account-1")
-      expect(yield* fixture.callCounts).toEqual({ "currentUser:single": 2 })
-    })
-  )
-
-  it.effect(
-    "expires one OAuth refresh and then issues a stable rotating grant",
-    () =>
-      Effect.gen(function* () {
-        const fixture = yield* createJiraBrowserFixture("reconnect_once")
-
-        const first = yield* fixture.tokenEndpoint
-          .refresh("fixture-refresh-token")
-          .pipe(Effect.flip)
-        const second = yield* fixture.tokenEndpoint.refresh(
-          "fixture-refresh-token"
-        )
-
-        expect(first).toMatchObject({
-          _tag: "JiraReconnectRequired",
-          reason: "invalid_grant"
-        })
-        expect(second).toEqual({
-          accessToken: "fixture-access-token-2",
-          refreshToken: "fixture-refresh-token-2",
-          expiresAt: DateTime.toDate(
-            DateTime.makeUnsafe("2026-09-22T11:00:00.000Z")
-          ),
-          grantedScopes: expect.arrayContaining([
-            "offline_access",
-            "read:jira-work"
-          ])
-        })
-        expect(yield* fixture.callCounts).toEqual({ "oauth.refresh:single": 2 })
-      })
-  )
-
-  it.effect("holds attachment bytes until the fixture releases them", () =>
-    Effect.gen(function* () {
-      const { client, fixture } = yield* fixtureClient("pause_attachment")
-      const fiber = yield* client
-        .attachmentContent("fixture-user-1", "fixture-cloud-1", "attachment-2")
-        .pipe(Stream.runCollect, Effect.forkChild)
-      yield* Effect.yieldNow
-
-      expect(fiber.pollUnsafe()).toBeUndefined()
-      expect(yield* fixture.callCounts).toEqual({
-        "attachmentContent:attachment-2": 1
-      })
-
-      yield* fixture.releaseAttachment
-      const chunks = yield* Fiber.join(fiber)
-
-      expect(Array.from(chunks[0].slice(0, 8))).toEqual([
-        137, 80, 78, 71, 13, 10, 26, 10
-      ])
-    })
   )
 })

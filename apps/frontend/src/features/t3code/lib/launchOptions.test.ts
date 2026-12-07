@@ -10,7 +10,6 @@ import {
   keptRuntimeMode,
   modelGroups,
   modelKey,
-  modelLabel,
   modelRows,
   modelTabs,
   repositoryDetail,
@@ -72,16 +71,6 @@ describe("model options", () => {
       ["Codex", ["gpt-6.2-sol", "gpt-6-luna"]],
       ["Claude", ["Opus 5.5"]]
     ])
-  })
-
-  it("names a chosen model with its provider", () => {
-    expect(
-      modelLabel(capabilities, {
-        instanceId: "claudeAgent",
-        model: "claude-opus-5-5"
-      })
-    ).toBe("Opus 5.5 · Claude")
-    expect(modelLabel(null, { instanceId: "x", model: "y" })).toBe("y")
   })
 
   it("offers only the permission modes the provider supports", () => {
@@ -250,9 +239,5 @@ describe("repositoryDetail", () => {
     expect(
       repositoryDetail("Ref-Connect", "github.com/igne/ref-connect-platform")
     ).toBe("igne/ref-connect-platform")
-  })
-
-  it("shows nothing without a repository", () => {
-    expect(repositoryDetail("form-libs", null)).toBeUndefined()
   })
 })

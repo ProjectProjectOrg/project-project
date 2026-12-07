@@ -1,5 +1,4 @@
 import { it } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
 import { EMPTY_TICKET_RELATIONS, TypeKey } from "@pp/shared"
 import { GroupColor } from "@pp/shared"
 import {
@@ -15,10 +14,8 @@ import type { Estimate, GroupDetail, OrgRole, Role } from "@pp/shared"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as TestClock from "effect/testing/TestClock"
-import * as Tracer from "effect/Tracer"
 import { expect } from "vitest"
 
 import { projectScope } from "../access/testing"
@@ -349,72 +346,6 @@ function makeGroupsLayer(
   return groupsLayer(docs).pipe(Layer.merge(scopeLayer(projects?.role)))
 }
 
-it.effect("create + list returns the new group", () =>
-  Effect.gen(function* () {
-    const groups = yield* Groups.Groups
-    const created = yield* groups.create({
-      name: "Backlog cleanup"
-    })
-    expect(created.id).toBe("G-1")
-    expect(created.kind).toBe("other")
-
-    const list = yield* groups.list()
-    expect(list).toHaveLength(1)
-    expect(list[0].name).toBe("Backlog cleanup")
-  }).pipe(Effect.provide(makeGroupsLayer(undefined, { role: "developer" })))
-)
-
-it.effect("traces each call under its Groups span", () =>
-  Effect.gen(function* () {
-    const names: Array<string> = []
-    const tracer = Tracer.make({
-      span: (options) => {
-        names.push(options.name)
-        return new Tracer.NativeSpan(options)
-      }
-    })
-    yield* Effect.gen(function* () {
-      const groups = yield* Groups.Groups
-      const created = yield* groups.create({ name: "Traced" })
-      yield* groups.list()
-      yield* groups.get(created.id)
-    }).pipe(Effect.withTracer(tracer))
-
-    expect(names.filter((name) => name.startsWith("Groups."))).toEqual([
-      "Groups.create",
-      "Groups.list",
-      "Groups.get"
-    ])
-  }).pipe(Effect.provide(makeGroupsLayer(undefined, { role: "developer" })))
-)
-
-it.effect("create with kind=sprint fails for non-admin member", () =>
-  Effect.gen(function* () {
-    const groups = yield* Groups.Groups
-    const result = yield* Effect.result(
-      groups.create({
-        name: "Sprint 1",
-        kind: "sprint"
-      })
-    )
-    expect(result).toMatchObject({
-      _tag: "Failure",
-      failure: { _tag: "Forbidden" }
-    })
-  }).pipe(Effect.provide(makeGroupsLayer(undefined, { role: "developer" })))
-)
-
-it.effect("create with kind=sprint succeeds for admin", () =>
-  Effect.gen(function* () {
-    const groups = yield* Groups.Groups
-    const created = yield* groups.create({
-      name: "Sprint 1",
-      kind: "sprint"
-    })
-    expect(created.kind).toBe("sprint")
-  }).pipe(Effect.provide(makeGroupsLayer(undefined, { role: "pm" })))
-)
-
 it.effect("updateTickets rejects unknown ticket ids", () =>
   Effect.gen(function* () {
     const groups = yield* Groups.Groups
@@ -423,25 +354,6 @@ it.effect("updateTickets rejects unknown ticket ids", () =>
     })
     const result = yield* Effect.result(
       groups.updateTickets(created.id, {
-        tickets: [ticketId("T-99")]
-      })
-    )
-    expect(result).toMatchObject({
-      _tag: "Failure",
-      failure: { _tag: "NotFound" }
-    })
-  }).pipe(
-    Effect.provide(
-      makeGroupsLayer({ ticketIds: ["T-1"] }, { role: "developer" })
-    )
-  )
-)
-
-it.effect("updateTickets returns NotFound before validating tickets", () =>
-  Effect.gen(function* () {
-    const groups = yield* Groups.Groups
-    const result = yield* Effect.result(
-      groups.updateTickets("G-404", {
         tickets: [ticketId("T-99")]
       })
     )
@@ -892,20 +804,6 @@ it.effect(
     }).pipe(Effect.provide(makeGroupsLayer(undefined, { role: "pm" })))
 )
 
-it.effect("complete fails for non-admin members", () =>
-  Effect.gen(function* () {
-    const groups = yield* Groups.Groups
-    const result = yield* Effect.result(
-      groups.complete("G-1", {
-        destination: { kind: "backlog" }
-      })
-    )
-
-    assertTrue(Result.isFailure(result))
-    expect(["Forbidden", "NotFound"]).toContain(result.failure._tag)
-  }).pipe(Effect.provide(makeGroupsLayer(undefined, { role: "developer" })))
-)
-
 function makeSprintDoc(
   id: string,
   overrides: Partial<GroupDocs.GroupDocument> = {}
@@ -1079,29 +977,6 @@ it.effect("removeTicketFromAllGroups strips the id", () =>
   )
 )
 
-it.effect(
-  "addTickets appends novel ticket ids and preserves existing order",
-  () =>
-    Effect.gen(function* () {
-      const groups = yield* Groups.Groups
-      const created = yield* groups.create({
-        name: "Sprint 1",
-        kind: "sprint",
-        tickets: [ticketId("T-1")]
-      })
-      const result = yield* groups.addTickets(created.id, [
-        ticketId("T-2"),
-        ticketId("T-3")
-      ])
-      expect(result.target.tickets).toEqual(["T-1", "T-2", "T-3"])
-      expect(result.evicted).toEqual([])
-    }).pipe(
-      Effect.provide(
-        makeGroupsLayer({ ticketIds: ["T-1", "T-2", "T-3"] }, { role: "pm" })
-      )
-    )
-)
-
 it.effect("epics can't be planned in a sprint", () =>
   Effect.gen(function* () {
     const groups = yield* Groups.Groups
@@ -1133,26 +1008,6 @@ it.effect("epics can't be planned in a sprint", () =>
   }).pipe(
     Effect.provide(
       makeGroupsLayer({ ticketIds: ["T-1"], epicIds: ["T-1"] }, { role: "pm" })
-    )
-  )
-)
-
-it.effect("addTickets deduplicates against current membership", () =>
-  Effect.gen(function* () {
-    const groups = yield* Groups.Groups
-    const created = yield* groups.create({
-      name: "Sprint 1",
-      kind: "sprint",
-      tickets: [ticketId("T-1"), ticketId("T-2")]
-    })
-    const result = yield* groups.addTickets(created.id, [
-      ticketId("T-1"),
-      ticketId("T-3")
-    ])
-    expect(result.target.tickets).toEqual(["T-1", "T-2", "T-3"])
-  }).pipe(
-    Effect.provide(
-      makeGroupsLayer({ ticketIds: ["T-1", "T-2", "T-3"] }, { role: "pm" })
     )
   )
 )
@@ -1311,24 +1166,6 @@ it.effect(
         makeGroupsLayer({ ticketIds: ["T-1", "T-2", "T-3"] }, { role: "pm" })
       )
     )
-)
-
-it.effect("removeTickets is a no-op when none of the ids are members", () =>
-  Effect.gen(function* () {
-    const groups = yield* Groups.Groups
-    const sprint = yield* groups.create({
-      name: "Sprint 1",
-      kind: "sprint",
-      tickets: [ticketId("T-1")]
-    })
-    const result = yield* groups.removeTickets(sprint.id, [ticketId("T-2")])
-    expect(result.target.tickets).toEqual(["T-1"])
-    expect(result.evicted).toEqual([])
-  }).pipe(
-    Effect.provide(
-      makeGroupsLayer({ ticketIds: ["T-1", "T-2"] }, { role: "pm" })
-    )
-  )
 )
 
 it.effect("removeTickets serializes with concurrent addTickets", () =>

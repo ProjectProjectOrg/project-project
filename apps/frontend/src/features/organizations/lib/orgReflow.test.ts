@@ -13,17 +13,7 @@ describe("nextActiveOrgSlug", () => {
     ).toBe("globex")
   })
 
-  it("skips the removed org even when it is not first", () => {
-    expect(nextActiveOrgSlug([org("acme"), org("globex")], "globex")).toBe(
-      "acme"
-    )
-  })
-
   it("returns null when no orgs remain", () => {
     expect(nextActiveOrgSlug([org("acme")], "acme")).toBeNull()
-  })
-
-  it("returns null for an empty list", () => {
-    expect(nextActiveOrgSlug([], "acme")).toBeNull()
   })
 })

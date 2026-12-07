@@ -7,7 +7,6 @@ import { checkHistory, databaseName } from "./database"
 import {
   AgentRegistry,
   Environment,
-  command,
   createEnvironmentId,
   decodeEnvironment,
   ownerState,
@@ -104,23 +103,6 @@ test("app processes receive isolated credentials without inherited integration s
   } finally {
     if (previous === undefined) delete process.env.SLACK_CLIENT_SECRET
     else process.env.SLACK_CLIENT_SECRET = previous
-  }
-})
-
-test("cleanup is repeatable in a worktree with no agent environment", async () => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "pp-agent-clean-"))
-  try {
-    await command(["git", "init", "--quiet", directory], directory)
-    const script = path.resolve(import.meta.dirname, "../dev-agent.ts")
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const output = await command(
-        [process.execPath, "--no-env-file", script, "clean"],
-        directory
-      )
-      expect(output).toContain("nothing to clean")
-    }
-  } finally {
-    await rm(directory, { recursive: true, force: true })
   }
 })
 

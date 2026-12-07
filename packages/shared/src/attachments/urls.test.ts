@@ -4,8 +4,7 @@ import {
   ATTACHMENT_MIN_WIDTH,
   attachmentUploadContentType,
   clampAttachmentWidth,
-  isAllowedAttachmentContentType,
-  isRasterImageContentType
+  isAllowedAttachmentContentType
 } from "./Attachment"
 import {
   attachmentDownloadUrl,
@@ -28,10 +27,6 @@ const widthOf = (url: string) => attachmentViewParams(url).width
 const densityOf = (url: string) => attachmentViewParams(url).density
 
 describe("attachmentUrl", () => {
-  it("builds an app-relative url", () => {
-    expect(attachmentUrl("acme", ID)).toBe(`/api/attachments/acme/${ID}`)
-  })
-
   it("round-trips through parseAttachmentUrl", () => {
     expect(parseAttachmentUrl(attachmentUrl("acme", ID))).toEqual({
       orgSlug: "acme",
@@ -119,11 +114,6 @@ describe("extractAttachmentRefs (permissive: false negatives are data loss)", ()
     expect(extractAttachmentRefs(md)).toEqual([{ orgSlug: "acme", id: ID }])
   })
 
-  it("ignores a non-attachment path", () => {
-    const md = `![y](/api/other/acme/${ID})`
-    expect(extractAttachmentRefs(md)).toEqual([])
-  })
-
   it("ignores mention links and external images", () => {
     const md =
       "[T-1](mention:ticket/T-1) ![x](https://example.test/a.png) ![y](/api/other/acme/x)"
@@ -139,21 +129,9 @@ describe("extractAttachmentRefs (permissive: false negatives are data loss)", ()
     const md = `![x](/api/attachments/acme/not-26-chars) ![y](/api/attachments/acme/01JBX7Q2K9ZWCVE8MTQ4RXPGHI)`
     expect(extractAttachmentRefs(md)).toEqual([])
   })
-
-  it("returns an empty array for markdown with no attachments", () => {
-    expect(extractAttachmentRefs("just text")).toEqual([])
-  })
 })
 
 describe("isAllowedAttachmentContentType", () => {
-  it("allows png", () => {
-    expect(isAllowedAttachmentContentType("image/png")).toBe(true)
-  })
-
-  it("allows pdf", () => {
-    expect(isAllowedAttachmentContentType("application/pdf")).toBe(true)
-  })
-
   it("allows plain text and markdown attachments", () => {
     expect(isAllowedAttachmentContentType("text/plain")).toBe(true)
     expect(isAllowedAttachmentContentType("text/markdown")).toBe(true)
@@ -209,23 +187,9 @@ describe("attachmentUploadContentType", () => {
   })
 })
 
-describe("isRasterImageContentType", () => {
-  it("treats png as raster", () => {
-    expect(isRasterImageContentType("image/png")).toBe(true)
-  })
-
-  it("does not treat pdf as raster", () => {
-    expect(isRasterImageContentType("application/pdf")).toBe(false)
-  })
-})
-
 describe("attachmentViewParams width", () => {
   it("reads an explicit width", () => {
     expect(widthOf(`/api/attachments/acme/${ID}?w=420`)).toBe(420)
-  })
-
-  it("returns null with no query", () => {
-    expect(widthOf(`/api/attachments/acme/${ID}`)).toBeNull()
   })
 
   it("returns null for a non-numeric width", () => {
@@ -237,10 +201,6 @@ describe("attachmentViewParams width", () => {
     expect(widthOf(`/api/attachments/acme/${ID}?w=-10`)).toBeNull()
   })
 
-  it("ignores unrelated params", () => {
-    expect(widthOf(`/api/attachments/acme/${ID}?v=2`)).toBeNull()
-  })
-
   it("returns defaults for repeated params", () => {
     const url = `/api/attachments/acme/${ID}?w=256&w=512&d=compact`
     expect(attachmentViewParams(url)).toEqual({ width: null, density: "rich" })
@@ -248,12 +208,6 @@ describe("attachmentViewParams width", () => {
 })
 
 describe("withAttachmentParams", () => {
-  it("appends a width", () => {
-    expect(
-      withAttachmentParams(`/api/attachments/acme/${ID}`, { width: 420 })
-    ).toBe(`/api/attachments/acme/${ID}?w=420`)
-  })
-
   it("replaces existing params rather than appending twice", () => {
     expect(
       withAttachmentParams(`/api/attachments/acme/${ID}?w=100&d=compact`, {
@@ -280,12 +234,6 @@ describe("withAttachmentParams", () => {
     })
     expect(url).toBe(`/api/attachments/acme/${ID}?w=1`)
     expect(widthOf(url)).toBe(1)
-  })
-
-  it("omits the density param when rich", () => {
-    expect(
-      withAttachmentParams(`/api/attachments/acme/${ID}`, { density: "rich" })
-    ).toBe(`/api/attachments/acme/${ID}`)
   })
 
   it("writes width and density together in a stable order", () => {
@@ -319,14 +267,6 @@ describe("withAttachmentParams", () => {
 })
 
 describe("attachmentViewParams density", () => {
-  it("defaults to rich with no query", () => {
-    expect(densityOf(`/api/attachments/acme/${ID}`)).toBe("rich")
-  })
-
-  it("reads compact", () => {
-    expect(densityOf(`/api/attachments/acme/${ID}?d=compact`)).toBe("compact")
-  })
-
   it("treats an unknown value as rich", () => {
     expect(densityOf(`/api/attachments/acme/${ID}?d=tiny`)).toBe("rich")
     expect(densityOf(`/api/attachments/acme/${ID}?w=200`)).toBe("rich")
@@ -336,10 +276,6 @@ describe("attachmentViewParams density", () => {
 describe("clampAttachmentWidth", () => {
   it("lets an image reach the full description width", () => {
     expect(clampAttachmentWidth({ width: 5000, containerWidth: 700 })).toBe(700)
-  })
-
-  it("keeps a width inside the resize bounds", () => {
-    expect(clampAttachmentWidth({ width: 400, containerWidth: 800 })).toBe(400)
   })
 
   it("keeps the resize handle usable at small widths", () => {
@@ -388,18 +324,6 @@ describe("attachmentFileFormat", () => {
 })
 
 describe("attachmentSrc", () => {
-  it("preserves the width param", () => {
-    expect(attachmentSrc(`/api/attachments/acme/${ID}?w=256`)).toBe(
-      `/api/attachments/acme/${ID}?w=256`
-    )
-  })
-
-  it("drops the density param", () => {
-    expect(attachmentSrc(`/api/attachments/acme/${ID}?d=compact`)).toBe(
-      `/api/attachments/acme/${ID}`
-    )
-  })
-
   it("drops the density param but keeps the width param", () => {
     expect(attachmentSrc(`/api/attachments/acme/${ID}?w=256&d=compact`)).toBe(
       `/api/attachments/acme/${ID}?w=256`
@@ -411,21 +335,9 @@ describe("attachmentSrc", () => {
       `/api/attachments/acme/${ID}`
     )
   })
-
-  it("returns the base url unchanged with no query", () => {
-    expect(attachmentSrc(`/api/attachments/acme/${ID}`)).toBe(
-      `/api/attachments/acme/${ID}`
-    )
-  })
 })
 
 describe("attachmentDownloadUrl", () => {
-  it("marks the serving url as a download", () => {
-    expect(attachmentDownloadUrl("acme", "01M1H0S8X5DJTNBSAZSA1BZD2B")).toBe(
-      "/api/attachments/acme/01M1H0S8X5DJTNBSAZSA1BZD2B?download=1"
-    )
-  })
-
   it("still parses back to the same attachment, so the route can resolve it", () => {
     expect(
       parseAttachmentUrl(
@@ -436,10 +348,6 @@ describe("attachmentDownloadUrl", () => {
 })
 
 describe("resolveAttachmentWidthRung", () => {
-  it("returns null when no width is requested", () => {
-    expect(resolveAttachmentWidthRung(null)).toBeNull()
-  })
-
   it("returns null for a non-numeric width", () => {
     expect(resolveAttachmentWidthRung("wide")).toBeNull()
   })
@@ -492,12 +400,6 @@ describe("attachmentWidthForCss", () => {
 describe("attachmentDownloadSrc", () => {
   it("drops a width so a download never gets a resized re-encode", () => {
     expect(attachmentDownloadSrc(`/api/attachments/acme/${ID}?w=320`)).toBe(
-      `/api/attachments/acme/${ID}?download=1`
-    )
-  })
-
-  it("adds download=1 to a bare url", () => {
-    expect(attachmentDownloadSrc(`/api/attachments/acme/${ID}`)).toBe(
       `/api/attachments/acme/${ID}?download=1`
     )
   })

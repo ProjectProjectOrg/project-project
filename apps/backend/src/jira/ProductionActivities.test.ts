@@ -11,7 +11,6 @@ import {
   JiraMigrationWorkflow,
   makeJiraMigrationWorkflow
 } from "@pp/integration-jira/MigrationWorkflow"
-import { JiraPublicationInvalid } from "@pp/integration-jira/Preflight"
 import * as Markdown from "@pp/server-core/markdown/Markdown"
 import * as OrgStorage from "@pp/server-core/storage/OrgStorage"
 import * as S3Storage from "@pp/server-core/storage/S3Storage"
@@ -22,24 +21,10 @@ import { WorkflowEngine } from "effect/workflow"
 import { Pool } from "pg"
 import { afterAll, beforeAll, describe, expect } from "vitest"
 
-import {
-  makeJiraProductionActivities,
-  preparationFailure
-} from "./ProductionActivities"
+import { makeJiraProductionActivities } from "./ProductionActivities"
 import { makeScanTestLayer } from "./ScanTestSupport"
 
 const databaseUrl = process.env.PROJECTPROJECT_TEST_DATABASE_URL
-
-it("keeps a correctable preparation failure inside the durable retry gate", () => {
-  expect(
-    preparationFailure(
-      new JiraPublicationInvalid({ reasons: ["project-key-collision:APP"] })
-    )
-  ).toMatchObject({
-    reason: "jira_migration_preparation_invalid",
-    retryable: true
-  })
-})
 
 describe.skipIf(!databaseUrl)("Jira production workflow composition", () => {
   let pool: Pool

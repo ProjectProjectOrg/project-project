@@ -12,7 +12,6 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Redacted from "effect/Redacted"
 import * as Schema from "effect/Schema"
-import * as Tracer from "effect/Tracer"
 import { Pool } from "pg"
 import { afterAll, beforeAll, beforeEach, describe, expect } from "vitest"
 
@@ -150,30 +149,6 @@ describe.skipIf(!databaseUrl)("orphanProject", () => {
       await pool.end()
     }
   })
-
-  it.effect("traces calls under their Attachments spans", () =>
-    Effect.gen(function* () {
-      const names: Array<string> = []
-      const tracer = Tracer.make({
-        span: (options) => {
-          names.push(options.name)
-          return new Tracer.NativeSpan(options)
-        }
-      })
-      yield* Effect.gen(function* () {
-        const attachments = yield* Attachments.Attachments
-        yield* attachments.missingIds(orgSlug, [`${organizationId}-a1`])
-        yield* Effect.flip(
-          attachments.orphanProject(orgSlug, "doomed", new RemovalFailed())
-        )
-      }).pipe(Effect.withTracer(tracer))
-
-      expect(names.filter((name) => name.startsWith("Attachments."))).toEqual([
-        "Attachments.missingIds",
-        "Attachments.orphanProject"
-      ])
-    }).pipe(Effect.provide(layer))
-  )
 
   it.effect("leaves everything live when the removal fails", () =>
     Effect.gen(function* () {

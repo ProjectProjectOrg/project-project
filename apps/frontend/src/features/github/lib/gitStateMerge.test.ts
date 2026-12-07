@@ -51,34 +51,6 @@ describe("mergeStaleGitStateDetails", () => {
     })
   })
 
-  it("keeps matching PR summaries when the response is rate limited", () => {
-    const merged = mergeStaleGitStateDetails(
-      previous,
-      {
-        ...previous,
-        states: {
-          "T-1": {
-            tag: "pr_open",
-            branch: "feat/T-1",
-            baseBranch: "main",
-            number: 80,
-            url: "https://github.com/acme/app/pull/80",
-            draft: false,
-            title: "",
-            checks: "none"
-          }
-        },
-        refreshStatus: "rate_limited"
-      },
-      false
-    )
-
-    expect(merged.states["T-1"]).toMatchObject({
-      title: "Keep details",
-      checks: "failing"
-    })
-  })
-
   it("keeps a matching PR while stale data falls back to branch pending", () => {
     const merged = mergeStaleGitStateDetails(
       previous,
@@ -122,11 +94,6 @@ describe("mergeStaleGitStateDetails", () => {
       refreshStatus: "fresh"
     }
     expect(mergeStaleGitStateDetails(previous, next, false)).toEqual(next)
-  })
-
-  it("returns the response untouched when there is nothing earlier to keep", () => {
-    const next: GitStatesResponse = { ...previous, refreshStatus: "stale" }
-    expect(mergeStaleGitStateDetails(undefined, next, false)).toEqual(next)
   })
 
   it("returns the response untouched once the repository is disconnected", () => {

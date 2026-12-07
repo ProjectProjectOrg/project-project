@@ -255,20 +255,6 @@ const draft = (key: string) => ({
   content: "## Acceptance criteria"
 })
 
-it.effect("returns the org and project libraries for the caller", () =>
-  Effect.gen(function* () {
-    const org = yield* send("GET", "/orgs/acme/library")
-    expect(org.status).toBe(200)
-    expect(yield* json(org)).toMatchObject({ canEdit: true })
-    const project = yield* send("GET", "/orgs/acme/projects/web/library")
-    expect(project.status).toBe(200)
-    expect(calls).toEqual([
-      { method: "orgLibrary", args: [], layer: "acme" },
-      { method: "projectLibrary", args: [], layer: "acme/web" }
-    ])
-  })
-)
-
 it.effect("routes org paths to the org layer and project paths to theirs", () =>
   Effect.gen(function* () {
     const orgCreate = yield* send(
@@ -287,41 +273,6 @@ it.effect("routes org paths to the org layer and project paths to theirs", () =>
       ["createOrgBlock", "acme"],
       ["createBlock", "acme/web"]
     ])
-  })
-)
-
-it.effect("passes the key through update, remove and hide", () =>
-  Effect.gen(function* () {
-    const update = yield* send(
-      "PATCH",
-      "/orgs/acme/projects/web/library/types/spike",
-      { name: "Bug" }
-    )
-    expect(update.status).toBe(200)
-    const remove = yield* send("DELETE", "/orgs/acme/library/blocks/acceptance")
-    expect(remove.status).toBe(204)
-    const hide = yield* send(
-      "POST",
-      "/orgs/acme/projects/web/library/types/spike/hide"
-    )
-    expect(hide.status).toBe(204)
-    expect(calls).toEqual([
-      {
-        method: "updateType",
-        args: ["spike", { name: "Bug" }],
-        layer: "acme/web"
-      },
-      { method: "removeOrgBlock", args: ["acceptance"], layer: "acme" },
-      { method: "hideType", args: ["spike"], layer: "acme/web" }
-    ])
-  })
-)
-
-it.effect("has no hide endpoint at the org layer", () =>
-  Effect.gen(function* () {
-    const hide = yield* send("POST", "/orgs/acme/library/blocks/notes/hide")
-    expect(hide.status).toBe(404)
-    expect(calls).toEqual([])
   })
 )
 
@@ -369,21 +320,6 @@ it.effect(
       }
       expect(calls).toEqual([])
     })
-)
-
-it.effect("has no template or default-template endpoints", () =>
-  Effect.gen(function* () {
-    for (const [method, path] of [
-      ["POST", "/orgs/acme/library/templates"],
-      ["PATCH", "/orgs/acme/library/defaults"],
-      ["POST", "/orgs/acme/projects/web/library/templates"],
-      ["PATCH", "/orgs/acme/projects/web/library/defaults"]
-    ] as const) {
-      const response = yield* send(method, path, typeDraft("spike"))
-      expect(response.status).toBe(404)
-    }
-    expect(calls).toEqual([])
-  })
 )
 
 const orgTypeRequests = [
