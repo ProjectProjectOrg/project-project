@@ -49,6 +49,7 @@ import {
   TicketStatus,
   EPIC_TYPE,
   agentAssigneeIds,
+  foldForSearch,
   type ProjectKeys
 } from "@pp/shared"
 import {
@@ -62,7 +63,6 @@ import {
   exists,
   getTableColumns,
   gt,
-  ilike,
   inArray,
   isNotNull,
   isNull,
@@ -1169,10 +1169,10 @@ const ticketWhereConditions = (
 const searchCondition = (q: string | undefined) => {
   const needle = q?.trim()
   if (!needle) return undefined
-  const pattern = escapedLikePattern(needle)
+  const pattern = escapedLikePattern(foldForSearch(needle))
   return or(
-    ilike(ticketIndex.title, pattern),
-    ilike(ticketIndex.ticketId, pattern)
+    drizzleSql`replace(lower(${ticketIndex.title}), 'ς', 'σ') like ${pattern}`,
+    drizzleSql`lower(${ticketIndex.ticketId}) like ${pattern}`
   )
 }
 
