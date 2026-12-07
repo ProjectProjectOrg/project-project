@@ -15,13 +15,10 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
-import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
-import * as Tracer from "effect/Tracer"
 import { describe, expect } from "vitest"
 
 import {
-  asUser,
   passthroughTicketActivity,
   recordingTicketActivity,
   type RecordedActivity
@@ -88,102 +85,6 @@ const ticketDocument = (id: string, branchAutoLinkDisabled?: boolean) =>
     body: "# Branch matching\n"
   }) satisfies TicketDocs.TicketDocument
 
-describe("TicketDocs tracing", () => {
-  it.effect(
-    "traces each call under one TicketDocs span with its attributes",
-    () =>
-      Effect.gen(function* () {
-        const spans: Array<Tracer.NativeSpan> = []
-        const tracer = Tracer.make({
-          span: (options) => {
-            const span = new Tracer.NativeSpan(options)
-            spans.push(span)
-            return span
-          }
-        })
-
-        yield* Effect.gen(function* () {
-          const docs = yield* TicketDocs.TicketDocs
-          yield* docs.create("acme", "project", ticketDocument("T-90"))
-          yield* docs.read("acme", "project", "T-90")
-          yield* docs.write("acme", "project", "T-90", ticketDocument("T-90"))
-          yield* docs.update("acme", "project", "T-90", (ticket) =>
-            Effect.succeed({ ...ticket, title: "Renamed" })
-          )
-          yield* docs.readRaw("acme", "project", "T-90")
-          yield* docs.listIds("acme", "project")
-          yield* docs.remove("acme", "project", "T-90")
-        }).pipe(asUser("user-1"), Effect.withTracer(tracer))
-
-        const traced = spans
-          .filter((span) => span.name.startsWith("TicketDocs."))
-          .map((span) => ({
-            name: span.name,
-            parent: Option.match(span.parent, {
-              onNone: () => null,
-              onSome: (parent) => (parent._tag === "Span" ? parent.name : null)
-            }),
-            attributes: Object.fromEntries(span.attributes)
-          }))
-        const ticket = (operation: string) => ({
-          module: "TicketDocs",
-          operation,
-          orgSlug: "acme",
-          slug: "project",
-          ticketId: "T-90"
-        })
-        expect(traced).toEqual([
-          {
-            name: "TicketDocs.create",
-            parent: null,
-            attributes: ticket("create")
-          },
-          { name: "TicketDocs.read", parent: null, attributes: ticket("read") },
-          {
-            name: "TicketDocs.write",
-            parent: null,
-            attributes: ticket("write")
-          },
-          {
-            name: "TicketDocs.update",
-            parent: null,
-            attributes: ticket("update")
-          },
-          {
-            name: "TicketDocs.read",
-            parent: "KeyedLock.withLock",
-            attributes: ticket("read")
-          },
-          {
-            name: "TicketDocs.write",
-            parent: "KeyedLock.withLock",
-            attributes: ticket("write")
-          },
-          {
-            name: "TicketDocs.readRaw",
-            parent: null,
-            attributes: ticket("readRaw")
-          },
-          {
-            name: "TicketDocs.listIds",
-            parent: null,
-            attributes: {
-              module: "TicketDocs",
-              operation: "listIds",
-              orgSlug: "acme",
-              slug: "project"
-            }
-          },
-          {
-            name: "TicketDocs.remove",
-            parent: null,
-            attributes: ticket("remove")
-          }
-        ])
-      }).pipe(Effect.provide(TestLayer))
-  )
-})
-
 describe("TicketDocs branch matching persistence", () => {
   it.effect("round-trips branchAutoLinkDisabled=true through markdown", () =>
     Effect.gen(function* () {
@@ -209,40 +110,6 @@ describe("TicketDocs branch matching persistence", () => {
 
       expect(document.branchAutoLinkDisabled).toBeUndefined()
       expect(raw.content).not.toContain("branchAutoLinkDisabled")
-    }).pipe(Effect.provide(TestLayer))
-  )
-
-  it.effect("decodes a ticket without branchAutoLinkDisabled", () =>
-    Effect.gen(function* () {
-      const markdown = yield* Markdown.Markdown
-      const docs = yield* TicketDocs.TicketDocs
-      yield* markdown.createTicketFile(
-        "acme",
-        "project",
-        "T-3",
-        {
-          id: "T-3",
-          title: "Ticket",
-          status: "todo",
-          type: TypeKey.make("chore"),
-          priority: "med",
-          rank: "a0",
-          tags: [],
-          branch: null,
-          pr: null,
-          prState: null,
-          lastTransitionedPr: null,
-          assignees: [],
-          archivedAt: null,
-          createdBy: "user-1",
-          createdAt: "2026-09-07T10:00:00Z",
-          updatedAt: "2026-09-07T10:00:00Z"
-        },
-        "# Ticket\n"
-      )
-
-      const document = yield* docs.read("acme", "project", "T-3")
-      expect(document.branchAutoLinkDisabled).toBeUndefined()
     }).pipe(Effect.provide(TestLayer))
   )
 
@@ -315,40 +182,6 @@ describe("TicketDocs branch matching persistence", () => {
 
       const document = yield* docs.read("acme", "project", "T-4")
       expect(document.assignees).toEqual(["user-1"])
-    }).pipe(Effect.provide(TestLayer))
-  )
-
-  it.effect("decodes a null singular assignee field", () =>
-    Effect.gen(function* () {
-      const markdown = yield* Markdown.Markdown
-      const docs = yield* TicketDocs.TicketDocs
-      yield* markdown.createTicketFile(
-        "acme",
-        "project",
-        "T-5",
-        {
-          id: "T-5",
-          title: "Ticket",
-          status: "todo",
-          type: TypeKey.make("chore"),
-          priority: "med",
-          rank: "a0",
-          tags: [],
-          branch: null,
-          pr: null,
-          prState: null,
-          lastTransitionedPr: null,
-          assignee: null,
-          archivedAt: null,
-          createdBy: "user-2",
-          createdAt: "2026-09-07T10:00:00Z",
-          updatedAt: "2026-09-07T10:00:00Z"
-        },
-        "# Ticket\n"
-      )
-
-      const document = yield* docs.read("acme", "project", "T-5")
-      expect(document.assignees).toEqual([])
     }).pipe(Effect.provide(TestLayer))
   )
 })

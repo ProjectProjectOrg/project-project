@@ -4,10 +4,7 @@ import * as Layer from "effect/Layer"
 import { describe, expect } from "vitest"
 
 import { databaseLayer } from "../test/database"
-import { everhourSpans } from "../test/tracing"
-import { EverhourApiKeys } from "./ApiKeys"
 import * as Client from "./Client"
-import { EverhourHost } from "./Host"
 import * as TimeTracking from "./TimeTracking"
 import * as Webhooks from "./Webhooks"
 
@@ -173,39 +170,3 @@ const dispatchedForUnknown: Array<{
 }> = []
 const recordingTimeTrackingFixtureUnknown =
   recordingTimeTracking(dispatchedForUnknown)
-
-describe("EverhourWebhooks tracing", () => {
-  const knownSecretDb = databaseLayer(({ sql }) =>
-    Effect.succeed(sql.includes("webhook_secret") ? [["link-1"]] : [])
-  )
-
-  it.effect("traces handle with the time-tracking call under it", () =>
-    Effect.gen(function* () {
-      const webhooks = yield* Webhooks.EverhourWebhooks
-      const spans = yield* everhourSpans(
-        webhooks.handle({ secret: "good", body })
-      )
-      expect(spans).toEqual([
-        { name: "EverhourWebhooks.handle", parent: null },
-        {
-          name: "EverhourTimeTracking.applyWebhookTimeEvent",
-          parent: "EverhourWebhooks.handle"
-        }
-      ])
-    }).pipe(
-      Effect.provide(
-        Webhooks.layer.pipe(
-          Layer.provide(TimeTracking.layer),
-          Layer.provide(
-            Layer.mergeAll(
-              Layer.mock(Client.Everhour, {}),
-              Layer.mock(EverhourHost, {}),
-              Layer.mock(EverhourApiKeys, {})
-            )
-          ),
-          Layer.provide(knownSecretDb)
-        )
-      )
-    )
-  )
-})

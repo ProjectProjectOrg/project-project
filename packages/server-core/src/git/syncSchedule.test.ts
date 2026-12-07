@@ -4,8 +4,6 @@ import { isoDate } from "../tickets/testing"
 import {
   nextDiscoveryAt,
   nextTicketCheckAt,
-  SYNC_PRIORITY,
-  ticketPriority,
   type DiscoveryTiming,
   type TicketTiming
 } from "./syncSchedule"
@@ -68,18 +66,6 @@ describe("nextTicketCheckAt", () => {
         )
       )
     ).toBe(20)
-  })
-})
-
-describe("ticketPriority", () => {
-  it("puts active pull requests before quiet ones and branches last", () => {
-    expect(ticketPriority(ticket({}))).toBe(SYNC_PRIORITY.activePullRequest)
-    expect(ticketPriority(ticket({ lastActivityAt: anHourAgo }))).toBe(
-      SYNC_PRIORITY.quietPullRequest
-    )
-    expect(ticketPriority(ticket({ load: "branch" }))).toBe(
-      SYNC_PRIORITY.branch
-    )
   })
 })
 

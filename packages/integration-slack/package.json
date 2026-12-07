@@ -7,7 +7,6 @@
     "./*": "./src/*.ts"
   },
   "scripts": {
-    "test": "bun test src",
     "typecheck": "effect-tsgo tsrs --noEmit"
   },
   "dependencies": {

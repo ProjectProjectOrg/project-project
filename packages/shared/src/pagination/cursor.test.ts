@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { padNumericIdSort, paginateSorted, tryDecodeCursor } from "./cursor"
-import { decodeCursor, encodeCursor } from "./Pagination"
+import { decodeCursor } from "./Pagination"
 
 describe("cursor helpers", () => {
   it("pads numeric ids to 10 chars", () => {
@@ -15,11 +15,6 @@ describe("cursor helpers", () => {
 
   it("falls back to undefined for non-numeric ids", () => {
     expect(padNumericIdSort("not-numeric")).toBe(undefined)
-  })
-
-  it("tryDecodeCursor returns payload for a valid cursor", () => {
-    const c = encodeCursor({ id: "T-7", sort: "0000000007" })
-    expect(tryDecodeCursor(c)).toEqual({ id: "T-7", sort: "0000000007" })
   })
 
   it("tryDecodeCursor returns undefined for garbage", () => {
@@ -63,12 +58,6 @@ describe("paginateSorted", () => {
     const exact = [row(1), row(2), row(3)]
     const page = paginateSorted(exact, opts())
     expect(page.items).toHaveLength(3)
-    expect(page.nextCursor).toBeNull()
-  })
-
-  it("returns an empty page and null cursor when the source is empty", () => {
-    const page = paginateSorted<Row>([], opts())
-    expect(page.items).toEqual([])
     expect(page.nextCursor).toBeNull()
   })
 

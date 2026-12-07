@@ -15,12 +15,6 @@ const id = Schema.decodeSync(TicketId)
 const rank = Schema.decodeSync(TicketRank)("m")
 
 describe("applyTicketPatch", () => {
-  it("overrides only the provided fields", () => {
-    const next = applyTicketPatch(base, { priority: "high" })
-    expect(next.priority).toBe("high")
-    expect(next.title).toBe("Before")
-  })
-
   it("clears the estimate on null and keeps it when the patch omits it", () => {
     const estimated = {
       ...base,
@@ -31,11 +25,6 @@ describe("applyTicketPatch", () => {
       unit: "tshirt",
       value: "M"
     })
-  })
-
-  it("ignores body, which is not part of a list row", () => {
-    const next = applyTicketPatch(base, { body: "After" })
-    expect(next).not.toHaveProperty("body", "After")
   })
 })
 

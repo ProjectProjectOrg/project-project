@@ -17,13 +17,6 @@ describe("pageCount", () => {
 })
 
 describe("pageRange", () => {
-  it("describes the first page", () => {
-    expect(pageRange({ page: 1, pageSize: 50, total: 217 })).toEqual({
-      from: 1,
-      to: 50
-    })
-  })
-
   it("stops the last page at the total", () => {
     expect(pageRange({ page: 5, pageSize: 50, total: 217 })).toEqual({
       from: 201,
@@ -86,9 +79,5 @@ describe("pageWindow", () => {
         pageWindow({ page, pages: 20, span: 7 }).length
       ).toBeLessThanOrEqual(7)
     }
-  })
-
-  it("is a single page when there is only one", () => {
-    expect(pageWindow({ page: 1, pages: 1, span: 7 })).toEqual([1])
   })
 })

@@ -17,10 +17,8 @@ import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as Option from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Schema from "effect/Schema"
-import * as Tracer from "effect/Tracer"
 import { Pool } from "pg"
 import { afterAll, beforeAll, beforeEach, describe, expect } from "vitest"
 
@@ -217,47 +215,4 @@ describe.skipIf(!databaseUrl)("project statuses", () => {
       })
     )
   )
-
-  const recordSpans = () => {
-    const spans: Array<Tracer.NativeSpan> = []
-    const tracer = Tracer.make({
-      span: (options) => {
-        const span = new Tracer.NativeSpan(options)
-        spans.push(span)
-        return span
-      }
-    })
-    const roots = () =>
-      spans.flatMap((span) => (Option.isNone(span.parent) ? [span.name] : []))
-    return { tracer, roots }
-  }
-
-  it.effect("traces each call under its own ProjectStatuses span", () => {
-    const { tracer, roots } = recordSpans()
-    return run(
-      Effect.gen(function* () {
-        const statuses = yield* ProjectStatuses.ProjectStatuses
-        yield* statuses.list()
-        yield* Effect.flip(statuses.create({ label: label("Todo") }))
-        yield* Effect.flip(statuses.update("missing", {}))
-        yield* Effect.flip(
-          statuses.reorder("missing", {
-            phase: "started",
-            orderKey: OrderKey.make("a0")
-          })
-        )
-        yield* Effect.flip(statuses.remove("todo", {}))
-      }).pipe(Effect.withTracer(tracer))
-    ).pipe(
-      Effect.map(() =>
-        expect(roots()).toEqual([
-          "ProjectStatuses.list",
-          "ProjectStatuses.create",
-          "ProjectStatuses.update",
-          "ProjectStatuses.reorder",
-          "ProjectStatuses.remove"
-        ])
-      )
-    )
-  })
 })

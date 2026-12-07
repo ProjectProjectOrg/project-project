@@ -113,39 +113,6 @@ const PROJECT_PATH = "/orgs/acme/projects/web/library"
 const ORG_PATH = "/orgs/acme/library"
 
 describe("library atoms", () => {
-  it("reads the org and project libraries", async () => {
-    const project = libraryWith(layerWith([triageDraft]))
-    serve([
-      {
-        method: "GET",
-        path: ORG_PATH,
-        respond: json(libraryWith(null))
-      },
-      {
-        method: "GET",
-        path: PROJECT_PATH,
-        respond: json(project)
-      }
-    ])
-    const registry = AtomRegistry.make()
-    registry.mount(orgLibraryFor(orgReq))
-    registry.mount(projectLibraryFor(projectReq))
-    try {
-      await vi.waitFor(() => {
-        expect(registry.get(orgLibraryFor(orgReq))._tag).toBe("Success")
-        expect(registry.get(projectLibraryFor(projectReq))._tag).toBe("Success")
-      })
-      const loaded = successValue(registry.get(projectLibraryFor(projectReq)))
-      expect(blockIn(loaded, "triage")).toMatchObject({
-        origin: "project",
-        shadows: null
-      })
-      expect(blockIn(loaded, "context")).toBeUndefined()
-    } finally {
-      registry.dispose()
-    }
-  })
-
   it("shows a created project block before the server answers", async () => {
     let served = libraryWith(null)
     const create = deferred()

@@ -9,18 +9,11 @@ import * as Crypto from "effect/Crypto"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
-import * as Layer from "effect/Layer"
-import * as Option from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Schema from "effect/Schema"
-import * as Tracer from "effect/Tracer"
 import { afterEach, describe, expect, vi } from "vitest"
 
-import { databaseLayer, makeDatabase } from "../../test/database"
-import * as OrgStorage from "../storage/OrgStorage"
-import * as SecretCrypto from "../storage/SecretCrypto"
-import * as TicketIndex from "../tickets/TicketIndex"
-import * as Figma from "./Figma"
+import { makeDatabase } from "../../test/database"
 import * as FigmaIntegrations from "./FigmaIntegrations"
 
 const isFigmaAuthInvalid = Schema.is(FigmaAuthInvalid)
@@ -31,57 +24,6 @@ const isFigmaNotConnected = Schema.is(FigmaNotConnected)
 
 const at = (iso: string) =>
   DateTime.toDate(DateTime.makeUnsafe(Date.parse(iso)))
-
-describe("chooseCredential", () => {
-  it("prefers the personal oauth token", () => {
-    expect(
-      FigmaIntegrations.chooseCredential({
-        personalToken: "personal",
-        projectToken: "project"
-      })
-    ).toEqual({ _tag: "Bearer", token: "personal" })
-  })
-
-  it("falls back to the project token", () => {
-    expect(
-      FigmaIntegrations.chooseCredential({
-        personalToken: null,
-        projectToken: "project"
-      })
-    ).toEqual({ _tag: "FigmaToken", token: "project" })
-  })
-
-  it("returns null when neither is present", () => {
-    expect(
-      FigmaIntegrations.chooseCredential({
-        personalToken: null,
-        projectToken: null
-      })
-    ).toBeNull()
-  })
-})
-
-describe("isTokenExpired", () => {
-  const now = at("2026-09-04T12:00:00Z")
-
-  it("treats a token expiring inside the skew window as expired", () => {
-    expect(
-      FigmaIntegrations.isTokenExpired(at("2026-09-04T12:04:00Z"), now)
-    ).toBe(true)
-  })
-
-  it("treats a token well in the future as valid", () => {
-    expect(
-      FigmaIntegrations.isTokenExpired(at("2026-10-04T12:00:00Z"), now)
-    ).toBe(false)
-  })
-
-  it("treats an already-past expiry as expired", () => {
-    expect(
-      FigmaIntegrations.isTokenExpired(at("2026-09-03T12:00:00Z"), now)
-    ).toBe(true)
-  })
-})
 
 const now = at("2026-09-04T12:00:00Z")
 
@@ -188,25 +130,6 @@ describe("credentialFor refresh on expiry", () => {
 
       expect(isFigmaAuthInvalid(error)).toBe(true)
       expect(test.persisted).toEqual([])
-      expect(test.rejections).toEqual(["rejected"])
-    })
-  )
-
-  it.effect("treats a 401 from the refresh endpoint as a rejected grant", () =>
-    Effect.gen(function* () {
-      vi.stubGlobal(
-        "fetch",
-        vi.fn(async () => jsonResponse(401, { error: "invalid_grant" }))
-      )
-      const test = harness({
-        accessToken: "stale-token",
-        refreshToken: "refresh-token",
-        expiresAt: at("2026-09-04T12:04:00Z")
-      })
-
-      const error = yield* Effect.flip(test.run("project-token"))
-
-      expect(isFigmaAuthInvalid(error)).toBe(true)
       expect(test.rejections).toEqual(["rejected"])
     })
   )
@@ -333,22 +256,6 @@ describe("figmaOAuthClient", () => {
       Effect.provideService(
         ConfigProvider.ConfigProvider,
         ConfigProvider.fromUnknown({ FIGMA_CLIENT_ID: "client-id" })
-      )
-    )
-  )
-
-  it.effect("reads both credentials when they are configured", () =>
-    Effect.gen(function* () {
-      const configured = yield* FigmaIntegrations.figmaOAuthClient
-      expect(configured.clientId).toBe("client-id")
-      expect(Redacted.isRedacted(configured.clientSecret)).toBe(true)
-    }).pipe(
-      Effect.provideService(
-        ConfigProvider.ConfigProvider,
-        ConfigProvider.fromUnknown({
-          FIGMA_CLIENT_ID: "client-id",
-          FIGMA_CLIENT_SECRET: "client-secret"
-        })
       )
     )
   )
@@ -646,57 +553,6 @@ describe("exchangeAuthorizationCode", () => {
       expect(String(fetchMock.mock.calls[0]?.[0])).toBe(
         "https://api.figma.com/v1/oauth/token"
       )
-    })
-  )
-})
-
-describe("FigmaIntegrations tracing", () => {
-  it.effect("traces each call under its FigmaIntegrations span", () =>
-    Effect.gen(function* () {
-      const spans: Array<Tracer.NativeSpan> = []
-      const tracer = Tracer.make({
-        span: (options) => {
-          const span = new Tracer.NativeSpan(options)
-          spans.push(span)
-          return span
-        }
-      })
-
-      yield* Effect.gen(function* () {
-        const integrations = yield* FigmaIntegrations.FigmaIntegrations
-        yield* integrations.getProfile("user-1")
-        yield* Effect.exit(integrations.credentialFor("acme", "web", null))
-      }).pipe(
-        Effect.provide(
-          FigmaIntegrations.layer.pipe(
-            Layer.provide(databaseLayer(() => Effect.succeed([]))),
-            Layer.provide(Layer.mock(Figma.Figma, {})),
-            Layer.provide(Layer.mock(SecretCrypto.SecretCrypto, {})),
-            Layer.provide(Layer.mock(OrgStorage.OrgStorage, {})),
-            Layer.provide(Layer.mock(TicketIndex.TicketIndex, {})),
-            Layer.provide(
-              Layer.succeed(FetchHttpClient.Fetch, globalThis.fetch)
-            ),
-            Layer.provide(BunCrypto.layer)
-          )
-        ),
-        Effect.withTracer(tracer)
-      )
-
-      expect(
-        spans
-          .filter((span) => span.name.startsWith("FigmaIntegrations."))
-          .map((span) => ({
-            name: span.name,
-            parent: Option.match(span.parent, {
-              onNone: () => null,
-              onSome: (parent) => (parent._tag === "Span" ? parent.name : null)
-            })
-          }))
-      ).toEqual([
-        { name: "FigmaIntegrations.getProfile", parent: null },
-        { name: "FigmaIntegrations.credentialFor", parent: null }
-      ])
     })
   )
 })

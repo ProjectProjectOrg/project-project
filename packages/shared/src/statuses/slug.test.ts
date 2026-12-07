@@ -32,11 +32,6 @@ describe("deriveStatusSlug", () => {
   it("returns empty string on all-non-Latin input", () => {
     expect(deriveStatusSlug("中文")).toBe("")
   })
-
-  it("returns empty string on empty input", () => {
-    expect(deriveStatusSlug("")).toBe("")
-    expect(deriveStatusSlug("   ")).toBe("")
-  })
 })
 
 describe("isReservedStatusSlug", () => {

@@ -3,7 +3,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import {
   createBoardKeyboardNavigation,
-  ticketPosition,
   type BoardKeyboardColumn
 } from "./boardKeyboard"
 
@@ -215,19 +214,6 @@ it("makes column retry actions reachable through the header controls", () => {
   expect(document.activeElement).toBe(todo.header)
 })
 
-it("moves with h, j, k and l like the arrow keys", () => {
-  const { first, second, third } = setup()
-  first.link.focus()
-  press("j")
-  expect(document.activeElement).toBe(second.link)
-  press("k")
-  expect(document.activeElement).toBe(first.link)
-  press("l")
-  expect(document.activeElement).toBe(third.link)
-  press("h")
-  expect(document.activeElement).toBe(first.link)
-})
-
 it("steps from the last focused card when entering from outside", () => {
   const { navigation, first, second, after } = setup()
   first.link.focus()
@@ -251,13 +237,4 @@ it("releases focus without pulling it back and keeps the card as the tab stop", 
   await Promise.resolve()
   expect(document.activeElement).toBe(document.body)
   expect(tabStops(board)).toEqual([second.link])
-})
-
-it("finds a ticket's position on the board", () => {
-  const { columns } = setup()
-  expect(ticketPosition(columns, "T-3")).toEqual({
-    status: "done",
-    ticketId: "T-3"
-  })
-  expect(ticketPosition(columns, "T-9")).toBeNull()
 })

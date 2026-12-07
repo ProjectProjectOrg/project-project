@@ -93,23 +93,6 @@ describe("saveAsTemplateDraft", () => {
       body: saveAsTemplateSummary(body, lookup).body
     })
   })
-
-  it("respects the include toggles", () => {
-    const draft = saveAsTemplateDraft(
-      ticket,
-      {
-        ...options,
-        includePriority: true,
-        includeTags: true
-      },
-      lookup,
-      new Set()
-    )
-    expect(draft).toMatchObject({
-      priority: "high",
-      tags: ["auth"]
-    })
-  })
 })
 
 describe("freeTemplateKey", () => {

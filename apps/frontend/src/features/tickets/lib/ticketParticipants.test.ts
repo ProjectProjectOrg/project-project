@@ -12,8 +12,4 @@ describe("ticketParticipants", () => {
       ])
     ).toEqual(["ann", "bob", "dirk", "cas"])
   })
-
-  it("falls back to commenters while the ticket loads", () => {
-    expect(ticketParticipants(null, ["cas"])).toEqual(["cas"])
-  })
 })

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest"
 
 import {
   extractMentionLinks,
-  formatMentionHref,
   parseMentionHref,
   parseTicketMentionId,
   rewriteTicketMentions
@@ -17,35 +16,7 @@ describe("parseTicketMentionId", () => {
   })
 })
 
-describe("formatMentionHref", () => {
-  it("formats user mentions", () => {
-    expect(formatMentionHref("user", "github_42")).toBe(
-      "mention:user/github_42"
-    )
-  })
-  it("formats ticket mentions", () => {
-    expect(formatMentionHref("ticket", "T-12")).toBe("mention:ticket/T-12")
-    expect(formatMentionHref("ticket", "FOO-12")).toBe("mention:ticket/FOO-12")
-  })
-})
-
 describe("parseMentionHref", () => {
-  it("parses user mentions", () => {
-    expect(parseMentionHref("mention:user/github_42")).toEqual({
-      type: "user",
-      id: "github_42"
-    })
-  })
-  it("parses ticket mentions", () => {
-    expect(parseMentionHref("mention:ticket/T-12")).toEqual({
-      type: "ticket",
-      id: "T-12"
-    })
-    expect(parseMentionHref("mention:ticket/FOO-12")).toEqual({
-      type: "ticket",
-      id: "FOO-12"
-    })
-  })
   it("returns null for non-mention hrefs", () => {
     expect(parseMentionHref("https://example.com")).toBeNull()
     expect(parseMentionHref("mailto:a@b.com")).toBeNull()

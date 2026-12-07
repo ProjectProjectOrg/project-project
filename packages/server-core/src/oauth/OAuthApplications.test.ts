@@ -7,7 +7,7 @@ import { migrationsFolder } from "@pp/db"
 import { DbLive } from "@pp/db"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
-import { DateTime, Effect, Layer, Option, Redacted, Tracer } from "effect"
+import { DateTime, Effect, Layer, Redacted } from "effect"
 import { Pool } from "pg"
 import { afterAll, beforeAll, beforeEach, describe, expect } from "vitest"
 
@@ -197,33 +197,6 @@ describe.skipIf(!databaseUrl)("OAuth application service", () => {
         }
       }).pipe(Effect.provide(dbLayer))
   )
-
-  it.effect("traces each call under its own span", () => {
-    const spans: Array<Tracer.NativeSpan> = []
-    const tracer = Tracer.make({
-      span: (options) => {
-        const span = new Tracer.NativeSpan(options)
-        spans.push(span)
-        return span
-      }
-    })
-    return Effect.gen(function* () {
-      const service = yield* OAuthApplications.OAuthApplications
-      yield* service.listForUser(userB)
-      yield* Effect.flip(service.revokeForUser(userB, randomUUID()))
-      expect(
-        spans.flatMap((span) =>
-          Option.isNone(span.parent) &&
-          span.name.startsWith("OAuthApplications.")
-            ? [span.name]
-            : []
-        )
-      ).toEqual([
-        "OAuthApplications.listForUser",
-        "OAuthApplications.revokeForUser"
-      ])
-    }).pipe(Effect.withTracer(tracer), Effect.provide(dbLayer))
-  })
 
   it.effect("revokes only the requesting user's consent and tokens", () =>
     Effect.gen(function* () {

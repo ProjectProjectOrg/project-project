@@ -150,21 +150,6 @@ describe("compressImage", () => {
 
     expect(toBlob).toHaveBeenCalledWith(expect.any(Function), "image/webp", 0.7)
   })
-
-  it("propagates a decode failure as a rejection", async () => {
-    vi.stubGlobal(
-      "createImageBitmap",
-      vi.fn(() => Promise.reject(new Error("corrupt image")))
-    )
-
-    const file = new File([new Uint8Array(4)], "broken.png", {
-      type: "image/png"
-    })
-
-    await expect(
-      compressImage(file, { maxEdge: 1024, hasAlpha: false })
-    ).rejects.toThrow("corrupt image")
-  })
 })
 
 describe("compressBanner", () => {

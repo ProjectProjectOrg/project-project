@@ -8,7 +8,6 @@ import * as Schema from "effect/Schema"
 import * as TestClock from "effect/testing/TestClock"
 import { afterEach, describe, expect, vi } from "vitest"
 
-import { everhourSpans } from "../test/tracing"
 import * as Client from "./Client"
 
 const isEverhourError = Schema.is(EverhourError)
@@ -54,23 +53,6 @@ describe("EverhourLive response decoding", () => {
   afterEach(() => {
     vi.unstubAllGlobals()
   })
-
-  it.effect("maps a valid user response", () =>
-    Effect.gen(function* () {
-      stubFetch(
-        vi.fn(async () =>
-          jsonResponse({ id: 42, name: "Luuk", email: "luuk@example.com" })
-        )
-      )
-      const everhour = yield* Client.Everhour
-      const user = yield* everhour.getCurrentUser("api-key")
-      expect(user).toEqual({
-        id: "42",
-        name: "Luuk",
-        email: "luuk@example.com"
-      })
-    }).pipe(Effect.provide(Client.layer.pipe(Layer.provide(FetchLive))))
-  )
 
   it.effect("rejects a malformed successful response", () =>
     Effect.gen(function* () {
@@ -373,33 +355,5 @@ describe("EverhourLive response decoding", () => {
         )
         expect(error._tag).toBe("EverhourError")
       }).pipe(Effect.provide(Client.layer.pipe(Layer.provide(FetchLive))))
-  )
-})
-
-describe("Everhour tracing", () => {
-  it.effect("opens one span per client call", () =>
-    Effect.gen(function* () {
-      stubFetch(
-        vi
-          .fn<FetchImplementation>()
-          .mockResolvedValueOnce(
-            jsonResponse({ id: 42, name: "Luuk", email: null })
-          )
-          .mockResolvedValueOnce(
-            jsonResponse({ id: 7, name: "Website", type: "board" })
-          )
-      )
-      const everhour = yield* Client.Everhour
-      const spans = yield* everhourSpans(
-        Effect.all([
-          everhour.getCurrentUser("api-key"),
-          everhour.getProject("api-key", "ev:7")
-        ])
-      )
-      expect(spans).toEqual([
-        { name: "Everhour.getCurrentUser", parent: null },
-        { name: "Everhour.getProject", parent: null }
-      ])
-    }).pipe(Effect.provide(Client.layer.pipe(Layer.provide(FetchLive))))
   )
 })

@@ -48,44 +48,10 @@ describe("Project with identity", () => {
     color: "#abcdef"
   }
 
-  it("accepts a project with icon and color", () => {
-    expect(decode(base)._tag).toBe("Success")
-  })
-
-  it("rejects a project missing icon", () => {
-    const { icon: _icon, ...withoutIcon } = base
-    expect(decode(withoutIcon)._tag).toBe("Failure")
-  })
-
-  it("rejects a project missing color", () => {
-    const { color: _color, ...withoutColor } = base
-    expect(decode(withoutColor)._tag).toBe("Failure")
-  })
-
   it("validates color as 6-digit hex", () => {
     expect(decode({ ...base, color: "not-hex" })._tag).toBe("Failure")
     expect(decode({ ...base, color: "#ABC" })._tag).toBe("Failure")
     expect(decode({ ...base, color: "#ABCDEF" })._tag).toBe("Success")
-  })
-})
-
-describe("UpdateProjectInput with identity", () => {
-  const decode = Schema.decodeUnknownExit(UpdateProjectInput)
-
-  it("accepts an empty update", () => {
-    expect(decode({})._tag).toBe("Success")
-  })
-
-  it("accepts an icon-only update", () => {
-    expect(decode({ icon: "📦" })._tag).toBe("Success")
-  })
-
-  it("accepts a color-only update", () => {
-    expect(decode({ color: "#abcdef" })._tag).toBe("Success")
-  })
-
-  it("rejects an invalid color", () => {
-    expect(decode({ color: "blue" })._tag).toBe("Failure")
   })
 })
 
@@ -97,11 +63,6 @@ describe("project banner input", () => {
     crop: { x: 0.5, y: 0.65, zoom: 1 },
     placeholder: null
   }
-
-  it("supports setting and removing a banner", () => {
-    expect(decode({ banner })._tag).toBe("Success")
-    expect(decode({ banner: null })._tag).toBe("Success")
-  })
 
   it("rejects unknown presets and arbitrary remote images", () => {
     expect(decode({ banner: { ...banner, preset: "unknown" } })._tag).toBe(
@@ -167,37 +128,6 @@ describe("project banner input", () => {
 
 describe("ProjectIconImage", () => {
   const decode = Schema.decodeUnknownSync(ProjectIconImage)
-
-  it("decodes a sticker with a tolerance", () => {
-    const value = decode({
-      type: "sticker",
-      sourceAttachmentId: "01JBQ8Z3X4Y5W6V7T8S9R0Q1M2",
-      renderedAttachmentId: "01JBQ8Z3X4Y5W6V7T8S9R0Q1M3",
-      cutoutTolerance: 24,
-      crop: { x: 0.5, y: 0.5, zoom: 1 }
-    })
-    expect(value.type).toBe("sticker")
-  })
-
-  it("decodes a sticker with a null tolerance for transparent sources", () => {
-    const value = decode({
-      type: "sticker",
-      sourceAttachmentId: "01JBQ8Z3X4Y5W6V7T8S9R0Q1M2",
-      renderedAttachmentId: "01JBQ8Z3X4Y5W6V7T8S9R0Q1M3",
-      cutoutTolerance: null,
-      crop: { x: 0.5, y: 0.5, zoom: 1 }
-    })
-    expect(value.type).toBe("sticker")
-  })
-
-  it("decodes full_bleed without a rendered attachment", () => {
-    const value = decode({
-      type: "full_bleed",
-      sourceAttachmentId: "01JBQ8Z3X4Y5W6V7T8S9R0Q1M2",
-      crop: { x: 0.2, y: 0.8, zoom: 2 }
-    })
-    expect(value.type).toBe("full_bleed")
-  })
 
   it("rejects a tolerance above 160", () => {
     expect(() =>

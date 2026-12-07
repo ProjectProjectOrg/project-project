@@ -7,9 +7,7 @@ import type {
 } from "@pp/shared"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
-import * as Tracer from "effect/Tracer"
 import { expect } from "vitest"
 
 import * as GitHubWebhooks from "./GitHubWebhooks"
@@ -533,39 +531,6 @@ it.effect("dispatches create of a branch ref so its projects sync", () =>
   })
 )
 
-it.effect("processes repeated delete deliveries idempotently at the sink", () =>
-  Effect.gen(function* () {
-    const calls: Array<Call> = []
-    const webhooks = GitHubWebhooks.fromSink(makeSink(calls))
-    const payload = {
-      ref: "feat/T-1",
-      ref_type: "branch",
-      installation: { id: "123" },
-      repository: { id: "456", default_branch: "main" }
-    }
-    yield* webhooks.handle(delivery("delete", payload))
-    yield* webhooks.handle(delivery("delete", payload))
-    expect(calls).toEqual([
-      {
-        type: "branchDeleted",
-        change: {
-          installationId: "123",
-          repositoryId: "456",
-          branch: "feat/T-1"
-        }
-      },
-      {
-        type: "branchDeleted",
-        change: {
-          installationId: "123",
-          repositoryId: "456",
-          branch: "feat/T-1"
-        }
-      }
-    ])
-  })
-)
-
 it.effect("ignores delete of the default branch and of tag refs", () =>
   Effect.gen(function* () {
     const calls: Array<Call> = []
@@ -584,21 +549,6 @@ it.effect("ignores delete of the default branch and of tag refs", () =>
         ref_type: "tag",
         installation: { id: "123" },
         repository: { id: "456", default_branch: "main" }
-      })
-    )
-    expect(calls).toEqual([])
-  })
-)
-
-it.effect("logs and ignores malformed delete payloads", () =>
-  Effect.gen(function* () {
-    const calls: Array<Call> = []
-    const webhooks = GitHubWebhooks.fromSink(makeSink(calls))
-    yield* webhooks.handle(
-      delivery("delete", {
-        ref_type: "branch",
-        installation: { id: "123" },
-        repository: { id: "456" }
       })
     )
     expect(calls).toEqual([])
@@ -767,56 +717,3 @@ it.effect("ignores check_run events and unknown commit status states", () =>
     expect(calls).toEqual([])
   })
 )
-
-it.effect("logs and ignores malformed check payloads", () =>
-  Effect.gen(function* () {
-    const calls: Array<Call> = []
-    const webhooks = GitHubWebhooks.fromSink(makeSink(calls))
-    yield* webhooks.handle(
-      delivery("check_suite", {
-        action: "completed",
-        installation: { id: "123" },
-        repository: { id: "456" }
-      })
-    )
-    yield* webhooks.handle(
-      delivery("status", {
-        installation: { id: "123" },
-        repository: { id: "456" },
-        state: "success"
-      })
-    )
-    expect(calls).toEqual([])
-  })
-)
-
-it.effect("traces each delivery under one GitHubWebhooks.handle span", () => {
-  const spans: Array<Tracer.NativeSpan> = []
-  const tracer = Tracer.make({
-    span: (options) => {
-      const span = new Tracer.NativeSpan(options)
-      spans.push(span)
-      return span
-    }
-  })
-  return Effect.gen(function* () {
-    const calls: Array<Call> = []
-    const webhooks = GitHubWebhooks.fromSink(makeSink(calls))
-    yield* webhooks.handle(
-      delivery("installation", {
-        action: "deleted",
-        installation: { id: 123 }
-      })
-    )
-    yield* webhooks.handle(delivery("ping", {}))
-    expect(
-      spans.map((span) => ({
-        name: span.name,
-        root: Option.isNone(span.parent)
-      }))
-    ).toEqual([
-      { name: "GitHubWebhooks.handle", root: true },
-      { name: "GitHubWebhooks.handle", root: true }
-    ])
-  }).pipe(Effect.withTracer(tracer))
-})

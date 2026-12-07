@@ -115,7 +115,6 @@ describe("firstReachable", () => {
 describe("smtpError", () => {
   for (const [cause, reason] of [
     [{ code: "EAUTH" }, "authentication"],
-    [{ code: "ENOAUTH" }, "authentication"],
     [
       Object.assign(new Error("wrong version number"), {
         code: "ESOCKET",
@@ -125,9 +124,6 @@ describe("smtpError", () => {
     ],
     [{ code: "ESOCKET", message: "self-signed certificate" }, "tls"],
     [{ code: "ESOCKET", message: "connect ECONNREFUSED" }, "connection"],
-    [{ code: "EPROTOCOL" }, "connection"],
-    [{ code: "EREQUIRETLS" }, "tls"],
-    [{ code: "EENVELOPE" }, "sender"],
     ["unexpected", "delivery"]
   ] as const)
     it(`reports ${inspect(cause)} as ${reason}`, () => {

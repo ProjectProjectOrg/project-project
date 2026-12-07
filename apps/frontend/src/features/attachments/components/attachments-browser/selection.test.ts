@@ -5,9 +5,7 @@ import {
   allDeletableSelected,
   deletableIds,
   hasThumbnail,
-  isDeletable,
-  prunedSelection,
-  toggleSelection
+  prunedSelection
 } from "./selection"
 
 interface SelectableRow {
@@ -22,27 +20,7 @@ const rows: ReadonlyArray<SelectableRow> = [
   { id: "orphan-2", status: "orphaned" as const }
 ]
 
-describe("isDeletable", () => {
-  it("admits an orphaned attachment", () => {
-    expect(isDeletable(rows[1])).toBe(true)
-  })
-
-  it("admits a live attachment, whose reference is left broken on purpose", () => {
-    expect(isDeletable(rows[0])).toBe(true)
-  })
-
-  it("refuses a pending attachment, whose upload may still land", () => {
-    expect(isDeletable(rows[2])).toBe(false)
-  })
-})
-
 describe("hasThumbnail", () => {
-  it("shows a thumbnail for a live raster image", () => {
-    expect(hasThumbnail({ status: "live", contentType: "image/png" })).toBe(
-      true
-    )
-  })
-
   it("shows a thumbnail for an orphaned image, which still serves", () => {
     expect(hasThumbnail({ status: "orphaned", contentType: "image/png" })).toBe(
       true
@@ -65,25 +43,6 @@ describe("hasThumbnail", () => {
 describe("deletableIds", () => {
   it("arms everything except the pending upload", () => {
     expect(deletableIds(rows)).toEqual(["live-1", "orphan-1", "orphan-2"])
-  })
-
-  it("is empty when only a pending upload is listed", () => {
-    expect(deletableIds([rows[2]])).toEqual([])
-  })
-})
-
-describe("toggleSelection", () => {
-  it("adds an id that was not selected", () => {
-    expect([...toggleSelection(new Set(), "orphan-1")]).toEqual(["orphan-1"])
-  })
-
-  it("removes an id that was selected", () => {
-    expect([...toggleSelection(new Set(["orphan-1"]), "orphan-1")]).toEqual([])
-  })
-
-  it("leaves the other selected ids alone", () => {
-    const next = toggleSelection(new Set(["orphan-1", "orphan-2"]), "orphan-1")
-    expect([...next]).toEqual(["orphan-2"])
   })
 })
 

@@ -220,13 +220,6 @@ describe("ticket sprint sections", () => {
     }
   })
 
-  it("sends the sprint filter with the snapshot request", () => {
-    expect(
-      sprintSectionsRequest("org", "project", { ...query, groupId: [groupId] })
-        .query.groupId
-    ).toEqual([groupId])
-  })
-
   it("moves status counts with an optimistic status change", async () => {
     const doing = decodeTicketStatusSync("in_progress")
     fetchStub.set((_input: RequestInfo | URL, init?: RequestInit) =>

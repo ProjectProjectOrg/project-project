@@ -9,9 +9,7 @@ import { migrate } from "drizzle-orm/node-postgres/migrator"
 import * as Effect from "effect/Effect"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as Layer from "effect/Layer"
-import * as Option from "effect/Option"
 import * as Redacted from "effect/Redacted"
-import * as Tracer from "effect/Tracer"
 import { Pool } from "pg"
 import { afterAll, beforeAll, describe, expect } from "vitest"
 
@@ -104,28 +102,6 @@ describe.skipIf(!databaseUrl)("LinkPreviews", () => {
         })
       })
   )
-
-  it.effect("traces get under its own span", () => {
-    const spans: Array<Tracer.NativeSpan> = []
-    const tracer = Tracer.make({
-      span: (options) => {
-        const span = new Tracer.NativeSpan(options)
-        spans.push(span)
-        return span
-      }
-    })
-    return Effect.gen(function* () {
-      const network = fakeFetch(() => html("<title>Example</title>"))
-      yield* preview(`${origin}/${randomUUID()}`, network.fetch)
-      expect(
-        spans.flatMap((span) =>
-          Option.isNone(span.parent) && span.name.startsWith("LinkPreviews.")
-            ? [span.name]
-            : []
-        )
-      ).toEqual(["LinkPreviews.get"])
-    }).pipe(Effect.withTracer(tracer))
-  })
 
   it.effect("serves a cached preview without fetching the page again", () =>
     Effect.gen(function* () {

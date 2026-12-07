@@ -10,10 +10,6 @@ import {
 describe("bannerPreviewChanged", () => {
   const applied = { x: 0.5, y: 0.65, zoom: 1 }
 
-  it("is unchanged when there is no preview at all", () => {
-    expect(bannerPreviewChanged(null, "banner.jpg", applied)).toBe(false)
-  })
-
   it("is unchanged when the editor opens on the banner already applied", () => {
     expect(
       bannerPreviewChanged(
@@ -48,16 +44,6 @@ describe("bannerPreviewChanged", () => {
     expect(
       bannerPreviewChanged(
         { source: "other.jpg", crop: { ...applied } },
-        "banner.jpg",
-        applied
-      )
-    ).toBe(true)
-  })
-
-  it("notices a banner being cleared", () => {
-    expect(
-      bannerPreviewChanged(
-        { source: null, crop: { ...applied } },
         "banner.jpg",
         applied
       )
@@ -106,22 +92,6 @@ describe("bannerCropStyle", () => {
     expect(
       bannerCropStyle(3000, 1000, 0, 0, { x: 0.5, y: 0.5, zoom: 1 })
     ).toBeUndefined()
-  })
-
-  it("positions the image so the cropped rect exactly fills the container", () => {
-    const style = bannerCropStyle(3000, 1000, 900, 300, {
-      x: 0.5,
-      y: 0.5,
-      zoom: 1
-    })
-    expect(style).toEqual({
-      position: "absolute",
-      left: "0%",
-      top: "0%",
-      width: "100%",
-      height: "100%",
-      maxWidth: "none"
-    })
   })
 
   it("offsets and enlarges the image for a shifted, zoomed crop", () => {

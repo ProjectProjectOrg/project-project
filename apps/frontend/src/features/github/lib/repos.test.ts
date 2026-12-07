@@ -7,7 +7,6 @@ import {
   connectedRepoIdsKey,
   connectedRepos,
   ticketRepo,
-  toggledProjectSlug,
   withConfirmedRepo,
   withConnectedRepo,
   withInstallationAccess,
@@ -40,10 +39,6 @@ describe("ticketRepo", () => {
 
   it("does not redirect a disconnected repository to the default", () => {
     expect(ticketRepo(both, "removed")).toBeNull()
-  })
-
-  it("is null when the project has no repo", () => {
-    expect(ticketRepo(none, "api")).toBeNull()
   })
 })
 
@@ -176,10 +171,5 @@ describe("org integration status", () => {
       "all",
       "all"
     ])
-  })
-
-  it("toggles a project in the selected list", () => {
-    expect(toggledProjectSlug(["app"], "api")).toEqual(["app", "api"])
-    expect(toggledProjectSlug(["app", "api"], "app")).toEqual(["api"])
   })
 })

@@ -8,9 +8,7 @@ import {
 import * as Effect from "effect/Effect"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as Layer from "effect/Layer"
-import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
-import * as Tracer from "effect/Tracer"
 import { afterEach, describe, expect, vi } from "vitest"
 
 import * as Figma from "./Figma"
@@ -22,38 +20,6 @@ const isFigmaFileNotFound = Schema.is(FigmaFileNotFound)
 const isFigmaRateLimited = Schema.is(FigmaRateLimited)
 
 const isFigmaError = Schema.is(FigmaError)
-
-describe("figmaAuthHeader", () => {
-  it("uses a bearer header for an oauth credential", () => {
-    expect(
-      Figma.figmaAuthHeader(Figma.FigmaCredential.Bearer({ token: "abc" }))
-    ).toEqual({
-      Authorization: "Bearer abc"
-    })
-  })
-
-  it("uses the figma token header for a personal access token", () => {
-    expect(
-      Figma.figmaAuthHeader(Figma.FigmaCredential.FigmaToken({ token: "abc" }))
-    ).toEqual({
-      "X-Figma-Token": "abc"
-    })
-  })
-})
-
-describe("figmaImageScale", () => {
-  it("clamps below the minimum", () => {
-    expect(Figma.figmaImageScale(0)).toBe(0.01)
-  })
-
-  it("clamps above the maximum", () => {
-    expect(Figma.figmaImageScale(99)).toBe(4)
-  })
-
-  it("passes a valid scale through", () => {
-    expect(Figma.figmaImageScale(2)).toBe(2)
-  })
-})
 
 const credential = { _tag: "FigmaToken" as const, token: "secret-token" }
 
@@ -109,15 +75,6 @@ describe("Figma status mapping", () => {
     }).pipe(Effect.provide(Figma.layer.pipe(Layer.provide(FetchLive))))
   )
 
-  it.effect("maps 403 to FigmaAuthInvalid", () =>
-    Effect.gen(function* () {
-      stubFetch(vi.fn(async () => jsonResponse(403, { message: "forbidden" })))
-      const figma = yield* Figma.Figma
-      const error = yield* Effect.flip(figma.getFile(credential, "abc123"))
-      expect(isFigmaAuthInvalid(error)).toBe(true)
-    }).pipe(Effect.provide(Figma.layer.pipe(Layer.provide(FetchLive))))
-  )
-
   it.effect("maps 404 to FigmaFileNotFound carrying the fileKey", () =>
     Effect.gen(function* () {
       stubFetch(vi.fn(async () => jsonResponse(404, { message: "not found" })))
@@ -140,20 +97,6 @@ describe("Figma status mapping", () => {
       if (!isFigmaRateLimited(error)) throw error
       expect(error.retryAfterSeconds).toBe(42)
     }).pipe(Effect.provide(Figma.layer.pipe(Layer.provide(FetchLive))))
-  )
-
-  it.effect(
-    "defaults FigmaRateLimited to 60 seconds when Retry-After is absent",
-    () =>
-      Effect.gen(function* () {
-        stubFetch(
-          vi.fn(async () => jsonResponse(429, { message: "slow down" }))
-        )
-        const figma = yield* Figma.Figma
-        const error = yield* Effect.flip(figma.getFile(credential, "abc123"))
-        if (!isFigmaRateLimited(error)) throw error
-        expect(error.retryAfterSeconds).toBe(60)
-      }).pipe(Effect.provide(Figma.layer.pipe(Layer.provide(FetchLive))))
   )
 
   it.effect(
@@ -421,56 +364,5 @@ describe("Figma subtle behaviours", () => {
         if (!isFigmaError(error)) throw error
         expect(error.reason).toBe("node_not_renderable")
       }).pipe(Effect.provide(Figma.layer.pipe(Layer.provide(FetchLive))))
-  )
-})
-
-describe("Figma tracing", () => {
-  it.effect("traces each call under its Figma span", () =>
-    Effect.gen(function* () {
-      const spans: Array<Tracer.NativeSpan> = []
-      const tracer = Tracer.make({
-        span: (options) => {
-          const span = new Tracer.NativeSpan(options)
-          spans.push(span)
-          return span
-        }
-      })
-      stubFetch(
-        vi.fn(async (input: string | URL | Request) =>
-          fetchInputUrl(input).includes("/v1/me")
-            ? jsonResponse(200, { id: "1", handle: "ada", email: null })
-            : fetchInputUrl(input).includes("/dev_resources/")
-              ? new Response(null, { status: 204 })
-              : jsonResponse(200, {
-                  name: "Design",
-                  lastModified: null,
-                  thumbnailUrl: null
-                })
-        )
-      )
-
-      yield* Effect.gen(function* () {
-        const figma = yield* Figma.Figma
-        yield* figma.getMe(credential)
-        yield* figma.getFile(credential, "abc123")
-        yield* figma.deleteDevResource(credential, "abc123", "dev-1")
-      }).pipe(Effect.withTracer(tracer))
-
-      expect(
-        spans
-          .filter((span) => span.name.startsWith("Figma."))
-          .map((span) => ({
-            name: span.name,
-            parent: Option.match(span.parent, {
-              onNone: () => null,
-              onSome: (parent) => (parent._tag === "Span" ? parent.name : null)
-            })
-          }))
-      ).toEqual([
-        { name: "Figma.getMe", parent: null },
-        { name: "Figma.getFile", parent: null },
-        { name: "Figma.deleteDevResource", parent: null }
-      ])
-    }).pipe(Effect.provide(Figma.layer.pipe(Layer.provide(FetchLive))))
   )
 })

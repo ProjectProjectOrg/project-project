@@ -56,31 +56,6 @@ it.effect("deduplicates in-flight project state reads", () =>
   }).pipe(Effect.provide(ProjectStateCache.layer))
 )
 
-it.effect("isolates cache state between service layers", () =>
-  Effect.gen(function* () {
-    let calls = 0
-    const { key, repoKey } = keyFor("isolated")
-    const fetch = Effect.sync(() => {
-      calls += 1
-      return snapshot
-    })
-    const read = Effect.gen(function* () {
-      const cache = yield* ProjectStateCache.ProjectStateCache
-      return yield* cache.cachedProjectStates(
-        key,
-        "installation",
-        repoKey,
-        fetch
-      )
-    })
-
-    yield* read.pipe(Effect.provide(ProjectStateCache.layer))
-    yield* read.pipe(Effect.provide(ProjectStateCache.layer))
-
-    expect(calls).toBe(2)
-  })
-)
-
 it.effect(
   "expires successful project state reads without caching failures",
   () =>

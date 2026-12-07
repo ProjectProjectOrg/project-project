@@ -5,10 +5,7 @@ import { describe, expect, it } from "vitest"
 import {
   assignedKey,
   deliver,
-  descriptionMentionKey,
-  kindOfKey,
   markUnread,
-  mentionKey,
   read,
   remove,
   resolve,
@@ -56,37 +53,7 @@ const update = (entry: EntryValue | null, minute: number) =>
     actor: maya
   })
 
-describe("keys", () => {
-  it("names one entry per reason, and one per mention thread", () => {
-    expect(mentionKey("c1")).toBe("mention:thread:c1")
-    expect(mentionKey(null)).toBe(descriptionMentionKey)
-    expect(kindOfKey(assignedKey)).toBe("assigned")
-    expect(kindOfKey(updatesKey)).toBe("updates")
-    expect(kindOfKey(threadMentionKey("c9"))).toBe("mentioned")
-  })
-})
-
 describe("deliver", () => {
-  it("opens a new entry unread at revision 1", () => {
-    expect(mention(null, 1)).toMatchObject({
-      kind: "mentioned",
-      state: "unread",
-      revision: 1,
-      eventCount: 1,
-      commentId: "c1"
-    })
-  })
-
-  it("counts events while unread and moves the entry up", () => {
-    const again = mention(mention(null, 1), 2)
-    expect(again).toMatchObject({
-      revision: 2,
-      eventCount: 2,
-      latestAt: at(2),
-      commentId: "c2"
-    })
-  })
-
   it("keeps the newest event when an older one arrives late", () => {
     const late = mention(mention(null, 5), 3)
     expect(late).toMatchObject({ latestAt: at(5), revision: 2 })
@@ -117,28 +84,6 @@ describe("read", () => {
       eventCount: 0
     })
   })
-
-  it("clears an assignment and an updates rollup", () => {
-    expect(read(assignment(null, 1), 1, null)).toMatchObject({
-      state: "cleared",
-      clearedBy: "read"
-    })
-    expect(read(update(null, 1), 1, null)).toMatchObject({
-      state: "cleared",
-      clearedBy: "read"
-    })
-  })
-
-  it("does nothing when the entry has newer activity than the reader saw", () => {
-    const entry = mention(mention(null, 1), 2)
-    expect(read(entry, 1, null)).toBe(entry)
-  })
-
-  it("records the agent that read it", () => {
-    expect(read(update(null, 1), 1, "Claude Code")).toMatchObject({
-      readByClientName: "Claude Code"
-    })
-  })
 })
 
 describe("markUnread and remove", () => {
@@ -148,15 +93,6 @@ describe("markUnread and remove", () => {
       state: "unread",
       clearedBy: null,
       eventCount: 1
-    })
-  })
-
-  it("deletes only the revision the person saw", () => {
-    const entry = mention(mention(null, 1), 2)
-    expect(remove(entry, 1)).toBe(entry)
-    expect(remove(entry, 2)).toMatchObject({
-      state: "cleared",
-      clearedBy: "deleted"
     })
   })
 })

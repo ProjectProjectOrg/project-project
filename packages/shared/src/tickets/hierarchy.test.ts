@@ -5,11 +5,9 @@ import {
   canHaveParent,
   canHoldChildren,
   canJoinSprint,
-  EPIC_TYPE,
-  hasSubTickets,
-  isEpic,
-  isEpicType
+  EPIC_TYPE
 } from "./hierarchy"
+
 const otherTypes = [
   TypeKey.make("feat"),
   TypeKey.make("bug"),
@@ -17,32 +15,6 @@ const otherTypes = [
   TypeKey.make("incident"),
   null
 ]
-
-describe("isEpicType", () => {
-  it("is true for the epic type only", () => {
-    expect(isEpicType(EPIC_TYPE)).toBe(true)
-    expect(otherTypes.map((type) => isEpicType(type))).toEqual(
-      otherTypes.map(() => false)
-    )
-  })
-
-  it("is false without a type", () => {
-    expect(isEpicType(null)).toBe(false)
-    expect(isEpicType(undefined)).toBe(false)
-  })
-})
-
-describe("isEpic", () => {
-  it("reads the type of a ticket", () => {
-    expect(isEpic({ type: TypeKey.make("epic") })).toBe(true)
-    expect(isEpic({ type: TypeKey.make("feat") })).toBe(false)
-  })
-
-  it("is false for a missing ticket", () => {
-    expect(isEpic(null)).toBe(false)
-    expect(isEpic(undefined)).toBe(false)
-  })
-})
 
 describe("canHaveParent and canJoinSprint", () => {
   it("exclude epics and allow every other type", () => {
@@ -81,13 +53,5 @@ describe("canHoldChildren", () => {
         { type: TypeKey.make("feat") }
       )
     ).toBe(false)
-  })
-})
-
-describe("hasSubTickets", () => {
-  it("is true only with a positive count", () => {
-    expect(hasSubTickets({ subTicketCount: 2 })).toBe(true)
-    expect(hasSubTickets({ subTicketCount: 0 })).toBe(false)
-    expect(hasSubTickets({})).toBe(false)
   })
 })

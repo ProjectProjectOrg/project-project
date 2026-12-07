@@ -45,14 +45,6 @@ const sample = () =>
   ] satisfies ReadonlyArray<CommentBlock>
 
 describe("splitDescriptionAndCommentsRegion", () => {
-  it("returns full body and empty region when no markers", () => {
-    const { description, region } = splitDescriptionAndCommentsRegion(
-      "# Title\n\nBody text.\n"
-    )
-    expect(description).toBe("# Title\n\nBody text.\n")
-    expect(region).toBe("")
-  })
-
   it("splits at COMMENTS_START", () => {
     const body = `# Title\n\nDescription.\n\n${COMMENTS_START}\nstuff\n${COMMENTS_END}\n`
     const { description, region } = splitDescriptionAndCommentsRegion(body)
@@ -75,11 +67,6 @@ describe("serializeCommentsRegion + parseCommentsRegion", () => {
     }))
 
     expect(parseCommentsRegion(serializeCommentsRegion(blocks))).toEqual(blocks)
-  })
-
-  it("round-trips an empty list to the empty string", () => {
-    expect(serializeCommentsRegion([])).toBe("")
-    expect(parseCommentsRegion("")).toEqual([])
   })
 
   it("round-trips multiple comments byte-equal", () => {
@@ -165,16 +152,6 @@ describe("serializeCommentsRegion + parseCommentsRegion", () => {
     ])
   })
 
-  it("parses a region containing tombstone-style whitespace tolerantly", () => {
-    const region = `${COMMENTS_START}\n<!-- comment:c_a -->\n---\nauthor: github_42\ncreatedAt: 2026-05-07T10:00:00.000Z\n---\nHello.\n${COMMENTS_END}\n`
-    const parsed = parseCommentsRegion(region)
-    expect(parsed).toHaveLength(1)
-    expect(parsed[0].id).toBe("c_a")
-    expect(parsed[0].editedAt).toBeNull()
-    expect(parsed[0].author).toEqual({ kind: "user", userId: "github_42" })
-    expect(parsed[0].origin).toBe("native")
-  })
-
   it("ignores unknown text inside the region (does not crash)", () => {
     const region = `${COMMENTS_START}\nstray text that nobody wrote\n${COMMENTS_END}\n`
     expect(parseCommentsRegion(region)).toEqual([])
@@ -182,11 +159,6 @@ describe("serializeCommentsRegion + parseCommentsRegion", () => {
 })
 
 describe("validateCommentBody", () => {
-  it("accepts normal markdown", () => {
-    expect(
-      Result.isSuccess(validateCommentBody("Hello\n\n```ts\nlet x = 1\n```"))
-    ).toBe(true)
-  })
   it("rejects bodies containing the comments marker pattern", () => {
     expect(
       Result.isFailure(validateCommentBody("hi <!-- comment:fake -->"))

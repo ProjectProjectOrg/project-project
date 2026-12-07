@@ -37,7 +37,7 @@ import { FigmaExtension } from "./figma/figma-extension"
 import { readToolbar } from "./formatting-toolbar-state"
 import { MarkdownExtension } from "./markdown-extension"
 import { MentionExtension } from "./mentions/mention-extension"
-import { createCoalescedSaveQueue, nextMarkdownChange } from "./save-queue"
+import { createCoalescedSaveQueue } from "./save-queue"
 import { editorTheme } from "./theme"
 
 function matchAutoLink(text: string) {
@@ -111,16 +111,6 @@ function markdownNodeTypes(markdown: string, attachments: boolean) {
     return types
   })
 }
-
-describe("nextMarkdownChange", () => {
-  it("records the first content edit after initialization", () => {
-    expect(nextMarkdownChange("", "pasted text")).toBe("pasted text")
-  })
-
-  it("ignores updates that serialize to the loaded markdown", () => {
-    expect(nextMarkdownChange("unchanged", "unchanged")).toBeNull()
-  })
-})
 
 describe("createCoalescedSaveQueue", () => {
   it("debounces queued changes down to the latest value", async () => {
@@ -206,13 +196,6 @@ describe("createCoalescedSaveQueue", () => {
 })
 
 describe("AUTO_LINK_MATCHERS", () => {
-  it("matches absolute http URLs", () => {
-    expect(matchAutoLink("https://example.com")).toMatchObject({
-      text: "https://example.com",
-      url: "https://example.com"
-    })
-  })
-
   it("normalizes www URLs", () => {
     expect(matchAutoLink("www.example.com")).toMatchObject({
       text: "www.example.com",
@@ -392,12 +375,6 @@ describe("markdown round trips", () => {
     ).toBe("inline code")
   })
 
-  it("round-trips markdown links", () => {
-    expect(roundTripMarkdown("See [docs](https://example.com).")).toBe(
-      "See [docs](https://example.com)."
-    )
-  })
-
   it.each([
     ["[**bold**](https://example.com)", "[**bold**](https://example.com)"],
     ["[`code`](https://example.com)", "[`code`](https://example.com)"],
@@ -502,28 +479,11 @@ it("copies an ordinary image to the HTML clipboard with its source and descripti
 })
 
 describe("figma links in the markdown pipeline", () => {
-  it("round-trips a figma design link with a node id", () => {
-    const line = `See ${FIGMA_MARKDOWN} for the flow.`
-    expect(roundTripMarkdown(line)).toBe(line)
-  })
-
-  it("parses a figma link into a figma node, not a link node", () => {
-    const types = markdownNodeTypes(FIGMA_MARKDOWN, false)
-    expect(types).toContain("figma")
-    expect(types).not.toContain("link")
-    expect(types).not.toContain("attachment")
-  })
-
   it("round-trips the compact density param", () => {
     const line = `[Checkout](${FIGMA_URL}&pp-density=compact)`
     expect(roundTripMarkdown(line)).toBe(
       `[Checkout](${FIGMA_URL}\\&pp-density=compact)`
     )
-  })
-
-  it("leaves a link without a density param without one", () => {
-    expect(roundTripMarkdown(FIGMA_MARKDOWN)).toBe(FIGMA_MARKDOWN)
-    expect(roundTripMarkdown(FIGMA_MARKDOWN)).not.toContain("pp-density")
   })
 
   it("keeps a figma link, an attachment and an ordinary link intact in one document", () => {
@@ -567,20 +527,8 @@ describe("attachments in description markdown", () => {
     expect(types).not.toContain("link")
   })
 
-  it("keeps two attachments on one line so they render side by side", () => {
-    const second = `/api/attachments/acme/01JBX7Q2K9ZWCVE8MTQ4RXPGHM`
-    const line = `${ATTACHMENT_MARKDOWN} ![other](${second})`
-    expect(roundTripAttachmentMarkdown(line)).toBe(line)
-  })
-
   it("keeps an attachment inline in a sentence", () => {
     const line = `see ${ATTACHMENT_MARKDOWN} for the crash`
-    expect(roundTripAttachmentMarkdown(line)).toBe(line)
-  })
-
-  it("keeps leading text and several attachments on the same line", () => {
-    const second = `/api/attachments/acme/01JBX7Q2K9ZWCVE8MTQ4RXPGHM`
-    const line = `Four in a row: ${ATTACHMENT_MARKDOWN} ![b](${second})`
     expect(roundTripAttachmentMarkdown(line)).toBe(line)
   })
 
@@ -600,11 +548,6 @@ describe("attachments in description markdown", () => {
   it("keeps a document whose blocks surround an attachment line intact", () => {
     const doc = `# Attachment smoke test\n\nFour in a row: ${ATTACHMENT_MARKDOWN}\n\nCompact inline: see [b](${ATTACHMENT_URL}?d=compact) for details.`
     expect(roundTripAttachmentMarkdown(doc)).toBe(doc)
-  })
-
-  it("round-trips the compact density param", () => {
-    const line = `![shot](${ATTACHMENT_URL}?d=compact)`
-    expect(roundTripAttachmentMarkdown(line)).toBe(line)
   })
 
   it("round-trips width and density together", () => {

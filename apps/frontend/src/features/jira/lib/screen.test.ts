@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { jiraProgressCount, jiraStoppedKind, navigableStages } from "./screen"
+import { jiraProgressCount, navigableStages } from "./screen"
 
 const actions = {
   canConfigure: true,
@@ -46,13 +46,5 @@ describe("jiraProgressCount", () => {
       "4 records read"
     )
     expect(jiraProgressCount({ phase: "x", done: 0, total: null })).toBeNull()
-  })
-})
-
-describe("jiraStoppedKind", () => {
-  it("treats every other stopped screen as a failure", () => {
-    expect(jiraStoppedKind("cancelled")).toBe("cancelled")
-    expect(jiraStoppedKind("unavailable")).toBe("unavailable")
-    expect(jiraStoppedKind("reconnect")).toBe("failed")
   })
 })

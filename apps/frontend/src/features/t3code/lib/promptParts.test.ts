@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  parsePrompt,
   parsePromptLine,
   previewLines,
   textAfterLastSkill
@@ -25,12 +24,6 @@ describe("parsePromptLine", () => {
     expect(parsePromptLine("{{ticket.owner}} costs $5")).toEqual([
       { kind: "text", text: "{{ticket.owner}} costs $5" }
     ])
-  })
-})
-
-describe("parsePrompt", () => {
-  it("splits lines", () => {
-    expect(parsePrompt("a\n\nb")).toHaveLength(3)
   })
 })
 

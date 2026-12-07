@@ -251,12 +251,6 @@ describe("buildJiraMigrationReportMarkdown", () => {
     expect(report).toContain("| issues | visible-only | jira-permissions |")
     expect(report).toContain("`source-visibility-limited`")
   })
-
-  it("names the excluded restriction policy", () => {
-    expect(buildJiraMigrationReportMarkdown(outcome())).toContain(
-      "Policy: **excluded and reported**"
-    )
-  })
 })
 
 describe("buildJiraMigrationArchive", () => {

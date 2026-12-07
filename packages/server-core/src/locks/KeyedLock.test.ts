@@ -2,9 +2,7 @@ import { it } from "@effect/vitest"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
-import * as Option from "effect/Option"
 import * as Ref from "effect/Ref"
-import * as Tracer from "effect/Tracer"
 import { describe, expect } from "vitest"
 
 import * as KeyedLock from "./KeyedLock"
@@ -50,29 +48,4 @@ describe("KeyedLock", () => {
       expect(yield* lock.withLock("a", Effect.succeed(1))).toBe(1)
     }).pipe(Effect.provide(KeyedLock.layer))
   )
-
-  it.effect("traces withLock under its own span", () => {
-    const spans: Array<Tracer.NativeSpan> = []
-    const tracer = Tracer.make({
-      span: (options) => {
-        const span = new Tracer.NativeSpan(options)
-        spans.push(span)
-        return span
-      }
-    })
-    return Effect.gen(function* () {
-      const lock = yield* KeyedLock.KeyedLock
-      yield* lock.withLock("a", Effect.void)
-    }).pipe(
-      Effect.withTracer(tracer),
-      Effect.provide(KeyedLock.layer),
-      Effect.map(() =>
-        expect(
-          spans.flatMap((span) =>
-            Option.isNone(span.parent) ? [span.name] : []
-          )
-        ).toEqual(["KeyedLock.withLock"])
-      )
-    )
-  })
 })

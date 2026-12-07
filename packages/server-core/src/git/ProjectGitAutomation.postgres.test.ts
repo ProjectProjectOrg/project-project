@@ -15,10 +15,8 @@ import { migrate } from "drizzle-orm/node-postgres/migrator"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
-import * as Option from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Schema from "effect/Schema"
-import * as Tracer from "effect/Tracer"
 import { Pool } from "pg"
 import { afterAll, beforeAll, describe, expect } from "vitest"
 
@@ -233,38 +231,4 @@ describe.skipIf(!databaseUrl)("project git automation", () => {
       }
     })
   )
-
-  const recordSpans = () => {
-    const spans: Array<Tracer.NativeSpan> = []
-    const tracer = Tracer.make({
-      span: (options) => {
-        const span = new Tracer.NativeSpan(options)
-        spans.push(span)
-        return span
-      }
-    })
-    const roots = () =>
-      spans.flatMap((span) => (Option.isNone(span.parent) ? [span.name] : []))
-    return { tracer, roots }
-  }
-
-  it.effect("traces each call under its own ProjectGitAutomation span", () => {
-    const { tracer, roots } = recordSpans()
-    return run(
-      Effect.gen(function* () {
-        const automation = yield* ProjectGitAutomation.ProjectGitAutomation
-        yield* automation.get()
-        yield* automation.configFor(id)
-        yield* automation.update({})
-      }).pipe(Effect.withTracer(tracer))
-    ).pipe(
-      Effect.map(() =>
-        expect(roots()).toEqual([
-          "ProjectGitAutomation.get",
-          "ProjectGitAutomation.configFor",
-          "ProjectGitAutomation.update"
-        ])
-      )
-    )
-  })
 })

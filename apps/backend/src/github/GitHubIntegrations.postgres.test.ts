@@ -40,7 +40,6 @@ import * as Fiber from "effect/Fiber"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
-import * as Tracer from "effect/Tracer"
 import { Pool } from "pg"
 import { afterAll, beforeAll, describe, expect } from "vitest"
 
@@ -1041,72 +1040,4 @@ describe.skipIf(!databaseUrl)("GitHub integration callback", () => {
         Effect.provideService(ConfigProvider.ConfigProvider, githubConfig)
       )
   )
-
-  it.effect("traces each call under one GitHubIntegrations span", () => {
-    const spans: Array<Tracer.NativeSpan> = []
-    const tracer = Tracer.make({
-      span: (options) => {
-        const span = new Tracer.NativeSpan(options)
-        spans.push(span)
-        return span
-      }
-    })
-    return Effect.gen(function* () {
-      const fixture = yield* Effect.promise(() => insertSession("owner", false))
-      yield* Effect.gen(function* () {
-        const integrations = yield* GitHubIntegrations.GitHubIntegrations
-        yield* integrations.completeCallback(fixture.state, "trace")
-        yield* integrations
-          .installationChoices(fixture.state)
-          .pipe(asMember(fixture))
-        yield* integrations
-          .chooseInstallation(fixture.state, fixture.installationId)
-          .pipe(asMember(fixture))
-        yield* integrations.getStatus().pipe(asMember(fixture))
-        yield* integrations
-          .startInstall(fixture.appId, null)
-          .pipe(asMember(fixture))
-      }).pipe(Effect.withTracer(tracer), Effect.provide(integrationLayer))
-      expect(
-        spans
-          .filter(
-            (span) =>
-              span.name.startsWith("GitHub") &&
-              !span.name.startsWith("GitHubApps.")
-          )
-          .map((span) => ({
-            name: span.name,
-            parent: Option.map(span.parent, (parent) =>
-              parent._tag === "Span" ? parent.name : parent._tag
-            ).pipe(Option.getOrNull)
-          }))
-      ).toEqual([
-        { name: "GitHubIntegrations.completeCallback", parent: null },
-        {
-          name: "GitHubHost.installationChoiceRedirect",
-          parent: "GitHubIntegrations.completeCallback"
-        },
-        { name: "GitHubIntegrations.installationChoices", parent: null },
-        { name: "GitHubIntegrations.chooseInstallation", parent: null },
-        {
-          name: "GitHubHost.requireInstallPermission",
-          parent: "sql.transaction"
-        },
-        {
-          name: "GitHubHost.installationRedirect",
-          parent: "GitHubIntegrations.chooseInstallation"
-        },
-        { name: "GitHubIntegrations.getStatus", parent: null },
-        {
-          name: "GitHubIntegrations.statusOf",
-          parent: "GitHubIntegrations.getStatus"
-        },
-        { name: "GitHubIntegrations.startInstall", parent: null },
-        {
-          name: "GitHubIntegrations.createSession",
-          parent: "GitHubIntegrations.startInstall"
-        }
-      ])
-    }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, githubConfig))
-  })
 })

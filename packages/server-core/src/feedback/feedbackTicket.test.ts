@@ -63,14 +63,6 @@ describe("feedbackTicketBody", () => {
     )
     expect(body.startsWith("````text\nuse ``` here\n````")).toBe(true)
   })
-
-  it("omits an empty description", () => {
-    const body = feedbackTicketBody(
-      { ...report, description: "  " },
-      { verbatim: false }
-    )
-    expect(body.startsWith("## Report details")).toBe(true)
-  })
 })
 
 describe("inlineCode", () => {

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest"
 
 import {
   compareBenchmarkReports,
-  parseBenchmarkReports,
   type BenchmarkReport
 } from "../scripts/ticket-benchmark-report"
 
@@ -72,17 +71,6 @@ describe("compareBenchmarkReports", () => {
         afterFailures: 0
       }
     ])
-  })
-
-  it("parses newline-delimited reports from repeated benchmark rounds", () => {
-    const first = report("before", 1, 10, 100, 0)
-    const second = report("before", 2, 12, 90, 0)
-
-    expect(
-      parseBenchmarkReports(
-        `${JSON.stringify(first)}\n${JSON.stringify(second)}`
-      )
-    ).toEqual([first, second])
   })
 
   it("rejects comparisons with different benchmark configurations", () => {

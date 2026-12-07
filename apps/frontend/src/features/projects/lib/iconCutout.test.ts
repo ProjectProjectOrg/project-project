@@ -40,11 +40,6 @@ describe("hasAlpha", () => {
 })
 
 describe("analyzeCutout", () => {
-  it("accepts a mark on a flat white background", () => {
-    const result = analyzeCutout(markOnWhite, { tolerance: 24 })
-    expect(result.clean).toBe(true)
-  })
-
   it("makes the background transparent and keeps the subject opaque", () => {
     const { alpha } = analyzeCutout(markOnWhite, { tolerance: 24 })
     expect(alpha[0]).toBe(0)

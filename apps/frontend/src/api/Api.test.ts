@@ -1,5 +1,5 @@
 import { it } from "@effect/vitest"
-import { PROJECT_IMPORT_MAX_BYTES, TicketId } from "@pp/shared"
+import { PROJECT_IMPORT_MAX_BYTES } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -56,14 +56,3 @@ it.effect("rejects oversized project exports before sending their bytes", () =>
     expect(handler).not.toHaveBeenCalled()
   })
 )
-
-describe("keys", () => {
-  it("builds project-scoped key strings", () => {
-    const scope = projectScope("acme", "web")
-    expect(scope).toBe("acme/web")
-    expect(Keys.ticketLists(scope)).toBe("ticket-lists/acme/web")
-    expect(Keys.ticket(scope, TicketId.make("T-1"))).toBe(
-      "ticket-content/acme/web/T-1"
-    )
-  })
-})

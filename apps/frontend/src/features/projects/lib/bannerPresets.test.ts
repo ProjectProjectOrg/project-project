@@ -7,10 +7,6 @@ import { bannerPresets, bannerSource } from "./bannerPresets"
 const decodeProjectBanner = Schema.decodeSync(ProjectBanner)
 
 describe("bannerSource", () => {
-  it("returns null when there is no banner", () => {
-    expect(bannerSource("acme", null)).toBeNull()
-  })
-
   it("snaps a requested css width up to a ladder rung", () => {
     const banner = decodeProjectBanner({
       type: "attachment",

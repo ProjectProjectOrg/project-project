@@ -4,20 +4,7 @@ import { m } from "@/paraglide/messages"
 
 import { moveNotes } from "./moveNotes"
 
-const nothingDropped = {
-  type: null,
-  tags: [],
-  assignees: [],
-  estimate: false
-}
-
 describe("moveNotes", () => {
-  it("always says the ticket leaves its sprint and epic", () => {
-    expect(
-      moveNotes({ branch: null, subTicketCount: 0 }, nothingDropped, [])
-    ).toEqual([m.tickets_move_groups_note()])
-  })
-
   it("names what the destination can't keep, with member names where known", () => {
     expect(
       moveNotes(

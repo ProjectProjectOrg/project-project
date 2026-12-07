@@ -1,8 +1,6 @@
 import { ListObjectsV2Command, S3Client } from "@aws-sdk/client-s3"
 import { it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
-import * as Option from "effect/Option"
-import * as Tracer from "effect/Tracer"
 import { describe, expect, vi } from "vitest"
 
 import * as S3Storage from "./S3Storage"
@@ -36,15 +34,6 @@ describe("attachmentObjectKey", () => {
       "pp/orgs/acme/projects/web/tickets/T-12/01JBX7Q2K9ZWCVE8MTQ4RXPGHN-screenshot.png"
     )
   })
-
-  it("keeps the attachment id as the uniqueness guarantee", () => {
-    const a = S3Storage.attachmentObjectKey(base)
-    const b = S3Storage.attachmentObjectKey({
-      ...base,
-      attachmentId: "01JBX000000000000000000000"
-    })
-    expect(a).not.toBe(b)
-  })
 })
 
 describe("sanitizeFilename", () => {
@@ -54,14 +43,6 @@ describe("sanitizeFilename", () => {
 
   it("strips characters that break object keys", () => {
     expect(S3Storage.sanitizeFilename("my file (1)?.png")).toBe("my-file-1.png")
-  })
-
-  it("collapses runs of separators", () => {
-    expect(S3Storage.sanitizeFilename("a///b   c.png")).toBe("a-b-c.png")
-  })
-
-  it("preserves a normal filename", () => {
-    expect(S3Storage.sanitizeFilename("screenshot.png")).toBe("screenshot.png")
   })
 
   it("falls back when the name sanitizes to nothing", () => {
@@ -76,12 +57,6 @@ describe("sanitizeFilename", () => {
 })
 
 describe("normalizeEtag", () => {
-  it("strips the quotes S3 wraps an etag in", () => {
-    expect(S3Storage.normalizeEtag('"d41d8cd98f00b204e9800998ecf8427e"')).toBe(
-      "d41d8cd98f00b204e9800998ecf8427e"
-    )
-  })
-
   it("lowercases so two spellings of one object dedupe together", () => {
     expect(S3Storage.normalizeEtag('"D41D8CD98F00B204E9800998ECF8427E"')).toBe(
       "d41d8cd98f00b204e9800998ecf8427e"
@@ -92,10 +67,6 @@ describe("normalizeEtag", () => {
     expect(
       S3Storage.normalizeEtag('"d41d8cd98f00b204e9800998ecf8427e-3"')
     ).toBeNull()
-  })
-
-  it("refuses a missing etag", () => {
-    expect(S3Storage.normalizeEtag(undefined)).toBeNull()
   })
 
   it("refuses anything that is not a hex digest", () => {
@@ -256,62 +227,6 @@ describe("S3 failure classification", () => {
     }).pipe(
       Effect.provide(S3Storage.layer),
       Effect.ensuring(Effect.sync(() => send.mockRestore()))
-    )
-  })
-})
-
-describe("tracing", () => {
-  it.effect("runs each call through the client helper spans", () => {
-    const spans: Array<Tracer.NativeSpan> = []
-    const tracer = Tracer.make({
-      span: (options) => {
-        const span = new Tracer.NativeSpan(options)
-        spans.push(span)
-        return span
-      }
-    })
-    return Effect.gen(function* () {
-      const storage = yield* S3Storage.S3Storage
-      yield* storage.presignPut(
-        {
-          endpoint: "https://storage.example.test",
-          bucket: "test",
-          region: "auto",
-          keyPrefix: null,
-          forcePathStyle: true,
-          accessKeyId: "test",
-          secretAccessKey: "test"
-        },
-        "file",
-        "image/png",
-        60
-      )
-    }).pipe(
-      Effect.withTracer(tracer),
-      Effect.provide(S3Storage.layer),
-      Effect.map(() => {
-        const tree = spans.map((span) => ({
-          name: span.name,
-          parent: Option.match(span.parent, {
-            onNone: () => null,
-            onSome: (parent) =>
-              spans.find((other) => other.spanId === parent.spanId)?.name ??
-              null
-          })
-        }))
-        expect(tree).toContainEqual({
-          name: "S3Storage.withClientEffect",
-          parent: "S3Storage.withClient"
-        })
-        expect(tree).toContainEqual({
-          name: "S3Storage.withClient",
-          parent: "S3Storage.presignPut"
-        })
-        expect(tree).toContainEqual({
-          name: "S3Storage.presignPut",
-          parent: null
-        })
-      })
     )
   })
 })

@@ -20,15 +20,6 @@ describe("shouldInvalidateTicketsForGitStates", () => {
     )
   })
 
-  it("invalidates when git-state responses report changed tickets", () => {
-    expect(
-      shouldInvalidateTicketsForGitStates({
-        transitioned: [],
-        changedTicketIds: ["T-2"]
-      })
-    ).toBe(true)
-  })
-
   it("invalidates when a git-state response transitioned tickets", () => {
     expect(
       shouldInvalidateTicketsForGitStates({

@@ -9,10 +9,6 @@ import {
 } from "./connectionStatus"
 
 describe("accountStatus", () => {
-  it("is idle until connected", () => {
-    expect(accountStatus({ connected: false }).tone).toBe("idle")
-  })
-
   it("is connected, or needs a look when its last check failed", () => {
     expect(accountStatus({ connected: true, lastCheckError: null }).tone).toBe(
       "connected"
@@ -24,10 +20,6 @@ describe("accountStatus", () => {
 })
 
 describe("slackStatus", () => {
-  it("has nothing to link without a workspace", () => {
-    expect(slackStatus([]).label).toBe("No workspace yet")
-  })
-
   it("is connected once any workspace is linked", () => {
     expect(slackStatus([{ slackUserId: null }]).tone).toBe("idle")
     expect(

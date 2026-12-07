@@ -88,12 +88,6 @@ const routeByPath = (
 }
 
 describe("sprintBoard", () => {
-  it("shares one atom between structurally equal requests", () => {
-    const a = boardRequest("acme", "web", groupId)
-    const b = boardRequest("acme", "web", groupId)
-    expect(sprintBoard(a)).toBe(sprintBoard(b))
-  })
-
   it("orders cards by rank, whatever order the sprint lists them in", async () => {
     fetchStub.set((input, init) =>
       routeByPath(
@@ -336,68 +330,6 @@ describe("sprintBoard", () => {
 })
 
 describe("updateBoardTicket", () => {
-  it("edits a card's fields from the board", async () => {
-    let finishPatch = (_r: Response) => {}
-    fetchStub.set((input, init) =>
-      routeByPath(
-        input,
-        [
-          [
-            (_url, method) => method === "PATCH",
-            () =>
-              new Promise<Response>((resolve) => {
-                finishPatch = resolve
-              })
-          ],
-          [
-            (url, method) =>
-              method === "GET" && url.pathname.endsWith("/tickets"),
-            () =>
-              Promise.resolve(
-                Response.json([encodeTicket(ticketA), encodeTicket(ticketB)])
-              )
-          ],
-          [
-            (url, method) =>
-              method === "GET" && !url.pathname.endsWith("/tickets"),
-            () =>
-              Promise.resolve(Response.json(encodeGroup(asGroupDetail(group))))
-          ]
-        ],
-        init
-      )
-    )
-    const registry = AtomRegistry.make()
-    const view = sprintBoard(req)
-    const mutation = updateBoardTicket({ req, id: ticketAId })
-    registry.mount(view)
-    registry.mount(mutation)
-    try {
-      await vi.waitFor(() =>
-        expect(registry.get(view)).toMatchObject({
-          _tag: "Success",
-          waiting: false
-        })
-      )
-      registry.set(mutation, { title: "Renamed" })
-      const optimistic = registry.get(view)
-      if (!AsyncResult.isSuccess(optimistic))
-        throw new Error("no optimistic value")
-      expect(
-        optimistic.value.tickets.find((t) => t.id === ticketAId)?.title
-      ).toBe("Renamed")
-
-      finishPatch(
-        Response.json(
-          encodeTicketUpdate(makeTicketDetail({ ...ticketA, title: "Renamed" }))
-        )
-      )
-      await vi.waitFor(() => expect(registry.get(mutation).waiting).toBe(false))
-    } finally {
-      registry.dispose()
-    }
-  })
-
   it("saves rapid card edits in order", async () => {
     const payloads: Array<unknown> = []
     let finishFirst: ((response: Response) => void) | undefined

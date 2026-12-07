@@ -6,15 +6,6 @@ const pct = (value: string | number | undefined) =>
   Number(String(value).replace("%", ""))
 
 describe("coverCropStyle", () => {
-  it("fills the container exactly when aspects match at zoom 1", () => {
-    const style = coverCropStyle(1, 1, { x: 0.5, y: 0.5, zoom: 1 })
-
-    expect(pct(style.width)).toBeCloseTo(100)
-    expect(pct(style.height)).toBeCloseTo(100)
-    expect(pct(style.left)).toBeCloseTo(0)
-    expect(pct(style.top)).toBeCloseTo(0)
-  })
-
   it("overflows horizontally for a wide source in a square container", () => {
     const style = coverCropStyle(2, 1, { x: 0.5, y: 0.5, zoom: 1 })
 

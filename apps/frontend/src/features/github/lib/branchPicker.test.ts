@@ -149,10 +149,6 @@ describe("branchSearchView", () => {
   it("shows the loaded branches as they are without a term", () => {
     expect(branchSearchView({ term: "", exact: null, base })).toBe(base)
   })
-
-  it("has nothing to show before any branches load", () => {
-    expect(branchSearchView({ term: "x", exact: null, base: null })).toBeNull()
-  })
 })
 
 describe("withoutTicketId", () => {

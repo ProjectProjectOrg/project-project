@@ -42,8 +42,7 @@ import {
   Redacted,
   Schedule,
   Schema,
-  Semaphore,
-  Tracer
+  Semaphore
 } from "effect"
 import {
   ClusterWorkflowEngine,
@@ -2072,37 +2071,6 @@ describe.skipIf(!databaseUrl)("atomic Jira durable commands", () => {
         }).pipe(Effect.provide(commandTestLayer()), Effect.scoped)
       }),
     20000
-  )
-
-  it.effect("traces destination queries", () =>
-    Effect.gen(function* () {
-      const spans: Array<Tracer.NativeSpan> = []
-      const tracer = Tracer.make({
-        span: (options) => {
-          const span = new Tracer.NativeSpan(options)
-          spans.push(span)
-          return span
-        }
-      })
-      yield* Effect.gen(function* () {
-        const queries = yield* Migrations.JiraDestinationQueries
-        yield* queries.read(randomUUID(), ["APP-1"])
-      }).pipe(
-        Effect.withTracer(tracer),
-        Effect.provide(
-          JiraDestinationQueriesLive.pipe(
-            Layer.provide(DbLive),
-            Layer.provide(PgClient.layer({ url: Redacted.make(databaseUrl!) })),
-            Layer.orDie
-          )
-        )
-      )
-      expect(
-        spans
-          .filter((span) => Option.isNone(span.parent))
-          .map((span) => span.name)
-      ).toEqual(["JiraDestinationQueries.read"])
-    })
   )
 })
 

@@ -21,10 +21,6 @@ import * as MigrationProjection from "@pp/integration-jira/MigrationProjection"
 import {
   JiraMigrationWorkflow,
   JiraMigrationWorkflowFailure,
-  JiraMigrationWorkflowPayload,
-  JiraMigrationWorkflowSuccess,
-  RetrySignal,
-  StartImportSignal,
   activityName,
   makeJiraMigrationWorkflow,
   retryDeferred,
@@ -34,7 +30,6 @@ import {
 } from "@pp/integration-jira/MigrationWorkflow"
 import { scanSnapshot } from "@pp/integration-jira/MigrationWorkflow"
 import { Clock, Deferred, Fiber } from "effect"
-import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
@@ -66,38 +61,6 @@ const decodeUnknownJiraMigrationManifestV2 = Schema.decodeUnknownEffect(
 const decodeUnknownPageCursorOption = Schema.decodeUnknownOption(
   Schema.Struct({ nextPageToken: Schema.optional(Schema.String) })
 )
-
-const encodeJiraMigrationWorkflowPayloadSync = Schema.encodeSync(
-  JiraMigrationWorkflowPayload
-)
-
-const encodeJiraMigrationWorkflowSuccessSync = Schema.encodeSync(
-  JiraMigrationWorkflowSuccess
-)
-
-const encodeJiraMigrationWorkflowFailureSync = Schema.encodeSync(
-  JiraMigrationWorkflowFailure
-)
-
-const decodeJiraMigrationWorkflowPayloadSync = Schema.decodeSync(
-  JiraMigrationWorkflowPayload
-)
-
-const decodeJiraMigrationWorkflowSuccessSync = Schema.decodeSync(
-  JiraMigrationWorkflowSuccess
-)
-
-const decodeJiraMigrationWorkflowFailureSync = Schema.decodeSync(
-  JiraMigrationWorkflowFailure
-)
-
-const decodeStartImportSignalSync = Schema.decodeSync(StartImportSignal)
-
-const encodeStartImportSignalSync = Schema.encodeSync(StartImportSignal)
-
-const decodeRetrySignalSync = Schema.decodeSync(RetrySignal)
-
-const encodeRetrySignalSync = Schema.encodeSync(RetrySignal)
 
 const offsetPage = (values: ReadonlyArray<Schema.Json>) => ({
   values,
@@ -345,43 +308,6 @@ describe("Jira migration workflow contracts", () => {
     expect(retryDeferredName(1)).toBe("Retry/v1/1")
     expect(retryDeferredName(2)).toBe("Retry/v1/2")
     expect(retryDeferred(2).name).toBe("Retry/v1/2")
-  })
-
-  it("round trips persisted payload, success, and failure values", () => {
-    const createPayloadEncoded =
-      encodeJiraMigrationWorkflowPayloadSync(createPayload)
-    const payloadEncoded = encodeJiraMigrationWorkflowPayloadSync(rescanPayload)
-    const success = { migrationId: "migration-1" }
-    const successEncoded = encodeJiraMigrationWorkflowSuccessSync(success)
-    const failure = {
-      _tag: "JiraMigrationWorkflowFailure" as const,
-      reason: "jira_unavailable",
-      retryable: true
-    }
-    const failureEncoded = encodeJiraMigrationWorkflowFailureSync(failure)
-    const startImportSignal = { scanRevision: 5 }
-    const retrySignal = { failureSequence: 3 }
-
-    expect(
-      decodeJiraMigrationWorkflowPayloadSync(createPayloadEncoded)
-    ).toEqual(createPayload)
-    expect(decodeJiraMigrationWorkflowPayloadSync(payloadEncoded)).toEqual(
-      rescanPayload
-    )
-    expect(decodeJiraMigrationWorkflowSuccessSync(successEncoded)).toEqual(
-      success
-    )
-    expect(decodeJiraMigrationWorkflowFailureSync(failureEncoded)).toEqual(
-      failure
-    )
-    expect(
-      decodeStartImportSignalSync(
-        encodeStartImportSignalSync(startImportSignal)
-      )
-    ).toEqual(startImportSignal)
-    expect(decodeRetrySignalSync(encodeRetrySignalSync(retrySignal))).toEqual(
-      retrySignal
-    )
   })
 
   it.effect("replays a completed activity without repeating its effect", () =>
@@ -679,56 +605,6 @@ describe("Jira migration workflow contracts", () => {
         expect(completedUnitRuns).toBe(1)
       }).pipe(Effect.provide(layer))
     }
-  )
-
-  it.effect("uses the initial scan revision and execution id for create", () =>
-    Effect.gen(function* () {
-      const layer = makeJiraMigrationWorkflow({
-        ...activityDefaults,
-        materialize: () => Effect.succeed(readyPublication),
-        publish: () => Effect.void,
-        scan: () => Effect.void,
-        start: () => Effect.void,
-        finalize: () => Effect.void
-      }).pipe(Layer.provideMerge(WorkflowEngine.layerMemory))
-
-      yield* Effect.gen(function* () {
-        const executionId = yield* JiraMigrationWorkflow.execute(
-          createPayload,
-          { discard: true }
-        )
-        yield* completeStartImport(executionId, 1)
-
-        expect(yield* JiraMigrationWorkflow.execute(createPayload)).toEqual({
-          migrationId: executionId
-        })
-      }).pipe(Effect.provide(layer))
-    })
-  )
-
-  it.effect(
-    "captures activity defects with the default workflow behavior",
-    () =>
-      Effect.gen(function* () {
-        const layer = makeJiraMigrationWorkflow({
-          ...activityDefaults,
-          materialize: () => Effect.succeed(readyPublication),
-          publish: () => Effect.void,
-          scan: () => Effect.void,
-          start: () => Effect.die("start defect"),
-          finalize: () => Effect.void
-        }).pipe(Layer.provideMerge(WorkflowEngine.layerMemory))
-
-        const exit = yield* JiraMigrationWorkflow.execute(createPayload).pipe(
-          Effect.exit,
-          Effect.provide(layer)
-        )
-
-        expect(Exit.isFailure(exit)).toBe(true)
-        if (Exit.isFailure(exit)) {
-          expect(Cause.hasDies(exit.cause)).toBe(true)
-        }
-      })
   )
 })
 

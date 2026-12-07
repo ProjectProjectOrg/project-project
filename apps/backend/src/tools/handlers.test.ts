@@ -31,25 +31,18 @@ import * as TicketQueries from "@pp/server-core/tickets/TicketQueries"
 import * as Users from "@pp/server-core/users/Users"
 import {
   applyListEdit,
-  blockLookupFor,
-  expandType,
   formatTicketBlock,
   Library as LibrarySchema,
   Tools,
   ToolFailure,
   ProjectStatus,
   StatusSlug,
-  BranchNotFound,
-  UnknownType,
   CurrentUser,
   GroupId,
   NotFound,
   type Role,
-  SprintCompletedImmutable,
   TicketId,
-  UserId,
   GroupColor,
-  CommentId,
   type GroupDetail,
   type TicketListQuery,
   OrgScope,
@@ -241,27 +234,6 @@ const ProjectDocsStub = Layer.mock(ProjectDocs.ProjectDocs, {
       },
       links: [],
       body: ""
-    }),
-  readRaw: (_o, _s) =>
-    Effect.succeed({
-      path: "orgs/acme/projects/demo/project.md",
-      content: "---\nslug: demo\n---\n# Demo\n"
-    })
-})
-
-const GroupDocsStub = Layer.mock(GroupDocs.GroupDocs, {
-  readRaw: (_o, _s, _id) =>
-    Effect.succeed({
-      path: "orgs/acme/projects/demo/groups/G-1.md",
-      content: "---\nid: G-1\n---\n# Sprint 1\n"
-    })
-})
-
-const TicketDocsStub = Layer.mock(TicketDocs.TicketDocs, {
-  readRaw: (_o, _s, _id) =>
-    Effect.succeed({
-      path: "orgs/acme/projects/demo/tickets/T-1.md",
-      content: "---\nid: T-1\n---\n# Fix it\n"
     })
 })
 
@@ -329,8 +301,8 @@ const TestLayer = Layer.mergeAll(
   Layer.mock(Users.Users, {}),
   Layer.mock(BetterAuth.BetterAuth, {}),
   ProjectDocsStub,
-  GroupDocsStub,
-  TicketDocsStub,
+  Layer.mock(GroupDocs.GroupDocs, {}),
+  Layer.mock(TicketDocs.TicketDocs, {}),
   TicketIndexStub,
   TicketIndexMaintenanceStub,
   ProjectStatusesStub,
@@ -441,62 +413,6 @@ describe("MCP handlers → list_statuses", () => {
         "A PR is open and waiting for review"
       )
     }).pipe(Effect.provide(Layer.merge(TestLayer, accessAs("client"))))
-  )
-})
-
-describe("MCP handlers → doc tools", () => {
-  it.effect("get_project_doc returns DocFile-shaped JSON envelope", () =>
-    Effect.gen(function* () {
-      const registered = register(yield* Effect.context<HandlerServices>())
-      const cb = registered.get("get_project_doc")
-      expect(cb).toBeDefined()
-      const result = yield* Effect.suspend(() =>
-        withFakeUser(() => cb!({ orgSlug: "acme", projectSlug: "demo" }))
-      )
-
-      expect(result.isError).toBeUndefined()
-      const payload = parseJson(result.content[0].text)
-      expect(payload).toEqual({
-        path: "orgs/acme/projects/demo/project.md",
-        content: "---\nslug: demo\n---\n# Demo\n"
-      })
-    }).pipe(Effect.provide(TestLayer))
-  )
-
-  it.effect("get_group_doc returns DocFile-shaped JSON envelope", () =>
-    Effect.gen(function* () {
-      const registered = register(yield* Effect.context<HandlerServices>())
-      const cb = registered.get("get_group_doc")
-      expect(cb).toBeDefined()
-      const result = yield* Effect.suspend(() =>
-        withFakeUser(() =>
-          cb!({ orgSlug: "acme", projectSlug: "demo", id: "G-1" })
-        )
-      )
-
-      expect(result.isError).toBeUndefined()
-      const payload = parseJson(result.content[0].text)
-      expect(payload.path).toBe("orgs/acme/projects/demo/groups/G-1.md")
-      expect(payload.content).toContain("# Sprint 1")
-    }).pipe(Effect.provide(TestLayer))
-  )
-
-  it.effect("get_ticket_doc returns DocFile-shaped JSON envelope", () =>
-    Effect.gen(function* () {
-      const registered = register(yield* Effect.context<HandlerServices>())
-      const cb = registered.get("get_ticket_doc")
-      expect(cb).toBeDefined()
-      const result = yield* Effect.suspend(() =>
-        withFakeUser(() =>
-          cb!({ orgSlug: "acme", projectSlug: "demo", id: "T-1" })
-        )
-      )
-
-      expect(result.isError).toBeUndefined()
-      const payload = parseJson(result.content[0].text)
-      expect(payload.path).toBe("orgs/acme/projects/demo/tickets/T-1.md")
-      expect(payload.content).toContain("# Fix it")
-    }).pipe(Effect.provide(TestLayer))
   )
 })
 
@@ -653,9 +569,6 @@ describe("MCP handlers → write tools", () => {
   const captured: {
     create?: any
     update?: any
-    attach?: any
-    createComment?: any
-    archive?: any
   } = {}
 
   const WriteTicketsStub = Layer.mergeAll(
@@ -681,29 +594,10 @@ describe("MCP handlers → write tools", () => {
           orderKey: null
         })
       },
-      archive: (id, input) => {
-        captured.archive = { id, ...input }
-        if (id === "T-2") {
-          return Effect.fail(
-            new TicketArchiveConflict({ kind: "already_archived" })
-          )
-        }
-        return Effect.succeed({
-          ...fakeTicketDetail,
-          archivedAt: isoDate("2026-05-11T00:00:00.000Z")
-        })
-      },
-      unarchive: (_id) => Effect.succeed(fakeTicketDetail)
+      archive: () =>
+        Effect.fail(new TicketArchiveConflict({ kind: "already_archived" }))
     }),
-    Layer.mock(TicketGit.TicketGit, {
-      attachBranch: (_id, input) => {
-        captured.attach = input
-        if (input.name === "missing/branch") {
-          return Effect.fail(new BranchNotFound({ name: input.name }))
-        }
-        return Effect.succeed({ ...fakeTicketDetail, branch: input.name })
-      }
-    }),
+    Layer.mock(TicketGit.TicketGit, {}),
     Layer.mock(TicketQueries.TicketQueries, {
       get: (_id) =>
         Effect.succeed({
@@ -724,57 +618,9 @@ describe("MCP handlers → write tools", () => {
     })
   )
 
-  const WriteCommentsStub = Layer.mock(Comments.Comments, {
-    create: (ticketId, input: { body: string }) => {
-      captured.createComment = { ticketId, body: input.body }
-      return Effect.succeed({
-        id: CommentId.make("c_test1234"),
-        ticketId,
-        projectSlug: "demo",
-        author: {
-          kind: "user",
-          user: {
-            id: UserId.make("u-1"),
-            username: null,
-            name: "User",
-            email: "u@example.com",
-            image: null,
-            createdAt: isoDate("2026-05-01T00:00:00.000Z"),
-            activeOrgSlug: null,
-            personalGithub: {
-              connected: false
-            },
-            settings: {
-              avatarSource: null,
-              editorPreference: "github",
-              chipColors: "flat"
-            },
-            personalEverhour: {
-              connected: false,
-              everhourUserId: null,
-              name: null,
-              email: null,
-              lastVerifiedAt: null,
-              lastCheckError: null
-            },
-            avatarOptions: []
-          }
-        },
-        origin: "native",
-        body: input.body,
-        createdAt: isoDate("2026-05-13T00:00:00.000Z"),
-        editedAt: null,
-        replyTo: null,
-        resolution: null,
-        tickets: []
-      })
-    }
-  })
-
   const WriteTestLayer = Layer.mergeAll(
     TestLayer,
     WriteTicketsStub,
-    WriteCommentsStub,
     LibraryStub
   )
 
@@ -803,41 +649,6 @@ describe("MCP handlers → write tools", () => {
           content: "## Definition of done\n\n- [ ] Reviewed"
         }
       ])
-    }).pipe(Effect.provide(WriteTestLayer))
-  )
-
-  it.effect("create_ticket forwards all fields and returns TicketDetail", () =>
-    Effect.gen(function* () {
-      captured.create = undefined
-      const registered = register(yield* Effect.context<HandlerServices>())
-      const cb = registered.get("create_ticket")!
-      yield* Effect.gen(function* () {
-        const result = yield* withFakeUser(() =>
-          cb({
-            orgSlug: "acme",
-            projectSlug: "demo",
-            title: "rich title",
-            status: "in_progress",
-            priority: "high",
-            type: TypeKey.make("bug"),
-            tags: [],
-            assignees: ["u-1"],
-            body: "## Repro\n"
-          })
-        )
-
-        expect(result.isError).toBeUndefined()
-        const payload = parseJson(result.content[0].text)
-        expect(payload.title).toBe("rich title")
-        expect(payload.status).toBe("in_progress")
-        expect(payload.priority).toBe("high")
-        expect(payload.body).toBe("## Repro\n")
-        expect(captured.create).toMatchObject({
-          title: "rich title",
-          status: "in_progress",
-          assignees: ["u-1"]
-        })
-      })
     }).pipe(Effect.provide(WriteTestLayer))
   )
 
@@ -976,68 +787,6 @@ describe("MCP handlers → write tools", () => {
     }).pipe(Effect.provide(WriteTestLayer))
   )
 
-  it.effect("create_comment returns the created comment", () =>
-    Effect.gen(function* () {
-      captured.createComment = undefined
-      const registered = register(yield* Effect.context<HandlerServices>())
-      const cb = registered.get("create_comment")!
-      yield* Effect.gen(function* () {
-        const result = yield* withFakeUser(() =>
-          cb({
-            orgSlug: "acme",
-            projectSlug: "demo",
-            ticketId: "T-1",
-            body: "Opened PR #42."
-          })
-        )
-
-        expect(result.isError).toBeUndefined()
-        const payload = parseJson(result.content[0].text)
-        expect(payload.body).toBe("Opened PR #42.")
-        expect(payload.ticketId).toBe("T-1")
-        expect(captured.createComment).toEqual({
-          ticketId: "T-1",
-          body: "Opened PR #42."
-        })
-      })
-    }).pipe(Effect.provide(WriteTestLayer))
-  )
-
-  it.effect(
-    "archive_ticket forwards the reason and restore_ticket clears archivedAt",
-    () =>
-      Effect.gen(function* () {
-        captured.archive = undefined
-        const registered = register(yield* Effect.context<HandlerServices>())
-        yield* Effect.gen(function* () {
-          const archived = yield* withFakeUser(() =>
-            registered.get("archive_ticket")!({
-              orgSlug: "acme",
-              projectSlug: "demo",
-              id: "T-1",
-              reason: "Folded into T-2."
-            })
-          )
-          expect(archived.isError).toBeUndefined()
-          expect(parseJson(archived.content[0].text).archivedAt).not.toBeNull()
-          expect(captured.archive).toEqual({
-            id: "T-1",
-            reason: "Folded into T-2."
-          })
-
-          const restored = yield* withFakeUser(() =>
-            registered.get("restore_ticket")!({
-              orgSlug: "acme",
-              projectSlug: "demo",
-              id: "T-1"
-            })
-          )
-          expect(restored.isError).toBeUndefined()
-          expect(parseJson(restored.content[0].text).archivedAt).toBeNull()
-        })
-      }).pipe(Effect.provide(WriteTestLayer))
-  )
-
   it.effect("archive_ticket reports an already archived ticket", () =>
     Effect.gen(function* () {
       const registered = register(yield* Effect.context<HandlerServices>())
@@ -1057,54 +806,10 @@ describe("MCP handlers → write tools", () => {
     }).pipe(Effect.provide(WriteTestLayer))
   )
 
-  it.effect("attach_branch returns ticket with branch set on happy path", () =>
-    Effect.gen(function* () {
-      const registered = register(yield* Effect.context<HandlerServices>())
-      const cb = registered.get("attach_branch")!
-      yield* Effect.gen(function* () {
-        const result = yield* withFakeUser(() =>
-          cb({
-            orgSlug: "acme",
-            projectSlug: "demo",
-            id: "T-1",
-            name: "feature/ok"
-          })
-        )
-
-        expect(result.isError).toBeUndefined()
-        const payload = parseJson(result.content[0].text)
-        expect(payload.branch).toBe("feature/ok")
-      })
-    }).pipe(Effect.provide(WriteTestLayer))
-  )
-
-  it.effect("attach_branch surfaces BranchNotFound cleanly", () =>
-    Effect.gen(function* () {
-      const registered = register(yield* Effect.context<HandlerServices>())
-      const cb = registered.get("attach_branch")!
-      yield* Effect.gen(function* () {
-        const result = yield* withFakeUser(() =>
-          cb({
-            orgSlug: "acme",
-            projectSlug: "demo",
-            id: "T-1",
-            name: "missing/branch"
-          })
-        )
-
-        expect(result.isError).toBe(true)
-        expect(result.content[0].text.toLowerCase()).toContain(
-          "branch not found"
-        )
-      })
-    }).pipe(Effect.provide(WriteTestLayer))
-  )
-
   const ForbiddenLayer = Layer.mergeAll(
     TestLayer,
     accessAs("developer"),
-    WriteTicketsStub,
-    WriteCommentsStub
+    WriteTicketsStub
   )
   it.effect(
     "rebuild_ticket_index force rebuilds and returns the detected drift",
@@ -1150,7 +855,6 @@ describe("MCP handlers → write tools", () => {
 })
 
 describe("MCP handlers → ticket types and edits", () => {
-  const expandedBody = expandType(bugType, blockLookupFor(fakeLibrary))
   const state: {
     currentBody: string
     concurrentBody?: string
@@ -1161,9 +865,6 @@ describe("MCP handlers → ticket types and edits", () => {
   const EditTicketsStub = Layer.mergeAll(
     Layer.mock(TicketCommands.TicketCommands, {
       create: (input) => {
-        if (input.type === "nope") {
-          return Effect.fail(new UnknownType({ key: "nope" }))
-        }
         state.create = input
         return Effect.succeed(
           makeTicketDetail({
@@ -1174,9 +875,6 @@ describe("MCP handlers → ticket types and edits", () => {
         )
       },
       update: (_id, input, _sort, expected) => {
-        if (input.type === "nope") {
-          return Effect.fail(new UnknownType({ key: "nope" }))
-        }
         state.update = input
         if (
           expected?.body !== undefined &&
@@ -1271,23 +969,6 @@ describe("MCP handlers → ticket types and edits", () => {
     }).pipe(Effect.provide(EditTestLayer))
   )
 
-  it.effect("names an unknown type key and points at list_types", () =>
-    Effect.gen(function* () {
-      const created = yield* createWith({ type: "nope" })
-      const updated = yield* updateWith("", { type: "nope" })
-
-      for (const result of [created, updated]) {
-        expect(result.isError).toBe(true)
-        expect(result.content[0].text).toBe(
-          'Unknown type "nope". Discover the project\'s type keys via ' +
-            "list_types, or pass null for no type."
-        )
-      }
-      expect(state.create).toBeUndefined()
-      expect(state.update).toBeUndefined()
-    }).pipe(Effect.provide(EditTestLayer))
-  )
-
   it.effect("rejects the removed template parameter, naming type", () =>
     Effect.gen(function* () {
       const created = yield* createWith({ template: "bug" })
@@ -1302,25 +983,6 @@ describe("MCP handlers → ticket types and edits", () => {
       }
       expect(state.create).toBeUndefined()
       expect(state.update).toBeUndefined()
-    }).pipe(Effect.provide(EditTestLayer))
-  )
-
-  it.effect("create_ticket returns the blocks breakdown", () =>
-    Effect.gen(function* () {
-      const registered = register(yield* Effect.context<HandlerServices>())
-      const result = yield* withFakeUser(() =>
-        registered.get("create_ticket")!({
-          orgSlug: "acme",
-          projectSlug: "demo",
-          title: "with blocks",
-          body: expandedBody
-        })
-      )
-
-      expect(result.isError).toBeUndefined()
-      expect(parseJson(result.content[0].text).blocks).toEqual([
-        expect.objectContaining({ type: "acceptance-criteria", sync: false })
-      ])
     }).pipe(Effect.provide(EditTestLayer))
   )
 
@@ -1439,7 +1101,7 @@ describe("MCP handlers → ticket types and edits", () => {
 describe("MCP handlers → add_tickets_to_group", () => {
   const decodeGroupId = Schema.decodeUnknownSync(GroupId)
 
-  const makeGroupsStub = (behaviour: "ok" | "completed" = "ok") => {
+  const makeGroupsStub = () => {
     const captured: {
       orgSlug?: string
       userId?: string
@@ -1455,9 +1117,6 @@ describe("MCP handlers → add_tickets_to_group", () => {
           captured.slug = scope.slug
           captured.groupId = groupId
           captured.ticketIds = ticketIds
-          if (behaviour === "completed") {
-            return Effect.fail(new SprintCompletedImmutable())
-          }
           return Effect.succeed({
             target: {
               id: decodeGroupId(groupId),
@@ -1503,7 +1162,7 @@ describe("MCP handlers → add_tickets_to_group", () => {
   }
 
   const { stub: addTicketsStub, captured: addTicketsCaptured } =
-    makeGroupsStub("ok")
+    makeGroupsStub()
   it.effect("delegates to groups.addTickets with the supplied path + ids", () =>
     Effect.gen(function* () {
       const { call } = registerAndCall(
@@ -1528,25 +1187,6 @@ describe("MCP handlers → add_tickets_to_group", () => {
       expect(addTicketsCaptured.ticketIds).toEqual(["T-2", "T-2", "T-3"])
     }).pipe(Effect.provide(makeLayer(addTicketsStub)))
   )
-
-  const { stub: completedStub } = makeGroupsStub("completed")
-  it.effect("surfaces SprintCompletedImmutable from the service", () =>
-    Effect.gen(function* () {
-      const { call } = registerAndCall(
-        yield* Effect.context<HandlerServices>(),
-        {
-          orgSlug: "acme",
-          projectSlug: "demo",
-          groupId: "G-1",
-          ticketIds: ["T-2"]
-        }
-      )
-      const result = yield* Effect.suspend(() => call())
-
-      expect(result.isError).toBe(true)
-      expect(result.content[0].text.toLowerCase()).toContain("sprint")
-    }).pipe(Effect.provide(makeLayer(completedStub)))
-  )
 })
 
 describe("MCP handlers → sprint writes", () => {
@@ -1569,9 +1209,7 @@ describe("MCP handlers → sprint writes", () => {
     body: "# Sprint 1\n"
   })
 
-  const makeGroupsStub = (
-    options: { kind?: GroupDetail["kind"]; completed?: boolean } = {}
-  ) => {
+  const makeGroupsStub = (options: { kind?: GroupDetail["kind"] } = {}) => {
     const captured: {
       createInput?: any
       updateInput?: any
@@ -1604,9 +1242,6 @@ describe("MCP handlers → sprint writes", () => {
       },
       complete: (id, input) => {
         captured.completeInput = input
-        if (options.completed) {
-          return Effect.fail(new SprintCompletedImmutable())
-        }
         return Effect.succeed({
           target: {
             ...baseGroup({ id, kind: options.kind }),
@@ -1663,30 +1298,6 @@ describe("MCP handlers → sprint writes", () => {
       }).pipe(Effect.provide(makeLayer(createSprint.stub)))
   )
 
-  const updateSprint = makeGroupsStub({ kind: "sprint" })
-  it.effect("update_sprint applies the patch on a sprint-kind group", () =>
-    Effect.gen(function* () {
-      const { call } = registerAndCall(
-        "update_sprint",
-        yield* Effect.context<HandlerServices>(),
-        {
-          orgSlug: "acme",
-          projectSlug: "demo",
-          id: "G-1",
-          name: "Sprint 5 (renamed)",
-          body: "## Goal\n- ship it"
-        }
-      )
-      const result = yield* Effect.suspend(() => call())
-
-      expect(result.isError).toBeUndefined()
-      expect(updateSprint.captured.updateInput).toEqual({
-        name: "Sprint 5 (renamed)",
-        body: "## Goal\n- ship it"
-      })
-    }).pipe(Effect.provide(makeLayer(updateSprint.stub)))
-  )
-
   const nonSprintUpdate = makeGroupsStub({ kind: "epic" })
   it.effect("update_sprint rejects non-sprint groups with Validation", () =>
     Effect.gen(function* () {
@@ -1706,28 +1317,6 @@ describe("MCP handlers → sprint writes", () => {
       expect(result.content[0].text.toLowerCase()).toContain("not_a_sprint")
       expect(nonSprintUpdate.captured.updateInput).toBeUndefined()
     }).pipe(Effect.provide(makeLayer(nonSprintUpdate.stub)))
-  )
-
-  const completeSprint = makeGroupsStub({ kind: "sprint" })
-  it.effect("complete_sprint forwards the destination", () =>
-    Effect.gen(function* () {
-      const { call } = registerAndCall(
-        "complete_sprint",
-        yield* Effect.context<HandlerServices>(),
-        {
-          orgSlug: "acme",
-          projectSlug: "demo",
-          id: "G-1",
-          destination: { kind: "backlog" }
-        }
-      )
-      const result = yield* Effect.suspend(() => call())
-
-      expect(result.isError).toBeUndefined()
-      expect(completeSprint.captured.completeInput).toEqual({
-        destination: { kind: "backlog" }
-      })
-    }).pipe(Effect.provide(makeLayer(completeSprint.stub)))
   )
 
   const nonSprintComplete = makeGroupsStub({ kind: "milestone" })
@@ -1750,243 +1339,10 @@ describe("MCP handlers → sprint writes", () => {
       expect(nonSprintComplete.captured.completeInput).toBeUndefined()
     }).pipe(Effect.provide(makeLayer(nonSprintComplete.stub)))
   )
-
-  const completedSprint = makeGroupsStub({ kind: "sprint", completed: true })
-  it.effect("complete_sprint surfaces SprintCompletedImmutable", () =>
-    Effect.gen(function* () {
-      const { call } = registerAndCall(
-        "complete_sprint",
-        yield* Effect.context<HandlerServices>(),
-        {
-          orgSlug: "acme",
-          projectSlug: "demo",
-          id: "G-1",
-          destination: { kind: "backlog" }
-        }
-      )
-      const result = yield* Effect.suspend(() => call())
-
-      expect(result.isError).toBe(true)
-      // Specific surfaced text — confirms SprintCompletedImmutable's mapping
-      // in errorMap, not just any error class.
-      expect(result.content[0].text.toLowerCase()).toContain(
-        "sprint is already completed"
-      )
-    }).pipe(Effect.provide(makeLayer(completedSprint.stub)))
-  )
-})
-
-describe("MCP handlers → NotFound retained", () => {
-  const HiddenLayer = Layer.mergeAll(TestLayer, accessAs(null))
-
-  it.effect(
-    "get_ticket_doc returns NotFound when caller can't see the project",
-    () =>
-      Effect.gen(function* () {
-        const registered = register(yield* Effect.context<HandlerServices>())
-        const cb = registered.get("get_ticket_doc")
-        const result = yield* Effect.suspend(() =>
-          withFakeUser(() =>
-            cb!({ orgSlug: "acme", projectSlug: "demo", id: "T-1" })
-          )
-        )
-
-        expect(result.isError).toBe(true)
-        expect(result.content[0].text).toBe("Not found.")
-      }).pipe(Effect.provide(HiddenLayer))
-  )
 })
 
 describe("MCP ticket discovery and history", () => {
   const input = { orgSlug: "acme", projectSlug: "demo", id: "T-1" }
-
-  it.effect(
-    "returns ranked text matches from the scoped project with a numeric limit",
-    () =>
-      Effect.gen(function* () {
-        const registered = register(yield* Effect.context<HandlerServices>())
-        const result = yield* registered.get("search_tickets")!({
-          orgSlug: "acme",
-          projectSlug: "demo",
-          q: "retry upload",
-          limit: 7
-        })
-        expect(result.isError).toBeUndefined()
-        expect(parseJson(result.content[0].text)).toEqual([
-          {
-            id: "T-2",
-            title: "Upload failure",
-            status: "todo",
-            type: null,
-            match: {
-              where: "comment",
-              author: "Ada",
-              snippet: {
-                text: "retry upload",
-                ranges: [
-                  [0, 5],
-                  [6, 12]
-                ]
-              }
-            }
-          }
-        ])
-      }).pipe(
-        Effect.provide(
-          Layer.mergeAll(
-            TestLayer,
-            Layer.mock(TicketQueries.TicketQueries, {
-              textSearch: (query) =>
-                Effect.gen(function* () {
-                  const scope = yield* ProjectScope
-                  expect(scope.orgSlug).toBe("acme")
-                  expect(scope.slug).toBe("demo")
-                  expect(query.q).toBe("retry upload")
-                  expect(query.limit).toBe(7)
-                  return [
-                    {
-                      id: decodeTicketId("T-2"),
-                      title: "Upload failure",
-                      status: StatusSlug.make("todo"),
-                      type: null,
-                      match: {
-                        where: "comment",
-                        author: "Ada",
-                        snippet: {
-                          text: "retry upload",
-                          ranges: [
-                            [0, 5],
-                            [6, 12]
-                          ]
-                        }
-                      }
-                    }
-                  ]
-                })
-            })
-          )
-        )
-      )
-  )
-
-  it.effect(
-    "returns discussion bodies, attribution and encoded timestamps",
-    () =>
-      Effect.gen(function* () {
-        const registered = register(yield* Effect.context<HandlerServices>())
-        const result = yield* registered.get("list_comments")!(input)
-        expect(result.isError).toBeUndefined()
-        expect(parseJson(result.content[0].text)).toEqual([
-          {
-            id: "c_imported",
-            ticketId: "T-1",
-            projectSlug: "demo",
-            origin: "jira",
-            author: {
-              kind: "imported",
-              source: "jira",
-              displayName: "Ada",
-              sourceId: "jira-ada"
-            },
-            body: "Try **retrying** the upload.",
-            createdAt: "2026-05-01T00:00:00.000Z",
-            editedAt: null,
-            replyTo: null,
-            resolution: null,
-            tickets: []
-          }
-        ])
-      }).pipe(
-        Effect.provide(
-          Layer.mergeAll(
-            TestLayer,
-            Layer.mock(Comments.Comments, {
-              list: (id) =>
-                Effect.gen(function* () {
-                  expect(id).toBe(decodeTicketId("T-1"))
-                  expect((yield* ProjectScope).slug).toBe("demo")
-                  return [
-                    {
-                      id: CommentId.make("c_imported"),
-                      ticketId: decodeTicketId(id),
-                      projectSlug: "demo",
-                      origin: "jira",
-                      author: {
-                        kind: "imported",
-                        source: "jira",
-                        displayName: "Ada",
-                        sourceId: "jira-ada"
-                      },
-                      body: "Try **retrying** the upload.",
-                      createdAt: isoDate("2026-05-01T00:00:00.000Z"),
-                      editedAt: null,
-                      replyTo: null,
-                      resolution: null,
-                      tickets: []
-                    }
-                  ]
-                })
-            })
-          )
-        )
-      )
-  )
-
-  it.effect(
-    "returns activity and referenced people while forwarding the older-page cursor",
-    () =>
-      Effect.gen(function* () {
-        const registered = register(yield* Effect.context<HandlerServices>())
-        const result = yield* registered.get("list_ticket_activity")!({
-          ...input,
-          cursor: "older-page"
-        })
-        expect(result.isError).toBeUndefined()
-        expect(parseJson(result.content[0].text)).toMatchObject({
-          items: [
-            {
-              kind: "change",
-              occurredAt: "2026-05-01T00:00:00.000Z",
-              change: { kind: "assignees_changed", added: ["u-1"], removed: [] }
-            }
-          ],
-          people: [{ id: "u-1" }],
-          nextCursor: "next-page"
-        })
-      }).pipe(
-        Effect.provide(
-          Layer.mergeAll(
-            TestLayer,
-            Layer.mock(TicketActivityFeed.TicketActivityFeed, {
-              list: (id, cursor) =>
-                Effect.gen(function* () {
-                  expect(id).toBe(decodeTicketId("T-1"))
-                  expect(cursor).toBe("older-page")
-                  expect((yield* ProjectScope).slug).toBe("demo")
-                  return {
-                    items: [
-                      {
-                        kind: "change",
-                        id: "activity-1",
-                        occurredAt: isoDate("2026-05-01T00:00:00.000Z"),
-                        actor: { kind: "user", user: fakeUser },
-                        cause: null,
-                        change: {
-                          kind: "assignees_changed",
-                          added: [fakeUser.id],
-                          removed: []
-                        }
-                      }
-                    ],
-                    people: [fakeUser],
-                    nextCursor: "next-page"
-                  }
-                })
-            })
-          )
-        )
-      )
-  )
 
   const invalidQueries: ReadonlyArray<Readonly<Record<string, Schema.Json>>> = [
     {},

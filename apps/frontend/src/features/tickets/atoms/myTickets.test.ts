@@ -258,11 +258,6 @@ const byProjectReq = myTicketsByProjectRequest("acme")
 const recentReq = recentTicketsRequest("acme")
 
 describe("myTickets", () => {
-  it("shares one atom between structurally equal requests", () => {
-    expect(myTickets(myTicketsRequest("acme"))).toBe(myTickets(req))
-    expect(myTicketBoard(myTicketsRequest("acme"))).toBe(myTicketBoard(req))
-  })
-
   it("pairs each row with its project and drops rows it cannot see", async () => {
     const calls: Array<string> = []
     serve(
@@ -327,37 +322,6 @@ describe("myTickets", () => {
       expect(
         calls.filter((call) => call === "GET /api/orgs/acme/tickets/mine")
       ).toHaveLength(2)
-    } finally {
-      registry.dispose()
-    }
-  })
-})
-
-describe("recentTickets", () => {
-  it("pairs recent rows with their projects", async () => {
-    serve(
-      {
-        mine: [],
-        nextCursor: null,
-        recent: [row("api", "API-2", "todo"), row("web", "WEB-3", "done")]
-      },
-      []
-    )
-    const registry = AtomRegistry.make()
-    const view = recentTickets(recentReq)
-    registry.mount(view)
-    try {
-      await vi.waitFor(() =>
-        expect(
-          successOf(registry.get(view)).tickets.map(({ ticket, activity }) => [
-            ticket.id,
-            activity?._tag
-          ])
-        ).toEqual([
-          ["API-2", "assigned"],
-          ["WEB-3", "assigned"]
-        ])
-      )
     } finally {
       registry.dispose()
     }

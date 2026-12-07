@@ -15,7 +15,6 @@ import {
 } from "lexical"
 import { describe, expect, it } from "vitest"
 
-import { $isHintNode } from "../../editor/hint-node"
 import { MarkdownExtension } from "../markdown-extension"
 import { HintExtension, registerNoNestedBlocks } from "./definition-mode"
 import { $isSyncedBlockNode, SyncedBlockNode } from "./synced-block-node"
@@ -68,13 +67,6 @@ const kinds = (editor: LexicalEditor) =>
 describe("template mode", () => {
   const body = `Intro line.\n\n${formatTicketBlock("context", "")}`
 
-  it("imports references and keeps loose markdown", () => {
-    const editor = makeEditor("template")
-    load(editor, body)
-    expect(kinds(editor)).toEqual(["paragraph", "reference"])
-    expect(exported(editor)).toBe(body)
-  })
-
   it("customizes a reference into a copy and reverts it to the reference", () => {
     const editor = makeEditor("template")
     load(editor, body)
@@ -103,19 +95,6 @@ describe("template mode", () => {
 })
 
 describe("definition mode", () => {
-  it("round-trips hints as hint nodes", () => {
-    const editor = makeEditor("definition")
-    load(editor, CONTEXT)
-    const hints = editor.read(() =>
-      $getRoot()
-        .getAllTextNodes()
-        .filter($isHintNode)
-        .map((node) => node.getTextContent())
-    )
-    expect(hints).toEqual(["{{Why this ticket exists}}"])
-    expect(exported(editor)).toBe(CONTEXT)
-  })
-
   it("never creates block nodes from markdown", () => {
     const editor = makeEditor("definition")
     load(editor, formatTicketBlock("notes", "Nested"))

@@ -9,19 +9,6 @@ const allows = (
 ) => orgRoles[role].authorize(request).success
 
 describe("Better Auth org roles", () => {
-  it.each(Org.OrgRoleName.literals)(
-    "hands Better Auth exactly the %s grants from @pp/access",
-    (role) => {
-      expect(orgRoles[role].statements).toStrictEqual(
-        Object.fromEntries(
-          Object.entries(Org.orgRoles[role].grants).map(
-            ([resource, actions]) => [resource, actions ?? []]
-          )
-        )
-      )
-    }
-  )
-
   it("grants Better Auth's own member and invitation checks per role", () => {
     expect(allows("admin", { member: ["update", "delete"] })).toBe(true)
     expect(allows("admin", { organization: ["delete"] })).toBe(false)

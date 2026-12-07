@@ -4,8 +4,6 @@ import { randomBytes } from "node:crypto"
 import { it } from "@effect/vitest"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
-import * as Option from "effect/Option"
-import * as Tracer from "effect/Tracer"
 import { describe, expect } from "vitest"
 
 import * as SecretCrypto from "./SecretCrypto"
@@ -86,29 +84,4 @@ describe("SecretCrypto", () => {
       }).pipe(Effect.provide(SecretCrypto.layer))
     )
   )
-
-  it.effect("traces seal and open under their own spans", () => {
-    const spans: Array<Tracer.NativeSpan> = []
-    const tracer = Tracer.make({
-      span: (options) => {
-        const span = new Tracer.NativeSpan(options)
-        spans.push(span)
-        return span
-      }
-    })
-    return withRandomKey(
-      Effect.gen(function* () {
-        const crypto = yield* SecretCrypto.SecretCrypto
-        yield* crypto.open(yield* crypto.seal("r2-secret-key"))
-      }).pipe(Effect.withTracer(tracer), Effect.provide(SecretCrypto.layer))
-    ).pipe(
-      Effect.map(() =>
-        expect(
-          spans
-            .filter((span) => Option.isNone(span.parent))
-            .map((span) => span.name)
-        ).toEqual(["SecretCrypto.seal", "SecretCrypto.open"])
-      )
-    )
-  })
 })

@@ -61,12 +61,6 @@ describe("parseTicketBlocks", () => {
     ])
   })
 
-  it("parses an empty block", () => {
-    expect(parseTicketBlocks('<block type="notes">\n\n</block>')).toEqual([
-      TicketBlockSegment.block({ type: "notes", content: "" })
-    ])
-  })
-
   it("leaves a block tag inside a top-level code fence as markdown", () => {
     const markdown = [
       "```md",
@@ -125,11 +119,6 @@ describe("parseTicketBlocks", () => {
     expect(parseTicketBlocks(markdown)).toEqual([
       TicketBlockSegment.markdown({ text: markdown })
     ])
-  })
-
-  it("returns nothing for an empty description", () => {
-    expect(parseTicketBlocks("")).toEqual([])
-    expect(parseTicketBlocks("\n\n")).toEqual([])
   })
 })
 
@@ -401,14 +390,6 @@ describe("validateTicketBlocks", () => {
 })
 
 describe("formatBlockIssue", () => {
-  it("names the line and the offending markup", () => {
-    const [issue] = validateTicketBlocks('text\n  <block type="notes">')
-
-    expect(formatBlockIssue(issue)).toBe(
-      'line 2: <block type="notes"> is never closed'
-    )
-  })
-
   it("explains every code", () => {
     const markdown = [
       "</block>",

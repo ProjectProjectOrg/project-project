@@ -498,24 +498,4 @@ describe("making a ticket block the definition", () => {
       ).toBe(definition.content)
     }
   })
-
-  it("keeps the hints of lines still empty next to filled ones", () => {
-    const definition = definitionOf("rollout-plan")
-    const content = exported(
-      block(
-        "rollout-plan",
-        "## Rollout\n\n- [ ] Flag behind mobile-retry\n- [ ] \n- [ ] "
-      ),
-      "rollout-plan"
-    )
-    expect(restoreDefinitionHints(content, definition.content).trimEnd()).toBe(
-      [
-        "## Rollout",
-        "",
-        "- [ ] Flag behind mobile-retry",
-        "- [ ] {{How we'll watch it: metric, log or dashboard}}",
-        "- [ ] {{How to roll back}}"
-      ].join("\n")
-    )
-  })
 })

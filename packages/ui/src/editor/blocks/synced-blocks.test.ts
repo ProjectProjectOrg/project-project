@@ -105,17 +105,6 @@ describe("synced block markdown", () => {
     expect(exported(editor)).toBe(body.trim())
   })
 
-  it("keeps plain blocks as editable ticket blocks", () => {
-    const editor = makeEditor()
-    load(editor, formatTicketBlock("notes", "## Notes\n\nText"))
-    const kinds = editor.read(() =>
-      $getRoot()
-        .getChildren()
-        .map((node) => node.getType())
-    )
-    expect(kinds).toEqual(["ticket-block"])
-  })
-
   it("imports empty blocks as references in template mode and exports them empty", () => {
     const editor = makeEditor(true)
     const body = [

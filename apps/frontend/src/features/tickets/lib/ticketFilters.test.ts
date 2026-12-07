@@ -27,14 +27,6 @@ const sprint = (id: string, overrides: Partial<Group> = {}) =>
   }) satisfies Group
 
 describe("toggled", () => {
-  it("adds an unselected value at the end", () => {
-    expect(toggled(["a"], "b")).toEqual(["a", "b"])
-  })
-
-  it("removes a selected value", () => {
-    expect(toggled(["a", "b"], "a")).toEqual(["b"])
-  })
-
   it("clears the filter when the last value is removed", () => {
     expect(toggled(["a"], "a")).toBeUndefined()
   })

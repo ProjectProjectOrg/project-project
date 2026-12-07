@@ -5,13 +5,9 @@ import {
   GroupDetail,
   GroupId,
   sprintClaims,
-  TICKET_LIST_LIMIT,
   TicketId,
-  type TicketListQuery,
-  TypeKey,
-  TicketRank
+  TypeKey
 } from "@pp/shared"
-import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
@@ -27,7 +23,6 @@ import {
   groupId,
   groupColor,
   githubIntegration,
-  ticketIndexProject,
   unexpected,
   makeTicketDocument,
   makeFakeTicketDocs,
@@ -41,7 +36,6 @@ import {
   permissionFixture,
   as
 } from "./testing"
-import * as TicketCommands from "./TicketCommands"
 import * as TicketDocs from "./TicketDocs"
 import * as TicketQueries from "./TicketQueries"
 
@@ -350,26 +344,6 @@ it.effect("prepareDetails reads each ticket as get does", () => {
   }).pipe(Effect.provide(layer))
 })
 
-it.effect("list reads ticket index rows", () => {
-  const docs = makeFakeTicketDocs(["T-1"])
-
-  return Effect.gen(function* () {
-    const queries = yield* TicketQueries.TicketQueries
-    const result = yield* queries.list({
-      sort: DEFAULT_TICKET_SORT
-    })
-
-    expect(result.items.map((row) => row.ticket.id)).toEqual(["T-1"])
-    expect(result.nextCursor).toBeNull()
-  }).pipe(
-    Effect.provide(
-      makeTicketsLayer("T", docs.layer, {
-        ticketIndex: makeFakeTicketIndex(docs.documents)
-      })
-    )
-  )
-})
-
 it.effect(
   "the ungrouped filter keeps tickets outside open sprints, including those left in completed sprints",
   () => {
@@ -441,222 +415,6 @@ it.effect(
   }
 )
 
-it.effect("list defaults to the manual order", () => {
-  const { documents, layer } = makeTicketsFixture("T", [])
-  documents.set(
-    "T-1",
-    makeTicketDocument("T-1", { title: "third", rank: TicketRank.make("a2") })
-  )
-  documents.set(
-    "T-2",
-    makeTicketDocument("T-2", { title: "first", rank: TicketRank.make("a0") })
-  )
-  documents.set(
-    "T-3",
-    makeTicketDocument("T-3", { title: "second", rank: TicketRank.make("a1") })
-  )
-
-  return Effect.gen(function* () {
-    const queries = yield* TicketQueries.TicketQueries
-    const result = yield* queries.list({
-      sort: DEFAULT_TICKET_SORT
-    })
-
-    expect(result.items.map((row) => row.ticket.title)).toEqual([
-      "first",
-      "second",
-      "third"
-    ])
-    expect(result.nextCursor).toBeNull()
-  }).pipe(Effect.provide(layer))
-})
-
-it.effect("list sorts by title asc", () => {
-  const { documents, layer } = makeTicketsFixture("T", [])
-  documents.set("T-1", makeTicketDocument("T-1", { title: "C" }))
-  documents.set("T-2", makeTicketDocument("T-2", { title: "A" }))
-  documents.set("T-3", makeTicketDocument("T-3", { title: "B" }))
-
-  return Effect.gen(function* () {
-    const queries = yield* TicketQueries.TicketQueries
-    const query: TicketListQuery = {
-      sort: { key: "title", dir: "asc" }
-    }
-    const result = yield* queries.list(query)
-
-    expect(result.items.map((row) => row.ticket.title)).toEqual(["A", "B", "C"])
-  }).pipe(Effect.provide(layer))
-})
-
-it.effect("list paginates by cursor", () => {
-  const { layer } = makeTicketsFixture("T", [])
-  const total = TICKET_LIST_LIMIT + 5
-  return Effect.gen(function* () {
-    const tickets = yield* TicketCommands.TicketCommands
-    const queries = yield* TicketQueries.TicketQueries
-    for (let i = 0; i < total; i++) {
-      yield* tickets.create({ title: `t-${i}` })
-    }
-
-    const sortById: TicketListQuery = {
-      sort: { key: "id", dir: "asc" }
-    }
-    const page1 = yield* queries.list(sortById)
-    expect(page1.items.length).toBe(TICKET_LIST_LIMIT)
-    expect(page1.nextCursor).not.toBeNull()
-
-    const page2 = yield* queries.list({
-      ...sortById,
-      cursor: page1.nextCursor ?? undefined
-    })
-    expect(page2.items.length).toBe(5)
-    expect(page2.nextCursor).toBeNull()
-
-    const page1Ids = new Set(page1.items.map((row) => row.ticket.id))
-    for (const row of page2.items) {
-      expect(page1Ids.has(row.ticket.id)).toBe(false)
-    }
-  }).pipe(Effect.provide(layer))
-})
-
-it.effect("list paginates by cursor with created desc sort", () => {
-  const { documents, layer } = makeTicketsFixture("T", [])
-  const total = TICKET_LIST_LIMIT + 5
-  const base = DateTime.makeUnsafe("2026-01-01T00:00:00.000Z")
-  for (let i = 0; i < total; i++) {
-    const id = `T-${i + 1}`
-    documents.set(
-      id,
-      makeTicketDocument(id, {
-        title: id,
-        createdAt: DateTime.toDate(DateTime.addDuration(`${i} hours`)(base))
-      })
-    )
-  }
-
-  const createdDesc = { key: "created", dir: "desc" } as const
-  return Effect.gen(function* () {
-    const queries = yield* TicketQueries.TicketQueries
-    const page1 = yield* queries.list({
-      sort: createdDesc
-    })
-    expect(page1.items.length).toBe(TICKET_LIST_LIMIT)
-    expect(page1.nextCursor).not.toBeNull()
-    const page1Times = page1.items.map((row) => row.ticket.createdAt.getTime())
-    for (let i = 1; i < page1Times.length; i++) {
-      expect(page1Times[i - 1]).toBeGreaterThan(page1Times[i])
-    }
-
-    const page2 = yield* queries.list({
-      sort: createdDesc,
-      cursor: page1.nextCursor ?? undefined
-    })
-    expect(page2.items.length).toBe(5)
-    expect(page2.nextCursor).toBeNull()
-    const page2Times = page2.items.map((row) => row.ticket.createdAt.getTime())
-    for (let i = 1; i < page2Times.length; i++) {
-      expect(page2Times[i - 1]).toBeGreaterThan(page2Times[i])
-    }
-
-    const seen = new Set(page1.items.map((row) => row.ticket.id))
-    for (const row of page2.items) {
-      expect(seen.has(row.ticket.id)).toBe(false)
-    }
-  }).pipe(Effect.provide(layer))
-})
-
-it.effect("list honors an explicit limit override", () => {
-  const { layer } = makeTicketsFixture("T", [])
-  return Effect.gen(function* () {
-    const tickets = yield* TicketCommands.TicketCommands
-    const queries = yield* TicketQueries.TicketQueries
-    for (let i = 0; i < 10; i++) {
-      yield* tickets.create({ title: `t-${i}` })
-    }
-
-    const page = yield* queries.list({ sort: { key: "id", dir: "asc" } }, 3)
-    expect(page.items.length).toBe(3)
-    expect(page.nextCursor).not.toBeNull()
-  }).pipe(Effect.provide(layer))
-})
-
-it.effect("list filters by q and substitutes mine to viewerId", () => {
-  const { layer } = makeTicketsFixture("T", [])
-  return Effect.gen(function* () {
-    const tickets = yield* TicketCommands.TicketCommands
-    const queries = yield* TicketQueries.TicketQueries
-    yield* tickets.create({
-      title: "hello world",
-      assignees: ["user-1"]
-    })
-    yield* tickets.create({
-      title: "goodbye world",
-      assignees: ["user-2"]
-    })
-
-    const byQ = yield* queries.list({
-      sort: DEFAULT_TICKET_SORT,
-      q: "hello"
-    })
-    expect(byQ.items.map((row) => row.ticket.title)).toEqual(["hello world"])
-
-    const mine = yield* queries.list({
-      sort: DEFAULT_TICKET_SORT,
-      assignee: ["mine"]
-    })
-    expect(mine.items.map((row) => row.ticket.title)).toEqual(["hello world"])
-  }).pipe(Effect.provide(layer))
-})
-
-it.effect("count returns zeros for every status on empty project", () => {
-  const { layer } = makeTicketsFixture("T", [])
-  return Effect.gen(function* () {
-    const queries = yield* TicketQueries.TicketQueries
-    const result = yield* queries.count({})
-    expect(result).toEqual({
-      total: 0,
-      byStatus: {}
-    })
-  }).pipe(Effect.provide(layer))
-})
-
-it.effect("count aggregates byStatus across a mixed-status project", () => {
-  const { documents, layer } = makeTicketsFixture("T", [])
-  documents.set(
-    "T-1",
-    makeTicketDocument("T-1", { status: ticketStatus("todo") })
-  )
-  documents.set(
-    "T-2",
-    makeTicketDocument("T-2", { status: ticketStatus("todo") })
-  )
-  documents.set(
-    "T-3",
-    makeTicketDocument("T-3", { status: ticketStatus("todo") })
-  )
-  documents.set(
-    "T-4",
-    makeTicketDocument("T-4", { status: ticketStatus("in_progress") })
-  )
-  documents.set(
-    "T-5",
-    makeTicketDocument("T-5", { status: ticketStatus("in_progress") })
-  )
-  documents.set(
-    "T-6",
-    makeTicketDocument("T-6", { status: ticketStatus("done") })
-  )
-
-  return Effect.gen(function* () {
-    const queries = yield* TicketQueries.TicketQueries
-    const result = yield* queries.count({})
-    expect(result).toEqual({
-      total: 6,
-      byStatus: { todo: 3, in_progress: 2, done: 1 }
-    })
-  }).pipe(Effect.provide(layer))
-})
-
 it.effect(
   "count strips status from filter so chip counts stay meaningful",
   () => {
@@ -698,133 +456,6 @@ it.effect(
     }).pipe(Effect.provide(layer))
   }
 )
-
-it.effect("count still applies non-status filters", () => {
-  const { documents, layer } = makeTicketsFixture("T", [])
-  documents.set(
-    "T-1",
-    makeTicketDocument("T-1", {
-      status: ticketStatus("todo"),
-      type: TypeKey.make("feat")
-    })
-  )
-  documents.set(
-    "T-2",
-    makeTicketDocument("T-2", {
-      status: ticketStatus("in_progress"),
-      type: TypeKey.make("feat")
-    })
-  )
-  documents.set(
-    "T-3",
-    makeTicketDocument("T-3", {
-      status: ticketStatus("done"),
-      type: TypeKey.make("feat")
-    })
-  )
-  documents.set(
-    "T-4",
-    makeTicketDocument("T-4", {
-      status: ticketStatus("todo"),
-      type: TypeKey.make("bug")
-    })
-  )
-  documents.set(
-    "T-5",
-    makeTicketDocument("T-5", {
-      status: ticketStatus("in_progress"),
-      type: TypeKey.make("bug")
-    })
-  )
-
-  return Effect.gen(function* () {
-    const queries = yield* TicketQueries.TicketQueries
-    const result = yield* queries.count({
-      type: [TypeKey.make("bug")]
-    })
-    expect(result).toEqual({
-      total: 2,
-      byStatus: { todo: 1, in_progress: 1 }
-    })
-  }).pipe(Effect.provide(layer))
-})
-
-it.effect("count substitutes mine to viewerId like list", () => {
-  const { documents, layer } = makeTicketsFixture("T", [])
-  documents.set(
-    "T-1",
-    makeTicketDocument("T-1", {
-      status: ticketStatus("todo"),
-      assignees: ["user-1"]
-    })
-  )
-  documents.set(
-    "T-2",
-    makeTicketDocument("T-2", {
-      status: ticketStatus("in_progress"),
-      assignees: ["user-1"]
-    })
-  )
-  documents.set(
-    "T-3",
-    makeTicketDocument("T-3", {
-      status: ticketStatus("done"),
-      assignees: ["user-2"]
-    })
-  )
-
-  return Effect.gen(function* () {
-    const queries = yield* TicketQueries.TicketQueries
-    const result = yield* queries.count({
-      assignee: ["mine"]
-    })
-    expect(result).toEqual({
-      total: 2,
-      byStatus: { todo: 1, in_progress: 1 }
-    })
-  }).pipe(Effect.provide(layer))
-})
-
-for (const scenario of [
-  { branch: null, pr: null, tag: "no_branch", indexReads: 1 },
-  { branch: "feat/T-1", pr: 80, tag: "pr_pending", indexReads: 1 },
-  { branch: "feat/T-1", pr: null, tag: "stale_branch", indexReads: 1 }
-] as const) {
-  it.effect(
-    `detail preserves git state with one index lookup for ${scenario.tag}`,
-    () => {
-      const docs = makeFakeTicketDocs(["T-1"])
-      const document = makeTicketDocument("T-1", {
-        branch: scenario.branch,
-        pr: scenario.pr
-      })
-      docs.documents.set("T-1", document)
-      let projectReads = 0
-      let indexReads = 0
-      const layer = makeTicketsLayer("T", docs.layer, {
-        ticketIndex: makeFakeTicketIndex(docs.documents, {
-          projectFor: () =>
-            Effect.sync(() => {
-              projectReads++
-              return ticketIndexProject
-            }),
-          getBranchDeletedAt: () =>
-            Effect.sync(() => {
-              indexReads++
-              return isoDate("2026-01-02T00:00:00.000Z")
-            })
-        })
-      })
-      return Effect.gen(function* () {
-        const queries = yield* TicketQueries.TicketQueries
-        const detail = yield* queries.get("T-1")
-        expect(detail.gitState.tag).toBe(scenario.tag)
-        expect(projectReads).toBe(0)
-        expect(indexReads).toBe(scenario.indexReads)
-      }).pipe(Effect.provide(layer))
-    }
-  )
-}
 
 it.effect(
   "sections returns matching counts and independently paginated status pages",

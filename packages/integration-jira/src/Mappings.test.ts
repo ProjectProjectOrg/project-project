@@ -22,8 +22,6 @@ import {
 
 const decodeConfiguration = Schema.decodeSync(JiraMigrationConfiguration)
 
-const decodeJiraMigrationMappingsSync = Schema.decodeSync(JiraMigrationMappings)
-
 const decodeCreatableProjectKeySync = Schema.decodeSync(CreatableProjectKey)
 
 const isJiraMigrationMappings = Schema.is(JiraMigrationMappings)
@@ -54,56 +52,6 @@ const emptyManifest = () =>
     coverage: [],
     rawPages: []
   }) satisfies JiraMigrationManifest
-
-describe("JiraMigrationMappings", () => {
-  it("models explicit decisions using only existing destination statuses", () => {
-    const mappings = decodeJiraMigrationMappingsSync({
-      project: { slug: "application", key: "APP", name: "Application" },
-      identities: [
-        {
-          sourceAccountId: "account-a",
-          resolution: JiraIdentityResolution.cases.link.make({
-            userId: "user-1"
-          })
-        },
-        {
-          sourceAccountId: "account-b",
-          resolution: JiraIdentityResolution.cases.unlinked.make({})
-        }
-      ],
-      statuses: [
-        {
-          sourceStatusId: "1",
-          destinationStatusSlug: "ready_for_review",
-          createStatus: true
-        }
-      ],
-      issueTypes: [{ sourceIssueTypeId: "10", destinationType: "feat" }],
-      priorities: [{ sourcePriorityId: "1", destinationPriority: "high" }],
-      ticketIds: [{ sourceIssueId: "10001", destinationTicketId: "APP-1" }],
-      restrictions: [
-        { restrictionId: "r-1", resolution: "include_acknowledged" }
-      ],
-      acknowledgedSkippedAttachmentIds: ["attachment-1"],
-      tagCollisions: [
-        {
-          destinationTag: "cafe-api",
-          sourceIds: ["label:Cafe/API", "label:Café API"],
-          resolution: "merge"
-        }
-      ],
-      openSprintMemberships: [
-        { sourceIssueId: "10001", selectedGroupId: "sprint-active" }
-      ]
-    })
-
-    expect(mappings.identities[1]?.resolution._tag).toBe("unlinked")
-    expect(mappings.statuses[0]).toMatchObject({
-      destinationStatusSlug: "ready_for_review",
-      createStatus: true
-    })
-  })
-})
 
 describe("buildJiraStatusCreateOptions", () => {
   it("uses canonical baseline icons while keeping created statuses nonterminal", () => {
@@ -514,19 +462,6 @@ describe("jiraConfigurationToMappings", () => {
     ).toEqual([
       { restrictionId: "restriction-1", resolution: "include_acknowledged" }
     ])
-  })
-
-  it("carries sprint choices and acknowledged attachment skips", () => {
-    const mappings = jiraConfigurationToMappings(
-      manifest,
-      decodeConfiguration(baseConfiguration)
-    )
-
-    expect(mappings.openSprintMemberships).toEqual([
-      { sourceIssueId: "10001", selectedGroupId: "sprint-2" },
-      { sourceIssueId: "10002", selectedGroupId: null }
-    ])
-    expect(mappings.acknowledgedSkippedAttachmentIds).toEqual(["att-1"])
   })
 })
 

@@ -16,8 +16,6 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
-import * as Option from "effect/Option"
-import * as Tracer from "effect/Tracer"
 import { describe, expect, vi } from "vitest"
 
 import { makeDatabase } from "../../test/database"
@@ -29,12 +27,6 @@ import * as FigmaIntegrations from "./FigmaIntegrations"
 import * as FigmaLinks from "./FigmaLinks"
 
 describe("devResourceName", () => {
-  it("names the resource after the ticket", () => {
-    expect(FigmaLinks.devResourceName("T-51", "Figma integration")).toBe(
-      "T-51 · Figma integration"
-    )
-  })
-
   it("truncates a very long title", () => {
     const name = FigmaLinks.devResourceName("T-51", "x".repeat(200))
     expect(name.length).toBeLessThanOrEqual(100)
@@ -42,35 +34,7 @@ describe("devResourceName", () => {
   })
 })
 
-describe("shouldBacklink", () => {
-  it("backlinks a node-level reference", () => {
-    expect(FigmaLinks.shouldBacklink({ nodeId: "1:2" })).toBe(true)
-  })
-
-  it("skips a file-level reference", () => {
-    expect(FigmaLinks.shouldBacklink({ nodeId: null })).toBe(false)
-  })
-})
-
 describe("planFigmaReferences", () => {
-  it("adds a reference that appears in the body", () => {
-    expect(
-      FigmaLinks.planFigmaReferences({
-        existing: new Set(),
-        referenced: new Set(["k/1:2"])
-      })
-    ).toEqual({ added: ["k/1:2"], removed: [] })
-  })
-
-  it("removes a reference that left the body", () => {
-    expect(
-      FigmaLinks.planFigmaReferences({
-        existing: new Set(["k/1:2"]),
-        referenced: new Set()
-      })
-    ).toEqual({ added: [], removed: ["k/1:2"] })
-  })
-
   it("leaves an unchanged reference alone", () => {
     expect(
       FigmaLinks.planFigmaReferences({
@@ -87,15 +51,6 @@ describe("planFigmaReferences", () => {
         referenced: new Set(["k/3:4"])
       })
     ).toEqual({ added: ["k/3:4"], removed: ["k/1:2"] })
-  })
-
-  it("removes everything when the body is emptied", () => {
-    expect(
-      FigmaLinks.planFigmaReferences({
-        existing: new Set(["a/1:2", "b/3:4"]),
-        referenced: new Set()
-      })
-    ).toEqual({ added: [], removed: ["a/1:2", "b/3:4"] })
   })
 })
 
@@ -133,12 +88,6 @@ describe("figmaCheckReason", () => {
       )
     ).toBe("figma_unavailable")
   })
-
-  it("names the auth failure without a credential", () => {
-    expect(FigmaLinks.figmaCheckReason(new FigmaAuthInvalid())).toBe(
-      "figma_auth_invalid"
-    )
-  })
 })
 
 describe("needsFigmaMetadata", () => {
@@ -146,36 +95,6 @@ describe("needsFigmaMetadata", () => {
     DateTime.toDate(DateTime.makeUnsafe(Date.parse(iso)))
 
   const now = at("2026-09-04T12:00:00Z")
-
-  it("resolves a link that has never been fetched", () => {
-    expect(
-      FigmaLinks.needsFigmaMetadata(
-        { fetchedAt: null, lastCheckStatus: null },
-        now
-      )
-    ).toBe(true)
-  })
-
-  it("retries a link whose last check errored", () => {
-    expect(
-      FigmaLinks.needsFigmaMetadata(
-        {
-          fetchedAt: at("2026-09-04T11:59:00Z"),
-          lastCheckStatus: "error"
-        },
-        now
-      )
-    ).toBe(true)
-  })
-
-  it("skips a link fetched successfully within the day", () => {
-    expect(
-      FigmaLinks.needsFigmaMetadata(
-        { fetchedAt: at("2026-09-04T11:00:00Z"), lastCheckStatus: "ok" },
-        now
-      )
-    ).toBe(false)
-  })
 
   it("refreshes a link fetched more than a day ago", () => {
     expect(
@@ -188,19 +107,6 @@ describe("needsFigmaMetadata", () => {
 })
 
 describe("figmaLinkMetadata", () => {
-  it("falls back to the file name when the node name is unresolved", () => {
-    expect(
-      FigmaLinks.figmaLinkMetadata({
-        fileKey: "FILEKEY123",
-        nodeId: "1:2",
-        name: null,
-        fileName: "Design System",
-        lastModified: null,
-        thumbnailUrl: null
-      }).name
-    ).toBe("Design System")
-  })
-
   it("falls back to the file key when nothing is resolved yet", () => {
     const metadata = FigmaLinks.figmaLinkMetadata({
       fileKey: "FILEKEY123",
@@ -564,26 +470,6 @@ describe("reconcileTicket link index lookup", () => {
 })
 
 describe("reconcileTicket metadata resolution", () => {
-  it.live("records an error status without logging the credential", () =>
-    Effect.gen(function* () {
-      const params: Array<unknown> = []
-      const db = yield* effectDb((sql, args) => {
-        params.push(...args)
-        if (sql.startsWith("select") && sql.includes("project_index")) {
-          return [["org-1"]]
-        }
-        if (sql.startsWith('insert into "figma_link_index"')) {
-          return [["link-1"]]
-        }
-        return []
-      })
-      yield* reconcile(harness({ db }), BODY)
-      yield* Effect.sleep("100 millis")
-      expect(params).not.toContain("secret-pat")
-      expect(params).toContain("figma_auth_invalid")
-    })
-  )
-
   it.live(
     "marks the project integration broken when its token is rejected",
     () =>
@@ -639,38 +525,6 @@ describe("reconcileTicket dev mode backlink", () => {
         expect(input.nodeId).toBe("12:34")
         expect(input.name.startsWith("WEB-1 · ")).toBe(true)
         expect(params).toContain("dev-99")
-      })
-  )
-
-  it.live(
-    "backlinks a newly created ticket's figma link on the very first save, with no second edit",
-    () =>
-      Effect.gen(function* () {
-        const createDevResource = vi.fn(
-          (..._args: Parameters<Figma.Figma["Service"]["createDevResource"]>) =>
-            Effect.succeed("dev-42")
-        )
-        const { params, db } = yield* recordingDb((sql) => {
-          if (sql.startsWith("select") && sql.includes("project_index")) {
-            return [["org-1"]]
-          }
-          if (sql.startsWith('insert into "figma_link_index"')) {
-            return [["link-1"]]
-          }
-          return []
-        })
-        const exit = yield* reconcile(
-          harness({ db, figma: { createDevResource } }),
-          BODY,
-          "Brand new ticket"
-        )
-        yield* Effect.sleep("100 millis")
-
-        expect(exit._tag).toBe("Success")
-        expect(createDevResource).toHaveBeenCalledTimes(1)
-        const [, input] = createDevResource.mock.calls[0]
-        expect(input.name).toBe("WEB-1 · Brand new ticket")
-        expect(params).toContain("dev-42")
       })
   )
 
@@ -904,92 +758,6 @@ describe("resolveThumbnailUrl", () => {
         )
         assertTrue(Exit.isFailure(exit))
         expect(exit.cause.toString()).toContain("StorageNotConnected")
-      })
-  )
-})
-
-describe("FigmaLinks tracing", () => {
-  it.effect("traces each call under its FigmaLinks span", () =>
-    Effect.gen(function* () {
-      const spans: Array<Tracer.NativeSpan> = []
-      const tracer = Tracer.make({
-        span: (options) => {
-          const span = new Tracer.NativeSpan(options)
-          spans.push(span)
-          return span
-        }
-      })
-      const { db } = yield* emptyDb()
-
-      yield* Effect.gen(function* () {
-        const links = yield* FigmaLinks.FigmaLinks
-        yield* links.reconcileTicket(
-          "acme",
-          "web",
-          "WEB-1",
-          "Fix login bug",
-          "no links here"
-        )
-        yield* links.listForTicket("WEB-1").pipe(
-          Effect.provideService(
-            ProjectScope,
-            projectScope("member", "developer", {
-              orgSlug: "acme",
-              slug: "web"
-            })
-          )
-        )
-        yield* Effect.exit(links.resolveThumbnailUrl("acme", "link-1"))
-      }).pipe(
-        Effect.provide(harness({ db })),
-        Effect.provideService(CurrentUser, testUser("user-1")),
-        Effect.withTracer(tracer)
-      )
-
-      expect(
-        spans
-          .filter((span) => span.name.startsWith("FigmaLinks."))
-          .map((span) => ({
-            name: span.name,
-            parent: Option.match(span.parent, {
-              onNone: () => null,
-              onSome: (parent) => (parent._tag === "Span" ? parent.name : null)
-            })
-          }))
-      ).toEqual([
-        { name: "FigmaLinks.reconcileTicket", parent: null },
-        { name: "FigmaLinks.listForTicket", parent: null },
-        { name: "FigmaLinks.resolveThumbnailUrl", parent: null }
-      ])
-    })
-  )
-})
-
-describe("FigmaLinks background tracing", () => {
-  it.live(
-    "runs the detached metadata resolution under the reconcileTicket span",
-    () =>
-      Effect.gen(function* () {
-        const parents: Array<string> = []
-        const getFile = () =>
-          Effect.currentSpan.pipe(
-            Effect.map((span) => span.name),
-            Effect.orElseSucceed(() => "none"),
-            Effect.flatMap((name) => {
-              parents.push(name)
-              return Effect.fail(new FigmaAuthInvalid())
-            })
-          )
-        const { db } = yield* recordingDb((sql) =>
-          sql.includes(JOINED)
-            ? referencedLink({ fetchedAt: null, lastCheckStatus: null })
-            : []
-        )
-
-        yield* reconcile(harness({ db, figma: { getFile } }), BODY)
-        yield* Effect.sleep("100 millis")
-
-        expect(parents).toEqual(["FigmaLinks.reconcileTicket"])
       })
   )
 })

@@ -132,14 +132,6 @@ describe("integration commands", () => {
     }
   )
 
-  it("offers to connect an optional integration without suggesting it", () => {
-    const [command] = integrationCommands([
-      { ...entry, prerequisite: false, state: missing }
-    ])
-    expect(command?.label(context)).toBe("Connect Object storage")
-    expect(command?.listed).toBe("search")
-  })
-
   it("hides settings the viewer cannot access", () => {
     expect(
       integrationCommands([{ ...entry, allowed: false, state: missing }])

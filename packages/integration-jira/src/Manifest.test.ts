@@ -14,10 +14,6 @@ import {
 } from "./Manifest"
 import { validateScanManifestV2 } from "./ScanV2"
 
-const decodeManifestAttachment = Schema.decodeUnknownOption(
-  JiraMigrationManifestV2.fields.attachments.value
-)
-
 const decodeUnknownJiraMigrationManifestV1Sync = Schema.decodeUnknownSync(
   JiraMigrationManifestV1
 )
@@ -141,13 +137,6 @@ const manifest: JiraMigrationManifest = {
 }
 
 describe("JiraMigrationManifest", () => {
-  it("accepts the current version and rejects another version", () => {
-    const decode = Schema.decodeUnknownSync(JiraMigrationManifest)
-
-    expect(decode(manifest).version).toBe(1)
-    expect(() => decode({ ...manifest, version: 2 })).toThrow()
-  })
-
   it("keeps version 1 decoding explicit while version 2 is current", () => {
     expect(JIRA_MIGRATION_MANIFEST_VERSION).toBe(2)
     expect(decodeUnknownJiraMigrationManifestV1Sync(manifest)).toEqual(manifest)
@@ -435,19 +424,6 @@ describe("JiraMigrationManifestV2", () => {
     ])
     expect(manifestV2.fieldDefinitions[0]?.id).toBe("field-2")
   })
-})
-
-it("requires scan attachment metadata rather than claiming downloaded binary content", () => {
-  expect(
-    decodeManifestAttachment({
-      id: "a",
-      issueId: "i",
-      filename: "a.png",
-      mimeType: "image/png",
-      byteSize: 2,
-      contentArtifact: artifact("binary")
-    })._tag
-  ).toBe("None")
 })
 
 it.effect.each([

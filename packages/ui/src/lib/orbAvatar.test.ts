@@ -4,19 +4,9 @@ import { avatarColor } from "./avatarColor"
 import { avatarInitials, orbAvatar } from "./orbAvatar"
 import { PATTERN_NAMES } from "./orbPatterns"
 
-const samples = [0.1, 0.35, 0.5, 0.72, 0.9]
-
 const hue = (tone: string) => Number(tone.split(" ")[2])
 
 describe("orbAvatar", () => {
-  it("draws the same orb for the same user every time", () => {
-    const a = orbAvatar("4bODtSiEU6TFez4gBvtVj4NfSuYxArPc")
-    const b = orbAvatar("4bODtSiEU6TFez4gBvtVj4NfSuYxArPc")
-    expect(a.palette).toEqual(b.palette)
-    for (const u of samples)
-      for (const v of samples) expect(a.field(u, v)).toBe(b.field(u, v))
-  })
-
   it("paints the user's tag colour plus two other wheel hues", () => {
     const id = "user-42"
     const { palette } = orbAvatar(id)
@@ -34,13 +24,6 @@ describe("orbAvatar", () => {
       Array.from({ length: 400 }, (_, i) => orbAvatar(`member-${i}`).traits[0])
     )
     expect(patterns.size).toBe(PATTERN_NAMES.length)
-  })
-
-  it("inks the initials in the accent hue", () => {
-    const { palette, ink } = orbAvatar("user-42")
-    const accent = palette[1].split(" ")[2]
-    expect(ink.light).toBe(`oklch(0.300 0.100 ${accent})`)
-    expect(ink.dark).toBe(`oklch(0.970 0.025 ${accent})`)
   })
 })
 

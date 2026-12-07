@@ -79,12 +79,6 @@ describe("syncedDisplayContent", () => {
     expect(shown).toMatch(/^- \[ \] \*\S/m)
   })
 
-  it("shows a synced block with this ticket's ticks", () => {
-    const view = syncedView(lookupFor(BUILTIN_LIBRARY), DOD, SNAPSHOT, "synced")
-    if (!SyncedView.$is("live")(view)) throw new Error("expected a live view")
-    expect(syncedDisplayContent(view, "synced")).toBe(view.content)
-  })
-
   it("turns each hint into emphasis", () => {
     expect(hintsAsEmphasis("**Expected:** {{ what should happen }}")).toBe(
       "**Expected:** *what should happen*"

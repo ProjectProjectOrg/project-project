@@ -543,16 +543,6 @@ describe("backlog optimistic update", () => {
     }
   })
 
-  it("shares one atom between structurally equal requests", () => {
-    const a = backlogRequest("acme", "web", {
-      sort: { key: "id", dir: "asc" }
-    })
-    const b = backlogRequest("acme", "web", {
-      sort: { key: "id", dir: "asc" }
-    })
-    expect(backlog(a)).toBe(backlog(b))
-  })
-
   it("shares one atom when the search includes a view field", () => {
     const a = backlogRequest("acme", "web", {
       sort: { key: "id", dir: "asc" }
@@ -1549,12 +1539,6 @@ describe("encodeTicketListQuery", () => {
     }
     expect(encodeTicketListQuery(a)).toBe(encodeTicketListQuery(b))
   })
-
-  it("still distinguishes queries that actually differ", () => {
-    const a: TicketListQuery = { sort: { key: "updated", dir: "desc" } }
-    const b: TicketListQuery = { sort: { key: "created", dir: "desc" } }
-    expect(encodeTicketListQuery(a)).not.toBe(encodeTicketListQuery(b))
-  })
 })
 
 const at = (iso: string) => DateTime.toDate(DateTime.makeUnsafe(iso))
@@ -1728,18 +1712,6 @@ describe("backlog status round trip keeps the section's sort order", () => {
       items[3].id
     )
     expect(order).toEqual(["T-1", "T-2", "T-3", "T-4", "T-5", "T-6", "T-7"])
-  })
-
-  it("inserts the returning row at its exact place under `id desc`", async () => {
-    const items = Array.from({ length: 7 }, (_, index) =>
-      withTicket(`T-${7 - index}`, { title: `Row ${7 - index}` })
-    )
-    const order = await orderAfterRoundTrip(
-      { sort: { key: "id", dir: "desc" } },
-      items.map(idRow),
-      items[3].id
-    )
-    expect(order).toEqual(["T-7", "T-6", "T-5", "T-4", "T-3", "T-2", "T-1"])
   })
 
   it("puts the row at the bottom under `updated asc`, where the server's bump sends it", async () => {

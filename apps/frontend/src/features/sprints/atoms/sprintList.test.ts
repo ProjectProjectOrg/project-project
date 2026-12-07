@@ -99,12 +99,6 @@ const completeResponse = (target: Group, carried: ReadonlyArray<TicketId>) =>
 const fetchStub = stubFetch()
 
 describe("sprintList", () => {
-  it("shares one atom between structurally equal requests", () => {
-    const a = sprintListRequest("acme", "web")
-    const b = sprintListRequest("acme", "web")
-    expect(sprintList(a)).toBe(sprintList(b))
-  })
-
   it("filters out non-sprint groups", async () => {
     fetchStub.set(() =>
       Promise.resolve(
@@ -956,18 +950,6 @@ describe("ticket membership mutations", () => {
     } finally {
       registry.dispose()
     }
-  })
-
-  it("is keyed by request and ticket, so two tickets get independent mutation atoms", () => {
-    expect(addTicketsToSprint({ req, ticketId: ticketA })).toBe(
-      addTicketsToSprint({ req, ticketId: ticketA })
-    )
-    expect(addTicketsToSprint({ req, ticketId: ticketA })).not.toBe(
-      addTicketsToSprint({ req, ticketId: ticketB })
-    )
-    expect(removeTicketsFromSprint({ req, ticketId: ticketA })).not.toBe(
-      removeTicketsFromSprint({ req, ticketId: ticketB })
-    )
   })
 
   it("sends additive membership patches and keeps stacked assigns when confirms race", async () => {

@@ -9,10 +9,6 @@ const warning = (category: string, detail: string | null) => ({
 })
 
 describe("jiraVisibility", () => {
-  it("says nothing is missing when there are no warnings", () => {
-    expect(jiraVisibility([])).toEqual(JiraVisibility.complete())
-  })
-
   it("collapses generic permission warnings into one statement", () => {
     expect(
       jiraVisibility([

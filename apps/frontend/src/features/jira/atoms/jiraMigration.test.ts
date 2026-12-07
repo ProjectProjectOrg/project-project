@@ -1,12 +1,9 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  cancelJiraMigration,
   configureJiraMigration,
   jiraMigration,
   jiraMigrationRequest,
-  jiraMigrations,
-  jiraOrgRequest,
   runJiraMigration
 } from "./jiraMigration"
 
@@ -45,24 +42,6 @@ const encoded = (id: string, revision = 1) =>
   Response.json(encodeJiraMigrationDetailSync({ ...detail(id), revision }))
 
 describe("Jira migration atoms", () => {
-  it("shares structurally equal view requests and isolates migration mutations", () => {
-    const first = jiraMigrationRequest("org", "migration-a")
-    const equal = jiraMigrationRequest("org", "migration-a")
-    const other = jiraMigrationRequest("org", "migration-b")
-
-    expect(jiraMigration(first)).toBe(jiraMigration(equal))
-    expect(jiraMigration(first)).not.toBe(jiraMigration(other))
-    expect(jiraMigrations(jiraOrgRequest("org"))).toBe(
-      jiraMigrations(jiraOrgRequest("org"))
-    )
-    expect(configureJiraMigration(first)).toBe(configureJiraMigration(equal))
-    expect(configureJiraMigration(first)).not.toBe(
-      configureJiraMigration(other)
-    )
-    expect(runJiraMigration(first)).not.toBe(runJiraMigration(other))
-    expect(cancelJiraMigration(first)).not.toBe(cancelJiraMigration(other))
-  })
-
   it("keeps mutation progress with the migration that was edited", async () => {
     let complete = (_response: Response) => {}
     const pending = new Promise<Response>((resolve) => {

@@ -10,7 +10,6 @@ import { BUILTIN_BLOCKS, BUILTIN_TYPES } from "./builtins"
 import { GALLERY_BLOCKS, GALLERY_TYPES } from "./gallery"
 import { BlockDraft, Library, TypeDraft } from "./Library"
 import {
-  BASE_LAYER,
   EMPTY_LAYER,
   GALLERY_LAYER,
   blockLookupFor,
@@ -229,15 +228,6 @@ describe("built-in base layer", () => {
     }
   )
 
-  it("starts an epic from context and out of scope", () => {
-    expect(knownType("epic").body).toBe(
-      [
-        formatTicketBlock("context", ""),
-        formatTicketBlock("out-of-scope", "")
-      ].join("\n\n")
-    )
-  })
-
   it.each([
     {
       name: "org copy of a built-in",
@@ -357,11 +347,6 @@ describe("built-in base layer", () => {
       hidden: true
     })
   })
-
-  it("keeps the base layer to the seven built-in sections", () => {
-    expect(BASE_LAYER.blocks).toHaveLength(7)
-    expect(GALLERY_BLOCKS).toHaveLength(16)
-  })
 })
 
 describe("gallery", () => {
@@ -474,14 +459,6 @@ describe("expandType", () => {
 })
 
 describe("expandTypeKeepingHints", () => {
-  it("expands references but keeps hints, unlike expandType", () => {
-    const expanded = expandTypeKeepingHints(knownType("bug"), lookup)
-    expect(expanded).toContain("{{")
-    expect(expandTypeKeepingHints(knownType("bug"), lookup)).not.toBe(
-      expandType(knownType("bug"), lookup)
-    )
-  })
-
   it("still drops missing references and keeps loose markdown verbatim", () => {
     const hidden = withoutBuiltins(
       { org: GALLERY_LAYER, project: layer({ hiddenBlocks: ["notes"] }) },

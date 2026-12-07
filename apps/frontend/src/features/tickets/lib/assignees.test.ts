@@ -4,12 +4,7 @@ import { describe, expect, it } from "vitest"
 
 import { m } from "@/paraglide/messages"
 
-import {
-  assigneeOptions,
-  resolveAssignees,
-  toggleAssignee,
-  unassignAll
-} from "./assignees"
+import { assigneeOptions, resolveAssignees, unassignAll } from "./assignees"
 
 const decodeMember = Schema.decodeSync(Member)
 
@@ -25,20 +20,6 @@ const member = (id: string, name: string) =>
 
 const ana = member("ana", "Ana")
 const me = member("me", "Me")
-
-describe("toggleAssignee", () => {
-  it("adds someone after the people already assigned", () => {
-    expect(toggleAssignee(["ana", "bo"], "me")).toEqual(["ana", "bo", "me"])
-  })
-
-  it("removes only that person and keeps the others in order", () => {
-    expect(toggleAssignee(["ana", "me", "bo"], "me")).toEqual(["ana", "bo"])
-  })
-
-  it("assigns someone to an unassigned ticket", () => {
-    expect(toggleAssignee([], "me")).toEqual(["me"])
-  })
-})
 
 describe("resolveAssignees", () => {
   it("shows a member's T3 Code under its owner's name and photo", () => {

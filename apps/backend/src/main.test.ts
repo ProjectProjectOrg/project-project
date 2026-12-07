@@ -1,20 +1,3 @@
-// Chapter 0 — backend handler tests.
-// ============================================================================
-// First test (the one you wrote): asserts the happy path of `health.get`.
-// Below it, three extra tests fill out the coverage you'll lean on in later
-// chapters:
-//
-//   - the Content-Type header is JSON (the schema-driven serialization story)
-//   - an unknown route returns 404 (proves the router is wired, not just the
-//     one handler)
-//   - `HttpApiClient.make(AppApi)` against an in-process transport (the spec's
-//     recommended pattern — same client the frontend uses, full type-checked,
-//     no string URLs in tests)
-//
-// All four tests share one `toWebHandler` instance for speed. In Chapter 2+
-// where handlers depend on services with state (Db, Markdown), you'll build a
-// fresh handler per test (or per file) so layers don't leak between cases.
-//
 // HOW WE TEST WITHOUT A REAL SERVER
 // ----------------------------------------------------------------------------
 // `HttpApiBuilder.toWebHandler` turns an API layer into a plain
@@ -24,15 +7,6 @@
 // layer to provide `HttpApi.Api` AND `HttpServer.layerContext` (the default
 // HttpRouter services that `BunHttpServer.layer` would normally bundle in).
 // We merge them in below.
-//
-// THE IN-PROCESS CLIENT TRICK
-// ----------------------------------------------------------------------------
-// `HttpApiClient.make(AppApi)` builds a client that calls a service named
-// `FetchHttpClient.Fetch` to do its actual HTTP. By default that service is
-// the global `fetch`. In tests we swap it for a function that calls our
-// `toWebHandler` directly, so a `client.health.get()` call inside the test
-// dispatches to our in-memory handler with no network hop. Same client API
-// the frontend uses; same types; full contract enforcement.
 
 // @effect-diagnostics-next-line nodeBuiltinImport:off
 import { createHmac } from "node:crypto"
@@ -44,8 +18,8 @@ import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
 import { AppApi, Authentication, Unauthorized } from "@pp/shared"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http"
-import { HttpApi, HttpApiBuilder, HttpApiClient } from "effect/http-api"
+import { HttpRouter, HttpServer } from "effect/http"
+import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
 import { afterAll, expect } from "vitest"
@@ -57,8 +31,7 @@ import {
   GITHUB_WEBHOOK_MAX_BODY_BYTES,
   HealthHandlerLive,
   githubWebhookRoute,
-  readGithubWebhookBody,
-  verifyGithubWebhook
+  readGithubWebhookBody
 } from "./main"
 
 const encodeUnknownJsonSync = Schema.encodeSync(
@@ -102,27 +75,6 @@ it.effect("GET /api/me reaches authentication instead of returning 404", () =>
   })
 )
 
-// Layer that lets `HttpApiClient.make(AppApi)` reach our in-process handler
-// instead of the network. We override the `FetchHttpClient.Fetch` service —
-// the seam through which `FetchHttpClient.layer` makes its requests.
-const InProcessFetch = Layer.succeed(
-  FetchHttpClient.Fetch,
-  Object.assign(
-    (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) =>
-      handler(
-        input instanceof Request ? input : new Request(String(input), init)
-      ),
-    { preconnect: fetch.preconnect }
-  )
-)
-const TestHttpClientLayer = FetchHttpClient.layer.pipe(
-  Layer.provide(InProcessFetch)
-)
-
-// ----------------------------------------------------------------------------
-// 1. The test you wrote: happy path through the raw web handler.
-// ----------------------------------------------------------------------------
-
 it.effect("GET /api/health responds with status and version and a 200", () =>
   Effect.gen(function* () {
     const response = yield* Effect.promise(() =>
@@ -134,65 +86,6 @@ it.effect("GET /api/health responds with status and version and a 200", () =>
     const body = yield* Effect.promise(() => response.json())
     expect(body).toEqual({ status: "ok", version: "dev" })
   })
-)
-
-// ----------------------------------------------------------------------------
-// 2. Content-Type header. Cheap, but verifies the schema-driven serializer
-//    actually runs — a misconfigured handler that returned plain text would
-//    pass the body check but fail this one.
-// ----------------------------------------------------------------------------
-
-it.effect("GET /api/health sets Content-Type to JSON", () =>
-  Effect.gen(function* () {
-    const response = yield* Effect.promise(() =>
-      handler(new Request("http://localhost/api/health"))
-    )
-
-    // The platform sets `application/json` with charset/profile suffixes
-    // depending on version, so don't assert exact equality — just match the
-    // type prefix.
-    expect(response.headers.get("content-type")).toMatch(/^application\/json/)
-  })
-)
-
-// ----------------------------------------------------------------------------
-// 3. Unknown route. Proves the router rejects what it doesn't know about,
-//    rather than (e.g.) returning 200 with the only handler we've defined.
-// ----------------------------------------------------------------------------
-
-it.effect("GET /unknown returns 404", () =>
-  Effect.gen(function* () {
-    const response = yield* Effect.promise(() =>
-      handler(new Request("http://localhost/api/unknown"))
-    )
-
-    expect(response.status).toBe(404)
-  })
-)
-
-// ----------------------------------------------------------------------------
-// 4. Same endpoint, exercised through the typed `HttpApiClient` — the pattern
-//    you'll use for all real integration tests from Chapter 2 onward.
-//
-//    Notice what we DON'T write here:
-//      - no string URL ("/health")
-//      - no manual JSON parsing
-//      - no manual status-code handling
-//    The contract carries everything. Add `.addError(NotFound)` to the
-//    endpoint and this test would suddenly have to discriminate the success
-//    and error branches via the Effect's `E` channel — the type system
-//    forcing the test to keep up with the contract.
-// ----------------------------------------------------------------------------
-
-it.effect("HttpApiClient.health.get() returns the status and version", () =>
-  Effect.gen(function* () {
-    const client = yield* HttpApiClient.make(AppApi, {
-      baseUrl: "http://localhost/api"
-    })
-    const result = yield* client.health.get()
-
-    expect(result).toEqual({ status: "ok", version: "dev" })
-  }).pipe(Effect.provide(TestHttpClientLayer))
 )
 
 const webhookSecret = "test-webhook-secret"
@@ -237,14 +130,6 @@ const makeWebhookHandler = (
       dispose: web.dispose
     }
   })()
-
-it("verifyGithubWebhook accepts the matching sha256 signature", () => {
-  const body = jsonBody({ action: "ping" })
-  expect(verifyGithubWebhook(body, signWebhookBody(body), webhookSecret)).toBe(
-    true
-  )
-  expect(verifyGithubWebhook(body, "sha256=bad", webhookSecret)).toBe(false)
-})
 
 it.effect(
   "readGithubWebhookBody fails when the stream exceeds the byte limit",

@@ -22,7 +22,6 @@ vi.mock("./clients", () => ({
 }))
 
 import {
-  buildProjectStateBatchQuery,
   discoverProjectStatesWithToken,
   fetchProjectStatesWithToken
 } from "./projectState"
@@ -88,38 +87,6 @@ describe("projectState", () => {
       _tag: "GitHubError",
       message: "GitHub returned an invalid pull-request page"
     })
-  })
-
-  it("builds a branch-state query with stable aliases and variables", () => {
-    const batch = buildProjectStateBatchQuery(["feat/T-1", "bug/T-2"])
-
-    expect(batch.variables).toEqual({
-      ref0: "refs/heads/feat/T-1",
-      headRefName0: "feat/T-1",
-      ref1: "refs/heads/bug/T-2",
-      headRefName1: "bug/T-2"
-    })
-    expect(batch.query).toContain("b0: ref(qualifiedName: $ref0)")
-    expect(batch.query).toContain("p0: pullRequests(")
-    expect(batch.query).toContain("first: 100")
-    expect(batch.query).toContain("b1: ref(qualifiedName: $ref1)")
-    expect(batch.query).toContain("p1: pullRequests(")
-    expect(batch.query).toContain("$headRefName1: String!")
-  })
-
-  it("adds a cursor when continuing a branch-state page", () => {
-    const batch = buildProjectStateBatchQuery(
-      ["feat/T-1"],
-      new Map([["feat/T-1", "cursor-1"]])
-    )
-
-    expect(batch.variables).toEqual({
-      ref0: "refs/heads/feat/T-1",
-      headRefName0: "feat/T-1",
-      cursor0: "cursor-1"
-    })
-    expect(batch.query).toContain("$cursor0: String")
-    expect(batch.query).toContain("after: $cursor0")
   })
 
   it.effect(
@@ -919,27 +886,6 @@ describe("projectState", () => {
         expect(states.prByBranch.get("bug/T-2")?.checks).toBe("failing")
         expect(states.prByBranch.has("feat/T-3")).toBe(false)
       })
-  )
-
-  it.effect("rejects a missing pull-request alias", () =>
-    Effect.gen(function* () {
-      graphql.mockResolvedValueOnce({
-        repository: {
-          defaultBranchRef: { name: "main" },
-          b0: { name: "feat/T-1" }
-        }
-      })
-      const error = yield* run(
-        fetchProjectStatesWithToken(
-          "token",
-          "acme",
-          "app",
-          ["feat/T-1"],
-          "installation"
-        ).pipe(Effect.flip)
-      )
-      expect(error._tag).toBe("GitHubError")
-    })
   )
 
   it.effect("maps a missing repository to RepoGone", () =>

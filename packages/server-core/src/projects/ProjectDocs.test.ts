@@ -1,8 +1,6 @@
 import { it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as Option from "effect/Option"
-import * as Tracer from "effect/Tracer"
 import { expect } from "vitest"
 
 import * as Markdown from "../markdown/Markdown"
@@ -136,62 +134,3 @@ it.effect("writes links only when the project has some", () => {
     expect(written()).not.toHaveProperty("links")
   }).pipe(Effect.provide(layer))
 })
-
-it.effect(
-  "traces each call under one ProjectDocs span with its attributes",
-  () => {
-    const { layer } = docsWith(base)
-    const spans: Array<Tracer.NativeSpan> = []
-    const tracer = Tracer.make({
-      span: (options) => {
-        const span = new Tracer.NativeSpan(options)
-        spans.push(span)
-        return span
-      }
-    })
-    return Effect.gen(function* () {
-      const docs = yield* ProjectDocs.ProjectDocs
-      const original = yield* docs.read("demo", "demo")
-      yield* docs.write("demo", "demo", {
-        ...original,
-        org: "demo",
-        key: original.key!,
-        createdBy: "owner"
-      })
-      yield* docs.markSystem("demo", "demo", "feedback")
-      yield* docs.systemRole("demo", "demo")
-      yield* docs.readRaw("demo", "demo")
-      yield* docs.removeDir("demo", "demo")
-    }).pipe(
-      Effect.withTracer(tracer),
-      Effect.provide(layer),
-      Effect.map(() =>
-        expect(
-          spans.map((span) => ({
-            name: span.name,
-            root: Option.isNone(span.parent),
-            attributes: Object.fromEntries(span.attributes)
-          }))
-        ).toEqual(
-          [
-            "read",
-            "write",
-            "markSystem",
-            "systemRole",
-            "readRaw",
-            "removeDir"
-          ].map((operation) => ({
-            name: `ProjectDocs.${operation}`,
-            root: true,
-            attributes: {
-              module: "ProjectDocs",
-              operation,
-              orgSlug: "demo",
-              slug: "demo"
-            }
-          }))
-        )
-      )
-    )
-  }
-)

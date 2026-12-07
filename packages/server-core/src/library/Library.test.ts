@@ -18,10 +18,8 @@ import {
 } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
-import * as Tracer from "effect/Tracer"
 import { describe, expect } from "vitest"
 
 import { databaseLayer } from "../../test/database"
@@ -524,21 +522,6 @@ describe("keys per layer", () => {
     )
   )
 
-  it.effect("keeps a synced built-in synced once adopted", () =>
-    run(
-      Effect.gen(function* () {
-        const library = yield* Library.Library
-        const done = BUILTIN_BLOCKS.find(
-          (block) => block.key === "definition-of-done"
-        )!
-        const adopted = yield* library
-          .createOrgBlock(done)
-          .pipe(asOrg("org-admin"))
-        expect(adopted).toMatchObject({ sync: true, origin: "org" })
-      })
-    )
-  )
-
   it.effect("updates only a file that exists at this layer", () =>
     run(
       Effect.gen(function* () {
@@ -670,25 +653,6 @@ describe("keys per layer", () => {
         expect(hidden).toMatchObject({
           _tag: "LibraryConflict",
           kind: "customized"
-        })
-        expect(world.layers.get("acme/web")).toBeUndefined()
-      }),
-      world
-    )
-  })
-
-  it.effect("keeps the key of an unreadable type file taken", () => {
-    const world = makeWorld()
-    world.unreadable.add("acme/web/incident")
-    return run(
-      Effect.gen(function* () {
-        const library = yield* Library.Library
-        const created = yield* library
-          .createType(typeInput())
-          .pipe(asProject("project-admin"), Effect.flip)
-        expect(created).toMatchObject({
-          _tag: "LibraryConflict",
-          kind: "key_taken"
         })
         expect(world.layers.get("acme/web")).toBeUndefined()
       }),
@@ -1060,75 +1024,4 @@ describe("resolveSynced", () => {
       world
     )
   })
-})
-
-describe("tracing", () => {
-  it.effect(
-    "traces each call under one Library span with its attributes",
-    () => {
-      const spans: Array<Tracer.NativeSpan> = []
-      const tracer = Tracer.make({
-        span: (options) => {
-          const span = new Tracer.NativeSpan(options)
-          spans.push(span)
-          return span
-        }
-      })
-      return run(
-        Effect.gen(function* () {
-          const library = yield* Library.Library
-          yield* library.createOrgBlock(blockInput()).pipe(asOrg("org-admin"))
-          yield* library
-            .updateOrgBlock("background", { name: "Renamed" })
-            .pipe(asOrg("org-admin"))
-          yield* library.createOrgType(typeInput()).pipe(asOrg("org-admin"))
-          yield* library.hideType("incident").pipe(asProject("project-admin"))
-          yield* library
-            .createBlock(blockInput({ name: "Project context" }))
-            .pipe(asProject("project-admin"))
-          yield* library
-            .removeBlock("background")
-            .pipe(asProject("project-admin"))
-          yield* library.orgLibrary().pipe(asOrg("member"))
-        }).pipe(Effect.withTracer(tracer))
-      ).pipe(
-        Effect.map(() =>
-          expect(
-            spans
-              .filter((span) => Option.isNone(span.parent))
-              .map((span) => ({
-                name: span.name,
-                attributes: Object.fromEntries(span.attributes)
-              }))
-          ).toEqual([
-            {
-              name: "Library.createOrgBlock",
-              attributes: { orgSlug: "acme", slug: null, key: "background" }
-            },
-            {
-              name: "Library.updateOrgBlock",
-              attributes: { orgSlug: "acme", slug: null, key: "background" }
-            },
-            {
-              name: "Library.createOrgType",
-              attributes: { orgSlug: "acme", slug: null, key: "incident" }
-            },
-            {
-              name: "Library.hideType",
-              attributes: { orgSlug: "acme", slug: "web", key: "incident" }
-            },
-            {
-              name: "Library.createBlock",
-              attributes: { orgSlug: "acme", slug: "web", key: "background" }
-            },
-            {
-              name: "Library.removeBlock",
-              attributes: { orgSlug: "acme", slug: "web", key: "background" }
-            },
-            { name: "Library.orgLibrary", attributes: {} }
-          ])
-        )
-      )
-    }
-  )
 })

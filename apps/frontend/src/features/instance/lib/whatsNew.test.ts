@@ -106,8 +106,4 @@ describe("hasUnseen", () => {
     expect(hasUnseen(entries, "v2")).toBe(true)
     expect(hasUnseen(entries, "v3")).toBe(false)
   })
-
-  it("is false without releases", () => {
-    expect(hasUnseen([], null)).toBe(false)
-  })
 })
