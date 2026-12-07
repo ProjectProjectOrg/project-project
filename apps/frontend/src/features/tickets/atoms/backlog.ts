@@ -320,25 +320,35 @@ const removeBacklogRows = (
   }
 }
 
+const backlogTickets = (value: BacklogValue) =>
+  Object.values(value.sections).flatMap((section) =>
+    section.items.map((row) => row.ticket)
+  )
+
+const openBlockers = (value: BacklogValue, id: TicketId) =>
+  backlogTickets(value).find((ticket) => ticket.id === id)?.openBlockerCount ??
+  0
+
 export const backlogTicketUpdates = Atom.family((req: BacklogRequest) => ({
   patch: (id: TicketId) => updateBacklogTicket({ req, id }),
-  ...ticketRowActions(
-    backlog(req),
-    req.params,
-    (value, id, change) =>
-      req.query.blocked === false &&
-      change.incrementRelation === "openBlockerCount"
-        ? removeBacklogRows(value, { tickets: [id] })
-        : patchRow(
-            value,
-            id,
-            change,
-            req.query.sort,
-            DateTime.toDate(DateTime.nowUnsafe())
-          ),
-    removeBacklogRows,
-    req.query.archived === true
-  )
+  ...ticketRowActions(backlog(req), req.params, {
+    patch: (value, id, change) => {
+      const next = patchRow(
+        value,
+        id,
+        change,
+        req.query.sort,
+        DateTime.toDate(DateTime.nowUnsafe())
+      )
+      return req.query.blocked === false &&
+        openBlockers(next, id) > openBlockers(value, id)
+        ? removeBacklogRows(next, { tickets: [id] })
+        : next
+    },
+    drop: removeBacklogRows,
+    tickets: backlogTickets,
+    archived: req.query.archived === true
+  })
 }))
 
 export const bulkUpdateBacklogTickets = Atom.family((req: BacklogRequest) =>

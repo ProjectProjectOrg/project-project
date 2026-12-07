@@ -115,23 +115,22 @@ export const updateBoardTicket = Atom.family(
 
 export const boardTicketUpdates = Atom.family((req: BoardRequest) => ({
   patch: (id: TicketId) => updateBoardTicket({ req, id }),
-  ...ticketRowActions(
-    sprintBoard(req),
-    req.params,
-    (value, id, change) => ({
+  ...ticketRowActions(sprintBoard(req), req.params, {
+    patch: (value, id, change) => ({
       ...value,
       tickets: value.tickets.map((ticket) =>
         ticket.id === id ? applyTicketPatch(ticket, change) : ticket
       )
     }),
-    (value, input) => {
+    drop: (value, input) => {
       const ids = deletedTicketIds(value.tickets, input)
       return {
         ...value,
         tickets: value.tickets.filter((ticket) => !ids.has(ticket.id))
       }
-    }
-  )
+    },
+    tickets: (value) => value.tickets
+  })
 }))
 
 const predictedIdOf = (value: BoardValue, input: QuickCreateInput) =>

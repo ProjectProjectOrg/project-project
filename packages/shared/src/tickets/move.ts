@@ -104,9 +104,9 @@ export const planTicketMove = <T extends MovableTicket>(
   requestedStatus?: string
 ) => {
   const knownTags = new Set(destination.tags)
-  const hasEstimate = ticket.estimate !== undefined && ticket.estimate !== null
-  const keepsEstimate =
-    hasEstimate && ticket.estimate?.unit === destination.estimation
+  const estimate = ticket.estimate ?? null
+  const hasEstimate = estimate !== null
+  const keepsEstimate = estimate?.unit === destination.estimation
   const keepsType = keepsTypeIn(ticket.type, destination.types)
   const plan: TicketMovePlan<T> = {
     type: keepsType ? ticket.type : null,

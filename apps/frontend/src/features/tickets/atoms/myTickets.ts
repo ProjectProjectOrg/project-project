@@ -460,17 +460,17 @@ const patchByProject: PatchView<MyTicketsByProjectValue> = (
   })
 })
 
+const orgProjectTickets = (value: OrgTicketsValue, slug: string) =>
+  value.tickets
+    .filter((row) => row.project.slug === slug)
+    .map((row) => row.ticket)
+
 const deleteOrgTickets = (
   value: OrgTicketsValue,
   slug: string,
   input: BulkDeleteTicketsInput
 ) => {
-  const ids = deletedTicketIds(
-    value.tickets
-      .filter((row) => row.project.slug === slug)
-      .map((row) => row.ticket),
-    input
-  )
+  const ids = deletedTicketIds(orgProjectTickets(value, slug), input)
   const removed = value.tickets.filter(
     (row) => row.project.slug === slug && ids.has(row.ticket.id)
   )
@@ -491,7 +491,8 @@ const bindOrgTicketUpdates = <R extends OrgTicketsRequest, V, E>(
   name: string,
   view: (req: R) => OptimisticView<V, E>,
   patch: PatchView<V>,
-  remove: (value: V, slug: string, input: BulkDeleteTicketsInput) => V
+  remove: (value: V, slug: string, input: BulkDeleteTicketsInput) => V,
+  tickets: (value: V, slug: string) => ReadonlyArray<Ticket>
 ) => {
   const rows = Atom.family((scope: OrgTicketScope<R>) => {
     const source = view(scope.req)
@@ -517,9 +518,11 @@ const bindOrgTicketUpdates = <R extends OrgTicketsRequest, V, E>(
       sprintBulk: bulkAssignTicketSprint(
         sprintListRequest(path.orgSlug, path.slug)
       ),
-      ...ticketRowActions(source, path, predict, (value, input) =>
-        remove(value, scope.projectSlug, input)
-      )
+      ...ticketRowActions(source, path, {
+        patch: predict,
+        drop: (value, input) => remove(value, scope.projectSlug, input),
+        tickets: (value) => tickets(value, scope.projectSlug)
+      })
     }
   })
   return Atom.family(
@@ -533,7 +536,8 @@ export const myTicketUpdates = bindOrgTicketUpdates(
   "updateMyTicket",
   myTickets,
   patchMine,
-  deleteOrgTickets
+  deleteOrgTickets,
+  orgProjectTickets
 )
 
 export const projectTicketUpdates = bindOrgTicketUpdates(
@@ -554,14 +558,19 @@ export const projectTicketUpdates = bindOrgTicketUpdates(
         total: group.total - (group.tickets.length - tickets.length)
       }
     })
-  })
+  }),
+  (value, slug) =>
+    value.groups
+      .find((group) => group.project.slug === slug)
+      ?.tickets.map((row) => row.ticket) ?? []
 )
 
 export const recentTicketUpdates = bindOrgTicketUpdates(
   "updateRecentTicket",
   recentTickets,
   patchRecent,
-  deleteOrgTickets
+  deleteOrgTickets,
+  orgProjectTickets
 )
 
 const statusesOf = (req: MyTicketsRequest, slug: string) =>

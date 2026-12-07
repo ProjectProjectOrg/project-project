@@ -4,8 +4,18 @@ import {
   extractMentionLinks,
   formatMentionHref,
   parseMentionHref,
+  parseTicketMentionId,
   rewriteTicketMentions
 } from "./mentions"
+
+describe("parseTicketMentionId", () => {
+  it("reads an empty project as the text's own project", () => {
+    expect(parseTicketMentionId("/T-1")).toEqual({
+      projectSlug: null,
+      ticketId: "T-1"
+    })
+  })
+})
 
 describe("formatMentionHref", () => {
   it("formats user mentions", () => {

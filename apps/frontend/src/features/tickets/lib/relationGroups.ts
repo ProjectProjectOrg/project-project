@@ -114,8 +114,10 @@ export type MarkPickKind = MarkKind | "duplicateOf"
 
 export type PickBlock = "linked" | "loop" | null
 
-const hasTicket = (tickets: ReadonlyArray<LinkedTicket>, id: string) =>
-  tickets.some((ticket) => ticket.id === id)
+const hasTicket = (
+  tickets: ReadonlyArray<Readonly<{ id: string }>>,
+  id: string
+) => tickets.some((ticket) => ticket.id === id)
 
 const LOOP_GROUPS: Readonly<
   Record<MarkPickKind, "blockedBy" | "blocking" | "duplicates" | null>
@@ -135,15 +137,27 @@ const LINKED_GROUPS: Readonly<
   duplicateOf: null
 }
 
+type PickLinks = Readonly<
+  Partial<
+    Record<
+      "blockedBy" | "blocking" | "related" | "duplicates",
+      ReadonlyArray<Readonly<{ id: string }>>
+    >
+  >
+>
+
 export const pickBlock = (
-  relations: TicketRelations,
+  relations: PickLinks,
   kind: MarkPickKind,
   target: string
 ) => {
   const linked = LINKED_GROUPS[kind]
-  if (linked !== null && hasTicket(relations[linked], target)) return "linked"
+  if (linked !== null && hasTicket(relations[linked] ?? [], target))
+    return "linked"
   const loop = LOOP_GROUPS[kind]
-  return loop !== null && hasTicket(relations[loop], target) ? "loop" : null
+  return loop !== null && hasTicket(relations[loop] ?? [], target)
+    ? "loop"
+    : null
 }
 
 export const openBlockers = (
