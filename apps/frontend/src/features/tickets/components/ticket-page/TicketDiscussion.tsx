@@ -1,4 +1,5 @@
-import { isEpic, type Member, type Ticket } from "@pp/shared"
+import { isEpic, type Member, type Ticket, type TicketDetail } from "@pp/shared"
+import { AttachmentAvailabilityProvider } from "@pp/ui/editor/attachments/availability"
 import { ChevronRight, Plus } from "@pp/ui/icons"
 import { transitions } from "@pp/ui/lib/springs"
 import { cn } from "@pp/ui/lib/utils"
@@ -18,7 +19,7 @@ import { ChildTicketList } from "./ChildTicketList"
 import { SubTicketComposer } from "./SubTicketComposer"
 
 type Props = Readonly<{
-  ticket: Ticket
+  ticket: TicketDetail
   members: ReadonlyArray<Member>
   editable: boolean
   holdsChildren: boolean
@@ -39,7 +40,9 @@ export function TicketDiscussion({
           editable={editable}
         />
       )}
-      <CommentsSection ticketId={ticket.id} />
+      <AttachmentAvailabilityProvider missing={ticket.missingAttachments}>
+        <CommentsSection ticketId={ticket.id} />
+      </AttachmentAvailabilityProvider>
     </>
   )
 }

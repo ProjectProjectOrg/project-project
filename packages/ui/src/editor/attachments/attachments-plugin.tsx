@@ -1,5 +1,6 @@
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
 import {
+  type AttachmentDensity,
   attachmentMaxBytes,
   attachmentUploadContentType,
   attachmentSrc,
@@ -38,14 +39,19 @@ import {
 } from "./attachment-node"
 import { PastedPart, splitPastedAttachments } from "./pasted-attachments"
 import { staleUploadIds } from "./stale-uploads"
+import { UPLOAD_FILES_COMMAND } from "./upload-files-command"
 
-export type AttachmentsPluginProps = UploadTarget
+export type AttachmentsPluginProps = UploadTarget &
+  Readonly<{ density: AttachmentDensity }>
 
-export function AttachmentsPlugin(target: AttachmentsPluginProps) {
+export function AttachmentsPlugin({
+  density,
+  ...target
+}: AttachmentsPluginProps) {
   const { AttachmentUpload } = useEditorServices()
   return (
     <AttachmentUpload target={target}>
-      {(upload) => <AttachmentCommands upload={upload} />}
+      {(upload) => <AttachmentCommands upload={upload} density={density} />}
     </AttachmentUpload>
   )
 }
@@ -85,8 +91,9 @@ export function PendingUploadsPlugin({
 }
 
 function AttachmentCommands({
-  upload
-}: Readonly<{ upload: UploadAttachment }>) {
+  upload,
+  density
+}: Readonly<{ upload: UploadAttachment; density: AttachmentDensity }>) {
   const [editor] = useLexicalComposerContext()
   const [rejection, setRejection] = useState<string | null>(null)
   const pendingFiles = useRef(new Map<string, File>())
@@ -178,7 +185,8 @@ function AttachmentCommands({
               filename: file.name,
               kind: isRasterImageContentType(contentType) ? "image" : "file",
               uploadId,
-              progress: 0
+              progress: 0,
+              density
             })
           ])
         })
@@ -187,7 +195,7 @@ function AttachmentCommands({
       }
       if (inserted) editor.update($breakAfterFileTile)
     },
-    [editor, startUpload]
+    [editor, startUpload, density]
   )
 
   useEffect(() => {
@@ -255,10 +263,20 @@ function AttachmentCommands({
       COMMAND_PRIORITY_LOW
     )
 
+    const unregisterUpload = editor.registerCommand(
+      UPLOAD_FILES_COMMAND,
+      (files) => {
+        handleFiles(files)
+        return true
+      },
+      COMMAND_PRIORITY_LOW
+    )
+
     return () => {
       unregisterPaste()
       unregisterDragover()
       unregisterDrop()
+      unregisterUpload()
     }
   }, [editor, handleFiles])
 

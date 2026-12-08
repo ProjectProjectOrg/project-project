@@ -1,5 +1,5 @@
 import { createLinkMatcherWithRegExp, formatUrl } from "@lexical/link"
-import { type TicketId } from "@pp/shared"
+import { type AttachmentDensity, type TicketId } from "@pp/shared"
 
 export const attachmentsForDescription = (input: {
   readonly orgSlug: string
@@ -30,4 +30,5 @@ export interface AttachmentsTarget {
   readonly slug: string
   readonly ticketId: TicketId | null
   readonly uploadsEnabled: boolean
+  readonly density?: AttachmentDensity
 }

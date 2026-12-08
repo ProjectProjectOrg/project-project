@@ -1,5 +1,6 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
+  "comments_attach_files": "Attach files",
   "comments_composer_placeholder": "Write a comment…",
   "comments_composer_submit": "Comment",
   "comments_created_ticket": "{name} created ticket",

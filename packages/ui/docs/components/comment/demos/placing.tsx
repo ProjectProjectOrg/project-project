@@ -1,12 +1,15 @@
+import { AttachFilesButton } from "@pp/ui/attach-files-button"
 import { Button } from "@pp/ui/button"
 import { CommentComposer, CommentThread } from "@pp/ui/comment"
+import { UPLOAD_FILES_COMMAND } from "@pp/ui/editor/attachments/upload-files-command"
 import { LexicalEditor } from "@pp/ui/editor/lexical-editor"
 import { MemberAvatar } from "@pp/ui/member-avatar"
 import { Switch } from "@pp/ui/switch"
 import { Timeline, TimelineEntry, TimelineEvent } from "@pp/ui/timeline"
+import type { LexicalEditor as Editor } from "lexical"
 import { useRef, useState } from "react"
 
-import { EditorKit } from "../../../editor/kit"
+import { EditorKit, SAMPLE_TARGET } from "../../../editor/kit"
 import {
   ANA,
   Ago,
@@ -23,7 +26,8 @@ type Placed = Readonly<{
 }>
 
 // Placing a comment, as the ticket page does: write it in the composer
-// under the timeline (our editor: / opens its menu) and press Comment or
+// under the timeline (our editor: / opens its menu; the paperclip, a paste or
+// a drop adds a file) and press Comment or
 // ⌘↵; Enter is a new line. It joins the timeline at
 // once while it's sent, easing in instead of popping in, pulses until it's
 // saved, and the rail follows it down. Switch on "Fail to send" and it
@@ -36,6 +40,8 @@ export default function Placing() {
   const failing = useRef(fail)
   const next = useRef(0)
   const [draft, setDraft] = useState(0)
+  const [uploading, setUploading] = useState(false)
+  const editorRef = useRef<Editor | null>(null)
   const settle = (id: number, text: string) => {
     setPlaced((current) =>
       current.map((entry) =>
@@ -120,8 +126,20 @@ export default function Placing() {
           ))}
         </Timeline>
         <CommentComposer
+          attach={
+            <AttachFilesButton
+              label="Attach files"
+              onFiles={(files) =>
+                editorRef.current?.dispatchCommand(UPLOAD_FILES_COMMAND, files)
+              }
+            />
+          }
           submit={
-            <Button size="sm" onClick={send} disabled={text.trim() === ""}>
+            <Button
+              size="sm"
+              onClick={send}
+              disabled={text.trim() === "" || uploading}
+            >
               Comment
             </Button>
           }
@@ -133,6 +151,9 @@ export default function Placing() {
             placeholder="Write a comment…"
             onDraftChange={setText}
             onSubmit={send}
+            attachments={{ ...SAMPLE_TARGET, density: "compact" }}
+            editorRef={editorRef}
+            onUploadsPendingChange={setUploading}
           />
         </CommentComposer>
       </div>

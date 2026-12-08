@@ -86,6 +86,7 @@ import * as Groups from "../groups/Groups"
 import { openSprintOf, type SprintFiles } from "../groups/sprintMembership"
 import { lockTickets } from "../inbox/inboxEntries"
 import * as Library from "../library/Library"
+import { ticketFileBody } from "../markdown/fileContent"
 import type * as Markdown from "../markdown/Markdown"
 import { FinishedStatuses } from "../projects/FinishedStatuses"
 import * as ProjectDocs from "../projects/ProjectDocs"
@@ -567,7 +568,7 @@ const make = Effect.gen(function* () {
                       project.orgSlug,
                       project.slug,
                       created.id,
-                      created.body
+                      ticketFileBody(created.body, created.commentsRegion)
                     ),
                     figmaLinks.reconcileTicket(
                       project.orgSlug,
@@ -603,7 +604,7 @@ const make = Effect.gen(function* () {
           project.orgSlug,
           project.slug,
           document.id,
-          document.body
+          ticketFileBody(document.body, document.commentsRegion)
         ),
         figmaLinks.reconcileTicket(
           project.orgSlug,
@@ -1023,7 +1024,12 @@ const make = Effect.gen(function* () {
                 ? Effect.void
                 : Effect.all(
                     [
-                      attachments.reconcileTicket(orgSlug, slug, id, next.body),
+                      attachments.reconcileTicket(
+                        orgSlug,
+                        slug,
+                        id,
+                        ticketFileBody(next.body, next.commentsRegion)
+                      ),
                       figmaLinks.reconcileTicket(
                         orgSlug,
                         slug,
@@ -1052,7 +1058,7 @@ const make = Effect.gen(function* () {
           [
             detailOf(next, view).pipe(
               Effect.flatMap((detail) =>
-                withMissingAttachments(orgSlug, detail)
+                withMissingAttachments(orgSlug, detail, next.commentsRegion)
               )
             ),
             sort === undefined
@@ -1953,7 +1959,10 @@ const make = Effect.gen(function* () {
                               orgSlug,
                               destination.slug,
                               persisted.id,
-                              persisted.body
+                              ticketFileBody(
+                                persisted.body,
+                                persisted.commentsRegion
+                              )
                             ),
                             figmaLinks.reconcileTicket(
                               orgSlug,

@@ -1285,12 +1285,16 @@ const make = Effect.gen(function* () {
       ],
       { concurrency: "unbounded" }
     )
-    return yield* withMissingAttachments(orgSlug, {
-      ...detail,
-      body,
-      subTicketCount: entry?.subTicketCount ?? 0,
-      subTicketDoneCount: entry?.subTicketDoneCount ?? 0
-    })
+    return yield* withMissingAttachments(
+      orgSlug,
+      {
+        ...detail,
+        body,
+        subTicketCount: entry?.subTicketCount ?? 0,
+        subTicketDoneCount: entry?.subTicketDoneCount ?? 0
+      },
+      ticket.commentsRegion
+    )
   })
 
   const get = Effect.fn("TicketQueries.get")(function* (id: string) {

@@ -355,6 +355,7 @@ export function LexicalEditor({
               orgSlug={attachments.orgSlug}
               slug={attachments.slug}
               ticketId={attachments.ticketId}
+              density={attachments.density ?? "rich"}
             />
           ) : null}
           {onUploadsPendingChange !== undefined ? (

@@ -1,12 +1,14 @@
 import { useAtomValue } from "@effect/atom-react"
 import type { TicketId, User } from "@pp/shared"
+import { AttachFilesButton } from "@pp/ui/attach-files-button"
 import { Button } from "@pp/ui/button"
 import { CommentComposer as Composer } from "@pp/ui/comment"
 import { KbdShortcut } from "@pp/ui/kbd"
 import * as Result from "effect/reactivity/AsyncResult"
-import { useId, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 
 import { me } from "@/features/auth/atoms/auth"
+import { useCommentAttachments } from "@/features/comments/hooks/useCommentAttachments"
 import { useCommentDraft } from "@/features/comments/hooks/useCommentDraft"
 import { loadLexicalEditor } from "@/features/editor/components/LexicalEditor"
 import { keyLabels } from "@/lib/keyLabels"
@@ -49,6 +51,12 @@ function ReadyCommentComposer({
 }: Readonly<{ ticketId: TicketId; author: User }>) {
   const { body, setBody, editorKey, focusEditor, submit, rootRef } =
     useCommentDraft({ ticketId, author, onSend: keepInView })
+  const { target, editorRef, attach, uploading, setUploading } =
+    useCommentAttachments()
+  const queuedFiles = useRef<ReadonlyArray<File>>([])
+  const send = () => {
+    if (!uploading) void submit()
+  }
 
   const [Editor, setEditor] = useState<Awaited<
     ReturnType<typeof loadLexicalEditor>
@@ -72,11 +80,30 @@ function ReadyCommentComposer({
       })
   }
 
+  useEffect(() => {
+    if (Editor === null || queuedFiles.current.length === 0) return
+    if (attach(queuedFiles.current)) queuedFiles.current = []
+  })
+
+  const attachFiles = (files: ReadonlyArray<File>) => {
+    if (files.length === 0 || attach(files)) return
+    queuedFiles.current = files
+    openEditor()
+  }
+
   return (
     <Composer
       ref={rootRef}
+      attach={
+        target.uploadsEnabled && (
+          <AttachFilesButton
+            label={m.comments_attach_files()}
+            onFiles={attachFiles}
+          />
+        )
+      }
       submit={
-        <Button size="sm" onClick={submit} disabled={!body.trim()}>
+        <Button size="sm" onClick={send} disabled={!body.trim() || uploading}>
           {m.comments_composer_submit()}
           <KbdShortcut size="sm" keys="mod+enter" keyLabels={keyLabels()} />
         </Button>
@@ -98,7 +125,7 @@ function ReadyCommentComposer({
               if (event.key !== "Enter" || (!event.metaKey && !event.ctrlKey))
                 return
               event.preventDefault()
-              void submit()
+              send()
             }}
           />
           <span id={submitHint} className="sr-only">
@@ -110,9 +137,12 @@ function ReadyCommentComposer({
           key={editorKey}
           markdown={body}
           onDraftChange={setBody}
-          onSubmit={submit}
+          onSubmit={send}
           placeholder={m.comments_composer_placeholder()}
           autoFocus={focusOnLoad || focusEditor}
+          attachments={target}
+          editorRef={editorRef}
+          onUploadsPendingChange={setUploading}
           compact
         />
       )}

@@ -23,6 +23,8 @@ import * as Markdown from "../markdown/Markdown"
 import * as ProjectMembers from "../projects/ProjectMembers"
 import * as Projects from "../projects/Projects"
 import {
+  makeFakeAttachments,
+  makeRecordingAttachments,
   makeTicketDocument,
   ticketId,
   unexpected,
@@ -188,12 +190,14 @@ const scopeFor = (
 
 const makeLayer = (
   ticketDocs: TicketDocs.TicketDocs["Service"],
-  database = FakeDb
+  database = FakeDb,
+  attachments = makeFakeAttachments()
 ) =>
   Comments.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
         Layer.succeed(TicketDocs.TicketDocs, ticketDocs),
+        attachments,
         FakeProjects,
         FakeTicketIndex,
         FakeTicketBranchIndex,
@@ -258,6 +262,22 @@ it.effect("creates comments through TicketDocs", () => {
         body: "A useful comment"
       }
     ])
+  }).pipe(Effect.provide(layer))
+})
+
+it.effect("keeps files a comment points to referenced by its ticket", () => {
+  const attachments = makeRecordingAttachments()
+  const image = "![shot.png](/api/attachments/org/01M86XCQF6DNXKW6G3NPABJ79H)"
+  const layer = makeLayer(makeTicketDocs(), FakeDb, attachments.layer)
+
+  return Effect.gen(function* () {
+    const comments = yield* Comments.Comments
+    yield* comments.create(ticketId("T-1"), { body: `Look ${image}` })
+
+    expect(attachments.calls).toHaveLength(1)
+    expect(attachments.calls[0]?.ticketId).toBe("T-1")
+    expect(attachments.calls[0]?.body).toContain(document.body.trim())
+    expect(attachments.calls[0]?.body).toContain(image)
   }).pipe(Effect.provide(layer))
 })
 
