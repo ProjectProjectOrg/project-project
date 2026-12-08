@@ -1,3 +1,4 @@
+import { AttachFilesButton } from "@pp/ui/attach-files-button"
 import { Button } from "@pp/ui/button"
 import { Comment, CommentFailed, CommentReplyBox } from "@pp/ui/comment"
 import {
@@ -8,6 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from "@pp/ui/dropdown-menu"
+import { UPLOAD_FILES_COMMAND } from "@pp/ui/editor/attachments/upload-files-command"
 import { LexicalEditor } from "@pp/ui/editor/lexical-editor"
 import { Markdown } from "@pp/ui/editor/markdown"
 import {
@@ -24,8 +26,10 @@ import {
   X
 } from "@pp/ui/icons"
 import { MemberAvatar } from "@pp/ui/member-avatar"
-import { useState } from "react"
+import type { LexicalEditor as Editor } from "lexical"
+import { useRef, useState } from "react"
 
+import { SAMPLE_TARGET } from "../../../../editor/kit"
 import { Ago, type Person } from "../../../timeline/demos/parts/timeline-parts"
 
 // The app's CommentMenuItems, in its order: edit, resolve, create a ticket
@@ -300,18 +304,33 @@ export function Unsent({
   )
 }
 
-// The app's ReplyComposer: the box opens focused, ⌘↵ sends, and clicking
-// away closes it only while it's still empty, so nothing you typed is lost.
+// The app's ReplyComposer: the box opens focused, ⌘↵ sends, the paperclip
+// adds files, and clicking away closes it only while it's still empty, so
+// nothing you typed is lost.
 export function ReplyBox({
   member,
   onClose
 }: Readonly<{ member: Person; onClose: () => void }>) {
   const [body, setBody] = useState("")
+  const editorRef = useRef<Editor | null>(null)
+  const picking = useRef(false)
   return (
     <CommentReplyBox
       mark={<MemberAvatar member={member} size={20} />}
       author={member.name}
       time={<Ago>just now</Ago>}
+      attach={
+        <AttachFilesButton
+          label="Attach files"
+          onOpen={() => {
+            picking.current = true
+          }}
+          onFiles={(files) => {
+            picking.current = false
+            editorRef.current?.dispatchCommand(UPLOAD_FILES_COMMAND, files)
+          }}
+        />
+      }
       submit={
         <Button size="sm" disabled={body.trim() === ""}>
           Reply
@@ -319,7 +338,7 @@ export function ReplyBox({
       }
       onBlur={(event) => {
         const leaving = !event.currentTarget.contains(event.relatedTarget)
-        if (leaving && body.trim() === "") onClose()
+        if (leaving && body.trim() === "" && !picking.current) onClose()
       }}
     >
       <LexicalEditor
@@ -327,6 +346,8 @@ export function ReplyBox({
         markdown=""
         placeholder="Leave a reply…"
         onDraftChange={setBody}
+        attachments={{ ...SAMPLE_TARGET, density: "compact" }}
+        editorRef={editorRef}
         // oxlint-disable-next-line jsx-a11y/no-autofocus -- focus follows the click on Reply, as in the app
         autoFocus
       />

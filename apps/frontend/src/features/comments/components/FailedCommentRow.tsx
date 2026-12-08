@@ -21,6 +21,7 @@ import {
   retryFailedComment,
   type OutboxEntry
 } from "@/features/comments/atoms/comments"
+import { useCommentAttachments } from "@/features/comments/hooks/useCommentAttachments"
 import { LexicalEditor } from "@/features/editor/components/LexicalEditor"
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
 import { TimelineTime } from "@/features/tickets/components/TimelineTime"
@@ -41,6 +42,7 @@ export function FailedCommentRow({
   const req = commentsRequest(orgSlug, slug, ticketId)
   const [editing, setEditing] = useState(false)
   const [body, setBody] = useState(entry.input.body)
+  const { target, uploading, setUploading } = useCommentAttachments()
   const author = entry.author.name || entry.author.email
   const mark = <AuthorMark author={{ kind: "user", user: entry.author }} />
   const retry = (text?: string) =>
@@ -60,6 +62,7 @@ export function FailedCommentRow({
               variant="ghost"
               onClick={() => {
                 setBody(entry.input.body)
+                setUploading(false)
                 setEditing(false)
               }}
             >
@@ -69,7 +72,7 @@ export function FailedCommentRow({
             <Button
               size="sm"
               onClick={() => retry(body)}
-              disabled={!body.trim()}
+              disabled={!body.trim() || uploading}
             >
               {m.comments_save_button()}
             </Button>
@@ -81,6 +84,8 @@ export function FailedCommentRow({
           // oxlint-disable-next-line jsx-a11y/no-autofocus -- focus follows Edit, as in CommentRow
           onDraftChange={setBody}
           autoFocus
+          attachments={target}
+          onUploadsPendingChange={setUploading}
           compact
         />
       </CommentBubble>

@@ -31,6 +31,8 @@ import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 
+import * as Attachments from "../attachments/Attachments"
+import { ticketFileBody } from "../markdown/fileContent"
 import type * as Markdown from "../markdown/Markdown"
 import * as ProjectMembers from "../projects/ProjectMembers"
 import * as TicketDocs from "../tickets/TicketDocs"
@@ -198,6 +200,7 @@ const make = Effect.gen(function* () {
   const ticketDocs = yield* TicketDocs.TicketDocs
   const users = yield* Users.Users
   const crypto = yield* Crypto.Crypto
+  const attachments = yield* Attachments.Attachments
 
   const newCommentId: Effect.Effect<CommentId> = crypto.randomULID.pipe(
     Effect.orDie,
@@ -218,7 +221,9 @@ const make = Effect.gen(function* () {
     transform: (
       blocks: ReadonlyArray<CommentBlock>
     ) => ReadonlyArray<CommentBlock>,
-    onPersist?: Effect.Effect<void, Markdown.MarkdownError>
+    onPersist?: (
+      document: TicketDocs.TicketDocument
+    ) => Effect.Effect<void, Markdown.MarkdownError>
   ) => {
     let previous: Parameters<typeof ticketDocs.write>[3] | undefined
     return ticketDocs.update(
@@ -234,9 +239,9 @@ const make = Effect.gen(function* () {
           )
         })
       },
-      () =>
+      (persisted) =>
         onPersist
-          ? onPersist.pipe(
+          ? onPersist(persisted).pipe(
               Effect.onError(() =>
                 previous
                   ? ticketDocs
@@ -248,6 +253,16 @@ const make = Effect.gen(function* () {
           : Effect.void
     )
   }
+
+  const reconcileAttachments =
+    (orgSlug: string, slug: string, ticketId: string) =>
+    (document: TicketDocs.TicketDocument) =>
+      attachments.reconcileTicket(
+        orgSlug,
+        slug,
+        ticketId,
+        ticketFileBody(document.body, document.commentsRegion)
+      )
 
   const threadOf = (
     orgSlug: string,
@@ -398,12 +413,18 @@ const make = Effect.gen(function* () {
         body: input.body
       }
       let resolvedMeanwhile = false
-      yield* updateBlocks(orgSlug, slug, ticketId, (blocks) => {
-        resolvedMeanwhile = blocks.some(
-          (block) => block.id === thread && block.resolvedBy !== undefined
-        )
-        return resolvedMeanwhile ? blocks : [...blocks, next]
-      }).pipe(
+      yield* updateBlocks(
+        orgSlug,
+        slug,
+        ticketId,
+        (blocks) => {
+          resolvedMeanwhile = blocks.some(
+            (block) => block.id === thread && block.resolvedBy !== undefined
+          )
+          return resolvedMeanwhile ? blocks : [...blocks, next]
+        },
+        reconcileAttachments(orgSlug, slug, ticketId)
+      ).pipe(
         Effect.onError(() =>
           db
             .delete(commentIndex)
@@ -513,10 +534,13 @@ const make = Effect.gen(function* () {
         }))
       )
       .pipe(Effect.orDie)
-    yield* updateBlocks(orgSlug, slug, ticketId, (current) => [
-      ...current,
-      ...blocks
-    ]).pipe(
+    yield* updateBlocks(
+      orgSlug,
+      slug,
+      ticketId,
+      (current) => [...current, ...blocks],
+      reconcileAttachments(orgSlug, slug, ticketId)
+    ).pipe(
       Effect.onError(() =>
         db
           .delete(commentIndex)
@@ -606,11 +630,17 @@ const make = Effect.gen(function* () {
             edited = { ...block, body: input.body, editedAt }
             return edited
           }),
-        db
-          .update(commentIndex)
-          .set({ editedAt })
-          .where(eq(commentIndex.id, commentId))
-          .pipe(Effect.asVoid, Effect.orDie)
+        (document) =>
+          db
+            .update(commentIndex)
+            .set({ editedAt })
+            .where(eq(commentIndex.id, commentId))
+            .pipe(
+              Effect.orDie,
+              Effect.andThen(
+                reconcileAttachments(orgSlug, slug, ticketId)(document)
+              )
+            )
       )
       const people = yield* users.fullByIds([
         meta.authorId,
@@ -691,10 +721,16 @@ const make = Effect.gen(function* () {
         slug,
         ticketId,
         (blocks) => blocks.filter((block) => block.id !== commentId),
-        db
-          .delete(commentIndex)
-          .where(eq(commentIndex.id, commentId))
-          .pipe(Effect.asVoid, Effect.orDie)
+        (document) =>
+          db
+            .delete(commentIndex)
+            .where(eq(commentIndex.id, commentId))
+            .pipe(
+              Effect.orDie,
+              Effect.andThen(
+                reconcileAttachments(orgSlug, slug, ticketId)(document)
+              )
+            )
       )
     }
   )

@@ -331,14 +331,13 @@ export function CommentReplySwap({
 
 // The reply box: the replier's mark on the rail and a bubble of its own,
 // headed like the comment it's about to become (their name, "just now"),
-// the editor under it and the send button at its end. The editor has 4px
-// above and below, so one line is as tall as the button and level with its
-// label; longer replies grow down from the same first line, and the button
-// stays level with the last.
+// the editor under it, and a row below with the attach button on the left and
+// the send button on the right, each 6px in from the bubble's edge.
 export function CommentReplyBox({
   mark,
   author,
   time,
+  attach,
   submit,
   className,
   children,
@@ -348,6 +347,7 @@ export function CommentReplyBox({
     mark: ReactNode
     author?: ReactNode
     time?: ReactNode
+    attach?: ReactNode
     submit: ReactNode
     children: ReactNode
   }>) {
@@ -377,11 +377,15 @@ export function CommentReplyBox({
             </div>
           )}
           <div
-            className={cn("flex items-end gap-2", author != null && "-mt-1")}
+            className={cn(
+              "min-w-0 py-1 pr-1.5 text-body [&_.lexical-content]:min-h-5",
+              author != null && "-mt-1"
+            )}
           >
-            <div className="min-w-0 flex-1 py-1 text-body [&_.lexical-content]:min-h-5">
-              {children}
-            </div>
+            {children}
+          </div>
+          <div className="-ml-1.5 flex items-center justify-between pt-1">
+            <div>{attach}</div>
             {submit}
           </div>
         </div>
@@ -418,16 +422,19 @@ const focusEditorEnd = (event: MouseEvent<HTMLElement>) => {
   selection?.addRange(range)
 }
 
-// Writing a new comment, after the timeline: the editor in a bubble with the
-// send button at its end. It clears on send; a send that fails stays in the
-// thread as a failed comment (CommentFailed), not here.
+// Writing a new comment, after the timeline: the editor in a bubble with an
+// attach button (`attach`) at the bottom left and the send button at the
+// right. It clears on send; a send that fails stays in the thread as a
+// failed comment (CommentFailed), not here.
 export function CommentComposer({
+  attach,
   submit,
   className,
   children,
   ...props
 }: Omit<ComponentProps<"div">, "children"> &
   Readonly<{
+    attach?: ReactNode
     submit: ReactNode
     children: ReactNode
   }>) {
@@ -446,7 +453,10 @@ export function CommentComposer({
         className={cn("cursor-text rounded-[14px]", surfaceClass)}
       >
         <div className="px-3.5 pt-3 text-body">{children}</div>
-        <div className="flex justify-end p-1.5">{submit}</div>
+        <div className="flex items-center justify-between p-1.5">
+          <div>{attach}</div>
+          {submit}
+        </div>
       </div>
     </div>
   )

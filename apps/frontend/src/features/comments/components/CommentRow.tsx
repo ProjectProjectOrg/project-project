@@ -24,6 +24,7 @@ import {
   editComment,
   resolveThread
 } from "@/features/comments/atoms/comments"
+import { useCommentAttachments } from "@/features/comments/hooks/useCommentAttachments"
 import { commentAuthorName } from "@/features/comments/lib/commentClipboard"
 import { LexicalEditor } from "@/features/editor/components/LexicalEditor"
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
@@ -287,6 +288,7 @@ function EditForm({
   const { orgSlug, slug } = useProjectRoute()
   const [body, setBody] = useState(comment.body)
   const [error, setError] = useState<string | null>(null)
+  const { target, uploading, setUploading } = useCommentAttachments()
   const atom = editComment({
     req: commentsRequest(orgSlug, slug, ticketId),
     commentId: comment.id
@@ -295,7 +297,7 @@ function EditForm({
   const busy = useAtomValue(atom).waiting
 
   const save = async () => {
-    if (!body.trim() || busy) return
+    if (!body.trim() || busy || uploading) return
     setError(null)
     const exit = await edit({ body })
     if (Exit.isSuccess(exit)) return onClose()
@@ -332,7 +334,11 @@ function EditForm({
             >
               {m.common_cancel_button()}
             </Button>
-            <Button size="sm" onClick={save} disabled={busy || !body.trim()}>
+            <Button
+              size="sm"
+              onClick={save}
+              disabled={busy || uploading || !body.trim()}
+            >
               {m.comments_save_button()}
             </Button>
           </>
@@ -347,6 +353,8 @@ function EditForm({
           markdown={body}
           onDraftChange={setBody}
           autoFocus
+          attachments={target}
+          onUploadsPendingChange={setUploading}
           compact
         />
       </CommentBubble>

@@ -10,6 +10,7 @@ import * as Layer from "effect/Layer"
 
 import * as Attachments from "../attachments/Attachments"
 import * as ProjectGithub from "../github/ProjectGithub"
+import { ticketFileBody } from "../markdown/fileContent"
 import * as Users from "../users/Users"
 import * as TicketDocs from "./TicketDocs"
 import * as TicketIndex from "./TicketIndex"
@@ -37,7 +38,8 @@ export class TicketView extends Context.Service<
     ) => Effect.Effect<TicketDetail, never, ProjectScope>
     withMissingAttachments: (
       orgSlug: string,
-      detail: TicketDetail
+      detail: TicketDetail,
+      commentsRegion: string
     ) => Effect.Effect<TicketDetail>
   }>
 >()("@pp/server-core/tickets/TicketView") {}
@@ -103,10 +105,10 @@ const make = Effect.gen(function* () {
   })
 
   const withMissingAttachments = Effect.fn("TicketView.withMissingAttachments")(
-    function* (orgSlug: string, detail: TicketDetail) {
+    function* (orgSlug: string, detail: TicketDetail, commentsRegion: string) {
       const missingAttachments = yield* attachments.missingIds(
         orgSlug,
-        extractAttachmentRefs(detail.body)
+        extractAttachmentRefs(ticketFileBody(detail.body, commentsRegion))
           .filter((ref) => ref.orgSlug === orgSlug)
           .map((ref) => ref.id)
       )

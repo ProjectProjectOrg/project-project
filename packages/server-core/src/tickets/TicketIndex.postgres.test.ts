@@ -38,6 +38,7 @@ import * as Users from "../users/Users"
 import * as TicketIndexServices from "./indexLayer"
 import {
   isoDate,
+  makeFakeAttachments,
   makeTicketDocument,
   ticketId,
   ticketStatus,
@@ -1041,6 +1042,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
       Layer.provide(
         Layer.mergeAll(
           ticketDocs,
+          makeFakeAttachments(),
           Layer.mock(Projects.Projects, {}),
           Layer.mock(ProjectMembers.ProjectMembers, {}),
           Layer.mock(TicketIndex.TicketIndex, {}),
