@@ -193,6 +193,9 @@ describe("model picker rows", () => {
     expect(
       modelRows(capabilities, "all", "", "Default").map((row) => row.label)
     ).toEqual(["Default", "gpt-6.2-sol", "gpt-6-luna", "Opus 5.5"])
+    expect(
+      modelRows(capabilities, "all", "", null).map((row) => row.label)
+    ).toEqual(["gpt-6.2-sol", "gpt-6-luna", "Opus 5.5"])
   })
 
   it("shows one provider in its tab, without the default", () => {

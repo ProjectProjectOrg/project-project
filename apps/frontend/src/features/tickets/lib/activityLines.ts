@@ -307,6 +307,8 @@ const startFailure = (error: AgentStartError) =>
       m.tickets_activity_t3code_start_failed_project_not_chosen(),
     T3CodeCannotStartThreads: () =>
       m.tickets_activity_t3code_start_failed_cannot_start_threads(),
+    T3CodeModelRequired: () =>
+      m.tickets_activity_t3code_start_failed_model_required(),
     T3CodeError: ({ reason, detail }) => {
       if (reason === "t3code_unreachable")
         return m.tickets_activity_t3code_start_failed_unreachable()

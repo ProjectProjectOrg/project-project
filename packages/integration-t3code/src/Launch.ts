@@ -8,6 +8,7 @@ import {
   runtimeModeWithin,
   T3CodeCannotStartThreads,
   T3CodeError,
+  T3CodeModelRequired,
   T3CodeNotConnected,
   T3CodeProjectNotChosen,
   T3CodeReconnectRequired,
@@ -32,6 +33,10 @@ const Launched = Schema.Struct({
   link: Schema.optional(Schema.NullOr(Schema.String))
 })
 const decodeLaunched = Schema.decodeUnknownEffect(Launched)
+
+const needsModel = (error: T3CodeError) =>
+  error.reason === "t3code_tool_failed" &&
+  error.detail?.includes("no default model") === true
 
 export type LaunchInput = Readonly<{
   projectId: string
@@ -59,6 +64,7 @@ export type LaunchError =
   | T3CodeError
   | T3CodeProjectNotChosen
   | T3CodeCannotStartThreads
+  | T3CodeModelRequired
 
 export const workspaceStrategy = (
   workspace: LaunchSettingsDto["workspace"],
@@ -191,12 +197,17 @@ const make = Effect.gen(function* () {
     ) {
       args.runtimeMode = runtimeMode
     }
-    const content = yield* connections.callTool(
-      userId,
-      "t3_thread_launch",
-      args,
-      { timeout: LAUNCH_TIMEOUT }
-    )
+    const content = yield* connections
+      .callTool(userId, "t3_thread_launch", args, { timeout: LAUNCH_TIMEOUT })
+      .pipe(
+        Effect.catchTag("T3CodeError", (error) =>
+          Effect.fail(
+            model === null && needsModel(error)
+              ? new T3CodeModelRequired()
+              : error
+          )
+        )
+      )
     const launched = yield* decodeLaunched(content).pipe(
       Effect.mapError(
         () => new T3CodeError({ reason: "t3code_thread_unreadable" })

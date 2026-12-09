@@ -4,6 +4,7 @@ import type {
   T3CodeAddressInvalid,
   T3CodeCannotStartThreads,
   T3CodeError,
+  T3CodeModelRequired,
   T3CodeNotConnected,
   T3CodeProjectNotChosen,
   T3CodeReconnectRequired,
@@ -194,6 +195,7 @@ export type AppError =
   | T3CodeTemplateInvalid
   | T3CodeProjectNotChosen
   | T3CodeCannotStartThreads
+  | T3CodeModelRequired
   | T3CodeError
   | JiraNotConnected
   | JiraReconnectRequired
@@ -440,6 +442,7 @@ const messages: Messages = {
     }),
   T3CodeProjectNotChosen: () => m.t3code_error_project_not_chosen(),
   T3CodeCannotStartThreads: () => m.t3code_error_cannot_start_threads(),
+  T3CodeModelRequired: () => m.t3code_error_model_required(),
   T3CodeError: t3CodeMessage,
   JiraNotConnected: () => m.jira_import_error_not_connected(),
   JiraReconnectRequired: () => m.jira_import_error_reconnect(),

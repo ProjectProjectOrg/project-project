@@ -161,7 +161,7 @@ export const modelRows = (
   capabilities: T3CodeCapabilities,
   tab: string,
   query: string,
-  defaultLabel: string
+  defaultLabel: string | null
 ) => {
   const needle = query.trim().toLowerCase()
   const matches = (text: string) => text.toLowerCase().includes(needle)
@@ -176,8 +176,7 @@ export const modelRows = (
           group: group.name
         }))
     )
-  const showDefault = tab === "all" && matches(defaultLabel)
-  return showDefault
+  return defaultLabel !== null && tab === "all" && matches(defaultLabel)
     ? [{ value: DEFAULT_MODEL_ROW, label: defaultLabel }, ...models]
     : models
 }

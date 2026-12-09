@@ -52,7 +52,7 @@ const RUNTIME_MODES = Object.keys(RUNTIME_LABELS).filter(
 
 const isTemplateInvalid = Schema.is(T3CodeTemplateInvalid)
 
-function useLaunchSave(settings: LaunchSettings) {
+export function useLaunchSave(settings: LaunchSettings) {
   const update = useAtomSet(
     updateT3CodeLaunchSettingsAtom(t3codeLaunchSettingsRequest()),
     { mode: "promiseExit" }
