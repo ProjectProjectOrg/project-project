@@ -1,0 +1,187 @@
+import { Db } from "@pp/db"
+import { account, member, organization, session, user } from "@pp/db/schema"
+import {
+  encodeCursor,
+  INSTANCE_USERS_LIMIT,
+  InstanceUser,
+  InstanceUserDetail,
+  type InstanceUsersQuery,
+  NotFound,
+  tryDecodeCursor
+} from "@pp/shared"
+import {
+  and,
+  asc,
+  count,
+  eq,
+  gt,
+  ilike,
+  inArray,
+  isNull,
+  max,
+  or,
+  sql
+} from "drizzle-orm"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Schema from "effect/Schema"
+
+const decodeUser = Schema.decodeUnknownEffect(Schema.toType(InstanceUser))
+const decodeDetail = Schema.decodeUnknownEffect(
+  Schema.toType(InstanceUserDetail)
+)
+
+const sortKey = sql<string>`lower(${user.name})`
+
+export class InstanceUsers extends Context.Service<
+  InstanceUsers,
+  Readonly<{
+    list: (query: InstanceUsersQuery) => Effect.Effect<
+      Readonly<{
+        items: ReadonlyArray<InstanceUser>
+        nextCursor: string | null
+      }>
+    >
+    get: (userId: string) => Effect.Effect<InstanceUserDetail, NotFound>
+  }>
+>()("@pp/server-core/instance/InstanceUsers") {}
+
+const make = Effect.gen(function* () {
+  const db = yield* Db
+
+  const describe = Effect.fn("InstanceUsers.describe")(function* (
+    rows: ReadonlyArray<
+      Readonly<{
+        id: string
+        name: string
+        email: string
+        image: string | null
+        createdAt: Date
+        sort: string
+      }>
+    >
+  ) {
+    const ids = rows.map((row) => row.id)
+    if (ids.length === 0) return []
+    const [orgs, accounts, activity] = yield* Effect.all(
+      [
+        db
+          .select({
+            userId: member.userId,
+            slug: organization.slug,
+            name: organization.name,
+            role: member.role
+          })
+          .from(member)
+          .innerJoin(organization, eq(organization.id, member.organizationId))
+          .where(
+            and(inArray(member.userId, ids), isNull(organization.deletedAt))
+          )
+          .orderBy(asc(organization.name)),
+        db
+          .selectDistinct({
+            userId: account.userId,
+            providerId: account.providerId
+          })
+          .from(account)
+          .where(inArray(account.userId, ids))
+          .orderBy(asc(account.providerId)),
+        db
+          .select({
+            userId: session.userId,
+            lastActiveAt: max(session.updatedAt)
+          })
+          .from(session)
+          .where(inArray(session.userId, ids))
+          .groupBy(session.userId)
+      ],
+      { concurrency: 3 }
+    ).pipe(Effect.orDie)
+    return yield* Effect.forEach(rows, (row) =>
+      decodeUser({
+        id: row.id,
+        name: row.name,
+        email: row.email,
+        image: row.image,
+        createdAt: row.createdAt,
+        lastActiveAt:
+          activity.find((entry) => entry.userId === row.id)?.lastActiveAt ??
+          null,
+        orgs: orgs
+          .filter((org) => org.userId === row.id)
+          .map(({ slug, name, role }) => ({ slug, name, role })),
+        signInMethods: accounts
+          .filter((entry) => entry.userId === row.id)
+          .map((entry) => entry.providerId)
+      }).pipe(Effect.orDie)
+    )
+  })
+
+  const userColumns = {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    image: user.image,
+    createdAt: user.createdAt,
+    sort: sortKey
+  }
+
+  const list = Effect.fn("InstanceUsers.list")(function* (
+    query: InstanceUsersQuery
+  ) {
+    const cursor = tryDecodeCursor(query.cursor)
+    const q = query.q?.trim()
+    const rows = yield* db
+      .select(userColumns)
+      .from(user)
+      .where(
+        and(
+          q
+            ? or(ilike(user.name, `%${q}%`), ilike(user.email, `%${q}%`))
+            : undefined,
+          cursor === undefined
+            ? undefined
+            : or(
+                gt(sortKey, cursor.sort),
+                and(eq(sortKey, cursor.sort), gt(user.id, cursor.id))
+              )
+        )
+      )
+      .orderBy(asc(sortKey), asc(user.id))
+      .limit(INSTANCE_USERS_LIMIT + 1)
+      .pipe(Effect.orDie)
+    const page = rows.slice(0, INSTANCE_USERS_LIMIT)
+    const last = page.at(-1)
+    return {
+      items: yield* describe(page),
+      nextCursor:
+        rows.length > INSTANCE_USERS_LIMIT && last !== undefined
+          ? encodeCursor({ id: last.id, sort: last.sort })
+          : null
+    }
+  })
+
+  const get = Effect.fn("InstanceUsers.get")(function* (userId: string) {
+    const [row] = yield* db
+      .select(userColumns)
+      .from(user)
+      .where(eq(user.id, userId))
+      .pipe(Effect.orDie)
+    if (row === undefined) return yield* new NotFound()
+    const [described] = yield* describe([row])
+    const [sessions] = yield* db
+      .select({ active: count() })
+      .from(session)
+      .where(and(eq(session.userId, userId), gt(session.expiresAt, sql`now()`)))
+      .pipe(Effect.orDie)
+    return yield* decodeDetail({
+      ...described,
+      activeSessions: sessions?.active ?? 0
+    }).pipe(Effect.orDie)
+  })
+
+  return InstanceUsers.of({ list, get })
+})
+
+export const layer = Layer.effect(InstanceUsers, make)

@@ -9,12 +9,12 @@ import {
 import { Authentication } from "./Authentication"
 import { OAuthApplication } from "./OAuthApplication"
 import { SignInProvider } from "./SignInProvider"
-import { UpdateUserSettingsInput, User, UserSettings } from "./User"
+import { Me, UpdateUserSettingsInput, UserSettings } from "./User"
 
 export const AuthGroup = HttpApiGroup.make("auth")
   .add(
     HttpApiEndpoint.get("me", "/me", {
-      success: User
+      success: Me
     })
   )
   .add(

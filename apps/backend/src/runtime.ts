@@ -46,6 +46,8 @@ import * as PullRequestSnapshots from "@pp/server-core/github/PullRequestSnapsho
 import * as GroupDocs from "@pp/server-core/groups/GroupDocs"
 import * as Groups from "@pp/server-core/groups/Groups"
 import * as Inbox from "@pp/server-core/inbox/Inbox"
+import * as InstanceAdmins from "@pp/server-core/instance/InstanceAdmins"
+import * as InstanceUsers from "@pp/server-core/instance/InstanceUsers"
 import * as Library from "@pp/server-core/library/Library"
 import * as LibraryDocs from "@pp/server-core/library/LibraryDocs"
 import * as LibraryMigration from "@pp/server-core/library/LibraryMigration"
@@ -79,7 +81,11 @@ import * as Effect from "effect/Effect"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as Layer from "effect/Layer"
 
-import { OrgAccessLive, ProjectAccessLive } from "./access/AccessMiddleware"
+import {
+  InstanceAdminAccessLive,
+  OrgAccessLive,
+  ProjectAccessLive
+} from "./access/AccessMiddleware"
 import * as AgentStarts from "./agents/AgentStarts"
 import { AuthenticationLive } from "./auth/Authentication"
 import { BetterAuthLive } from "./auth/BetterAuth"
@@ -170,7 +176,12 @@ export const makeBackendServicesLive = <TE, TR, EE, ER, CE, CR>(
   tokenEndpoint: Layer.Layer<TokenEndpoint.JiraTokenEndpoint, EE, ER>,
   oauthConfig: Layer.Layer<OAuthConfig.JiraOAuthConfig, CE, CR>
 ) =>
-  Layer.mergeAll(Tags.layer, ProjectReferences.layer)
+  Layer.mergeAll(
+    Tags.layer,
+    ProjectReferences.layer,
+    InstanceAdmins.layer,
+    InstanceUsers.layer
+  )
     .pipe(
       Layer.provideMerge(AgentStarts.assigneesLayer),
       Layer.provideMerge(AgentStarts.layer),
@@ -277,6 +288,7 @@ export const makeBackendHttpServicesLive = <TE, TR, EE, ER, CE, CR>(
   Layer.mergeAll(
     AuthenticationLive,
     TicketEvents.layer,
+    InstanceAdminAccessLive,
     OrgAccessLive,
     ProjectAccessLive,
     RequestValidationLive,

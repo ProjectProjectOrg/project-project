@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react"
-import type { Project, User } from "@pp/shared"
+import type { Me, Project } from "@pp/shared"
 import { LayoutDashboard, Plus, Search } from "@pp/ui/icons"
 import { KbdShortcut } from "@pp/ui/kbd"
 import { Logo } from "@pp/ui/logo"
@@ -37,7 +37,7 @@ export function AppRail({
   scope,
   projects
 }: Readonly<{
-  user: User
+  user: Me
   orgSlug: string | null
   scope: SidebarScope
   projects: ReadonlyArray<Project>

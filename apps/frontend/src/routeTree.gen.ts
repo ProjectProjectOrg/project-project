@@ -13,6 +13,7 @@ import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as AuthedRouteRouteImport } from './routes/_authed/route'
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
 import { Route as InviteInvitationIdRouteImport } from './routes/invite.$invitationId'
+import { Route as AuthedInstanceRouteImport } from './routes/_authed/instance'
 import { Route as AuthedChangelogRouteImport } from './routes/_authed/changelog'
 import { Route as publicLoginRouteImport } from './routes/(public)/login'
 import { Route as AuthedSettingsRouteRouteImport } from './routes/_authed/settings/route'
@@ -109,6 +110,11 @@ const InviteInvitationIdRoute = InviteInvitationIdRouteImport.update({
   id: '/invite/$invitationId',
   path: '/invite/$invitationId',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthedInstanceRoute = AuthedInstanceRouteImport.update({
+  id: '/instance',
+  path: '/instance',
+  getParentRoute: () => AuthedRouteRoute,
 } as any)
 const AuthedChangelogRoute = AuthedChangelogRouteImport.update({
   id: '/changelog',
@@ -577,6 +583,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthedSettingsRouteRouteWithChildren
   '/login': typeof publicLoginRoute
   '/changelog': typeof AuthedChangelogRoute
+  '/instance': typeof AuthedInstanceRoute
   '/invite/$invitationId': typeof InviteInvitationIdRoute
   '/orgs/$orgSlug': typeof AuthedOrgsOrgSlugRouteRouteWithChildren
   '/settings/profile': typeof AuthedSettingsProfileRouteRouteWithChildren
@@ -656,6 +663,7 @@ export interface FileRoutesByTo {
   '/welcome': typeof WelcomeRoute
   '/login': typeof publicLoginRoute
   '/changelog': typeof AuthedChangelogRoute
+  '/instance': typeof AuthedInstanceRoute
   '/invite/$invitationId': typeof InviteInvitationIdRoute
   '/': typeof AuthedIndexRoute
   '/cli/sign-in-failed': typeof publicCliSignInFailedRoute
@@ -726,6 +734,7 @@ export interface FileRoutesById {
   '/_authed/settings': typeof AuthedSettingsRouteRouteWithChildren
   '/(public)/login': typeof publicLoginRoute
   '/_authed/changelog': typeof AuthedChangelogRoute
+  '/_authed/instance': typeof AuthedInstanceRoute
   '/invite/$invitationId': typeof InviteInvitationIdRoute
   '/_authed/': typeof AuthedIndexRoute
   '/_authed/orgs/$orgSlug': typeof AuthedOrgsOrgSlugRouteRouteWithChildren
@@ -811,6 +820,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/login'
     | '/changelog'
+    | '/instance'
     | '/invite/$invitationId'
     | '/orgs/$orgSlug'
     | '/settings/profile'
@@ -890,6 +900,7 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/login'
     | '/changelog'
+    | '/instance'
     | '/invite/$invitationId'
     | '/'
     | '/cli/sign-in-failed'
@@ -959,6 +970,7 @@ export interface FileRouteTypes {
     | '/_authed/settings'
     | '/(public)/login'
     | '/_authed/changelog'
+    | '/_authed/instance'
     | '/invite/$invitationId'
     | '/_authed/'
     | '/_authed/orgs/$orgSlug'
@@ -1076,6 +1088,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/invite/$invitationId'
       preLoaderRoute: typeof InviteInvitationIdRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authed/instance': {
+      id: '/_authed/instance'
+      path: '/instance'
+      fullPath: '/instance'
+      preLoaderRoute: typeof AuthedInstanceRouteImport
+      parentRoute: typeof AuthedRouteRoute
     }
     '/_authed/changelog': {
       id: '/_authed/changelog'
@@ -1996,6 +2015,7 @@ const AuthedOrgsOrgSlugRouteRouteWithChildren =
 interface AuthedRouteRouteChildren {
   AuthedSettingsRouteRoute: typeof AuthedSettingsRouteRouteWithChildren
   AuthedChangelogRoute: typeof AuthedChangelogRoute
+  AuthedInstanceRoute: typeof AuthedInstanceRoute
   AuthedIndexRoute: typeof AuthedIndexRoute
   AuthedOrgsOrgSlugRouteRoute: typeof AuthedOrgsOrgSlugRouteRouteWithChildren
   AuthedChangelogVersionRoute: typeof AuthedChangelogVersionRoute
@@ -2004,6 +2024,7 @@ interface AuthedRouteRouteChildren {
 const AuthedRouteRouteChildren: AuthedRouteRouteChildren = {
   AuthedSettingsRouteRoute: AuthedSettingsRouteRouteWithChildren,
   AuthedChangelogRoute: AuthedChangelogRoute,
+  AuthedInstanceRoute: AuthedInstanceRoute,
   AuthedIndexRoute: AuthedIndexRoute,
   AuthedOrgsOrgSlugRouteRoute: AuthedOrgsOrgSlugRouteRouteWithChildren,
   AuthedChangelogVersionRoute: AuthedChangelogVersionRoute,

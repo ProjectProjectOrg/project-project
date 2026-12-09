@@ -1,0 +1,138 @@
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
+import type { InstanceUserDetail, UserId } from "@pp/shared"
+import { MemberAvatar } from "@pp/ui/member-avatar"
+import type { ReactNode } from "react"
+
+import { AsyncView } from "@/components/shell/AsyncView"
+import { SettingsSkeleton } from "@/components/shell/settings/SettingsSkeleton"
+import { RoleBadge } from "@/features/members/components/MemberList"
+import { ORG_ROLE_META } from "@/features/members/lib/orgRoles"
+import { perLocale } from "@/lib/perLocale"
+import { formatRelative, useNow } from "@/lib/relativeTime"
+import { m } from "@/paraglide/messages"
+import { getLocale } from "@/paraglide/runtime"
+
+import { instanceUser, instanceUserRequest } from "../atoms/instanceUsers"
+import { SignInMark, signInMethods } from "./SignInMethod"
+
+const longDate = perLocale(Intl.DateTimeFormat, { dateStyle: "long" })
+
+export function InstanceUserPane({ userId }: Readonly<{ userId: UserId }>) {
+  const atom = instanceUser(instanceUserRequest(userId))
+  const result = useAtomValue(atom)
+  const refresh = useAtomRefresh(atom)
+  return (
+    <AsyncView
+      result={result}
+      reset={refresh}
+      contained
+      onInitial={() => <SettingsSkeleton rows={4} />}
+      onSuccess={({ value }) => <UserDetail user={value} />}
+    />
+  )
+}
+
+function UserDetail({ user }: Readonly<{ user: InstanceUserDetail }>) {
+  const now = useNow()
+  return (
+    <article className="flex flex-col gap-8 px-4 pt-1">
+      <header className="flex items-center gap-4">
+        <MemberAvatar member={user} size={48} />
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2 className="truncate text-title font-semibold">
+            {user.name || user.email}
+          </h2>
+          <p className="truncate text-body text-muted-foreground">
+            {user.email}
+          </p>
+        </div>
+      </header>
+      <dl className="grid grid-cols-3 gap-4">
+        <Fact label={m.instance_user_last_active()}>
+          {user.lastActiveAt === null
+            ? m.instance_users_never_active()
+            : formatRelative(user.lastActiveAt, now)}
+        </Fact>
+        <Fact label={m.instance_user_active_sessions()}>
+          {user.activeSessions}
+        </Fact>
+        <Fact label={m.instance_user_joined()}>
+          {longDate(getLocale()).format(user.createdAt)}
+        </Fact>
+      </dl>
+      <Section
+        heading={m.instance_user_orgs_heading()}
+        count={user.orgs.length}
+      >
+        {user.orgs.length === 0 ? (
+          <p className="py-2 text-body text-muted-foreground">
+            {m.instance_user_no_orgs()}
+          </p>
+        ) : (
+          user.orgs.map((org) => (
+            <Row key={org.slug} label={org.name}>
+              <RoleBadge meta={ORG_ROLE_META[org.role]} />
+            </Row>
+          ))
+        )}
+      </Section>
+      <Section heading={m.instance_user_sign_in_heading()}>
+        {signInMethods(user.signInMethods).map((method) => (
+          <Row
+            key={method.id}
+            label={
+              <span className="flex items-center gap-2.5">
+                <SignInMark id={method.id} />
+                {method.label}
+              </span>
+            }
+          />
+        ))}
+      </Section>
+    </article>
+  )
+}
+
+function Fact({
+  label,
+  children
+}: Readonly<{ label: string; children: ReactNode }>) {
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <dt className="text-caption text-muted-foreground">{label}</dt>
+      <dd className="truncate text-body tabular-nums">{children}</dd>
+    </div>
+  )
+}
+
+function Section({
+  heading,
+  count,
+  children
+}: Readonly<{ heading: string; count?: number; children: ReactNode }>) {
+  return (
+    <section className="flex flex-col">
+      <h3 className="flex items-baseline gap-2 pb-1 text-body font-semibold">
+        {heading}
+        {count === undefined || count === 0 ? null : (
+          <span className="text-caption font-normal text-muted-foreground tabular-nums">
+            {count}
+          </span>
+        )}
+      </h3>
+      {children}
+    </section>
+  )
+}
+
+function Row({
+  label,
+  children
+}: Readonly<{ label: ReactNode; children?: ReactNode }>) {
+  return (
+    <div className="flex min-h-10 items-center justify-between gap-3 border-b border-border last:border-b-0">
+      <span className="min-w-0 truncate text-body">{label}</span>
+      {children}
+    </div>
+  )
+}

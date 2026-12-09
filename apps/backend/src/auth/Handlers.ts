@@ -22,6 +22,7 @@
 // push it into a service.
 
 import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
+import * as InstanceAdmins from "@pp/server-core/instance/InstanceAdmins"
 import { AppApi, CurrentUser } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import { HttpApiBuilder } from "effect/http-api"
@@ -35,11 +36,13 @@ export const AuthHandlerLive = HttpApiBuilder.group(
   (handlers) =>
     Effect.gen(function* () {
       const ba = yield* BetterAuth.BetterAuth
+      const admins = yield* InstanceAdmins.InstanceAdmins
       return handlers
         .handle("me", () =>
           Effect.gen(function* () {
             const user = yield* CurrentUser
-            return yield* ba.me(user, yield* activeOrganizationOf(ba))
+            const me = yield* ba.me(user, yield* activeOrganizationOf(ba))
+            return { ...me, instanceAdmin: admins.isAdmin(me.email) }
           }).pipe(Effect.orDie)
         )
         .handle("updateSettings", ({ payload }) =>

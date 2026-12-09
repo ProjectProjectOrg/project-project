@@ -6,7 +6,7 @@ import type { Subprocess } from "bun"
 import * as Schema from "effect/Schema"
 
 import { databaseName } from "./database"
-import { seedContent, seedIdentity, fixturePath } from "./fixture"
+import { fixtureEmail, seedContent, seedIdentity, fixturePath } from "./fixture"
 import {
   exists,
   processIdentity,
@@ -57,6 +57,7 @@ export function childEnvironment(
     USER_SECRET_ENCRYPTION_KEY: secrets.encryption,
     FEEDBACK_SENDING_ENABLED: "false",
     FEEDBACK_INTAKE_ENABLED: "false",
+    INSTANCE_ADMINS: fixtureEmail,
     T3CODE_ALLOW_LOCAL_ADDRESSES: "true"
   }
 }

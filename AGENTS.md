@@ -183,6 +183,7 @@ Render every ticket in a list with `Row` (`apps/frontend/src/features/tickets/co
 | `apps/frontend/messages/en/inbox.json`    | `inbox_`                                               |
 | `apps/frontend/messages/en/agents.json`   | `agents_`                                              |
 | `apps/frontend/messages/en/t3code.json`   | `t3code_`                                              |
+| `apps/frontend/messages/en/instance.json` | `instance_`                                            |
 
 Within each message file, group keys by prefix in the order listed above, then sort alphabetically inside each prefix group.
 

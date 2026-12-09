@@ -1,7 +1,7 @@
 import type { UpdateUserSettingsInput, User } from "@pp/shared"
 
-export const applySettingsPatch = (
-  user: User,
+export const applySettingsPatch = <U extends User>(
+  user: U,
   patch: UpdateUserSettingsInput
 ) => {
   const chosen =
@@ -19,5 +19,5 @@ export const applySettingsPatch = (
         patch.editorPreference ?? user.settings.editorPreference,
       chipColors: patch.chipColors ?? user.settings.chipColors
     }
-  } satisfies User
+  } satisfies U
 }

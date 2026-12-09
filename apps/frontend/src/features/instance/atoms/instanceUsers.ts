@@ -1,0 +1,38 @@
+import type { UserId } from "@pp/shared"
+import * as Atom from "effect/reactivity/Atom"
+
+import { Keys } from "@/api/keys"
+import { query } from "@/api/query"
+
+export const instanceUsersRequest = (q: string, cursor: string | undefined) =>
+  ({
+    _view: "instanceUsers",
+    query: { q: q === "" ? undefined : q, cursor }
+  }) as const
+
+export type InstanceUsersRequest = ReturnType<typeof instanceUsersRequest>
+
+const instanceUsersQuery = (req: InstanceUsersRequest) =>
+  query("instance", "users", {
+    query: req.query,
+    reactivityKeys: [Keys.instanceUsers()]
+  })
+
+export const instanceUsers = Atom.family((req: InstanceUsersRequest) =>
+  Atom.optimistic(instanceUsersQuery(req))
+)
+
+export const instanceUserRequest = (userId: UserId) =>
+  ({ _view: "instanceUser", params: { userId } }) as const
+
+export type InstanceUserRequest = ReturnType<typeof instanceUserRequest>
+
+const instanceUserQuery = (req: InstanceUserRequest) =>
+  query("instance", "user", {
+    params: req.params,
+    reactivityKeys: [Keys.instanceUsers()]
+  })
+
+export const instanceUser = Atom.family((req: InstanceUserRequest) =>
+  Atom.optimistic(instanceUserQuery(req))
+)

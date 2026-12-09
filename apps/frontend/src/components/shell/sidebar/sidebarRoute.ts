@@ -26,6 +26,10 @@ const SETTINGS_PATH = /^\/settings(?:\/|$)/
 
 export const isSettingsPath = (pathname: string) => SETTINGS_PATH.test(pathname)
 
+const INSTANCE_PATH = /^\/instance(?:\/|$)/
+
+export const isInstancePath = (pathname: string) => INSTANCE_PATH.test(pathname)
+
 const PROJECT_SECTIONS = ["sprints", "about", "settings"] as const
 
 const decodeTicketId = Schema.decodeUnknownOption(TicketId)
@@ -127,6 +131,7 @@ export function projectNavActive(
 
 export const SETTINGS_PANEL = "settings"
 export const DASHBOARD_PANEL = "dash"
+export const INSTANCE_PANEL = "instance"
 
 // The rail's order, top to bottom, for panelTransition.
 export const railOrder = (projects: ReadonlyArray<{ slug: string }>) => [
@@ -142,8 +147,8 @@ export function panelTransition(
   order: ReadonlyArray<string>
 ) {
   if (from === to) return "none"
-  if (to === SETTINGS_PANEL) return "forward"
-  if (from === SETTINGS_PANEL) return "back"
+  if (to === SETTINGS_PANEL || to === INSTANCE_PANEL) return "forward"
+  if (from === SETTINGS_PANEL || from === INSTANCE_PANEL) return "back"
   const before = order.indexOf(from)
   const after = order.indexOf(to)
   if (before === -1 || after === -1) return "none"

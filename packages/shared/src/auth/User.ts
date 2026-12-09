@@ -118,6 +118,12 @@ export const User = Schema.Struct({
 })
 export type User = typeof User.Type
 
+export const Me = Schema.Struct({
+  ...User.fields,
+  instanceAdmin: Schema.Boolean
+})
+export type Me = typeof Me.Type
+
 export type UserIdentity = Omit<
   User,
   | "activeOrgSlug"

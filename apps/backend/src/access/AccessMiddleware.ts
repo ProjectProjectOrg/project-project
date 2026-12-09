@@ -1,7 +1,10 @@
 import * as Access from "@pp/server-core/access/Access"
+import * as InstanceAdmins from "@pp/server-core/instance/InstanceAdmins"
 import {
+  CurrentUser,
   Forbidden,
   IncludeDeletedOrg,
+  InstanceAdminAccess,
   NotFound,
   OrgAccess,
   OrgPath,
@@ -31,6 +34,20 @@ const requirementOf = <I, S>(
       ),
     onSome: Effect.succeed
   })
+
+export const InstanceAdminAccessLive = Layer.effect(
+  InstanceAdminAccess,
+  Effect.gen(function* () {
+    const admins = yield* InstanceAdmins.InstanceAdmins
+    return InstanceAdminAccess.of(
+      Effect.fn("InstanceAdminAccess")(function* (httpEffect) {
+        const user = yield* CurrentUser
+        if (!admins.isAdmin(user.email)) return yield* new NotFound()
+        return yield* httpEffect
+      })
+    )
+  })
+)
 
 export const OrgAccessLive = Layer.effect(
   OrgAccess,

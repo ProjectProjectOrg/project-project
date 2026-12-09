@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react"
-import type { User } from "@pp/shared"
+import type { Me } from "@pp/shared"
 import { trackScrolling } from "@pp/ui/lib/scrolling"
 import { ScrollArea } from "@pp/ui/scroll-area"
 import {
@@ -57,7 +57,7 @@ export function AuthedLayout() {
   })
 }
 
-function Shell({ user }: { user: User }) {
+function Shell({ user }: { user: Me }) {
   const [backdrop, setBackdrop] = useState<HTMLDivElement | null>(null)
   usePreloadRouteCode()
   return (
@@ -109,7 +109,7 @@ function Shell({ user }: { user: User }) {
 
 // Phones only: the menu button and the timer. On desktop the sidebar spans
 // the full height and the page bar inside the container carries both.
-function Topbar({ user }: { user: User }) {
+function Topbar({ user }: { user: Me }) {
   return (
     <header className="flex h-14 items-center gap-2 px-4 lg:hidden">
       <MobileNav user={user} />
@@ -123,7 +123,7 @@ function Topbar({ user }: { user: User }) {
 
 // The breadcrumbs, at the top of the page container so they scroll with
 // it and sit on its banner.
-function PageBar({ user }: { user: User }) {
+function PageBar({ user }: { user: Me }) {
   return (
     <div className="mb-3 flex min-h-8 items-center gap-2">
       <div className="min-w-0 flex-1">

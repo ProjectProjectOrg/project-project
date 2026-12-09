@@ -4,11 +4,13 @@ import {
   orgScope,
   projectScope
 } from "@pp/server-core/access/testing"
+import * as InstanceAdmins from "@pp/server-core/instance/InstanceAdmins"
 import {
   ActivityActor,
   Authentication,
   CurrentUser,
   IncludeDeletedOrg,
+  InstanceAdminAccess,
   OrgAccess,
   OrgPath,
   OrgScope,
@@ -19,6 +21,7 @@ import {
   RequiresProject,
   User
 } from "@pp/shared"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { HttpRouter, HttpServer } from "effect/http"
@@ -31,7 +34,11 @@ import {
 import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
 
-import { OrgAccessLive, ProjectAccessLive } from "./AccessMiddleware"
+import {
+  InstanceAdminAccessLive,
+  OrgAccessLive,
+  ProjectAccessLive
+} from "./AccessMiddleware"
 
 const OrgProbe = HttpApiGroup.make("org")
   .add(
@@ -308,6 +315,71 @@ describe("ProjectAccess", () => {
         "/orgs/acme/projects/website/remove"
       )
       expect([pm.status, developer.status]).toStrictEqual([200, 403])
+    })
+  )
+})
+
+const InstanceProbe = HttpApiGroup.make("instance")
+  .add(
+    HttpApiEndpoint.get("users", "/instance/users", {
+      success: Schema.String
+    })
+  )
+  .middleware(InstanceAdminAccess)
+  .middleware(Authentication)
+
+const InstanceProbeApi = HttpApi.make("instance-probe").add(InstanceProbe)
+
+const InstanceProbeLive = HttpApiBuilder.group(
+  InstanceProbeApi,
+  "instance",
+  (handlers) => handlers.handle("users", () => Effect.succeed("ok"))
+)
+
+const sendAsAdminOf = (admins: string) =>
+  Effect.acquireUseRelease(
+    Effect.sync(() =>
+      HttpRouter.toWebHandler(
+        HttpApiBuilder.layer(InstanceProbeApi).pipe(
+          Layer.provide(InstanceProbeLive),
+          Layer.provide(InstanceAdminAccessLive),
+          Layer.provide([
+            InstanceAdmins.layer.pipe(
+              Layer.provide(
+                ConfigProvider.layer(
+                  ConfigProvider.fromUnknown({ INSTANCE_ADMINS: admins })
+                )
+              )
+            ),
+            AuthenticationStub
+          ]),
+          Layer.provideMerge(HttpServer.layerServices)
+        ),
+        { disableLogger: true }
+      )
+    ),
+    ({ handler }) =>
+      Effect.promise(async () => {
+        const response = await handler(
+          new Request("http://localhost/instance/users", {
+            headers: { cookie: "better-auth.session_token=t" }
+          })
+        )
+        return response.status
+      }),
+    ({ dispose }) => Effect.promise(dispose)
+  )
+
+describe("InstanceAdminAccess", () => {
+  it.effect("lets an instance admin through", () =>
+    Effect.gen(function* () {
+      expect(yield* sendAsAdminOf("U@example.com")).toBe(200)
+    })
+  )
+
+  it.effect("hides the endpoint from everyone else", () =>
+    Effect.gen(function* () {
+      expect(yield* sendAsAdminOf("someone@example.com")).toBe(404)
     })
   )
 })

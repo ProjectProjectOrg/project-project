@@ -15,6 +15,7 @@ export const Keys = {
   slackProject: (scope: string) => key(`slack-project/${scope}`),
   slackProfiles: () => key("slack-profiles"),
   orgEmail: (orgSlug: string) => key(`org-email/${orgSlug}`),
+  instanceUsers: () => key("instance-users"),
   inbox: (orgSlug: string) => key(`inbox/${orgSlug}`),
   inboxCount: (orgSlug: string) => key(`inbox-count/${orgSlug}`),
   inboxChanged: (orgSlug: string) => [
