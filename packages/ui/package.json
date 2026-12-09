@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "exports": {
     "./theme.css": "./src/styles/theme.css",
     "./confirm-button-context": "./src/components/confirm-button-context.ts",

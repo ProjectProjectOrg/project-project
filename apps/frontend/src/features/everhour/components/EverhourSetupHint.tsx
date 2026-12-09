@@ -3,7 +3,7 @@ import { X } from "@pp/ui/icons"
 import { Link } from "@tanstack/react-router"
 
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
-import * as m from "@/paraglide/messages"
+import { m } from "@/paraglide/messages"
 
 export function EverhourSetupHint({ onDismiss }: { onDismiss?: () => void }) {
   const { orgSlug, slug } = useProjectRoute()

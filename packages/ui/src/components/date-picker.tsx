@@ -10,10 +10,11 @@ import {
   type ReactNode
 } from "react"
 
-import { parseDayAt, parseRangeAt } from "../lib/parseDate"
+import { useParseDate } from "../hooks/useParseDate"
+import { lazyModule } from "../lib/lazyModule"
 import { cn } from "../lib/utils"
 import { Button, buttonVariants } from "./button"
-import { Calendar, type DateRange } from "./calendar"
+import type { Calendar, DateRange } from "./calendar"
 import { CalendarDays } from "./icons"
 import { Kbd } from "./kbd"
 import { Popover, PopoverContent, PopoverTrigger } from "./popover"
@@ -25,7 +26,11 @@ import { TextSwap } from "./text-swap"
  * for 2 weeks", "monday next week until two weeks later") previews the
  * result in the calendar and ↵ applies it; clicking a day applies it too.
  * Single days and ranges; the calendar is the same Calendar as everywhere.
+ * The calendar (react-day-picker) and the reader (chrono-node) load after
+ * the first paint, so a page with a picker on it doesn't wait for them.
  */
+
+const useCalendar = lazyModule(() => import("./calendar"))
 
 export type DatePickerLabels = Readonly<{
   // The trigger's text with nothing picked.
@@ -115,18 +120,19 @@ type Preview = Data.TaggedEnum<{
 const Preview = Data.taggedEnum<Preview>()
 
 const readTyped = (
+  parseDate: ReturnType<typeof useParseDate>,
   text: string,
   mode: "single" | "range",
   allowPast: boolean
 ) => {
-  if (text.trim() === "") return Preview.empty()
+  if (text.trim() === "" || parseDate === null) return Preview.empty()
   const now = DateTime.nowUnsafe()
   if (mode === "single")
-    return Option.match(parseDayAt(text, now, { allowPast }), {
+    return Option.match(parseDate.parseDayAt(text, now, { allowPast }), {
       onNone: () => Preview.unreadable(),
       onSome: (day) => Preview.day({ value: toDate(day) })
     })
-  return Option.match(parseRangeAt(text, now, { allowPast }), {
+  return Option.match(parseDate.parseRangeAt(text, now, { allowPast }), {
     onNone: () => Preview.unreadable(),
     onSome: ({ from, to }) =>
       Preview.range({
@@ -163,7 +169,9 @@ function DatePicker(props: DatePickerProps) {
   if (open && held !== props.value) setHeld(props.value)
   const value = open ? props.value : held
   const [typed, setTyped] = useState("")
-  const preview = readTyped(typed, props.mode, allowPast)
+  const parseDate = useParseDate()
+  const calendar = useCalendar()
+  const preview = readTyped(parseDate, typed, props.mode, allowPast)
   const [month, setMonth] = useState<Date | undefined>(undefined)
 
   const typedDate = Preview.$is("day")(preview) || Preview.$is("range")(preview)
@@ -340,8 +348,8 @@ function DatePicker(props: DatePickerProps) {
           />
           {result}
         </label>
-        {props.mode === "single" ? (
-          <Calendar
+        {calendar === null ? null : props.mode === "single" ? (
+          <calendar.Calendar
             mode="single"
             autoFocus={false}
             navLabels={{
@@ -359,7 +367,7 @@ function DatePicker(props: DatePickerProps) {
             defaultMonth={anchor}
           />
         ) : (
-          <Calendar
+          <calendar.Calendar
             mode="range"
             autoFocus={false}
             navLabels={{
@@ -492,7 +500,7 @@ function InlineField({
   onEnd: (refocus: boolean) => void
 }>) {
   const [text, setText] = useState(initial)
-  const preview = readTyped(text, mode, allowPast)
+  const preview = readTyped(useParseDate(), text, mode, allowPast)
   // A placeholder the trigger's size holds its spot in the layout; the
   // field floats over it, so it can grow past a shrink-wrapped container
   // (to the window's edge) without moving anything around it.

@@ -5,7 +5,7 @@ import { paraglideVitePlugin } from "@inlang/paraglide-js"
 import tailwindcss from "@tailwindcss/vite"
 import { tanstackRouter } from "@tanstack/router-plugin/vite"
 import react from "@vitejs/plugin-react"
-import { defineConfig, type Rolldown } from "vite"
+import { defineConfig, type Plugin, type Rolldown } from "vite"
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -13,6 +13,9 @@ const packages = (names: ReadonlyArray<string>) =>
   new RegExp(
     `[\\\\/]node_modules[\\\\/](?:${names.map((name) => name.replace("/", "[\\\\/]")).join("|")})[\\\\/]`
   )
+
+const isLibraryScript = (id: string) =>
+  /[\\/]node_modules[\\/]/.test(id) && !/\.css(?:$|\?)/.test(id)
 
 const reaches = (pattern: RegExp, edges: "importedIds" | "importers") => {
   const memo = new Map<string, boolean>()
@@ -111,8 +114,9 @@ const tierChunk = (id: string, context: Rolldown.ChunkingContext) => {
 }
 
 const lazyChunk = (id: string, context: Rolldown.ChunkingContext) => {
+  if (/[\\/]src[\\/]paraglide[\\/]messages[\\/]/.test(id)) return "messages"
   const tier = tierChunk(id, context)
-  if (tier !== null) return tier
+  if (tier !== null) return isLibraryScript(id) ? `vendor-${tier}` : tier
   if (id.includes("tsr-split") || reachesIsolated(id, context)) return null
   if (reachesLexical(id, context)) return "lexical"
   if (reachesMarkdown(id, context)) return "markdown"
@@ -130,10 +134,7 @@ const lazyGroup = (
   }
 })
 
-const lazyChunks = {
-  entriesAware: true,
-  entriesAwareMergeThreshold: 10 * 1024
-}
+const entriesAwareChunks = ["messages", "shared", "markdown", "lexical"]
 
 const chunkGroups = [
   { name: "vendor-react", test: packages(["react", "react-dom", "scheduler"]) },
@@ -148,18 +149,21 @@ const chunkGroups = [
     ])
   },
   { name: "vendor-effect", test: packages(["effect", "@effect/atom-react"]) },
-  { name: "i18n", test: /[\\/]src[\\/]paraglide[\\/]/ },
   {
     name: "icons",
     test: packages(["@hugeicons/react", "@hugeicons/core-free-icons"])
   },
+  { name: "vendor-initial", tags: ["$initial"], test: isLibraryScript },
   { name: "app", tags: ["$initial"] },
-  lazyGroup((chunk) => !["shared", "markdown", "lexical"].includes(chunk), {
+  lazyGroup((chunk) => !entriesAwareChunks.includes(chunk), {
     includeDependenciesRecursively: false
   }),
-  lazyGroup((chunk) => chunk === "shared", lazyChunks),
-  lazyGroup((chunk) => chunk === "markdown", lazyChunks),
-  lazyGroup((chunk) => chunk === "lexical", lazyChunks)
+  ...entriesAwareChunks.map((name) =>
+    lazyGroup((chunk) => chunk === name, {
+      entriesAware: true,
+      entriesAwareMergeThreshold: 10 * 1024
+    })
+  )
 ] satisfies ReadonlyArray<Rolldown.CodeSplittingGroup>
 
 export default defineConfig(({ mode }) => ({
@@ -170,12 +174,6 @@ export default defineConfig(({ mode }) => ({
     }
   },
   publicDir: path.resolve(__dirname, "src/public"),
-  define: {
-    "import.meta.env.BUILD_ID":
-      mode === "production"
-        ? JSON.stringify(Date.now().toString(36))
-        : "undefined"
-  },
   build: {
     chunkImportMap: true,
     rolldownOptions: {
@@ -187,6 +185,19 @@ export default defineConfig(({ mode }) => ({
     }
   },
   plugins: [
+    {
+      name: "build-id",
+      transformIndexHtml: () =>
+        mode === "production"
+          ? [
+              {
+                tag: "meta",
+                attrs: { name: "build-id", content: Date.now().toString(36) },
+                injectTo: "head"
+              }
+            ]
+          : []
+    } satisfies Plugin,
     tanstackRouter({
       target: "react",
       autoCodeSplitting: true,

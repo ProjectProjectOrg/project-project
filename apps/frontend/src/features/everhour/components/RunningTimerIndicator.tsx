@@ -48,7 +48,7 @@ import {
 } from "@/features/sprints/atoms/sprintList"
 import { TicketIdText } from "@/features/tickets/components/TicketIdText"
 import { mutationErrorText } from "@/lib/mutationError"
-import * as m from "@/paraglide/messages"
+import { m } from "@/paraglide/messages"
 
 const decodeGroupId = Schema.decodeUnknownSync(GroupId)
 const decodeTicketId = Schema.decodeUnknownSync(TicketId)
@@ -144,17 +144,7 @@ function timerLabel(timer: ActiveTimer) {
     : timer.workTypeLabel
 }
 
-export function RunningTimerIndicator({
-  orgSlug,
-  everhourConnected
-}: {
-  orgSlug: string
-  everhourConnected: boolean
-}) {
-  return everhourConnected ? <ActiveTimerIndicator orgSlug={orgSlug} /> : null
-}
-
-function ActiveTimerIndicator({ orgSlug }: { orgSlug: string }) {
+export function RunningTimerIndicator({ orgSlug }: { orgSlug: string }) {
   const { pathname } = useLocation()
   const timerReq = activeTimerRequest(orgSlug)
   const activeTimerResult = useAtomValue(activeTimerAtom(timerReq))

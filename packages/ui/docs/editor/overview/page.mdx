@@ -24,7 +24,8 @@ import { provideEditorMessages } from "@pp/ui/editor/messages"
 import { EditorServicesProvider } from "@pp/ui/editor/services"
 import { m } from "@/paraglide/messages"
 
-provideEditorMessages(m)
+// Only the editor's keys, so the app's other messages stay in their chunks.
+provideEditorMessages({ common_cancel_button: m.common_cancel_button, … })
 
 <EditorServicesProvider services={services}>
   <App />

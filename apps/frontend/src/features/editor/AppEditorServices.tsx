@@ -13,14 +13,13 @@ import {
   uploadAttachment,
   uploadAttachmentRequest
 } from "@/features/attachments/atoms/attachments"
-import { CommentPreviewBody } from "@/features/comments/components/CommentHoverCard"
 import {
   figmaTicketLinksAtom,
   figmaTicketLinksRequest
 } from "@/features/figma/atoms/figma"
 import { useLinkPreview } from "@/features/link-previews/hooks/useLinkPreview"
-import { TicketPreviewBody } from "@/features/tickets/components/TicketHoverCard"
 import { usePagedSearch } from "@/hooks/usePagedSearch"
+import { deferredComponent } from "@/lib/deferredComponent"
 
 import type { SearchableMentionProvider } from "./mentions/searchable"
 import { ticketProvider } from "./mentions/ticketProvider"
@@ -30,6 +29,18 @@ import { userProvider } from "./mentions/userProvider"
  * The app's side of the editor (@pp/ui/editor): its data and navigation,
  * provided once around every route (RootComponent).
  */
+
+const { Component: TicketPreviewBody } = deferredComponent(() =>
+  import("@/features/tickets/components/TicketHoverCard").then(
+    (mod) => mod.TicketPreviewBody
+  )
+)
+
+const { Component: CommentPreviewBody } = deferredComponent(() =>
+  import("@/features/comments/components/CommentHoverCard").then(
+    (mod) => mod.CommentPreviewBody
+  )
+)
 
 const searchSource = (provider: SearchableMentionProvider) => ({
   key: provider.type,

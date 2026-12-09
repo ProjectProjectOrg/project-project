@@ -32,7 +32,7 @@ import {
 } from "@/hooks/useLocalStorageState"
 import { formatDuration } from "@/lib/duration"
 import { mutationErrorText } from "@/lib/mutationError"
-import * as m from "@/paraglide/messages"
+import { m } from "@/paraglide/messages"
 
 const dismissedCodec = createLocalStorageCodec(Schema.Boolean)
 

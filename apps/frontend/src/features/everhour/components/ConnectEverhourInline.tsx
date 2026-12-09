@@ -6,7 +6,7 @@ import * as Result from "effect/reactivity/AsyncResult"
 import { useState, type FormEvent } from "react"
 
 import { connectEverhourProfileAtom } from "@/features/everhour/atoms/everhour"
-import * as m from "@/paraglide/messages"
+import { m } from "@/paraglide/messages"
 
 export function ConnectEverhourInline({
   onConnected

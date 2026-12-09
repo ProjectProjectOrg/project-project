@@ -1,5 +1,5 @@
 import { sprintState, type Group } from "@pp/shared"
-import { localToday } from "@pp/ui/lib/parseDate"
+import { localToday } from "@pp/ui/lib/days"
 import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 

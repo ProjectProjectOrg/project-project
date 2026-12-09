@@ -1,7 +1,16 @@
 import * as Schema from "effect/Schema"
 
-import { jiraSetupSections } from "./setup"
-import { jiraImportSteps } from "./stages"
+export const jiraImportSteps = ["scan", "setup", "review"] as const
+
+export const jiraSetupSections = [
+  "people",
+  "statuses",
+  "types",
+  "priorities",
+  "tags",
+  "sprints",
+  "destination"
+] as const
 
 export const JiraImportSearch = Schema.Struct({
   step: Schema.optional(Schema.Literals(jiraImportSteps)),

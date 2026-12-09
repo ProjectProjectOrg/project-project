@@ -3,6 +3,8 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 
+import { localToday } from "./days"
+
 // Typed dates, read by chrono-node: "today", "fri", "next week", "in 3
 // days", "nov 20", "20/11", and ranges such as "mon - fri", "nov 16 to nov
 // 27" or "monday next week until two weeks later". On top of chrono:
@@ -14,19 +16,6 @@ import * as Option from "effect/Option"
 //
 // `parseDay` and `parseRange` read today from the Clock; the `…At` variants
 // take it, for render paths and tests.
-
-export const WEEKDAYS = [
-  "sunday",
-  "monday",
-  "tuesday",
-  "wednesday",
-  "thursday",
-  "friday",
-  "saturday"
-] as const
-
-export const localToday = (now: DateTime.DateTime) =>
-  DateTime.startOf(DateTime.setZone(now, DateTime.zoneMakeLocal()), "day")
 
 const dayOf = (date: Date) => localToday(DateTime.makeUnsafe(date))
 

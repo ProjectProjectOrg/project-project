@@ -1,6 +1,7 @@
 import { useAtomSet } from "@effect/atom-react"
 import { pickActiveSprint, type Group } from "@pp/shared"
 import { CommandMenuChip, CommandMenuItem } from "@pp/ui/command-menu"
+import { useParseDate } from "@pp/ui/hooks/useParseDate"
 import {
   CalendarDays,
   CalendarX,
@@ -10,7 +11,7 @@ import {
   Plus,
   Trash2
 } from "@pp/ui/icons"
-import { parseDayAt, WEEKDAYS } from "@pp/ui/lib/parseDate"
+import { WEEKDAYS } from "@pp/ui/lib/days"
 import { cn } from "@pp/ui/lib/utils"
 import { useDebouncedValue } from "@tanstack/react-pacer"
 import { useNavigate } from "@tanstack/react-router"
@@ -145,9 +146,16 @@ export function SprintSchedulePage({ sprint, onBack, env }: SprintPageProps) {
     sprint.sprints.filter((other) => other.id !== sprint.sprint.id)
   )
   const presets = startPresets({ activeEnd: active?.endsAt ?? null })
-  const parsed = Option.getOrNull(
-    Option.map(parseDayAt(query, DateTime.nowUnsafe()), DateTime.toDateUtc)
-  )
+  const parseDate = useParseDate()
+  const parsed =
+    parseDate === null
+      ? null
+      : Option.getOrNull(
+          Option.map(
+            parseDate.parseDayAt(query, DateTime.nowUnsafe()),
+            DateTime.toDateUtc
+          )
+        )
   const [settled] = useDebouncedValue(query, { wait: 400 })
   const [lastParsed, setLastParsed] = useState<Date | null>(null)
   if (parsed !== null && parsed.getTime() !== lastParsed?.getTime()) {

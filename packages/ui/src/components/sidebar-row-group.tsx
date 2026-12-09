@@ -1,9 +1,10 @@
 import {
   AnimatePresence,
   m as motion,
-  Reorder,
   useDragControls,
-  useReducedMotion
+  useMotionValue,
+  useReducedMotion,
+  useTransform
 } from "motion/react"
 import {
   Children,
@@ -44,6 +45,33 @@ const ownKey = (key: string) =>
 const sameOrder = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
   a.length === b.length && a.every((key, index) => key === b[index])
 
+type Span = Readonly<{ top: number; bottom: number }>
+
+const reorderPast = (
+  order: ReadonlyArray<string>,
+  key: string,
+  offset: number,
+  velocity: number,
+  span: (key: string) => Span | null
+) => {
+  if (velocity === 0) return null
+  const by = velocity > 0 ? 1 : -1
+  const index = order.indexOf(key)
+  const neighbour = order[index + by]
+  const own = span(key)
+  const next = neighbour === undefined ? null : span(neighbour)
+  if (index === -1 || neighbour === undefined || own === null || next === null)
+    return null
+  const centre = (next.top + next.bottom) / 2
+  const crossed =
+    by === 1 ? own.bottom + offset > centre : own.top + offset < centre
+  if (!crossed) return null
+  const moved = [...order]
+  moved[index] = neighbour
+  moved[index + by] = key
+  return moved
+}
+
 const presence = {
   initial: "hidden",
   animate: "shown",
@@ -69,7 +97,7 @@ const presence = {
 // Rows that come and go (pins): each one grows in, shrinks out, and glides
 // when its neighbours move. Keep a row's key stable across a style change
 // (live -> pinned) so it stays mounted. With `onReorder` the rows also sort
-// by pointer drag (motion's Reorder): the dragged row follows the pointer on
+// by pointer drag (motion's drag): the dragged row follows the pointer on
 // the accent fill, the others glide out of its way, and the order is
 // committed on release. Pointer events, not native drag and drop, so the
 // cursor is ours and the browser adds no copy badge.
@@ -85,8 +113,13 @@ function SidebarRowGroup({
   const [preview, setPreview] = useState<ReadonlyArray<string> | null>(null)
   const [dragging, setDragging] = useState<string | null>(null)
   const latest = useRef({ keys, preview, onReorder })
+  const elements = useRef(new Map<string, HTMLDivElement>())
+  const reordering = useRef(false)
   useLayoutEffect(() => {
     latest.current = { keys, preview, onReorder }
+  })
+  useEffect(() => {
+    reordering.current = false
   })
   useEffect(
     () => () => document.documentElement.classList.remove(DRAGGING_CLASS),
@@ -123,6 +156,24 @@ function SidebarRowGroup({
     if (next !== null && !sameOrder(next, current)) commit?.(next)
   }
 
+  const span = (key: string) => {
+    const element = elements.current.get(key)
+    return element === undefined
+      ? null
+      : {
+          top: element.offsetTop,
+          bottom: element.offsetTop + element.offsetHeight
+        }
+  }
+
+  const dragMove = (key: string, offset: number, velocity: number) => {
+    if (reordering.current) return
+    const next = reorderPast(movable, key, offset, velocity, span)
+    if (next === null) return
+    reordering.current = true
+    setPreview([...fixed, ...next])
+  }
+
   const keyboardMove = (key: string, by: -1 | 1) => {
     const order = keys.filter(isSortable)
     const index = order.indexOf(key)
@@ -135,13 +186,7 @@ function SidebarRowGroup({
   }
 
   return (
-    <Reorder.Group
-      as="div"
-      axis="y"
-      values={[...movable]}
-      onReorder={(next: string[]) => setPreview([...fixed, ...next])}
-      className="relative flex flex-col"
-    >
+    <div className="relative flex flex-col">
       <AnimatePresence initial={false}>
         {fixed.map((key) => (
           <motion.div
@@ -156,7 +201,10 @@ function SidebarRowGroup({
         {movable.map((key) => (
           <SortableRow
             key={key}
-            value={key}
+            rowRef={(element) => {
+              elements.current.set(key, element)
+              return () => elements.current.delete(key)
+            }}
             reduce={reduce}
             dragging={dragging === key}
             onDragStart={() => {
@@ -164,6 +212,7 @@ function SidebarRowGroup({
               setDragging(key)
               setPreview(latest.current.keys)
             }}
+            onDrag={(offset, velocity) => dragMove(key, offset, velocity)}
             onDragEnd={finish}
             onKeyboardMove={(by) => keyboardMove(key, by)}
           >
@@ -171,28 +220,32 @@ function SidebarRowGroup({
           </SortableRow>
         ))}
       </AnimatePresence>
-    </Reorder.Group>
+    </div>
   )
 }
 
 function SortableRow({
-  value,
+  rowRef,
   reduce,
   dragging,
   onDragStart,
+  onDrag,
   onDragEnd,
   onKeyboardMove,
   children
 }: Readonly<{
-  value: string
+  rowRef: (element: HTMLDivElement) => () => void
   reduce: boolean
   dragging: boolean
   onDragStart: () => void
+  onDrag: (offset: number, velocity: number) => void
   onDragEnd: () => void
   onKeyboardMove: (by: -1 | 1) => void
   children: ReactNode
 }>) {
   const controls = useDragControls()
+  const y = useMotionValue(0)
+  const zIndex = useTransform(y, (offset) => (offset ? 1 : "unset"))
   // The click that ends a drag must not also open the row.
   const dragged = useRef(false)
 
@@ -204,11 +257,12 @@ function SortableRow({
   }
 
   return (
-    <Reorder.Item
-      as="div"
-      value={value}
+    <motion.div
+      ref={rowRef}
+      drag="y"
       dragListener={false}
       dragControls={controls}
+      dragSnapToOrigin
       layout="position"
       transition={reduce ? { duration: 0 } : transitions.layout}
       {...presence}
@@ -220,6 +274,7 @@ function SortableRow({
         dragged.current = true
         onDragStart()
       }}
+      onDrag={(_, info) => onDrag(y.get(), info.velocity.y)}
       onDragEnd={() => {
         onDragEnd()
         // The click (if any) lands before the next frame.
@@ -237,12 +292,12 @@ function SortableRow({
         event.preventDefault()
       }
       onKeyDown={onKeyDown}
-      style={{ touchAction: "pan-y" }}
+      style={{ y, zIndex, touchAction: "pan-y" }}
       data-dragging={dragging || undefined}
       className={cn("relative", dragging && "pp-sidebar-row-dragging z-20")}
     >
       {children}
-    </Reorder.Item>
+    </motion.div>
   )
 }
 

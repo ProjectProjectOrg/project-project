@@ -344,7 +344,7 @@ the HTTP redirect and HTTPS server, loads certificates from `/etc/nginx/certs`, 
 `/usr/share/nginx/html`, and includes `/etc/nginx/app.locations` inside the HTTPS
 server block.
 
-Application routes and backend upstream settings belong to the image: `docker/nginx.locations` is copied to `/etc/nginx/app.locations` and `docker/nginx.upstream.conf` is copied to `/etc/nginx/conf.d/upstream.conf` (defining the keepalive `pp_app` upstream used by `app.locations`). Both the default HTTP server and the IGNE HTTPS server use those files. Mount only `/etc/nginx/conf.d/default.conf` (not the whole `/etc/nginx/conf.d` directory) and do not mount a host copy of `app.locations`; otherwise host mounts would hide upstream or routing changes shipped in later images, including OAuth discovery routes.
+Application routes and backend upstream settings belong to the image: `docker/nginx.locations` is copied to `/etc/nginx/app.locations` and `docker/nginx.upstream.conf` is copied to `/etc/nginx/conf.d/upstream.conf` (defining the keepalive `pp_app` upstream used by `app.locations`). Both the default HTTP server and the IGNE HTTPS server use those files. Mount only `/etc/nginx/conf.d/default.conf` (not the whole `/etc/nginx/conf.d` directory) and do not mount a host copy of `app.locations`; otherwise host mounts would hide upstream or routing changes shipped in later images, including OAuth discovery routes. `app.locations` also sets caching: hashed `/assets/` files are `public, immutable` for a year, and `index.html` (which names the current build's assets and carries its build id) is `no-cache`, so a deploy reaches browsers on their next load while unchanged assets stay cached.
 
 ### One-time migration of existing IGNE containers
 

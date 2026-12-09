@@ -14,7 +14,7 @@ description: Add, change, polish or document a design-system primitive in packag
 | `packages/ui/src/components/<name>.tsx` | The primitive, kebab-case. Imported in the app as `@pp/ui/<name>` |
 | `packages/ui/src/lib/*`, `src/hooks/*` | Helpers (`cn`, `springs`, `typeScale`, `useFluidHover`, …), imported as `@pp/ui/lib/*` and `@pp/ui/hooks/*` |
 | `packages/ui/src/editor/**` | The Markdown editor (Lexical) and everything in it: `lexical-editor.tsx`, read-only `markdown.tsx`, and folders per part (`slash-menu/`, `mentions/`, `blocks/` for sections, `attachments/`, `figma/`, `paper/`, `links/`). Imported as `@pp/ui/editor/<path>`; `.tsx` modules need an entry in `package.json` exports (regenerate them when adding one) |
-| `packages/ui/src/editor/messages.ts`, `services.tsx` | The editor's strings (`provideEditorMessages(m)`, called once by the app; `m` from this module in editor code) and its app data (`EditorServicesProvider`: mention search, uploads, Figma links, link previews, navigation). The app's side is `apps/frontend/src/features/editor/AppEditorServices.tsx` |
+| `packages/ui/src/editor/messages.ts`, `services.tsx` | The editor's strings (`provideEditorMessages`, called once by the app with just these keys of its `m` (`features/editor/editorMessages.ts`); `m` from this module in editor code) and its app data (`EditorServicesProvider`: mention search, uploads, Figma links, link previews, navigation). The app's side is `apps/frontend/src/features/editor/AppEditorServices.tsx` |
 | `packages/ui/src/styles/prose.css`, `blocks.css` | The Markdown body (`.prose-md`, `.lexical-content`) and sections (`.ticket-block`, the gutter), imported by `theme.css` |
 | `packages/ui/src/styles/theme.css` | Every token: colours (light and `.dark`), state colours, type scale, radii, easings (`ease-standard`, `ease-spring`), fonts, global hover and press rules |
 | `packages/ui/src/assets/` | Brand assets (the logo and wordmark) and the svgl logos of integrations and agents (`logos/`), exposed as `@pp/ui/assets/*` |
@@ -148,7 +148,7 @@ Set during the polish passes; a component that breaks one is not done.
 | Kbd | Done: the only keycap (⌘K uses KbdShortcut), colours from currentColor, inset like an icon in buttons |
 | Composer | Done, in Patterns: a card and a tray, parts own their spacing, `Composer.Surface` for inline use |
 | Context menu | Done: the dropdown opened by right-click (shares rows, highlight, hold); menu shortcuts are Kbd keys |
-| Date picker | Done: type a date or range (chrono-node via lib/parseDate), Calendar inside, two months for ranges; used by sprints and log time |
+| Date picker | Done: type a date or range (chrono-node via lib/parseDate), Calendar inside, both loaded after first paint (`lib/lazyModule`), two months for ranges; used by sprints and log time |
 | Icon grid picker | Done: ghost `Button` trigger and cells, tooltip-skin popup with the menu's 5px inset, icons previewed in their colour; paired with `ColorPicker` in the status and library editors |
 | Sidebar | In progress: rail on `--rail` (sliding bar, dithered project tiles), plain panel header, rows with gliding hover, row actions, live rows, the Pinned shelf with drag reorder; project switches don't animate, sub-pages slide; in the app and the gallery |
 | Breadcrumbs | New: trail at the top of the page container; crumbs keyed by role, TextSwap for changed crumbs, blur in/out for added and removed ones; gallery page with a playground; used by the app |

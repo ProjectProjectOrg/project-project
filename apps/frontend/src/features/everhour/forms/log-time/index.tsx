@@ -3,7 +3,6 @@ import type { GroupId, TicketId, WorkTypeOption } from "@pp/shared"
 import { Button } from "@pp/ui/button"
 import { DatePicker } from "@pp/ui/date-picker"
 import { Input } from "@pp/ui/input"
-import { parseDayAt } from "@pp/ui/lib/parseDate"
 import * as DateTime from "effect/DateTime"
 import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
@@ -18,7 +17,7 @@ import { WorkTypeSelect } from "@/features/everhour/components/WorkTypeSelect"
 import { dateLabels } from "@/lib/dateLabels"
 import { useAppForm } from "@/lib/form"
 import { mutationErrorText } from "@/lib/mutationError"
-import * as m from "@/paraglide/messages"
+import { m } from "@/paraglide/messages"
 
 import { logTimeFormOpts, toLogTimeInput } from "./opts"
 
@@ -34,7 +33,10 @@ const todayIso = () => isoDay(DateTime.toDate(DateTime.nowUnsafe()))
 const dayOfIso = (iso: string) =>
   Option.getOrUndefined(
     Option.map(
-      parseDayAt(iso, DateTime.nowUnsafe(), { allowPast: true }),
+      DateTime.makeZoned(iso, {
+        timeZone: DateTime.zoneMakeLocal(),
+        adjustForTimeZone: true
+      }),
       DateTime.toDateUtc
     )
   )
