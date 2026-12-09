@@ -228,6 +228,12 @@ function UserRow({
       <Inbox.Message>
         <Inbox.Text>
           <span className="font-semibold">{user.name || user.email}</span>
+          {user.disabled ? (
+            <span className="text-muted-foreground">
+              {" · "}
+              {m.instance_user_disabled()}
+            </span>
+          ) : null}
         </Inbox.Text>
         <Inbox.Time>
           {user.lastActiveAt === null

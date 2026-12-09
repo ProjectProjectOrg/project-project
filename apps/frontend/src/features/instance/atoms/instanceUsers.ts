@@ -68,3 +68,31 @@ export const removeInstanceUserSignIn = Atom.family(
       publish: () => [Keys.instanceUsers()]
     })
 )
+
+export const signOutInstanceUser = Atom.family((req: InstanceUserRequest) =>
+  viewMutation(instanceUser(req), {
+    name: "signOutInstanceUser",
+    predict: (user, _input: void) => ({ ...user, activeSessions: 0 }),
+    call: (client) => client.instance.signOutUser({ params: req.params }),
+    confirm: (_user, confirmed) => confirmed,
+    publish: () => [Keys.instanceUsers()]
+  })
+)
+
+export const setInstanceUserDisabled = Atom.family((req: InstanceUserRequest) =>
+  viewMutation(instanceUser(req), {
+    name: "setInstanceUserDisabled",
+    predict: (user, disabled: boolean) => ({
+      ...user,
+      disabled,
+      activeSessions: disabled ? 0 : user.activeSessions
+    }),
+    call: (client, disabled) =>
+      client.instance.setUserDisabled({
+        params: req.params,
+        payload: { disabled }
+      }),
+    confirm: (_user, confirmed) => confirmed,
+    publish: () => [Keys.instanceUsers()]
+  })
+)
