@@ -40,6 +40,7 @@
   "tickets_activity_t3code_started": "started a T3 Code thread in",
   "tickets_activity_t3code_start_failed": "couldn't start this for",
   "tickets_activity_t3code_start_failed_cannot_start_threads": "because their T3 Code only lets ProjectProject read",
+  "tickets_activity_t3code_start_failed_model_required": "because their T3 Code project has no default model and they haven't picked one in their T3 Code settings",
   "tickets_activity_t3code_start_failed_not_connected": "because their T3 Code isn't connected",
   "tickets_activity_t3code_start_failed_project_not_chosen": "because they haven't picked which T3 Code project this project's tickets open in",
   "tickets_activity_t3code_start_failed_reconnect_expired": "because their T3 Code sign-in expired",

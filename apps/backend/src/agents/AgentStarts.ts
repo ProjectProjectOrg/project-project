@@ -295,6 +295,7 @@ const make = Effect.gen(function* () {
           T3CodeReconnectRequired: (error) => recordFailure(ticketId, error),
           T3CodeProjectNotChosen: (error) => recordFailure(ticketId, error),
           T3CodeCannotStartThreads: (error) => recordFailure(ticketId, error),
+          T3CodeModelRequired: (error) => recordFailure(ticketId, error),
           T3CodeError: (error) => recordFailure(ticketId, error)
         }),
         Effect.catchCause((cause) =>

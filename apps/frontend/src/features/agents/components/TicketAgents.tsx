@@ -2,6 +2,7 @@ import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import type {
   AgentStart,
   T3CodeCapabilities,
+  T3CodeLaunchSettings,
   T3CodeModelSelection,
   TicketId
 } from "@pp/shared"
@@ -10,6 +11,7 @@ import { T3CodeMark } from "@pp/ui/icons"
 import { LogoLoader } from "@pp/ui/logo"
 import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
+import * as Predicate from "effect/Predicate"
 import * as Result from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -21,11 +23,19 @@ import {
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
 import {
   t3codeCapabilitiesAtom,
-  t3codeCapabilitiesRequest
+  t3codeCapabilitiesRequest,
+  t3codeLaunchSettingsAtom,
+  t3codeLaunchSettingsRequest
 } from "@/features/t3code/atoms/t3code"
 import { effortLabel } from "@/features/t3code/components/EffortPane"
+import { ModelCombobox } from "@/features/t3code/components/ModelCombobox"
+import { useLaunchSave } from "@/features/t3code/components/T3CodeLaunchSettings"
 import { useT3CodeConnected } from "@/features/t3code/components/T3CodeStartWarmer"
-import { chosenEffort, modelName } from "@/features/t3code/lib/launchOptions"
+import {
+  chosenEffort,
+  keptRuntimeMode,
+  modelName
+} from "@/features/t3code/lib/launchOptions"
 import { ticketRequest } from "@/features/tickets/atoms/ticketDetail"
 import { useOpenTicketPage } from "@/features/tickets/components/ticket-menu/useOpenTicketPage"
 import { MetaRow } from "@/features/tickets/components/ticket-page/MetaRow"
@@ -71,6 +81,10 @@ function ConnectedAgents({ ticketId, archived }: TicketAgentsProps) {
   const attempt = useAtomValue(startAgentAtom(req))
   const start = useAtomSet(startAgentAtom(req))
   const last = useAtomValue(lastAgentStart(req))
+  const setLast = useAtomSet(lastAgentStart(req))
+  const settingsResult = useAtomValue(
+    t3codeLaunchSettingsAtom(t3codeLaunchSettingsRequest())
+  )
   const capabilitiesResult = useAtomValue(
     t3codeCapabilitiesAtom(t3codeCapabilitiesRequest())
   )
@@ -97,7 +111,21 @@ function ConnectedAgents({ ticketId, archived }: TicketAgentsProps) {
           </span>
         </p>
       ) : null}
-      {failed && Result.isFailure(attempt) ? (
+      {failed &&
+      Result.isFailure(attempt) &&
+      Result.isSuccess(settingsResult) &&
+      Predicate.isTagged(Cause.squash(attempt.cause), "T3CodeModelRequired") ? (
+        <PickModel
+          settings={settingsResult.value}
+          capabilities={capabilities}
+          onPick={(modelSelection) => {
+            const input = { ...last.input, modelSelection }
+            setLast({ input, modelSelection })
+            start(input)
+          }}
+          onDismiss={() => start(Atom.Reset)}
+        />
+      ) : failed && Result.isFailure(attempt) ? (
         <div role="alert" className="flex flex-col items-start gap-1 px-2.5">
           <p className="text-caption text-destructive">
             {errorMessage(Cause.squash(attempt.cause))}
@@ -147,6 +175,50 @@ function ConnectedAgents({ ticketId, archived }: TicketAgentsProps) {
         </Button>
       )}
     </MetaRow>
+  )
+}
+
+function PickModel({
+  settings,
+  capabilities,
+  onPick,
+  onDismiss
+}: Readonly<{
+  settings: T3CodeLaunchSettings
+  capabilities: T3CodeCapabilities | null
+  onPick: (modelSelection: T3CodeModelSelection) => void
+  onDismiss: () => void
+}>) {
+  const save = useLaunchSave(settings)
+  return (
+    <div role="alert" className="flex flex-col items-start gap-1 px-2.5">
+      <p className="text-caption text-muted-foreground">
+        {m.t3code_error_model_required()}
+      </p>
+      <span className="-ml-2.5 flex items-center gap-1">
+        <ModelCombobox
+          selection={null}
+          capabilities={capabilities}
+          trigger="chip"
+          required
+          onChange={(modelSelection) => {
+            if (modelSelection === null) return
+            void save({
+              modelSelection,
+              runtimeMode: keptRuntimeMode(
+                capabilities,
+                modelSelection,
+                settings.runtimeMode
+              )
+            })
+            onPick(modelSelection)
+          }}
+        />
+        <Button variant="ghost" size="sm" tone="muted" onClick={onDismiss}>
+          {m.agents_dismiss()}
+        </Button>
+      </span>
+    </div>
   )
 }
 

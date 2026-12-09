@@ -7,6 +7,7 @@ import { DbLive, PgLive } from "@pp/db"
 import {
   DEFAULT_T3CODE_PROMPT_TEMPLATE,
   type PersonalT3Code,
+  T3CodeError,
   type T3CodeLaunchSettings as LaunchSettingsDto,
   type T3CodeProject,
   type T3CodeRuntimeMode
@@ -74,6 +75,7 @@ type Fake = Readonly<{
   settings: LaunchSettingsDto
   t3Projects: ReadonlyArray<T3CodeProject>
   approved: T3CodeRuntimeMode | null
+  refusal?: string
 }>
 
 type Call = Readonly<{
@@ -170,6 +172,13 @@ const launcherLayer = (fake: Fake, calls: Array<Call>) =>
             getProfile: () => Effect.succeed(fake.profile),
             callTool: (_userId, name, args) => {
               calls.push({ name, args })
+              if (fake.refusal !== undefined)
+                return Effect.fail(
+                  new T3CodeError({
+                    reason: "t3code_tool_failed",
+                    detail: fake.refusal
+                  })
+                )
               return Effect.succeed({
                 threadId: "thread-1",
                 link: "https://t3.example/threads/thread-1",
@@ -390,6 +399,36 @@ describe.skipIf(!databaseUrl)("T3 Code launch", () => {
       )
       expect(thread.t3ProjectId).toBe("t3-web")
       expect(calls[0]?.args.projectId).toBe("t3-web")
+    }).pipe(Effect.scoped)
+  )
+
+  it.live("asks for a model only when T3 Code has no default to use", () =>
+    Effect.gen(function* () {
+      const fixture = yield* seed
+      yield* chooseProject(fixture, "t3-web", "web")
+      const failure = (fake: Fake) =>
+        launch(fixture, fake, []).pipe(
+          Effect.flip,
+          Effect.map((error) => error._tag)
+        )
+      const noDefault =
+        "Pass modelSelection: the project has no default model. orchestrator_capabilities lists providers and models."
+      expect(yield* failure({ ...base, refusal: noDefault })).toBe(
+        "T3CodeModelRequired"
+      )
+      expect(
+        yield* failure({
+          ...base,
+          settings: {
+            ...defaultSettings,
+            modelSelection: { instanceId: "claude", model: "opus", options: {} }
+          },
+          refusal: noDefault
+        })
+      ).toBe("T3CodeError")
+      expect(
+        yield* failure({ ...base, refusal: "Project t3-web was not found." })
+      ).toBe("T3CodeError")
     }).pipe(Effect.scoped)
   )
 

@@ -47,11 +47,13 @@ export function ModelCombobox({
   selection,
   capabilities,
   trigger = "field",
+  required = false,
   onChange
 }: Readonly<{
   selection: Selection
   capabilities: T3CodeCapabilities | null
   trigger?: "field" | "chip"
+  required?: boolean
   onChange: (selection: Selection) => void
 }>) {
   const [open, setOpen] = useState(false)
@@ -85,9 +87,11 @@ export function ModelCombobox({
               />
             }
             name={
-              selection === null
-                ? m.t3code_launch_model_default()
-                : modelName(capabilities, selection)
+              selection !== null
+                ? modelName(capabilities, selection)
+                : required
+                  ? m.t3code_launch_model_pick()
+                  : m.t3code_launch_model_default()
             }
             detail={sameKind > 1 ? (provider?.name ?? null) : null}
             effort={effort === null ? null : effortLabel(effort)}
@@ -103,6 +107,7 @@ export function ModelCombobox({
           <ModelMenu
             capabilities={capabilities}
             selection={selection}
+            required={required}
             onPick={(next) => {
               onChange(next)
               setOpen(false)
@@ -117,10 +122,12 @@ export function ModelCombobox({
 function ModelMenu({
   capabilities,
   selection,
+  required,
   onPick
 }: Readonly<{
   capabilities: T3CodeCapabilities
   selection: Selection
+  required: boolean
   onPick: (selection: Selection) => void
 }>) {
   const current =
@@ -143,7 +150,7 @@ function ModelMenu({
     capabilities,
     tab,
     query,
-    m.t3code_launch_model_default()
+    required ? null : m.t3code_launch_model_default()
   )
   const favorites = new Set(
     modelGroups(capabilities).flatMap((group) =>

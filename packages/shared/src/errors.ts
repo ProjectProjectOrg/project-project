@@ -355,6 +355,12 @@ export class T3CodeCannotStartThreads extends Schema.TaggedError<T3CodeCannotSta
   { httpApiStatus: 403 }
 ) {}
 
+export class T3CodeModelRequired extends Schema.TaggedError<T3CodeModelRequired>()(
+  "T3CodeModelRequired",
+  {},
+  { httpApiStatus: 409 }
+) {}
+
 export class T3CodeTemplateInvalid extends Schema.TaggedError<T3CodeTemplateInvalid>()(
   "T3CodeTemplateInvalid",
   { placeholders: Schema.Array(Schema.String) },
@@ -372,6 +378,7 @@ export const AgentStartError = Schema.Union([
   T3CodeReconnectRequired,
   T3CodeProjectNotChosen,
   T3CodeCannotStartThreads,
+  T3CodeModelRequired,
   T3CodeError
 ])
 export type AgentStartError = typeof AgentStartError.Type
