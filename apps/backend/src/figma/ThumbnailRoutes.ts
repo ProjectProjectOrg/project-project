@@ -49,7 +49,7 @@ const serveFigmaThumbnail = Effect.gen(function* () {
       ),
     StorageError: () =>
       Effect.succeed(
-        HttpServerResponse.text("Storage unavailable", { status: 502 })
+        HttpServerResponse.text("Storage unavailable", { status: 424 })
       )
   }),
   Effect.catchCause((cause) =>

@@ -93,7 +93,7 @@ export class SlackAuthInvalid extends Schema.TaggedError<SlackAuthInvalid>()(
 export class SlackError extends Schema.TaggedError<SlackError>()(
   "SlackError",
   { reason: Schema.String },
-  { httpApiStatus: 502 }
+  { httpApiStatus: 424 }
 ) {}
 export class SlackRateLimited extends Schema.TaggedError<SlackRateLimited>()(
   "SlackRateLimited",
