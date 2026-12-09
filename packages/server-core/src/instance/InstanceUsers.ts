@@ -56,6 +56,11 @@ export class InstanceUsers extends Context.Service<
       userId: string,
       email: string
     ) => Effect.Effect<InstanceUserDetail, NotFound | EmailTaken | Forbidden>
+    removeSignIn: (
+      actor: Actor,
+      userId: string,
+      providerId: string
+    ) => Effect.Effect<InstanceUserDetail, NotFound>
   }>
 >()("@pp/server-core/instance/InstanceUsers") {}
 
@@ -230,7 +235,30 @@ const make = Effect.gen(function* () {
     return yield* get(userId)
   })
 
-  return InstanceUsers.of({ list, get, changeEmail })
+  // Deleting the account row frees that Google, GitHub or Microsoft
+  // identity to sign up or be linked elsewhere. Sessions stay.
+  const removeSignIn = Effect.fn("InstanceUsers.removeSignIn")(function* (
+    actor: Actor,
+    userId: string,
+    providerId: string
+  ) {
+    const removed = yield* db
+      .delete(account)
+      .where(
+        and(eq(account.userId, userId), eq(account.providerId, providerId))
+      )
+      .returning({ id: account.id })
+      .pipe(Effect.orDie)
+    if (removed.length === 0) return yield* new NotFound()
+    yield* Effect.logInfo("instance admin removed a sign-in method", {
+      admin: actor.email,
+      userId,
+      provider: providerId
+    })
+    return yield* get(userId)
+  })
+
+  return InstanceUsers.of({ list, get, changeEmail, removeSignIn })
 })
 
 export const layer = Layer.effect(InstanceUsers, make)

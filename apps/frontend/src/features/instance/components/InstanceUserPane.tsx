@@ -16,6 +16,7 @@ import { getLocale } from "@/paraglide/runtime"
 
 import { instanceUser, instanceUserRequest } from "../atoms/instanceUsers"
 import { ChangeEmailForm } from "../forms/change-email"
+import { RemoveSignIn } from "./RemoveSignIn"
 import { SignInMark, signInMethods } from "./SignInMethod"
 
 const longDate = perLocale(Intl.DateTimeFormat, { dateStyle: "long" })
@@ -114,7 +115,15 @@ function UserDetail({
                 {method.label}
               </span>
             }
-          />
+          >
+            {method.id === "email" ? null : (
+              <RemoveSignIn
+                user={user}
+                providerId={method.id}
+                label={method.label}
+              />
+            )}
+          </Row>
         ))}
       </Section>
     </article>

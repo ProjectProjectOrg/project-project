@@ -51,3 +51,23 @@ export const changeInstanceUserEmail = Atom.family((req: InstanceUserRequest) =>
     publish: () => [Keys.instanceUsers()]
   })
 )
+
+export const removeInstanceUserSignIn = Atom.family(
+  ({
+    req,
+    providerId
+  }: Readonly<{ req: InstanceUserRequest; providerId: string }>) =>
+    viewMutation(instanceUser(req), {
+      name: "removeInstanceUserSignIn",
+      predict: (user, _input: void) => ({
+        ...user,
+        signInMethods: user.signInMethods.filter((id) => id !== providerId)
+      }),
+      call: (client) =>
+        client.instance.removeSignIn({
+          params: { ...req.params, providerId }
+        }),
+      confirm: (_user, confirmed) => confirmed,
+      publish: () => [Keys.instanceUsers()]
+    })
+)

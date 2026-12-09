@@ -25,4 +25,15 @@ export const InstanceHandlerLive = HttpApiBuilder.group(
           return yield* users.changeEmail(actor, params.userId, payload.email)
         })
       )
+      .handle("removeSignIn", ({ params }) =>
+        Effect.gen(function* () {
+          const users = yield* InstanceUsers.InstanceUsers
+          const actor = yield* CurrentUser
+          return yield* users.removeSignIn(
+            actor,
+            params.userId,
+            params.providerId
+          )
+        })
+      )
 )
