@@ -686,6 +686,12 @@ export class TagExists extends Schema.TaggedError<TagExists>()(
   { httpApiStatus: 409 }
 ) {}
 
+export class DocConflict extends Schema.TaggedError<DocConflict>()(
+  "DocConflict",
+  { kind: Schema.Literals(["stale", "path_taken", "into_itself"]) },
+  { httpApiStatus: 409 }
+) {}
+
 export class LibraryConflict extends Schema.TaggedError<LibraryConflict>()(
   "LibraryConflict",
   { kind: Schema.Literals(["key_taken", "customized"]) },

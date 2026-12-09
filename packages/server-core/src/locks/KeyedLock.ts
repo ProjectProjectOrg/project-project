@@ -6,6 +6,8 @@ import * as Scope from "effect/Scope"
 import * as Semaphore from "effect/Semaphore"
 
 export const LockKey = {
+  docFiles: (orgSlug: string, projectSlug: string) =>
+    JSON.stringify(["doc-files", orgSlug, projectSlug]),
   groupFiles: (orgSlug: string, projectSlug: string) =>
     JSON.stringify(["group-files", orgSlug, projectSlug]),
   libraryLayer: (orgSlug: string, projectSlug: string | null) =>
