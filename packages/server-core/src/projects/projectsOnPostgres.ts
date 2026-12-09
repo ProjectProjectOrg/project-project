@@ -8,6 +8,7 @@ import * as Redacted from "effect/Redacted"
 import * as Access from "../access/Access"
 import * as GitHub from "../github/GitHub"
 import * as TicketIndexServices from "../tickets/indexLayer"
+import { userId } from "../tickets/testing"
 import * as TicketDocs from "../tickets/TicketDocs"
 import * as TicketDocumentLock from "../tickets/ticketDocumentLock"
 import * as TicketRewrites from "../tickets/TicketRewrites"
@@ -100,10 +101,16 @@ export const projectsOnPostgres = (
           Effect.succeed(
             userIds
               .filter((id) => `${id}@example.test` === email)
-              .map((id) => ({ id, email, name: id, username: null }))[0] ?? null
+              .map((id) => ({
+                id: userId(id),
+                email,
+                name: id,
+                username: null,
+                image: null
+              }))[0] ?? null
           ),
         findManyByIds: unused,
-        fullByIds: unused
+        identitiesByIds: unused
       })
     ),
     Layer.provide(

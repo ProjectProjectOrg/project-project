@@ -32,8 +32,8 @@ export function ProjectLayout({ orgSlug, slug }: ProjectParams) {
   const projectUpdate = useAtomValue(
     updateProject(projectRequest(orgSlug, slug))
   )
-  const rewarm = useWarmProjectViews(orgSlug, slug)
-  useProjectChanges(orgSlug, slug, rewarm)
+  useWarmProjectViews(orgSlug, slug)
+  useProjectChanges(orgSlug, slug)
   return (
     <ProjectScope orgSlug={orgSlug} slug={slug}>
       {(value, waiting) => (

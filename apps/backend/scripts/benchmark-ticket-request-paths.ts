@@ -431,6 +431,7 @@ const FakeGitHub = Layer.succeed(GitHub.GitHub, {
 
 const FakeComments = Layer.succeed(Comments.Comments, {
   list: () => unexpected("Comments.list"),
+  prepareList: () => unexpected("Comments.prepareList"),
   create: () => unexpected("Comments.create"),
   importHistorical: () => unexpected("Comments.importHistorical"),
   edit: () => unexpected("Comments.edit"),
@@ -448,7 +449,7 @@ const FakeFigmaLinks = Layer.succeed(FigmaLinks.FigmaLinks, {
 const FakeUsers = Layer.succeed(Users.Users, {
   findByEmail: () => unexpected("Users.findByEmail"),
   findManyByIds: () => Effect.succeed([]),
-  fullByIds: () => Effect.succeed([])
+  identitiesByIds: () => Effect.succeed([])
 } satisfies Users.Users["Service"])
 
 const FakeAttachments = Layer.succeed(Attachments.Attachments, {
@@ -467,7 +468,7 @@ const FakeAttachments = Layer.succeed(Attachments.Attachments, {
 } satisfies Attachments.Attachments["Service"])
 
 const PassthroughLibrary = Layer.mock(Library.Library, {
-  resolveSynced: (_orgSlug, _slug, body) => Effect.succeed(body)
+  syncedResolver: () => Effect.succeed((body) => Effect.succeed(body))
 })
 
 const DocsLive = TicketDocs.layer.pipe(

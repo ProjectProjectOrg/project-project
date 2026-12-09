@@ -28,16 +28,19 @@ import {
   useStorageState
 } from "./useOrgIntegrations"
 
-export function useIntegrationCommands(context: CommandContext) {
+export function useIntegrationCommands(
+  context: CommandContext,
+  enabled: boolean
+) {
   const { orgSlug } = context
   const actor = useOrgActor(orgSlug)
   const canManageStorage = actor.call("storage", "connect")
   const canManageGithub = actor.call("projects", "githubInstallationChoices")
   const canManageSlack = actor.call("slack", "orgStatus")
   const canManageEmail = actor.call("orgEmail", "get")
-  const storage = useStorageState(orgSlug, canManageStorage)
-  const github = useGithubAppState(orgSlug, canManageGithub)
-  const githubStep = useGithubSetupStep(orgSlug, canManageGithub)
+  const storage = useStorageState(orgSlug, enabled && canManageStorage)
+  const github = useGithubAppState(orgSlug, enabled && canManageGithub)
+  const githubStep = useGithubSetupStep(orgSlug, enabled && canManageGithub)
   const githubConnect =
     githubStep === "register" &&
     actor.call("projects", "startGithubAppManifest")
@@ -52,8 +55,8 @@ export function useIntegrationCommands(context: CommandContext) {
           }
         : undefined
   const viewer = useAtomValue(me())
-  const slack = useSlackState(orgSlug, canManageSlack)
-  const email = useEmailState(orgSlug, canManageEmail)
+  const slack = useSlackState(orgSlug, enabled && canManageSlack)
+  const email = useEmailState(orgSlug, enabled && canManageEmail)
   const orgParent = (scope: CommandContext) => [
     orgScopeName(scope),
     m.org_settings_integrations_tab()

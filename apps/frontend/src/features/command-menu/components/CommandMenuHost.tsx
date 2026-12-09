@@ -77,6 +77,7 @@ export function CommandMenuHost({ orgSlug }: Readonly<{ orgSlug: string }>) {
               state={shown}
               scopes={shownScopes}
               onChange={setState}
+              prewarm={false}
             />
           </Freeze>
         )}
@@ -123,6 +124,7 @@ function CommandMenuPrewarm({
         state={PREWARM_STATE}
         scopes={scopes}
         onChange={ignoreChange}
+        prewarm
       />
     </div>
   )
@@ -153,25 +155,27 @@ function CommandMenuPage({
   orgSlug,
   state,
   scopes,
-  onChange
+  onChange,
+  prewarm
 }: Readonly<{
   orgSlug: string
   state: OpenCommandMenu
   scopes: ReadonlyArray<CommandScope>
   onChange: (state: CommandMenuState) => void
+  prewarm: boolean
 }>) {
   const { ticket } = state
   const params = useParams({ strict: false })
   const projectSlug = params.slug ?? ticket?.slug ?? null
   const context: CommandContext = {
-    ...useAtomValue(commandContext({ orgSlug, projectSlug, ticket })),
+    ...useAtomValue(commandContext({ orgSlug, projectSlug, ticket, prewarm })),
     routeProjectSlug: params.slug ?? null,
     selection: state.selection,
     sprint:
       useAtomValue(sprintTargetContext(state.sprint)) ?? scopeSprint(scopes),
     view: scopeView(scopes)
   }
-  const integrations = useIntegrationCommands(context)
+  const integrations = useIntegrationCommands(context, !prewarm)
   const env = useCommandEnv(state, onChange)
   const props = {
     context,
@@ -196,6 +200,7 @@ function CommandMenuPage({
         {...props}
         initialSearch={state.search}
         initialFocus={state.focus}
+        prewarm={prewarm}
         commands={[
           ...scopeCommands(scopes),
           ...commandRegistry,

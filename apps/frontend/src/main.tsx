@@ -87,7 +87,7 @@ if (!rootEl) throw new Error("Root element #root not found")
 
 ReactDOM.createRoot(rootEl).render(
   <StrictMode>
-    <LazyMotion features={domMax}>
+    <LazyMotion features={domMax} strict>
       <App />
     </LazyMotion>
   </StrictMode>

@@ -238,6 +238,25 @@ describe.skipIf(!databaseUrl)("ticket subscriptions", () => {
     }).pipe(Effect.scoped, Effect.provide(TestLayer))
   )
 
+  it.live("prepareList answers each ticket as list does", () =>
+    Effect.gen(function* () {
+      const project = yield* seedProject
+      const subscriptions = yield* TicketSubscriptions.TicketSubscriptions
+      yield* record(project, [
+        { userId: project.other, reason: "mentioned" },
+        { userId: project.member, reason: "created" }
+      ])
+      yield* Effect.gen(function* () {
+        const prepared = yield* subscriptions.prepareList(["T-1", "T-404"])
+        for (const id of ["T-1", "T-404"]) {
+          expect(yield* Effect.result(prepared(id))).toEqual(
+            yield* Effect.result(subscriptions.list(id))
+          )
+        }
+      }).pipe(asMember(project))
+    }).pipe(Effect.scoped, Effect.provide(TestLayer))
+  )
+
   it.live("refuses people with project access but no membership", () =>
     Effect.gen(function* () {
       const project = yield* seedProject

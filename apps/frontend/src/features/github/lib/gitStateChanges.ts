@@ -56,7 +56,7 @@ export const changedGitStateTicketIds = (
     const before = previous.states[ticketId]
     const after = next.states[ticketId]
     if (!before) return after !== undefined && after.tag !== "no_branch"
-    if (!after) return true
+    if (!after) return before.tag !== "no_branch"
     return gitStateIdentity(before) !== gitStateIdentity(after)
   })
 }

@@ -1,7 +1,7 @@
 import {
   animate,
   AnimatePresence,
-  motion,
+  m as motion,
   useMotionValue,
   useReducedMotion,
   useTransform

@@ -1,6 +1,6 @@
 import { Button } from "@pp/ui/button"
 import { spring, transitions } from "@pp/ui/lib/springs"
-import { motion } from "motion/react"
+import { m as motion } from "motion/react"
 import { useState, type ReactNode } from "react"
 
 // A dot crossing a track, once per press, on one timing.

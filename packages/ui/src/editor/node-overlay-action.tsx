@@ -1,4 +1,4 @@
-import { motion } from "motion/react"
+import { m as motion } from "motion/react"
 import type { ReactElement, ReactNode } from "react"
 
 import { Button } from "../components/button"

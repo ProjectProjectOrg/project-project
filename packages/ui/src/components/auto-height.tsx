@@ -1,4 +1,4 @@
-import { motion, useReducedMotion } from "motion/react"
+import { m as motion, useReducedMotion } from "motion/react"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 
 import { transitions } from "../lib/springs"

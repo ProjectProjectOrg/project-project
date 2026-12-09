@@ -1,11 +1,11 @@
 import * as Attachments from "@pp/server-core/attachments/Attachments"
 import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
-import * as Users from "@pp/server-core/users/Users"
 import {
   attachmentViewParams,
   CurrentUser,
   parseAttachmentUrl,
-  resolveAttachmentWidthRung
+  resolveAttachmentWidthRung,
+  UserId
 } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import {
@@ -15,12 +15,15 @@ import {
 } from "effect/http"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
+import * as Semaphore from "effect/Semaphore"
 import * as Stream from "effect/Stream"
 import sharp from "sharp"
 
 import { toWebHeaders } from "../http/toWebHeaders"
 
 const notFound = HttpServerResponse.text("Not Found", { status: 404 })
+
+const decodeUserId = Schema.decodeSync(UserId)
 
 const IMMUTABLE_CACHE_CONTROL = "private, max-age=31536000, immutable"
 
@@ -45,6 +48,58 @@ const readBytes = (response: Response) => attempt(() => response.arrayBuffer())
 
 const RESIZE_MAX_PIXELS = 40_000_000
 const RESIZE_TIMEOUT_SECONDS = 10
+const RESIZE_PERMITS = 4
+const VARIANT_CACHE_MAX_BYTES = 64 * 1024 * 1024
+const VARIANT_MAX_BYTES = 8 * 1024 * 1024
+
+const resizeSlots = Semaphore.makeUnsafe(RESIZE_PERMITS)
+
+type Variant = Readonly<{ bytes: Uint8Array; etag: string | null }>
+
+const variants = new Map<string, Variant>()
+let variantBytes = 0
+
+const readVariant = (key: string) => {
+  const variant = variants.get(key)
+  if (variant === undefined) return undefined
+  variants.delete(key)
+  variants.set(key, variant)
+  return variant
+}
+
+const storeVariant = (key: string, variant: Variant) => {
+  if (variant.bytes.byteLength > VARIANT_MAX_BYTES) return
+  const previous = variants.get(key)
+  if (previous !== undefined) variantBytes -= previous.bytes.byteLength
+  variants.delete(key)
+  variants.set(key, variant)
+  variantBytes += variant.bytes.byteLength
+  for (const [oldestKey, oldest] of variants) {
+    if (variantBytes <= VARIANT_CACHE_MAX_BYTES) break
+    variants.delete(oldestKey)
+    variantBytes -= oldest.bytes.byteLength
+  }
+}
+
+const matchesEtag = (ifNoneMatch: string | undefined, etag: string | null) =>
+  etag !== null &&
+  ifNoneMatch !== undefined &&
+  ifNoneMatch.split(",").some((tag) => tag.trim().replace(/^W\//, "") === etag)
+
+const notModified = (etag: string | null) =>
+  HttpServerResponse.empty({ status: 304, headers: immutableHeaders(etag) })
+
+const serveBytes = (
+  variant: Variant,
+  contentType: string,
+  ifNoneMatch: string | undefined
+) =>
+  matchesEtag(ifNoneMatch, variant.etag)
+    ? notModified(variant.etag)
+    : HttpServerResponse.uint8Array(variant.bytes, {
+        contentType,
+        headers: immutableHeaders(variant.etag)
+      })
 
 const openImage = (bytes: Uint8Array, animated: boolean) =>
   sharp(bytes, {
@@ -82,19 +137,43 @@ const streamOriginal = (
   )
 }
 
+type ProxyInput = Readonly<{
+  signed: string
+  contentType: string
+  width: number | null
+  variantKey: string
+  ifNoneMatch: string | undefined
+}>
+
 const proxyAttachment = Effect.fn("attachmentRoutes.proxyAttachment")(
-  function* (signed: string, contentType: string, width: number | null) {
+  function* (input: ProxyInput) {
+    const { signed, contentType, ifNoneMatch } = input
+    const rung = resolveAttachmentWidthRung(input.width)
+    const variantKey = `${input.variantKey}/${rung}/${contentType}`
+
+    const cached = rung === null ? undefined : readVariant(variantKey)
+    if (cached !== undefined)
+      return serveBytes(cached, contentType, ifNoneMatch)
+
     const fetch = yield* FetchHttpClient.Fetch
     const response = yield* attempt(() => fetch(signed))
     if (response === null || !response.ok || response.body === null) {
       return notFound
     }
+    const body = response.body
 
     const upstreamEtag = response.headers.get("etag")
-    const rung = resolveAttachmentWidthRung(width)
+    const servedEtag = [
+      Attachments.deriveAttachmentEtag(upstreamEtag, rung),
+      Attachments.deriveAttachmentEtag(upstreamEtag, null)
+    ].find((etag) => matchesEtag(ifNoneMatch, etag))
+    if (servedEtag !== undefined) {
+      yield* attempt(() => body.cancel())
+      return notModified(servedEtag)
+    }
 
     if (rung === null) {
-      return streamOriginal(response.body, contentType, upstreamEtag)
+      return streamOriginal(body, contentType, upstreamEtag)
     }
 
     const buffer = yield* readBytes(response)
@@ -102,29 +181,29 @@ const proxyAttachment = Effect.fn("attachmentRoutes.proxyAttachment")(
 
     const original = new Uint8Array(buffer)
 
-    const serveOriginal = () => {
-      const etag = Attachments.deriveAttachmentEtag(upstreamEtag, null)
-      return HttpServerResponse.uint8Array(original, {
-        contentType,
-        headers: immutableHeaders(etag)
+    const variant = yield* resizeSlots.withPermit(
+      Effect.gen(function* () {
+        const metadata = yield* readMetadata(original)
+        if (metadata === null) return null
+        if (metadata.width === undefined || metadata.width <= rung) {
+          return {
+            bytes: original,
+            etag: Attachments.deriveAttachmentEtag(upstreamEtag, null)
+          } satisfies Variant
+        }
+        const animated = (metadata.pages ?? 1) > 1
+        const resized = yield* resizeTo(original, rung, animated)
+        if (resized === null) return null
+        return {
+          bytes: new Uint8Array(resized),
+          etag: Attachments.deriveAttachmentEtag(upstreamEtag, rung)
+        } satisfies Variant
       })
-    }
+    )
+    if (variant === null) return notFound
 
-    const metadata = yield* readMetadata(original)
-    if (metadata === null) return notFound
-    if (metadata.width === undefined || metadata.width <= rung) {
-      return serveOriginal()
-    }
-
-    const animated = (metadata.pages ?? 1) > 1
-    const resized = yield* resizeTo(original, rung, animated)
-    if (resized === null) return notFound
-
-    const etag = Attachments.deriveAttachmentEtag(upstreamEtag, rung)
-    return HttpServerResponse.uint8Array(new Uint8Array(resized), {
-      contentType,
-      headers: immutableHeaders(etag)
-    })
+    storeVariant(variantKey, variant)
+    return serveBytes(variant, contentType, undefined)
   }
 )
 
@@ -139,15 +218,18 @@ const serveAttachment = Effect.gen(function* () {
   const session = yield* ba
     .getSession(toWebHeaders(req.headers))
     .pipe(Effect.orElseSucceed(() => null))
-  const [viewer] =
-    session === null
-      ? []
-      : yield* Effect.flatMap(Users.Users, (users) =>
-          users.fullByIds([session.user.id])
-        )
-  if (viewer === undefined) {
+  if (session === null) {
     return HttpServerResponse.text("Unauthorized", { status: 401 })
   }
+  const { id, email, name, username, image, createdAt } = session.user
+  const viewer = {
+    id: decodeUserId(id),
+    email,
+    name,
+    username: username ?? null,
+    image: image ?? null,
+    createdAt
+  } satisfies CurrentUser["Service"]
 
   const downloadQuery = decodeAttachmentDownloadQuery(url.searchParams)
   const download = Option.isSome(downloadQuery)
@@ -167,7 +249,13 @@ const serveAttachment = Effect.gen(function* () {
     })
   }
 
-  return yield* proxyAttachment(signed, contentType, view.width)
+  return yield* proxyAttachment({
+    signed,
+    contentType,
+    width: view.width,
+    variantKey: `${ref.orgSlug}/${ref.id}`,
+    ifNoneMatch: req.headers["if-none-match"]
+  })
 }).pipe(
   Effect.catchTags({
     NotFound: () => Effect.succeed(notFound),

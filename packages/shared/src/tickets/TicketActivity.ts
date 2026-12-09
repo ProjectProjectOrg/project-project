@@ -2,7 +2,7 @@ import * as Match from "effect/Match"
 import * as Schema from "effect/Schema"
 
 import { AgentProvider, assigneeOwner } from "../agents/Agent"
-import { User, UserId } from "../auth/User"
+import { UserId, UserSummary } from "../auth/User"
 import { ImportedAuthor } from "../comments/Comment"
 import { AgentStartError } from "../errors"
 import { Estimate } from "../estimates/Estimate"
@@ -167,10 +167,10 @@ export const GIT_ACTIVITY_KINDS: ReadonlySet<TicketActivityKind> = new Set([
 ])
 
 export const TicketActivityActor = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("user"), user: User }),
+  Schema.Struct({ kind: Schema.Literal("user"), user: UserSummary }),
   Schema.Struct({
     kind: Schema.Literal("agent"),
-    user: User,
+    user: UserSummary,
     client: Schema.Struct({ id: Schema.String, name: Schema.String })
   }),
   Schema.Struct({
@@ -202,7 +202,7 @@ export type TicketActivityEntry = typeof TicketActivityEntry.Type
 
 export const TicketActivityPage = Schema.Struct({
   items: Schema.Array(TicketActivityEntry),
-  people: Schema.Array(User),
+  people: Schema.Array(UserSummary),
   nextCursor: Schema.NullOr(Schema.String)
 })
 export type TicketActivityPage = typeof TicketActivityPage.Type

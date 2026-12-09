@@ -7,7 +7,7 @@ import {
   type TicketSubscribers,
   UserId
 } from "@pp/shared"
-import { and, eq, sql } from "drizzle-orm"
+import { and, eq, inArray, sql } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -21,6 +21,13 @@ export class TicketSubscriptions extends Context.Service<
     list: (
       ticketId: string
     ) => Effect.Effect<TicketSubscribers, NotFound, ProjectScope>
+    prepareList: (
+      ticketIds: ReadonlyArray<string>
+    ) => Effect.Effect<
+      (ticketId: string) => Effect.Effect<TicketSubscribers, NotFound>,
+      never,
+      ProjectScope
+    >
     setSubscribed: (
       ticketId: string,
       subscribed: boolean
@@ -52,23 +59,38 @@ const make = Effect.gen(function* () {
         )
       )
 
-  const subscribersOf = (scope: ProjectScope["Service"], ticketId: string) =>
-    Effect.gen(function* () {
-      const rows = yield* db
-        .select({ userId: ticketSubscription.userId })
-        .from(ticketSubscription)
-        .where(
-          and(
-            eq(ticketSubscription.projectId, scope.projectId),
-            eq(ticketSubscription.ticketId, ticketId),
-            eq(ticketSubscription.subscribed, true)
-          )
+  const subscriberRows = (
+    projectId: string,
+    ticketIds: ReadonlyArray<string>
+  ) =>
+    db
+      .select({
+        ticketId: ticketSubscription.ticketId,
+        userId: ticketSubscription.userId
+      })
+      .from(ticketSubscription)
+      .where(
+        and(
+          eq(ticketSubscription.projectId, projectId),
+          inArray(ticketSubscription.ticketId, [...ticketIds]),
+          eq(ticketSubscription.subscribed, true)
         )
-        .orderBy(ticketSubscription.updatedAt)
-        .pipe(Effect.orDie)
-      const userIds = rows.map((row) => decodeUserId(row.userId))
-      const found = yield* users.fullByIds(userIds)
-      const byId = new Map(found.map((user) => [user.id, user]))
+      )
+      .orderBy(ticketSubscription.updatedAt, ticketSubscription.userId)
+      .pipe(Effect.orDie)
+
+  const subscribersIn = Effect.fnUntraced(function* (
+    scope: ProjectScope["Service"],
+    rows: Effect.Success<ReturnType<typeof subscriberRows>>
+  ) {
+    const found = yield* users.findManyByIds([
+      ...new Set(rows.map((row) => row.userId))
+    ])
+    const byId = new Map(found.map((user) => [user.id, user]))
+    return (ticketId: string) => {
+      const userIds = rows.flatMap((row) =>
+        row.ticketId === ticketId ? [decodeUserId(row.userId)] : []
+      )
       return {
         subscribed: userIds.some((id) => id === scope.userId),
         subscribers: userIds.flatMap((id) => {
@@ -76,14 +98,58 @@ const make = Effect.gen(function* () {
           return user === undefined ? [] : [user]
         })
       } satisfies TicketSubscribers
-    })
+    }
+  })
+
+  const subscribersOf = Effect.fnUntraced(function* (
+    scope: ProjectScope["Service"],
+    ticketId: string
+  ) {
+    const rows = yield* subscriberRows(scope.projectId, [ticketId])
+    return (yield* subscribersIn(scope, rows))(ticketId)
+  })
 
   const list = Effect.fn("TicketSubscriptions.list")(function* (
     ticketId: string
   ) {
     const scope = yield* ProjectScope
-    yield* requireTicket(scope.projectId, ticketId)
-    return yield* subscribersOf(scope, ticketId)
+    const [, rows] = yield* Effect.all(
+      [
+        requireTicket(scope.projectId, ticketId),
+        subscriberRows(scope.projectId, [ticketId])
+      ],
+      { concurrency: "unbounded" }
+    )
+    return (yield* subscribersIn(scope, rows))(ticketId)
+  })
+
+  const prepareList = Effect.fn("TicketSubscriptions.prepareList")(function* (
+    ticketIds: ReadonlyArray<string>
+  ) {
+    const scope = yield* ProjectScope
+    if (ticketIds.length === 0) return () => Effect.fail(new NotFound())
+    const [indexed, rows] = yield* Effect.all(
+      [
+        db
+          .select({ ticketId: ticketIndex.ticketId })
+          .from(ticketIndex)
+          .where(
+            and(
+              eq(ticketIndex.projectId, scope.projectId),
+              inArray(ticketIndex.ticketId, [...ticketIds])
+            )
+          )
+          .pipe(Effect.orDie),
+        subscriberRows(scope.projectId, ticketIds)
+      ],
+      { concurrency: "unbounded" }
+    )
+    const existing = new Set(indexed.map((row) => row.ticketId))
+    const subscribers = yield* subscribersIn(scope, rows)
+    return (ticketId: string) =>
+      existing.has(ticketId)
+        ? Effect.succeed(subscribers(ticketId))
+        : Effect.fail(new NotFound())
   })
 
   const setSubscribed = Effect.fn("TicketSubscriptions.setSubscribed")(
@@ -112,7 +178,7 @@ const make = Effect.gen(function* () {
     }
   )
 
-  return TicketSubscriptions.of({ list, setSubscribed })
+  return TicketSubscriptions.of({ list, prepareList, setSubscribed })
 })
 
 export const layer = Layer.effect(TicketSubscriptions, make)

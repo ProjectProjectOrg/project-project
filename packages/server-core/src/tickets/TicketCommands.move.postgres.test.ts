@@ -389,7 +389,7 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
   })
 
   const destinationTypes = Layer.mock(Library.Library, {
-    resolveSynced: (_orgSlug, _slug, body) => Effect.succeed(body),
+    syncedResolver: () => Effect.succeed((body) => Effect.succeed(body)),
     typeKeys: (_orgSlug, projectSlug) =>
       Effect.succeed(
         new Set<string>(

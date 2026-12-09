@@ -3,7 +3,7 @@ import {
   ActivityActor,
   type ImportedAuthor,
   type TicketActivityActor,
-  type User
+  type UserSummary
 } from "@pp/shared"
 
 export type WrittenActorColumns = Readonly<
@@ -76,7 +76,7 @@ export const storedActorUserId = (actor: StoredActor) =>
 
 export const presentActor = (
   actor: StoredActor,
-  users: ReadonlyMap<string, User>
+  users: ReadonlyMap<string, UserSummary>
 ) => {
   if (actor.kind === "system" || actor.kind === "imported") return actor
   const user = users.get(actor.userId)

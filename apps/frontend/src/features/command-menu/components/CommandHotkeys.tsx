@@ -60,7 +60,8 @@ export function CommandHotkeys({ orgSlug }: Readonly<{ orgSlug: string }>) {
     const key = {
       orgSlug,
       projectSlug: params.slug ?? target.ticket?.slug ?? null,
-      ticket: target.ticket
+      ticket: target.ticket,
+      prewarm: false
     }
     const env: CommandEnv = {
       registry,

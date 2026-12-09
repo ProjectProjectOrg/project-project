@@ -200,7 +200,8 @@ const fixture = Effect.fn("attachmentFixture")(function* (
     Layer.succeed(SqlClient.SqlClient, sql),
     access,
     Layer.mock(Users.Users, {
-      fullByIds: (ids) => Effect.succeed(ids.includes(user.id) ? [user] : [])
+      identitiesByIds: (ids) =>
+        Effect.succeed(ids.includes(user.id) ? [user] : [])
     }),
     SecretCrypto.layer,
     Layer.mock(OrgStorage.OrgStorage, {

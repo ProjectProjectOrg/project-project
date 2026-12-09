@@ -26,7 +26,7 @@ import { PageBackdropContext } from "@/lib/pageBackdrop"
 
 export function AuthedLayout() {
   const viewer = useAtomValue(me())
-  const { pathname } = useLocation()
+  const pathname = useLocation({ select: (location) => location.pathname })
   const { orgSlug } = useParams({ strict: false })
 
   return Result.matchWithError(viewer, {
@@ -109,7 +109,10 @@ function Topbar({ user }: { user: User }) {
       <MobileNav user={user} />
       <div className="flex-1" />
       {user.activeOrgSlug ? (
-        <RunningTimerIndicator orgSlug={user.activeOrgSlug} />
+        <RunningTimerIndicator
+          orgSlug={user.activeOrgSlug}
+          everhourConnected={user.personalEverhour.connected}
+        />
       ) : null}
     </header>
   )
@@ -125,7 +128,10 @@ function PageBar({ user }: { user: User }) {
       </div>
       {user.activeOrgSlug ? (
         <div className="hidden lg:block">
-          <RunningTimerIndicator orgSlug={user.activeOrgSlug} />
+          <RunningTimerIndicator
+            orgSlug={user.activeOrgSlug}
+            everhourConnected={user.personalEverhour.connected}
+          />
         </div>
       ) : null}
     </div>

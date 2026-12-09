@@ -34,12 +34,15 @@ const hit = (id: string, title: string) => ({
 
 let registry = Registry.make()
 let textRequests: Array<TextRequest> = []
+let paths: Array<string> = []
 
 beforeEach(() => {
   registry = Registry.make()
   textRequests = []
+  paths = []
   fetchStub.set((input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input))
+    paths.push(url.pathname)
     if (!url.pathname.endsWith("/tickets/text-search")) {
       return new Promise<Response>(() => {})
     }
@@ -72,7 +75,7 @@ const wrapper = ({ children }: Readonly<{ children: ReactNode }>) => (
 const render = (search: string) =>
   renderHook(
     ({ search }: Readonly<{ search: string }>) =>
-      useTicketCommandSearch(context, search),
+      useTicketCommandSearch(context, search, false),
     { wrapper, initialProps: { search } }
   )
 
@@ -117,4 +120,25 @@ it("shows a search finished while the menu is open again without asking", async 
   })
   expect(result.current.found.map((target) => target.id)).toContain("PP-1")
   expect(textRequests).toHaveLength(sent)
+})
+
+it("asks for recent tickets once the menu opens, not while it prewarms", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  fetchStub.set((input) => {
+    const url = new URL(input instanceof Request ? input.url : String(input))
+    paths.push(url.pathname)
+    return url.pathname.endsWith("/projects")
+      ? Promise.resolve(Response.json([]))
+      : new Promise<Response>(() => {})
+  })
+  const { rerender } = renderHook(
+    ({ prewarm }: Readonly<{ prewarm: boolean }>) =>
+      useTicketCommandSearch(context, "", prewarm),
+    { wrapper, initialProps: { prewarm: true } }
+  )
+  await act(() => vi.advanceTimersByTimeAsync(50))
+  expect(paths).toEqual([])
+
+  rerender({ prewarm: false })
+  await waitFor(() => expect(paths).toContain("/api/orgs/org/tickets/recent"))
 })

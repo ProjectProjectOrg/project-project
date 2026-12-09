@@ -27,7 +27,6 @@ import { TicketLayoutContext } from "@/features/tickets/components/ticket-page/t
 import { TicketPageLoading } from "@/features/tickets/components/ticket-page/TicketPageLoading"
 
 const NO_SPLIT: ReadonlyArray<never> = []
-const NO_REWARM = () => {}
 
 function useReadWhenLoaded(
   req: InboxRequest,
@@ -106,7 +105,7 @@ export function InboxProjectChanges({
   orgSlug,
   slug
 }: Readonly<{ orgSlug: string; slug: string }>) {
-  useProjectChanges(orgSlug, slug, NO_REWARM)
+  useProjectChanges(orgSlug, slug)
   return null
 }
 

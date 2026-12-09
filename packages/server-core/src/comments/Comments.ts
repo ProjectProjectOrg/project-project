@@ -17,7 +17,7 @@ import {
   ProjectScope,
   TicketId,
   type UpdateCommentInput,
-  type User,
+  type UserSummary,
   CommentBodyInvalid,
   CommentThreadResolved
 } from "@pp/shared"
@@ -27,6 +27,7 @@ import * as Crypto from "effect/Crypto"
 import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
@@ -38,6 +39,7 @@ import * as ProjectMembers from "../projects/ProjectMembers"
 import * as TicketDocs from "../tickets/TicketDocs"
 import * as TicketIndex from "../tickets/TicketIndex"
 import type { TicketProject } from "../tickets/ticketProject"
+import type { TicketDocumentReader } from "../tickets/TicketView"
 import * as Users from "../users/Users"
 import { validateBodyMentionsWithLookups } from "./BodyMentions"
 import {
@@ -77,6 +79,19 @@ export class Comments extends Context.Service<
     ) => Effect.Effect<
       ReadonlyArray<Comment>,
       NotFound | Markdown.MarkdownError | TicketDocs.MalformedTicketDocument,
+      ProjectScope
+    >
+    prepareList: (
+      ticketIds: ReadonlyArray<TicketId>,
+      read: TicketDocumentReader
+    ) => Effect.Effect<
+      (
+        ticketId: TicketId
+      ) => Effect.Effect<
+        ReadonlyArray<Comment>,
+        NotFound | Markdown.MarkdownError | TicketDocs.MalformedTicketDocument
+      >,
+      never,
       ProjectScope
     >
     create: (
@@ -164,7 +179,7 @@ const replyTo = (block: CommentBlock) =>
 
 const resolutionOf = (
   block: CommentBlock,
-  userById: ReadonlyMap<string, User>
+  userById: ReadonlyMap<string, UserSummary>
 ) =>
   block.resolvedBy === undefined || block.resolvedAt === undefined
     ? null
@@ -192,6 +207,68 @@ const withoutResolution = ({
   resolvedAt: _at,
   ...block
 }: CommentBlock) => block
+
+const presentComments = (
+  ticketId: TicketId,
+  slug: Slug,
+  rows: ReadonlyArray<typeof commentIndex.$inferSelect>,
+  blocks: ReadonlyArray<CommentBlock>,
+  authorById: ReadonlyMap<string, UserSummary>
+) => {
+  const blockById = new Map(blocks.map((b) => [b.id, b]))
+  return rows.flatMap<Comment>((r) => {
+    const block = blockById.get(r.id)
+    if (!block) return []
+    const author =
+      r.authorKind === "user"
+        ? (() => {
+            const user = r.authorId ? authorById.get(r.authorId) : undefined
+            return user ? ({ kind: "user", user } as const) : null
+          })()
+        : r.importedName && r.importedSource && r.importedId
+          ? ({
+              kind: "imported",
+              displayName: r.importedName,
+              source: r.importedSource,
+              sourceId: r.importedId
+            } as const)
+          : null
+    if (!author) return []
+    if (r.origin === "native") {
+      if (author.kind !== "user") return []
+      return [
+        {
+          id: decodeCommentId(r.id),
+          ticketId,
+          projectSlug: slug,
+          author,
+          origin: "native",
+          body: block.body,
+          createdAt: r.createdAt,
+          editedAt: r.editedAt ?? null,
+          replyTo: replyTo(block),
+          resolution: resolutionOf(block, authorById),
+          tickets: ticketsOf(block)
+        }
+      ]
+    }
+    return [
+      {
+        id: decodeCommentId(r.id),
+        ticketId,
+        projectSlug: slug,
+        author,
+        origin: r.origin,
+        body: block.body,
+        createdAt: r.createdAt,
+        editedAt: r.editedAt ?? null,
+        replyTo: replyTo(block),
+        resolution: resolutionOf(block, authorById),
+        tickets: ticketsOf(block)
+      }
+    ]
+  })
+}
 
 const make = Effect.gen(function* () {
   const db = yield* Db
@@ -278,85 +355,79 @@ const make = Effect.gen(function* () {
       return blocks.find((block) => block.id === target.replyTo) ?? target
     })
 
-  const list: Comments["Service"]["list"] = Effect.fn("Comments.list")(
-    function* (ticketId) {
-      const { orgSlug, slug, projectId } = yield* ProjectScope
-      const rows = yield* db.query.commentIndex
-        .findMany({
-          where: {
-            RAW: (table, _operators) =>
-              _operators.and(
-                _operators.eq(table.projectId, projectId),
-                _operators.eq(table.ticketId, ticketId)
-              )!
-          },
-          orderBy: (c, { asc }) => [asc(c.createdAt)]
-        })
-        .pipe(Effect.orDie)
-      const document = yield* ticketDocs.read(orgSlug, slug, ticketId)
-      const blocks = parseCommentsRegion(document.commentsRegion)
-      const blockById = new Map(blocks.map((b) => [b.id, b]))
-      const authors = yield* users.fullByIds([
+  const prepareList: Comments["Service"]["prepareList"] = Effect.fn(
+    "Comments.prepareList"
+  )(function* (ticketIds, read) {
+    const { slug, projectId } = yield* ProjectScope
+    const [rows, documents] = yield* Effect.all(
+      [
+        ticketIds.length === 0
+          ? Effect.succeed([])
+          : db.query.commentIndex
+              .findMany({
+                where: {
+                  RAW: (table, _operators) =>
+                    _operators.and(
+                      _operators.eq(table.projectId, projectId),
+                      _operators.inArray(table.ticketId, [...ticketIds])
+                    )!
+                },
+                orderBy: (c, { asc }) => [asc(c.createdAt)]
+              })
+              .pipe(Effect.orDie),
+        Effect.forEach(
+          ticketIds,
+          (ticketId) =>
+            Effect.exit(
+              Effect.map(read(ticketId), (document) =>
+                parseCommentsRegion(document.commentsRegion)
+              )
+            ).pipe(Effect.map((blocks) => [ticketId, blocks] as const)),
+          { concurrency: 8 }
+        )
+      ],
+      { concurrency: "unbounded" }
+    )
+    const blocksOf = new Map(documents)
+    const authors = yield* users.findManyByIds([
+      ...new Set([
         ...rows.flatMap((r) => (r.authorId === null ? [] : [r.authorId])),
-        ...blocks.flatMap((b) =>
-          b.resolvedBy === undefined ? [] : [b.resolvedBy]
+        ...documents.flatMap(([, blocks]) =>
+          Exit.isSuccess(blocks)
+            ? blocks.value.flatMap((b) =>
+                b.resolvedBy === undefined ? [] : [b.resolvedBy]
+              )
+            : []
         )
       ])
-      const authorById = new Map<string, User>(
-        authors.map((user) => [user.id, user])
-      )
-      return rows.flatMap<Comment>((r) => {
-        const block = blockById.get(r.id)
-        if (!block) return []
-        const author =
-          r.authorKind === "user"
-            ? (() => {
-                const user = r.authorId ? authorById.get(r.authorId) : undefined
-                return user ? ({ kind: "user", user } as const) : null
-              })()
-            : r.importedName && r.importedSource && r.importedId
-              ? ({
-                  kind: "imported",
-                  displayName: r.importedName,
-                  source: r.importedSource,
-                  sourceId: r.importedId
-                } as const)
-              : null
-        if (!author) return []
-        if (r.origin === "native") {
-          if (author.kind !== "user") return []
-          return [
-            {
-              id: decodeCommentId(r.id),
-              ticketId,
-              projectSlug: slug,
-              author,
-              origin: "native",
-              body: block.body,
-              createdAt: r.createdAt,
-              editedAt: r.editedAt ?? null,
-              replyTo: replyTo(block),
-              resolution: resolutionOf(block, authorById),
-              tickets: ticketsOf(block)
-            }
-          ]
-        }
-        return [
-          {
-            id: decodeCommentId(r.id),
+    ])
+    const authorById = new Map<string, UserSummary>(
+      authors.map((user) => [user.id, user])
+    )
+    const rowsOf = new Map<string, Array<(typeof rows)[number]>>()
+    for (const row of rows)
+      rowsOf.set(row.ticketId, [...(rowsOf.get(row.ticketId) ?? []), row])
+    return (ticketId: TicketId) =>
+      Effect.map(
+        blocksOf.get(ticketId) ?? Effect.fail(new NotFound()),
+        (blocks) =>
+          presentComments(
             ticketId,
-            projectSlug: slug,
-            author,
-            origin: r.origin,
-            body: block.body,
-            createdAt: r.createdAt,
-            editedAt: r.editedAt ?? null,
-            replyTo: replyTo(block),
-            resolution: resolutionOf(block, authorById),
-            tickets: ticketsOf(block)
-          }
-        ]
-      })
+            slug,
+            rowsOf.get(ticketId) ?? [],
+            blocks,
+            authorById
+          )
+      )
+  })
+
+  const list: Comments["Service"]["list"] = Effect.fn("Comments.list")(
+    function* (ticketId) {
+      const { orgSlug, slug } = yield* ProjectScope
+      const comments = yield* prepareList([ticketId], (id) =>
+        ticketDocs.read(orgSlug, slug, id)
+      )
+      return yield* comments(ticketId)
     }
   )
 
@@ -371,7 +442,7 @@ const make = Effect.gen(function* () {
       const [, author] = yield* Effect.all(
         [
           validateBody(scope, input.body),
-          users.fullByIds([userId]).pipe(Effect.map((xs) => xs[0]))
+          users.findManyByIds([userId]).pipe(Effect.map((xs) => xs[0]))
         ],
         { concurrency: 2 }
       )
@@ -485,7 +556,7 @@ const make = Effect.gen(function* () {
         )
       )
     ]
-    const linkedUsers = yield* users.fullByIds(linkedUserIds)
+    const linkedUsers = yield* users.findManyByIds(linkedUserIds)
     const linkedUserById = new Map<string, (typeof linkedUsers)[number]>(
       linkedUsers.map((user) => [user.id, user])
     )
@@ -642,11 +713,11 @@ const make = Effect.gen(function* () {
               )
             )
       )
-      const people = yield* users.fullByIds([
+      const people = yield* users.findManyByIds([
         meta.authorId,
         ...(edited?.resolvedBy === undefined ? [] : [edited.resolvedBy])
       ])
-      const peopleById = new Map<string, User>(
+      const peopleById = new Map<string, UserSummary>(
         people.map((user) => [user.id, user])
       )
       const author = peopleById.get(meta.authorId)!
@@ -737,6 +808,7 @@ const make = Effect.gen(function* () {
 
   return Comments.of({
     list,
+    prepareList,
     create,
     importHistorical,
     edit,

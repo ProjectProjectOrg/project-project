@@ -24,7 +24,6 @@ import { dieOnMarkdown } from "../http/dieOnMarkdown"
 import { toWebHeaders } from "../http/toWebHeaders"
 import { contentBundle } from "./contentBundle"
 import { createTicket } from "./createTicket"
-import { revalidating } from "./liveStream"
 import { TicketEvents } from "./TicketEvents"
 
 const encodeChanges = Schema.encodeSync(
@@ -102,8 +101,14 @@ export const TicketsHandlerLive = HttpApiBuilder.group(
             Effect.succeed(null),
             Schedule.spaced("25 seconds")
           ).pipe(Stream.drop(1))
-          const stillSignedIn = yield* revalidating(sessionValid)
-          const stillReadable = yield* revalidating(readable)
+          const stillSignedIn = yield* events.revalidating(
+            ["session", opened.session.id, user.id, expiresAt].join("/"),
+            sessionValid
+          )
+          const stillReadable = yield* events.revalidating(
+            ["read", opened.session.id, orgSlug, slug, projectId].join("/"),
+            readable
+          )
           const send = (batch: ReadonlyArray<ProjectChange> | null) =>
             Effect.gen(function* () {
               if (!(yield* stillSignedIn)) return ""

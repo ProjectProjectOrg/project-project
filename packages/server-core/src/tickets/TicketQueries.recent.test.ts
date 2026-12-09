@@ -2,7 +2,8 @@ import {
   ActivityActor,
   RecentTicketActivity,
   TicketStatus,
-  UserId
+  UserId,
+  UserSummary
 } from "@pp/shared"
 import * as DateTime from "effect/DateTime"
 import * as Schema from "effect/Schema"
@@ -18,7 +19,7 @@ const later = at("2026-03-05T00:00:00.000Z")
 const latest = at("2026-03-09T00:00:00.000Z")
 const viewer = Schema.decodeUnknownSync(UserId)("viewer")
 const status = Schema.decodeUnknownSync(TicketStatus)
-const wouter = testUser("wouter")
+const wouter = Schema.decodeSync(UserSummary)(testUser("wouter"))
 const users = new Map([[wouter.id, wouter]])
 
 const touched = (

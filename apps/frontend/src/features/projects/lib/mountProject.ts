@@ -1,10 +1,6 @@
 import type * as Registry from "effect/reactivity/AtomRegistry"
 
 import {
-  everhourProjectRequest,
-  everhourProjectStatusAtom
-} from "@/features/everhour/atoms/everhour"
-import {
   projectLibraryFor,
   projectLibraryRequest
 } from "@/features/library/atoms/library"
@@ -30,7 +26,4 @@ export function mountProject(
   registry.mount(statusesFor(statusesRequest(orgSlug, slug)))()
   registry.mount(projectLibraryFor(projectLibraryRequest(orgSlug, slug)))()
   registry.mount(tagsFor(tagsRequest(orgSlug, slug)))()
-  registry.mount(
-    everhourProjectStatusAtom(everhourProjectRequest(orgSlug, slug))
-  )()
 }

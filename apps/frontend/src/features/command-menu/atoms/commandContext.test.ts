@@ -45,7 +45,12 @@ it("reads the hovered row, which shortcuts edit, over the cached detail", () => 
   })
 
   const context = registry.get(
-    commandContext({ orgSlug: "acme", projectSlug: "app", ticket })
+    commandContext({
+      orgSlug: "acme",
+      projectSlug: "app",
+      ticket,
+      prewarm: false
+    })
   )
 
   expect(context.ticketDetail).toBe(detail)

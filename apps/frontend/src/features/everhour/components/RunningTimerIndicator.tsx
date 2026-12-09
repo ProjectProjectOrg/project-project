@@ -144,7 +144,17 @@ function timerLabel(timer: ActiveTimer) {
     : timer.workTypeLabel
 }
 
-export function RunningTimerIndicator({ orgSlug }: { orgSlug: string }) {
+export function RunningTimerIndicator({
+  orgSlug,
+  everhourConnected
+}: {
+  orgSlug: string
+  everhourConnected: boolean
+}) {
+  return everhourConnected ? <ActiveTimerIndicator orgSlug={orgSlug} /> : null
+}
+
+function ActiveTimerIndicator({ orgSlug }: { orgSlug: string }) {
   const { pathname } = useLocation()
   const timerReq = activeTimerRequest(orgSlug)
   const activeTimerResult = useAtomValue(activeTimerAtom(timerReq))

@@ -7,6 +7,8 @@ import {
 
 import { noRows, visibleRows, type RowRange } from "../lib/visibleRows"
 
+const MAX_OVERSCAN = 480
+
 const same = (a: RowRange, b: RowRange) =>
   a.start === b.start && a.end === b.end
 
@@ -35,15 +37,22 @@ export function useVisibleRows(
             stride,
             count
           })
+    let frame = 0
     const update = () => {
+      frame = 0
       const next = rows(0)
       setVisible((current) => (same(current, next) ? current : next))
-      const wide = rows(height)
+      const wide = rows(Math.min(height / 2, MAX_OVERSCAN))
       startTransition(() =>
         setAhead((current) => (same(current, wide) ? current : wide))
       )
     }
+    const onScroll = () => {
+      if (hidden || frame !== 0) return
+      frame = requestAnimationFrame(update)
+    }
     const measure = () => {
+      cancelAnimationFrame(frame)
       hidden = list.getClientRects().length === 0
       offset =
         list.getBoundingClientRect().top -
@@ -57,10 +66,11 @@ export function useVisibleRows(
     observer.observe(list)
     observer.observe(content)
     observer.observe(root)
-    root.addEventListener("scroll", update, { passive: true })
+    root.addEventListener("scroll", onScroll, { passive: true })
     return () => {
       observer.disconnect()
-      root.removeEventListener("scroll", update)
+      root.removeEventListener("scroll", onScroll)
+      cancelAnimationFrame(frame)
     }
   }, [listRef, count, stride])
   return ahead.start <= visible.start && ahead.end >= visible.end

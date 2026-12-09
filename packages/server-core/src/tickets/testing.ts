@@ -18,7 +18,7 @@ import {
   type TicketCountQuery,
   type TicketFilter,
   type TicketListQuery,
-  type User,
+  type UserSummary,
   ProjectScope,
   StatusSlug,
   UnknownType,
@@ -464,34 +464,18 @@ export const fakeUser = (id: string) =>
     email: `${id}@example.com`,
     name: id,
     username: null,
-    image: null,
-    createdAt: isoDate("2026-01-01T00:00:00.000Z"),
-    activeOrgSlug: null,
-    personalGithub: { connected: false },
-    settings: {
-      avatarSource: null,
-      editorPreference: "github",
-      chipColors: "flat"
-    },
-    personalEverhour: {
-      connected: false,
-      everhourUserId: null,
-      name: null,
-      email: null,
-      lastVerifiedAt: null,
-      lastCheckError: null
-    },
-    avatarOptions: []
-  }) satisfies User
+    image: null
+  }) satisfies UserSummary
 
 export const FakeUsers = Layer.succeed(Users.Users, {
   findByEmail: () => unexpected("Users.findByEmail"),
   findManyByIds: (ids) => Effect.succeed(ids.map(fakeUser)),
-  fullByIds: (ids) => Effect.succeed(ids.map(fakeUser))
+  identitiesByIds: () => unexpected("Users.identitiesByIds")
 } satisfies Users.Users["Service"])
 
 export const FakeComments = Layer.succeed(Comments.Comments, {
   list: () => unexpected("Comments.list"),
+  prepareList: () => unexpected("Comments.prepareList"),
   create: () => unexpected("Comments.create"),
   importHistorical: () => unexpected("Comments.importHistorical"),
   edit: () => unexpected("Comments.edit"),
@@ -1053,6 +1037,16 @@ export const makeFakeTicketIndex = (
     sequence: () => Effect.die(new Error("unexpected TicketIndex.sequence")),
     relationsOf: (_project, ticketId) =>
       Effect.sync(() => relationsOfDocuments(documents, ticketId)),
+    relationsOfMany: (_project, ticketIds) =>
+      Effect.sync(
+        () =>
+          new Map(
+            ticketIds.map(
+              (ticketId) =>
+                [ticketId, relationsOfDocuments(documents, ticketId)] as const
+            )
+          )
+      ),
     relationEdges: () => Effect.sync(() => relationEdgesOfDocuments(documents)),
     gitEntries: (project) => index.list(project),
     ...overrides
@@ -1095,7 +1089,7 @@ export const makeRecordingTicketIndex = (
 }
 
 export const PassthroughLibrary = Layer.mock(Library.Library, {
-  resolveSynced: (_orgSlug, _slug, body) => Effect.succeed(body),
+  syncedResolver: () => Effect.succeed((body) => Effect.succeed(body)),
   typeKeys: () => Effect.succeed(new Set<string>(BUILTIN_TYPE_KEYS)),
   untouchedBodyCheck: () => Effect.succeed((body) => body.trim() === ""),
   expandForCreate: (_orgSlug, _slug, key) =>

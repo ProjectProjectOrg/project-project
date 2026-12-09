@@ -2,9 +2,11 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react"
 import type { BulkTicketPatch } from "@pp/shared"
 import { Guide } from "@pp/ui/guide"
 import { useHotkey } from "@tanstack/react-hotkeys"
+import * as Equal from "effect/Equal"
 import * as Atom from "effect/reactivity/Atom"
 import type { AtomRegistry } from "effect/reactivity/AtomRegistry"
 import * as Schema from "effect/Schema"
+import * as Struct from "effect/Struct"
 import { AnimatePresence } from "motion/react"
 import {
   createContext,
@@ -201,6 +203,27 @@ const selectionScope = (registry: AtomRegistry, store: SelectionStore) =>
     }
   }) satisfies CommandScope
 
+const selectedFields = Struct.keys({
+  id: true,
+  title: true,
+  status: true,
+  priority: true,
+  type: true,
+  estimate: true,
+  tags: true,
+  assignees: true,
+  flag: true,
+  rank: true,
+  subTicketCount: true
+} satisfies Record<keyof SelectedTicket, true>)
+
+const sameSelected = (
+  known: SelectedTicket | undefined,
+  ticket: SelectedTicket
+) =>
+  known !== undefined &&
+  selectedFields.every((field) => Equal.equals(known[field], ticket[field]))
+
 export function SelectionOrder({
   entries,
   children
@@ -221,13 +244,13 @@ export function SelectionOrder({
       )
         continue
       store.views.set(entry.key, entry)
-      if (known.get(entry.key) === entry.ticket) continue
+      if (sameSelected(known.get(entry.key), entry.ticket)) continue
       if (!next) next = new Map(known)
       next.set(entry.key, entry.ticket)
     }
     if (!next) return
     registry.set(store.known, next)
-  })
+  }, [entries, store, registry])
   const [order] = useState(() => () => current.current)
   useLayoutEffect(() => {
     if (store === null) return undefined

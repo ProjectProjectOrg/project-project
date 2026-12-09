@@ -3,6 +3,7 @@ import { projectScope } from "@pp/server-core/access/testing"
 import * as TicketActivityFeed from "@pp/server-core/activity/TicketActivityFeed"
 import * as Comments from "@pp/server-core/comments/Comments"
 import * as TicketSubscriptions from "@pp/server-core/subscriptions/TicketSubscriptions"
+import { makeTicketDocument } from "@pp/server-core/tickets/testing"
 import * as TicketQueries from "@pp/server-core/tickets/TicketQueries"
 import { NotFound, ProjectScope, TicketId } from "@pp/shared"
 import * as Effect from "effect/Effect"
@@ -13,18 +14,32 @@ import { contentBundle } from "./contentBundle"
 const readable = TicketId.make("T-1")
 const gone = TicketId.make("T-2")
 
+const read = (id: string) =>
+  id === readable
+    ? Effect.succeed(makeTicketDocument(id))
+    : Effect.fail(new NotFound())
+
 const services = Layer.mergeAll(
-  Layer.mock(TicketQueries.TicketQueries, {}),
+  Layer.mock(TicketQueries.TicketQueries, {
+    prepareContent: () =>
+      Effect.succeed({
+        read,
+        detail: () => Effect.die("unexpected detail"),
+        children: () => Effect.die("unexpected children")
+      })
+  }),
   Layer.mock(TicketActivityFeed.TicketActivityFeed, {}),
   Layer.mock(Comments.Comments, {
-    list: (id) =>
-      id === readable ? Effect.succeed([]) : Effect.fail(new NotFound())
+    prepareList: (_ids, read) =>
+      Effect.succeed((id: TicketId) => Effect.as(read(id), []))
   }),
   Layer.mock(TicketSubscriptions.TicketSubscriptions, {
-    list: (id) =>
-      id === readable
-        ? Effect.succeed({ subscribed: false, subscribers: [] })
-        : Effect.fail(new NotFound())
+    prepareList: () =>
+      Effect.succeed((id: string) =>
+        id === readable
+          ? Effect.succeed({ subscribed: false, subscribers: [] })
+          : Effect.fail(new NotFound())
+      )
   }),
   Layer.succeed(ProjectScope, projectScope("member", "developer"))
 )

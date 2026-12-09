@@ -3,12 +3,17 @@ import { RegistryContext } from "@effect/atom-react"
 import { TicketId } from "@pp/shared"
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react"
 import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
+import * as Atom from "effect/reactivity/Atom"
 import * as Registry from "effect/reactivity/AtomRegistry"
 import * as Schema from "effect/Schema"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
+import { Keys, projectScope } from "@/api/keys"
 import { stubFetch } from "@/api/testFetch"
+import { fireMutation, viewMutation } from "@/api/viewMutation"
 import { comments, commentsRequest } from "@/features/comments/atoms/comments"
 
 import { useProjectChanges } from "./useProjectChanges"
@@ -99,7 +104,7 @@ const mountComments = async () => {
 
 it("refreshes comments only when the first connection receives a change that names them", async () => {
   const { wrapper, reads } = await mountComments()
-  renderHook(() => useProjectChanges("org", "project", () => {}), { wrapper })
+  renderHook(() => useProjectChanges("org", "project"), { wrapper })
   expect(latest().url).toBe("/api/orgs/org/projects/project/tickets/events")
 
   open()
@@ -112,7 +117,7 @@ it("refreshes comments only when the first connection receives a change that nam
 
 it("catches up once on the first heartbeat without repeating the opening reads", async () => {
   const { wrapper, reads } = await mountComments()
-  renderHook(() => useProjectChanges("org", "project", () => {}), { wrapper })
+  renderHook(() => useProjectChanges("org", "project"), { wrapper })
   open()
   await act(async () => {})
   expect(reads()).toBe(1)
@@ -125,7 +130,7 @@ it("catches up once on the first heartbeat without repeating the opening reads",
 
 it("closes while hidden and catches up on reopening", async () => {
   const { wrapper, reads } = await mountComments()
-  renderHook(() => useProjectChanges("org", "project", () => {}), { wrapper })
+  renderHook(() => useProjectChanges("org", "project"), { wrapper })
   const first = latest()
   open()
 
@@ -139,14 +144,13 @@ it("closes while hidden and catches up on reopening", async () => {
 
 it("catches up when returning to a project with retained reads", async () => {
   const { wrapper, reads } = await mountComments()
-  const first = renderHook(
-    () => useProjectChanges("org", "project", () => {}),
-    { wrapper }
-  )
+  const first = renderHook(() => useProjectChanges("org", "project"), {
+    wrapper
+  })
   open()
   first.unmount()
 
-  renderHook(() => useProjectChanges("org", "project", () => {}), { wrapper })
+  renderHook(() => useProjectChanges("org", "project"), { wrapper })
   open()
   await waitFor(() => expect(reads()).toBe(2))
 })
@@ -158,7 +162,7 @@ it("refreshes a stale read once on returning to the tab, through the stream's ca
   vi.useFakeTimers({ toFake: ["Date"] })
   vi.setSystemTime(start)
   const { wrapper, reads } = await mountComments()
-  renderHook(() => useProjectChanges("org", "project", () => {}), { wrapper })
+  renderHook(() => useProjectChanges("org", "project"), { wrapper })
   open()
   vi.setSystemTime(start + 31_000)
 
@@ -173,7 +177,7 @@ const followFrom = async (start: number) => {
   vi.useFakeTimers({ toFake: ["Date"] })
   vi.setSystemTime(start)
   const { wrapper, reads } = await mountComments()
-  renderHook(() => useProjectChanges("org", "project", () => {}), { wrapper })
+  renderHook(() => useProjectChanges("org", "project"), { wrapper })
   open()
   return reads
 }
@@ -216,7 +220,7 @@ it("leaves returning to the tab to the stream again once it reconnects", async (
 it("reopens and catches up when the stream falls silent", async () => {
   const { wrapper, reads } = await mountComments()
   vi.useFakeTimers()
-  renderHook(() => useProjectChanges("org", "project", () => {}), { wrapper })
+  renderHook(() => useProjectChanges("org", "project"), { wrapper })
   const first = latest()
   open()
   advance(59_000)
@@ -231,24 +235,36 @@ it("reopens and catches up when the stream falls silent", async () => {
   await waitFor(() => expect(reads()).toBe(3))
 })
 
-it("rewarms once a second after changes and at most every ten seconds", async () => {
-  const { wrapper } = await mountComments()
-  const rewarm = vi.fn<() => void>()
-  vi.useFakeTimers()
-  renderHook(() => useProjectChanges("org", "project", rewarm), { wrapper })
-  const change = '[{"kind":"tickets","id":"T-1"}]'
+it("skips the stream's echo of this tab's own edit but not a teammate's edit after it", async () => {
+  const { wrapper, reads } = await mountComments()
+  renderHook(() => useProjectChanges("org", "project"), { wrapper })
+  open()
+  await act(() =>
+    fireMutation(
+      registry,
+      viewMutation(
+        Atom.optimistic(
+          Atom.make<AsyncResult.AsyncResult<number>>(AsyncResult.success(0))
+        ),
+        {
+          name: "comment",
+          predict: (value, _input: void) => value,
+          call: () => Effect.void,
+          confirm: (value) => value,
+          publish: () => [
+            Keys.comments(projectScope("org", "project"), ticketId)
+          ]
+        }
+      ),
+      undefined
+    )
+  )
+  await waitFor(() => expect(reads()).toBe(2))
 
+  const change = '[{"kind":"comments","id":"T-1"}]'
   send(change)
-  advance(999)
-  expect(rewarm).not.toHaveBeenCalled()
-  advance(1)
-  expect(rewarm).toHaveBeenCalledTimes(1)
-
+  await act(async () => {})
+  expect(reads()).toBe(2)
   send(change)
-  advance(5_000)
-  send(change)
-  advance(4_999)
-  expect(rewarm).toHaveBeenCalledTimes(1)
-  advance(1)
-  expect(rewarm).toHaveBeenCalledTimes(2)
+  await waitFor(() => expect(reads()).toBe(3))
 })

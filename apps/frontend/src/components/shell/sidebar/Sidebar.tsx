@@ -4,9 +4,10 @@ import {
   useLocation,
   useMatches,
   useParams,
+  useRouter,
   useSearch
 } from "@tanstack/react-router"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 import { SettingsSidebar } from "@/components/shell/settings/SettingsSidebar"
 import { AppRail } from "@/components/shell/sidebar/AppRail"
@@ -121,14 +122,12 @@ export function SidebarContent({ user }: Readonly<{ user: User }>) {
 function useSidebarRoute(user: User) {
   const { orgSlug: routeOrgSlug, slug } = useParams({ strict: false })
   const orgSlug = routeOrgSlug ?? user.activeOrgSlug
-  const location = useLocation()
-  const { sprint } = useSearch({ strict: false })
+  const pathname = useLocation({ select: (location) => location.pathname })
+  const sprint = useSearch({ strict: false, select: (search) => search.sprint })
   const inSettings = useMatches({
     select: (matches) => isSettingsPath(matches.at(-1)?.pathname ?? "")
   })
-  const [backHref, setBackHref] = useState<string | null>(null)
-  if (!isSettingsPath(location.pathname) && backHref !== location.href)
-    setBackHref(location.href)
+  const backHref = useSettingsBackHref()
 
   // In settings the rail switches projects: the one the settings show is
   // lit, and every tile opens its own project's settings.
@@ -137,7 +136,7 @@ function useSidebarRoute(user: User) {
     slug ?? null
   )
   const scope = settingsScope(
-    sidebarScope(location.pathname, orgSlug, sprint),
+    sidebarScope(pathname, orgSlug, sprint),
     inSettings,
     settingsProject
   )
@@ -163,4 +162,22 @@ function useSidebarRoute(user: User) {
     project,
     panelKey
   }
+}
+
+function useSettingsBackHref() {
+  const router = useRouter()
+  const [backHref, setBackHref] = useState<string | null>(null)
+  useEffect(
+    () =>
+      router.subscribe("onBeforeNavigate", ({ fromLocation, toLocation }) => {
+        if (
+          fromLocation !== undefined &&
+          !isSettingsPath(fromLocation.pathname) &&
+          isSettingsPath(toLocation.pathname)
+        )
+          setBackHref(fromLocation.href)
+      }),
+    [router]
+  )
+  return backHref
 }

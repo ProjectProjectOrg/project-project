@@ -1,7 +1,7 @@
 import { useRender } from "@base-ui/react/use-render"
 import {
   AnimatePresence,
-  motion,
+  m as motion,
   useReducedMotion,
   type Variants
 } from "motion/react"

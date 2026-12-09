@@ -1,10 +1,5 @@
 import { useHotkey, type AppHotkey } from "@tanstack/react-hotkeys"
-import {
-  $createRangeSelection,
-  $getRoot,
-  $setSelection,
-  type LexicalEditor
-} from "lexical"
+import type { LexicalEditor } from "lexical"
 import {
   useCallback,
   useEffect,
@@ -14,6 +9,9 @@ import {
   type RefObject
 } from "react"
 import { flushSync } from "react-dom"
+
+let caret: typeof import("./place-caret") | undefined
+const loadCaret = async () => (caret ??= await import("./place-caret"))
 
 export function useEditMode({
   editorRef,
@@ -29,6 +27,10 @@ export function useEditMode({
 }>) {
   const [editing, setEditing] = useState(initial)
   const wasEditingRef = useRef(editing)
+
+  useEffect(() => {
+    void loadCaret().catch(() => {})
+  }, [])
 
   useEffect(() => {
     const wasEditing = wasEditingRef.current
@@ -50,23 +52,8 @@ export function useEditMode({
       editor.setEditable(true)
       setEditing(true)
     })
-    editor.update(
-      () => {
-        if (range === null) {
-          $getRoot().selectEnd()
-          return
-        }
-        const selection = $createRangeSelection()
-        selection.applyDOMRange(range)
-        $setSelection(selection)
-      },
-      { discrete: true }
-    )
-    editor.focus(() => {
-      const caret = window.getSelection()?.focusNode
-      const around = caret instanceof Element ? caret : caret?.parentElement
-      around?.scrollIntoView({ block: "nearest" })
-    })
+    if (caret !== undefined) caret.placeCaret(editor, range)
+    else void loadCaret().then(({ placeCaret }) => placeCaret(editor, range))
   }, [editorRef])
 
   const stopEditing = useCallback(() => {

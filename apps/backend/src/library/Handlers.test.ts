@@ -144,7 +144,7 @@ const fakeLibrary: Library.Library["Service"] = {
   expandForCreate: () => Effect.die("unexpected"),
   typeKeys: () => Effect.die("unexpected"),
   untouchedBodyCheck: () => Effect.die("unexpected"),
-  resolveSynced: () => Effect.die("unexpected")
+  syncedResolver: () => Effect.die("unexpected")
 }
 
 const services = Context.make(Library.Library, fakeLibrary)

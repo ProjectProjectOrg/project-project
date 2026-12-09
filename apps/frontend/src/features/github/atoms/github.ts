@@ -15,11 +15,13 @@ import type {
 } from "@pp/shared"
 import { TicketId } from "@pp/shared"
 import * as Effect from "effect/Effect"
+import * as Equal from "effect/Equal"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as Reactivity from "effect/reactivity/Reactivity"
+import * as Record from "effect/Record"
 
 import { Api } from "@/api/Api"
 import { Keys, projectScope } from "@/api/keys"
@@ -171,6 +173,23 @@ export const projectGitStates = Atom.family((req: ProjectRequest) =>
       (refresh) => refresh(gitStatesSnapshot(req))
     )
   )
+)
+
+export const ticketGitState = Atom.family(
+  ({ req, id }: GitStateMutationRequest) =>
+    Atom.readable((get) => {
+      const states = get(projectGitStates(req))
+      return Option.match(AsyncResult.value(states), {
+        onNone: () => ({ loaded: false, waiting: states.waiting }) as const,
+        onSome: (value) =>
+          ({
+            loaded: true,
+            state: Record.get(value.states, id),
+            stack: value.stacks?.[id],
+            waiting: states.waiting
+          }) as const
+      })
+    }).pipe(Atom.withEquality(Equal.equals))
 )
 
 export const projectGitStatesWaiting = Atom.family((req: ProjectRequest) =>

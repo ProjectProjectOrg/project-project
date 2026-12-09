@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "motion/react"
+import { AnimatePresence, m as motion } from "motion/react"
 import { useEffect, useRef, type ReactNode, type RefObject } from "react"
 
 import { keepInPlace } from "../lib/keepInPlace"

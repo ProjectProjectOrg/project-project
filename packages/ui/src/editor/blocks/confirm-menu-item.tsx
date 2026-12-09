@@ -1,4 +1,4 @@
-import { motion } from "motion/react"
+import { m as motion } from "motion/react"
 
 import { Button } from "../../components/button"
 import { DropdownMenuItem } from "../../components/dropdown-menu"

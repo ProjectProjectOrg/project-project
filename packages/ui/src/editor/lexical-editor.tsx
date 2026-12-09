@@ -31,6 +31,7 @@ import {
 } from "lexical"
 import {
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useMemo,
@@ -38,6 +39,7 @@ import {
   useState,
   type RefObject
 } from "react"
+import { flushSync } from "react-dom"
 
 import { CaretRevealPlugin } from "../editor/caret-reveal-plugin"
 import { ChecklistClickExtension } from "../editor/checklist-click-extension"
@@ -86,6 +88,9 @@ import {
   type SaveStatus
 } from "./save-queue"
 import { SlashMenuPlugin } from "./slash-menu/slash-menu-plugin"
+
+const DRAFT_EXPORT_MS = 200
+const HAS_TEXT = /\S/
 
 const NO_LIBRARY = resolveLibrary(
   { org: EMPTY_LAYER, project: null },
@@ -237,13 +242,29 @@ export function LexicalEditor({
 
   const liveRef = useRef(markdown)
   const onChangeRef = useRef(onChange)
+  const onDraftChangeRef = useRef(onDraftChange)
   const onStatusChangeRef = useRef(onStatusChange)
+  const onSubmitRef = useRef(onSubmit)
   const scheduleRef = useRef<() => void>(() => {})
+  const editorInstanceRef = useRef<LexicalEditorType | null>(null)
   onChangeRef.current = onChange
+  onDraftChangeRef.current = onDraftChange
   onStatusChangeRef.current = onStatusChange
+  onSubmitRef.current = onSubmit
 
-  function setStatus(s: SaveStatus) {
-    onStatusChangeRef.current?.(s)
+  const exportPendingRef = useRef(false)
+  const unsavedRef = useRef(false)
+  const queueStatusRef = useRef<SaveStatus>("idle")
+  const shownStatusRef = useRef<SaveStatus>("idle")
+
+  function showStatus() {
+    const next =
+      exportPendingRef.current || unsavedRef.current
+        ? "dirty"
+        : queueStatusRef.current
+    if (next === shownStatusRef.current) return
+    shownStatusRef.current = next
+    onStatusChangeRef.current?.(next)
   }
 
   const saveQueueRef = useRef<ReturnType<
@@ -253,7 +274,11 @@ export function LexicalEditor({
     saveQueueRef.current = createCoalescedSaveQueue({
       save: (next) => onChangeRef.current?.(next),
       schedule: () => scheduleRef.current(),
-      onStatus: setStatus,
+      onStatus: (status) => {
+        if (status === "saving") unsavedRef.current = false
+        queueStatusRef.current = status
+        showStatus()
+      },
       onError: (error) => {
         Effect.runFork(Effect.logError("[LexicalEditor] save failed", error))
       }
@@ -261,14 +286,46 @@ export function LexicalEditor({
   }
   const saveQueue = saveQueueRef.current
 
-  const saveDebouncer = useDebouncer(() => saveQueue.flush(), {
-    wait: debounceMs,
-    onUnmount: (d) => {
-      d.cancel()
-      saveQueue.unmount()
-    }
+  const exportDebouncer = useDebouncer(() => exportDraft(), {
+    wait: DRAFT_EXPORT_MS
   })
+
+  function exportDraft() {
+    exportDebouncer.cancel()
+    const editor = editorInstanceRef.current
+    if (!exportPendingRef.current || editor === null) return
+    exportPendingRef.current = false
+    const next = editor
+      .getEditorState()
+      .read(() => $convertToMarkdownString(), { editor })
+    const changed = nextMarkdownChange(liveRef.current, next)
+    if (changed !== null) {
+      liveRef.current = changed
+      unsavedRef.current = true
+      saveQueue.enqueue(changed)
+      onDraftChangeRef.current?.(changed)
+    }
+    showStatus()
+  }
+
+  const saveDebouncer = useDebouncer(
+    () => {
+      exportDraft()
+      void saveQueue.flush()
+    },
+    {
+      wait: debounceMs,
+      onUnmount: (d) => {
+        d.cancel()
+        exportDraft()
+        saveQueue.unmount()
+      }
+    }
+  )
   scheduleRef.current = () => saveDebouncer.maybeExecute()
+
+  const [submit] = useState(() => () => onSubmitRef.current?.())
+  const flushDraft = useEffectEvent(exportDraft)
 
   const wrapperRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -282,12 +339,21 @@ export function LexicalEditor({
     }
     const focusOut = () => {
       content.spellcheck = false
+      flushDraft()
+    }
+    const submitShortcut = (event: KeyboardEvent) => {
+      if (event.key !== "Enter" || (!event.metaKey && !event.ctrlKey)) return
+      if (!(event.target instanceof Node) || !wrapper.contains(event.target))
+        return
+      flushSync(flushDraft)
     }
     wrapper.addEventListener("focusin", focusIn)
     wrapper.addEventListener("focusout", focusOut)
+    window.addEventListener("keydown", submitShortcut, true)
     return () => {
       wrapper.removeEventListener("focusin", focusIn)
       wrapper.removeEventListener("focusout", focusOut)
+      window.removeEventListener("keydown", submitShortcut, true)
     }
   }, [])
 
@@ -363,7 +429,7 @@ export function LexicalEditor({
           ) : null}
           {onSubmit !== undefined ? (
             <>
-              <SubmitShortcutPlugin onSubmit={onSubmit} />
+              <SubmitShortcutPlugin onSubmit={submit} />
               <span id={submitHint} className="sr-only">
                 {m.editor_submit_hint()}
               </span>
@@ -391,19 +457,16 @@ export function LexicalEditor({
           )}
           <OnChangePlugin
             onChange={(editorState, editor) => {
-              editorState.read(
-                () => {
-                  const next = $convertToMarkdownString()
-                  const changed = nextMarkdownChange(liveRef.current, next)
-                  if (changed === null) return
-                  liveRef.current = changed
-                  onDraftChange?.(next)
-                  saveQueue.enqueue(changed)
-                  setStatus("dirty")
-                  scheduleRef.current()
-                },
+              editorInstanceRef.current = editor
+              exportPendingRef.current = true
+              const blank = editorState.read(
+                () => !HAS_TEXT.test($getRoot().getTextContent()),
                 { editor }
               )
+              if (blank || !HAS_TEXT.test(liveRef.current)) exportDraft()
+              else exportDebouncer.maybeExecute()
+              showStatus()
+              scheduleRef.current()
             }}
             ignoreSelectionChange
           />

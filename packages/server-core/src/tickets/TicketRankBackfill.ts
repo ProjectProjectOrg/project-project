@@ -132,7 +132,7 @@ export const backfillTicketRanks = Effect.gen(function* () {
           )
         )
       ),
-    { discard: true }
+    { concurrency: 8, discard: true }
   )
 })
 

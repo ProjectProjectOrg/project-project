@@ -841,10 +841,13 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
       const project = yield* index.projectFor(organizationId, organizationId)
       yield* maintenance.rebuildProject(project)
 
-      const blocker = yield* index.relationsOf(project, "T-2")
-      expect(blocker.blocking.map((ticket) => ticket.id)).toEqual(["T-1"])
-      const waiting = yield* index.relationsOf(project, "T-1")
-      expect(waiting.blockedBy.map((ticket) => ticket.id)).toEqual(["T-2"])
+      const relations = yield* index.relationsOfMany(project, ["T-1", "T-2"])
+      expect(relations.get("T-2")?.blocking.map((ticket) => ticket.id)).toEqual(
+        ["T-1"]
+      )
+      expect(
+        relations.get("T-1")?.blockedBy.map((ticket) => ticket.id)
+      ).toEqual(["T-2"])
     }).pipe(
       Effect.provide(
         TicketIndexServices.layer.pipe(
@@ -1019,24 +1022,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
       email: `${userId}@example.com`,
       name: "Linked User",
       username: "linked-user",
-      image: null,
-      createdAt: nativeCreatedAt,
-      activeOrgSlug: orgSlug,
-      personalGithub: { connected: false as const },
-      settings: {
-        avatarSource: null,
-        editorPreference: "github" as const,
-        chipColors: "flat" as const
-      },
-      personalEverhour: {
-        connected: false as const,
-        everhourUserId: null,
-        name: null,
-        email: null,
-        lastVerifiedAt: null,
-        lastCheckError: null
-      },
-      avatarOptions: []
+      image: null
     }
     const commentsLayer = Comments.layer.pipe(
       Layer.provide(
@@ -1047,7 +1033,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
           Layer.mock(ProjectMembers.ProjectMembers, {}),
           Layer.mock(TicketIndex.TicketIndex, {}),
           Layer.mock(Users.Users, {
-            fullByIds: () => Effect.succeed([author])
+            findManyByIds: () => Effect.succeed([author])
           }),
           DatabaseLive,
           BunCrypto.layer
@@ -3634,6 +3620,196 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
         )
       )
       expect(git.map((entry) => entry.id)).toEqual(["T-1", "T-2", "T-3"])
+    }).pipe(Effect.scoped, Effect.provide(TestLayer))
+  )
+
+  it.effect(
+    "previews each project's latest assigned tickets with the full count",
+    () =>
+      Effect.gen(function* () {
+        const organizationId = yield* seedRebuildProject
+        const index = yield* TicketIndex.TicketIndex
+        const project = yield* index.projectFor(organizationId, organizationId)
+        yield* Effect.forEach(
+          ["T-1", "T-2", "T-3"],
+          (id, day) =>
+            index.upsertTicket(
+              project,
+              indexedDocument(id, {
+                assignees: ["viewer"],
+                updatedAt: isoDate(`2026-01-0${day + 1}T00:00:00.000Z`)
+              })
+            ),
+          { discard: true }
+        )
+        yield* index.upsertTicket(project, indexedDocument("T-4"))
+
+        const previews = yield* index.assignedPerProject([project], {
+          viewerId: "viewer",
+          doneAfter: null,
+          perProject: 2
+        })
+
+        expect(
+          previews.map((preview) => ({
+            total: preview.total,
+            ids: preview.entries.map((entry) => entry.id)
+          }))
+        ).toEqual([{ total: 3, ids: ["T-3", "T-2"] }])
+      }).pipe(Effect.scoped, Effect.provide(TestLayer))
+  )
+
+  it.effect(
+    "lists touched tickets by the viewer's latest activity, untimed last",
+    () =>
+      Effect.gen(function* () {
+        const organizationId = yield* seedRebuildProject
+        const index = yield* TicketIndex.TicketIndex
+        const project = yield* index.projectFor(organizationId, organizationId)
+        yield* Effect.forEach(
+          [
+            indexedDocument("T-1", {
+              createdBy: "viewer",
+              createdAt: isoDate("2026-01-01T00:00:00.000Z")
+            }),
+            indexedDocument("T-2", { assignees: ["viewer"] }),
+            indexedDocument("T-3", {
+              createdBy: "viewer",
+              createdAt: isoDate("2026-03-01T00:00:00.000Z")
+            }),
+            indexedDocument("T-4")
+          ],
+          (document) => index.upsertTicket(project, document),
+          { discard: true }
+        )
+
+        const touched = (limit: number) =>
+          index
+            .touchedBy([project], {
+              viewerId: "viewer",
+              gitProjectIds: [],
+              limit
+            })
+            .pipe(Effect.map((rows) => rows.map((row) => row.entry.id)))
+
+        expect(yield* touched(10)).toEqual(["T-3", "T-1", "T-2"])
+        expect(yield* touched(2)).toEqual(["T-3", "T-1"])
+      }).pipe(Effect.scoped, Effect.provide(TestLayer))
+  )
+
+  it.effect(
+    "finds touched tickets whose latest activity is newer than the viewer's own",
+    () =>
+      Effect.gen(function* () {
+        const organizationId = yield* seedRebuildProject
+        const index = yield* TicketIndex.TicketIndex
+        const project = yield* index.projectFor(organizationId, organizationId)
+        const stale = {
+          createdAt: isoDate("2025-12-01T00:00:00.000Z"),
+          updatedAt: isoDate("2025-12-01T00:00:00.000Z")
+        }
+        yield* Effect.forEach(
+          [
+            indexedDocument("T-1", {
+              createdBy: "viewer",
+              createdAt: isoDate("2026-01-01T00:00:00.000Z"),
+              updatedAt: isoDate("2026-01-01T00:00:00.000Z")
+            }),
+            indexedDocument("T-2", {
+              createdBy: "viewer",
+              createdAt: isoDate("2026-01-02T00:00:00.000Z"),
+              updatedAt: isoDate("2026-01-02T00:00:00.000Z")
+            }),
+            indexedDocument("T-5", { ...stale, assignees: ["viewer"] }),
+            indexedDocument("T-6", stale),
+            indexedDocument("T-7", { ...stale, assignees: ["viewer"] })
+          ],
+          (document) => index.upsertTicket(project, document),
+          { discard: true }
+        )
+        yield* withClient((client) =>
+          client.query(
+            `insert into ticket_activity
+               (id, project_id, ticket_id, occurred_at, actor_kind, actor_source, cause, change)
+             values
+               (gen_random_uuid(), $1, 'T-5', '2026-03-01T00:00:00Z', 'system', 'automation', null,
+                 '{"kind":"status_changed","from":"todo","to":"in_progress"}'),
+               (gen_random_uuid(), $1, 'T-5', '2026-04-01T00:00:00Z', 'system', 'automation', null,
+                 '{"kind":"status_changed","from":"in_progress","to":"done"}'),
+               (gen_random_uuid(), $1, 'T-6', '2026-05-01T00:00:00Z', 'system', 'automation', null,
+                 '{"kind":"assignees_changed","added":["viewer"],"removed":[]}'),
+               (gen_random_uuid(), $1, 'T-7', '2026-06-01T00:00:00Z', 'system', 'github', 'git_automation',
+                 '{"kind":"status_changed","from":"todo","to":"done"}')`,
+            [project.projectId]
+          )
+        )
+
+        const touched = yield* index.touchedBy([project], {
+          viewerId: "viewer",
+          gitProjectIds: [],
+          limit: 2
+        })
+
+        expect(touched.map((row) => row.entry.id)).toEqual(["T-5", "T-2"])
+        expect(touched[0].statusEvent?.occurredAt.toISOString()).toBe(
+          "2026-04-01T00:00:00.000Z"
+        )
+      }).pipe(Effect.scoped, Effect.provide(TestLayer))
+  )
+
+  it.effect("breaks touched activity ties by update time, then ticket id", () =>
+    Effect.gen(function* () {
+      const organizationId = yield* seedRebuildProject
+      const index = yield* TicketIndex.TicketIndex
+      const project = yield* index.projectFor(organizationId, organizationId)
+      yield* Effect.forEach(
+        [
+          ["T-1", "2026-02-03T00:00:00.000Z"],
+          ["T-2", "2026-02-02T00:00:00.000Z"],
+          ["T-3", "2026-02-02T00:00:00.000Z"],
+          ["T-4", "2026-02-01T00:00:00.000Z"]
+        ] as const,
+        ([id, updatedAt]) =>
+          index.upsertTicket(
+            project,
+            indexedDocument(id, {
+              createdBy: "viewer",
+              createdAt: isoDate("2026-01-01T00:00:00.000Z"),
+              updatedAt: isoDate(updatedAt)
+            })
+          ),
+        { discard: true }
+      )
+
+      const touched = yield* index.touchedBy([project], {
+        viewerId: "viewer",
+        gitProjectIds: [],
+        limit: 3
+      })
+
+      expect(touched.map((row) => row.entry.id)).toEqual(["T-1", "T-3", "T-2"])
+    }).pipe(Effect.scoped, Effect.provide(TestLayer))
+  )
+
+  it.effect("counts and finds tickets by tag", () =>
+    Effect.gen(function* () {
+      const organizationId = yield* seedRebuildProject
+      const index = yield* TicketIndex.TicketIndex
+      const project = yield* index.projectFor(organizationId, organizationId)
+      yield* Effect.forEach(
+        [
+          indexedDocument("T-1", { tags: [tagName("bug"), tagName("ui")] }),
+          indexedDocument("T-2", { tags: [tagName("bug")] }),
+          indexedDocument("T-3")
+        ],
+        (document) => index.upsertTicket(project, document),
+        { discard: true }
+      )
+
+      expect(yield* index.tagUsageCounts(project)).toEqual({ bug: 2, ui: 1 })
+      expect(
+        [...(yield* index.findTicketIdsByTag(project, "bug"))].toSorted()
+      ).toEqual(["T-1", "T-2"])
     }).pipe(Effect.scoped, Effect.provide(TestLayer))
   )
 })

@@ -16,6 +16,7 @@ import {
 import type { IconComponent } from "@pp/ui/lib/icon"
 import * as DateTime from "effect/DateTime"
 import * as Result from "effect/reactivity/AsyncResult"
+import * as Atom from "effect/reactivity/Atom"
 
 import { currentUserId } from "@/features/auth/atoms/auth"
 import {
@@ -71,9 +72,14 @@ export const FILTER_DIMENSION_META: Readonly<
 
 type Draft = Omit<FilterOption, "key" | "chosen">
 
+const idleEpics = Atom.make<Atom.Type<ReturnType<typeof projectEpics>>>(
+  Result.initial()
+)
+
 export function useFilterOptions(
   dimensions: ReadonlyArray<FilterDimension>,
-  filter: TicketFilter
+  filter: TicketFilter,
+  loadEpics: boolean
 ) {
   const { orgSlug, slug } = useProjectRoute()
   const project = useProject()
@@ -82,7 +88,9 @@ export function useFilterOptions(
   const sprintsResult = useAtomValue(
     sprintList(sprintListRequest(orgSlug, slug))
   )
-  const epicsResult = useAtomValue(projectEpics(epicsRequest(orgSlug, slug)))
+  const epicsResult = useAtomValue(
+    loadEpics ? projectEpics(epicsRequest(orgSlug, slug)) : idleEpics
+  )
   const types = useTicketTypes(orgSlug, slug)
   const tags = Result.isSuccess(tagsResult) ? tagsResult.value : []
   const sprints = Result.isSuccess(sprintsResult)

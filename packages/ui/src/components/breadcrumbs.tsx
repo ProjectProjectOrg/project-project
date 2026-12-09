@@ -1,5 +1,5 @@
 import { useRender } from "@base-ui/react/use-render"
-import { motion, useReducedMotion } from "motion/react"
+import { m as motion, useReducedMotion } from "motion/react"
 import {
   Children,
   cloneElement,

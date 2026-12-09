@@ -1,7 +1,7 @@
 import {
   ProjectScope,
   type TicketDetail,
-  type User,
+  type UserSummary,
   extractAttachmentRefs
 } from "@pp/shared"
 import * as Context from "effect/Context"
@@ -21,6 +21,10 @@ import {
   type TicketReadError
 } from "./ticketPresentation"
 import type { TicketProject } from "./ticketProject"
+
+export type TicketDocumentReader = (
+  id: string
+) => Effect.Effect<TicketDocs.TicketDocument, TicketReadError>
 
 export class TicketView extends Context.Service<
   TicketView,
@@ -70,10 +74,12 @@ const make = Effect.gen(function* () {
     view: GitView,
     branchDeletedAt: Date | null = null
   ) {
-    const found = yield* users.fullByIds([
+    const found = yield* users.findManyByIds([
       ...new Set([document.createdBy, document.updatedBy])
     ])
-    const byId = new Map<string, User>(found.map((user) => [user.id, user]))
+    const byId = new Map<string, UserSummary>(
+      found.map((user) => [user.id, user])
+    )
     const scope = yield* ProjectScope
     const [relations, hierarchy] = yield* Effect.all(
       [

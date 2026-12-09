@@ -1,68 +1,56 @@
 import { RegistryContext } from "@effect/atom-react"
-import { BacklogGrouping, pickActiveSprint } from "@pp/shared"
+import { pickActiveSprint } from "@pp/shared"
 import { useRouter } from "@tanstack/react-router"
 import * as Result from "effect/reactivity/AsyncResult"
-import { use, useCallback, useEffect } from "react"
+import { use, useEffect } from "react"
 
 import {
   sprintList,
   sprintListRequest
 } from "@/features/sprints/atoms/sprintList"
+import { readViewPreference } from "@/hooks/useViewPreference"
+
+const WARM_DELAY_MS = 1000
 
 export function useWarmProjectViews(orgSlug: string, slug: string) {
   const router = useRouter()
   const registry = use(RegistryContext)
 
-  const warmProject = useCallback(() => {
-    const params = { orgSlug, slug }
-    void router.preloadRoute({
-      to: "/orgs/$orgSlug/projects/$slug/sprints",
-      params
-    })
-    void router.preloadRoute({
-      to: "/orgs/$orgSlug/projects/$slug",
-      params,
-      search: { view: "board" }
-    })
-    for (const group of BacklogGrouping.literals)
+  useEffect(() => {
+    const warm = () => {
+      const params = { orgSlug, slug }
+      void router.preloadRoute({
+        to: "/orgs/$orgSlug/projects/$slug/sprints",
+        params
+      })
       void router.preloadRoute({
         to: "/orgs/$orgSlug/projects/$slug",
         params,
-        search: { view: "list", group }
+        search: {
+          view:
+            readViewPreference(orgSlug, slug, "backlog") === "board"
+              ? "list"
+              : "board"
+        }
       })
-    const sprints = registry.get(sprintList(sprintListRequest(orgSlug, slug)))
-    const active = Result.isSuccess(sprints)
-      ? pickActiveSprint(sprints.value)
-      : null
-    if (active !== null)
-      void router.preloadRoute({
-        to: "/orgs/$orgSlug/projects/$slug/sprints/$groupId",
-        params: { ...params, groupId: active.id }
-      })
-  }, [router, registry, orgSlug, slug])
-
-  useEffect(() => {
+      const sprints = registry.get(sprintList(sprintListRequest(orgSlug, slug)))
+      const active = Result.isSuccess(sprints)
+        ? pickActiveSprint(sprints.value)
+        : null
+      if (active !== null)
+        void router.preloadRoute({
+          to: "/orgs/$orgSlug/projects/$slug/sprints/$groupId",
+          params: { ...params, groupId: active.id }
+        })
+    }
+    let idle: number | undefined
     const timer = window.setTimeout(() => {
-      void router.preloadRoute({
-        to: "/orgs/$orgSlug/inbox",
-        params: { orgSlug }
-      })
-      void router.preloadRoute({
-        to: "/orgs/$orgSlug/projects",
-        params: { orgSlug }
-      })
-      warmProject()
-    }, 1000)
-    return () => window.clearTimeout(timer)
-  }, [router, orgSlug, warmProject])
-
-  return useCallback(() => {
-    router.clearCache({
-      filter: (match) =>
-        "slug" in match.params &&
-        match.params.orgSlug === orgSlug &&
-        match.params.slug === slug
-    })
-    warmProject()
-  }, [router, orgSlug, slug, warmProject])
+      if (typeof requestIdleCallback === "undefined") warm()
+      else idle = requestIdleCallback(warm)
+    }, WARM_DELAY_MS)
+    return () => {
+      window.clearTimeout(timer)
+      if (idle !== undefined) cancelIdleCallback(idle)
+    }
+  }, [router, registry, orgSlug, slug])
 }

@@ -7,7 +7,7 @@ import { Input } from "@pp/ui/input"
 import { transitions } from "@pp/ui/lib/springs"
 import { Popover, PopoverContent, PopoverTrigger } from "@pp/ui/popover"
 import { TextSwap } from "@pp/ui/text-swap"
-import { motion } from "motion/react"
+import { m as motion } from "motion/react"
 import { useState } from "react"
 
 const USER_TOGGLES = new Set(["trigger-press", "escape-key", "outside-press"])

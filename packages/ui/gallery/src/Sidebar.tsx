@@ -6,7 +6,7 @@ import {
 } from "@pp/ui/hooks/useFluidHover"
 import { spring } from "@pp/ui/lib/springs"
 import { cn } from "@pp/ui/lib/utils"
-import { motion, useReducedMotion } from "motion/react"
+import { m as motion, useReducedMotion } from "motion/react"
 import { useRef, type MouseEvent } from "react"
 
 import { groups, pages, type Page } from "./registry"

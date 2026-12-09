@@ -9,7 +9,7 @@ import {
   type SerializedLexicalNode,
   type Spread
 } from "lexical"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
+import { AnimatePresence, m as motion, useReducedMotion } from "motion/react"
 import { useCallback, useLayoutEffect, useRef, type ReactElement } from "react"
 
 import { DropdownMenuItem } from "../../components/dropdown-menu"

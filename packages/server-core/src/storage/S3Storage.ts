@@ -1,3 +1,6 @@
+// @effect-diagnostics-next-line nodeBuiltinImport:off
+import { createHash } from "node:crypto"
+
 import {
   DeleteObjectCommand,
   GetObjectCommand,
@@ -194,223 +197,278 @@ const attempt = <A>(run: () => Promise<A>) =>
     }
   })
 
-const withClientEffect = Effect.fn("S3Storage.withClientEffect")(function* <A>(
-  connection: S3Connection,
-  use: (client: S3Client) => Effect.Effect<A, S3Unavailable>
-) {
-  yield* decodeS3Endpoint(connection.endpoint).pipe(
-    Effect.mapError(
-      () =>
-        new S3Unavailable({
-          reason:
-            "Storage endpoint must use HTTPS, or HTTP on localhost for local development.",
-          retryable: false
-        })
+const MAX_POOLED_CLIENTS = 64
+
+const connectionFingerprint = (connection: S3Connection) =>
+  createHash("sha256")
+    .update(
+      JSON.stringify([
+        connection.endpoint,
+        connection.region,
+        connection.forcePathStyle,
+        connection.accessKeyId,
+        connection.secretAccessKey
+      ])
     )
-  )
-  return yield* Effect.acquireUseRelease(
-    Effect.sync(() => clientFor(connection)),
-    use,
-    (client) => Effect.sync(() => client.destroy())
-  )
-})
+    .digest("base64")
 
-const withClient = Effect.fn("S3Storage.withClient")(function* <A>(
-  connection: S3Connection,
-  use: (client: S3Client) => Promise<A>
-) {
-  return yield* withClientEffect(connection, (client) =>
-    attempt(() => use(client))
+const make = Effect.gen(function* () {
+  const pool = new Map<string, S3Client>()
+  const inUse = new Map<S3Client, number>()
+  const retired = new Set<S3Client>()
+
+  const destroyIfIdle = (client: S3Client) => {
+    if (!retired.has(client) || inUse.has(client)) return
+    retired.delete(client)
+    client.destroy()
+  }
+
+  yield* Effect.addFinalizer(() =>
+    Effect.sync(() => {
+      for (const client of [...pool.values(), ...retired]) client.destroy()
+      pool.clear()
+      retired.clear()
+      inUse.clear()
+    })
   )
-})
 
-const putObject = Effect.fn("S3Storage.putObject")(function* (
-  connection: S3Connection,
-  key: string,
-  contentType: string,
-  bytes: Uint8Array
-) {
-  return yield* withClient(connection, async (client) => {
-    await client.send(
-      new PutObjectCommand({
-        Bucket: connection.bucket,
-        Key: key,
-        ContentType: contentType,
-        Body: bytes
-      })
-    )
-  })
-})
-
-const getObject = Effect.fn("S3Storage.getObject")(function* (
-  connection: S3Connection,
-  key: string
-) {
-  return yield* withClient(connection, async (client) => {
-    try {
-      const response = await client.send(
-        new GetObjectCommand({ Bucket: connection.bucket, Key: key })
-      )
-      const body = response.Body
-      if (!body) return null
-      return new Uint8Array(await body.transformToByteArray())
-    } catch (cause) {
-      if (
-        typeof cause === "object" &&
-        cause !== null &&
-        "name" in cause &&
-        (cause.name === "NoSuchKey" || cause.name === "NotFound")
-      ) {
-        return null
+  const acquire = (connection: S3Connection) =>
+    Effect.sync(() => {
+      const key = connectionFingerprint(connection)
+      const client = pool.get(key) ?? clientFor(connection)
+      pool.delete(key)
+      pool.set(key, client)
+      inUse.set(client, (inUse.get(client) ?? 0) + 1)
+      for (const [oldestKey, oldest] of pool) {
+        if (pool.size <= MAX_POOLED_CLIENTS) break
+        pool.delete(oldestKey)
+        retired.add(oldest)
+        destroyIfIdle(oldest)
       }
-      throw cause
-    }
-  })
-})
+      return client
+    })
 
-const listObjectKeys = Effect.fn("S3Storage.listObjectKeys")(function* (
-  connection: S3Connection,
-  prefix: string
-) {
-  return yield* withClientEffect(connection, (client) => {
-    const seen = new Set<string>()
-    return Stream.paginate<string | undefined, string, S3Unavailable>(
-      undefined,
-      (continuationToken) =>
-        attempt(() =>
-          client.send(
-            new ListObjectsV2Command({
-              Bucket: connection.bucket,
-              Prefix: prefix,
-              ContinuationToken: continuationToken
+  const release = (client: S3Client) =>
+    Effect.sync(() => {
+      const users = (inUse.get(client) ?? 1) - 1
+      if (users === 0) inUse.delete(client)
+      else inUse.set(client, users)
+      destroyIfIdle(client)
+    })
+
+  const withClientEffect = Effect.fn("S3Storage.withClientEffect")(function* <
+    A
+  >(
+    connection: S3Connection,
+    use: (client: S3Client) => Effect.Effect<A, S3Unavailable>
+  ) {
+    yield* decodeS3Endpoint(connection.endpoint).pipe(
+      Effect.mapError(
+        () =>
+          new S3Unavailable({
+            reason:
+              "Storage endpoint must use HTTPS, or HTTP on localhost for local development.",
+            retryable: false
+          })
+      )
+    )
+    return yield* Effect.acquireUseRelease(acquire(connection), use, release)
+  })
+
+  const withClient = Effect.fn("S3Storage.withClient")(function* <A>(
+    connection: S3Connection,
+    use: (client: S3Client) => Promise<A>
+  ) {
+    return yield* withClientEffect(connection, (client) =>
+      attempt(() => use(client))
+    )
+  })
+
+  const putObject = Effect.fn("S3Storage.putObject")(function* (
+    connection: S3Connection,
+    key: string,
+    contentType: string,
+    bytes: Uint8Array
+  ) {
+    return yield* withClient(connection, async (client) => {
+      await client.send(
+        new PutObjectCommand({
+          Bucket: connection.bucket,
+          Key: key,
+          ContentType: contentType,
+          Body: bytes
+        })
+      )
+    })
+  })
+
+  const getObject = Effect.fn("S3Storage.getObject")(function* (
+    connection: S3Connection,
+    key: string
+  ) {
+    return yield* withClient(connection, async (client) => {
+      try {
+        const response = await client.send(
+          new GetObjectCommand({ Bucket: connection.bucket, Key: key })
+        )
+        const body = response.Body
+        if (!body) return null
+        return new Uint8Array(await body.transformToByteArray())
+      } catch (cause) {
+        if (
+          typeof cause === "object" &&
+          cause !== null &&
+          "name" in cause &&
+          (cause.name === "NoSuchKey" || cause.name === "NotFound")
+        ) {
+          return null
+        }
+        throw cause
+      }
+    })
+  })
+
+  const listObjectKeys = Effect.fn("S3Storage.listObjectKeys")(function* (
+    connection: S3Connection,
+    prefix: string
+  ) {
+    return yield* withClientEffect(connection, (client) => {
+      const seen = new Set<string>()
+      return Stream.paginate<string | undefined, string, S3Unavailable>(
+        undefined,
+        (continuationToken) =>
+          attempt(() =>
+            client.send(
+              new ListObjectsV2Command({
+                Bucket: connection.bucket,
+                Prefix: prefix,
+                ContinuationToken: continuationToken
+              })
+            )
+          ).pipe(
+            Effect.flatMap((page) => {
+              const keys = (page.Contents ?? []).flatMap(({ Key }) =>
+                Key === undefined ? [] : [Key]
+              )
+              const next = page.NextContinuationToken
+              if (!page.IsTruncated && next !== undefined) {
+                return Effect.fail(
+                  new S3Unavailable({
+                    reason: "unexpected_continuation_token",
+                    retryable: false
+                  })
+                )
+              }
+              if (page.IsTruncated && (next === undefined || next === "")) {
+                return Effect.fail(
+                  new S3Unavailable({
+                    reason: "missing_continuation_token",
+                    retryable: false
+                  })
+                )
+              }
+              if (
+                next !== undefined &&
+                (next === continuationToken || seen.has(next))
+              ) {
+                return Effect.fail(
+                  new S3Unavailable({
+                    reason: "repeated_continuation_token",
+                    retryable: false
+                  })
+                )
+              }
+              if (continuationToken !== undefined) seen.add(continuationToken)
+              return Effect.succeed([
+                keys,
+                next === undefined ? Option.none() : Option.some(next)
+              ] as const)
             })
           )
-        ).pipe(
-          Effect.flatMap((page) => {
-            const keys = (page.Contents ?? []).flatMap(({ Key }) =>
-              Key === undefined ? [] : [Key]
-            )
-            const next = page.NextContinuationToken
-            if (!page.IsTruncated && next !== undefined) {
-              return Effect.fail(
-                new S3Unavailable({
-                  reason: "unexpected_continuation_token",
-                  retryable: false
-                })
-              )
-            }
-            if (page.IsTruncated && (next === undefined || next === "")) {
-              return Effect.fail(
-                new S3Unavailable({
-                  reason: "missing_continuation_token",
-                  retryable: false
-                })
-              )
-            }
-            if (
-              next !== undefined &&
-              (next === continuationToken || seen.has(next))
-            ) {
-              return Effect.fail(
-                new S3Unavailable({
-                  reason: "repeated_continuation_token",
-                  retryable: false
-                })
-              )
-            }
-            if (continuationToken !== undefined) seen.add(continuationToken)
-            return Effect.succeed([
-              keys,
-              next === undefined ? Option.none() : Option.some(next)
-            ] as const)
-          })
-        )
-    ).pipe(Stream.runCollect)
+      ).pipe(Stream.runCollect)
+    })
   })
-})
 
-const presignPut = Effect.fn("S3Storage.presignPut")(function* (
-  connection: S3Connection,
-  key: string,
-  contentType: string,
-  expiresInSeconds: number
-) {
-  return yield* withClient(connection, (client) =>
-    getSignedUrl(
-      client,
-      new PutObjectCommand({
-        Bucket: connection.bucket,
-        Key: key,
-        ContentType: contentType
-      }),
-      { expiresIn: expiresInSeconds }
-    )
-  )
-})
-
-const presignGet = Effect.fn("S3Storage.presignGet")(function* (
-  connection: S3Connection,
-  key: string,
-  filename: string,
-  inline: boolean,
-  expiresInSeconds: number
-) {
-  return yield* withClient(connection, (client) =>
-    getSignedUrl(
-      client,
-      new GetObjectCommand({
-        Bucket: connection.bucket,
-        Key: key,
-        ResponseContentDisposition: `${inline ? "inline" : "attachment"}; filename="${filename.replace(/"/g, "")}"`
-      }),
-      { expiresIn: expiresInSeconds }
-    )
-  )
-})
-
-const headObject = Effect.fn("S3Storage.headObject")(function* (
-  connection: S3Connection,
-  key: string
-) {
-  return yield* withClient(connection, async (client) => {
-    try {
-      const head = await client.send(
-        new HeadObjectCommand({ Bucket: connection.bucket, Key: key })
+  const presignPut = Effect.fn("S3Storage.presignPut")(function* (
+    connection: S3Connection,
+    key: string,
+    contentType: string,
+    expiresInSeconds: number
+  ) {
+    return yield* withClient(connection, (client) =>
+      getSignedUrl(
+        client,
+        new PutObjectCommand({
+          Bucket: connection.bucket,
+          Key: key,
+          ContentType: contentType
+        }),
+        { expiresIn: expiresInSeconds }
       )
-      return {
-        byteSize: head.ContentLength ?? 0,
-        contentType: head.ContentType ?? null,
-        contentHash: normalizeEtag(head.ETag)
-      }
-    } catch (cause) {
-      if (isNotFound(cause)) return null
-      throw cause
-    }
-  })
-})
-
-const deleteObject = Effect.fn("S3Storage.deleteObject")(function* (
-  connection: S3Connection,
-  key: string
-) {
-  return yield* withClient(connection, async (client) => {
-    await client.send(
-      new DeleteObjectCommand({ Bucket: connection.bucket, Key: key })
     )
   })
-})
 
-const checkConnection = Effect.fn("S3Storage.checkConnection")(function* (
-  connection: S3Connection
-) {
-  return yield* withClient(connection, async (client) => {
-    await client.send(new HeadBucketCommand({ Bucket: connection.bucket }))
+  const presignGet = Effect.fn("S3Storage.presignGet")(function* (
+    connection: S3Connection,
+    key: string,
+    filename: string,
+    inline: boolean,
+    expiresInSeconds: number
+  ) {
+    return yield* withClient(connection, (client) =>
+      getSignedUrl(
+        client,
+        new GetObjectCommand({
+          Bucket: connection.bucket,
+          Key: key,
+          ResponseContentDisposition: `${inline ? "inline" : "attachment"}; filename="${filename.replace(/"/g, "")}"`
+        }),
+        { expiresIn: expiresInSeconds }
+      )
+    )
   })
-})
 
-export const layer = Layer.succeed(
-  S3Storage,
-  S3Storage.of({
+  const headObject = Effect.fn("S3Storage.headObject")(function* (
+    connection: S3Connection,
+    key: string
+  ) {
+    return yield* withClient(connection, async (client) => {
+      try {
+        const head = await client.send(
+          new HeadObjectCommand({ Bucket: connection.bucket, Key: key })
+        )
+        return {
+          byteSize: head.ContentLength ?? 0,
+          contentType: head.ContentType ?? null,
+          contentHash: normalizeEtag(head.ETag)
+        }
+      } catch (cause) {
+        if (isNotFound(cause)) return null
+        throw cause
+      }
+    })
+  })
+
+  const deleteObject = Effect.fn("S3Storage.deleteObject")(function* (
+    connection: S3Connection,
+    key: string
+  ) {
+    return yield* withClient(connection, async (client) => {
+      await client.send(
+        new DeleteObjectCommand({ Bucket: connection.bucket, Key: key })
+      )
+    })
+  })
+
+  const checkConnection = Effect.fn("S3Storage.checkConnection")(function* (
+    connection: S3Connection
+  ) {
+    return yield* withClient(connection, async (client) => {
+      await client.send(new HeadBucketCommand({ Bucket: connection.bucket }))
+    })
+  })
+
+  return S3Storage.of({
     putObject,
     getObject,
     listObjectKeys,
@@ -420,4 +478,6 @@ export const layer = Layer.succeed(
     deleteObject,
     checkConnection
   })
-)
+})
+
+export const layer = Layer.effect(S3Storage, make)

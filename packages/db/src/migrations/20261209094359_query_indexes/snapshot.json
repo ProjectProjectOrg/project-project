@@ -1,0 +1,914 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "413f8321-9ffd-454f-8f40-696c4429733e",
+  "prevIds": [
+    "f76fd792-438b-4038-b263-06cdb34602eb",
+    "4c505b29-e58e-4294-b58d-51546de8c0a7"
+  ],
+  "footprints": [
+    {
+      "statementType": "recreate_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "comment_index",
+        "comment_index_author_idx"
+      ],
+      "writes": [
+        "s|idx|public.comment_index_author_idx",
+        "n|idx|public.comment_index_author_idx",
+        "e|idx|public.comment_index_author_idx",
+        "n|rel|public.comment_index_author_idx"
+      ],
+      "reads": [
+        "n|tbl|public.comment_index",
+        "n|sch|public",
+        "n|col|public.comment_index.author_id",
+        "n|col|public.comment_index.project_id",
+        "n|col|public.comment_index.ticket_id",
+        "n|col|public.comment_index.created_at"
+      ],
+      "sharedWrites": [],
+      "sqlHash": "ed173fda6fefa0db"
+    },
+    {
+      "statementType": "recreate_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ticket_relation_index",
+        "ticket_relation_index_to_idx"
+      ],
+      "writes": [
+        "s|idx|public.ticket_relation_index_to_idx",
+        "n|idx|public.ticket_relation_index_to_idx",
+        "e|idx|public.ticket_relation_index_to_idx",
+        "n|rel|public.ticket_relation_index_to_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_relation_index",
+        "n|sch|public",
+        "n|col|public.ticket_relation_index.project_id",
+        "n|col|public.ticket_relation_index.to_ticket_id",
+        "n|col|public.ticket_relation_index.kind",
+        "n|col|public.ticket_relation_index.from_ticket_id"
+      ],
+      "sharedWrites": [],
+      "sqlHash": "92758cda70b54365"
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "everhour_time_attribution",
+        "everhour_time_attribution_group_idx"
+      ],
+      "writes": [
+        "s|idx|public.everhour_time_attribution_group_idx",
+        "n|idx|public.everhour_time_attribution_group_idx",
+        "e|idx|public.everhour_time_attribution_group_idx",
+        "n|rel|public.everhour_time_attribution_group_idx"
+      ],
+      "reads": [
+        "n|tbl|public.everhour_time_attribution",
+        "n|sch|public",
+        "n|col|public.everhour_time_attribution.project_integration_link_id",
+        "n|col|public.everhour_time_attribution.group_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "inbox_entry",
+        "inbox_entry_project_member_idx"
+      ],
+      "writes": [
+        "s|idx|public.inbox_entry_project_member_idx",
+        "n|idx|public.inbox_entry_project_member_idx",
+        "e|idx|public.inbox_entry_project_member_idx",
+        "n|rel|public.inbox_entry_project_member_idx"
+      ],
+      "reads": [
+        "n|tbl|public.inbox_entry",
+        "n|sch|public",
+        "n|col|public.inbox_entry.project_id",
+        "n|col|public.inbox_entry.user_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "inbox_entry",
+        "inbox_entry_user_unread_idx"
+      ],
+      "writes": [
+        "s|idx|public.inbox_entry_user_unread_idx",
+        "n|idx|public.inbox_entry_user_unread_idx",
+        "e|idx|public.inbox_entry_user_unread_idx",
+        "n|rel|public.inbox_entry_user_unread_idx"
+      ],
+      "reads": [
+        "n|tbl|public.inbox_entry",
+        "n|sch|public",
+        "n|col|public.inbox_entry.user_id",
+        "n|col|public.inbox_entry.project_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "project_github_repository",
+        "project_github_repository_repo_idx"
+      ],
+      "writes": [
+        "s|idx|public.project_github_repository_repo_idx",
+        "n|idx|public.project_github_repository_repo_idx",
+        "e|idx|public.project_github_repository_repo_idx",
+        "n|rel|public.project_github_repository_repo_idx"
+      ],
+      "reads": [
+        "n|tbl|public.project_github_repository",
+        "n|sch|public",
+        "n|col|public.project_github_repository.repo_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ticket_index",
+        "ticket_index_title_trgm_idx"
+      ],
+      "writes": [
+        "s|idx|public.ticket_index_title_trgm_idx",
+        "n|idx|public.ticket_index_title_trgm_idx",
+        "e|idx|public.ticket_index_title_trgm_idx",
+        "n|rel|public.ticket_index_title_trgm_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_index",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ticket_index",
+        "ticket_index_ticket_id_trgm_idx"
+      ],
+      "writes": [
+        "s|idx|public.ticket_index_ticket_id_trgm_idx",
+        "n|idx|public.ticket_index_ticket_id_trgm_idx",
+        "e|idx|public.ticket_index_ticket_id_trgm_idx",
+        "n|rel|public.ticket_index_ticket_id_trgm_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_index",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ticket_index",
+        "ticket_index_tags_idx"
+      ],
+      "writes": [
+        "s|idx|public.ticket_index_tags_idx",
+        "n|idx|public.ticket_index_tags_idx",
+        "e|idx|public.ticket_index_tags_idx",
+        "n|rel|public.ticket_index_tags_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_index",
+        "n|sch|public",
+        "n|col|public.ticket_index.tags"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ticket_index",
+        "ticket_index_active_status_idx"
+      ],
+      "writes": [
+        "s|idx|public.ticket_index_active_status_idx",
+        "n|idx|public.ticket_index_active_status_idx",
+        "e|idx|public.ticket_index_active_status_idx",
+        "n|rel|public.ticket_index_active_status_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_index",
+        "n|sch|public",
+        "n|col|public.ticket_index.project_id",
+        "n|col|public.ticket_index.status"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ticket_index",
+        "ticket_index_active_created_by_idx"
+      ],
+      "writes": [
+        "s|idx|public.ticket_index_active_created_by_idx",
+        "n|idx|public.ticket_index_active_created_by_idx",
+        "e|idx|public.ticket_index_active_created_by_idx",
+        "n|rel|public.ticket_index_active_created_by_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_index",
+        "n|sch|public",
+        "n|col|public.ticket_index.project_id",
+        "n|col|public.ticket_index.created_by"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ticket_index",
+        "ticket_index_active_type_idx"
+      ],
+      "writes": [
+        "s|idx|public.ticket_index_active_type_idx",
+        "n|idx|public.ticket_index_active_type_idx",
+        "e|idx|public.ticket_index_active_type_idx",
+        "n|rel|public.ticket_index_active_type_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_index",
+        "n|sch|public",
+        "n|col|public.ticket_index.project_id",
+        "n|col|public.ticket_index.type"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ticket_index",
+        "ticket_index_active_updated_idx"
+      ],
+      "writes": [
+        "s|idx|public.ticket_index_active_updated_idx",
+        "n|idx|public.ticket_index_active_updated_idx",
+        "e|idx|public.ticket_index_active_updated_idx",
+        "n|rel|public.ticket_index_active_updated_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_index",
+        "n|sch|public",
+        "n|col|public.ticket_index.project_id",
+        "n|col|public.ticket_index.updated_at",
+        "n|col|public.ticket_index.ticket_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ticket_index",
+        "ticket_index_active_created_idx"
+      ],
+      "writes": [
+        "s|idx|public.ticket_index_active_created_idx",
+        "n|idx|public.ticket_index_active_created_idx",
+        "e|idx|public.ticket_index_active_created_idx",
+        "n|rel|public.ticket_index_active_created_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_index",
+        "n|sch|public",
+        "n|col|public.ticket_index.project_id",
+        "n|col|public.ticket_index.created_at",
+        "n|col|public.ticket_index.ticket_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ticket_index",
+        "ticket_index_merged_pr_base_idx"
+      ],
+      "writes": [
+        "s|idx|public.ticket_index_merged_pr_base_idx",
+        "n|idx|public.ticket_index_merged_pr_base_idx",
+        "e|idx|public.ticket_index_merged_pr_base_idx",
+        "n|rel|public.ticket_index_merged_pr_base_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_index",
+        "n|sch|public",
+        "n|col|public.ticket_index.project_id",
+        "n|col|public.ticket_index.pr_base"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ticket_index",
+        "ticket_index_active_branch_idx"
+      ],
+      "writes": [
+        "s|idx|public.ticket_index_active_branch_idx",
+        "n|idx|public.ticket_index_active_branch_idx",
+        "e|idx|public.ticket_index_active_branch_idx",
+        "n|rel|public.ticket_index_active_branch_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_index",
+        "n|sch|public",
+        "n|col|public.ticket_index.project_id",
+        "n|col|public.ticket_index.ticket_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ticket_relation_index",
+        "ticket_relation_index_from_kind_idx"
+      ],
+      "writes": [
+        "s|idx|public.ticket_relation_index_from_kind_idx",
+        "n|idx|public.ticket_relation_index_from_kind_idx",
+        "e|idx|public.ticket_relation_index_from_kind_idx",
+        "n|rel|public.ticket_relation_index_from_kind_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_relation_index",
+        "n|sch|public",
+        "n|col|public.ticket_relation_index.project_id",
+        "n|col|public.ticket_relation_index.from_ticket_id",
+        "n|col|public.ticket_relation_index.kind",
+        "n|col|public.ticket_relation_index.to_ticket_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "everhour_time_attribution",
+        "name": "everhour_time_attribution_group_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_integration_link_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "group_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "inbox_entry",
+        "name": "inbox_entry_project_member_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "inbox_entry",
+        "name": "inbox_entry_user_unread_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"state\" = 'unread'",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "project_github_repository",
+        "name": "project_github_repository_repo_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "repo_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_index",
+        "name": "ticket_index_title_trgm_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "replace(lower(\"title\"), 'ς', 'σ') gin_trgm_ops",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_index",
+        "name": "ticket_index_ticket_id_trgm_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "lower(\"ticket_id\") gin_trgm_ops",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_index",
+        "name": "ticket_index_tags_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "tags",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_index",
+        "name": "ticket_index_active_status_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "status",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"archived_at\" is null",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_index",
+        "name": "ticket_index_active_created_by_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_by",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"archived_at\" is null",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_index",
+        "name": "ticket_index_active_type_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "type",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"archived_at\" is null",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_index",
+        "name": "ticket_index_active_updated_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "updated_at",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": true,
+            "opclass": null
+          },
+          {
+            "value": "ticket_id",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": true,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"archived_at\" is null",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_index",
+        "name": "ticket_index_active_created_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": true,
+            "opclass": null
+          },
+          {
+            "value": "ticket_id",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": true,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"archived_at\" is null",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_index",
+        "name": "ticket_index_merged_pr_base_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "pr_base",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"pr_state\" = 'merged'",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_index",
+        "name": "ticket_index_active_branch_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "ticket_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"branch\" is not null and \"archived_at\" is null",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_relation_index",
+        "name": "ticket_relation_index_from_kind_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "from_ticket_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "kind",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "to_ticket_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "indexes\u0000[\"public\",\"comment_index_author_idx\"]",
+      "set": {
+        "columns": [
+          {
+            "value": "author_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "ticket_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": true,
+            "opclass": null
+          }
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "indexes\u0000[\"public\",\"ticket_relation_index_to_idx\"]",
+      "set": {
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "to_ticket_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "kind",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "from_ticket_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ]
+      }
+    }
+  ]
+}

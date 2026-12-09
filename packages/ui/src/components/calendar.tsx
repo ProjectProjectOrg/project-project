@@ -17,7 +17,7 @@ import {
 import {
   AnimatePresence,
   animate,
-  motion,
+  m as motion,
   useIsPresent,
   useMotionValue,
   useReducedMotion

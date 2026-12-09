@@ -14,9 +14,12 @@ import {
   type OrgStorageStatus
 } from "@pp/shared"
 import { and, eq, inArray } from "drizzle-orm"
+import * as Cache from "effect/Cache"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
@@ -56,6 +59,9 @@ export class OrgStorage extends Context.Service<
 >()("@pp/server-core/storage/OrgStorage") {}
 
 const decodeS3Endpoint = Schema.decodeEffect(S3Storage.S3Endpoint)
+
+const CONNECTION_CACHE_CAPACITY = 1024
+const CONNECTION_CACHE_TTL = Duration.seconds(30)
 
 const notConnectedStatus: OrgStorageStatus = {
   status: "not_connected",
@@ -187,6 +193,81 @@ const make = Effect.gen(function* () {
       )
     )
 
+  const loadConnection = (orgSlug: string) =>
+    Effect.gen(function* () {
+      const rows = yield* db
+        .select({
+          endpoint: organizationS3Integration.endpoint,
+          bucket: organizationS3Integration.bucket,
+          region: organizationS3Integration.region,
+          keyPrefix: organizationS3Integration.keyPrefix,
+          forcePathStyle: organizationS3Integration.forcePathStyle,
+          accessKeyId: organizationS3Integration.accessKeyId,
+          encryptedSecretKey: organizationS3Integration.encryptedSecretKey,
+          secretKeyNonce: organizationS3Integration.secretKeyNonce,
+          secretKeyTag: organizationS3Integration.secretKeyTag
+        })
+        .from(organization)
+        .innerJoin(
+          organizationIntegration,
+          eq(organizationIntegration.organizationId, organization.id)
+        )
+        .innerJoin(
+          organizationS3Integration,
+          eq(
+            organizationS3Integration.organizationIntegrationId,
+            organizationIntegration.id
+          )
+        )
+        .where(
+          and(
+            eq(organization.slug, orgSlug),
+            eq(organizationIntegration.provider, "s3"),
+            eq(organizationIntegration.status, "active")
+          )
+        )
+        .limit(1)
+        .pipe(Effect.orDie)
+
+      const row = rows[0]
+      if (!row) return yield* new StorageNotConnected()
+
+      yield* decodeS3Endpoint(row.endpoint).pipe(
+        Effect.mapError(() => new StorageConfigMissing())
+      )
+
+      const secretAccessKey = yield* secrets
+        .open({
+          ciphertext: row.encryptedSecretKey,
+          nonce: row.secretKeyNonce,
+          tag: row.secretKeyTag
+        })
+        .pipe(
+          Effect.catchTag("SecretCryptoUnavailable", () =>
+            Effect.fail(new StorageConfigMissing())
+          )
+        )
+
+      return {
+        endpoint: row.endpoint,
+        bucket: row.bucket,
+        region: row.region,
+        keyPrefix: row.keyPrefix,
+        forcePathStyle: row.forcePathStyle,
+        accessKeyId: row.accessKeyId,
+        secretAccessKey
+      } satisfies S3Storage.S3Connection
+    })
+
+  const connections = yield* Cache.makeWith(loadConnection, {
+    capacity: CONNECTION_CACHE_CAPACITY,
+    timeToLive: (exit) =>
+      Exit.isSuccess(exit) ? CONNECTION_CACHE_TTL : Duration.zero
+  })
+
+  const forgetConnection = (orgSlug: string) =>
+    Cache.invalidate(connections, orgSlug)
+
   const connect = Effect.fn("OrgStorage.connect")(function* (
     input: ConnectStorageInput
   ) {
@@ -264,6 +345,7 @@ const make = Effect.gen(function* () {
         })
       )
       .pipe(Effect.catchTag("SqlError", Effect.die))
+    yield* forgetConnection(org.orgSlug)
 
     return yield* getStatus()
   })
@@ -286,73 +368,13 @@ const make = Effect.gen(function* () {
         )
       )
       .pipe(Effect.orDie)
+    yield* forgetConnection(org.orgSlug)
     return yield* getStatus()
   })
 
   const requireConnection = Effect.fn("OrgStorage.requireConnection")(
     function* (orgSlug: string) {
-      const rows = yield* db
-        .select({
-          endpoint: organizationS3Integration.endpoint,
-          bucket: organizationS3Integration.bucket,
-          region: organizationS3Integration.region,
-          keyPrefix: organizationS3Integration.keyPrefix,
-          forcePathStyle: organizationS3Integration.forcePathStyle,
-          accessKeyId: organizationS3Integration.accessKeyId,
-          encryptedSecretKey: organizationS3Integration.encryptedSecretKey,
-          secretKeyNonce: organizationS3Integration.secretKeyNonce,
-          secretKeyTag: organizationS3Integration.secretKeyTag
-        })
-        .from(organization)
-        .innerJoin(
-          organizationIntegration,
-          eq(organizationIntegration.organizationId, organization.id)
-        )
-        .innerJoin(
-          organizationS3Integration,
-          eq(
-            organizationS3Integration.organizationIntegrationId,
-            organizationIntegration.id
-          )
-        )
-        .where(
-          and(
-            eq(organization.slug, orgSlug),
-            eq(organizationIntegration.provider, "s3"),
-            eq(organizationIntegration.status, "active")
-          )
-        )
-        .limit(1)
-        .pipe(Effect.orDie)
-
-      const row = rows[0]
-      if (!row) return yield* new StorageNotConnected()
-
-      yield* decodeS3Endpoint(row.endpoint).pipe(
-        Effect.mapError(() => new StorageConfigMissing())
-      )
-
-      const secretAccessKey = yield* secrets
-        .open({
-          ciphertext: row.encryptedSecretKey,
-          nonce: row.secretKeyNonce,
-          tag: row.secretKeyTag
-        })
-        .pipe(
-          Effect.catchTag("SecretCryptoUnavailable", () =>
-            Effect.fail(new StorageConfigMissing())
-          )
-        )
-
-      return {
-        endpoint: row.endpoint,
-        bucket: row.bucket,
-        region: row.region,
-        keyPrefix: row.keyPrefix,
-        forcePathStyle: row.forcePathStyle,
-        accessKeyId: row.accessKeyId,
-        secretAccessKey
-      } satisfies S3Storage.S3Connection
+      return yield* Cache.get(connections, orgSlug)
     }
   )
 

@@ -43,6 +43,17 @@ export const tagsFor = Atom.family((req: TagsRequest) =>
   Atom.optimistic(tagsQuery(req))
 )
 
+const NO_TAG_COLORS: ReadonlyMap<TagName, Tag["color"]> = new Map()
+
+export const tagColorsFor = Atom.family((req: TagsRequest) =>
+  Atom.readable((get) => {
+    const tags = get(tagsFor(req))
+    return AsyncResult.isSuccess(tags)
+      ? new Map(tags.value.map((tag) => [tag.name, tag.color]))
+      : NO_TAG_COLORS
+  })
+)
+
 const tagUsageQuery = (req: TagsRequest) =>
   query("tags", "usageCounts", {
     params: req.params,

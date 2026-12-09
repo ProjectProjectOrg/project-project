@@ -1,38 +1,27 @@
 import { useAtomValue } from "@effect/atom-react"
 import {
+  activeEstimate,
+  estimationUnit,
   type Ticket,
   type TicketParent,
   type TicketPriority,
   isEpic
 } from "@pp/shared"
 import { Chip, ChipDots, ChipSeparator } from "@pp/ui/chip"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger
-} from "@pp/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent } from "@pp/ui/dropdown-menu"
 import { ChevronRight, Layers, Tag } from "@pp/ui/icons"
 import { cn } from "@pp/ui/lib/utils"
 import { MiddleTruncate } from "@pp/ui/middle-truncate"
 import { TextLink } from "@pp/ui/text-link"
 import { Link } from "@tanstack/react-router"
-import * as Result from "effect/reactivity/AsyncResult"
-import {
-  use,
-  useState,
-  type ComponentProps,
-  type ReactElement,
-  type ReactNode
-} from "react"
+import type { ComponentProps, ReactElement, ReactNode } from "react"
 
 import { richChipColors } from "@/features/auth/atoms/auth"
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
-import { tagsFor, tagsRequest } from "@/features/tags/atoms/tags"
+import { tagColorsFor, tagsRequest } from "@/features/tags/atoms/tags"
 import { TagChip } from "@/features/tags/components/TagChip"
 import { TagMenuBody } from "@/features/tags/components/TagMenuBody"
-import { EstimateBadgeTrigger } from "@/features/tickets/components/ticket-list/EstimateField"
-import { InListRow } from "@/features/tickets/components/ticket-list/inListRow"
-import { PriorityMenu } from "@/features/tickets/components/ticket-list/PriorityField"
+import { RowEstimate } from "@/features/tickets/components/ticket-list/EstimateField"
 import {
   FlagChip,
   RelationChips,
@@ -48,6 +37,7 @@ import {
 } from "@/features/tickets/lib/priorityMeta"
 import type { TicketEdit } from "@/features/tickets/lib/ticketPatch"
 import { TicketPreview } from "@/features/tickets/lib/ticketPreview"
+import { hotkeyKeys } from "@/lib/appHotkeys"
 import { m } from "@/paraglide/messages"
 
 import { BoardCardGit } from "./BoardCardGit"
@@ -64,31 +54,31 @@ export function BoardCardProperties({
   failure: ReactNode
 }>) {
   const estimation = useEstimationMode()
+  const unit = estimationUnit(estimation)
   const { shows } = useDisplayProperties()
   // One order on every card: the fixed-width chips first, so they stand at
   // the same spot on every card, then the ones as long as their text (epic,
   // tags), which wrap last. Tags past two fold into "+N", previewed on hover.
   return (
     <>
-      <PriorityChip
-        priority={ticket.priority}
-        editable={editable}
-        onChange={(priority) => onPatch({ priority })}
-      />
+      <PriorityChip priority={ticket.priority} editable={editable} />
       <FlagChip ticket={ticket} className="w-5.5" />
       <ChipSeparator />
-      {ticket.estimate !== null &&
-        estimation !== "off" &&
-        shows("estimate") && (
-          <fieldset disabled={!editable} className="contents">
-            <EstimateBadgeTrigger
-              ticket={ticket}
-              mode={estimation}
-              onPatch={onPatch}
-              variant="compact"
-            />
-          </fieldset>
-        )}
+      {ticket.estimate !== null && unit !== null && shows("estimate") && (
+        <fieldset disabled={!editable} className="contents">
+          <RowEstimate
+            unit={unit}
+            ticket={ticket}
+            mode={estimation}
+            data-row-menu="estimate"
+            className={cn(
+              "tabular-nums",
+              activeEstimate(ticket.estimate, estimation) !== null &&
+                (unit === "time" ? timeChipWidth : twoCharChipWidth)
+            )}
+          />
+        </fieldset>
+      )}
       <SubTicketsChip ticket={ticket} />
       <RelationChips ticket={ticket} />
       {shows("git") && <BoardCardGit ticket={ticket} />}
@@ -107,40 +97,33 @@ export function BoardCardProperties({
   )
 }
 
+const twoCharChipWidth = "min-w-[calc(1.75rem+2ch)]"
+const timeChipWidth = "min-w-[calc(1.75rem+4ch)]"
+
 function PriorityChip({
   priority,
-  editable,
-  onChange
-}: Readonly<{
-  priority: TicketPriority
-  editable: boolean
-  onChange: (priority: TicketPriority) => void
-}>) {
+  editable
+}: Readonly<{ priority: TicketPriority; editable: boolean }>) {
   const meta = PRIORITY_META[priority]
   const Icon = meta.icon
   const label = PRIORITY_LABELS[priority]()
   return (
-    <PriorityMenu
-      value={priority}
+    <Chip
+      interaction="press"
+      shape="icon"
       disabled={!editable}
-      onChange={onChange}
-      className="w-40"
-      trigger={
-        <Chip
-          interaction="press"
-          shape="icon"
-          disabled={!editable}
-          onClick={(event) => event.stopPropagation()}
-          aria-label={m.tickets_priority_aria_label({ label })}
-          title={label}
-        >
-          <Icon
-            className={cn("size-3 shrink-0", meta.className)}
-            strokeWidth={1.75}
-          />
-        </Chip>
-      }
-    />
+      onClick={(event) => event.stopPropagation()}
+      aria-haspopup="menu"
+      aria-label={m.tickets_priority_aria_label({ label })}
+      data-row-menu="priority"
+      data-tooltip={label}
+      data-tooltip-keys={hotkeyKeys("tickets.priority")}
+    >
+      <Icon
+        className={cn("size-3 shrink-0", meta.className)}
+        strokeWidth={1.75}
+      />
+    </Chip>
   )
 }
 
@@ -227,32 +210,17 @@ export function TagChips({
   placeholder?: string
 }>) {
   const { orgSlug, slug } = useProjectRoute()
-  const tags = useAtomValue(tagsFor(tagsRequest(orgSlug, slug)))
+  const colors = useAtomValue(tagColorsFor(tagsRequest(orgSlug, slug)))
   const rich = useAtomValue(richChipColors)
-  const inRow = use(InListRow)
   if (names.length === 0) {
     if (placeholder === undefined || !onPatch) return null
-    const content = (
-      <>
+    return (
+      <Chip interaction="press" aria-haspopup="menu" data-row-menu="tags">
         <Tag className="size-3 shrink-0" strokeWidth={1.75} />
         {placeholder}
-      </>
-    )
-    return inRow ? (
-      <Chip interaction="press" aria-haspopup="menu" data-row-menu="tags">
-        {content}
       </Chip>
-    ) : (
-      <TagChipMenu applied={names} onPatch={onPatch}>
-        <DropdownMenuTrigger render={<Chip interaction="press" />}>
-          {content}
-        </DropdownMenuTrigger>
-      </TagChipMenu>
     )
   }
-  const colors = new Map(
-    Result.isSuccess(tags) ? tags.value.map((tag) => [tag.name, tag.color]) : []
-  )
   const shown = max === undefined ? names : names.slice(0, max)
   const hidden = names.slice(shown.length)
   const chip = (
@@ -262,7 +230,7 @@ export function TagChips({
     ariaLabel: string | undefined,
     button: ReactElement
   ) =>
-    onPatch && inRow ? (
+    onPatch ? (
       <TicketPreviewTrigger
         key={key}
         preview={preview}
@@ -273,18 +241,6 @@ export function TagChips({
       >
         {content}
       </TicketPreviewTrigger>
-    ) : onPatch ? (
-      <TagChipMenu key={key} applied={names} onPatch={onPatch}>
-        <TicketPreviewTrigger
-          preview={preview}
-          aria-label={ariaLabel}
-          aria-haspopup="menu"
-          onClick={undefined}
-          render={<DropdownMenuTrigger render={button} />}
-        >
-          {content}
-        </TicketPreviewTrigger>
-      </TagChipMenu>
     ) : (
       <TicketPreviewTrigger
         key={key}
@@ -348,45 +304,16 @@ export function TagChips({
   )
 }
 
-function TagChipMenu({
-  applied,
-  onPatch,
-  children
-}: Readonly<{
-  applied: Ticket["tags"]
-  onPatch: (patch: TicketEdit) => void
-  children: ReactNode
-}>) {
-  const [anchor, setAnchor] =
-    useState<ComponentProps<typeof DropdownMenuContent>["anchor"]>()
-  return (
-    <TagMenu
-      applied={applied}
-      onPatch={onPatch}
-      anchor={anchor}
-      onOpenChange={(open, { trigger }) => {
-        if (!open || !trigger) return
-        const bounds = trigger.getBoundingClientRect()
-        setAnchor({ getBoundingClientRect: () => bounds })
-      }}
-    >
-      {children}
-    </TagMenu>
-  )
-}
-
 export function TagMenu({
   applied,
   onPatch,
   open,
   onOpenChange,
   anchor,
-  finalFocus = false,
-  children
+  finalFocus = false
 }: Readonly<{
   applied: Ticket["tags"]
   onPatch: (patch: TicketEdit) => void
-  children?: ReactNode
 }> &
   Pick<ComponentProps<typeof DropdownMenu>, "open" | "onOpenChange"> &
   Pick<ComponentProps<typeof DropdownMenuContent>, "anchor" | "finalFocus">) {
@@ -400,7 +327,6 @@ export function TagMenu({
         onOpenChange?.(next, details)
       }}
     >
-      {children}
       <DropdownMenuContent
         anchor={anchor}
         align="start"

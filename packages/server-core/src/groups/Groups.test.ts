@@ -282,6 +282,7 @@ function makeFakeDocs(initial?: {
         ticketsById.set(document.id, document)
       }),
     relationsOf: () => Effect.succeed(EMPTY_TICKET_RELATIONS),
+    relationsOfMany: () => Effect.succeed(new Map()),
     relationEdges: () => Effect.succeed([]),
     deleteTicket: (_project, id) =>
       Effect.sync(() => {

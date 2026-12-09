@@ -8,7 +8,7 @@ import {
   type TicketParent,
   type TicketParentState,
   type TicketDetail,
-  type User
+  type UserSummary
 } from "@pp/shared"
 import * as Effect from "effect/Effect"
 
@@ -169,8 +169,8 @@ export function parentOfEntry(entry: TicketIndex.TicketIndexEntry | undefined) {
 export function documentToDetail(
   document: TicketDocs.TicketDocument,
   view: GitView,
-  creator: User | null,
-  updater: User | null,
+  creator: UserSummary | null,
+  updater: UserSummary | null,
   hierarchy: ReturnType<typeof parentOfEntry>,
   branchDeletedAt: Date | null = null,
   relations: TicketRelations = EMPTY_TICKET_RELATIONS

@@ -1,9 +1,12 @@
 import * as Cause from "effect/Cause"
+import type * as Duration from "effect/Duration"
+import * as Effect from "effect/Effect"
 import * as HttpClientError from "effect/http/HttpClientError"
 import * as Option from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as Reactivity from "effect/reactivity/Reactivity"
 import * as Result from "effect/Result"
 
 import { Api } from "./Api"
@@ -44,46 +47,127 @@ const keepLoadedWhenUnreachable = <A, E>(
     ? Option.getOrElse(result.previousSuccess, () => result)
     : result
 
-const reactivityKeysOf = ({
-  reactivityKeys
-}: Readonly<{ reactivityKeys?: unknown }>) => {
+type ReactivityKeys = Parameters<Reactivity.Reactivity["registerUnsafe"]>[0]
+
+type QueryOptions = Readonly<{
+  reactivityKeys?: ReactivityKeys
+  timeToLive?: Duration.Input
+  serializationKey?: string
+}>
+
+const reactivityKeysOf = ({ reactivityKeys }: QueryOptions) => {
   const keys: ReadonlyArray<unknown> = Array.isArray(reactivityKeys)
     ? reactivityKeys
     : []
   return keys
 }
 
-const revalidating = new WeakMap<object, unknown>()
-const sources = new WeakMap<object, Atom.Atom<unknown>>()
-const querySources = new WeakSet<Atom.Atom<unknown>>()
+const reactivity = Api.runtime.atom(Effect.service(Reactivity.Reactivity))
 
-export const query = ((
-  ...[group, endpoint, request]: Parameters<typeof Api.query>
+const observed: (node: AtomRegistry.Node<unknown>) => boolean = (node) => {
+  if (node.listeners.size > 0) return true
+  for (const child of node.children) if (observed(child)) return true
+  return false
+}
+
+const STALE = 0
+
+const refreshedOnSettle = new WeakMap<
+  AtomRegistry.AtomRegistry,
+  ReadonlySet<Atom.Atom<unknown>>
+>()
+
+const refreshTargets = (atom: Atom.Atom<unknown>) => {
+  const targets = new Set<Atom.Atom<unknown>>()
+  const visit = <A>(each: Atom.Atom<A>) => {
+    if (each.refresh === undefined) targets.add(each)
+    else each.refresh(visit)
+  }
+  visit(atom)
+  return targets
+}
+
+export const invalidateBesideView = (
+  registry: AtomRegistry.AtomRegistry,
+  view: Atom.Atom<unknown>,
+  keys: ReactivityKeys
+) =>
+  Effect.suspend(() => {
+    if (!registry.getNodes().has(view)) return Reactivity.invalidate(keys)
+    refreshedOnSettle.set(registry, refreshTargets(view))
+    return Reactivity.invalidate(keys).pipe(
+      Effect.ensuring(Effect.sync(() => refreshedOnSettle.delete(registry)))
+    )
+  })
+
+const retain = <A, E>(
+  source: Atom.Atom<AsyncResult.AsyncResult<A, E>>,
+  keys: ReactivityKeys | undefined,
+  timeToLive: Duration.Input
 ) => {
+  const retained: Atom.Atom<AsyncResult.AsyncResult<A, E>> = Atom.transform(
+    source,
+    (get) => {
+      if (keys !== undefined)
+        get.addFinalizer(
+          AsyncResult.getOrThrow(get(reactivity)).registerUnsafe(keys, () => {
+            const current = get.once(retained)
+            const node = get.registry.getNodes().get(retained)
+            if (
+              node !== undefined &&
+              !observed(node) &&
+              AsyncResult.isSuccess(current) &&
+              !current.waiting
+            )
+              get.setSelf(
+                AsyncResult.success(current.value, { timestamp: STALE })
+              )
+            else if (!refreshedOnSettle.get(get.registry)?.has(source))
+              get.refresh(source)
+          })
+        )
+      get.subscribe(source, (value) => get.setSelf(value))
+      return get.once(source)
+    }
+  ).pipe(Atom.setIdleTTL(timeToLive))
+  return retained
+}
+
+const sources = new WeakMap<object, Atom.Atom<unknown>>()
+const retainedSources = new WeakMap<object, Atom.Atom<unknown>>()
+
+const build = Atom.family((args: Parameters<typeof Api.query>) => {
+  const [group, endpoint, request] = args
+  const options: QueryOptions = request
   const source = Api.query(
     group,
     endpoint,
-    Object.assign(
-      {
-        timeToLive: "30 minutes",
-        serializationKey: JSON.stringify(request)
-      },
-      request
-    )
+    Object.assign({}, request, {
+      reactivityKeys: undefined,
+      timeToLive: undefined,
+      serializationKey: Object.hasOwn(options, "serializationKey")
+        ? options.serializationKey
+        : JSON.stringify(options)
+    })
   )
-  const known = revalidating.get(source)
-  if (known !== undefined) return known
-  const wrapped = revalidate(reactivityKeysOf(request))(source).pipe(
+  const retained = retain(
+    source,
+    options.reactivityKeys,
+    options.timeToLive ?? "30 minutes"
+  )
+  const wrapped = revalidate(reactivityKeysOf(options))(retained).pipe(
     Atom.map(keepLoadedWhenUnreachable)
   )
-  revalidating.set(source, wrapped)
   sources.set(wrapped, source)
-  querySources.add(source)
+  retainedSources.set(retained, source)
   return wrapped
-}) as unknown as typeof Api.query
+})
 
-export const isQuerySource = (atom: Atom.Atom<unknown>) =>
-  querySources.has(atom)
+export const query = ((...args: Parameters<typeof Api.query>) =>
+  build(args)) as unknown as typeof Api.query
+
+export const querySourceOf = (atom: Atom.Atom<unknown>) =>
+  retainedSources.get(atom)
 
 export const preloadKey = (atom: Atom.Atom<unknown>) => {
   const source = sources.get(atom)
@@ -101,6 +185,9 @@ export const preloadQuery = <A, E>(
   if (source === undefined || !Atom.isSerializable(source)) return null
   const { key, encode } = source[Atom.SerializableTypeId]
   if (registry.getNodes().has(key)) return null
-  registry.setSerializable(key, encode(AsyncResult.success(value)))
+  registry.setSerializable(
+    key,
+    encode(AsyncResult.success(value, { timestamp: STALE }))
+  )
   return key
 }

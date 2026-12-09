@@ -16,7 +16,11 @@ import {
 } from "@/features/tickets/atoms/backlog"
 import { TicketViewSourceContext } from "@/features/tickets/hooks/ticketViewSource"
 import { viewQuery } from "@/features/tickets/lib/ticketRows"
-import { ticketSearchFromQuery } from "@/features/tickets/lib/ticketSearch"
+import {
+  ticketSearchFromQuery,
+  type TicketNavigationSearch
+} from "@/features/tickets/lib/ticketSearch"
+import { useStableValue } from "@/hooks/useStableValue"
 
 import { BacklogTicketCreator } from "./BacklogTicketCreator"
 import { SegmentedList } from "./SegmentedList"
@@ -138,16 +142,19 @@ function StatusSections({
           )
         }
   const active = useDeferredOnRequestChange(latest)
-  const renderSections = () =>
-    active ? (
-      <TicketViewSourceContext
-        value={{
+  const viewSource = useStableValue<TicketNavigationSearch | undefined>(
+    active
+      ? {
           ...ticketSearchFromQuery(viewQuery(active.query)),
           from: "sections",
           group: "status",
           sprint
-        }}
-      >
+        }
+      : undefined
+  )
+  const renderSections = () =>
+    active ? (
+      <TicketViewSourceContext value={viewSource}>
         <Activity mode={showAlternate ? "hidden" : "visible"}>
           <SegmentedList
             key={`${orgSlug}/${slug}`}

@@ -187,18 +187,34 @@ const annotateLibraryDoc = <A, E>(
   )
 }
 
+const memoizedClassifier = <A>(
+  decode: (file: ParsedFile) => Option.Option<A>
+) => {
+  const classify = classifyFile(decode)
+  const classified = new WeakMap<Markdown.LibraryFile, ClassifiedFile<A>>()
+  return (file: Markdown.LibraryFile) => {
+    const known = classified.get(file)
+    if (known !== undefined) return known
+    const entry = classify(file)
+    classified.set(file, entry)
+    return entry
+  }
+}
+
 const make = Effect.gen(function* () {
   const markdown = yield* Markdown.Markdown
+  const classifyBlock = memoizedClassifier(decodeBlock)
+  const classifyType = memoizedClassifier(decodeType)
 
   const readKind = <A>(
     orgSlug: string,
     projectSlug: string | null,
     kind: Markdown.LibraryKind,
-    decode: (file: ParsedFile) => Option.Option<A>
+    classify: (file: Markdown.LibraryFile) => ClassifiedFile<A>
   ) =>
     Effect.gen(function* () {
       const files = yield* markdown.listLibraryFiles(orgSlug, projectSlug, kind)
-      const classified = files.map(classifyFile(decode))
+      const classified = files.map(classify)
       yield* Effect.forEach(
         classified.flatMap((entry) =>
           Match.value(entry).pipe(
@@ -240,8 +256,8 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         const [blocks, types] = yield* Effect.all(
           [
-            readKind(orgSlug, projectSlug, "blocks", decodeBlock),
-            readKind(orgSlug, projectSlug, "types", decodeType)
+            readKind(orgSlug, projectSlug, "blocks", classifyBlock),
+            readKind(orgSlug, projectSlug, "types", classifyType)
           ],
           { concurrency: 2 }
         )

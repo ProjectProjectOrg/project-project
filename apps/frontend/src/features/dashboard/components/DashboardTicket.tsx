@@ -4,7 +4,7 @@ import type { Member } from "@pp/shared"
 import { boardCardSlotClass } from "@pp/ui/board-column"
 import { ItemList } from "@pp/ui/item-list"
 import * as Result from "effect/reactivity/AsyncResult"
-import { use } from "react"
+import { use, type ReactNode } from "react"
 
 import { currentUserId } from "@/features/auth/atoms/auth"
 import { ProjectChipShown } from "@/features/dashboard/hooks/useMyTicketsView"
@@ -63,19 +63,35 @@ export function DashboardRow({
     { content: true }
   )
   return (
-    <ProjectContext.Provider value={projectReq}>
-      <RowSettings>
-        <Row
-          showSprint={false}
-          project={chip ? item.project : undefined}
-          ticket={item.ticket}
-          members={members}
-          editable={editable}
-          update={updates}
-        />
-      </RowSettings>
-    </ProjectContext.Provider>
+    <Row
+      showSprint={false}
+      project={chip ? item.project : undefined}
+      ticket={item.ticket}
+      members={members}
+      editable={editable}
+      update={updates}
+    />
   )
+}
+
+function ProjectRowSettings({
+  orgSlug,
+  slug,
+  children
+}: Readonly<{ orgSlug: string; slug: string; children: ReactNode }>) {
+  return (
+    <ProjectContext value={projectRequest(orgSlug, slug)}>
+      <RowSettings>{children}</RowSettings>
+    </ProjectContext>
+  )
+}
+
+const sharedProject = (tickets: ReadonlyArray<OrgTicket>) => {
+  const slug = tickets[0]?.project.slug
+  return slug !== undefined &&
+    tickets.every((item) => item.project.slug === slug)
+    ? slug
+    : null
 }
 
 export function DashboardCard({ orgSlug, item, update }: DashboardTicketProps) {
@@ -108,18 +124,36 @@ export function DashboardRows({
   update: OrgTicketUpdates
   showProject?: boolean
 }>) {
-  return (
+  const shared = sharedProject(tickets)
+  const rows = (
     <ItemList.Rows
       rowKeys={tickets.map((item) => `${item.project.slug}/${item.ticket.id}`)}
     >
-      {(index) => (
-        <DashboardRow
-          orgSlug={orgSlug}
-          item={tickets[index]}
-          update={update}
-          showProject={showProject}
-        />
-      )}
+      {(index) => {
+        const item = tickets[index]
+        const row = (
+          <DashboardRow
+            orgSlug={orgSlug}
+            item={item}
+            update={update}
+            showProject={showProject}
+          />
+        )
+        return shared === null ? (
+          <ProjectRowSettings orgSlug={orgSlug} slug={item.project.slug}>
+            {row}
+          </ProjectRowSettings>
+        ) : (
+          row
+        )
+      }}
     </ItemList.Rows>
+  )
+  return shared === null ? (
+    rows
+  ) : (
+    <ProjectRowSettings orgSlug={orgSlug} slug={shared}>
+      {rows}
+    </ProjectRowSettings>
   )
 }

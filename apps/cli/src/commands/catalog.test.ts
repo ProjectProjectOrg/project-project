@@ -147,24 +147,7 @@ const grace = {
   name: "Grace",
   email: "grace@example.com",
   username: null,
-  image: null,
-  createdAt: "2026-05-01T00:00:00.000Z",
-  activeOrgSlug: null,
-  personalGithub: { connected: false },
-  settings: {
-    avatarSource: null,
-    editorPreference: "vscode",
-    chipColors: "flat"
-  },
-  personalEverhour: {
-    connected: false,
-    everhourUserId: null,
-    name: null,
-    email: null,
-    lastVerifiedAt: null,
-    lastCheckError: null
-  },
-  avatarOptions: []
+  image: null
 }
 const linus = { ...grace, id: "u-3", name: "Linus", email: "linus@example.com" }
 const assignment = (id: string, personId: string) => ({

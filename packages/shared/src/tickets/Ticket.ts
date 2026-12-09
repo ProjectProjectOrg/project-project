@@ -9,7 +9,7 @@ import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
-import { User } from "../auth/User"
+import { UserSummary } from "../auth/User"
 import { CommentId } from "../comments/CommentId"
 import { Estimate, ESTIMATE_MAX_MINUTES } from "../estimates/Estimate"
 import { GitState, StackLayerState } from "../github/GitState"
@@ -226,8 +226,8 @@ export const TicketDetail = Schema.Struct({
   relations: TicketRelations.pipe(
     Schema.withDecodingDefaultTypeKey(Effect.succeed(EMPTY_TICKET_RELATIONS))
   ),
-  creator: Schema.NullOr(User),
-  updater: Schema.NullOr(User),
+  creator: Schema.NullOr(UserSummary),
+  updater: Schema.NullOr(UserSummary),
   body: Schema.String,
   missingAttachments: Schema.optional(Schema.Array(Schema.String))
 })

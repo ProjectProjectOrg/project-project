@@ -1,14 +1,16 @@
 import type * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import type * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as Registry from "effect/reactivity/AtomRegistry"
-import * as Reactivity from "effect/reactivity/Reactivity"
+import type * as Reactivity from "effect/reactivity/Reactivity"
 import * as Semaphore from "effect/Semaphore"
 
 import { Api } from "./Api"
 import type { ReactivityKey } from "./keys"
+import { invalidateBesideView } from "./query"
 
 export type OptimisticView<V, E = unknown> = Atom.Writable<
   AsyncResult.AsyncResult<V, E>,
@@ -32,10 +34,54 @@ export type ViewMutation<V, Input, A, E> = Readonly<{
   publish?: (confirmed: A, input: Input) => ReadonlyArray<ReactivityKey>
 }>
 
-const publish = (keys: ReadonlyArray<ReactivityKey> | undefined) =>
-  keys === undefined || keys.length === 0
-    ? Effect.void
-    : Reactivity.invalidate(keys)
+export const ECHO_WINDOW_MS = 2000
+
+const published = new WeakMap<
+  Registry.AtomRegistry,
+  Map<ReactivityKey, Array<number>>
+>()
+
+const recentlyPublished = (registry: Registry.AtomRegistry, now: number) => {
+  const recent =
+    published.get(registry) ?? new Map<ReactivityKey, Array<number>>()
+  published.set(registry, recent)
+  for (const [key, expiries] of recent) {
+    const live = expiries.filter((expiry) => expiry > now)
+    if (live.length === 0) recent.delete(key)
+    else recent.set(key, live)
+  }
+  return recent
+}
+
+export const withoutEchoes = (
+  registry: Registry.AtomRegistry,
+  keys: ReadonlyArray<ReactivityKey>
+) => {
+  const recent = recentlyPublished(
+    registry,
+    DateTime.toEpochMillis(DateTime.nowUnsafe())
+  )
+  return keys.filter((key) => {
+    const expiries = recent.get(key)
+    if (expiries === undefined) return true
+    expiries.shift()
+    if (expiries.length === 0) recent.delete(key)
+    return false
+  })
+}
+
+const publish = (
+  registry: Registry.AtomRegistry,
+  view: Atom.Atom<unknown>,
+  keys: ReadonlyArray<ReactivityKey> | undefined
+) => {
+  if (keys === undefined || keys.length === 0) return Effect.void
+  const now = DateTime.toEpochMillis(DateTime.nowUnsafe())
+  const recent = recentlyPublished(registry, now)
+  for (const key of new Set(keys))
+    recent.set(key, [...(recent.get(key) ?? []), now + ECHO_WINDOW_MS])
+  return invalidateBesideView(registry, view, keys)
+}
 
 export const viewMutation = <V, VE, Input, A, E>(
   view: OptimisticView<V, VE>,
@@ -62,7 +108,11 @@ export const viewMutation = <V, VE, Input, A, E>(
           } else {
             updateView((value) => mutation.confirm(value, confirmed, input))
           }
-          yield* publish(mutation.publish?.(confirmed, input))
+          yield* publish(
+            get.registry,
+            view,
+            mutation.publish?.(confirmed, input)
+          )
           return confirmed
         }, Effect.uninterruptible)
       )
@@ -148,7 +198,11 @@ export const coalescingMutation = <V, VE, Patch extends object, A, E>(
                 } else {
                   get.registry.refresh(view)
                 }
-                yield* publish(mutation.publish?.(confirmed, payload))
+                yield* publish(
+                  get.registry,
+                  view,
+                  mutation.publish?.(confirmed, payload)
+                )
                 return confirmed
               })
             )

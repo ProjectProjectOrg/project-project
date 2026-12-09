@@ -2,6 +2,7 @@ import { ToolFailure, type ToolName, Tools } from "@pp/shared"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 
@@ -16,15 +17,17 @@ export type ToolkitHandlers = Effect.Success<typeof Tools>
 export const isToolName = (name: string): name is ToolName =>
   Object.hasOwn(Tools.tools, name)
 
+const decodeParams = Record.map(Tools.tools, (tool) =>
+  Schema.decodeUnknownEffect(Schema.toEncoded(tool.parametersSchema))
+)
+
 export const invokeTool = (
   toolkit: ToolkitHandlers,
   name: ToolName,
   body: unknown
 ) =>
   Effect.gen(function* () {
-    const params = yield* Schema.decodeUnknownEffect(
-      Schema.toEncoded(Tools.tools[name].parametersSchema)
-    )(body)
+    const params = yield* decodeParams[name](body)
     const result = yield* toolkit
       .handle(name, params)
       .pipe(Stream.unwrap, Stream.runLast, Effect.flatMap(Effect.fromOption))

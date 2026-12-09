@@ -1,6 +1,6 @@
 import type * as Cause from "effect/Cause"
 import * as Exit from "effect/Exit"
-import { animate, motion, useReducedMotion } from "motion/react"
+import { animate, m as motion, useReducedMotion } from "motion/react"
 import {
   useCallback,
   useEffect,

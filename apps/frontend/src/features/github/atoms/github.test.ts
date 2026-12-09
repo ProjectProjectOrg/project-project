@@ -1,6 +1,7 @@
 import { TicketDetail, TicketId } from "@pp/shared"
 import type { GitStatesResponse } from "@pp/shared"
 import { makeTicketDetail } from "@pp/shared/tickets/testing"
+import * as Option from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as Schema from "effect/Schema"
@@ -23,6 +24,7 @@ import {
   moreBranchPages,
   projectGitStates,
   stackBranch,
+  ticketGitState,
   unstackBranch
 } from "./github"
 
@@ -376,6 +378,47 @@ describe("projectGitStates", () => {
         title: "Add the thing",
         checks: "passing"
       })
+    } finally {
+      registry.dispose()
+    }
+  })
+})
+
+describe("ticketGitState", () => {
+  it("leaves a ticket's subscribers alone when a poll changes only another ticket", async () => {
+    let served: GitStatesResponse = {
+      ...prOpen,
+      states: { ...prOpen.states, "T-2": noBranch.states["T-1"] }
+    }
+    fetchStub.set((input) =>
+      pathOf(input).endsWith("/git-states")
+        ? Promise.resolve(Response.json(served))
+        : pending()
+    )
+
+    const first = ticketGitState({ req, id: ticketId })
+    const second = ticketGitState({ req, id: TicketId.make("T-2") })
+    const registry = AtomRegistry.make()
+    const firstChanges = vi.fn<() => void>()
+    registry.mount(second)
+    try {
+      await vi.waitFor(() => expect(registry.get(second).loaded).toBe(true))
+      expect(registry.get(first).loaded).toBe(true)
+      registry.subscribe(first, firstChanges)
+
+      served = {
+        ...served,
+        states: { ...served.states, "T-2": prOpen.states["T-1"] }
+      }
+      registry.refresh(projectGitStates(req))
+
+      await vi.waitFor(() => {
+        const git = registry.get(second)
+        expect(git.loaded && Option.getOrUndefined(git.state)?.tag).toBe(
+          "pr_open"
+        )
+      })
+      expect(firstChanges).not.toHaveBeenCalled()
     } finally {
       registry.dispose()
     }

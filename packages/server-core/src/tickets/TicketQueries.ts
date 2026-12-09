@@ -51,7 +51,7 @@ import {
   type TicketSprintSections,
   TicketStatus,
   StoredTicketType,
-  type User,
+  type UserSummary,
   UserId,
   EPIC_TYPE,
   isEpic
@@ -59,19 +59,20 @@ import {
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 
 import * as Access from "../access/Access"
 import { presentActor, storedActorUserId } from "../activity/actorRow"
-import * as TicketBranchIndex from "../git/TicketBranchIndex"
 import type * as GroupDocs from "../groups/GroupDocs"
 import * as Groups from "../groups/Groups"
 import * as Library from "../library/Library"
 import { parseMarkdownFile } from "../markdown/fileContent"
 import type * as Markdown from "../markdown/Markdown"
 import { FinishedStatuses } from "../projects/FinishedStatuses"
+import { githubIntegrationsByProject } from "../projects/ProjectDetails"
 import * as ProjectDocs from "../projects/ProjectDocs"
 import { readProjectDocument } from "../projects/readProjectDocument"
 import * as Users from "../users/Users"
@@ -79,8 +80,10 @@ import { compareByRank } from "./ranks"
 import * as TicketDocs from "./TicketDocs"
 import * as TicketIndex from "./TicketIndex"
 import {
+  documentToDetail,
   type GitView,
   indexEntryToTicket,
+  parentOfEntry,
   requirePolicy,
   type TicketReadError
 } from "./ticketPresentation"
@@ -103,7 +106,7 @@ type RecentCandidate = Readonly<{
 
 const touchedEventCandidate = (
   event: TicketIndex.TicketIndexTouchedEvent | null,
-  users: ReadonlyMap<string, User>
+  users: ReadonlyMap<string, UserSummary>
 ) => {
   if (event === null) return null
   const actor = presentActor(event.actor, users)
@@ -141,7 +144,7 @@ export function recentActivityOf(
       entry: Pick<TicketIndex.TicketIndexEntry, "createdBy" | "createdAt">
     }>,
   viewerId: UserId,
-  users: ReadonlyMap<string, User>
+  users: ReadonlyMap<string, UserSummary>
 ) {
   const candidates: ReadonlyArray<RecentCandidate | null> = [
     touchedEventCandidate(entry.statusEvent, users),
@@ -299,10 +302,17 @@ export class TicketQueries extends Context.Service<
     get: (
       id: string
     ) => Effect.Effect<TicketDetail, TicketReadError, ProjectScope>
-    prepareDetails: (
-      ids: ReadonlyArray<string>
-    ) => Effect.Effect<
-      (id: TicketId) => Effect.Effect<TicketDetail, TicketReadError>,
+    prepareContent: (ids: ReadonlyArray<TicketId>) => Effect.Effect<
+      Readonly<{
+        read: TicketView.TicketDocumentReader
+        detail: (id: string) => Effect.Effect<TicketDetail, TicketReadError>
+        children: (
+          id: TicketId
+        ) => Effect.Effect<
+          TicketListPage,
+          Forbidden | NotFound | Markdown.MarkdownError
+        >
+      }>,
       never,
       ProjectScope
     >
@@ -329,7 +339,6 @@ const decodeTextFrontmatter = Schema.decodeUnknownOption(
 
 const make = Effect.gen(function* () {
   const ticketIndex = yield* TicketIndex.TicketIndex
-  const ticketBranchIndex = yield* TicketBranchIndex.TicketBranchIndex
   const groups = yield* Groups.Groups
   const db = yield* Db
   const projectDocs = yield* ProjectDocs.ProjectDocs
@@ -338,7 +347,7 @@ const make = Effect.gen(function* () {
   const access = yield* Access.Access
   const users = yield* Users.Users
   const ticketDocs = yield* TicketDocs.TicketDocs
-  const { gitViewOf, gitView, readTicket, detailOf, withMissingAttachments } =
+  const { gitViewOf, gitView, readTicket, withMissingAttachments } =
     yield* TicketView.TicketView
 
   const queryable = Effect.fnUntraced(function* (
@@ -423,17 +432,32 @@ const make = Effect.gen(function* () {
     }
   })
 
-  const gitViewsFor = (scopes: ReadonlyArray<ProjectScope["Service"]>) =>
-    Effect.forEach(
-      scopes,
-      (scope) =>
-        gitViewOf(scope).pipe(
-          Effect.map((view) => [scope.projectId, view] as const)
-        ),
-      { concurrency: 8 }
-    ).pipe(Effect.map((views) => new Map(views)))
-
   const hiddenGit: GitView = { integrations: [], visible: false }
+
+  const gitViewsFor = Effect.fnUntraced(function* (
+    scopes: ReadonlyArray<ProjectScope["Service"]>
+  ) {
+    const visible = new Set(
+      scopes.flatMap((scope) =>
+        scope.permissions.can({ github: ["read"] }) ? [scope.projectId] : []
+      )
+    )
+    const integrations = yield* githubIntegrationsByProject(db, [...visible])
+    return new Map(
+      scopes.map(
+        ({ projectId }) =>
+          [
+            projectId,
+            visible.has(projectId)
+              ? ({
+                  integrations: integrations.get(projectId) ?? [],
+                  visible: true
+                } satisfies GitView)
+              : hiddenGit
+          ] as const
+      )
+    )
+  })
 
   const orgTicketRows = (
     scopeOf: ReadonlyMap<string, ProjectScope["Service"]>,
@@ -543,7 +567,7 @@ const make = Effect.gen(function* () {
       limit: RECENT_TICKETS_LIMIT
     })
     const rows = yield* orgTicketRows(scopeOf, entries)
-    const actors = yield* users.fullByIds(touchedActorIds(entries))
+    const actors = yield* users.findManyByIds(touchedActorIds(entries))
     const actorsById = new Map(actors.map((actor) => [actor.id, actor]))
     const viewerId = makeUserId(userId)
     return rows.map((row, index) => ({
@@ -685,7 +709,7 @@ const make = Effect.gen(function* () {
         ? [match.author.userId]
         : []
     )
-    const names = new Map(
+    const names = new Map<string, string>(
       (yield* users.findManyByIds(authorIds)).map((user) => [
         user.id,
         user.name
@@ -794,10 +818,10 @@ const make = Effect.gen(function* () {
     return { counts, sections: Object.fromEntries(pages) }
   })
 
-  const sprintSectionMembers = Effect.fnUntraced(function* (
+  const sprintSectionsIn = Effect.fnUntraced(function* (
+    documents: ReadonlyArray<GroupDocs.GroupDocument>,
     query: Pick<TicketListQuery, "groupId">
   ) {
-    const documents = yield* groups.documents()
     const now = yield* DateTime.nowAsDate
     const sections = backlogSprintSections(
       documents.filter((group) => group.kind === "sprint"),
@@ -831,16 +855,21 @@ const make = Effect.gen(function* () {
     )
   })
 
+  const sprintSectionMembers = (query: Pick<TicketListQuery, "groupId">) =>
+    Effect.flatMap(groups.documents(), (documents) =>
+      sprintSectionsIn(documents, query)
+    )
+
   const resolveSectionMembers = Effect.fnUntraced(function* (
     query: TicketPageQuery
   ) {
     const keys = query.section?.groupId
     if (keys === undefined || keys.length === 0) return undefined
-    const sections = (yield* sprintSectionMembers(query)).filter(({ key }) =>
-      keys.includes(key)
+    const documents = yield* groups.documents()
+    const sections = (yield* sprintSectionsIn(documents, query)).filter(
+      ({ key }) => keys.includes(key)
     )
-    if (sections.length < keys.length)
-      return groupMembers(yield* groups.documents(), keys)
+    if (sections.length < keys.length) return groupMembers(documents, keys)
     return {
       sprints: sections.flatMap(({ members }) => members.sprints),
       tickets: [],
@@ -853,7 +882,8 @@ const make = Effect.gen(function* () {
   const sprintSections = Effect.fn("TicketQueries.sprintSections")(function* (
     query: TicketListQuery
   ) {
-    const scope = yield* queryable(query)
+    yield* requirePolicy((scope) => TicketPolicy.canQuery(scope, query))
+    const scope = yield* ProjectScope
     const { userId } = scope
     const [members, projectDocument, view] = yield* Effect.all(
       [
@@ -1254,70 +1284,192 @@ const make = Effect.gen(function* () {
     return yield* childSequence(ticketId)
   })
 
-  const readDetail = Effect.fn("TicketQueries.readDetail")(function* (
+  const indexedTickets = (
     scope: ProjectScope["Service"],
-    id: string,
-    view: Effect.Effect<Effect.Success<typeof gitView>>,
-    counts: Effect.Effect<
-      | Pick<
-          TicketIndex.TicketIndexEntry,
-          "subTicketCount" | "subTicketDoneCount"
-        >
-      | undefined
-    >
+    ids: ReadonlyArray<string>
+  ) =>
+    Effect.cached(
+      Effect.all(
+        {
+          view: gitViewOf(scope),
+          entries: ticketIndex
+            .list(scope, ids)
+            .pipe(
+              Effect.map(
+                (entries) =>
+                  new Map<string, TicketIndex.TicketIndexEntry>(
+                    entries.map((entry) => [entry.id, entry])
+                  )
+              )
+            )
+        },
+        { concurrency: "unbounded" }
+      )
+    )
+
+  const detailReader = Effect.fnUntraced(function* (
+    scope: ProjectScope["Service"],
+    ids: ReadonlyArray<string>,
+    read: TicketView.TicketDocumentReader,
+    indexed: Effect.Success<ReturnType<typeof indexedTickets>>
   ) {
     const { orgSlug, slug } = scope
-    const [git, ticket, branchDeletedAt, entry] = yield* Effect.all(
-      [
-        view,
-        readTicket(scope, id),
-        ticketBranchIndex.getBranchDeletedAt(scope, id),
-        counts
-      ],
-      { concurrency: "unbounded" }
-    )
-    const [body, detail] = yield* Effect.all(
-      [
-        library.resolveSynced(orgSlug, slug, ticket.body),
-        detailOf(ticket, git, branchDeletedAt).pipe(
-          Effect.provideService(ProjectScope, scope)
+    const resolveSynced = yield* library.syncedResolver(orgSlug, slug)
+    const related = yield* Effect.cached(
+      Effect.gen(function* () {
+        const documents = (yield* Effect.forEach(
+          ids,
+          (id) => Effect.exit(read(id)),
+          { concurrency: 8 }
+        )).flatMap((exit) => (Exit.isSuccess(exit) ? [exit.value] : []))
+        const [people, parents, relations] = yield* Effect.all(
+          [
+            users.findManyByIds([
+              ...new Set(
+                documents.flatMap(({ createdBy, updatedBy }) => [
+                  createdBy,
+                  updatedBy
+                ])
+              )
+            ]),
+            ticketIndex.list(scope, [
+              ...new Set(
+                documents.flatMap(({ parent }) => (parent ? [parent] : []))
+              )
+            ]),
+            ticketIndex.relationsOfMany(
+              scope,
+              documents.map((document) => document.id)
+            )
+          ],
+          { concurrency: "unbounded" }
         )
-      ],
-      { concurrency: "unbounded" }
+        return {
+          people: new Map<string, UserSummary>(
+            people.map((user) => [user.id, user])
+          ),
+          parents: new Map<string, TicketIndex.TicketIndexEntry>(
+            parents.map((entry) => [entry.id, entry])
+          ),
+          relations
+        }
+      })
     )
-    return yield* withMissingAttachments(
-      orgSlug,
-      {
-        ...detail,
-        body,
-        subTicketCount: entry?.subTicketCount ?? 0,
-        subTicketDoneCount: entry?.subTicketDoneCount ?? 0
-      },
-      ticket.commentsRegion
+    return Effect.fnUntraced(function* (id: string) {
+      const document = yield* read(id)
+      const [{ view, entries }, batch, body] = yield* Effect.all(
+        [indexed, related, resolveSynced(document.body)],
+        { concurrency: "unbounded" }
+      )
+      const { people, parents } = batch
+      const relations =
+        batch.relations.get(document.id) ??
+        (yield* ticketIndex.relationsOf(scope, document.id))
+      const entry = entries.get(id)
+      const detail = documentToDetail(
+        document,
+        view,
+        people.get(document.createdBy) ?? null,
+        people.get(document.updatedBy) ?? null,
+        parentOfEntry(
+          document.parent ? parents.get(document.parent) : undefined
+        ),
+        entry?.branchDeletedAt ?? null,
+        relations
+      )
+      return yield* withMissingAttachments(
+        orgSlug,
+        {
+          ...detail,
+          body,
+          subTicketCount: entry?.subTicketCount ?? 0,
+          subTicketDoneCount: entry?.subTicketDoneCount ?? 0
+        },
+        document.commentsRegion
+      )
+    })
+  })
+
+  const childPages = Effect.fnUntraced(function* (
+    ids: ReadonlyArray<TicketId>,
+    entries: ReadonlyMap<string, TicketIndex.TicketIndexEntry>,
+    view: GitView
+  ) {
+    const query = { parent: ids, sort: CHILD_TICKET_SORT }
+    const scope = yield* queryable(query)
+    const limit = (TICKET_LIST_LIMIT + 1) * ids.length
+    const found =
+      ids.length === 0
+        ? []
+        : yield* ticketIndex.query(scope, query, {
+            viewerId: scope.userId,
+            limit
+          })
+    const byParent = new Map<string, Array<TicketIndex.TicketIndexQueryEntry>>()
+    for (const row of found) {
+      const parent = row.entry.parent?.id
+      if (parent === undefined) continue
+      byParent.set(parent, [...(byParent.get(parent) ?? []), row])
+    }
+    const complete = found.length < limit
+    return new Map(
+      ids.flatMap((id) => {
+        const children = byParent.get(id) ?? []
+        return (complete && entries.has(id)) ||
+          children.length > TICKET_LIST_LIMIT
+          ? [
+              [
+                id,
+                ticketPage(children, query, view, TICKET_LIST_LIMIT)
+              ] as const
+            ]
+          : []
+      })
     )
   })
 
   const get = Effect.fn("TicketQueries.get")(function* (id: string) {
     const scope = yield* ProjectScope
-    return yield* readDetail(
+    const document = yield* Effect.cached(readTicket(scope, id))
+    const detail = yield* detailReader(
       scope,
-      id,
-      gitViewOf(scope),
-      ticketIndex.list(scope, [id]).pipe(Effect.map(([entry]) => entry))
+      [id],
+      () => document,
+      yield* indexedTickets(scope, [id])
     )
+    return yield* detail(id)
   })
 
-  const prepareDetails = Effect.fn("TicketQueries.prepareDetails")(function* (
-    ids: ReadonlyArray<string>
+  const prepareContent = Effect.fn("TicketQueries.prepareContent")(function* (
+    ids: ReadonlyArray<TicketId>
   ) {
     const scope = yield* ProjectScope
-    const [view, entries] = yield* Effect.all(
-      [gitViewOf(scope), ticketIndex.list(scope, ids)],
-      { concurrency: "unbounded" }
+    const cachedReads = yield* Effect.forEach(ids, (id) =>
+      Effect.map(
+        Effect.cached(readTicket(scope, id)),
+        (document) => [id, document] as const
+      )
     )
-    const byId = new Map(entries.map((entry) => [entry.id, entry]))
-    return (id: TicketId) =>
-      readDetail(scope, id, Effect.succeed(view), Effect.succeed(byId.get(id)))
+    const documents = new Map<string, (typeof cachedReads)[number][1]>(
+      cachedReads
+    )
+    const read: TicketView.TicketDocumentReader = (id) =>
+      documents.get(id) ?? readTicket(scope, id)
+    const indexed = yield* indexedTickets(scope, ids)
+    const detail = yield* detailReader(scope, ids, read, indexed)
+    const pages = yield* Effect.cached(
+      Effect.flatMap(indexed, ({ view, entries }) =>
+        childPages(ids, entries, view)
+      ).pipe(Effect.provideService(ProjectScope, scope))
+    )
+    const children = (id: TicketId) =>
+      Effect.flatMap(pages, (found) => {
+        const page = found.get(id)
+        return page === undefined
+          ? list({ parent: [id], sort: CHILD_TICKET_SORT })
+          : Effect.succeed(page)
+      }).pipe(Effect.provideService(ProjectScope, scope))
+    return { read, detail, children }
   })
 
   const movedTo = Effect.fn("TicketQueries.movedTo")(function* (id: string) {
@@ -1351,7 +1503,7 @@ const make = Effect.gen(function* () {
     textSearch,
     listInGroup,
     tagUsageCounts,
-    prepareDetails,
+    prepareContent,
     get
   })
 })

@@ -1,17 +1,33 @@
 import { Db } from "@pp/db"
 import { publishedProject } from "@pp/db/projectVisibility"
-import { commentIndex, organization, projectIndex } from "@pp/db/schema"
 import {
+  commentIndex,
+  organization,
+  projectIndex,
+  projectStatus,
+  ticketIndex as ticketIndexTable
+} from "@pp/db/schema"
+import {
+  agentAssigneeIds,
   assigneeCountsAs,
   TagName,
   TicketStatus,
   type ActivityActor
 } from "@pp/shared"
-import { and, eq, inArray, notInArray } from "drizzle-orm"
+import {
+  and,
+  arrayOverlaps,
+  eq,
+  inArray,
+  ne,
+  notExists,
+  notInArray
+} from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 
 import {
@@ -24,6 +40,7 @@ import * as TicketDocs from "./TicketDocs"
 import * as TicketDocumentLock from "./ticketDocumentLock"
 import * as TicketIndex from "./TicketIndex"
 import type { TicketReadError } from "./ticketPresentation"
+import type { TicketProject } from "./ticketProject"
 
 const makeTagName = Schema.decodeUnknownSync(TagName)
 
@@ -80,8 +97,7 @@ const make = Effect.gen(function* () {
   const finishedStatuses = yield* FinishedStatuses
 
   const rewrite = (
-    orgSlug: string,
-    slug: string,
+    project: TicketProject,
     id: string,
     change: (
       existing: TicketDocs.TicketDocument
@@ -89,15 +105,14 @@ const make = Effect.gen(function* () {
     activity: TicketDocs.TicketActivityOptions
   ) =>
     ticketDocumentLock.withTicketDocumentLock(
-      orgSlug,
-      slug,
+      project.orgSlug,
+      project.slug,
       id,
       Effect.gen(function* () {
-        const indexProject = yield* ticketIndex.projectFor(orgSlug, slug)
         let replaced = false
         yield* ticketDocs.update(
-          orgSlug,
-          slug,
+          project.orgSlug,
+          project.slug,
           id,
           (existing) => {
             const next = change(existing)
@@ -106,9 +121,7 @@ const make = Effect.gen(function* () {
             return next
           },
           (next) =>
-            replaced
-              ? ticketIndex.upsertTicket(indexProject, next)
-              : Effect.void,
+            replaced ? ticketIndex.upsertTicket(project, next) : Effect.void,
           activity
         )
         return replaced
@@ -116,15 +129,13 @@ const make = Effect.gen(function* () {
     )
 
   const replaceTag = Effect.fn("TicketRewrites.replaceTag")(function* (
-    orgSlug: string,
-    slug: string,
+    project: TicketProject,
     id: string,
     oldName: string,
     newName: string | null
   ) {
     return yield* rewrite(
-      orgSlug,
-      slug,
+      project,
       id,
       (existing) => {
         if (!existing.tags.some((tag) => tag === oldName)) return null
@@ -143,15 +154,13 @@ const make = Effect.gen(function* () {
   })
 
   const replaceStatus = Effect.fn("TicketRewrites.replaceStatus")(function* (
-    orgSlug: string,
-    slug: string,
+    project: TicketProject,
     id: string,
     newStatus: string,
     reason: "renamed" | "removed"
   ) {
     return yield* rewrite(
-      orgSlug,
-      slug,
+      project,
       id,
       (existing) =>
         existing.status === newStatus
@@ -189,7 +198,7 @@ const make = Effect.gen(function* () {
     const ids = yield* ticketIndex.findTicketIdsByTag(project, oldName)
     yield* Effect.forEach(
       ids,
-      (id) => skipUnreadable(replaceTag(orgSlug, slug, id, oldName, newName)),
+      (id) => skipUnreadable(replaceTag(project, id, oldName, newName)),
       { concurrency: 8, discard: true }
     )
   })
@@ -201,86 +210,151 @@ const make = Effect.gen(function* () {
     newStatus: string,
     reason: "renamed" | "removed"
   ) {
+    const project = yield* ticketIndex
+      .projectFor(orgSlug, slug)
+      .pipe(Effect.option)
+    if (Option.isNone(project)) return
     yield* Effect.forEach(
       ids,
       (id) =>
-        skipUnreadable(replaceStatus(orgSlug, slug, id, newStatus, reason)),
+        skipUnreadable(replaceStatus(project.value, id, newStatus, reason)),
       { concurrency: 8, discard: true }
     )
   })
 
+  const assignedActiveTickets = (
+    orgSlug: string,
+    slug: string | null,
+    userId: string
+  ) =>
+    db
+      .select({
+        orgSlug: organization.slug,
+        organizationId: projectIndex.organizationId,
+        projectId: projectIndex.id,
+        slug: projectIndex.slug,
+        ticketId: ticketIndexTable.ticketId
+      })
+      .from(ticketIndexTable)
+      .innerJoin(projectIndex, eq(projectIndex.id, ticketIndexTable.projectId))
+      .innerJoin(organization, eq(organization.id, projectIndex.organizationId))
+      .where(
+        and(
+          eq(organization.slug, orgSlug),
+          slug === null ? undefined : eq(projectIndex.slug, slug),
+          publishedProject(),
+          arrayOverlaps(ticketIndexTable.assignees, [
+            userId,
+            ...agentAssigneeIds(userId)
+          ]),
+          ne(ticketIndexTable.status, "done"),
+          notExists(
+            db
+              .select({ slug: projectStatus.slug })
+              .from(projectStatus)
+              .where(
+                and(
+                  eq(projectStatus.projectId, ticketIndexTable.projectId),
+                  eq(projectStatus.slug, ticketIndexTable.status),
+                  eq(projectStatus.phase, "finished")
+                )
+              )
+          )
+        )
+      )
+      .pipe(Effect.orDie)
+
+  const unassignUser = Effect.fn("TicketRewrites.unassignUser")(function* (
+    orgSlug: string,
+    slug: string | null,
+    userId: string
+  ) {
+    const rows = yield* assignedActiveTickets(orgSlug, slug, userId)
+    const byProject = new Map<
+      string,
+      { project: TicketProject; ids: Array<string> }
+    >()
+    for (const { ticketId, ...project } of rows) {
+      const current = byProject.get(project.projectId)
+      if (current === undefined)
+        byProject.set(project.projectId, { project, ids: [ticketId] })
+      else current.ids.push(ticketId)
+    }
+    yield* Effect.forEach(
+      byProject.values(),
+      ({ project, ids }) => unassignInProject(project, ids, userId),
+      { concurrency: 4, discard: true }
+    )
+  })
+
+  const unassignInProject = Effect.fn("TicketRewrites.unassignInProject")(
+    function* (
+      project: TicketProject,
+      ids: ReadonlyArray<string>,
+      userId: string
+    ) {
+      const finished = yield* finishedStatuses.forProject(
+        project.orgSlug,
+        project.slug
+      )
+      yield* Effect.forEach(
+        ids,
+        (id) =>
+          ticketDocs
+            .update(
+              project.orgSlug,
+              project.slug,
+              id,
+              (ticket) => {
+                if (
+                  finished.has(ticket.status) ||
+                  !ticket.assignees.some((id) => assigneeCountsAs(id, userId))
+                ) {
+                  return Effect.succeed(ticket)
+                }
+                return DateTime.nowAsDate.pipe(
+                  Effect.map((updatedAt) => ({
+                    ...ticket,
+                    assignees: ticket.assignees.filter(
+                      (id) => !assigneeCountsAs(id, userId)
+                    ),
+                    updatedAt
+                  }))
+                )
+              },
+              (next) => ticketIndex.upsertTicket(project, next),
+              { cause: "member_removed" }
+            )
+            .pipe(
+              Effect.catchTag("NotFound", () => Effect.succeed(null)),
+              Effect.catchTags({
+                MalformedTicketDocument: (error) =>
+                  Effect.logWarning("unassign skipped a malformed ticket", {
+                    ticketId: id,
+                    error
+                  }),
+                MarkdownError: (error) =>
+                  Effect.logWarning("unassign could not write a ticket", {
+                    ticketId: id,
+                    error
+                  })
+              })
+            ),
+        { concurrency: 8, discard: true }
+      )
+    }
+  )
+
   const unassignUserFromActiveTickets = Effect.fn(
     "TicketRewrites.unassignUserFromActiveTickets"
   )(function* (orgSlug: string, slug: string, userId: string) {
-    const [project, ids, finished] = yield* Effect.all(
-      [
-        ticketIndex.projectFor(orgSlug, slug).pipe(Effect.orDie),
-        ticketDocs.listIds(orgSlug, slug).pipe(Effect.orDie),
-        finishedStatuses.forProject(orgSlug, slug)
-      ],
-      { concurrency: "unbounded" }
-    )
-    yield* Effect.forEach(
-      ids,
-      (id) =>
-        ticketDocs
-          .update(
-            orgSlug,
-            slug,
-            id,
-            (ticket) => {
-              if (
-                finished.has(ticket.status) ||
-                !ticket.assignees.some((id) => assigneeCountsAs(id, userId))
-              ) {
-                return Effect.succeed(ticket)
-              }
-              return DateTime.nowAsDate.pipe(
-                Effect.map((updatedAt) => ({
-                  ...ticket,
-                  assignees: ticket.assignees.filter(
-                    (id) => !assigneeCountsAs(id, userId)
-                  ),
-                  updatedAt
-                }))
-              )
-            },
-            (next) => ticketIndex.upsertTicket(project, next),
-            { cause: "member_removed" }
-          )
-          .pipe(
-            Effect.catchTag("NotFound", () => Effect.succeed(null)),
-            Effect.catchTags({
-              MalformedTicketDocument: (error) =>
-                Effect.logWarning("unassign skipped a malformed ticket", {
-                  ticketId: id,
-                  error
-                }),
-              MarkdownError: (error) =>
-                Effect.logWarning("unassign could not write a ticket", {
-                  ticketId: id,
-                  error
-                })
-            })
-          ),
-      { concurrency: 8, discard: true }
-    )
+    yield* unassignUser(orgSlug, slug, userId)
   })
 
   const unassignUserFromOrgTickets = Effect.fn(
     "TicketRewrites.unassignUserFromOrgTickets"
   )(function* (orgSlug: string, userId: string) {
-    const projects = yield* db
-      .select({ slug: projectIndex.slug })
-      .from(projectIndex)
-      .innerJoin(organization, eq(organization.id, projectIndex.organizationId))
-      .where(and(eq(organization.slug, orgSlug), publishedProject()))
-      .pipe(Effect.orDie)
-    yield* Effect.forEach(
-      projects,
-      (project) => unassignUserFromActiveTickets(orgSlug, project.slug, userId),
-      { concurrency: 4, discard: true }
-    )
+    yield* unassignUser(orgSlug, null, userId)
   })
 
   const claimJiraIdentity = Effect.fn("TicketRewrites.claimJiraIdentity")(
@@ -315,8 +389,7 @@ const make = Effect.gen(function* () {
         ticketIds,
         (id) =>
           rewrite(
-            orgSlug,
-            slug,
+            project,
             id,
             (existing) => {
               const blocks = parseCommentsRegion(existing.commentsRegion)
@@ -400,11 +473,14 @@ const make = Effect.gen(function* () {
 
   const stampRepository = Effect.fn("TicketRewrites.stampRepository")(
     function* (orgSlug: string, slug: string, repoId: string) {
+      const project = yield* ticketIndex
+        .projectFor(orgSlug, slug)
+        .pipe(Effect.option)
+      if (Option.isNone(project)) return 0
       const ids = yield* ticketDocs.listIds(orgSlug, slug)
       const stamped = yield* Effect.forEach(ids, (id) =>
         rewrite(
-          orgSlug,
-          slug,
+          project.value,
           id,
           (existing) =>
             existing.branch === null || existing.repo !== undefined

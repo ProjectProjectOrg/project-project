@@ -16,6 +16,7 @@ import { cn } from "@pp/ui/lib/utils"
 import { StatusGlyph } from "@pp/ui/status-glyph"
 import { m as motion } from "motion/react"
 import {
+  memo,
   useCallback,
   useContext,
   useEffect,
@@ -33,6 +34,7 @@ import {
   CreatedFlash,
   RowEnter
 } from "@/features/tickets/components/ticket-list/CreatedRow"
+import { sameRowProps } from "@/features/tickets/components/ticket-list/sameRowProps"
 import { isFresh } from "@/features/tickets/lib/createdRow"
 import { statusMetaFor } from "@/features/tickets/lib/ticketMeta"
 import { m } from "@/paraglide/messages"
@@ -40,6 +42,7 @@ import { m } from "@/paraglide/messages"
 import type { ColumnCreate } from "../hooks/useBoardDraft"
 import { BoardKeyboardContext } from "../hooks/useBoardKeyboardNavigation"
 import type { ColumnReorder } from "../hooks/useStatusReorder"
+import { BoardCardControls } from "./BoardCardControls"
 import { BoardTicketDraft } from "./BoardTicketDraft"
 import { SprintBoardCard } from "./SprintBoardCard"
 import { VirtualSprintCards } from "./VirtualSprintCards"
@@ -163,57 +166,59 @@ export function SprintBoardColumn({
               style={{ pointerEvents: reorderMode ? "none" : undefined }}
               className="relative flex min-h-0 flex-initial flex-col"
             >
-              <VirtualSprintCards
-                tickets={tickets}
-                total={count}
-                isDraggable={isDraggable && !reorderMode}
-                showDropGap={ordered}
-                filterKey={filterKey}
-                status={status}
-                footer={footer}
-                draft={
-                  create?.draft
-                    ? {
-                        key: create.draft.key,
-                        index: create.draft.index,
-                        node: (
-                          <BoardTicketDraft
-                            status={status}
-                            tickets={tickets}
-                            index={create.draft.index}
-                            column={create}
-                            initialTitle={create.draft.title}
-                            initialError={create.draft.error}
-                          />
-                        )
+              <BoardCardControls>
+                <VirtualSprintCards
+                  tickets={tickets}
+                  total={count}
+                  isDraggable={isDraggable && !reorderMode}
+                  showDropGap={ordered}
+                  filterKey={filterKey}
+                  status={status}
+                  footer={footer}
+                  draft={
+                    create?.draft
+                      ? {
+                          key: create.draft.key,
+                          index: create.draft.index,
+                          node: (
+                            <BoardTicketDraft
+                              status={status}
+                              tickets={tickets}
+                              index={create.draft.index}
+                              column={create}
+                              initialTitle={create.draft.title}
+                              initialError={create.draft.error}
+                            />
+                          )
+                        }
+                      : null
+                  }
+                  onInsertAt={create?.insertable ? create.open : undefined}
+                  onOverflowChange={setOverflowing}
+                  keyOf={keyOf}
+                >
+                  {(ticket) => (
+                    <CardSlot
+                      update={update}
+                      ordered={ordered}
+                      ticket={ticket}
+                      status={status}
+                      members={members}
+                      isDraggable={isDraggable && !reorderMode}
+                      inert={inertTicketIds?.has(ticket.id) ?? false}
+                      pending={
+                        ticket.id === pendingId ||
+                        (overlay?.has(ticket.id) ?? false)
                       }
-                    : null
-                }
-                onInsertAt={create?.insertable ? create.open : undefined}
-                onOverflowChange={setOverflowing}
-                keyOf={keyOf}
-              >
-                {(ticket) => (
-                  <CardSlot
-                    update={update}
-                    ordered={ordered}
-                    ticket={ticket}
-                    status={status}
-                    members={members}
-                    isDraggable={isDraggable && !reorderMode}
-                    inert={inertTicketIds?.has(ticket.id) ?? false}
-                    pending={
-                      ticket.id === pendingId ||
-                      (overlay?.has(ticket.id) ?? false)
-                    }
-                    flashKey={
-                      lastFlash?.id === ticket.id ? lastFlash.tick : undefined
-                    }
-                    created={created?.id === ticket.id ? created : null}
-                    onCreatedShown={clearCreated}
-                  />
-                )}
-              </VirtualSprintCards>
+                      flashKey={
+                        lastFlash?.id === ticket.id ? lastFlash.tick : undefined
+                      }
+                      created={created?.id === ticket.id ? created : null}
+                      onCreatedShown={clearCreated}
+                    />
+                  )}
+                </VirtualSprintCards>
+              </BoardCardControls>
             </div>
             {create && (
               <BoardColumnAddButton
@@ -230,7 +235,7 @@ export function SprintBoardColumn({
   )
 }
 
-function CardSlot({
+const CardSlot = memo(function CardSlot({
   update,
   ticket,
   status,
@@ -309,4 +314,4 @@ function CardSlot({
       </RowEnter>
     </div>
   )
-}
+}, sameRowProps)

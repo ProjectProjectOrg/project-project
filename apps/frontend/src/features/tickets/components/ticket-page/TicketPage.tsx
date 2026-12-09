@@ -11,7 +11,7 @@ import { Markdown } from "@pp/ui/editor/markdown"
 import { Archive } from "@pp/ui/icons"
 import { useNavigate } from "@tanstack/react-router"
 import * as Result from "effect/reactivity/AsyncResult"
-import { use, type ReactNode } from "react"
+import { use, type ComponentProps, type ReactNode } from "react"
 
 import { TicketAgents } from "@/features/agents/components/TicketAgents"
 import { TicketTimeSection } from "@/features/everhour/components/TicketTimePanel"
@@ -65,6 +65,33 @@ import { m } from "@/paraglide/messages"
 
 const NO_SPLIT_RESULTS: ReadonlyArray<TicketId> = []
 
+type DraftMenuProps<P> = Omit<P, "template" | "ticket"> &
+  Readonly<{ ticket: TicketDetail }>
+
+function useDraftTemplate(ticket: TicketDetail) {
+  const { orgSlug, slug } = useProjectRoute()
+  const bodyDraft = useAtomValue(
+    ticketBodyDraft(ticketRequest(orgSlug, slug, ticket.id))
+  )
+  return { ticket, body: bodyDraft ?? ticket.body }
+}
+
+function DraftTicketContextMenu(
+  props: DraftMenuProps<ComponentProps<typeof TicketContextMenu>>
+) {
+  return (
+    <TicketContextMenu {...props} template={useDraftTemplate(props.ticket)} />
+  )
+}
+
+function DraftTicketMenuButton(
+  props: DraftMenuProps<ComponentProps<typeof TicketMenuButton>>
+) {
+  return (
+    <TicketMenuButton {...props} template={useDraftTemplate(props.ticket)} />
+  )
+}
+
 export function TicketPage({
   ticket,
   members,
@@ -91,13 +118,11 @@ export function TicketPage({
   const patchTicket = useAtomSet(updateTicketDetail(req), {
     mode: "promiseExit"
   })
-  const bodyDraft = useAtomValue(ticketBodyDraft(req))
   const actor = useProjectActor()
   const estimation = useEstimationMode()
   const canEdit = TicketPolicy.canChange(actor, { content: true })
   const hierarchy = ticketHierarchy(ticket)
   const blocked = useBlockedTicket(orgSlug, slug, ticket)
-  const template = { ticket, body: bodyDraft ?? ticket.body }
   const navigate = useNavigate()
   const goToProject = () =>
     void navigate({
@@ -148,11 +173,10 @@ export function TicketPage({
         )
       }
       aside={
-        <TicketContextMenu
+        <DraftTicketContextMenu
           ticket={ticket}
           members={members}
           onPatch={updateTicket}
-          template={template}
           onDeleted={goToProject}
         >
           <aside
@@ -244,7 +268,7 @@ export function TicketPage({
               <TicketDesignLinks ticket={ticket} />
             </div>
           </aside>
-        </TicketContextMenu>
+        </DraftTicketContextMenu>
       }
       actions={
         <>
@@ -252,11 +276,10 @@ export function TicketPage({
           {actor.call("tickets", "archive") && (
             <TicketArchive ticket={ticket} />
           )}
-          <TicketMenuButton
+          <DraftTicketMenuButton
             ticket={ticket}
             members={members}
             onPatch={updateTicket}
-            template={template}
             onDeleted={goToProject}
           />
         </>

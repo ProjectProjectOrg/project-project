@@ -5,6 +5,7 @@ import { PgClient } from "@effect/sql-pg"
 import { it } from "@effect/vitest"
 import { Db, DbLive, migrationsFolder } from "@pp/db"
 import { projectIndex } from "@pp/db/schema"
+import { OrgScope } from "@pp/shared"
 import { eq } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
@@ -16,6 +17,7 @@ import { Pool } from "pg"
 import { afterAll, beforeAll, beforeEach, describe, expect } from "vitest"
 
 import * as Access from "../access/Access"
+import { orgScope } from "../access/testing"
 import * as OrgStorage from "../storage/OrgStorage"
 import * as S3Storage from "../storage/S3Storage"
 import * as Attachments from "./Attachments"
@@ -236,6 +238,100 @@ describe.skipIf(!databaseUrl)("orphanProject", () => {
         expect(objects.has(expired)).toBe(false)
         expect((yield* statuses())[pending]).toBe("pending")
         expect((yield* statuses())[expired]).toBeUndefined()
+      }).pipe(Effect.provide(layer))
+  )
+
+  it.live(
+    "reaps pending uploads past their ttl and orphans past their grace, sparing the rest",
+    () =>
+      Effect.gen(function* () {
+        const row = (name: string) => `${organizationId}-${name}`
+        yield* Effect.promise(async () => {
+          for (const [name, status, createdAgo, orphanedAgo] of [
+            ["fresh-pending", "pending", "1 minute", null],
+            ["stale-pending", "pending", "2 hours", null],
+            ["fresh-orphan", "orphaned", "30 days", "1 day"],
+            ["stale-orphan", "orphaned", "30 days", "8 days"],
+            ["unstamped-orphan", "orphaned", "30 days", null]
+          ] as const) {
+            objects.add(row(name))
+            await pool.query(
+              "INSERT INTO attachment_index (id, organization_id, org_slug, project_id, object_key, filename, content_type, byte_size, status, uploaded_by, created_at, orphaned_at) VALUES ($1, $2, $3, $4, $1, $1, 'image/png', 1, $5, 'user-1', now() - $6::interval, now() - $7::interval)",
+              [
+                row(name),
+                organizationId,
+                orgSlug,
+                survivor,
+                status,
+                createdAgo,
+                orphanedAgo
+              ]
+            )
+          }
+        })
+        const attachments = yield* Attachments.Attachments
+        yield* attachments.reapOnce()
+        const byId = yield* statuses()
+        expect([
+          byId[row("fresh-pending")],
+          byId[row("stale-pending")],
+          byId[row("fresh-orphan")],
+          byId[row("stale-orphan")],
+          byId[row("unstamped-orphan")]
+        ]).toStrictEqual([
+          "pending",
+          undefined,
+          "orphaned",
+          undefined,
+          "orphaned"
+        ])
+      }).pipe(Effect.provide(layer))
+  )
+
+  it.effect(
+    "charges a shared object's bytes once, to its live row, and leaves pending out",
+    () =>
+      Effect.gen(function* () {
+        yield* Effect.promise(async () => {
+          for (const [name, status, byteSize] of [
+            ["shared-live", "live", 100],
+            ["shared-orphan", "orphaned", 100],
+            ["upload", "pending", 900]
+          ] as const) {
+            await pool.query(
+              "INSERT INTO attachment_index (id, organization_id, org_slug, project_id, object_key, filename, content_type, byte_size, status, uploaded_by) VALUES ($1, $2, $3, $4, $5, $1, 'image/png', $6, $7, 'user-1')",
+              [
+                `${organizationId}-${name}`,
+                organizationId,
+                orgSlug,
+                survivor,
+                name === "upload"
+                  ? `${organizationId}-upload`
+                  : `${organizationId}-shared`,
+                byteSize,
+                status
+              ]
+            )
+          }
+        })
+        const attachments = yield* Attachments.Attachments
+        const summary = yield* attachments
+          .summarizeForOrg()
+          .pipe(
+            Effect.provideService(
+              OrgScope,
+              orgScope("owner", { organizationId, orgSlug })
+            )
+          )
+        expect(summary).toStrictEqual({
+          byStatus: [
+            { status: "live", count: 6, bytes: 105 },
+            { status: "orphaned", count: 1, bytes: 0 },
+            { status: "pending", count: 1, bytes: 900 }
+          ],
+          count: 7,
+          bytes: 105
+        })
       }).pipe(Effect.provide(layer))
   )
 

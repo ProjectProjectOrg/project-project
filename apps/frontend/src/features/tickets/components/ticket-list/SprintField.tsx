@@ -33,13 +33,7 @@ import { m } from "@/paraglide/messages"
 
 import { useSelectionActions } from "./TicketSelection"
 
-export function SprintField({
-  ticketId,
-  membership,
-  variant = "default",
-  disabled,
-  placeholder
-}: {
+type SprintFieldProps = Readonly<{
   ticketId: TicketId
   membership: Group | null
   variant?: "default" | "responsive"
@@ -47,13 +41,25 @@ export function SprintField({
   // Not in a sprint: an empty chip that adds it to one ("Sprint"), for a
   // selected row, which shows every field.
   placeholder?: string
-}) {
+}>
+
+export function SprintField(props: SprintFieldProps) {
+  if (!props.membership && props.placeholder === undefined) return null
+  return <SprintChipField {...props} />
+}
+
+function SprintChipField({
+  ticketId,
+  membership,
+  variant = "default",
+  disabled,
+  placeholder
+}: SprintFieldProps) {
   const { orgSlug, slug } = useProjectRoute()
   const req = sprintListRequest(orgSlug, slug)
   const addState = useAtomValue(addTicketsToSprint({ req, ticketId }))
   const removeState = useAtomValue(removeTicketsFromSprint({ req, ticketId }))
   const canMove = GroupPolicy.can(useProjectActor(), "sprint", "remove_ticket")
-  if (!membership && placeholder === undefined) return null
   const failed = Result.isFailure(addState) || Result.isFailure(removeState)
   return (
     <Chip

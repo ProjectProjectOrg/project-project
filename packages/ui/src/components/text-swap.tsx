@@ -1,6 +1,6 @@
 import "@scritto/react"
 import type { Scritto as ScrittoElement } from "@scritto/react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
+import { AnimatePresence, m as motion, useReducedMotion } from "motion/react"
 import {
   useCallback,
   useLayoutEffect,

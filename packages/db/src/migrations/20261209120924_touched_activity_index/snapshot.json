@@ -1,0 +1,80 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "0d17e41e-c87e-4ef1-b3c5-94f217ca0fcd",
+  "prevIds": [
+    "413f8321-9ffd-454f-8f40-696c4429733e"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ticket_activity",
+        "ticket_activity_project_kind_idx"
+      ],
+      "writes": [
+        "s|idx|public.ticket_activity_project_kind_idx",
+        "n|idx|public.ticket_activity_project_kind_idx",
+        "e|idx|public.ticket_activity_project_kind_idx",
+        "n|rel|public.ticket_activity_project_kind_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_activity",
+        "n|sch|public",
+        "n|col|public.ticket_activity.project_id",
+        "n|col|public.ticket_activity.occurred_at",
+        "n|col|public.ticket_activity.ticket_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_activity",
+        "name": "ticket_activity_project_kind_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "(\"change\"->>'kind')",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "occurred_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "ticket_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

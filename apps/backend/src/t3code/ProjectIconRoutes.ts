@@ -26,7 +26,7 @@ export const t3codeIconRoute = Effect.gen(function* () {
     session === null
       ? []
       : yield* Effect.flatMap(Users.Users, (users) =>
-          users.fullByIds([session.user.id])
+          users.identitiesByIds([session.user.id])
         )
   if (viewer === undefined) {
     return HttpServerResponse.text("Unauthorized", { status: 401 })

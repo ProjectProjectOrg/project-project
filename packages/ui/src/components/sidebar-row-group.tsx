@@ -1,6 +1,6 @@
 import {
   AnimatePresence,
-  motion,
+  m as motion,
   Reorder,
   useDragControls,
   useReducedMotion

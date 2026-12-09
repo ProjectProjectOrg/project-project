@@ -23,7 +23,7 @@ import {
   type PendingProjectMember,
   type ProjectDetail
 } from "@pp/shared"
-import { and, asc, eq, gt } from "drizzle-orm"
+import { and, asc, eq, gt, inArray } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -50,6 +50,74 @@ export type FrontmatterWrite = Omit<
   "org" | "slug" | "github" | "githubRepos"
 > &
   Readonly<{ connection: ReadonlyArray<GithubConnection> }>
+
+export const githubIntegrationsByProject = Effect.fn(
+  "ProjectDetails.githubIntegrationsByProject"
+)(function* (db: Db["Service"], projectIds: ReadonlyArray<string>) {
+  const byProject = new Map<
+    string,
+    Array<ProjectGithub.ProjectGithubIntegration>
+  >()
+  if (projectIds.length === 0) return byProject
+  const rows = yield* db
+    .select({
+      projectIntegrationLinkId: projectIntegrationLink.id,
+      organizationId: projectIntegrationLink.organizationId,
+      projectId: projectIntegrationLink.projectId,
+      projectSlug: projectIndex.slug,
+      installationId: organizationGithubIntegration.installationId,
+      repoId: projectGithubRepository.repoId,
+      repoOwner: projectGithubRepository.repoOwner,
+      repoName: projectGithubRepository.repoName,
+      defaultBaseBranch: projectGithubRepository.defaultBranch
+    })
+    .from(projectIntegrationLink)
+    .innerJoin(
+      projectIndex,
+      eq(projectIndex.id, projectIntegrationLink.projectId)
+    )
+    .innerJoin(
+      projectGithubRepository,
+      eq(
+        projectGithubRepository.projectIntegrationLinkId,
+        projectIntegrationLink.id
+      )
+    )
+    .innerJoin(
+      organizationIntegration,
+      eq(
+        organizationIntegration.id,
+        projectIntegrationLink.organizationIntegrationId
+      )
+    )
+    .innerJoin(
+      organizationGithubIntegration,
+      eq(
+        organizationGithubIntegration.organizationIntegrationId,
+        organizationIntegration.id
+      )
+    )
+    .where(
+      and(
+        inArray(projectIntegrationLink.projectId, [...projectIds]),
+        eq(projectIntegrationLink.provider, "github"),
+        eq(projectIntegrationLink.status, "active"),
+        eq(projectGithubRepository.status, "active"),
+        eq(organizationIntegration.status, "active")
+      )
+    )
+    .orderBy(
+      asc(projectIntegrationLink.connectedAt),
+      asc(projectIntegrationLink.id)
+    )
+    .pipe(Effect.orDie)
+  for (const row of rows) {
+    const integrations = byProject.get(row.projectId) ?? []
+    integrations.push({ ...row, isDefault: integrations.length === 0 })
+    byProject.set(row.projectId, integrations)
+  }
+  return byProject
+})
 
 export const presentDetail = (
   scope: ProjectScope["Service"],
@@ -223,63 +291,8 @@ const make = Effect.gen(function* () {
 
   const loadGithubIntegrations = Effect.fn("ProjectDetails.githubIntegrations")(
     function* (projectId: string) {
-      return yield* db
-        .select({
-          projectIntegrationLinkId: projectIntegrationLink.id,
-          organizationId: projectIntegrationLink.organizationId,
-          projectId: projectIntegrationLink.projectId,
-          projectSlug: projectIndex.slug,
-          installationId: organizationGithubIntegration.installationId,
-          repoId: projectGithubRepository.repoId,
-          repoOwner: projectGithubRepository.repoOwner,
-          repoName: projectGithubRepository.repoName,
-          defaultBaseBranch: projectGithubRepository.defaultBranch
-        })
-        .from(projectIntegrationLink)
-        .innerJoin(
-          projectIndex,
-          eq(projectIndex.id, projectIntegrationLink.projectId)
-        )
-        .innerJoin(
-          projectGithubRepository,
-          eq(
-            projectGithubRepository.projectIntegrationLinkId,
-            projectIntegrationLink.id
-          )
-        )
-        .innerJoin(
-          organizationIntegration,
-          eq(
-            organizationIntegration.id,
-            projectIntegrationLink.organizationIntegrationId
-          )
-        )
-        .innerJoin(
-          organizationGithubIntegration,
-          eq(
-            organizationGithubIntegration.organizationIntegrationId,
-            organizationIntegration.id
-          )
-        )
-        .where(
-          and(
-            eq(projectIntegrationLink.projectId, projectId),
-            eq(projectIntegrationLink.provider, "github"),
-            eq(projectIntegrationLink.status, "active"),
-            eq(projectGithubRepository.status, "active"),
-            eq(organizationIntegration.status, "active")
-          )
-        )
-        .orderBy(
-          asc(projectIntegrationLink.connectedAt),
-          asc(projectIntegrationLink.id)
-        )
-        .pipe(
-          Effect.map((rows) =>
-            rows.map((row, position) => ({ ...row, isDefault: position === 0 }))
-          ),
-          Effect.orDie
-        )
+      const byProject = yield* githubIntegrationsByProject(db, [projectId])
+      return byProject.get(projectId) ?? []
     }
   )
 

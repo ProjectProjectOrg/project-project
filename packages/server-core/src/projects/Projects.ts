@@ -33,7 +33,7 @@ import type {
   UpdateProjectInput,
   UpdateProjectSetupInput
 } from "@pp/shared"
-import { and, asc, eq } from "drizzle-orm"
+import { and, asc, eq, like, or } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -134,21 +134,23 @@ const make = Effect.gen(function* () {
   const findFreeSlug = (organizationId: string, base: string) =>
     Effect.gen(function* () {
       const safeBase = base.length > 0 ? base : "project"
+      const rows = yield* db
+        .select({ slug: projectIndex.slug })
+        .from(projectIndex)
+        .where(
+          and(
+            eq(projectIndex.organizationId, organizationId),
+            or(
+              eq(projectIndex.slug, safeBase),
+              like(projectIndex.slug, `${safeBase}-%`)
+            )
+          )
+        )
+        .pipe(Effect.orDie)
+      const taken = new Set(rows.map((row) => row.slug))
       for (let i = 0; i < MAX_SLUG_ATTEMPTS; i++) {
         const candidate = i === 0 ? safeBase : `${safeBase}-${i + 1}`
-        const existing = yield* db.query.projectIndex
-          .findFirst({
-            columns: { slug: true },
-            where: {
-              RAW: (table, _operators) =>
-                _operators.and(
-                  _operators.eq(table.organizationId, organizationId),
-                  _operators.eq(table.slug, candidate)
-                )!
-            }
-          })
-          .pipe(Effect.orDie)
-        if (!existing) return candidate
+        if (!taken.has(candidate)) return candidate
       }
       return yield* Effect.die(
         new Error(`could not allocate unique slug for "${base}"`)
@@ -415,22 +417,21 @@ const make = Effect.gen(function* () {
       orgSlug,
       { slug, userId },
       Effect.gen(function* () {
-        const [file, members, pendingMembers, connection, banner] =
-          yield* Effect.all(
-            [
-              readProjectDocument({
-                db,
-                docs: projectDocs,
-                project: scope,
-                indexed: indexRow
-              }),
-              loadMembers(indexRow.id),
-              loadPendingMembers(indexRow.id),
-              loadGithubConnection(indexRow),
-              bannerPlaceholders.ensure(orgSlug, slug, indexRow.banner)
-            ],
-            { concurrency: "unbounded" }
-          )
+        const [file, members, pendingMembers, connection] = yield* Effect.all(
+          [
+            readProjectDocument({
+              db,
+              docs: projectDocs,
+              project: scope,
+              indexed: indexRow
+            }),
+            loadMembers(indexRow.id),
+            loadPendingMembers(indexRow.id),
+            loadGithubConnection(indexRow)
+          ],
+          { concurrency: "unbounded" }
+        )
+        yield* bannerPlaceholders.heal(orgSlug, slug, indexRow.banner)
         const key = makeProjectKey(indexRow.key)
         return ProjectDetails.presentDetail(scope, {
           org: orgSlug,
@@ -444,7 +445,7 @@ const make = Effect.gen(function* () {
           createdBy: indexRow.createdBy,
           createdAt: indexRow.createdAt,
           github: connection,
-          banner,
+          banner: indexRow.banner ?? null,
           iconImage: indexRow.iconImage ?? null,
           setup: file.setup,
           estimation: file.estimation,

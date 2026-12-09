@@ -172,114 +172,6 @@ describe("planStatuses", () => {
   })
 })
 
-describe("planReap", () => {
-  const now = Date.UTC(2026, 8, 2)
-
-  it("reaps a pending row past its ttl", () => {
-    expect(
-      Attachments.planReap({
-        now,
-        rows: [
-          {
-            id: "a",
-            status: "pending",
-            // @effect-diagnostics-next-line globalDate:off
-            createdAt: new Date(now - 2 * 60 * 60 * 1000),
-            orphanedAt: null
-          }
-        ]
-      })
-    ).toEqual(["a"])
-  })
-
-  it("spares a pending row inside its ttl", () => {
-    expect(
-      Attachments.planReap({
-        now,
-        rows: [
-          {
-            id: "a",
-            status: "pending",
-            // @effect-diagnostics-next-line globalDate:off
-            createdAt: new Date(now - 60 * 1000),
-            orphanedAt: null
-          }
-        ]
-      })
-    ).toEqual([])
-  })
-
-  it("reaps an orphaned row past the grace period", () => {
-    expect(
-      Attachments.planReap({
-        now,
-        rows: [
-          {
-            id: "a",
-            status: "orphaned",
-            // @effect-diagnostics-next-line globalDate:off
-            createdAt: new Date(now - Attachments.ORPHAN_GRACE_MS * 2),
-            // @effect-diagnostics-next-line globalDate:off
-            orphanedAt: new Date(now - Attachments.ORPHAN_GRACE_MS - 1000)
-          }
-        ]
-      })
-    ).toEqual(["a"])
-  })
-
-  it("spares an orphaned row inside the grace period", () => {
-    expect(
-      Attachments.planReap({
-        now,
-        rows: [
-          {
-            id: "a",
-            status: "orphaned",
-            // @effect-diagnostics-next-line globalDate:off
-            createdAt: new Date(now - Attachments.ORPHAN_GRACE_MS * 2),
-            // @effect-diagnostics-next-line globalDate:off
-            orphanedAt: new Date(now - 1000)
-          }
-        ]
-      })
-    ).toEqual([])
-  })
-
-  it("never reaps a live row", () => {
-    expect(
-      Attachments.planReap({
-        now,
-        rows: [
-          {
-            id: "a",
-            status: "live",
-            // @effect-diagnostics-next-line globalDate:off
-            createdAt: new Date(now - Attachments.ORPHAN_GRACE_MS * 10),
-            orphanedAt: null
-          }
-        ]
-      })
-    ).toEqual([])
-  })
-
-  it("spares an orphaned row with a null orphanedAt", () => {
-    expect(
-      Attachments.planReap({
-        now,
-        rows: [
-          {
-            id: "a",
-            status: "orphaned",
-            // @effect-diagnostics-next-line globalDate:off
-            createdAt: new Date(now - Attachments.ORPHAN_GRACE_MS * 10),
-            orphanedAt: null
-          }
-        ]
-      })
-    ).toEqual([])
-  })
-})
-
 describe("isServableStatus", () => {
   it("serves an orphaned attachment, so undoing a removal shows the image again rather than a load error", () => {
     expect(Attachments.isServableStatus("orphaned")).toBe(true)
@@ -783,61 +675,21 @@ describe("planDedupe", () => {
 })
 
 describe("summarizeAttachments", () => {
-  it("counts every row and its bytes when nothing is shared", () => {
+  it("leaves pending bytes out of the headline, since the object may not exist", () => {
     expect(
-      Attachments.summarizeAttachments({
-        rows: [
-          { objectKey: "k-a", byteSize: 100, status: "live" },
-          { objectKey: "k-b", byteSize: 200, status: "orphaned" }
-        ]
-      })
+      Attachments.summarizeAttachments([
+        { status: "pending", count: 1, bytes: 900 },
+        { status: "live", count: 2, bytes: 100 },
+        { status: "orphaned", count: 1, bytes: 50 }
+      ])
     ).toEqual({
       byStatus: [
-        { status: "live", count: 1, bytes: 100 },
-        { status: "orphaned", count: 1, bytes: 200 }
+        { status: "live", count: 2, bytes: 100 },
+        { status: "orphaned", count: 1, bytes: 50 },
+        { status: "pending", count: 1, bytes: 900 }
       ],
-      count: 2,
-      bytes: 300
-    })
-  })
-
-  it("charges a deduplicated object's bytes once, not once per row", () => {
-    const summary = Attachments.summarizeAttachments({
-      rows: [
-        { objectKey: "k", byteSize: 100, status: "live" },
-        { objectKey: "k", byteSize: 100, status: "live" }
-      ]
-    })
-    expect(summary.count).toBe(2)
-    expect(summary.bytes).toBe(100)
-  })
-
-  it("charges a shared object to its live row rather than the orphaned one", () => {
-    const summary = Attachments.summarizeAttachments({
-      rows: [
-        { objectKey: "k", byteSize: 100, status: "orphaned" },
-        { objectKey: "k", byteSize: 100, status: "live" }
-      ]
-    })
-    expect(summary.byStatus).toEqual([
-      { status: "live", count: 1, bytes: 100 },
-      { status: "orphaned", count: 1, bytes: 0 }
-    ])
-  })
-
-  it("leaves pending bytes out of the headline, since the object may not exist", () => {
-    const summary = Attachments.summarizeAttachments({
-      rows: [
-        { objectKey: "k-a", byteSize: 100, status: "live" },
-        { objectKey: "k-b", byteSize: 900, status: "pending" }
-      ]
-    })
-    expect(summary.count).toBe(1)
-    expect(summary.bytes).toBe(100)
-    expect(summary.byStatus).toContainEqual({
-      status: "pending",
-      count: 1,
-      bytes: 900
+      count: 3,
+      bytes: 150
     })
   })
 })

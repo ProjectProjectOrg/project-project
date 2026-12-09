@@ -182,12 +182,19 @@ const migrateProjectSafely = (project: ProjectRef) =>
 export const migrateSprintsOnBoot = Effect.gen(function* () {
   const markdown = yield* Markdown.Markdown
   const orgSlugs = yield* markdown.listOrgSlugs()
-  const projects = yield* Effect.forEach(orgSlugs, (orgSlug) =>
-    Effect.map(markdown.listProjectSlugs(orgSlug), (projectSlugs) =>
-      projectSlugs.map((projectSlug) => ({ orgSlug, projectSlug }))
-    )
+  const projects = yield* Effect.forEach(
+    orgSlugs,
+    (orgSlug) =>
+      Effect.map(markdown.listProjectSlugs(orgSlug), (projectSlugs) =>
+        projectSlugs.map((projectSlug) => ({ orgSlug, projectSlug }))
+      ),
+    { concurrency: 8 }
   )
-  const outcomes = yield* Effect.forEach(projects.flat(), migrateProjectSafely)
+  const outcomes = yield* Effect.forEach(
+    projects.flat(),
+    migrateProjectSafely,
+    { concurrency: 8 }
+  )
   const migrated = outcomes.flatMap(({ migration }) =>
     migration === null ? [] : [migration]
   )

@@ -61,7 +61,7 @@ export const unresolvedReferences = Effect.fn("ImportReferences.unresolved")(
             project,
             ticketTargets
           )
-          const existingUsers = new Set(
+          const existingUsers = new Set<string>(
             (yield* users.findManyByIds(userTargets)).map((user) => user.id)
           )
           return batch.filter(

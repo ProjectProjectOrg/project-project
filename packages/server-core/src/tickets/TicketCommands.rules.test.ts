@@ -67,6 +67,46 @@ it.effect(
   }
 )
 
+const linkReconcileFixture = (body: string) => {
+  const docs = makeFakeTicketDocs([])
+  docs.documents.set("T-1", makeTicketDocument("T-1", { body }))
+  const attachments = makeRecordingAttachments()
+  const figmaLinks = makeRecordingFigmaLinks()
+  const layer = makeTicketsLayer("T", docs.layer, {
+    attachments: attachments.layer,
+    figmaLinks: figmaLinks.layer,
+    ticketIndex: makeFakeTicketIndex(docs.documents)
+  })
+  return { attachments, figmaLinks, layer }
+}
+
+it.effect(
+  "update skips link reconciliation when neither the old nor the new body has links",
+  () => {
+    const { attachments, figmaLinks, layer } = linkReconcileFixture("Before")
+    return Effect.gen(function* () {
+      const tickets = yield* TicketCommands.TicketCommands
+      yield* tickets.update("T-1", { body: "After" })
+
+      expect(attachments.calls).toEqual([])
+      expect(figmaLinks.calls).toEqual([])
+    }).pipe(Effect.provide(layer))
+  }
+)
+
+it.effect("update reconciles Figma links the old body referenced", () => {
+  const { attachments, figmaLinks, layer } = linkReconcileFixture(
+    "See https://www.figma.com/design/FILEKEY123/Spec"
+  )
+  return Effect.gen(function* () {
+    const tickets = yield* TicketCommands.TicketCommands
+    yield* tickets.update("T-1", { body: "After" })
+
+    expect(attachments.calls).toEqual([])
+    expect(figmaLinks.calls).toMatchObject([{ ticketId: "T-1", body: "After" }])
+  }).pipe(Effect.provide(layer))
+})
+
 it.effect("create propagates ticket index write failures", () => {
   const docs = makeFakeTicketDocs([])
   const layer = makeTicketsLayer("T", docs.layer, {

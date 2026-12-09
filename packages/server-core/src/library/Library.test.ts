@@ -929,7 +929,7 @@ describe("expandForCreate", () => {
   })
 })
 
-describe("resolveSynced", () => {
+describe("syncedResolver", () => {
   it.effect("returns a body without synced blocks untouched and unread", () => {
     const world = makeWorld()
     const body =
@@ -937,7 +937,8 @@ describe("resolveSynced", () => {
     return run(
       Effect.gen(function* () {
         const library = yield* Library.Library
-        const resolved = yield* library.resolveSynced("acme", "web", body)
+        const resolveSynced = yield* library.syncedResolver("acme", "web")
+        const resolved = yield* resolveSynced(body)
         expect(resolved).toBe(body)
         expect(world.reads).toEqual([])
       }),
@@ -952,7 +953,8 @@ describe("resolveSynced", () => {
     return run(
       Effect.gen(function* () {
         const library = yield* Library.Library
-        const resolved = yield* library.resolveSynced("acme", "web", body)
+        const resolveSynced = yield* library.syncedResolver("acme", "web")
+        const resolved = yield* resolveSynced(body)
         expect(resolved).toBe(body.replace(" sync>", ">"))
       }),
       world
@@ -980,7 +982,8 @@ describe("resolveSynced", () => {
       return run(
         Effect.gen(function* () {
           const library = yield* Library.Library
-          const resolved = yield* library.resolveSynced("acme", "web", body)
+          const resolveSynced = yield* library.syncedResolver("acme", "web")
+          const resolved = yield* resolveSynced(body)
           expect(resolved).toBe(
             '<block type="definition-of-done" sync>\n\n## Definition of done\n\n- [ ] Signed off by @Admin\n- [x] Checked by [Member](mention:user/member)\n\n</block>'
           )
@@ -1016,9 +1019,26 @@ describe("resolveSynced", () => {
     return run(
       Effect.gen(function* () {
         const library = yield* Library.Library
-        const resolved = yield* library.resolveSynced("acme", "web", body)
+        const resolveSynced = yield* library.syncedResolver("acme", "web")
+        const resolved = yield* resolveSynced(body)
         expect(resolved).toContain("- [x] Reviewed\n- [ ] Shipped")
         expect(resolved).not.toContain("Tests cover the change")
+        expect(world.reads.toSorted()).toEqual(["acme/", "acme/web"])
+      }),
+      world
+    )
+  })
+
+  it.effect("reads the library once for every body it resolves", () => {
+    const world = makeWorld()
+    const body =
+      '<block type="release-checklist" sync>\n\n## Release checklist\n\n- [x] Reviewed\n\n</block>'
+    return run(
+      Effect.gen(function* () {
+        const library = yield* Library.Library
+        const resolveSynced = yield* library.syncedResolver("acme", "web")
+        yield* resolveSynced(body)
+        yield* resolveSynced(body)
         expect(world.reads.toSorted()).toEqual(["acme/", "acme/web"])
       }),
       world
