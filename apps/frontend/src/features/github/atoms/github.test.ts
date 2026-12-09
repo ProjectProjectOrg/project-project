@@ -678,7 +678,7 @@ describe("branch page failures", () => {
         secondPageCalls === 1
           ? Response.json(
               { _tag: "GitHubError", message: "boom" },
-              { status: 502 }
+              { status: 424 }
             )
           : Response.json({
               items: [{ name: "feat/next", isProtected: false }],

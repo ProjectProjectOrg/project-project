@@ -57,10 +57,10 @@ export const attachmentUploadRoute = Effect.gen(function* () {
     Forbidden: (error) => Effect.succeed(failure(error, 403)),
     AttachmentTooLarge: (error) => Effect.succeed(failure(error, 413)),
     AttachmentTypeRejected: (error) => Effect.succeed(failure(error, 415)),
-    AttachmentNotUploaded: (error) => Effect.succeed(failure(error, 502)),
+    AttachmentNotUploaded: (error) => Effect.succeed(failure(error, 424)),
     StorageNotConnected: (error) => Effect.succeed(failure(error, 409)),
     StorageConfigMissing: (error) => Effect.succeed(failure(error, 503)),
-    StorageError: (error) => Effect.succeed(failure(error, 502)),
+    StorageError: (error) => Effect.succeed(failure(error, 424)),
     UploadFailed: (error) => Effect.succeed(failure(error, 400))
   }),
   Effect.catchDefect(() =>

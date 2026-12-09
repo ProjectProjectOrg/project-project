@@ -668,7 +668,7 @@ describe.skipIf(!databaseUrl)("MCP attachment upload with Postgres", () => {
         const f = yield* fixture({ failPut: true })
         const prepared = yield* f.prepare()
         const response = yield* f.post(prepared.uploadUrl)
-        expect(response.status).toBe(502)
+        expect(response.status).toBe(424)
         expect(yield* Effect.promise(() => response.text())).not.toContain(
           "private upstream details"
         )
@@ -684,7 +684,7 @@ describe.skipIf(!databaseUrl)("MCP attachment upload with Postgres", () => {
       Effect.gen(function* () {
         const f = yield* fixture({ missingObject: true })
         const prepared = yield* f.prepare()
-        expect((yield* f.post(prepared.uploadUrl)).status).toBe(502)
+        expect((yield* f.post(prepared.uploadUrl)).status).toBe(424)
         expect(yield* f.rows).toMatchObject([{ status: "pending" }])
         f.options.missingObject = false
         expect((yield* f.post(prepared.uploadUrl)).status).toBe(200)

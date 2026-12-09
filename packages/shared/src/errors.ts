@@ -114,7 +114,7 @@ export class LastProjectPmBlocked extends Schema.TaggedError<LastProjectPmBlocke
 
 // --- GitHub-side errors -----------------------------------------------------
 // Distinct from generic 4xx because the user-facing remedy is different
-// (reconnect GitHub vs retry vs nothing). 502 is used for upstream failures
+// (reconnect GitHub vs retry vs nothing). 424 is used for upstream failures
 // where the GitHub API misbehaved; 401/403 split tracks token vs scope.
 
 export class GitHubTokenExpired extends Schema.TaggedError<GitHubTokenExpired>()(
@@ -157,7 +157,7 @@ export class RateLimited extends Schema.TaggedError<RateLimited>()(
 export class GitHubError extends Schema.TaggedError<GitHubError>()(
   "GitHubError",
   { message: Schema.String },
-  { httpApiStatus: 502 }
+  { httpApiStatus: 424 }
 ) {
   static invalidResponse(
     operation: "fetchProjectStateBatch" | "discoverProjectBranches",
@@ -230,7 +230,7 @@ export class EverhourConfigMissing extends Schema.TaggedError<EverhourConfigMiss
 export class EverhourError extends Schema.TaggedError<EverhourError>()(
   "EverhourError",
   { message: Schema.String },
-  { httpApiStatus: 502 }
+  { httpApiStatus: 424 }
 ) {}
 
 export class StorageNotConnected extends Schema.TaggedError<StorageNotConnected>()(
@@ -260,7 +260,7 @@ export class ImportFormatUnsupported extends Schema.TaggedError<ImportFormatUnsu
 export class StorageError extends Schema.TaggedError<StorageError>()(
   "StorageError",
   { reason: Schema.String },
-  { httpApiStatus: 502 }
+  { httpApiStatus: 424 }
 ) {}
 
 export class AttachmentTooLarge extends Schema.TaggedError<AttachmentTooLarge>()(
@@ -308,7 +308,7 @@ export class FigmaFileNotFound extends Schema.TaggedError<FigmaFileNotFound>()(
 export class FigmaError extends Schema.TaggedError<FigmaError>()(
   "FigmaError",
   { reason: Schema.String },
-  { httpApiStatus: 502 }
+  { httpApiStatus: 424 }
 ) {}
 
 export const T3CodeAddressReason = Schema.Literals([
@@ -364,7 +364,7 @@ export class T3CodeTemplateInvalid extends Schema.TaggedError<T3CodeTemplateInva
 export class T3CodeError extends Schema.TaggedError<T3CodeError>()(
   "T3CodeError",
   { reason: Schema.String, detail: Schema.optional(Schema.String) },
-  { httpApiStatus: 502 }
+  { httpApiStatus: 424 }
 ) {}
 
 export const AgentStartError = Schema.Union([
@@ -418,7 +418,7 @@ export class JiraError extends Schema.TaggedError<JiraError>()(
     errorMessages: Schema.optional(Schema.Array(Schema.String)),
     path: Schema.optional(Schema.String)
   },
-  { httpApiStatus: 502 }
+  { httpApiStatus: 424 }
 ) {}
 
 export class JiraMigrationUnavailable extends Schema.TaggedError<JiraMigrationUnavailable>()(
