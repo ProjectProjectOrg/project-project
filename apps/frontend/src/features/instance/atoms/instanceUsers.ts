@@ -3,6 +3,7 @@ import * as Atom from "effect/reactivity/Atom"
 
 import { Keys } from "@/api/keys"
 import { query } from "@/api/query"
+import { viewMutation } from "@/api/viewMutation"
 
 export const instanceUsersRequest = (q: string, cursor: string | undefined) =>
   ({
@@ -35,4 +36,15 @@ const instanceUserQuery = (req: InstanceUserRequest) =>
 
 export const instanceUser = Atom.family((req: InstanceUserRequest) =>
   Atom.optimistic(instanceUserQuery(req))
+)
+
+export const changeInstanceUserEmail = Atom.family((req: InstanceUserRequest) =>
+  viewMutation(instanceUser(req), {
+    name: "changeInstanceUserEmail",
+    predict: (user, email: string) => ({ ...user, email }),
+    call: (client, email) =>
+      client.instance.changeEmail({ params: req.params, payload: { email } }),
+    confirm: (_user, confirmed) => confirmed,
+    publish: () => [Keys.instanceUsers()]
+  })
 )

@@ -1,6 +1,7 @@
 import { Db } from "@pp/db"
 import { account, member, organization, session, user } from "@pp/db/schema"
 import {
+  EmailTaken,
   encodeCursor,
   INSTANCE_USERS_LIMIT,
   InstanceUser,
@@ -19,6 +20,7 @@ import {
   inArray,
   isNull,
   max,
+  ne,
   or,
   sql
 } from "drizzle-orm"
@@ -34,6 +36,9 @@ const decodeDetail = Schema.decodeUnknownEffect(
 
 const sortKey = sql<string>`lower(${user.name})`
 
+// The instance admin acting, for the server log.
+export type Actor = Readonly<{ id: string; email: string }>
+
 export class InstanceUsers extends Context.Service<
   InstanceUsers,
   Readonly<{
@@ -44,6 +49,11 @@ export class InstanceUsers extends Context.Service<
       }>
     >
     get: (userId: string) => Effect.Effect<InstanceUserDetail, NotFound>
+    changeEmail: (
+      actor: Actor,
+      userId: string,
+      email: string
+    ) => Effect.Effect<InstanceUserDetail, NotFound | EmailTaken>
   }>
 >()("@pp/server-core/instance/InstanceUsers") {}
 
@@ -181,7 +191,41 @@ const make = Effect.gen(function* () {
     }).pipe(Effect.orDie)
   })
 
-  return InstanceUsers.of({ list, get })
+  const changeEmail = Effect.fn("InstanceUsers.changeEmail")(function* (
+    actor: Actor,
+    userId: string,
+    email: string
+  ) {
+    const next = email.trim().toLowerCase()
+    const [current] = yield* db
+      .select({ email: user.email })
+      .from(user)
+      .where(eq(user.id, userId))
+      .pipe(Effect.orDie)
+    if (current === undefined) return yield* new NotFound()
+    if (current.email === next) return yield* get(userId)
+    const [taken] = yield* db
+      .select({ name: user.name, email: user.email })
+      .from(user)
+      .where(and(eq(sql`lower(${user.email})`, next), ne(user.id, userId)))
+      .pipe(Effect.orDie)
+    if (taken !== undefined)
+      return yield* new EmailTaken({ name: taken.name || taken.email })
+    yield* db
+      .update(user)
+      .set({ email: next, emailVerified: false })
+      .where(eq(user.id, userId))
+      .pipe(Effect.orDie)
+    yield* Effect.logInfo("instance admin changed a user's email", {
+      admin: actor.email,
+      userId,
+      from: current.email,
+      to: next
+    })
+    return yield* get(userId)
+  })
+
+  return InstanceUsers.of({ list, get, changeEmail })
 })
 
 export const layer = Layer.effect(InstanceUsers, make)

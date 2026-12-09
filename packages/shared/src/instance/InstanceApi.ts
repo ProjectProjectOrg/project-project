@@ -7,10 +7,14 @@ import { UserId } from "../auth/User"
 import { NotFound } from "../errors"
 import { Page } from "../pagination/Pagination"
 import {
+  EmailTaken,
+  InstanceEmailChange,
   InstanceUser,
   InstanceUserDetail,
   InstanceUsersQuery
 } from "./InstanceUser"
+
+const userParams = Schema.Struct({ userId: UserId })
 
 export const InstanceGroup = HttpApiGroup.make("instance")
   .add(
@@ -22,9 +26,17 @@ export const InstanceGroup = HttpApiGroup.make("instance")
   )
   .add(
     HttpApiEndpoint.get("user", "/instance/users/:userId", {
-      params: Schema.Struct({ userId: UserId }),
+      params: userParams,
       success: InstanceUserDetail,
       error: NotFound
+    })
+  )
+  .add(
+    HttpApiEndpoint.patch("changeEmail", "/instance/users/:userId/email", {
+      params: userParams,
+      payload: InstanceEmailChange,
+      success: InstanceUserDetail,
+      error: [NotFound, EmailTaken]
     })
   )
   .middleware(InstanceAdminAccess)

@@ -1,5 +1,5 @@
 import * as InstanceUsers from "@pp/server-core/instance/InstanceUsers"
-import { AppApi } from "@pp/shared"
+import { AppApi, CurrentUser } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import { HttpApiBuilder } from "effect/http-api"
 
@@ -17,5 +17,12 @@ export const InstanceHandlerLive = HttpApiBuilder.group(
         Effect.flatMap(InstanceUsers.InstanceUsers, (users) =>
           users.get(params.userId)
         )
+      )
+      .handle("changeEmail", ({ params, payload }) =>
+        Effect.gen(function* () {
+          const users = yield* InstanceUsers.InstanceUsers
+          const actor = yield* CurrentUser
+          return yield* users.changeEmail(actor, params.userId, payload.email)
+        })
       )
 )
