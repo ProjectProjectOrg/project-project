@@ -30,7 +30,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
 
-import { InstanceAdmins } from "./InstanceAdmins"
+import * as InstanceAdmins from "./InstanceAdmins"
 
 const decodeUser = Schema.decodeUnknownEffect(Schema.toType(InstanceUser))
 const decodeDetail = Schema.decodeUnknownEffect(
@@ -61,7 +61,7 @@ export class InstanceUsers extends Context.Service<
 
 const make = Effect.gen(function* () {
   const db = yield* Db
-  const admins = yield* InstanceAdmins
+  const admins = yield* InstanceAdmins.InstanceAdmins
 
   const describe = Effect.fn("InstanceUsers.describe")(function* (
     rows: ReadonlyArray<

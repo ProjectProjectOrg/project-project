@@ -1,6 +1,7 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import type { InstanceUserDetail, UserId } from "@pp/shared"
 import { Button } from "@pp/ui/button"
+import { cn } from "@pp/ui/lib/utils"
 import { MemberAvatar } from "@pp/ui/member-avatar"
 import { useState, type ReactNode } from "react"
 
@@ -29,12 +30,17 @@ export function InstanceUserPane({ userId }: Readonly<{ userId: UserId }>) {
       reset={refresh}
       contained
       onInitial={() => <SettingsSkeleton rows={4} />}
-      onSuccess={({ value }) => <UserDetail user={value} />}
+      onSuccess={({ value, waiting }) => (
+        <UserDetail user={value} waiting={waiting} />
+      )}
     />
   )
 }
 
-function UserDetail({ user }: Readonly<{ user: InstanceUserDetail }>) {
+function UserDetail({
+  user,
+  waiting
+}: Readonly<{ user: InstanceUserDetail; waiting: boolean }>) {
   const now = useNow()
   const [editingEmail, setEditingEmail] = useState(false)
   return (
@@ -46,7 +52,12 @@ function UserDetail({ user }: Readonly<{ user: InstanceUserDetail }>) {
             <h2 className="truncate text-title font-semibold">
               {user.name || user.email}
             </h2>
-            <p className="truncate text-body text-muted-foreground">
+            <p
+              className={cn(
+                "truncate text-body text-muted-foreground",
+                waiting && "animate-pulse"
+              )}
+            >
               {user.email}
             </p>
           </div>

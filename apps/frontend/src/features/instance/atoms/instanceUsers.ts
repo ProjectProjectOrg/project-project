@@ -1,4 +1,4 @@
-import type { UserId } from "@pp/shared"
+import type { InstanceEmailChange, UserId } from "@pp/shared"
 import * as Atom from "effect/reactivity/Atom"
 
 import { Keys } from "@/api/keys"
@@ -41,9 +41,12 @@ export const instanceUser = Atom.family((req: InstanceUserRequest) =>
 export const changeInstanceUserEmail = Atom.family((req: InstanceUserRequest) =>
   viewMutation(instanceUser(req), {
     name: "changeInstanceUserEmail",
-    predict: (user, email: string) => ({ ...user, email }),
-    call: (client, email) =>
-      client.instance.changeEmail({ params: req.params, payload: { email } }),
+    predict: (user, input: InstanceEmailChange) => ({
+      ...user,
+      email: input.email
+    }),
+    call: (client, payload) =>
+      client.instance.changeEmail({ params: req.params, payload }),
     confirm: (_user, confirmed) => confirmed,
     publish: () => [Keys.instanceUsers()]
   })

@@ -35,7 +35,7 @@ export function ChangeEmailForm({
   const form = useAppForm({
     ...changeEmailFormOpts(user.email),
     onSubmit: async ({ value }) => {
-      const exit = await change(value.email)
+      const exit = await change({ email: value.email })
       if (Exit.isSuccess(exit)) onClose()
     }
   })
