@@ -18,7 +18,7 @@ function Cell({
   )
 }
 
-// Open a picker and type: "fri", "nov 20", "in 3 days", or for a range
+// Open a picker and type: "fri", "20 nov", "in 3 days", or for a range
 // "mon for 2 weeks" or "monday next week until two weeks later". The
 // calendar previews the result; ↵ applies it.
 export default function Overview() {
@@ -38,6 +38,7 @@ export default function Overview() {
       <div className="grid content-start gap-6">
         <Cell caption="A day">
           <DatePicker
+            locale="en-GB"
             mode="single"
             value={day}
             onChange={setDay}
@@ -47,6 +48,7 @@ export default function Overview() {
         </Cell>
         <Cell caption="A range">
           <DatePicker
+            locale="en-GB"
             mode="range"
             value={range}
             onChange={setRange}
@@ -58,6 +60,7 @@ export default function Overview() {
       <Cell caption="Open, with two weeks picked">
         <div className="min-h-[29rem]">
           <DatePicker
+            locale="en-GB"
             mode="range"
             open={open}
             onOpenChange={setOpen}

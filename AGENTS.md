@@ -153,7 +153,7 @@ Render every ticket in a list with `Row` (`apps/frontend/src/features/tickets/co
 - All user-facing strings go through paraglide messages (`m.*` from `@/paraglide/messages`); raw literals in JSX are forbidden.
 - User-authored markdown (ticket descriptions, project READMEs, comments) stays as authored — never translated.
 - Errors map through `apps/frontend/src/lib/errorMessage.ts`. Extend that file when adding new tagged errors that surface in the UI.
-- `Intl.*` callsites take the active locale, read via `getLocale()` from `@/paraglide/runtime`. No `format.ts` wrapper layer.
+- `Intl.*` callsites take the active locale, read via `getLocale()` from `@/paraglide/runtime`. Dates take `dateLocale()` from `@/lib/dateLocale` instead, which writes `en` day first with a 24-hour clock (`en-GB`). No `format.ts` wrapper layer.
 - Source locale: `en`. Adding `nl` is a future PR (the locale switcher ships with it).
 - Translation placement is governed by this ruleset, not by a validation script.
 - Message IDs stay flat and prefix-based, for example `tickets_search_placeholder`.

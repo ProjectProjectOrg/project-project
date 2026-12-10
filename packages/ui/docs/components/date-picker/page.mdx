@@ -26,7 +26,7 @@ export const meta = {
 
 ## Overview
 
-Open a picker and type: "fri", "nov 20", "in 3 days"; for a range, "mon for 2 weeks" or "monday next week until two weeks later". The calendar previews what you typed and ↵ applies it. Clicking a day works too.
+Open a picker and type: "fri", "20 nov", "in 3 days"; for a range, "mon for 2 weeks" or "monday next week until two weeks later". The calendar previews what you typed and ↵ applies it. Clicking a day works too.
 
 <Demo name="overview" title="All states" />
 
@@ -35,15 +35,17 @@ Open a picker and type: "fri", "nov 20", "in 3 days"; for a range, "mon for 2 we
 ```tsx
 import { DatePicker } from "@pp/ui/date-picker"
 import { dateLabels } from "@/lib/dateLabels"
+import { dateLocale } from "@/lib/dateLocale"
 
 // A day, in a form field.
-<DatePicker mode="single" allowPast value={day} onChange={setDay} labels={dateLabels("single")} />
+<DatePicker mode="single" allowPast value={day} onChange={setDay} locale={dateLocale()} labels={dateLabels("single")} />
 
 // A range, behind a custom trigger, with a quick pick and Clear.
 <DatePicker
   mode="range"
   value={range}
   onChange={setRange}
+  locale={dateLocale()}
   labels={dateLabels("range", m.sprints_clear_dates())}
   quickPicks={[{ label: m.sprints_start_today(), value: defaultSprintRange() }]}
   disabled={{ before: today }}
@@ -56,6 +58,7 @@ import { dateLabels } from "@/lib/dateLabels"
 | `mode`                  | `"single" \| "range"`                             |                         |
 | `value`, `onChange`     | `Date \| undefined`, or `{ from, to }`            |                         |
 | `labels`                | placeholder, type, unreadable, months, `clear?`   | `dateLabels()` in the app |
+| `locale`                | the locale dates are written in                   | `dateLocale()` in the app |
 | `quickPicks`            | `{ label, value }[]` in the tray                  |                         |
 | `disabled`              | DayPicker matcher, e.g. `{ before: today }`       |                         |
 | `allowPast`             | typed days before today count                     | `false`                 |
@@ -67,7 +70,7 @@ import { dateLabels } from "@/lib/dateLabels"
 
 ### Type first, click second
 
-The popover opens with focus on a type line. "fri", "nov 20", "20/11", "in 3 days", "mon - fri", "nov 16 to 27", "mon for 2 weeks" and "monday next week until two weeks later" all work. The calendar jumps to and previews the result as you type, the line shows it with ↵, and Enter applies it. Text that isn't a date says so; nothing changes until it reads. Clicking a day is always there too.
+The popover opens with focus on a type line. "fri", "20 nov", "20/11" (numeric dates read day first), "in 3 days", "mon - fri", "16 to 27 nov", "mon for 2 weeks" and "monday next week until two weeks later" all work. The calendar jumps to and previews the result as you type, the line shows it with ↵, and Enter applies it. Text that isn't a date says so; nothing changes until it reads. Clicking a day is always there too.
 
 ### Or type into the trigger itself
 

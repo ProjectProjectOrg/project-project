@@ -31,10 +31,48 @@ export type DayRange = Readonly<{
   to: Option.Option<DateTime.Zoned>
 }>
 
-const read = (text: string, reference: DateTime.Zoned, allowPast: boolean) =>
-  chrono.parse(text, DateTime.toDateUtc(reference), {
-    forwardDate: !allowPast
-  })
+const MONTHS = [
+  "jan",
+  "feb",
+  "mar",
+  "apr",
+  "may",
+  "jun",
+  "jul",
+  "aug",
+  "sep",
+  "oct",
+  "nov",
+  "dec"
+]
+const NUMERIC_DAY =
+  /(?<![\d/.-])(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{4}|\d{2}))?(?![\d/-]|\.\d)/gu
+
+const monthName = (month: string) => MONTHS[Number(month) - 1]
+
+// Numeric dates read day first: "10/12" becomes "10 dec" before chrono sees
+// it, and "12/20" reads as nothing rather than as December 20.
+const dayFirst = (text: string) =>
+  [...text.matchAll(NUMERIC_DAY)].some(
+    ([, , month = ""]) => monthName(month) === undefined
+  )
+    ? null
+    : text.replace(
+        NUMERIC_DAY,
+        (_, day: string, month: string, year: string | undefined) =>
+          [day, monthName(month), year?.length === 2 ? `20${year}` : year]
+            .filter((part) => part !== undefined)
+            .join(" ")
+      )
+
+const read = (text: string, reference: DateTime.Zoned, allowPast: boolean) => {
+  const normalized = dayFirst(text)
+  return normalized === null
+    ? []
+    : chrono.parse(normalized, DateTime.toDateUtc(reference), {
+        forwardDate: !allowPast
+      })
+}
 
 const notBefore =
   (today: DateTime.Zoned, allowPast: boolean) => (day: DateTime.Zoned) =>

@@ -1065,30 +1065,30 @@ const components = {
 // Day buttons are named with the day as it's shown ("Sunday, November 1",
 // not DayPicker's "1st"), so the visible number is part of the name (WCAG
 // 2.5.3, label in name).
-const dayName = new Intl.DateTimeFormat(undefined, {
-  weekday: "long",
-  month: "long",
-  day: "numeric",
-  year: "numeric"
-})
-
-const labelDayButton = (
-  date: Date,
-  modifiers: Readonly<Record<string, boolean>>
-) =>
-  [
-    modifiers.today ? "Today" : null,
-    dayName.format(date),
-    modifiers.selected ? "selected" : null
-  ]
-    .filter((part) => part !== null)
-    .join(", ")
+const dayButtonLabel = (locale: string) => {
+  const dayName = new Intl.DateTimeFormat(locale, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric"
+  })
+  return (date: Date, modifiers: Readonly<Record<string, boolean>>) =>
+    [
+      modifiers.today ? "Today" : null,
+      dayName.format(date),
+      modifiers.selected ? "selected" : null
+    ]
+      .filter((part) => part !== null)
+      .join(", ")
+}
 
 type CalendarProps = Readonly<
   Pick<DayPickerProps, "disabled" | "defaultMonth" | "month" | "onMonthChange">
 > &
   Readonly<{
     navLabels: CalendarNavLabels
+    // The locale day names are read in ("en-GB": "Friday, 20 November 2026").
+    locale: string
     // Focus the selected day (or today) on mount. Off when something else,
     // like DatePicker's type line, should keep focus.
     autoFocus?: boolean
@@ -1115,6 +1115,7 @@ function Calendar(props: CalendarProps) {
     month,
     onMonthChange,
     navLabels,
+    locale,
     autoFocus = true,
     numberOfMonths = 1
   } = props
@@ -1125,6 +1126,7 @@ function Calendar(props: CalendarProps) {
   const beforePickRef = useRef<DateRange | undefined>(undefined)
 
   const disabledMatchers = useMemo(() => flatMatchers(disabled), [disabled])
+  const labelDayButton = useMemo(() => dayButtonLabel(locale), [locale])
 
   const ctx = useMemo<CalendarContextValue>(() => {
     const from = range?.from ? dayNumber(range.from) : null

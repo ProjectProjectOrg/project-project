@@ -10,6 +10,7 @@ import { Select, SelectTrigger } from "@pp/ui/select"
 import { TooltipGroupTrigger } from "@pp/ui/tooltip"
 import { Link, useNavigate } from "@tanstack/react-router"
 
+import { dateLocale } from "@/lib/dateLocale"
 import { formatBytes } from "@/lib/formatBytes"
 import { m } from "@/paraglide/messages"
 import { getLocale } from "@/paraglide/runtime"
@@ -108,7 +109,7 @@ export function Row({
       </td>
 
       <td className="px-2 py-2 text-body whitespace-nowrap text-muted-foreground">
-        {row.createdAt.toLocaleDateString(locale)}
+        {row.createdAt.toLocaleDateString(dateLocale())}
       </td>
 
       <td

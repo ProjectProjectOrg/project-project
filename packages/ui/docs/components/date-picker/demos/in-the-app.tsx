@@ -12,7 +12,7 @@ const now = () => DateTime.nowUnsafe()
 const today = () => DateTime.toDate(now())
 const inDays = (days: number) => DateTime.toDate(DateTime.add(now(), { days }))
 
-const fmt = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" })
+const fmt = new Intl.DateTimeFormat("en-GB", { month: "short", day: "numeric" })
 
 function Case({
   caption,
@@ -49,6 +49,7 @@ export default function InTheApp() {
     <div className="@container grid w-full gap-8 @2xl:grid-cols-[repeat(2,minmax(0,1fr))]">
       <Case caption="New sprint › dates (in the composer's tray)">
         <DatePicker
+          locale="en-GB"
           mode="range"
           value={dates}
           onChange={setDates}
@@ -90,6 +91,7 @@ export default function InTheApp() {
             </TextSwap>
           </Button>
           <DatePicker
+            locale="en-GB"
             mode="single"
             align="end"
             hint="Pick the day this sprint starts."
@@ -118,6 +120,7 @@ export default function InTheApp() {
       <Case caption="Sprint header › dates (inline; saves on close)">
         <span className="text-body text-muted-foreground">
           <DatePicker
+            locale="en-GB"
             mode="range"
             allowPast
             value={header}
@@ -146,6 +149,7 @@ export default function InTheApp() {
           <div className="flex flex-col gap-1 text-caption text-muted-foreground">
             Date
             <DatePicker
+              locale="en-GB"
               mode="single"
               allowPast
               value={logged}

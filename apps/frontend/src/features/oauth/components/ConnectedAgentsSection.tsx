@@ -22,9 +22,9 @@ import {
   oauthApplicationsAtom,
   revokeOAuthApplicationAtom
 } from "@/features/oauth/atoms/oauthApplications"
+import { dateLocale } from "@/lib/dateLocale"
 import { errorMessage, describeCause } from "@/lib/errorMessage"
 import { m } from "@/paraglide/messages"
-import { getLocale } from "@/paraglide/runtime"
 
 export function ConnectedAgentsSection() {
   const [revokeErrors, setRevokeErrors] = useState<
@@ -126,7 +126,6 @@ function AgentRow({
   error: string | undefined
   onError: (error: string | undefined) => void
 }>) {
-  const locale = getLocale()
   const revoke = useAtomSet(revokeOAuthApplicationAtom({ req, id: app.id }), {
     mode: "promiseExit"
   })
@@ -144,12 +143,12 @@ function AgentRow({
           <span className="tabular-nums">{app.clientId}</span>
           <span className="mx-1.5">·</span>
           {m.profile_connected_agents_connected_at({
-            date: app.createdAt.toLocaleDateString(locale)
+            date: app.createdAt.toLocaleDateString(dateLocale())
           })}
           <span className="mx-1.5">·</span>
           {app.lastUsedAt
             ? m.profile_connected_agents_last_used_at({
-                date: app.lastUsedAt.toLocaleDateString(locale)
+                date: app.lastUsedAt.toLocaleDateString(dateLocale())
               })
             : m.profile_connected_agents_never_used()}
         </>

@@ -16,13 +16,13 @@ import {
   restoreOrg
 } from "@/features/organizations/atoms/orgs"
 import { useOrgActor } from "@/hooks/useActor"
+import { dateLocale } from "@/lib/dateLocale"
 import { perLocale } from "@/lib/perLocale"
 import { m } from "@/paraglide/messages"
-import { getLocale } from "@/paraglide/runtime"
 
 const longDate = perLocale(Intl.DateTimeFormat, { dateStyle: "long" })
 
-const formatDate = (date: Date) => longDate(getLocale()).format(date)
+const formatDate = (date: Date) => longDate(dateLocale()).format(date)
 
 export function DeletedOrgPage({ orgSlug }: { orgSlug: string }) {
   const result = useAtomValue(orgDetail(orgRequest(orgSlug)))

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   defaultSprintRange,
+  formatSprintRange,
   SprintCountdown,
   sprintCountdown,
   sprintDatesPatch,
@@ -52,6 +53,17 @@ const localDay = (value: Date | null | undefined) =>
     : `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`
 
 const noon = (day: string) => date(`${day}T12:00:00.000Z`)
+
+describe("formatSprintRange", () => {
+  it("writes the day before the month", () => {
+    expect(
+      formatSprintRange(
+        date("2026-05-01T10:00:00.000Z"),
+        date("2026-05-14T10:00:00.000Z")
+      )
+    ).toBe("1 May – 14 May")
+  })
+})
 
 describe("defaultSprintRange", () => {
   it("runs fourteen days, today included", () => {

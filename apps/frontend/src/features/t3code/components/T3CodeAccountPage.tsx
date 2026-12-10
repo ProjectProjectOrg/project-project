@@ -19,8 +19,8 @@ import { T3CodeProfileSettings } from "@/features/t3code/components/T3CodeProfil
 import { T3CodeProjects } from "@/features/t3code/components/T3CodeProjects"
 import { accessLabel } from "@/features/t3code/lib/access"
 import { announceConnected } from "@/features/t3code/lib/approvalTab"
+import { dateLocale } from "@/lib/dateLocale"
 import { m } from "@/paraglide/messages"
-import { getLocale } from "@/paraglide/runtime"
 
 const routeApi = getRouteApi("/_authed/settings/profile/connections/t3code")
 
@@ -68,7 +68,7 @@ export function T3CodeAccountPage() {
                 {
                   label: m.profile_connections_meta_valid_until(),
                   value: DateTime.toDate(value.expiresAt).toLocaleDateString(
-                    getLocale(),
+                    dateLocale(),
                     { dateStyle: "medium" }
                   )
                 }

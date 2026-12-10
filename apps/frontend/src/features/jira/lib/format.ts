@@ -1,5 +1,6 @@
 import * as DateTime from "effect/DateTime"
 
+import { dateLocale } from "@/lib/dateLocale"
 import { formatBytes } from "@/lib/formatBytes"
 import { perLocale } from "@/lib/perLocale"
 import { getLocale } from "@/paraglide/runtime"
@@ -18,7 +19,7 @@ export const formatCount = (value: number | undefined) =>
   value === undefined ? null : formatNumber(value)
 
 export const formatDateTime = (value: DateTime.DateTime) =>
-  dates(getLocale()).format(DateTime.toDate(value))
+  dates(dateLocale()).format(DateTime.toDate(value))
 
 export const formatList = (values: ReadonlyArray<string>) =>
   lists(getLocale()).format(values)
