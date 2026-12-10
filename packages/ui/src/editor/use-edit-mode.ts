@@ -44,17 +44,25 @@ export function useEditMode({
     if (lost) rootRef.current?.focus({ preventScroll: true })
   }, [editing, rootRef])
 
+  const startEditingAt = useCallback(
+    (range: Range | null) => {
+      const editor = editorRef.current
+      if (editor === null) return
+      flushSync(() => {
+        editor.setEditable(true)
+        setEditing(true)
+      })
+      if (caret !== undefined) caret.placeCaret(editor, range)
+      else void loadCaret().then(({ placeCaret }) => placeCaret(editor, range))
+    },
+    [editorRef]
+  )
+
   const startEditing = useCallback(() => {
     const editor = editorRef.current
     if (editor === null) return
-    const range = selectedRangeIn(editor.getRootElement())
-    flushSync(() => {
-      editor.setEditable(true)
-      setEditing(true)
-    })
-    if (caret !== undefined) caret.placeCaret(editor, range)
-    else void loadCaret().then(({ placeCaret }) => placeCaret(editor, range))
-  }, [editorRef])
+    startEditingAt(selectedRangeIn(editor.getRootElement()))
+  }, [editorRef, startEditingAt])
 
   const stopEditing = useCallback(() => {
     editorRef.current?.blur()
@@ -88,7 +96,7 @@ export function useEditMode({
     conflictBehavior: "allow"
   })
 
-  return { editing, startEditing, stopEditing }
+  return { editing, startEditing, startEditingAt, stopEditing }
 }
 
 const selectedRangeIn = (root: HTMLElement | null) => {

@@ -29,7 +29,7 @@ const readSelection = (root: HTMLElement | null) => {
   return { start: prefix.toString().length, text: range.toString() }
 }
 
-const selectDescriptionText = (
+const descriptionRange = (
   root: HTMLElement,
   { start, text }: NonNullable<ReturnType<typeof readSelection>>
 ) => {
@@ -40,7 +40,7 @@ const selectDescriptionText = (
     : index === content.lastIndexOf(text)
       ? index
       : -1
-  if (offset < 0 || text === "") return
+  if (offset < 0 || text === "") return null
   const end = offset + text.length
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   const range = document.createRange()
@@ -54,12 +54,11 @@ const selectDescriptionText = (
     }
     if (hasStart && end <= next) {
       range.setEnd(node, end - position)
-      window.getSelection()?.removeAllRanges()
-      window.getSelection()?.addRange(range)
-      return
+      return range
     }
     position = next
   }
+  return null
 }
 
 const importDescriptionEditor = async () => {
@@ -108,7 +107,7 @@ export function useDescriptionEditor(
     },
     []
   )
-  const { editing, startEditing, stopEditing } = useEditMode({
+  const { editing, startEditing, startEditingAt, stopEditing } = useEditMode({
     editorRef,
     rootRef,
     startHotkey: null,
@@ -145,9 +144,18 @@ export function useDescriptionEditor(
     return mountEditor()
   }
 
+  const startEditingFrom = (selection: ReturnType<typeof readSelection>) => {
+    const editorRoot = editorRef.current?.getRootElement()
+    startEditingAt(
+      selection === null || !editorRoot
+        ? null
+        : descriptionRange(editorRoot, selection)
+    )
+  }
+
   const edit = () => {
     if (editorRef.current !== null) {
-      startEditing()
+      startEditingFrom(readSelection(rootRef.current))
       return
     }
     if (pendingEdit.current !== null) return
@@ -187,10 +195,7 @@ export function useDescriptionEditor(
         if (request.signal.aborted) return
         finish()
         if (loaded === null || rootRef.current === null) return
-        const editorRoot = editorRef.current?.getRootElement()
-        if (selection !== null && editorRoot)
-          selectDescriptionText(editorRoot, selection)
-        startEditing()
+        startEditingFrom(selection)
       },
       () => {
         if (request.signal.aborted || rootRef.current === null) return
