@@ -72,22 +72,27 @@ export const Route = createFileRoute(
       slug: params.slug,
       id
     })
-    const crumb =
-      deps.sprint === undefined
-        ? ticket
-        : [
+    const projectParams = { orgSlug: params.orgSlug, slug: params.slug }
+    const trail =
+      deps.sprint !== undefined
+        ? [
             Crumb.static({
               label: m.project_detail_tab_sprints(),
               to: "/orgs/$orgSlug/projects/$slug/sprints",
-              params: { orgSlug: params.orgSlug, slug: params.slug }
+              params: projectParams
             }),
-            Crumb.sprint({
-              orgSlug: params.orgSlug,
-              slug: params.slug,
-              groupId: deps.sprint
-            }),
-            ticket
+            Crumb.sprint({ ...projectParams, groupId: deps.sprint })
           ]
+        : Predicate.isTagged(deps.from, "sections")
+          ? [
+              Crumb.static({
+                label: m.project_detail_tab_backlog(),
+                to: "/orgs/$orgSlug/projects/$slug/backlog",
+                params: projectParams
+              })
+            ]
+          : []
+    const crumb = trail.length === 0 ? ticket : [...trail, ticket]
     if (location.state.ticketStep === true) return { crumb }
     registry.mount(
       ticketSequence(

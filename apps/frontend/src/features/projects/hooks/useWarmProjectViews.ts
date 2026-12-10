@@ -24,7 +24,7 @@ export function useWarmProjectViews(orgSlug: string, slug: string) {
         params
       })
       void router.preloadRoute({
-        to: "/orgs/$orgSlug/projects/$slug",
+        to: "/orgs/$orgSlug/projects/$slug/backlog",
         params,
         search: {
           view:

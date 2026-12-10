@@ -44,18 +44,6 @@ export function ProjectPanel({
       <ProjectSetupLine />
       <SidebarPanelBody label={project.name}>
         <SidebarRow
-          icon={<ListChecks />}
-          label={m.project_detail_tab_backlog()}
-          active={current === "backlog"}
-          render={
-            <Link
-              activeOptions={{ exact: true, includeSearch: false }}
-              to="/orgs/$orgSlug/projects/$slug"
-              params={params}
-            />
-          }
-        />
-        <SidebarRow
           icon={<CalendarRange />}
           label={m.project_detail_tab_sprints()}
           active={current === "sprints"}
@@ -83,6 +71,18 @@ export function ProjectPanel({
             />
           </SidebarSubRows>
         )}
+        <SidebarRow
+          icon={<ListChecks />}
+          label={m.project_detail_tab_backlog()}
+          active={current === "backlog"}
+          render={
+            <Link
+              activeOptions={{ exact: true, includeSearch: false }}
+              to="/orgs/$orgSlug/projects/$slug/backlog"
+              params={params}
+            />
+          }
+        />
         <SidebarRow
           icon={<Info />}
           label={m.project_detail_tab_about()}

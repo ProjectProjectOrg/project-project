@@ -112,7 +112,11 @@ function ProjectTile({
         settingsSection === undefined ? (
           <Link
             activeOptions={{ exact: true, includeSearch: false }}
-            to={PROJECT_PAGE_PATHS[route?.page ?? "backlog"]}
+            to={
+              route === null
+                ? "/orgs/$orgSlug/projects/$slug"
+                : PROJECT_PAGE_PATHS[route.page]
+            }
             params={params}
           />
         ) : (

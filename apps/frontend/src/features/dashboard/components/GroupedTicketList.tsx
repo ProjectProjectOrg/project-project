@@ -168,7 +168,7 @@ function ViewAllInProject({
         trailingIcon={ArrowRight}
         render={
           <Link
-            to="/orgs/$orgSlug/projects/$slug"
+            to="/orgs/$orgSlug/projects/$slug/backlog"
             params={{ orgSlug, slug: group.project.slug }}
             search={{ assignee: ["mine"] }}
           />

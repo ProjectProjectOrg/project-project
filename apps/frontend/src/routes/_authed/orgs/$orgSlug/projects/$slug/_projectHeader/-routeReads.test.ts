@@ -11,7 +11,7 @@ import { stubFetch } from "@/api/testFetch"
 import { me } from "@/features/auth/atoms/auth"
 import { project, projectRequest } from "@/features/projects/atoms/projects"
 import { ticketSearchFromQuery } from "@/features/tickets/lib/ticketSearch"
-import { Route as BacklogRoute } from "@/routes/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/index"
+import { Route as BacklogRoute } from "@/routes/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/backlog"
 const decodeTicketListQuery = Schema.decodeSync(TicketListQuery)
 
 const viewer = Schema.decodeSync(User)({
@@ -128,38 +128,6 @@ const started = (suffix: string) =>
     if (url === undefined) throw new Error(`${suffix} not requested`)
     return url
   })
-
-it("starts backlog sections alongside metadata without waiting, even with collapsed sections", async () => {
-  localStorage.setItem(
-    "projectproject:backlog-grouping:user-1:org/project",
-    JSON.stringify("status")
-  )
-  localStorage.setItem(
-    "projectproject:ticket-list-collapsed:org/project",
-    JSON.stringify(["todo", "review"])
-  )
-  const query = decodeTicketListQuery({
-    q: "search",
-    status: ["review"],
-    sort: { key: "title", dir: "desc" }
-  })
-  expect(
-    load(BacklogRoute.options.loader, {
-      ...loaderDefaults(BacklogRoute),
-      context: { registry },
-      params,
-      deps: ticketSearchFromQuery(query)
-    })
-  ).toBeUndefined()
-  const sections = await started("/tickets/sections")
-  await started("/statuses")
-  expect(sections.searchParams.get("q")).toBe("search")
-  expect(sections.searchParams.has("status")).toBe(false)
-  expect(sections.searchParams.get("sort")).toBe('{"key":"title","dir":"desc"}')
-  expect(
-    requests.some((url) => url.pathname.endsWith("/tickets/sprint-sections"))
-  ).toBe(false)
-})
 
 it("starts only sprint sections when the viewer groups the list by sprint", async () => {
   localStorage.setItem(

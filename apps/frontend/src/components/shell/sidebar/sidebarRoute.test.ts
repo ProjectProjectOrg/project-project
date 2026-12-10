@@ -52,6 +52,18 @@ describe("sidebarScope", () => {
     )
   })
 
+  it("lights Backlog on the backlog page", () => {
+    expect(
+      sidebarScope("/orgs/acme/projects/web/backlog", "acme", undefined)
+    ).toEqual(
+      SidebarScope.project({
+        slug: "web",
+        route: { page: "backlog", sub: null },
+        viewing: null
+      })
+    )
+  })
+
   it("views the ticket and lights Backlog, or Sprints when opened from one", () => {
     const plain = sidebarScope(
       "/orgs/acme/projects/web/tickets/WEB-3",

@@ -140,7 +140,8 @@ export function ProjectHeader({
 
   const onBacklog = matches.some(
     (mt) =>
-      mt.routeId === "/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/"
+      mt.routeId ===
+      "/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/backlog"
   )
   const onSprints = matches.some(
     (mt) =>

@@ -15,7 +15,7 @@ export function ViewSwitcher() {
     shouldThrow: false
   })
   const backlogMatch = useMatch({
-    from: "/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/",
+    from: "/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/backlog",
     shouldThrow: false
   })
   const search = (sprintMatch ?? backlogMatch)?.search
@@ -69,7 +69,7 @@ export function ViewSwitcher() {
       onSelect={(next) =>
         select(next, () => {
           void navigate({
-            to: "/orgs/$orgSlug/projects/$slug",
+            to: "/orgs/$orgSlug/projects/$slug/backlog",
             params: { orgSlug, slug },
             search: (prev) => ({
               ...prev,

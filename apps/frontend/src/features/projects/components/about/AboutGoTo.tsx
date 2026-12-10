@@ -20,7 +20,9 @@ export function AboutGoTo() {
       <GoToRow
         icon={ListChecks}
         label={m.project_detail_tab_backlog()}
-        link={<Link to="/orgs/$orgSlug/projects/$slug" params={params} />}
+        link={
+          <Link to="/orgs/$orgSlug/projects/$slug/backlog" params={params} />
+        }
       />
       <GoToRow
         icon={CalendarRange}

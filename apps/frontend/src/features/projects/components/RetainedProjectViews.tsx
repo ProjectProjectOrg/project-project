@@ -87,7 +87,7 @@ function useRetainedMatches() {
       matches.find(
         (match) =>
           match.routeId ===
-          "/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/"
+          "/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/backlog"
       )
   })
   const sprint = useMatches({
