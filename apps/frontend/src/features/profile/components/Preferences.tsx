@@ -1,5 +1,6 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { EditorPreference } from "@pp/shared"
+import { Select, SelectTrigger } from "@pp/ui/select"
 import * as Result from "effect/reactivity/AsyncResult"
 
 import { AsyncView } from "@/components/shell/AsyncView"
@@ -24,6 +25,8 @@ function editorHint(preference: EditorPreference) {
       return m.profile_editor_hint_vscode()
     case "cursor":
       return m.profile_editor_hint_cursor()
+    case "jetbrains":
+      return m.profile_editor_hint_jetbrains()
     case "github":
     default:
       return m.profile_editor_hint_github()
@@ -72,15 +75,19 @@ function EditorPreferenceRow({
               : null
           }
         >
-          <SettingsSegmented
+          <Select
+            value={selected}
+            onValueChange={choose}
             items={EDITOR_OPTIONS.map(({ key, label }) => ({
-              key,
+              value: key,
               label: label()
             }))}
-            value={selected}
-            waiting={updateState.waiting}
-            onValueChange={choose}
-          />
+          >
+            <SelectTrigger
+              aria-label={m.profile_editor_title()}
+              data-pending={updateState.waiting || undefined}
+            />
+          </Select>
         </SettingsRow>
       </SettingsGroup>
     </SettingsSection>

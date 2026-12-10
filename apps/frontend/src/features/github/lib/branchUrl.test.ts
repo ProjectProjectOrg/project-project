@@ -17,6 +17,12 @@ describe("branchUrl", () => {
       "vscode://vscode.git/clone?url=https%3A%2F%2Fgithub.com%2Facme%2Fwidgets.git"
     )
   })
+
+  it("uses the JetBrains Toolbox git checkout deep link", () => {
+    expect(branchUrl("jetbrains", repo, branch)).toBe(
+      "jetbrains://idea/checkout/git?idea.required.plugins.id=Git4Idea&checkout.repo=https%3A%2F%2Fgithub.com%2Facme%2Fwidgets.git"
+    )
+  })
 })
 
 describe("compareUrl", () => {
