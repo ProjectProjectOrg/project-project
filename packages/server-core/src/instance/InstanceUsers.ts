@@ -166,8 +166,6 @@ const make = Effect.gen(function* () {
     email: user.email,
     image: user.image,
     createdAt: user.createdAt,
-    // Matches Better Auth's admin plugin and BearerAuth: a ban with a past
-    // expiry no longer counts.
     disabled: sql<boolean>`coalesce(${user.banned}, false) and (${user.banExpires} is null or ${user.banExpires} > now())`,
     sort: sortKey
   }
@@ -321,8 +319,6 @@ const make = Effect.gen(function* () {
     return row.email
   })
 
-  // Browser sessions plus every MCP and CLI grant: BearerAuth rejects a
-  // token whose consent row is gone.
   const endSessions = (userId: string) =>
     Effect.all([
       db.delete(session).where(eq(session.userId, userId)),
@@ -344,9 +340,6 @@ const make = Effect.gen(function* () {
     return yield* get(userId)
   })
 
-  // Disabling bans the account in Better Auth, which refuses new sessions,
-  // and ends the current ones. Server admins can't be disabled, which also
-  // keeps an admin from locking themselves out.
   const setDisabled = Effect.fn("InstanceUsers.setDisabled")(function* (
     actor: Actor,
     userId: string,
