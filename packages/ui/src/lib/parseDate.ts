@@ -3,7 +3,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 
-import { localToday } from "./days"
+import { localToday, WEEKDAYS } from "./days"
 
 // Typed dates, read by chrono-node: "today", "fri", "next week", "in 3
 // days", "nov 20", "20/11", and ranges such as "mon - fri", "nov 16 to nov
@@ -31,10 +31,51 @@ export type DayRange = Readonly<{
   to: Option.Option<DateTime.Zoned>
 }>
 
-const read = (text: string, reference: DateTime.Zoned, allowPast: boolean) =>
-  chrono.parse(text, DateTime.toDateUtc(reference), {
-    forwardDate: !allowPast
-  })
+const MONTHS = [
+  "jan",
+  "feb",
+  "mar",
+  "apr",
+  "may",
+  "jun",
+  "jul",
+  "aug",
+  "sep",
+  "oct",
+  "nov",
+  "dec"
+]
+const MONTH = `(?:${MONTHS.join("|")})`
+const NUMERIC_DAY = new RegExp(
+  `(?<![\\d/.-]|${MONTH}[a-z]*\\.?\\s*)(\\d{1,2})[/.-](\\d{1,2})(?:[/.-](\\d{4}|\\d{2}))?(?![\\d/-]|\\.\\d|\\s*${MONTH})`,
+  "giu"
+)
+
+const monthName = (month: string) => MONTHS[Number(month) - 1]
+
+// Numeric dates read day first: "10/12" becomes "10 dec" before chrono sees
+// it, and "12/20" reads as nothing rather than as December 20.
+const dayFirst = (text: string) =>
+  [...text.matchAll(NUMERIC_DAY)].some(
+    ([, , month = ""]) => monthName(month) === undefined
+  )
+    ? null
+    : text.replace(
+        NUMERIC_DAY,
+        (_, day: string, month: string, year: string | undefined) =>
+          [day, monthName(month), year?.length === 2 ? `20${year}` : year]
+            .filter((part) => part !== undefined)
+            .join(" ")
+      )
+
+const read = (text: string, reference: DateTime.Zoned, allowPast: boolean) => {
+  const normalized = dayFirst(text)
+  return normalized === null
+    ? []
+    : chrono.parse(normalized, DateTime.toDateUtc(reference), {
+        forwardDate: !allowPast
+      })
+}
 
 const notBefore =
   (today: DateTime.Zoned, allowPast: boolean) => (day: DateTime.Zoned) =>
@@ -62,6 +103,15 @@ const daysBetween = (from: DateTime.Zoned, to: DateTime.Zoned) =>
     (DateTime.toEpochMillis(to) - DateTime.toEpochMillis(from)) / DAY_MS
   )
 
+const isWeekday = (text: string) => {
+  const word = text.trim().toLowerCase()
+  return word.length >= 3 && WEEKDAYS.some((day) => day.startsWith(word))
+}
+
+// "fri" in "mon - fri" is the next one; "nov 16" in "nov 27 to nov 16" stays.
+const readEnd = (text: string, from: DateTime.Zoned) =>
+  read(text, from, !isWeekday(text))[0]
+
 export const parseRangeAt = (
   input: string,
   now: DateTime.DateTime,
@@ -78,7 +128,7 @@ export const parseRangeAt = (
   if (chronoEnd !== undefined && chronoEnd !== null) {
     const parts = first.text.split(CONNECTOR)
     const endText = parts.length > 1 ? parts.slice(1).join(" ") : ""
-    const end = Option.fromNullishOr(read(endText, from, true)[0]).pipe(
+    const end = Option.fromNullishOr(readEnd(endText, from)).pipe(
       Option.map((result) => dayOf(result.start.date())),
       Option.orElse(() => Option.some(dayOf(chronoEnd.date())))
     )

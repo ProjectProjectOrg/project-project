@@ -9,7 +9,7 @@ import { useState } from "react"
 
 const DATE_LABELS = {
   placeholder: "Pick dates",
-  type: "Type dates: mon for 2 weeks, nov 16 to 27",
+  type: "Type dates: mon for 2 weeks, 16 to 27 nov",
   unreadable: "Can't read that date",
   previousMonth: "Previous month",
   nextMonth: "Next month",
@@ -24,7 +24,9 @@ const USER_TOGGLES = new Set([
 ])
 
 const formatDay = (date: Date) =>
-  new Intl.DateTimeFormat("en", { month: "short", day: "numeric" }).format(date)
+  new Intl.DateTimeFormat("en-GB", { month: "short", day: "numeric" }).format(
+    date
+  )
 
 type DateDraft = { from?: Date; to?: Date }
 
@@ -96,6 +98,7 @@ export default function NewSprint() {
           <Composer.Tray>
             <Composer.Footer>
               <DatePicker
+                locale="en-GB"
                 mode="range"
                 value={{ from: range.from, to: range.to }}
                 onChange={(next) => setRange({ from: next.from, to: next.to })}

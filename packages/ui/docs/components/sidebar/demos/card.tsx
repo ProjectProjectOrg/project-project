@@ -17,7 +17,7 @@ export default function CardDemo() {
       <SidebarCard
         open={open}
         title="What's new"
-        meta="v2026.11.20 · Nov 20, 2026"
+        meta="v2026.11.20 · 20 Nov 2026"
         media={<div className="aspect-video bg-muted" />}
         link={<ItemLink href="#changelog" aria-label="Full changelog" />}
         dismissLabel="Dismiss what's new"

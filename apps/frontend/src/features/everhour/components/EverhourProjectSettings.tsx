@@ -19,10 +19,10 @@ import {
 import { EverhourApiKeyWalkthrough } from "@/features/everhour/components/EverhourApiKeyWalkthrough"
 import { IntegrationLogo } from "@/features/integrations/components/IntegrationLogo"
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
+import { dateLocale } from "@/lib/dateLocale"
 import { errorMessage } from "@/lib/errorMessage"
 import { mutationErrorText } from "@/lib/mutationError"
 import { m } from "@/paraglide/messages"
-import { getLocale } from "@/paraglide/runtime"
 
 export function EverhourSettingsRow({ canManage }: { canManage: boolean }) {
   const { orgSlug, slug } = useProjectRoute()
@@ -188,7 +188,7 @@ function EverhourStatusDescription({
       {status.lastSyncedAt ? (
         <span>
           {m.project_settings_everhour_last_synced({
-            date: status.lastSyncedAt.toLocaleString(getLocale())
+            date: status.lastSyncedAt.toLocaleString(dateLocale())
           })}
         </span>
       ) : null}

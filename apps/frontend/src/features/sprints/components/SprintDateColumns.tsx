@@ -1,14 +1,19 @@
 import { cn } from "@pp/ui/lib/utils"
 
-import { getLocale } from "@/paraglide/runtime"
+import { dateLocale } from "@/lib/dateLocale"
 
 const FIGURE_SPACE = " "
 
 const format = (date: Date, options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat(getLocale(), options).format(date)
+  new Intl.DateTimeFormat(dateLocale(), options).format(date)
 
 const monthDay = (date: Date) =>
-  `${format(date, { month: "short" })} ${format(date, { day: "numeric" }).padStart(2, FIGURE_SPACE)}`
+  new Intl.DateTimeFormat(dateLocale(), { month: "short", day: "numeric" })
+    .formatToParts(date)
+    .map((part) =>
+      part.type === "day" ? part.value.padStart(2, FIGURE_SPACE) : part.value
+    )
+    .join("")
 
 export function DateColumns({
   weekday,

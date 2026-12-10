@@ -17,9 +17,9 @@ import {
   GithubMark,
   GoogleMark
 } from "@/features/auth/components/ProviderMarks"
+import { dateLocale } from "@/lib/dateLocale"
 import { mutationErrorText } from "@/lib/mutationError"
 import { m } from "@/paraglide/messages"
-import { getLocale } from "@/paraglide/runtime"
 
 export function Account() {
   const viewer = useAtomValue(me())
@@ -109,7 +109,7 @@ function AccountDetails({ user }: Readonly<{ user: User }>) {
         </SettingsRow>
         <SettingsRow label={m.profile_joined_label()}>
           <span className="text-body text-muted-foreground">
-            {user.createdAt.toLocaleDateString(getLocale())}
+            {user.createdAt.toLocaleDateString(dateLocale())}
           </span>
         </SettingsRow>
       </SettingsGroup>

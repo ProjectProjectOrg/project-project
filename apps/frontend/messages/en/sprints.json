@@ -199,7 +199,7 @@
   "sprints_reopen_button": "Reopen sprint",
   "sprints_schedule_after_active": "Right after {name} ends",
   "sprints_schedule_button": "Schedule sprint",
-  "sprints_schedule_hint": "Try “fri”, “nov 20”, “20/11” or “in 3 days”",
+  "sprints_schedule_hint": "Try “fri”, “20 nov”, “20/11” or “in 3 days”",
   "sprints_schedule_monday": "Next Monday",
   "sprints_schedule_monday_after": "Monday after next",
   "sprints_schedule_now": "Now",

@@ -3,9 +3,9 @@ import { localToday } from "@pp/ui/lib/days"
 import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 
+import { dateLocale } from "@/lib/dateLocale"
 import { perLocale } from "@/lib/perLocale"
 import { m } from "@/paraglide/messages"
-import { getLocale } from "@/paraglide/runtime"
 
 export type SprintDateDraft = Readonly<{
   from?: Date | undefined
@@ -41,7 +41,7 @@ const shortDate = perLocale(Intl.DateTimeFormat, {
   day: "numeric"
 })
 
-export const shortDateFormatter = () => shortDate(getLocale())
+export const shortDateFormatter = () => shortDate(dateLocale())
 
 export const formatSprintRange = (from: Date, to: Date) => {
   const format = shortDateFormatter()

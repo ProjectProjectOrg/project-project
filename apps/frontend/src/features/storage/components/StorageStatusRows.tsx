@@ -6,8 +6,8 @@ import {
   SettingsRow,
   SettingsSection
 } from "@/components/shell/settings/SettingsSection"
+import { dateLocale } from "@/lib/dateLocale"
 import { m } from "@/paraglide/messages"
-import { getLocale } from "@/paraglide/runtime"
 
 export function StorageStatusRows({
   status,
@@ -52,7 +52,7 @@ export function StorageStatusRows({
             {status.lastCheckedAt ? (
               <ValueRow
                 label={m.storage_last_checked()}
-                value={status.lastCheckedAt.toLocaleString(getLocale())}
+                value={status.lastCheckedAt.toLocaleString(dateLocale())}
               />
             ) : null}
           </>

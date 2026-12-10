@@ -18,9 +18,9 @@ import {
   statusesRequest
 } from "@/features/projects/atoms/projectStatuses"
 import { statusLabelFor } from "@/features/tickets/lib/ticketMeta"
+import { dateLocale } from "@/lib/dateLocale"
 import { useNow } from "@/lib/relativeTime"
 import { m } from "@/paraglide/messages"
-import { getLocale } from "@/paraglide/runtime"
 
 const NO_STATUSES: ReadonlyArray<ProjectStatus> = []
 
@@ -82,7 +82,7 @@ export function InboxEntryMessage({
           {compactAge(
             entry.latestAt,
             now,
-            getLocale(),
+            dateLocale(),
             m.common_time_just_now()
           )}
         </time>

@@ -13,6 +13,7 @@ import {
 } from "@/features/sprints/atoms/sprintList"
 import { nowDate, startSprintPatch } from "@/features/sprints/lib/sprintDates"
 import { dateLabels } from "@/lib/dateLabels"
+import { dateLocale } from "@/lib/dateLocale"
 import { m } from "@/paraglide/messages"
 
 export function SprintStartButton({ sprint }: { sprint: Group }) {
@@ -47,6 +48,7 @@ export function SprintStartButton({ sprint }: { sprint: Group }) {
               : startSprintPatch(sprint, date)
           )
         }
+        locale={dateLocale()}
         labels={dateLabels(
           "single",
           sprint.startsAt === null ? undefined : m.sprints_unschedule()

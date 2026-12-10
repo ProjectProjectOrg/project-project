@@ -15,6 +15,7 @@ import {
 } from "@/features/everhour/atoms/timeTracking"
 import { WorkTypeSelect } from "@/features/everhour/components/WorkTypeSelect"
 import { dateLabels } from "@/lib/dateLabels"
+import { dateLocale } from "@/lib/dateLocale"
 import { useAppForm } from "@/lib/form"
 import { mutationErrorText } from "@/lib/mutationError"
 import { m } from "@/paraglide/messages"
@@ -124,6 +125,7 @@ export function LogTimeForm({
                 field.handleChange(date === undefined ? "" : isoDay(date))
                 field.handleBlur()
               }}
+              locale={dateLocale()}
               labels={dateLabels("single")}
               className="w-full min-w-0"
             />

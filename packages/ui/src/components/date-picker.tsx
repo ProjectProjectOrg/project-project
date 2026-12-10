@@ -49,6 +49,8 @@ type QuickPick<V> = Readonly<{ label: string; value: V }>
 
 type SharedProps = Readonly<{
   labels: DatePickerLabels
+  // The locale dates are written in ("en-GB": "20 Nov").
+  locale: string
   // Days that can't be picked, e.g. { before: today }.
   disabled?: Parameters<typeof Calendar>[0]["disabled"]
   // Typed dates before today count as unreadable unless this is on.
@@ -85,29 +87,23 @@ export type DatePickerProps = SharedProps &
       }>
   )
 
-const dayFormat = new Intl.DateTimeFormat(undefined, {
-  month: "short",
-  day: "numeric"
-})
-const dayYearFormat = new Intl.DateTimeFormat(undefined, {
-  month: "short",
-  day: "numeric",
-  year: "numeric"
-})
+// "20 Nov" this year, "20 Nov 2027" any other, so a typed year shows.
+const formatDay = (date: Date, locale: string) =>
+  new Intl.DateTimeFormat(locale, {
+    month: "short",
+    day: "numeric",
+    year:
+      date.getFullYear() === DateTime.getPart(DateTime.nowUnsafe(), "year")
+        ? undefined
+        : "numeric"
+  }).format(date)
 
-// "Nov 20" this year, "Nov 20, 2027" any other, so a typed year shows.
-const formatDay = (date: Date) =>
-  (date.getFullYear() === DateTime.getPart(DateTime.nowUnsafe(), "year")
-    ? dayFormat
-    : dayYearFormat
-  ).format(date)
-
-const formatRange = ({ from, to }: DateRange) =>
+const formatRange = ({ from, to }: DateRange, locale: string) =>
   from === undefined
     ? ""
     : to === undefined
-      ? formatDay(from)
-      : `${formatDay(from)} – ${formatDay(to)}`
+      ? formatDay(from, locale)
+      : `${formatDay(from, locale)} – ${formatDay(to, locale)}`
 
 const toDate = (day: DateTime.Zoned) => DateTime.toDateUtc(day)
 
@@ -147,6 +143,7 @@ const readTyped = (
 function DatePicker(props: DatePickerProps) {
   const {
     labels,
+    locale,
     disabled,
     allowPast = false,
     hint,
@@ -213,13 +210,17 @@ function DatePicker(props: DatePickerProps) {
     props.mode === "single"
       ? props.value === undefined
         ? null
-        : (props.format ?? formatDay)(props.value)
+        : (props.format?.(props.value) ?? formatDay(props.value, locale))
       : props.value.from === undefined
         ? null
-        : (props.format ?? formatRange)(props.value)
+        : (props.format?.(props.value) ?? formatRange(props.value, locale))
 
   const result = (
-    <TypedResult preview={preview} unreadable={labels.unreadable} />
+    <TypedResult
+      preview={preview}
+      unreadable={labels.unreadable}
+      locale={locale}
+    />
   )
 
   // Typing straight into the focused trigger: it becomes a text field in
@@ -275,6 +276,7 @@ function DatePicker(props: DatePickerProps) {
         mode={props.mode}
         allowPast={allowPast}
         labels={labels}
+        locale={locale}
         className={className}
         apply={applyPreview}
         onEnd={(back) => {
@@ -352,6 +354,7 @@ function DatePicker(props: DatePickerProps) {
           <calendar.Calendar
             mode="single"
             autoFocus={false}
+            locale={locale}
             navLabels={{
               previous: labels.previousMonth,
               next: labels.nextMonth
@@ -370,6 +373,7 @@ function DatePicker(props: DatePickerProps) {
           <calendar.Calendar
             mode="range"
             autoFocus={false}
+            locale={locale}
             navLabels={{
               previous: labels.previousMonth,
               next: labels.nextMonth
@@ -429,10 +433,12 @@ function ClipFade({ children }: Readonly<{ children: ReactNode }>) {
 function TypedResult({
   preview,
   unreadable,
+  locale,
   fit = false
 }: Readonly<{
   preview: Preview
   unreadable: string
+  locale: string
   // In a tight field: the value still rolls through TextSwap, at its own
   // width, and gives way before anything else, fading out at the clip edge
   // (Scritto draws in a shadow root, which an ellipsis can't cut); the ↵
@@ -452,8 +458,8 @@ function TypedResult({
     )
   if (Preview.$is("empty")(preview)) return null
   const text = Preview.$is("day")(preview)
-    ? formatDay(preview.value)
-    : formatRange(preview.value)
+    ? formatDay(preview.value, locale)
+    : formatRange(preview.value, locale)
   if (fit)
     return (
       <span className="ml-auto flex shrink-[100] items-center gap-1.5 text-caption text-muted-foreground tabular-nums">
@@ -486,6 +492,7 @@ function InlineField({
   mode,
   allowPast,
   labels,
+  locale,
   className,
   apply,
   onEnd
@@ -495,6 +502,7 @@ function InlineField({
   mode: "single" | "range"
   allowPast: boolean
   labels: DatePickerLabels
+  locale: string
   className: string | undefined
   apply: (preview: Preview) => boolean
   onEnd: (refocus: boolean) => void
@@ -546,7 +554,12 @@ function InlineField({
           // Grows with what's typed; the preview gives way first.
           className="[field-sizing:content] h-full min-w-[3ch] shrink bg-transparent text-body outline-hidden"
         />
-        <TypedResult preview={preview} unreadable={labels.unreadable} fit />
+        <TypedResult
+          preview={preview}
+          unreadable={labels.unreadable}
+          locale={locale}
+          fit
+        />
       </span>
     </span>
   )

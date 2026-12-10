@@ -9,8 +9,8 @@ import { useEffect, useRef, useState } from "react"
 
 import { AsyncView } from "@/components/shell/AsyncView"
 import { SettingsSkeleton } from "@/components/shell/settings/SettingsSkeleton"
+import { dateLocale } from "@/lib/dateLocale"
 import { m } from "@/paraglide/messages"
-import { getLocale } from "@/paraglide/runtime"
 
 import { instanceChangelog } from "../atoms/instance"
 import { useWhatsNewSeen } from "../hooks/useWhatsNewSeen"
@@ -253,7 +253,7 @@ function ReleaseHero({
 }: Readonly<{ entry: ChangelogEntry; latest: boolean }>) {
   const wellRef = useRef<HTMLDivElement | null>(null)
   const reduce = useReducedMotion() ?? false
-  const date = releaseDate(entry.date, "long", getLocale())
+  const date = releaseDate(entry.date, "long", dateLocale())
   const counts = releaseCounts(entry)
   const parts = [
     counts.highlights === 0

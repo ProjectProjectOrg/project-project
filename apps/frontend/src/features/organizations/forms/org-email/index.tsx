@@ -26,6 +26,7 @@ import {
   saveOrgEmail,
   testOrgEmail
 } from "@/features/organizations/atoms/email"
+import { dateLocale } from "@/lib/dateLocale"
 import {
   errorMessage,
   emailFailureMessage,
@@ -35,7 +36,6 @@ import { useAppForm } from "@/lib/form"
 import { mutationErrorText } from "@/lib/mutationError"
 import { perLocale } from "@/lib/perLocale"
 import { m } from "@/paraglide/messages"
-import { getLocale } from "@/paraglide/runtime"
 
 const testDate = perLocale(Intl.DateTimeFormat, {
   dateStyle: "medium",
@@ -134,7 +134,7 @@ export function OrgEmailForm({
                 description={
                   status.lastTest
                     ? m.org_email_last_test({
-                        date: testDate(getLocale()).format(status.lastTest.at)
+                        date: testDate(dateLocale()).format(status.lastTest.at)
                       })
                     : status.settings
                       ? dirty

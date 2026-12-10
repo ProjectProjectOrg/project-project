@@ -1,7 +1,7 @@
 import { cn } from "@pp/ui/lib/utils"
 
+import { dateLocale } from "@/lib/dateLocale"
 import { formatRelative, useNow } from "@/lib/relativeTime"
-import { getLocale } from "@/paraglide/runtime"
 
 export function TimelineTime({
   at,
@@ -12,10 +12,9 @@ export function TimelineTime({
     <time
       className={cn("text-muted-foreground tabular-nums", className)}
       dateTime={at.toISOString()}
-      title={at.toLocaleString(getLocale(), {
+      title={at.toLocaleString(dateLocale(), {
         dateStyle: "medium",
-        timeStyle: "short",
-        hourCycle: "h23"
+        timeStyle: "short"
       })}
     >
       {formatRelative(at, now)}

@@ -3,8 +3,8 @@ import { ChevronRight } from "@pp/ui/icons"
 import { ListHoverScope } from "@pp/ui/list-row"
 import { Link } from "@tanstack/react-router"
 
+import { dateLocale } from "@/lib/dateLocale"
 import { m } from "@/paraglide/messages"
-import { getLocale } from "@/paraglide/runtime"
 
 import { displayVersion } from "../lib/displayVersion"
 import { releaseCounts, releaseDate, SECTION_IDS } from "../lib/releaseView"
@@ -53,7 +53,7 @@ const summary = (entry: ChangelogEntry) => {
 }
 
 function EarlierRelease({ entry }: Readonly<{ entry: ChangelogEntry }>) {
-  const date = releaseDate(entry.date, "long", getLocale())
+  const date = releaseDate(entry.date, "long", dateLocale())
   return (
     <Link
       to="/changelog/$version"

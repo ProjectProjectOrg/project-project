@@ -7,8 +7,8 @@ import * as Option from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useState } from "react"
 
+import { dateLocale } from "@/lib/dateLocale"
 import { m } from "@/paraglide/messages"
-import { getLocale } from "@/paraglide/runtime"
 
 import { instanceChangelog } from "../atoms/instance"
 import { useWhatsNewSeen } from "../hooks/useWhatsNewSeen"
@@ -27,7 +27,7 @@ const releaseMeta = (version: string, date: string) =>
     onNone: () => displayVersion(version),
     onSome: (at) =>
       `${displayVersion(version)} · ${DateTime.format(at, {
-        locale: getLocale(),
+        locale: dateLocale(),
         dateStyle: "medium"
       })}`
   })

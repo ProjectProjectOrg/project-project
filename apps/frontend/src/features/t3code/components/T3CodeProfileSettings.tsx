@@ -31,15 +31,15 @@ import {
   type T3CodeRowState,
   t3codeRowState
 } from "@/features/t3code/lib/rowState"
+import { dateLocale } from "@/lib/dateLocale"
 import { describeCause } from "@/lib/errorMessage"
 import { mutationErrorText } from "@/lib/mutationError"
 import { m } from "@/paraglide/messages"
-import { getLocale } from "@/paraglide/runtime"
 
 const formatDate = (date: Date | null) =>
   date === null
     ? ""
-    : date.toLocaleDateString(getLocale(), { dateStyle: "medium" })
+    : date.toLocaleDateString(dateLocale(), { dateStyle: "medium" })
 
 const describeState = (state: T3CodeRowState, access: string) =>
   Match.value(state).pipe(
