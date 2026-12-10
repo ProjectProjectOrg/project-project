@@ -1,5 +1,6 @@
 import { catalogVersion, cliOAuthClient, Tools } from "@pp/shared"
 import * as Console from "effect/Console"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
@@ -13,7 +14,13 @@ import { Browser } from "./Browser"
 import { type Discovered, discover } from "./discovery"
 import { type Listening, Loopback } from "./Loopback"
 import { newPkce, type Pkce } from "./pkce"
-import { exchangeCode } from "./tokens"
+import {
+  DevicePoll,
+  exchangeCode,
+  pollDeviceToken,
+  requestDeviceCode,
+  type Tokens
+} from "./tokens"
 
 const SCOPES = "openid profile email offline_access"
 
@@ -69,22 +76,8 @@ const redirected = (listening: Listening, origin: string) =>
     })
   )
 
-const completeSignIn = (
-  discovered: Discovered,
-  pkce: Pkce,
-  redirectUri: string,
-  params: URLSearchParams
-) =>
+const saveSignIn = (discovered: Discovered, tokens: Tokens) =>
   Effect.gen(function* () {
-    const code = yield* codeFrom(params, pkce)
-    const tokens = yield* exchangeCode({
-      origin: discovered.origin,
-      tokenEndpoint: discovered.tokenEndpoint,
-      code,
-      redirectUri,
-      verifier: pkce.verifier,
-      resource: discovered.resource
-    })
     const signedIn: SavedServer = {
       origin: discovered.origin,
       user: { id: "", name: "", email: "" },
@@ -108,6 +101,25 @@ const completeSignIn = (
     return server
   })
 
+const completeSignIn = (
+  discovered: Discovered,
+  pkce: Pkce,
+  redirectUri: string,
+  params: URLSearchParams
+) =>
+  Effect.gen(function* () {
+    const code = yield* codeFrom(params, pkce)
+    const tokens = yield* exchangeCode({
+      origin: discovered.origin,
+      tokenEndpoint: discovered.tokenEndpoint,
+      code,
+      redirectUri,
+      verifier: pkce.verifier,
+      resource: discovered.resource
+    })
+    return yield* saveSignIn(discovered, tokens)
+  })
+
 const signIn = (discovered: Discovered, pkce: Pkce) =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -116,7 +128,12 @@ const signIn = (discovered: Discovered, pkce: Pkce) =>
       yield* Console.error(
         `Opening your browser to sign in to ${discovered.origin}.\nIf it doesn't open, visit:\n\n  ${url}\n`
       )
-      yield* (yield* Browser).open(url)
+      const opened = yield* (yield* Browser).open(url)
+      if (!opened) {
+        yield* Console.error(
+          `No browser opened. On a machine without one, run \`pp login ${discovered.origin} --device\` instead.\n`
+        )
+      }
       const params = yield* redirected(listening, discovered.origin).pipe(
         withLoading("Waiting for you to approve in the browser")
       )
@@ -141,6 +158,54 @@ const signIn = (discovered: Discovered, pkce: Pkce) =>
     })
   )
 
+const pollUntilIssued = (
+  discovered: Discovered,
+  deviceCode: string,
+  interval: Duration.Duration
+) =>
+  Effect.gen(function* () {
+    let wait = interval
+    while (true) {
+      yield* Effect.sleep(wait)
+      const polled = yield* pollDeviceToken({
+        origin: discovered.origin,
+        tokenEndpoint: discovered.tokenEndpoint,
+        deviceCode,
+        resource: discovered.resource
+      })
+      if (DevicePoll.$is("Issued")(polled)) return polled.tokens
+      if (DevicePoll.$is("SlowDown")(polled)) {
+        wait = Duration.sum(wait, Duration.seconds(5))
+      }
+    }
+  })
+
+const readableCode = (code: string) => code.match(/.{1,4}/g)?.join("-") ?? code
+
+const signInWithDevice = (discovered: Discovered) =>
+  Effect.gen(function* () {
+    if (discovered.deviceAuthorizationEndpoint === undefined) {
+      return yield* usage(
+        `${discovered.origin} doesn't support signing in with a code. Update the server, or run \`pp login ${discovered.origin}\` on a machine with a browser.`
+      )
+    }
+    const device = yield* requestDeviceCode({
+      origin: discovered.origin,
+      endpoint: discovered.deviceAuthorizationEndpoint,
+      scope: SCOPES,
+      resource: discovered.resource
+    })
+    yield* Console.error(
+      `To sign in to ${discovered.origin}, open this page on any device:\n\n  ${device.verification_uri}\n\nand enter this code:\n\n  ${readableCode(device.user_code)}\n`
+    )
+    const tokens = yield* pollUntilIssued(
+      discovered,
+      device.device_code,
+      Duration.seconds(device.interval ?? 5)
+    ).pipe(withLoading("Waiting for you to approve the code"))
+    return yield* saveSignIn(discovered, tokens).pipe(withLoading("Signing in"))
+  })
+
 export const catalogNotice = (discovered: Discovered) =>
   discovered.catalogVersion === undefined ||
   discovered.catalogVersion === catalogVersion
@@ -149,7 +214,10 @@ export const catalogNotice = (discovered: Discovered) =>
         `${discovered.origin} knows a different set of tools than this pp. Commands whose input changed will ask you to run \`pp upgrade\`.`
       )
 
-export const login = Effect.fn("login")(function* (address: string) {
+export const login = Effect.fn("login")(function* (
+  address: string,
+  options: Readonly<{ device: boolean }>
+) {
   const origin = yield* Option.match(originOf(address), {
     onNone: () => Effect.fail(usage(`"${address}" isn't a valid address.`)),
     onSome: Effect.succeed
@@ -159,5 +227,7 @@ export const login = Effect.fn("login")(function* (address: string) {
     onNone: () => Effect.void,
     onSome: Console.error
   })
-  return yield* signIn(discovered, yield* newPkce)
+  return options.device
+    ? yield* signInWithDevice(discovered)
+    : yield* signIn(discovered, yield* newPkce)
 })

@@ -1,4 +1,5 @@
 import type {
+  DeviceSignIn,
   OrgAssignableRole,
   OrgRole,
   CursorPayload,
@@ -175,5 +176,13 @@ export class BetterAuth extends Context.Service<
     getPublicClientName: (
       clientId: string
     ) => Effect.Effect<string | null, BetterAuthError>
+    deviceSignIn: (
+      request: Request,
+      userCode: string
+    ) => Effect.Effect<DeviceSignIn, BetterAuthError>
+    decideDeviceSignIn: (
+      request: Request,
+      input: { userCode: string; approve: boolean }
+    ) => Effect.Effect<void, BetterAuthError>
   }>
 >()("@pp/server-core/auth/BetterAuth") {}

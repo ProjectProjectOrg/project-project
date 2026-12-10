@@ -18,7 +18,8 @@ const AuthorizationServerMetadata = Schema.Struct({
   issuer: Schema.String,
   authorization_endpoint: Schema.String,
   token_endpoint: Schema.String,
-  revocation_endpoint: Schema.optional(Schema.String)
+  revocation_endpoint: Schema.optional(Schema.String),
+  device_authorization_endpoint: Schema.optional(Schema.String)
 })
 
 export type SignInPages = Readonly<{ signedIn: string; failed: string }>
@@ -29,6 +30,7 @@ export type Discovered = Readonly<{
   authorizationEndpoint: string
   tokenEndpoint: string
   revocationEndpoint: string | undefined
+  deviceAuthorizationEndpoint: string | undefined
   catalogVersion: string | undefined
   signInPages: Option.Option<SignInPages>
 }>
@@ -100,6 +102,7 @@ export const discover = Effect.fn("discover")(function* (origin: string) {
     authorizationEndpoint: server.authorization_endpoint,
     tokenEndpoint: server.token_endpoint,
     revocationEndpoint: server.revocation_endpoint,
+    deviceAuthorizationEndpoint: server.device_authorization_endpoint,
     catalogVersion: resource.pp_catalog_version,
     signInPages: signInPagesFrom(
       origin,

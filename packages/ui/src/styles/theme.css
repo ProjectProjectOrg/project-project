@@ -765,6 +765,20 @@
   outline-color: var(--destructive);
 }
 
+/* The caret InputOTP draws in an empty slot: on most of the time, like a
+   native caret. */
+@keyframes caret-blink {
+  0%,
+  70%,
+  100% {
+    opacity: 1;
+  }
+  20%,
+  50% {
+    opacity: 0;
+  }
+}
+
 /* The logo loader: a soft band sweeps across the mark. Used by the app's
    loading overlay and by Button's loading state. */
 @property --pp-sweep {

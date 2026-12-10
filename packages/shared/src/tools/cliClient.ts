@@ -6,7 +6,9 @@ export const cliOAuthClient = {
   redirectUri: "http://127.0.0.1/callback",
   resourcePath: "/api/v1/tools",
   signedInPath: "/cli/signed-in",
-  signInFailedPath: "/cli/sign-in-failed"
+  signInFailedPath: "/cli/sign-in-failed",
+  devicePath: "/device",
+  deviceCodeLength: 8
 } as const
 
 export const cliRelease = {

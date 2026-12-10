@@ -15,6 +15,7 @@ describe("authorizeUrl", () => {
             "https://pp.example.com/api/auth/oauth2/authorize",
           tokenEndpoint: "https://pp.example.com/api/auth/oauth2/token",
           revocationEndpoint: undefined,
+          deviceAuthorizationEndpoint: undefined,
           catalogVersion: undefined,
           signInPages: Option.none()
         },

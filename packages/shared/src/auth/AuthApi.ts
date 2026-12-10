@@ -4,10 +4,11 @@ import * as Schema from "effect/Schema"
 import {
   NotFound,
   AvatarSourceUnavailable,
+  DeviceCodeRejected,
   OAuthConsentRejected
 } from "../errors"
 import { Authentication } from "./Authentication"
-import { OAuthApplication } from "./OAuthApplication"
+import { DeviceSignIn, OAuthApplication } from "./OAuthApplication"
 import { SignInProvider } from "./SignInProvider"
 import { Me, UpdateUserSettingsInput, UserSettings } from "./User"
 
@@ -53,6 +54,23 @@ export const OAuthApplicationsGroup = HttpApiGroup.make("oauthApplications")
       }),
       success: Schema.Struct({ redirectURI: Schema.String }),
       error: [OAuthConsentRejected]
+    })
+  )
+  .add(
+    HttpApiEndpoint.get("deviceSignIn", "/oauth-applications/device", {
+      query: Schema.Struct({ user_code: Schema.String }),
+      success: DeviceSignIn,
+      error: [DeviceCodeRejected]
+    })
+  )
+  .add(
+    HttpApiEndpoint.post("decideDeviceSignIn", "/oauth-applications/device", {
+      payload: Schema.Struct({
+        userCode: Schema.String,
+        approve: Schema.Boolean
+      }),
+      success: Schema.Struct({ ok: Schema.Literal(true) }),
+      error: [DeviceCodeRejected]
     })
   )
   .middleware(Authentication)

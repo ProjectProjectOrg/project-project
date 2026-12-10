@@ -661,6 +661,12 @@ export class OAuthConsentRejected extends Schema.TaggedError<OAuthConsentRejecte
   { httpApiStatus: 400 }
 ) {}
 
+export class DeviceCodeRejected extends Schema.TaggedError<DeviceCodeRejected>()(
+  "DeviceCodeRejected",
+  { reason: Schema.Literals(["invalid", "expired"]) },
+  { httpApiStatus: 400 }
+) {}
+
 export class TicketChanged extends Schema.TaggedError<TicketChanged>()(
   "TicketChanged",
   {

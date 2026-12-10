@@ -16,6 +16,7 @@ import { Route as InviteInvitationIdRouteImport } from './routes/invite.$invitat
 import { Route as AuthedInstanceRouteImport } from './routes/_authed/instance'
 import { Route as AuthedChangelogRouteImport } from './routes/_authed/changelog'
 import { Route as publicLoginRouteImport } from './routes/(public)/login'
+import { Route as publicDeviceRouteImport } from './routes/(public)/device'
 import { Route as AuthedSettingsRouteRouteImport } from './routes/_authed/settings/route'
 import { Route as AuthedSettingsIndexRouteImport } from './routes/_authed/settings/index'
 import { Route as AuthedChangelogVersionRouteImport } from './routes/_authed/changelog_.$version'
@@ -125,6 +126,11 @@ const AuthedChangelogRoute = AuthedChangelogRouteImport.update({
 const publicLoginRoute = publicLoginRouteImport.update({
   id: '/(public)/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const publicDeviceRoute = publicDeviceRouteImport.update({
+  id: '/(public)/device',
+  path: '/device',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthedSettingsRouteRoute = AuthedSettingsRouteRouteImport.update({
@@ -588,6 +594,7 @@ export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
   '/welcome': typeof WelcomeRoute
   '/settings': typeof AuthedSettingsRouteRouteWithChildren
+  '/device': typeof publicDeviceRoute
   '/login': typeof publicLoginRoute
   '/changelog': typeof AuthedChangelogRoute
   '/instance': typeof AuthedInstanceRoute
@@ -669,6 +676,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/welcome': typeof WelcomeRoute
+  '/device': typeof publicDeviceRoute
   '/login': typeof publicLoginRoute
   '/changelog': typeof AuthedChangelogRoute
   '/instance': typeof AuthedInstanceRoute
@@ -741,6 +749,7 @@ export interface FileRoutesById {
   '/_authed': typeof AuthedRouteRouteWithChildren
   '/welcome': typeof WelcomeRoute
   '/_authed/settings': typeof AuthedSettingsRouteRouteWithChildren
+  '/(public)/device': typeof publicDeviceRoute
   '/(public)/login': typeof publicLoginRoute
   '/_authed/changelog': typeof AuthedChangelogRoute
   '/_authed/instance': typeof AuthedInstanceRoute
@@ -828,6 +837,7 @@ export interface FileRouteTypes {
     | '/'
     | '/welcome'
     | '/settings'
+    | '/device'
     | '/login'
     | '/changelog'
     | '/instance'
@@ -909,6 +919,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/welcome'
+    | '/device'
     | '/login'
     | '/changelog'
     | '/instance'
@@ -980,6 +991,7 @@ export interface FileRouteTypes {
     | '/_authed'
     | '/welcome'
     | '/_authed/settings'
+    | '/(public)/device'
     | '/(public)/login'
     | '/_authed/changelog'
     | '/_authed/instance'
@@ -1065,6 +1077,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AuthedRouteRoute: typeof AuthedRouteRouteWithChildren
   WelcomeRoute: typeof WelcomeRoute
+  publicDeviceRoute: typeof publicDeviceRoute
   publicLoginRoute: typeof publicLoginRoute
   InviteInvitationIdRoute: typeof InviteInvitationIdRoute
   publicCliSignInFailedRoute: typeof publicCliSignInFailedRoute
@@ -1121,6 +1134,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof publicLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/(public)/device': {
+      id: '/(public)/device'
+      path: '/device'
+      fullPath: '/device'
+      preLoaderRoute: typeof publicDeviceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authed/settings': {
@@ -2060,6 +2080,7 @@ const AuthedRouteRouteWithChildren = AuthedRouteRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   AuthedRouteRoute: AuthedRouteRouteWithChildren,
   WelcomeRoute: WelcomeRoute,
+  publicDeviceRoute: publicDeviceRoute,
   publicLoginRoute: publicLoginRoute,
   InviteInvitationIdRoute: InviteInvitationIdRoute,
   publicCliSignInFailedRoute: publicCliSignInFailedRoute,

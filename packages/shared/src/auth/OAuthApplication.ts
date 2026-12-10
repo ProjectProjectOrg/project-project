@@ -8,3 +8,10 @@ export const OAuthApplication = Schema.Struct({
   lastUsedAt: Schema.NullOr(Schema.DateFromString)
 })
 export type OAuthApplication = typeof OAuthApplication.Type
+
+export const DeviceSignIn = Schema.Struct({
+  userCode: Schema.String,
+  status: Schema.Literals(["pending", "approved", "denied"]),
+  clientName: Schema.NullOr(Schema.String)
+})
+export type DeviceSignIn = typeof DeviceSignIn.Type

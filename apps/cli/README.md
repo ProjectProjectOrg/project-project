@@ -51,7 +51,15 @@ bun run --cwd apps/cli build             # writes apps/cli/dist/pp
 pp login pp.example.com
 ```
 
-`pp` reads the server's discovery documents, opens your browser to sign in, and saves the server. Once you approve, the browser shows a ProjectProject page saying you're signed in, or why not, and you can go back to your terminal. If the browser doesn't open, `pp` prints the link to visit. You can sign in to more than one server. The one you signed in to last becomes your default; switch with `pp servers use <address>`, or pick one per command with `--server` or `PP_SERVER`.
+`pp` reads the server's discovery documents, opens your browser to sign in, and saves the server. Once you approve, the browser shows a ProjectProject page saying you're signed in, or why not, and you can go back to your terminal. If the browser doesn't open, `pp` prints the link to visit. On a machine without a browser, such as a server you reach over SSH, sign in with a code instead:
+
+```sh
+pp login pp.example.com --device
+```
+
+`pp` prints a link and a code. Open the link on any device, sign in to ProjectProject, type the code and approve; `pp` finishes on its own. The link never carries the code, so approving always takes the code from your own terminal.
+
+You can sign in to more than one server. The one you signed in to last becomes your default; switch with `pp servers use <address>`, or pick one per command with `--server` or `PP_SERVER`.
 
 ```sh
 pp servers list

@@ -1,5 +1,6 @@
 import { cimd } from "@better-auth/cimd"
 import { mcp } from "@better-auth/mcp"
+import { oauthDeviceAuthorization } from "@better-auth/oauth-provider"
 import * as authSchema from "@pp/db/auth-schema"
 import { invitation, member } from "@pp/db/auth-schema"
 import { publishedProject } from "@pp/db/projectVisibility"
@@ -35,6 +36,7 @@ import { Pool } from "pg"
 import { avatarSyncHooks } from "./avatarSync"
 import { builtInOAuthClient } from "./builtInOAuthClient"
 import { fetchClientMetadataResource } from "./cimdTransport"
+import { deviceApprovalConsent, onlyDeviceClient } from "./deviceSignIn"
 import { legacyMcpResources } from "./legacyMcpResources"
 import { orgAccessControl, orgRoles, requireSingleOrgRole } from "./orgAccess"
 import { protectedResourceMetadata } from "./protectedResourceMetadata"
@@ -586,6 +588,12 @@ export const makeAuth = (settings: AuthSettings, db: AuthDb) => {
           }
         ]
       }),
+      oauthDeviceAuthorization({
+        verificationUri: cliOAuthClient.devicePath,
+        userCodeLength: cliOAuthClient.deviceCodeLength,
+        onDeviceAuthRequest: onlyDeviceClient(cliOAuthClient.id)
+      }),
+      deviceApprovalConsent(cliOAuthClient.id),
       cimd({
         fetchClientMetadataResource,
         metadataProfile: "mcp-2026-07-28"

@@ -8,6 +8,7 @@ import {
 import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
 import {
   AvatarOption,
+  DeviceSignIn,
   NotFound,
   Org,
   OrgInvitation,
@@ -84,6 +85,10 @@ const TransferOutcome = Schema.Union([
 
 const decodeTransferOutcome = Schema.decodeEffect(TransferOutcome)
 
+const decodeDeviceStatus = Schema.decodeUnknownEffect(
+  DeviceSignIn.fields.status
+)
+
 export const BetterAuthLive = Layer.effect(
   BetterAuth.BetterAuth,
   Effect.gen(function* () {
@@ -94,6 +99,19 @@ export const BetterAuthLive = Layer.effect(
         try: thunk,
         catch: (cause) => new BetterAuth.BetterAuthError({ cause })
       })
+
+    const publicClientName = Effect.fn("BetterAuth.publicClientName")(
+      function* (clientId: string) {
+        const rows = yield* attempt(() =>
+          db
+            .select({ name: oauthClient.name })
+            .from(oauthClient)
+            .where(eq(oauthClient.clientId, clientId))
+            .limit(1)
+        )
+        return rows[0]?.name ?? null
+      }
+    )
 
     const resolveOrgId = Effect.fn("BetterAuth.resolveOrgId")(function* (
       orgSlug: string
@@ -929,18 +947,43 @@ export const BetterAuthLive = Layer.effect(
           })
         )
       }),
-      getPublicClientName: Effect.fn("BetterAuth.getPublicClientName")(
-        function* (clientId: string) {
-          const rows = yield* attempt(() =>
-            db
-              .select({ name: oauthClient.name })
-              .from(oauthClient)
-              .where(eq(oauthClient.clientId, clientId))
-              .limit(1)
-          )
-          return rows[0]?.name ?? null
+      getPublicClientName: publicClientName,
+      deviceSignIn: Effect.fn("BetterAuth.deviceSignIn")(function* (
+        request: Request,
+        userCode: string
+      ) {
+        const found = yield* attempt(() =>
+          auth.api.deviceVerify({
+            query: { user_code: userCode },
+            headers: request.headers
+          })
+        )
+        if (found.client_id === undefined) {
+          return yield* new BetterAuth.BetterAuthError({
+            cause: new APIError("BAD_REQUEST", { error: "invalid_request" })
+          })
         }
-      )
+        const signIn: DeviceSignIn = {
+          userCode: found.user_code,
+          status: yield* decodeDeviceStatus(found.status).pipe(Effect.orDie),
+          clientName: yield* publicClientName(found.client_id)
+        }
+        return signIn
+      }),
+      decideDeviceSignIn: Effect.fn("BetterAuth.decideDeviceSignIn")(function* (
+        request: Request,
+        input: { userCode: string; approve: boolean }
+      ) {
+        const decision = {
+          body: { userCode: input.userCode },
+          headers: request.headers
+        }
+        yield* attempt(() =>
+          input.approve
+            ? auth.api.deviceApprove(decision)
+            : auth.api.deviceDeny(decision)
+        )
+      })
     })
   })
 )
