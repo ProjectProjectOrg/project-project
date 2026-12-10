@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react"
-import type { Project } from "@pp/shared"
+import type { Project, SidebarPin } from "@pp/shared"
 import { SidebarRowGroup, SidebarSection } from "@pp/ui/sidebar"
 import * as Result from "effect/reactivity/AsyncResult"
 
@@ -11,10 +11,11 @@ import {
   topPins,
   nestPins,
   pinKey,
-  shownPinsIn,
-  ticketLinkOf,
-  type ShownPin
+  pinsIn,
+  ticketLinkOf
 } from "@/features/pins/lib/pins"
+import { projectRequest } from "@/features/projects/atoms/projects"
+import { ProjectContext } from "@/features/projects/hooks/useProject"
 
 export function DashboardPins({
   orgSlug,
@@ -23,7 +24,7 @@ export function DashboardPins({
   const result = useAtomValue(pinsFor(pinsRequest(orgSlug)))
   if (!Result.isSuccess(result)) return null
   return projects.map((project) => {
-    const pins = shownPinsIn(result.value, project.slug)
+    const pins = pinsIn(result.value, project.slug)
     if (pins.length === 0) return null
     return (
       <ProjectGroup
@@ -43,7 +44,7 @@ function ProjectGroup({
 }: Readonly<{
   orgSlug: string
   project: Project
-  pins: ReadonlyArray<ShownPin>
+  pins: ReadonlyArray<SidebarPin>
 }>) {
   const reorder = usePinReorder(orgSlug, project.slug)
   const tree = nestPins(
@@ -57,26 +58,28 @@ function ProjectGroup({
     (row) => ticketLinkOf(row.display)
   )
   return (
-    <SidebarSection
-      label={project.name}
-      icon={
-        <span
-          aria-hidden
-          className="size-1.5 shrink-0 rounded-xs"
-          style={{ background: project.color }}
-        />
-      }
-    >
-      <SidebarRowGroup onReorder={(order) => reorder(topPins(tree), order)}>
-        {tree.map((node) => (
-          <PinTree
-            key={node.row.key}
-            orgSlug={orgSlug}
-            slug={project.slug}
-            node={node}
+    <ProjectContext value={projectRequest(orgSlug, project.slug)}>
+      <SidebarSection
+        label={project.name}
+        icon={
+          <span
+            aria-hidden
+            className="size-1.5 shrink-0 rounded-xs"
+            style={{ background: project.color }}
           />
-        ))}
-      </SidebarRowGroup>
-    </SidebarSection>
+        }
+      >
+        <SidebarRowGroup onReorder={(order) => reorder(topPins(tree), order)}>
+          {tree.map((node) => (
+            <PinTree
+              key={node.row.key}
+              orgSlug={orgSlug}
+              slug={project.slug}
+              node={node}
+            />
+          ))}
+        </SidebarRowGroup>
+      </SidebarSection>
+    </ProjectContext>
   )
 }

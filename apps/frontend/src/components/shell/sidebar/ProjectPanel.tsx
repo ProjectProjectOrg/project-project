@@ -16,29 +16,52 @@ import { projectRequest } from "@/features/projects/atoms/projects"
 import { ProjectSetupLine } from "@/features/projects/components/ProjectSetupLine"
 import { ProjectContext } from "@/features/projects/hooks/useProject"
 import { useActiveSprint } from "@/features/sprints/hooks/useActiveSprint"
+import { viewsFor, viewsRequest } from "@/features/views/atoms/views"
+import { ProjectViews } from "@/features/views/components/ProjectViews"
+import { findSavedView, pinOfSavedView } from "@/features/views/lib/savedViews"
 import { m } from "@/paraglide/messages"
 
 export function ProjectPanel({
   orgSlug,
   project,
   route,
-  viewing
+  viewing,
+  savedView
 }: Readonly<{
   orgSlug: string
   project: Project
   route: ProjectRoute
   viewing: PinTarget | null
+  savedView: string | null
 }>) {
   const slug = project.slug
   const params = { orgSlug, slug }
   const active = useActiveSprint(orgSlug, slug)
   const activeSprintId = active?.sprint.id ?? null
   const pins = useAtomValue(pinsFor(pinsRequest(orgSlug)))
+  const shared = useAtomValue(viewsFor(viewsRequest(orgSlug, slug)))
+  const pinList = Result.isSuccess(pins) ? pins.value : []
   const viewingPinned =
     viewing !== null &&
-    Result.isSuccess(pins) &&
-    pins.value.some((pin) => samePin(pin, { projectSlug: slug, ...viewing }))
-  const current = projectNavActive(route, activeSprintId, viewingPinned)
+    pinList.some((pin) => samePin(pin, { projectSlug: slug, ...viewing }))
+  const openView =
+    savedView === null
+      ? null
+      : findSavedView(
+          savedView,
+          Result.isSuccess(shared) ? shared.value : [],
+          pinList,
+          slug
+        )
+  const viewPin = openView === null ? null : pinOfSavedView(openView)
+  const viewPinned =
+    viewPin !== null &&
+    pinList.some((pin) => samePin(pin, { projectSlug: slug, ...viewPin }))
+  const current = projectNavActive(
+    route,
+    activeSprintId,
+    viewingPinned || openView !== null
+  )
   return (
     <ProjectContext value={projectRequest(orgSlug, slug)}>
       <ProjectSetupLine />
@@ -107,7 +130,17 @@ export function ProjectPanel({
             />
           }
         />
-        <ProjectPins orgSlug={orgSlug} slug={slug} viewing={viewing} />
+        <ProjectViews
+          activeKey={
+            openView?.kind === "shared" && !viewPinned ? openView.ref : null
+          }
+        />
+        <ProjectPins
+          orgSlug={orgSlug}
+          slug={slug}
+          viewing={viewing}
+          viewingView={viewPin}
+        />
       </SidebarPanelBody>
     </ProjectContext>
   )

@@ -16,9 +16,10 @@ import {
   type PinRowSpec,
   nestPins,
   pinKey,
-  shownPinsIn,
+  pinsIn,
   samePin,
   ticketLinkOf,
+  type PinItem,
   type RowPrediction
 } from "@/features/pins/lib/pins"
 import {
@@ -116,16 +117,18 @@ function HeadSlot({
 export function ProjectPins({
   orgSlug,
   slug,
-  viewing
+  viewing,
+  viewingView
 }: Readonly<{
   orgSlug: string
   slug: string
   viewing: PinTarget | null
+  viewingView: PinItem | null
 }>) {
   const req = pinsRequest(orgSlug)
   const result = useAtomValue(pinsFor(req))
   const pinState = useAtomValue(pinItem({ req, slug }))
-  const pins = Result.isSuccess(result) ? shownPinsIn(result.value, slug) : []
+  const pins = Result.isSuccess(result) ? pinsIn(result.value, slug) : []
   const viewed = viewing === null ? null : { projectSlug: slug, ...viewing }
   const viewingPinned =
     viewed !== null && pins.some((pin) => samePin(pin, viewed))
@@ -160,7 +163,10 @@ export function ProjectPins({
       target: pin,
       display: predictionOf(pin),
       pin,
-      active: viewed !== null && samePin(pin, viewed),
+      active:
+        (viewed !== null && samePin(pin, viewed)) ||
+        (viewingView !== null &&
+          samePin(pin, { projectSlug: slug, ...viewingView })),
       highlight: landedKey === pinKey(pin)
     }))
   ]

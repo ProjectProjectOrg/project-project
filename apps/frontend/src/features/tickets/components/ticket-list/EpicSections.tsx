@@ -9,6 +9,7 @@ import {
   TicketStatus
 } from "@pp/shared"
 import { Inbox, ListTree } from "@pp/ui/icons"
+import { useSearch } from "@tanstack/react-router"
 import * as Equal from "effect/Equal"
 import * as Option from "effect/Option"
 import * as Result from "effect/reactivity/AsyncResult"
@@ -95,15 +96,22 @@ export function EpicSections(props: Props) {
           )
         }
       : null
+  const savedView = useSearch({
+    strict: false,
+    select: (search) => search.savedView
+  })
   // One object while the search stays the same: every row reads it.
   const viewSource = useStableValue(
     active
-      ? ticketSearchFromSource(
-          TicketListSource.cases.sections.make({
-            grouping: active.req.by,
-            query: viewQuery(active.query)
-          })
-        )
+      ? {
+          ...ticketSearchFromSource(
+            TicketListSource.cases.sections.make({
+              grouping: active.req.by,
+              query: viewQuery(active.query)
+            })
+          ),
+          savedView
+        }
       : undefined
   )
   const renderSections = () =>

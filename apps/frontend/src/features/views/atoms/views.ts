@@ -1,5 +1,6 @@
 import {
   withViewUpdate,
+  type ReorderViewInput,
   type SharedView,
   type UpdateViewInput,
   type ViewDefinition,
@@ -74,5 +75,20 @@ export const removeSharedView = Atom.family(({ req, key }: SharedViewKey) =>
     call: (client) => client.views.remove({ params: { ...req.params, key } }),
     confirm: (views) => withoutView(views, key),
     publish: () => [Keys.pins(req.params.orgSlug)]
+  })
+)
+
+export const reorderSharedView = Atom.family(({ req, key }: SharedViewKey) =>
+  viewMutation(viewsFor(req), {
+    name: "reorderSharedView",
+    predict: (views: ReadonlyArray<SharedView>, input: ReorderViewInput) => {
+      const view = views.find((each) => each.key === key)
+      return view === undefined
+        ? views
+        : withView(views, { ...view, orderKey: input.orderKey })
+    },
+    call: (client, payload) =>
+      client.views.reorder({ params: { ...req.params, key }, payload }),
+    confirm: withView
   })
 )

@@ -11,7 +11,7 @@ import {
 } from "@pp/shared"
 import { Chip } from "@pp/ui/chip"
 import { Inbox, CalendarRange } from "@pp/ui/icons"
-import { useLocation } from "@tanstack/react-router"
+import { useLocation, useSearch } from "@tanstack/react-router"
 import * as Equal from "effect/Equal"
 import * as Option from "effect/Option"
 import * as Result from "effect/reactivity/AsyncResult"
@@ -127,15 +127,22 @@ export function SprintSections(props: Props) {
         }
       : null
   const active = useDeferredOnRequestChange(latest)
+  const savedView = useSearch({
+    strict: false,
+    select: (search) => search.savedView
+  })
   // One object while the search stays the same: every row reads it.
   const viewSource = useStableValue(
     active
-      ? ticketSearchFromSource(
-          TicketListSource.cases.sections.make({
-            grouping: "sprint",
-            query: viewQuery(active.query)
-          })
-        )
+      ? {
+          ...ticketSearchFromSource(
+            TicketListSource.cases.sections.make({
+              grouping: "sprint",
+              query: viewQuery(active.query)
+            })
+          ),
+          savedView
+        }
       : undefined
   )
   const waiting = groupsResult.waiting || snapshotResult.waiting

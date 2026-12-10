@@ -5,6 +5,7 @@ import {
   type TicketListQuery,
   TicketListSource
 } from "@pp/shared"
+import { useSearch } from "@tanstack/react-router"
 import * as Match from "effect/Match"
 import * as Result from "effect/reactivity/AsyncResult"
 
@@ -50,6 +51,10 @@ export function SprintDetail({
 
   const isBoard = view === "board"
   const isDescription = view === "description"
+  const savedView = useSearch({
+    strict: false,
+    select: (search) => search.savedView
+  })
 
   return Result.matchWithError(sprint, {
     onInitial: () => <SprintDetailSkeleton />,
@@ -85,12 +90,15 @@ export function SprintDetail({
         <SprintDescription sprint={value} disabled={isCompleted || !canPlan} />
       ) : isBoard ? (
         <TicketViewSourceContext
-          value={ticketSearchFromSource(
-            TicketListSource.cases.sprintBoard.make({
-              groupId,
-              query: listQuery
-            })
-          )}
+          value={{
+            ...ticketSearchFromSource(
+              TicketListSource.cases.sprintBoard.make({
+                groupId,
+                query: listQuery
+              })
+            ),
+            savedView
+          }}
         >
           <SprintBoard
             groupId={value.id}

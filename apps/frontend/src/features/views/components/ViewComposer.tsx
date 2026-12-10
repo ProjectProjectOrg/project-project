@@ -151,7 +151,7 @@ function ViewForm({
   )
 }
 
-function CreateViewForm({
+export function CreateViewForm({
   settings,
   initial,
   onDone

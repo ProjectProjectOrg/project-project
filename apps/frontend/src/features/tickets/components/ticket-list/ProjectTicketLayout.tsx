@@ -32,6 +32,7 @@ import {
   SaveViewButton,
   SavedViewHeader
 } from "@/features/views/components/SavedViewHeader"
+import { SaveViewCommandScope } from "@/features/views/components/ViewCommandScopes"
 import { useSavedViewState } from "@/features/views/hooks/useSavedViewState"
 import { useProjectActor } from "@/hooks/useActor"
 import { useLocalStorageState } from "@/hooks/useLocalStorageState"
@@ -131,6 +132,9 @@ export function ProjectTicketLayout({
   const savedView = useSavedViewState({ groupId, view, grouping, query })
   return (
     <>
+      {savedView.savable && savedView.settings !== null && (
+        <SaveViewCommandScope settings={savedView.settings} />
+      )}
       <ViewFilterCommandScope
         dimensions={filterDimensions}
         query={query}

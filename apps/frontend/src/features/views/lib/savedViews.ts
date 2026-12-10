@@ -36,6 +36,17 @@ export type LiveView =
       query: TicketListQuery
     }>
 
+export const savedViewOfPin = (pin: SidebarPin) =>
+  SidebarPin.isAnyOf(["view"])(pin)
+    ? ({ kind: "shared", ref: pin.ref, view: pin.view } satisfies SavedView)
+    : SidebarPin.isAnyOf(["personalView"])(pin)
+      ? ({
+          kind: "personal",
+          ref: pin.ref,
+          view: pin.view
+        } satisfies SavedView)
+      : null
+
 export const findSavedView = (
   ref: string,
   shared: ReadonlyArray<SharedView>,
@@ -52,10 +63,14 @@ export const findSavedView = (
   const pin = pins
     .filter(SidebarPin.isAnyOf(["personalView"]))
     .find((each) => each.projectSlug === projectSlug && each.ref === ref)
-  return pin === undefined
-    ? null
-    : ({ kind: "personal", ref: pin.ref, view: pin.view } satisfies SavedView)
+  return pin === undefined ? null : savedViewOfPin(pin)
 }
+
+export const pinOfSavedView = (saved: SavedView) =>
+  ({
+    _tag: saved.kind === "shared" ? "view" : "personalView",
+    ref: saved.ref
+  }) as const
 
 export const settingsOf = (live: LiveView) => {
   const { sort, q } = live.query

@@ -771,6 +771,8 @@
   "project_setup_invite_dismissed_note": "The invite people setup prompt is dismissed.",
   "project_setup_invite_people": "Invite people",
   "project_setup_restore_button": "Restore",
+  "project_views_command_open_parent": "Open view",
+  "project_views_command_save": "Save current view…",
   "project_views_composer_aria": "Save view",
   "project_views_copy_name": "{name} copy",
   "project_views_delete_confirm": "Delete this view?",
