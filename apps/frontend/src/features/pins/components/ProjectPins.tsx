@@ -19,7 +19,7 @@ import {
   shownPinsIn,
   samePin,
   ticketLinkOf,
-  type PinPrediction
+  type RowPrediction
 } from "@/features/pins/lib/pins"
 import {
   sprintList,
@@ -61,7 +61,7 @@ function useLivePrediction(
             archivedAt: current.archivedAt,
             parent: current.parent?.id ?? null
           }
-        } satisfies PinPrediction)
+        } satisfies RowPrediction)
   if (
     viewing !== null &&
     PinTarget.isAnyOf(["sprint"])(viewing) &&
@@ -78,7 +78,7 @@ function useLivePrediction(
             endsAt: sprint.endsAt,
             completedAt: sprint.completedAt
           }
-        } satisfies PinPrediction)
+        } satisfies RowPrediction)
   }
   return null
 }

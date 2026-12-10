@@ -4,7 +4,8 @@ import {
   type PinnedTicket,
   type PinnedSprint,
   PinTarget,
-  SidebarPin
+  SidebarPin,
+  type ViewDefinition
 } from "@pp/shared"
 import * as Schema from "effect/Schema"
 import { generateKeyBetween } from "fractional-indexing"
@@ -15,9 +16,11 @@ export type PinRef = Readonly<{
   ref: string
 }>
 
-export type PinPrediction =
+export type RowPrediction =
   | Readonly<{ ticket: PinnedTicket }>
   | Readonly<{ sprint: PinnedSprint }>
+
+export type PinPrediction = RowPrediction | Readonly<{ view: ViewDefinition }>
 
 const decodeOrderKey = Schema.decodeSync(PinOrderKey)
 
@@ -76,6 +79,13 @@ export const predictPin = (
       ref: payload.ref,
       orderKey,
       sprint: prediction.sprint
+    })
+  if (PinTarget.isAnyOf(["view"])(payload) && "view" in prediction)
+    return SidebarPin.cases.view.make({
+      projectSlug,
+      ref: payload.ref,
+      orderKey,
+      view: prediction.view
     })
   return null
 }
@@ -194,7 +204,7 @@ export const predictionOf = (pin: ShownPin) =>
 export type PinRowSpec = Readonly<{
   key: string
   target: PinTarget
-  display: PinPrediction
+  display: RowPrediction
   // The pin itself, when pinned (for reordering).
   pin: SidebarPin | null
   active: boolean
