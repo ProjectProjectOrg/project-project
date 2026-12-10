@@ -1,4 +1,5 @@
-import type { BetterAuthPlugin } from "better-auth"
+import { DEVICE_CODE_GRANT_TYPE } from "@better-auth/oauth-provider"
+import type { AuthContext, BetterAuthPlugin } from "better-auth"
 import {
   APIError,
   createAuthMiddleware,
@@ -24,6 +25,35 @@ const decodeApproved = Schema.decodeUnknownSync(
 
 const decodeConsents = Schema.decodeUnknownSync(Schema.Array(Consent))
 
+const DevicePoll = Schema.Struct({
+  grant_type: Schema.Literal(DEVICE_CODE_GRANT_TYPE),
+  device_code: Schema.String
+})
+
+const decodeDevicePoll = Schema.decodeUnknownOption(DevicePoll)
+
+const PolledDeviceCode = Schema.Struct({
+  status: Schema.String,
+  userId: Schema.NullishOr(Schema.String)
+})
+
+const decodePolledDeviceCode = Schema.decodeUnknownOption(PolledDeviceCode)
+
+const userConsent = async (
+  adapter: AuthContext["adapter"],
+  clientId: string,
+  userId: string
+) =>
+  decodeConsents(
+    await adapter.findMany({
+      model: "oauthConsent",
+      where: [
+        { field: "clientId", value: clientId },
+        { field: "userId", value: userId }
+      ]
+    })
+  ).find((consent) => !consent.referenceId)
+
 export const onlyDeviceClient = (clientId: string) => (requested: string) => {
   if (requested !== clientId) {
     throw new APIError("BAD_REQUEST", {
@@ -48,6 +78,29 @@ export const deviceApprovalConsent = (clientId: string) =>
   ({
     id: "pp-device-approval-consent",
     hooks: {
+      before: [
+        {
+          matcher: (ctx) => ctx.path === "/oauth2/token",
+          handler: createAuthMiddleware(async (ctx) => {
+            const poll = decodeDevicePoll(ctx.body)
+            if (poll._tag === "None") return
+            const code = decodePolledDeviceCode(
+              await ctx.context.adapter.findOne({
+                model: "deviceCode",
+                where: [{ field: "deviceCode", value: poll.value.device_code }]
+              })
+            )
+            if (code._tag === "None") return
+            const { status, userId } = code.value
+            if (status !== "approved" || !userId) return
+            if (await userConsent(ctx.context.adapter, clientId, userId)) return
+            throw new APIError("BAD_REQUEST", {
+              error: "authorization_pending",
+              error_description: "The sign-in is still being approved."
+            })
+          })
+        }
+      ],
       after: [
         {
           matcher: (ctx) => ctx.path === "/device/approve",
@@ -70,15 +123,7 @@ export const deviceApprovalConsent = (clientId: string) =>
               )
             )
             if (scopes.length === 0) return
-            const existing = decodeConsents(
-              await adapter.findMany({
-                model: "oauthConsent",
-                where: [
-                  { field: "clientId", value: clientId },
-                  { field: "userId", value: userId }
-                ]
-              })
-            ).find((consent) => !consent.referenceId)
+            const existing = await userConsent(adapter, clientId, userId)
             const now = DateTime.toDate(DateTime.nowUnsafe())
             const fields = {
               scopes,

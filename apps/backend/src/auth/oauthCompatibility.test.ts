@@ -621,7 +621,7 @@ describe.skipIf(!databaseUrl)("MCP OAuth provider compatibility", () => {
     expect(lifetimeDays).toEqual([90])
   })
 
-  it("signs the PP CLI in with a device code, recording consent on approval, for the CLI only", async () => {
+  it("signs the PP CLI in with a device code, redeemable only once its consent is recorded, for the CLI only", async () => {
     const toolsResource = `${baseUrl}${cliOAuthClient.resourcePath}`
     const requestCode = (client: string) =>
       httpFetch(`${baseUrl}/api/auth/device/code`, {
@@ -659,6 +659,18 @@ describe.skipIf(!databaseUrl)("MCP OAuth provider compatibility", () => {
     expect(await (await poll()).json()).toMatchObject({
       error: "authorization_pending"
     })
+    const setCode = (status: string, user: string | null) =>
+      pool.query(
+        "UPDATE device_code SET status=$2, user_id=$3, last_polled_at=NULL WHERE device_code=$1",
+        [code.device_code, status, user]
+      )
+    await setCode("approved", userId)
+    const beforeConsent = await poll()
+    expect(beforeConsent.status).toBe(400)
+    expect(await beforeConsent.json()).toMatchObject({
+      error: "authorization_pending"
+    })
+    await setCode("pending", null)
     const signedIn = { cookie, origin: baseUrl }
     await auth.api.deviceVerify({
       query: { user_code: code.user_code },
