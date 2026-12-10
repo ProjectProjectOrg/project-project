@@ -112,6 +112,7 @@ const user = {
   image: null,
   createdAt: "2026-09-15T10:00:00.000Z",
   activeOrgSlug: "acme",
+  instanceAdmin: false,
   personalGithub: { connected: true },
   settings: {
     avatarSource: null,

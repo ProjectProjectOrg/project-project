@@ -1,4 +1,4 @@
-import type { User } from "@pp/shared"
+import type { Me } from "@pp/shared"
 import { SidebarPanel } from "@pp/ui/sidebar"
 import {
   useLocation,
@@ -16,6 +16,8 @@ import { PanelHeader } from "@/components/shell/sidebar/PanelHeader"
 import { ProjectPanel } from "@/components/shell/sidebar/ProjectPanel"
 import {
   DASHBOARD_PANEL,
+  INSTANCE_PANEL,
+  isInstancePath,
   isSettingsPath,
   railOrder,
   SETTINGS_PANEL,
@@ -23,6 +25,7 @@ import {
   SidebarScope
 } from "@/components/shell/sidebar/sidebarRoute"
 import { usePanelTransition } from "@/components/shell/sidebar/usePanelTransition"
+import { InstanceSidebar } from "@/features/instance/components/InstanceSidebar"
 import { WhatsNewCard } from "@/features/instance/components/WhatsNewCard"
 import { ProjectBannerWarmup } from "@/features/projects/components/ProjectBannerWarmup"
 import { useScopedProject } from "@/features/projects/hooks/useScopedProject"
@@ -43,7 +46,7 @@ function settingsScope(
     : routeScope
 }
 
-export function Sidebar({ user }: Readonly<{ user: User }>) {
+export function Sidebar({ user }: Readonly<{ user: Me }>) {
   return (
     <aside className="row-span-2 hidden lg:flex">
       <SidebarContent user={user} />
@@ -51,11 +54,12 @@ export function Sidebar({ user }: Readonly<{ user: User }>) {
   )
 }
 
-export function SidebarContent({ user }: Readonly<{ user: User }>) {
+export function SidebarContent({ user }: Readonly<{ user: Me }>) {
   const {
     orgSlug,
     slug,
     inSettings,
+    inInstance,
     backHref,
     settingsProject,
     projects,
@@ -88,12 +92,14 @@ export function SidebarContent({ user }: Readonly<{ user: User }>) {
         transition={transition}
         footer={<WhatsNewCard />}
         header={
-          inSettings ? undefined : (
+          inSettings || inInstance ? undefined : (
             <PanelHeader orgSlug={orgSlug} project={project} />
           )
         }
       >
-        {inSettings ? (
+        {inInstance ? (
+          <InstanceSidebar orgSlug={orgSlug} backHref={backHref} />
+        ) : inSettings ? (
           <SettingsSidebar
             orgSlug={orgSlug}
             projectSlug={slug ?? null}
@@ -119,7 +125,7 @@ export function SidebarContent({ user }: Readonly<{ user: User }>) {
   )
 }
 
-function useSidebarRoute(user: User) {
+function useSidebarRoute(user: Me) {
   const { orgSlug: routeOrgSlug, slug } = useParams({ strict: false })
   const orgSlug = routeOrgSlug ?? user.activeOrgSlug
   const pathname = useLocation({ select: (location) => location.pathname })
@@ -127,7 +133,8 @@ function useSidebarRoute(user: User) {
   const inSettings = useMatches({
     select: (matches) => isSettingsPath(matches.at(-1)?.pathname ?? "")
   })
-  const backHref = useSettingsBackHref()
+  const inInstance = isInstancePath(pathname)
+  const backHref = useBackHref()
 
   // In settings the rail switches projects: the one the settings show is
   // lit, and every tile opens its own project's settings.
@@ -145,15 +152,18 @@ function useSidebarRoute(user: User) {
     inProject === null
       ? undefined
       : projects.find((candidate) => candidate.slug === inProject.slug)
-  const panelKey = inSettings
-    ? SETTINGS_PANEL
-    : project === undefined
-      ? DASHBOARD_PANEL
-      : project.slug
+  const panelKey = inInstance
+    ? INSTANCE_PANEL
+    : inSettings
+      ? SETTINGS_PANEL
+      : project === undefined
+        ? DASHBOARD_PANEL
+        : project.slug
   return {
     orgSlug,
     slug,
     inSettings,
+    inInstance,
     backHref,
     settingsProject,
     projects,
@@ -164,7 +174,10 @@ function useSidebarRoute(user: User) {
   }
 }
 
-function useSettingsBackHref() {
+const isPanelPath = (pathname: string) =>
+  isSettingsPath(pathname) || isInstancePath(pathname)
+
+function useBackHref() {
   const router = useRouter()
   const [backHref, setBackHref] = useState<string | null>(null)
   useEffect(
@@ -172,8 +185,8 @@ function useSettingsBackHref() {
       router.subscribe("onBeforeNavigate", ({ fromLocation, toLocation }) => {
         if (
           fromLocation !== undefined &&
-          !isSettingsPath(fromLocation.pathname) &&
-          isSettingsPath(toLocation.pathname)
+          !isPanelPath(fromLocation.pathname) &&
+          isPanelPath(toLocation.pathname)
         )
           setBackHref(fromLocation.href)
       }),

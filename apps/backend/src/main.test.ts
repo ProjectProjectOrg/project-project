@@ -15,6 +15,7 @@ import { it } from "@effect/vitest"
 import * as GitHubApps from "@pp/integration-github/GitHubApps"
 import * as GitHubWebhooks from "@pp/integration-github/GitHubWebhooks"
 import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
+import * as InstanceAdmins from "@pp/server-core/instance/InstanceAdmins"
 import { AppApi, Authentication, Unauthorized } from "@pp/shared"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -51,6 +52,11 @@ const ApiUnderTestLive = HttpApiBuilder.layer(
   Layer.provide(HealthHandlerLive),
   Layer.provide(AuthHandlerLive),
   Layer.provide(Layer.mock(BetterAuth.BetterAuth, {})),
+  Layer.provide(
+    Layer.mock(InstanceAdmins.InstanceAdmins, {
+      isAdmin: () => Effect.succeed(false)
+    })
+  ),
   Layer.provide(RequestValidationLive),
   Layer.provide(
     Layer.succeed(Authentication, {

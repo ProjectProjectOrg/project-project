@@ -5,19 +5,18 @@ import type {
   OrgMember,
   OrgRole
 } from "@pp/shared"
-import { Crown, ShieldCheck, UserRound } from "@pp/ui/icons"
 import { useNavigate } from "@tanstack/react-router"
 import * as Exit from "effect/Exit"
 import * as Result from "effect/reactivity/AsyncResult"
 import { useState } from "react"
 
-import type { RoleMeta } from "@/features/members/components/MemberList"
 import {
   AddMemberRow,
   MemberRowView,
   MembersSection,
   PendingRowView
 } from "@/features/members/components/MembersSection"
+import { ORG_ROLE_META } from "@/features/members/lib/orgRoles"
 import {
   cancelInvitation,
   inviteMember,
@@ -35,25 +34,6 @@ import {
   orgActionError
 } from "@/lib/mutationError"
 import { m } from "@/paraglide/messages"
-
-const ROLE_META: Readonly<Record<OrgRole, RoleMeta>> = {
-  owner: { label: () => m.members_role_owner(), icon: Crown, tone: "muted" },
-  admin: {
-    label: () => m.members_role_admin(),
-    icon: ShieldCheck,
-    tone: "muted"
-  },
-  member: {
-    label: () => m.members_role_member(),
-    icon: UserRound,
-    tone: "muted"
-  },
-  guest: {
-    label: () => m.members_role_guest(),
-    icon: UserRound,
-    tone: "muted"
-  }
-}
 
 const ASSIGN_LABELS: Readonly<Record<OrgAssignableRole, () => string>> = {
   admin: () => m.members_make_admin(),
@@ -154,7 +134,7 @@ function OrgAddMember({
     <AddMemberRow
       email={email}
       onEmailChange={setEmail}
-      roles={ROLE_META}
+      roles={ORG_ROLE_META}
       assignable={ASSIGNABLE_ROLES}
       defaultRole="member"
       placeholder={m.org_members_invite_placeholder()}
@@ -203,7 +183,7 @@ function OrgMemberRow({
 
   return (
     <MemberRowView
-      roles={ROLE_META}
+      roles={ORG_ROLE_META}
       avatar={{ ...member, id: member.userId }}
       title={name}
       subtitle={member.email}
@@ -268,7 +248,7 @@ function OrgInvitationRow({
   const optimistic = invitation.id.startsWith("pending-invitation:")
   return (
     <PendingRowView
-      roles={ROLE_META}
+      roles={ORG_ROLE_META}
       email={invitation.email}
       role={invitation.role}
       inviteLink={

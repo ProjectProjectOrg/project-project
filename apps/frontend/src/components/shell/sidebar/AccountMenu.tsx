@@ -1,6 +1,6 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import { ProjectPolicy } from "@pp/access/policies"
-import type { User } from "@pp/shared"
+import type { Me } from "@pp/shared"
 import { DissolveAvatar } from "@pp/ui/dissolve-avatar"
 import {
   DropdownMenu,
@@ -14,6 +14,7 @@ import {
   LogOut,
   Megaphone,
   MessageSquarePlus,
+  Server,
   Settings
 } from "@pp/ui/icons"
 import { setThemeRevealOrigin } from "@pp/ui/lib/themeReveal"
@@ -48,7 +49,7 @@ export function AccountMenu({
   user,
   orgSlug
 }: {
-  user: User
+  user: Me
   orgSlug: string | null
 }) {
   const [open, setOpen] = useState(false)
@@ -118,6 +119,12 @@ export function AccountMenu({
         <DropdownMenuSeparator />
         {orgSlug ? (
           <FeedbackItem orgSlug={orgSlug} onDone={() => setOpen(false)} />
+        ) : null}
+        {user.instanceAdmin ? (
+          <DropdownMenuItem render={<Link to="/instance" />}>
+            <Server className="size-4" strokeWidth={1.75} />
+            {m.chrome_user_menu_instance()}
+          </DropdownMenuItem>
         ) : null}
         <DropdownMenuItem render={<Link to="/changelog" />}>
           <Megaphone className="size-4" strokeWidth={1.75} />

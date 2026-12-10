@@ -22,6 +22,7 @@ import {
   CurrentUser,
   EMPTY_LAYER,
   FeedbackIntakeGuard,
+  InstanceAdminAccess,
   JiraMigrationConfiguration,
   type JiraMigrationDetail,
   NotFound,
@@ -104,6 +105,7 @@ const authentication = Layer.mergeAll(
       )
   }),
   Layer.succeed(FeedbackIntakeGuard)((effect) => effect),
+  Layer.succeed(InstanceAdminAccess)((effect) => effect),
   RequestValidationLive
 )
 const dependenciesFor = (

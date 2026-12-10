@@ -24,7 +24,8 @@
       "./messages/{locale}/feedback.json",
       "./messages/{locale}/inbox.json",
       "./messages/{locale}/agents.json",
-      "./messages/{locale}/t3code.json"
+      "./messages/{locale}/t3code.json",
+      "./messages/{locale}/instance.json"
     ]
   }
 }

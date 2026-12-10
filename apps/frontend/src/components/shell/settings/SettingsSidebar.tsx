@@ -156,7 +156,7 @@ function ProfileGroup() {
   )
 }
 
-function SettingsGroup({
+export function SettingsGroup({
   label,
   children
 }: Readonly<{ label: string; children: ReactNode }>) {

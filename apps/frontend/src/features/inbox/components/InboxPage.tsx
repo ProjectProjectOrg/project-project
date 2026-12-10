@@ -30,7 +30,6 @@ import {
   useCallback,
   useMemo,
   useState,
-  useSyncExternalStore,
   type FocusEvent,
   type ReactNode
 } from "react"
@@ -65,23 +64,13 @@ import {
   type SeenEntries,
   type ShownEntry
 } from "@/features/inbox/lib/visit"
+import { useWide } from "@/hooks/useWide"
 import { appHotkeys } from "@/lib/appHotkeys"
 import { keyLabels } from "@/lib/keyLabels"
 import { mutationErrorText } from "@/lib/mutationError"
 import { m } from "@/paraglide/messages"
 
 const routeApi = getRouteApi("/_authed/orgs/$orgSlug/inbox")
-
-const WIDE = "(min-width: 1024px)"
-
-const subscribeWide = (notify: () => void) => {
-  const query = window.matchMedia(WIDE)
-  query.addEventListener("change", notify)
-  return () => query.removeEventListener("change", notify)
-}
-
-const useWide = () =>
-  useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE).matches)
 
 const nowDate = () => DateTime.toDate(DateTime.nowUnsafe())
 

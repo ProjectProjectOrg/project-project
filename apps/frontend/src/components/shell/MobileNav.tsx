@@ -1,4 +1,4 @@
-import type { User } from "@pp/shared"
+import type { Me } from "@pp/shared"
 import { Button } from "@pp/ui/button"
 import { Menu } from "@pp/ui/icons"
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@pp/ui/sheet"
@@ -8,7 +8,7 @@ import { useEffect, useState } from "react"
 import { SidebarContent } from "@/components/shell/sidebar/Sidebar"
 import { m } from "@/paraglide/messages"
 
-export function MobileNav({ user }: { user: User }) {
+export function MobileNav({ user }: { user: Me }) {
   const [open, setOpen] = useState(false)
   const router = useRouter()
 
