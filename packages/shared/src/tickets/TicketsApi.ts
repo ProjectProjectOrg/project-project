@@ -80,6 +80,10 @@ import {
 } from "./Ticket"
 import { TicketActivityPage } from "./TicketActivity"
 import {
+  TicketDescriptionHistory,
+  TicketDescriptionRevisionContent
+} from "./TicketDescriptionHistory"
+import {
   TicketTextHit,
   TicketTextSearchQuery,
   TicketTitle
@@ -362,6 +366,33 @@ export const TicketsGroup = HttpApiGroup.make("tickets")
       params: TicketPath,
       success: TicketDetail
     })
+      .annotate(RequiresProject, { ticket: ["read"] })
+      .middleware(ProjectAccess)
+  )
+  .add(
+    HttpApiEndpoint.get(
+      "descriptionHistory",
+      "/orgs/:orgSlug/projects/:slug/tickets/:id/description-history",
+      {
+        params: TicketPath,
+        success: TicketDescriptionHistory
+      }
+    )
+      .annotate(RequiresProject, { ticket: ["read"] })
+      .middleware(ProjectAccess)
+  )
+  .add(
+    HttpApiEndpoint.get(
+      "descriptionRevision",
+      "/orgs/:orgSlug/projects/:slug/tickets/:id/description-history/:revisionId",
+      {
+        params: Schema.Struct({
+          ...TicketPath.fields,
+          revisionId: Schema.NonEmptyString
+        }),
+        success: TicketDescriptionRevisionContent
+      }
+    )
       .annotate(RequiresProject, { ticket: ["read"] })
       .middleware(ProjectAccess)
   )

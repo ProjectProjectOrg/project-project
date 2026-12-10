@@ -6,6 +6,7 @@ import {
   testUser
 } from "@pp/server-core/access/testing"
 import * as TicketActivityFeed from "@pp/server-core/activity/TicketActivityFeed"
+import * as TicketDescriptionHistory from "@pp/server-core/activity/TicketDescriptionHistory"
 import * as AttachmentUploads from "@pp/server-core/attachments/AttachmentUploads"
 import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
 import * as Comments from "@pp/server-core/comments/Comments"
@@ -49,7 +50,9 @@ import {
   ProjectScope,
   TypeKey,
   TicketArchiveConflict,
-  TicketChanged
+  TicketChanged,
+  TicketDescriptionHistory as DescriptionHistory,
+  TicketDescriptionRevisionContent
 } from "@pp/shared"
 import { makeTicket, makeTicketDetail } from "@pp/shared/tickets/testing"
 import * as Context from "effect/Context"
@@ -288,6 +291,7 @@ const ProjectGitAutomationStub = Layer.mock(
 const TestLayer = Layer.mergeAll(
   AccessStub,
   Layer.mock(TicketActivityFeed.TicketActivityFeed, {}),
+  Layer.mock(TicketDescriptionHistory.TicketDescriptionHistory, {}),
   Layer.mock(TicketSubscriptions.TicketSubscriptions, {}),
   Layer.mock(Inbox.Inbox, {}),
   Layer.mock(AttachmentUploads.AttachmentUploads, {}),
@@ -1367,15 +1371,117 @@ describe("MCP ticket discovery and history", () => {
       }).pipe(Effect.provide(TestLayer))
   )
 
-  it.effect.each(["search_tickets", "list_comments", "list_ticket_activity"])(
-    "%s hides inaccessible projects before reading their content",
-    (name) =>
+  it.effect.each([
+    "search_tickets",
+    "list_comments",
+    "list_ticket_activity",
+    "list_ticket_description_history",
+    "get_ticket_description_revision"
+  ])("%s hides inaccessible projects before reading their content", (name) =>
+    Effect.gen(function* () {
+      const registered = register(yield* Effect.context<HandlerServices>())
+      const result = yield* registered.get(name)!({
+        ...input,
+        q: "retry",
+        revisionId: "rev-1"
+      })
+      expect(result.isError).toBe(true)
+      expect(result.content[0].text).toBe("Not found.")
+    }).pipe(Effect.provide(Layer.mergeAll(TestLayer, accessAs(null))))
+  )
+})
+
+const fromHash = "a".repeat(64)
+const toHash = "b".repeat(64)
+const revision = {
+  id: "rev-1",
+  occurredAt: "2026-03-01T10:05:00.000Z",
+  actor: {
+    kind: "user",
+    user: {
+      id: "u-1",
+      name: "Ada",
+      email: "ada@example.com",
+      username: null,
+      image: null
+    }
+  },
+  fromHash,
+  toHash
+}
+const content = Schema.decodeUnknownSync(TicketDescriptionRevisionContent)({
+  ...revision,
+  fromBody: "First draft.",
+  toBody: "Second draft."
+})
+const history = Schema.decodeUnknownSync(DescriptionHistory)({
+  items: [{ ...revision, available: true }]
+})
+
+const HistoryStub = Layer.mock(
+  TicketDescriptionHistory.TicketDescriptionHistory,
+  {
+    list: (ticketId) =>
       Effect.gen(function* () {
-        const registered = register(yield* Effect.context<HandlerServices>())
-        const result = yield* registered.get(name)!({ ...input, q: "retry" })
-        expect(result.isError).toBe(true)
-        expect(result.content[0].text).toBe("Not found.")
-      }).pipe(Effect.provide(Layer.mergeAll(TestLayer, accessAs(null))))
+        expect(ticketId).toBe("T-1")
+        expect((yield* ProjectScope).slug).toBe("demo")
+        return history
+      }),
+    getRevision: (ticketId, revisionId) =>
+      ticketId === "T-1" && revisionId === "rev-1"
+        ? Effect.succeed(content)
+        : Effect.fail(new NotFound())
+  }
+)
+
+const callHistoryTool = (
+  name: string,
+  args: Readonly<Record<string, Schema.Json>>
+) =>
+  Effect.gen(function* () {
+    const registered = register(yield* Effect.context<HandlerServices>())
+    return yield* registered.get(name)!({
+      orgSlug: "acme",
+      projectSlug: "demo",
+      id: "T-1",
+      ...args
+    })
+  })
+
+describe("MCP handlers → ticket description history", () => {
+  it.effect("lists the ticket's description revisions", () =>
+    Effect.gen(function* () {
+      const result = yield* callHistoryTool(
+        "list_ticket_description_history",
+        {}
+      )
+      expect(parseJson(result.content[0].text)).toEqual({
+        items: [{ ...revision, available: true }]
+      })
+    }).pipe(Effect.provide(Layer.mergeAll(TestLayer, HistoryStub)))
+  )
+
+  it.effect("reads one revision's description before and after", () =>
+    Effect.gen(function* () {
+      const result = yield* callHistoryTool("get_ticket_description_revision", {
+        revisionId: "rev-1"
+      })
+      expect(parseJson(result.content[0].text)).toEqual({
+        ...revision,
+        fromBody: "First draft.",
+        toBody: "Second draft."
+      })
+    }).pipe(Effect.provide(Layer.mergeAll(TestLayer, HistoryStub)))
+  )
+
+  it.effect("reports a revision it can't show as not found", () =>
+    Effect.gen(function* () {
+      const result = yield* callHistoryTool("get_ticket_description_revision", {
+        revisionId: "rev-2"
+      })
+      expect(result.isError).toBe(true)
+      expect(result.content[0].text).toBe("Not found.")
+    }).pipe(Effect.provide(Layer.mergeAll(TestLayer, HistoryStub)))
   )
 })
 

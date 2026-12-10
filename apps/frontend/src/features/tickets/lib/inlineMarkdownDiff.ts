@@ -1,0 +1,264 @@
+import { parseMentionHref, type MentionType } from "@pp/shared"
+
+export type Aligned<T> =
+  | Readonly<{ kind: "same"; from: T; to: T }>
+  | Readonly<{ kind: "removed"; from: T }>
+  | Readonly<{ kind: "added"; to: T }>
+
+export const align = <T extends object | string>(
+  from: ReadonlyArray<T>,
+  to: ReadonlyArray<T>,
+  same: (a: T, b: T) => boolean
+) => {
+  const width = to.length + 1
+  const common = new Uint32Array((from.length + 1) * width)
+  for (let i = from.length - 1; i >= 0; i -= 1)
+    for (let j = to.length - 1; j >= 0; j -= 1) {
+      const a = from[i]
+      const b = to[j]
+      common[i * width + j] =
+        a !== undefined && b !== undefined && same(a, b)
+          ? (common[(i + 1) * width + j + 1] ?? 0) + 1
+          : Math.max(
+              common[(i + 1) * width + j] ?? 0,
+              common[i * width + j + 1] ?? 0
+            )
+    }
+  const steps: Array<Aligned<T>> = []
+  let i = 0
+  let j = 0
+  while (i < from.length || j < to.length) {
+    const removed = from[i]
+    const added = to[j]
+    if (removed !== undefined && added !== undefined && same(removed, added)) {
+      steps.push({ kind: "same", from: removed, to: added })
+      i += 1
+      j += 1
+    } else if (
+      removed !== undefined &&
+      (added === undefined ||
+        (common[(i + 1) * width + j] ?? 0) >= (common[i * width + j + 1] ?? 0))
+    ) {
+      steps.push({ kind: "removed", from: removed })
+      i += 1
+    } else if (added !== undefined) {
+      steps.push({ kind: "added", to: added })
+      j += 1
+    }
+  }
+  return steps satisfies ReadonlyArray<Aligned<T>>
+}
+
+export type InlineMarks = Readonly<{
+  strong?: boolean
+  em?: boolean
+  strike?: boolean
+  href?: string
+}>
+
+export type InlineSpan =
+  | Readonly<{ kind: "text"; text: string; marks?: InlineMarks }>
+  | Readonly<{ kind: "code"; text: string }>
+  | Readonly<{ kind: "mention"; type: MentionType; id: string; label: string }>
+
+export type InlinePart = Readonly<{
+  kind: "same" | "added" | "removed"
+  span: InlineSpan
+}>
+
+const tokens = (text: string) => text.split(/(\s+)/u).filter((t) => t !== "")
+
+const sameMarks = (a?: InlineMarks, b?: InlineMarks) =>
+  Boolean(a?.strong) === Boolean(b?.strong) &&
+  Boolean(a?.em) === Boolean(b?.em) &&
+  Boolean(a?.strike) === Boolean(b?.strike) &&
+  (a?.href ?? undefined) === (b?.href ?? undefined)
+
+const sameSpan = (a: InlineSpan, b: InlineSpan) => {
+  if (a.kind !== b.kind) return false
+  if (a.kind === "code" && b.kind === "code") return a.text === b.text
+  if (a.kind === "mention" && b.kind === "mention")
+    return a.type === b.type && a.id === b.id && a.label === b.label
+  if (a.kind === "text" && b.kind === "text")
+    return a.text === b.text && sameMarks(a.marks, b.marks)
+  return false
+}
+
+const isWordChar = (ch: string | undefined) =>
+  ch !== undefined && /[\p{L}\p{N}]/u.test(ch)
+
+const withMark = (marks: InlineMarks | undefined, extra: InlineMarks) =>
+  ({ ...marks, ...extra }) satisfies InlineMarks
+
+const findClosingEm = (text: string, ch: "*" | "_", from: number) => {
+  let at = text.indexOf(ch, from)
+  while (at !== -1) {
+    const validBoundary = ch === "*" || !isWordChar(text[at + 1])
+    if (text[at - 1] !== " " && validBoundary) return at
+    at = text.indexOf(ch, at + 1)
+  }
+  return -1
+}
+
+const pushInlineTokens = (
+  text: string,
+  out: Array<InlineSpan>,
+  marks?: InlineMarks
+) => {
+  const pushPlain = (chunk: string) => {
+    for (const word of tokens(chunk))
+      out.push(
+        marks === undefined
+          ? { kind: "text", text: word }
+          : { kind: "text", text: word, marks }
+      )
+  }
+  let plain = ""
+  let i = 0
+  const flush = () => {
+    if (plain !== "") {
+      pushPlain(plain)
+      plain = ""
+    }
+  }
+  while (i < text.length) {
+    const ch = text[i]
+    if (ch === "\\" && i + 1 < text.length) {
+      plain += text[i + 1]
+      i += 2
+      continue
+    }
+    if (ch === "`") {
+      let ticks = 1
+      while (text[i + ticks] === "`") ticks += 1
+      const delim = "`".repeat(ticks)
+      const close = text.indexOf(delim, i + ticks)
+      if (close !== -1) {
+        flush()
+        const raw = text.slice(i + ticks, close)
+        const content =
+          raw.length >= 2 &&
+          raw.startsWith(" ") &&
+          raw.endsWith(" ") &&
+          raw.trim() !== ""
+            ? raw.slice(1, -1)
+            : raw
+        out.push({ kind: "code", text: content })
+        i = close + ticks
+        continue
+      }
+    }
+    if (ch === "[") {
+      const closeBracket = text.indexOf("]", i + 1)
+      if (closeBracket !== -1 && text[closeBracket + 1] === "(") {
+        const closeParen = text.indexOf(")", closeBracket + 2)
+        if (closeParen !== -1) {
+          const label = text.slice(i + 1, closeBracket)
+          const href = text.slice(closeBracket + 2, closeParen).trim()
+          if (label !== "" && href !== "" && !/\s/u.test(href)) {
+            flush()
+            const mention = parseMentionHref(href)
+            if (mention !== null)
+              out.push({
+                kind: "mention",
+                type: mention.type,
+                id: mention.id,
+                label
+              })
+            else pushInlineTokens(label, out, withMark(marks, { href }))
+            i = closeParen + 1
+            continue
+          }
+        }
+      }
+    }
+    const pair = text.slice(i, i + 2)
+    if (
+      pair === "**" ||
+      pair === "~~" ||
+      (pair === "__" && !isWordChar(text[i - 1]))
+    ) {
+      const close = text.indexOf(pair, i + 2)
+      const boundaryOk = pair !== "__" || !isWordChar(text[close + 2])
+      if (
+        close > i + 2 &&
+        boundaryOk &&
+        text[i + 2] !== " " &&
+        text[close - 1] !== " "
+      ) {
+        flush()
+        const inner = text.slice(i + 2, close)
+        const nextMarks =
+          pair === "~~"
+            ? withMark(marks, { strike: true })
+            : withMark(marks, { strong: true })
+        pushInlineTokens(inner, out, nextMarks)
+        i = close + 2
+        continue
+      }
+    }
+    if (
+      (ch === "*" || (ch === "_" && !isWordChar(text[i - 1]))) &&
+      text[i + 1] !== ch &&
+      text[i + 1] !== " "
+    ) {
+      const close = findClosingEm(text, ch, i + 1)
+      if (close > i + 1) {
+        flush()
+        pushInlineTokens(
+          text.slice(i + 1, close),
+          out,
+          withMark(marks, { em: true })
+        )
+        i = close + 1
+        continue
+      }
+    }
+    plain += ch
+    i += 1
+  }
+  flush()
+}
+
+export const parseInlineTokens = (text: string) => {
+  const out: Array<InlineSpan> = []
+  pushInlineTokens(text, out)
+  return out satisfies ReadonlyArray<InlineSpan>
+}
+
+export function diffInline(from: string, to: string) {
+  const parts: Array<InlinePart> = []
+  const push = (kind: InlinePart["kind"], span: InlineSpan) => {
+    const last = parts.at(-1)
+    if (
+      last?.kind === kind &&
+      last.span.kind === "text" &&
+      span.kind === "text" &&
+      sameMarks(last.span.marks, span.marks)
+    ) {
+      parts[parts.length - 1] = {
+        kind,
+        span:
+          last.span.marks === undefined
+            ? { kind: "text", text: last.span.text + span.text }
+            : {
+                kind: "text",
+                text: last.span.text + span.text,
+                marks: last.span.marks
+              }
+      }
+      return
+    }
+    parts.push({ kind, span })
+  }
+  for (const step of align(
+    parseInlineTokens(from),
+    parseInlineTokens(to),
+    sameSpan
+  )) {
+    if (step.kind === "same") push("same", step.to)
+    else if (step.kind === "removed") push("removed", step.from)
+    else push("added", step.to)
+  }
+  return parts satisfies ReadonlyArray<InlinePart>
+}

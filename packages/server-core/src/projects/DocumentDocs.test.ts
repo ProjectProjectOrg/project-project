@@ -9,6 +9,7 @@ import { expect } from "vitest"
 
 const isoDate = (s: string) => DateTime.toDate(DateTime.makeUnsafe(s))
 import {
+  ContentHash,
   GroupColor,
   GroupId,
   NotFound,
@@ -90,6 +91,14 @@ function makeMarkdown(overrides: Partial<Markdown.Markdown["Service"]>) {
       unexpectedMarkdownCall("listLegacyTemplateFiles"),
     removeLegacyTemplatesDir: () =>
       unexpectedMarkdownCall("removeLegacyTemplatesDir"),
+    saveDescriptionSnapshot: () =>
+      unexpectedMarkdownCall("saveDescriptionSnapshot"),
+    readDescriptionSnapshot: () =>
+      unexpectedMarkdownCall("readDescriptionSnapshot"),
+    existingDescriptionSnapshots: () =>
+      unexpectedMarkdownCall("existingDescriptionSnapshots"),
+    copyDescriptionSnapshots: () =>
+      unexpectedMarkdownCall("copyDescriptionSnapshots"),
     ...overrides
   } satisfies Markdown.Markdown["Service"]
 
@@ -387,7 +396,9 @@ it.effect(
               writeTicketFileRaw: (_org, _slug, _id, raw) =>
                 Effect.sync(() => {
                   stored = partsOf(raw)
-                })
+                }),
+              saveDescriptionSnapshot: () =>
+                Effect.succeed(ContentHash.make("0".repeat(64)))
             })
           )
         )

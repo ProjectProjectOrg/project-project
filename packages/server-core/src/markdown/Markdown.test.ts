@@ -8,6 +8,7 @@ import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import { describe, expect } from "vitest"
 
+import { contentHash } from "./fileContent"
 import * as Markdown from "./Markdown"
 
 const TestLayer = Layer.unwrap(
@@ -350,5 +351,78 @@ describe("Markdown parsed-file cache (real fs)", () => {
         body: "B\n"
       })
     }).pipe(Effect.provide(TestLayer))
+  )
+})
+
+describe("Markdown description snapshots (real fs)", () => {
+  it.effect(
+    "stores a trimmed description once under its content hash and reads it back",
+    () =>
+      Effect.gen(function* () {
+        const md = yield* Markdown.Markdown
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+
+        const hash = yield* md.saveDescriptionSnapshot(
+          "acme",
+          "foo",
+          "\n# Plan\n\nShip it\n\n"
+        )
+        const again = yield* md.saveDescriptionSnapshot(
+          "acme",
+          "foo",
+          "# Plan\n\nShip it"
+        )
+        const history = path.join(md.projectDir("acme", "foo"), "history")
+
+        expect(again).toBe(hash)
+        expect(hash).toBe(contentHash("# Plan\n\nShip it"))
+        expect(yield* md.readDescriptionSnapshot("acme", "foo", hash)).toBe(
+          "# Plan\n\nShip it"
+        )
+        expect(yield* fs.readDirectory(history)).toEqual([`${hash}.md`])
+      }).pipe(Effect.provide(TestLayer))
+  )
+
+  it.effect("never resolves a hash outside the project's history", () =>
+    Effect.gen(function* () {
+      const md = yield* Markdown.Markdown
+      yield* md.writeProjectFile("acme", "foo", projectFrontmatter("foo"), "")
+
+      const error = yield* md
+        .readDescriptionSnapshot("acme", "foo", "../project")
+        .pipe(Effect.flip)
+      const existing = yield* md.existingDescriptionSnapshots("acme", "foo", [
+        "../project"
+      ])
+
+      expect(error._tag).toBe("MarkdownError")
+      expect([...existing]).toEqual([])
+    }).pipe(Effect.provide(TestLayer))
+  )
+
+  it.effect(
+    "copies the snapshots that exist into another project and skips missing ones",
+    () =>
+      Effect.gen(function* () {
+        const md = yield* Markdown.Markdown
+        const kept = yield* md.saveDescriptionSnapshot("acme", "foo", "Kept")
+        const missing = contentHash("Never saved")
+
+        yield* md.copyDescriptionSnapshots("acme", "foo", "acme", "bar", [
+          kept,
+          missing
+        ])
+
+        expect(yield* md.readDescriptionSnapshot("acme", "bar", kept)).toBe(
+          "Kept"
+        )
+        expect([
+          ...(yield* md.existingDescriptionSnapshots("acme", "bar", [
+            kept,
+            missing
+          ]))
+        ]).toEqual([kept])
+      }).pipe(Effect.provide(TestLayer))
   )
 })

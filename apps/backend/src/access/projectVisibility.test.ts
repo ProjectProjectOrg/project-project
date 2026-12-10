@@ -9,6 +9,7 @@ import { DbLive, migrationsFolder } from "@pp/db"
 import * as Access from "@pp/server-core/access/Access"
 import { orgScope, testUser } from "@pp/server-core/access/testing"
 import * as TicketActivityFeed from "@pp/server-core/activity/TicketActivityFeed"
+import * as TicketDescriptionHistory from "@pp/server-core/activity/TicketDescriptionHistory"
 import * as Attachments from "@pp/server-core/attachments/Attachments"
 import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
 import * as Comments from "@pp/server-core/comments/Comments"
@@ -38,12 +39,15 @@ import {
   ActivityActor,
   AppApi,
   Authentication,
+  ContentHash,
   CurrentUser,
+  NotFound,
   OrgScope
 } from "@pp/shared"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { HttpRouter, HttpServer } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
@@ -106,6 +110,63 @@ describe.skipIf(!databaseUrl)("published project visibility", () => {
         secretAccessKey: "secret"
       })
   })
+
+  const ticketsHandler = (
+    history: Partial<
+      TicketDescriptionHistory.TicketDescriptionHistory["Service"]
+    > = {}
+  ) => {
+    const api = HttpApiBuilder.layer(
+      HttpApi.make(AppApi.identifier).add(AppApi.groups.tickets)
+    ).pipe(
+      Layer.provide(TicketsHandlerLive),
+      Layer.provideMerge(
+        Layer.mergeAll(
+          Layer.mock(TicketCommands.TicketCommands, {}),
+          Layer.mock(Comments.Comments, {}),
+          Layer.mock(TicketActivityFeed.TicketActivityFeed, {}),
+          Layer.mock(
+            TicketDescriptionHistory.TicketDescriptionHistory,
+            history
+          ),
+          Layer.mock(TicketGit.TicketGit, {}),
+          Layer.mock(TicketQueries.TicketQueries, {}),
+          Layer.mock(TicketSubscriptions.TicketSubscriptions, {}),
+          Layer.mock(TicketEvents, {}),
+          Layer.mock(BetterAuth.BetterAuth, {}),
+          access()
+        )
+      ),
+      Layer.provide(
+        Layer.mergeAll(OrgAccessLive, ProjectAccessLive).pipe(
+          Layer.provide(access())
+        )
+      ),
+      Layer.provide(RequestValidationLive),
+      Layer.provide(
+        Layer.succeed(Authentication, {
+          sessionCookie: (httpEffect) =>
+            httpEffect.pipe(
+              Effect.provideService(CurrentUser, testUser(userId)),
+              Effect.provideService(ActivityActor, ActivityActor.user(userId))
+            )
+        })
+      ),
+      Layer.provide(apiRouter)
+    )
+    const { handler, dispose } = HttpRouter.toWebHandler(
+      api.pipe(Layer.provideMerge(HttpServer.layerServices))
+    )
+    const get = (path: string) =>
+      handler(
+        new Request(
+          `http://localhost/api/orgs/visibility-${organizationId}/projects/${path}`,
+          { headers: { Cookie: "better-auth.session_token=test" } }
+        ),
+        Context.empty()
+      )
+    return { get, dispose }
+  }
 
   const insertAttachment = (
     id: string,
@@ -262,54 +323,67 @@ describe.skipIf(!databaseUrl)("published project visibility", () => {
     )
 
     it("returns HTTP 404 for the public hidden-project ticket list route", async () => {
-      const ticketsGroup = AppApi.groups.tickets
-      const api = HttpApiBuilder.layer(
-        HttpApi.make(AppApi.identifier).add(ticketsGroup)
-      ).pipe(
-        Layer.provide(TicketsHandlerLive),
-        Layer.provideMerge(
-          Layer.mergeAll(
-            Layer.mock(TicketCommands.TicketCommands, {}),
-            Layer.mock(Comments.Comments, {}),
-            Layer.mock(TicketActivityFeed.TicketActivityFeed, {}),
-            Layer.mock(TicketGit.TicketGit, {}),
-            Layer.mock(TicketQueries.TicketQueries, {}),
-            Layer.mock(TicketSubscriptions.TicketSubscriptions, {}),
-            Layer.mock(TicketEvents, {}),
-            Layer.mock(BetterAuth.BetterAuth, {}),
-            access()
-          )
-        ),
-        Layer.provide(
-          Layer.mergeAll(OrgAccessLive, ProjectAccessLive).pipe(
-            Layer.provide(access())
-          )
-        ),
-        Layer.provide(RequestValidationLive),
-        Layer.provide(
-          Layer.succeed(Authentication, {
-            sessionCookie: (httpEffect) =>
-              httpEffect.pipe(
-                Effect.provideService(CurrentUser, testUser(userId)),
-                Effect.provideService(ActivityActor, ActivityActor.user(userId))
-              )
-          })
-        ),
-        Layer.provide(apiRouter)
-      )
-      const { handler, dispose } = HttpRouter.toWebHandler(
-        api.pipe(Layer.provideMerge(HttpServer.layerServices))
-      )
+      const { get, dispose } = ticketsHandler()
       try {
-        const response = await handler(
-          new Request(
-            `http://localhost/api/orgs/visibility-${organizationId}/projects/hidden/tickets`,
-            { headers: { Cookie: "better-auth.session_token=test" } }
-          ),
-          Context.empty()
-        )
+        const response = await get("hidden/tickets")
         expect(response.status).toBe(404)
         expect(await response.json()).toEqual({ _tag: "NotFound" })
+      } finally {
+        void dispose()
+      }
+    })
+
+    it("serves a ticket's description history and 404s a revision it can't show", async () => {
+      const hash = "a".repeat(64)
+      const asked: Array<string> = []
+      const { get, dispose } = ticketsHandler({
+        list: (ticketId) =>
+          Effect.sync(() => {
+            asked.push(`list ${ticketId}`)
+            return {
+              items: [
+                {
+                  id: "rev-1",
+                  occurredAt: DateTime.toDate(
+                    DateTime.makeUnsafe("2026-03-01T10:05:00.000Z")
+                  ),
+                  actor: { kind: "system", source: "automation" },
+                  fromHash: ContentHash.make(hash),
+                  toHash: null,
+                  available: false
+                }
+              ]
+            }
+          }),
+        getRevision: (ticketId, revisionId) =>
+          Effect.sync(() => asked.push(`get ${ticketId} ${revisionId}`)).pipe(
+            Effect.andThen(Effect.fail(new NotFound()))
+          )
+      })
+      try {
+        const history = await get("published/tickets/T-1/description-history")
+        const revision = await get(
+          "published/tickets/T-1/description-history/rev-1"
+        )
+        const hidden = await get("hidden/tickets/T-1/description-history")
+
+        expect(history.status).toBe(200)
+        expect(await history.json()).toEqual({
+          items: [
+            {
+              id: "rev-1",
+              occurredAt: "2026-03-01T10:05:00.000Z",
+              actor: { kind: "system", source: "automation" },
+              fromHash: hash,
+              toHash: null,
+              available: false
+            }
+          ]
+        })
+        expect(revision.status).toBe(404)
+        expect(await revision.json()).toEqual({ _tag: "NotFound" })
+        expect(hidden.status).toBe(404)
+        expect(asked).toEqual(["list T-1", "get T-1 rev-1"])
       } finally {
         void dispose()
       }

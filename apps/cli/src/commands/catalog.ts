@@ -1,4 +1,11 @@
-import { TicketActivityPage, ToolCli, type ToolName, Tools } from "@pp/shared"
+import {
+  TicketActivityPage,
+  TicketDescriptionHistory,
+  TicketDescriptionRevisionContent,
+  ToolCli,
+  type ToolName,
+  Tools
+} from "@pp/shared"
 import type { Tool } from "effect/ai"
 import { Argument, Command, Flag } from "effect/cli"
 import * as Context from "effect/Context"
@@ -9,6 +16,10 @@ import * as Schema from "effect/Schema"
 
 import { callTool, callToolAs } from "../client/callTool"
 import { usage } from "../CliFailure"
+import {
+  presentDescriptionHistory,
+  presentDescriptionRevision
+} from "../output/descriptionHistory"
 import { printResult } from "../output/format"
 import { presentInboxEntry } from "../output/inbox"
 import { pagingEnabled } from "../output/pager"
@@ -272,6 +283,29 @@ export const commandFor = (entry: CatalogEntry) => {
             ? { items, nextCursor: null, people: [...people.values()] }
             : { ...firstPage, items, nextCursor: null }
       )
+      const single = flags.json
+        ? callTool(server, entry.name, input)
+        : entry.name === "list_ticket_description_history"
+          ? Effect.map(
+              callToolAs(
+                server,
+                entry.name,
+                input,
+                Schema.toEncoded(TicketDescriptionHistory)
+              ),
+              presentDescriptionHistory
+            )
+          : entry.name === "get_ticket_description_revision"
+            ? Effect.map(
+                callToolAs(
+                  server,
+                  entry.name,
+                  input,
+                  Schema.toEncoded(TicketDescriptionRevisionContent)
+                ),
+                presentDescriptionRevision
+              )
+            : callTool(server, entry.name, input)
       const result =
         raw["all"] === true
           ? yield* everyPage.pipe(explainDefault(scope))
@@ -279,9 +313,7 @@ export const commandFor = (entry: CatalogEntry) => {
             ? yield* page(
                 Predicate.isString(firstCursor) ? firstCursor : undefined
               ).pipe(explainDefault(scope))
-            : yield* callTool(server, entry.name, input).pipe(
-                explainDefault(scope)
-              )
+            : yield* single.pipe(explainDefault(scope))
       yield* printResult(result, flags.json, layout)
     })
   ).pipe(

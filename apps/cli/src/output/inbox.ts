@@ -3,17 +3,11 @@ import * as Match from "effect/Match"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 
+import { actorName } from "./actor"
+
 const decodeEntry = Schema.decodeUnknownOption(Schema.toEncoded(InboxEntry))
 
 type Entry = typeof InboxEntry.Encoded
-
-const actorName = (actor: Entry["actor"]) => {
-  if (actor === null) return "Someone"
-  if (actor.kind === "user") return actor.user.name
-  if (actor.kind === "agent") return `${actor.user.name} (${actor.client.name})`
-  if (actor.kind === "system") return actor.source
-  return actor.displayName
-}
 
 const excerptText = (excerpt: Entry["excerpt"]) =>
   excerpt === null
@@ -45,7 +39,7 @@ const present = (entry: Entry) => ({
   project: entry.ticket.projectSlug,
   kind: entry.kind,
   state: entry.state,
-  from: actorName(entry.actor),
+  from: entry.actor === null ? "Someone" : actorName(entry.actor),
   did: happened(entry.latest),
   at: entry.latestAt,
   said: excerptText(entry.excerpt),

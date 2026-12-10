@@ -1938,6 +1938,12 @@ const make = Effect.gen(function* () {
             } satisfies TicketDocs.TicketDocument
           })
 
+          yield* ticketActivity.copyDescriptionHistory(
+            source,
+            destination,
+            sourceIds
+          )
+
           const created: Array<TicketDocs.TicketDocument> = []
           yield* Effect.forEach(
             documents,

@@ -610,6 +610,102 @@ describe.skipIf(!databaseUrl)("project import", () => {
   )
 
   it.live(
+    "carries the description history snapshots the activity refers to, byte for byte",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem
+          root = yield* fs.makeTempDirectoryScoped({ prefix: "pp-import-" })
+          yield* Effect.gen(function* () {
+            yield* writeSource
+            const markdown = yield* Markdown.Markdown
+            const before = yield* markdown.saveDescriptionSnapshot(
+              source.slug,
+              "src",
+              "Was [T-2](mention:ticket/T-2)"
+            )
+            const after = yield* markdown.saveDescriptionSnapshot(
+              source.slug,
+              "src",
+              `Now [T-2](mention:ticket/T-2) for (mention:user/${ada})`
+            )
+            const unreferenced = yield* markdown.saveDescriptionSnapshot(
+              source.slug,
+              "src",
+              "A ticket that moved away"
+            )
+            const activityId = randomUUID()
+            yield* Effect.acquireRelease(
+              Effect.promise(() =>
+                pool.query(
+                  "INSERT INTO ticket_activity (id, project_id, ticket_id, occurred_at, actor_kind, actor_user_id, change) VALUES ($1, $2, 'T-1', now(), 'user', $3, $4)",
+                  [
+                    activityId,
+                    sourceProjectId,
+                    ada,
+                    {
+                      kind: "description_edited",
+                      fromHash: before,
+                      toHash: after
+                    }
+                  ]
+                )
+              ),
+              () =>
+                Effect.promise(() =>
+                  pool.query("DELETE FROM ticket_activity WHERE id = $1", [
+                    activityId
+                  ])
+                )
+            )
+            const imports = yield* ProjectImports.ProjectImports
+            const uploaded = yield* imports
+              .upload(yield* exported)
+              .pipe(asImporter)
+            yield* imports
+              .run(uploaded.id, {
+                name: "History",
+                slug: "history",
+                key: decodeKey("HIS"),
+                people: [{ sourceUserId: ada, userId: ada }]
+              })
+              .pipe(asImporter)
+            const finished = yield* imports.get(uploaded.id).pipe(
+              asImporter,
+              Effect.repeat({
+                while: (current) => current.status === "importing",
+                schedule: Schedule.spaced("20 millis")
+              }),
+              Effect.timeout("10 seconds")
+            )
+            expect(finished.status).toBe("succeeded")
+            expect(
+              yield* markdown.readDescriptionSnapshot(
+                target.slug,
+                "history",
+                before
+              )
+            ).toBe("Was [T-2](mention:ticket/T-2)")
+            expect(
+              yield* markdown.readDescriptionSnapshot(
+                target.slug,
+                "history",
+                after
+              )
+            ).toBe(`Now [T-2](mention:ticket/T-2) for (mention:user/${ada})`)
+            expect([
+              ...(yield* markdown.existingDescriptionSnapshots(
+                target.slug,
+                "history",
+                [unreferenced]
+              ))
+            ]).toEqual([])
+          }).pipe(Effect.provide(layer()))
+        })
+      ).pipe(Effect.provide(BunServices.layer))
+  )
+
+  it.live(
     "stages one candidate per ticket and target when staging is replayed",
     () =>
       Effect.scoped(

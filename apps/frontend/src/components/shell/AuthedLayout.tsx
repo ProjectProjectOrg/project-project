@@ -20,6 +20,7 @@ import { Sidebar } from "@/components/shell/sidebar/Sidebar"
 import { me } from "@/features/auth/atoms/auth"
 import { authedRouteRedirect } from "@/features/auth/lib/authRedirect"
 import { CommandMenuHost } from "@/features/command-menu/components/CommandMenuHost"
+import { DescriptionHistoryOverlay } from "@/features/tickets/components/description-history/DescriptionHistoryOverlay"
 import { usePreloadRouteCode } from "@/hooks/usePreloadRouteCode"
 import { deferredComponent } from "@/lib/deferredComponent"
 import { PageBackdropContext } from "@/lib/pageBackdrop"
@@ -103,6 +104,7 @@ function Shell({ user }: { user: Me }) {
       {user.activeOrgSlug ? (
         <CommandMenuHost orgSlug={user.activeOrgSlug} />
       ) : null}
+      <DescriptionHistoryOverlay />
     </div>
   )
 }

@@ -46,6 +46,7 @@ import * as Stream from "effect/Stream"
 import { splitDescriptionAndCommentsRegion } from "../comments/comments-region"
 import * as LibraryDocs from "../library/LibraryDocs"
 import {
+  DESCRIPTION_HISTORY_FILE,
   markdownFileContent,
   parseMarkdownFile,
   ticketFileBody
@@ -300,10 +301,23 @@ const make = Effect.gen(function* () {
         )
       }))
     const typePaths = new Set(typeFiles.map((file) => file.path))
+    const historyHashes = new Set(
+      rows.activity.flatMap(({ change }) =>
+        change.kind === "description_edited"
+          ? [change.fromHash, change.toHash]
+          : []
+      )
+    )
+    const isExported = (path: string) => {
+      if (typePaths.has(path)) return false
+      if (!path.startsWith("history/")) return true
+      const hash = DESCRIPTION_HISTORY_FILE.exec(path)?.[1]
+      return hash !== undefined && historyHashes.has(hash)
+    }
     const sourceBlocks = blockLookupFor(library)
     const portableFiles = [
       ...files
-        .filter((file) => !typePaths.has(file.path))
+        .filter((file) => isExported(file.path))
         .map((file) => {
           if (!file.path.startsWith("tickets/") || !file.path.endsWith(".md"))
             return file
@@ -363,7 +377,10 @@ const make = Effect.gen(function* () {
         ),
         ...attachmentRows.map((a) => a.uploadedBy),
         ...files
-          .filter((f) => f.path.endsWith(".md"))
+          .filter(
+            (f) =>
+              f.path.endsWith(".md") && !DESCRIPTION_HISTORY_FILE.test(f.path)
+          )
           .flatMap((f) => markdownUserIds(textDecoder.decode(f.bytes)))
       ])
     )

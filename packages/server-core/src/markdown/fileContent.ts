@@ -28,5 +28,9 @@ export const markdownFileContent = (
 export const ticketFileBody = (description: string, region: string) =>
   region ? `${description.replace(/\s+$/, "")}\n\n${region}` : description
 
+export const descriptionContent = (body: string) => body.trim()
+
+export const DESCRIPTION_HISTORY_FILE = /^history\/([0-9a-f]{64})\.md$/u
+
 export const contentHash = (content: string) =>
   createHash("sha256").update(content).digest("hex")

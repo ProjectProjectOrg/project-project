@@ -20,6 +20,7 @@ import { T3CodeServicesLive } from "@pp/integration-t3code/Services"
 import * as Access from "@pp/server-core/access/Access"
 import * as TicketActivity from "@pp/server-core/activity/TicketActivity"
 import * as TicketActivityFeed from "@pp/server-core/activity/TicketActivityFeed"
+import * as TicketDescriptionHistory from "@pp/server-core/activity/TicketDescriptionHistory"
 import * as Attachments from "@pp/server-core/attachments/Attachments"
 import * as AttachmentUploads from "@pp/server-core/attachments/AttachmentUploads"
 import * as Bots from "@pp/server-core/bots/Bots"
@@ -189,7 +190,9 @@ export const makeBackendServicesLive = <TE, TR, EE, ER, CE, CR>(
       Layer.provideMerge(SystemProjects.layer),
       Layer.provideMerge(ProjectStatuses.layer),
       Layer.provideMerge(TicketServices.layer),
-      Layer.provideMerge(TicketActivityFeed.layer),
+      Layer.provideMerge(
+        Layer.mergeAll(TicketActivityFeed.layer, TicketDescriptionHistory.layer)
+      ),
       Layer.provideMerge(
         Layer.mergeAll(
           TicketSubscriptions.layer,

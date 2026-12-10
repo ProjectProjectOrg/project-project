@@ -22,6 +22,7 @@ import {
   splitDescriptionAndCommentsRegion
 } from "../comments/comments-region"
 import {
+  DESCRIPTION_HISTORY_FILE,
   markdownFileContent,
   parseMarkdownFile,
   ticketFileBody
@@ -256,6 +257,7 @@ export const transformImportedFile = (
     }
   if (file.path.startsWith("groups/") && file.path.endsWith(".md"))
     return { path: file.path, content: transformGroup(mapping, file.content) }
+  if (DESCRIPTION_HISTORY_FILE.test(file.path)) return file
   return file.path.endsWith(".md")
     ? { path: file.path, content: rewriteText(mapping, file.content) }
     : file

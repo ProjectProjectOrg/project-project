@@ -668,6 +668,14 @@ const make = Effect.gen(function* () {
             current.commentsRegion,
             next.commentsRegion
           )
+          if (changes.some((change) => change.kind === "description_edited"))
+            yield* Effect.all(
+              [
+                markdown.saveDescriptionSnapshot(orgSlug, slug, current.body),
+                markdown.saveDescriptionSnapshot(orgSlug, slug, next.body)
+              ],
+              { concurrency: 2, discard: true }
+            )
           return yield* Effect.gen(function* () {
             yield* ticketActivity.record(
               orgSlug,

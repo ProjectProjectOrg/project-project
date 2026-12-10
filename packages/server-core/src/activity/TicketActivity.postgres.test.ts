@@ -676,4 +676,60 @@ describe.skipIf(!databaseUrl)("TicketActivity outbox", () => {
       expect(yield* kinds(false)).toEqual(["status_changed"])
     }).pipe(Effect.scoped, Effect.provide(TestLayer))
   )
+
+  it.live(
+    "copies the description snapshots of the moved tickets to the destination",
+    () =>
+      Effect.gen(function* () {
+        const project = yield* seedProject
+        const activity = yield* TicketActivity.TicketActivity
+        const markdown = yield* Markdown.Markdown
+        const save = (body: string) =>
+          markdown.saveDescriptionSnapshot(project.orgSlug, project.slug, body)
+        const [before, after, unrelated] = [
+          yield* save("Before"),
+          yield* save("After"),
+          yield* save("Another ticket")
+        ]
+        const edit = (ticket: string, fromHash: string, toHash: string) =>
+          activity
+            .record(
+              project.orgSlug,
+              project.slug,
+              { kind: "ticket", id: ticket, content: toHash },
+              [
+                {
+                  ticketId: ticketId(ticket),
+                  change: { kind: "description_edited", fromHash, toHash }
+                }
+              ],
+              null,
+              Effect.void
+            )
+            .pipe(
+              Effect.provideService(
+                ActivityActor,
+                ActivityActor.user(project.userId)
+              )
+            )
+        yield* edit("T-1", before, after)
+        yield* edit("T-2", after, unrelated)
+
+        yield* activity.copyDescriptionHistory(
+          project,
+          { orgSlug: project.orgSlug, slug: "destination" },
+          ["T-1"]
+        )
+
+        expect(
+          [
+            ...(yield* markdown.existingDescriptionSnapshots(
+              project.orgSlug,
+              "destination",
+              [before, after, unrelated]
+            ))
+          ].toSorted()
+        ).toEqual([before, after].toSorted())
+      }).pipe(Effect.scoped, Effect.provide(TestLayer))
+  )
 })

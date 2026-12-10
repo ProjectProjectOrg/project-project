@@ -158,6 +158,13 @@ const assignment = (id: string, personId: string) => ({
   cause: null,
   change: { kind: "assignees_changed", added: [personId], removed: [] }
 })
+const descriptionRevision = {
+  id: "rev-1",
+  occurredAt: "2026-03-01T10:05:00.000Z",
+  actor: { kind: "user", user: grace },
+  fromHash: "a".repeat(64),
+  toHash: "b".repeat(64)
+}
 
 it.effect.each(
   [
@@ -252,6 +259,29 @@ it.effect.each(
         "event-2",
         "assignees_changed",
         "2026-05-01T00:00:00.000Z"
+      ]
+    },
+    {
+      args: ["history", "T-1"],
+      tool: "list_ticket_description_history",
+      input: { id: "T-1" },
+      response: { items: [{ ...descriptionRevision, available: true }] },
+      visible: ["rev-1", "2026-03-01T10:05:00.000Z", "Grace", "true"]
+    },
+    {
+      args: ["revision", "T-1", "rev-1"],
+      tool: "get_ticket_description_revision",
+      input: { id: "T-1", revisionId: "rev-1" },
+      response: {
+        ...descriptionRevision,
+        fromBody: "First draft.\n\nWith a second paragraph.",
+        toBody: "Second draft."
+      },
+      visible: [
+        "rev-1",
+        "Grace",
+        "First draft.\n\nWith a second paragraph.",
+        "Second draft."
       ]
     }
   ].flatMap((fixture) => [true, false].map((json) => ({ ...fixture, json })))

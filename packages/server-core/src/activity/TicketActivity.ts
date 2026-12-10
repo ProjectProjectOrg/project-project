@@ -108,6 +108,15 @@ export class TicketActivity extends Context.Service<
       limit: number,
       includeGit: boolean
     ) => Effect.Effect<ReadonlyArray<StoredTicketActivity>>
+    descriptionEdits: (
+      projectId: string,
+      ticketIds: ReadonlyArray<string>
+    ) => Effect.Effect<ReadonlyArray<StoredTicketActivity>>
+    copyDescriptionHistory: (
+      source: Readonly<{ projectId: string; orgSlug: string; slug: string }>,
+      destination: Readonly<{ orgSlug: string; slug: string }>,
+      ticketIds: ReadonlyArray<string>
+    ) => Effect.Effect<void, Markdown.MarkdownError>
   }>
 >()("@pp/server-core/activity/TicketActivity") {}
 
@@ -123,6 +132,16 @@ type IntegrationEventRow =
 
 const encodeChange = Schema.encodeSync(TicketActivityChange)
 const decodeChange = Schema.decodeUnknownSync(TicketActivityChange)
+
+const storedActivityOf = (row: typeof ticketActivity.$inferSelect) =>
+  ({
+    id: row.id,
+    seq: row.seq,
+    occurredAt: row.occurredAt,
+    actor: actorOf(row),
+    cause: row.cause,
+    change: decodeChange(row.change)
+  }) satisfies StoredTicketActivity
 
 const olderThan = (cursor: ActivityPageCursor) =>
   or(
@@ -581,17 +600,55 @@ const make = Effect.gen(function* () {
       .limit(limit)
       .pipe(
         Effect.orDie,
-        Effect.map((rows) =>
-          rows.map((row) => ({
-            id: row.id,
-            seq: row.seq,
-            occurredAt: row.occurredAt,
-            actor: actorOf(row),
-            cause: row.cause,
-            change: decodeChange(row.change)
-          }))
-        )
+        Effect.map((rows) => rows.map(storedActivityOf))
       )
+  })
+
+  const descriptionEdits = Effect.fn("TicketActivity.descriptionEdits")(
+    function* (projectId: string, ticketIds: ReadonlyArray<string>) {
+      if (ticketIds.length === 0) return []
+      return yield* db
+        .select()
+        .from(ticketActivity)
+        .where(
+          and(
+            eq(ticketActivity.projectId, projectId),
+            inArray(ticketActivity.ticketId, [...ticketIds]),
+            eq(
+              sql<string>`${ticketActivity.change}->>'kind'`,
+              "description_edited"
+            )
+          )
+        )
+        .orderBy(desc(ticketActivity.occurredAt), desc(ticketActivity.seq))
+        .pipe(
+          Effect.orDie,
+          Effect.map((rows) => rows.map(storedActivityOf))
+        )
+    }
+  )
+
+  const copyDescriptionHistory = Effect.fn(
+    "TicketActivity.copyDescriptionHistory"
+  )(function* (
+    source: Readonly<{ projectId: string; orgSlug: string; slug: string }>,
+    destination: Readonly<{ orgSlug: string; slug: string }>,
+    ticketIds: ReadonlyArray<string>
+  ) {
+    const edits = yield* descriptionEdits(source.projectId, ticketIds)
+    yield* markdown.copyDescriptionSnapshots(
+      source.orgSlug,
+      source.slug,
+      destination.orgSlug,
+      destination.slug,
+      edits.flatMap(({ change }) =>
+        change.kind === "description_edited"
+          ? [change.fromHash, change.toHash].filter(
+              (hash) => hash !== undefined
+            )
+          : []
+      )
+    )
   })
 
   const release = Effect.fn("TicketActivity.release")(function* (
@@ -665,7 +722,9 @@ const make = Effect.gen(function* () {
     recover,
     release,
     removeTicket,
-    page
+    page,
+    descriptionEdits,
+    copyDescriptionHistory
   })
 })
 
