@@ -13,6 +13,10 @@ describe("authedRouteRedirect", () => {
     })
   })
 
+  test("lets no-org users open server admin", () => {
+    expect(authedRouteRedirect("/instance", null)).toBeNull()
+  })
+
   test("sends signed-in users with an active org to that org dashboard", () => {
     expect(authedRouteRedirect("/", "demo")).toEqual({
       to: "/orgs/$orgSlug",

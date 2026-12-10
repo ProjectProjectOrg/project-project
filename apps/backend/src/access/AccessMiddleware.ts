@@ -42,7 +42,7 @@ export const InstanceAdminAccessLive = Layer.effect(
     return InstanceAdminAccess.of(
       Effect.fn("InstanceAdminAccess")(function* (httpEffect) {
         const user = yield* CurrentUser
-        if (!admins.isAdmin(user.email)) return yield* new NotFound()
+        if (!(yield* admins.isAdmin(user))) return yield* new NotFound()
         return yield* httpEffect
       })
     )

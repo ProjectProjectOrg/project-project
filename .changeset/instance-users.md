@@ -2,4 +2,4 @@
 kind: features
 area: self-hosting
 ---
-People listed in `INSTANCE_ADMINS` see every account on the server on a new Instance page
+Server admins see every account on the server, with its orgs, sign-in methods and sessions, on a new page

@@ -17,7 +17,7 @@
   "instance_user_orgs_heading": "Organizations",
   "instance_user_sign_in_heading": "Signs in with",
   "instance_users_empty": "No one matches this search.",
-  "instance_users_never_active": "Never signed in",
+  "instance_users_never_active": "No sessions",
   "instance_users_search_label": "Search users",
   "instance_users_search_placeholder": "Search name or email",
   "instance_users_show_more": "Show more"

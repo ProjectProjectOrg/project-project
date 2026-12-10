@@ -21,7 +21,6 @@ import {
   RequiresProject,
   User
 } from "@pp/shared"
-import * as ConfigProvider from "effect/ConfigProvider"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { HttpRouter, HttpServer } from "effect/http"
@@ -336,7 +335,7 @@ const InstanceProbeLive = HttpApiBuilder.group(
   (handlers) => handlers.handle("users", () => Effect.succeed("ok"))
 )
 
-const sendAsAdminOf = (admins: string) =>
+const sendAsAdmin = (admin: boolean) =>
   Effect.acquireUseRelease(
     Effect.sync(() =>
       HttpRouter.toWebHandler(
@@ -344,13 +343,9 @@ const sendAsAdminOf = (admins: string) =>
           Layer.provide(InstanceProbeLive),
           Layer.provide(InstanceAdminAccessLive),
           Layer.provide([
-            InstanceAdmins.layer.pipe(
-              Layer.provide(
-                ConfigProvider.layer(
-                  ConfigProvider.fromUnknown({ INSTANCE_ADMINS: admins })
-                )
-              )
-            ),
+            Layer.mock(InstanceAdmins.InstanceAdmins, {
+              isAdmin: () => Effect.succeed(admin)
+            }),
             AuthenticationStub
           ]),
           Layer.provideMerge(HttpServer.layerServices)
@@ -373,13 +368,13 @@ const sendAsAdminOf = (admins: string) =>
 describe("InstanceAdminAccess", () => {
   it.effect("lets an instance admin through", () =>
     Effect.gen(function* () {
-      expect(yield* sendAsAdminOf("U@example.com")).toBe(200)
+      expect(yield* sendAsAdmin(true)).toBe(200)
     })
   )
 
   it.effect("hides the endpoint from everyone else", () =>
     Effect.gen(function* () {
-      expect(yield* sendAsAdminOf("someone@example.com")).toBe(404)
+      expect(yield* sendAsAdmin(false)).toBe(404)
     })
   )
 })

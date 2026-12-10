@@ -42,7 +42,7 @@ export const AuthHandlerLive = HttpApiBuilder.group(
           Effect.gen(function* () {
             const user = yield* CurrentUser
             const me = yield* ba.me(user, yield* activeOrganizationOf(ba))
-            return { ...me, instanceAdmin: admins.isAdmin(me.email) }
+            return { ...me, instanceAdmin: yield* admins.isAdmin(user) }
           }).pipe(Effect.orDie)
         )
         .handle("updateSettings", ({ payload }) =>

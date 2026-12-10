@@ -53,7 +53,9 @@ const ApiUnderTestLive = HttpApiBuilder.layer(
   Layer.provide(AuthHandlerLive),
   Layer.provide(Layer.mock(BetterAuth.BetterAuth, {})),
   Layer.provide(
-    Layer.mock(InstanceAdmins.InstanceAdmins, { isAdmin: () => false })
+    Layer.mock(InstanceAdmins.InstanceAdmins, {
+      isAdmin: () => Effect.succeed(false)
+    })
   ),
   Layer.provide(RequestValidationLive),
   Layer.provide(
