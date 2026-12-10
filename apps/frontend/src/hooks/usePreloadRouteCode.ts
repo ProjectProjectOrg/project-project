@@ -7,7 +7,7 @@ const FALLBACK_DELAY_MS = 1500
 
 const CORE_ROUTES = [
   "/_authed/orgs/$orgSlug/projects/",
-  "/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/",
+  "/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/backlog",
   "/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/sprints/",
   "/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/sprints/$groupId",
   "/_authed/orgs/$orgSlug/projects/$slug/tickets/$id",

@@ -18,7 +18,8 @@ import { m } from "@/paraglide/messages"
 
 import { type ScopeProps } from "./SprintCommandScopes"
 
-const BACKLOG_ROUTE = "/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/"
+const BACKLOG_ROUTE =
+  "/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/backlog"
 
 export function BacklogCommandScope({
   orgSlug,
@@ -40,7 +41,7 @@ export function BacklogCommandScope({
     const show = (next: "list" | "board") => {
       setPreference(next)
       void navigate({
-        to: "/orgs/$orgSlug/projects/$slug",
+        to: "/orgs/$orgSlug/projects/$slug/backlog",
         params: { orgSlug, slug },
         search: (prev) => ({
           ...prev,

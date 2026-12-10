@@ -78,6 +78,7 @@ import { Route as AuthedSettingsOrgsOrgSlugProjectsSlugIntegrationsRouteImport }
 import { Route as AuthedSettingsOrgsOrgSlugProjectsSlugGeneralRouteImport } from './routes/_authed/settings/orgs/$orgSlug/projects/$slug/general'
 import { Route as AuthedSettingsOrgsOrgSlugIntegrationsStorageFilesRouteImport } from './routes/_authed/settings/orgs/$orgSlug/integrations/storage/files'
 import { Route as AuthedOrgsOrgSlugProjectsSlugTicketsIdRouteImport } from './routes/_authed/orgs/$orgSlug/projects/$slug/tickets/$id'
+import { Route as AuthedOrgsOrgSlugProjectsSlugProjectHeaderBacklogRouteImport } from './routes/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/backlog'
 import { Route as AuthedSettingsOrgsOrgSlugProjectsSlugTypesRouteRouteImport } from './routes/_authed/settings/orgs/$orgSlug/projects/$slug/types/route'
 import { Route as AuthedOrgsOrgSlugProjectsSlugProjectHeaderSprintsRouteRouteImport } from './routes/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/sprints/route'
 import { Route as AuthedSettingsOrgsOrgSlugProjectsSlugTypesIndexRouteImport } from './routes/_authed/settings/orgs/$orgSlug/projects/$slug/types/index'
@@ -490,6 +491,12 @@ const AuthedOrgsOrgSlugProjectsSlugTicketsIdRoute =
     path: '/tickets/$id',
     getParentRoute: () => AuthedOrgsOrgSlugProjectsSlugRouteRoute,
   } as any)
+const AuthedOrgsOrgSlugProjectsSlugProjectHeaderBacklogRoute =
+  AuthedOrgsOrgSlugProjectsSlugProjectHeaderBacklogRouteImport.update({
+    id: '/backlog',
+    path: '/backlog',
+    getParentRoute: () => AuthedOrgsOrgSlugProjectsSlugProjectHeaderRouteRoute,
+  } as any)
 const AuthedSettingsOrgsOrgSlugProjectsSlugTypesRouteRoute =
   AuthedSettingsOrgsOrgSlugProjectsSlugTypesRouteRouteImport.update({
     id: '/types',
@@ -635,6 +642,7 @@ export interface FileRoutesByFullPath {
   '/settings/orgs/$orgSlug/types/': typeof AuthedSettingsOrgsOrgSlugTypesIndexRoute
   '/orgs/$orgSlug/projects/$slug/sprints': typeof AuthedOrgsOrgSlugProjectsSlugProjectHeaderSprintsRouteRouteWithChildren
   '/settings/orgs/$orgSlug/projects/$slug/types': typeof AuthedSettingsOrgsOrgSlugProjectsSlugTypesRouteRouteWithChildren
+  '/orgs/$orgSlug/projects/$slug/backlog': typeof AuthedOrgsOrgSlugProjectsSlugProjectHeaderBacklogRoute
   '/orgs/$orgSlug/projects/$slug/tickets/$id': typeof AuthedOrgsOrgSlugProjectsSlugTicketsIdRoute
   '/settings/orgs/$orgSlug/integrations/storage/files': typeof AuthedSettingsOrgsOrgSlugIntegrationsStorageFilesRoute
   '/settings/orgs/$orgSlug/projects/$slug/general': typeof AuthedSettingsOrgsOrgSlugProjectsSlugGeneralRoute
@@ -705,6 +713,7 @@ export interface FileRoutesByTo {
   '/orgs/$orgSlug/migrations/jira': typeof AuthedOrgsOrgSlugMigrationsJiraIndexRoute
   '/settings/orgs/$orgSlug/integrations': typeof AuthedSettingsOrgsOrgSlugIntegrationsIndexRoute
   '/settings/orgs/$orgSlug/types': typeof AuthedSettingsOrgsOrgSlugTypesIndexRoute
+  '/orgs/$orgSlug/projects/$slug/backlog': typeof AuthedOrgsOrgSlugProjectsSlugProjectHeaderBacklogRoute
   '/orgs/$orgSlug/projects/$slug/tickets/$id': typeof AuthedOrgsOrgSlugProjectsSlugTicketsIdRoute
   '/settings/orgs/$orgSlug/integrations/storage/files': typeof AuthedSettingsOrgsOrgSlugIntegrationsStorageFilesRoute
   '/settings/orgs/$orgSlug/projects/$slug/general': typeof AuthedSettingsOrgsOrgSlugProjectsSlugGeneralRoute
@@ -788,6 +797,7 @@ export interface FileRoutesById {
   '/_authed/settings/orgs/$orgSlug/types/': typeof AuthedSettingsOrgsOrgSlugTypesIndexRoute
   '/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/sprints': typeof AuthedOrgsOrgSlugProjectsSlugProjectHeaderSprintsRouteRouteWithChildren
   '/_authed/settings/orgs/$orgSlug/projects/$slug/types': typeof AuthedSettingsOrgsOrgSlugProjectsSlugTypesRouteRouteWithChildren
+  '/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/backlog': typeof AuthedOrgsOrgSlugProjectsSlugProjectHeaderBacklogRoute
   '/_authed/orgs/$orgSlug/projects/$slug/tickets/$id': typeof AuthedOrgsOrgSlugProjectsSlugTicketsIdRoute
   '/_authed/settings/orgs/$orgSlug/integrations/storage/files': typeof AuthedSettingsOrgsOrgSlugIntegrationsStorageFilesRoute
   '/_authed/settings/orgs/$orgSlug/projects/$slug/general': typeof AuthedSettingsOrgsOrgSlugProjectsSlugGeneralRoute
@@ -872,6 +882,7 @@ export interface FileRouteTypes {
     | '/settings/orgs/$orgSlug/types/'
     | '/orgs/$orgSlug/projects/$slug/sprints'
     | '/settings/orgs/$orgSlug/projects/$slug/types'
+    | '/orgs/$orgSlug/projects/$slug/backlog'
     | '/orgs/$orgSlug/projects/$slug/tickets/$id'
     | '/settings/orgs/$orgSlug/integrations/storage/files'
     | '/settings/orgs/$orgSlug/projects/$slug/general'
@@ -942,6 +953,7 @@ export interface FileRouteTypes {
     | '/orgs/$orgSlug/migrations/jira'
     | '/settings/orgs/$orgSlug/integrations'
     | '/settings/orgs/$orgSlug/types'
+    | '/orgs/$orgSlug/projects/$slug/backlog'
     | '/orgs/$orgSlug/projects/$slug/tickets/$id'
     | '/settings/orgs/$orgSlug/integrations/storage/files'
     | '/settings/orgs/$orgSlug/projects/$slug/general'
@@ -1024,6 +1036,7 @@ export interface FileRouteTypes {
     | '/_authed/settings/orgs/$orgSlug/types/'
     | '/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/sprints'
     | '/_authed/settings/orgs/$orgSlug/projects/$slug/types'
+    | '/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/backlog'
     | '/_authed/orgs/$orgSlug/projects/$slug/tickets/$id'
     | '/_authed/settings/orgs/$orgSlug/integrations/storage/files'
     | '/_authed/settings/orgs/$orgSlug/projects/$slug/general'
@@ -1544,6 +1557,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedOrgsOrgSlugProjectsSlugTicketsIdRouteImport
       parentRoute: typeof AuthedOrgsOrgSlugProjectsSlugRouteRoute
     }
+    '/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/backlog': {
+      id: '/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/backlog'
+      path: '/backlog'
+      fullPath: '/orgs/$orgSlug/projects/$slug/backlog'
+      preLoaderRoute: typeof AuthedOrgsOrgSlugProjectsSlugProjectHeaderBacklogRouteImport
+      parentRoute: typeof AuthedOrgsOrgSlugProjectsSlugProjectHeaderRouteRoute
+    }
     '/_authed/settings/orgs/$orgSlug/projects/$slug/types': {
       id: '/_authed/settings/orgs/$orgSlug/projects/$slug/types'
       path: '/types'
@@ -1931,6 +1951,7 @@ const AuthedOrgsOrgSlugProjectsSlugProjectHeaderSprintsRouteRouteWithChildren =
 
 interface AuthedOrgsOrgSlugProjectsSlugProjectHeaderRouteRouteChildren {
   AuthedOrgsOrgSlugProjectsSlugProjectHeaderSprintsRouteRoute: typeof AuthedOrgsOrgSlugProjectsSlugProjectHeaderSprintsRouteRouteWithChildren
+  AuthedOrgsOrgSlugProjectsSlugProjectHeaderBacklogRoute: typeof AuthedOrgsOrgSlugProjectsSlugProjectHeaderBacklogRoute
   AuthedOrgsOrgSlugProjectsSlugProjectHeaderIndexRoute: typeof AuthedOrgsOrgSlugProjectsSlugProjectHeaderIndexRoute
 }
 
@@ -1938,6 +1959,8 @@ const AuthedOrgsOrgSlugProjectsSlugProjectHeaderRouteRouteChildren: AuthedOrgsOr
   {
     AuthedOrgsOrgSlugProjectsSlugProjectHeaderSprintsRouteRoute:
       AuthedOrgsOrgSlugProjectsSlugProjectHeaderSprintsRouteRouteWithChildren,
+    AuthedOrgsOrgSlugProjectsSlugProjectHeaderBacklogRoute:
+      AuthedOrgsOrgSlugProjectsSlugProjectHeaderBacklogRoute,
     AuthedOrgsOrgSlugProjectsSlugProjectHeaderIndexRoute:
       AuthedOrgsOrgSlugProjectsSlugProjectHeaderIndexRoute,
   }

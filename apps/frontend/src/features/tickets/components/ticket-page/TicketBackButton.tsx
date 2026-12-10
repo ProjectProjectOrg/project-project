@@ -38,7 +38,7 @@ function fallbackFor(
     } satisfies LinkComponentProps
   }
   return {
-    to: "/orgs/$orgSlug/projects/$slug",
+    to: "/orgs/$orgSlug/projects/$slug/backlog",
     params: { orgSlug, slug }
   } satisfies LinkComponentProps
 }

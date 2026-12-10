@@ -30,7 +30,7 @@ const INSTANCE_PATH = /^\/instance(?:\/|$)/
 
 export const isInstancePath = (pathname: string) => INSTANCE_PATH.test(pathname)
 
-const PROJECT_SECTIONS = ["sprints", "about", "settings"] as const
+const PROJECT_SECTIONS = ["backlog", "sprints", "about", "settings"] as const
 
 const decodeTicketId = Schema.decodeUnknownOption(TicketId)
 const decodeGroupId = Schema.decodeUnknownOption(GroupId)
@@ -100,7 +100,7 @@ export function sidebarScope(
 }
 
 export const PROJECT_PAGE_PATHS = {
-  backlog: "/orgs/$orgSlug/projects/$slug",
+  backlog: "/orgs/$orgSlug/projects/$slug/backlog",
   sprints: "/orgs/$orgSlug/projects/$slug/sprints",
   about: "/orgs/$orgSlug/projects/$slug/about",
   settings: "/settings/orgs/$orgSlug/projects/$slug"

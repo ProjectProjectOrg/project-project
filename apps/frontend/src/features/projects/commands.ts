@@ -46,7 +46,7 @@ export const projectCommands: ReadonlyArray<Command> = [
     icon: ListTodo,
     when: inProject,
     run: (context, env) => {
-      env.navigate(projectPath(context))
+      env.navigate(`${projectPath(context)}/backlog`)
       env.close()
     }
   }),

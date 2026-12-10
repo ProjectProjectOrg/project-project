@@ -248,7 +248,7 @@ function SprintLink({
       render={
         state === "planned" ? (
           <Link
-            to="/orgs/$orgSlug/projects/$slug"
+            to="/orgs/$orgSlug/projects/$slug/backlog"
             params={{ orgSlug, slug }}
             search={{ view: "list", group: "sprint" }}
             hash={sprintSectionAnchor(sprint.id)}

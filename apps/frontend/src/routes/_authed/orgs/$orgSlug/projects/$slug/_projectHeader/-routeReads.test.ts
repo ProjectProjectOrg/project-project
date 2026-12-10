@@ -11,7 +11,7 @@ import { stubFetch } from "@/api/testFetch"
 import { me } from "@/features/auth/atoms/auth"
 import { project, projectRequest } from "@/features/projects/atoms/projects"
 import { ticketSearchFromQuery } from "@/features/tickets/lib/ticketSearch"
-import { Route as BacklogRoute } from "@/routes/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/index"
+import { Route as BacklogRoute } from "@/routes/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/backlog"
 const decodeTicketListQuery = Schema.decodeSync(TicketListQuery)
 
 const viewer = Schema.decodeSync(User)({
