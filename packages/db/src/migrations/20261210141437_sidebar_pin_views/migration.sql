@@ -1,0 +1,1 @@
+ALTER TABLE "sidebar_pin" ADD COLUMN "definition" jsonb;

@@ -16,7 +16,7 @@ import {
   type PinRowSpec,
   nestPins,
   pinKey,
-  pinsIn,
+  shownPinsIn,
   samePin,
   ticketLinkOf,
   type PinPrediction
@@ -125,7 +125,7 @@ export function ProjectPins({
   const req = pinsRequest(orgSlug)
   const result = useAtomValue(pinsFor(req))
   const pinState = useAtomValue(pinItem({ req, slug }))
-  const pins = Result.isSuccess(result) ? pinsIn(result.value, slug) : []
+  const pins = Result.isSuccess(result) ? shownPinsIn(result.value, slug) : []
   const viewed = viewing === null ? null : { projectSlug: slug, ...viewing }
   const viewingPinned =
     viewed !== null && pins.some((pin) => samePin(pin, viewed))

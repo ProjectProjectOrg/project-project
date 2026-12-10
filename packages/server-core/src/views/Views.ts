@@ -1,7 +1,7 @@
 import { Db } from "@pp/db"
 import {
   BlockIcon,
-  type CreateViewInput,
+  type ViewDefinition,
   FALLBACK_BLOCK_ICON,
   LibraryColor,
   LibraryDescription,
@@ -16,7 +16,8 @@ import {
   VIEW_KEY_MAX_LENGTH,
   ViewKey,
   ViewOrderKey,
-  ViewSettings
+  ViewSettings,
+  withViewUpdate
 } from "@pp/shared"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -28,6 +29,7 @@ import { generateKeyBetween } from "fractional-indexing"
 import * as KeyedLock from "../locks/KeyedLock"
 import { markdownFileContent, parseMarkdownFile } from "../markdown/fileContent"
 import * as Markdown from "../markdown/Markdown"
+import { removeViewPins } from "../pins/pinRows"
 import { notifyProjectChange } from "../projects/projectChange"
 
 export class Views extends Context.Service<
@@ -39,7 +41,7 @@ export class Views extends Context.Service<
       ProjectScope
     >
     create: (
-      input: CreateViewInput
+      input: ViewDefinition
     ) => Effect.Effect<SharedView, Markdown.MarkdownError, ProjectScope>
     update: (
       key: ViewKey,
@@ -82,7 +84,9 @@ const encodeSettings = Schema.encodeSync(ViewSettings)
 const makeKey = Schema.decodeSync(ViewKey)
 const makeOrderKey = Schema.decodeSync(ViewOrderKey)
 
-const defined = <A extends object>(record: A) =>
+type EncodedSettings = typeof ViewSettings.Encoded
+
+const defined = (record: EncodedSettings | EncodedSettings["filter"]) =>
   Object.fromEntries(
     Object.entries(record).filter(([, value]) => value !== undefined)
   )
@@ -219,7 +223,7 @@ const make = Effect.gen(function* () {
     return views.toSorted(byOrder)
   })
 
-  const create = Effect.fn("Views.create")(function* (input: CreateViewInput) {
+  const create = Effect.fn("Views.create")(function* (input: ViewDefinition) {
     return yield* withViewLock(
       Effect.gen(function* () {
         const { keys, views } = yield* readAll
@@ -241,15 +245,7 @@ const make = Effect.gen(function* () {
   ) {
     return yield* withViewLock(
       Effect.gen(function* () {
-        const view = yield* existing(key)
-        return yield* save({
-          ...view,
-          name: input.name ?? view.name,
-          icon: input.icon ?? view.icon,
-          color: input.color === undefined ? view.color : input.color,
-          description: input.description ?? view.description,
-          settings: input.settings ?? view.settings
-        })
+        return yield* save(withViewUpdate(yield* existing(key), input))
       })
     )
   })
@@ -271,6 +267,10 @@ const make = Effect.gen(function* () {
       markdown.removeLibraryFile(orgSlug, slug, "views", key)
     )
     if (!removed) return yield* new NotFound()
+    yield* removeViewPins(projectId, key).pipe(
+      Effect.provideService(Db, db),
+      Effect.orDie
+    )
     return yield* notify(projectId)
   })
 

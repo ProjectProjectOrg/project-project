@@ -61,7 +61,7 @@ export const changeKeys = (params: ProjectParams, change: ProjectChange) => {
           ? [Keys.sprints(scope), Keys.projectResync(scope)]
           : [Keys.sprints(scope), Keys.sprint(scope, id)],
       project: () => resyncKeys(params),
-      views: () => [Keys.projectViews(scope)]
+      views: () => [Keys.projectViews(scope), Keys.pins(params.orgSlug)]
     })
   )
 }

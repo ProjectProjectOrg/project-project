@@ -6,7 +6,7 @@ import { Authentication } from "../auth/Authentication"
 import { ProjectPath } from "../http/paths"
 import { Slug } from "../projects/Project"
 import {
-  CreateViewInput,
+  ViewDefinition,
   ReorderViewInput,
   SharedView,
   UpdateViewInput,
@@ -27,7 +27,7 @@ export const ViewsGroup = HttpApiGroup.make("views")
   .add(
     HttpApiEndpoint.post("create", "/orgs/:orgSlug/projects/:slug/views", {
       params: ProjectPath,
-      payload: CreateViewInput,
+      payload: ViewDefinition,
       success: SharedView
     })
       .annotate(RequiresProject, { view: ["manage"] })

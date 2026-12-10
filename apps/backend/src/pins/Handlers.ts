@@ -18,6 +18,16 @@ export const SidebarPinsHandlerLive = HttpApiBuilder.group(
           pins.pin(payload)
         ).pipe(dieOnMarkdown)
       )
+      .handle("createView", ({ payload }) =>
+        Effect.flatMap(SidebarPins.SidebarPins, (pins) =>
+          pins.createView(payload)
+        )
+      )
+      .handle("updateView", ({ params, payload }) =>
+        Effect.flatMap(SidebarPins.SidebarPins, (pins) =>
+          pins.updateView(params.id, payload)
+        )
+      )
       .handle("reorder", ({ params, payload }) =>
         Effect.flatMap(SidebarPins.SidebarPins, (pins) =>
           pins.reorder(params.kind, params.ref, payload.orderKey)

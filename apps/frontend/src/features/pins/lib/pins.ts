@@ -30,6 +30,15 @@ export const samePin = (a: PinRef, b: PinRef) =>
 export const pinsIn = (pins: ReadonlyArray<SidebarPin>, projectSlug: string) =>
   pins.filter((pin) => pin.projectSlug === projectSlug)
 
+// The pins the sidebar has rows for. Pinned and personal views get theirs
+// with the saved views sidebar.
+export const shownPinsIn = (
+  pins: ReadonlyArray<SidebarPin>,
+  projectSlug: string
+) => pinsIn(pins, projectSlug).filter(SidebarPin.isAnyOf(["ticket", "sprint"]))
+
+export type ShownPin = ReturnType<typeof shownPinsIn>[number]
+
 const compareBytes = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
 const comparePins = (a: SidebarPin, b: SidebarPin) =>
@@ -176,7 +185,7 @@ export const ticketLinkOf = (display: PinPrediction) =>
     ? { id: display.ticket.id, parent: display.ticket.parent ?? null }
     : null
 
-export const predictionOf = (pin: SidebarPin) =>
+export const predictionOf = (pin: ShownPin) =>
   SidebarPin.isAnyOf(["ticket"])(pin)
     ? { ticket: pin.ticket }
     : { sprint: pin.sprint }

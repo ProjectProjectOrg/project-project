@@ -15,3 +15,16 @@ export const removeTicketPins = (projectId: string, ticketId: string) =>
         )
       )
   )
+
+export const removeViewPins = (projectId: string, key: string) =>
+  Effect.flatMap(Db, (db) =>
+    db
+      .delete(sidebarPin)
+      .where(
+        and(
+          eq(sidebarPin.projectId, projectId),
+          eq(sidebarPin.kind, "view"),
+          eq(sidebarPin.ref, key)
+        )
+      )
+  )
