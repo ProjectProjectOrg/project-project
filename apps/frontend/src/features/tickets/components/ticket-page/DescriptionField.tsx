@@ -176,6 +176,14 @@ export function DescriptionField({
     )
   }
 
+  const [editorBody, setEditorBody] = useState({ body, generation: 0 })
+  if (!editing && body !== editorBody.body)
+    setEditorBody({ body, generation: editorBody.generation + 1 })
+  const onDraftChange = (next: string) => {
+    setBodyDraft(next)
+    setEditorBody((current) => ({ ...current, body: next }))
+  }
+
   const empty = SLASH_COMMAND_ONLY.test(body.trim())
   const canStart =
     library !== null && startingTypes(types, ticket.type).length > 0
@@ -211,21 +219,7 @@ export function DescriptionField({
         />
         <MentionScopeProvider scope={{ orgSlug, slug, members, involved }}>
           <AttachmentAvailabilityProvider missing={ticket.missingAttachments}>
-            {Editor !== undefined ? (
-              <Editor
-                key={`${slug}/${ticket.id}`}
-                markdown={body}
-                onDraftChange={setBodyDraft}
-                onChange={saveBody}
-                onStatusChange={setSaveStatus}
-                autoFocus={autoFocus ? "start" : false}
-                placeholder={m.tickets_description_placeholder()}
-                attachments={{ ...target, uploadsEnabled: storageActive }}
-                blocks={blocks}
-                editorRef={editorRef}
-                editable={editing}
-              />
-            ) : empty ? (
+            {editing ? null : empty ? (
               <p
                 data-slot="editor-placeholder"
                 className="text-body text-muted-foreground"
@@ -243,6 +237,23 @@ export function DescriptionField({
                   {body}
                 </Markdown>
               </LibraryContext>
+            )}
+            {Editor !== undefined && (
+              <div hidden={!editing}>
+                <Editor
+                  key={`${slug}/${ticket.id}/${editorBody.generation}`}
+                  markdown={body}
+                  onDraftChange={onDraftChange}
+                  onChange={saveBody}
+                  onStatusChange={setSaveStatus}
+                  autoFocus={autoFocus ? "start" : false}
+                  placeholder={m.tickets_description_placeholder()}
+                  attachments={{ ...target, uploadsEnabled: storageActive }}
+                  blocks={blocks}
+                  editorRef={editorRef}
+                  editable={editing}
+                />
+              </div>
             )}
           </AttachmentAvailabilityProvider>
         </MentionScopeProvider>
