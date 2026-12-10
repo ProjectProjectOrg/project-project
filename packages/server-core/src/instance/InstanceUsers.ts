@@ -353,7 +353,8 @@ const make = Effect.gen(function* () {
     disabled: boolean
   ) {
     const email = yield* findEmail(userId)
-    if (disabled && admins.isAdmin(email)) return yield* new Forbidden()
+    if (disabled && (yield* admins.isAdmin({ id: userId, email })))
+      return yield* new Forbidden()
     yield* db
       .transaction(() =>
         Effect.gen(function* () {
