@@ -7,6 +7,7 @@ import {
   isAPIError
 } from "better-auth/api"
 import * as DateTime from "effect/DateTime"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 
 const ApprovedDeviceCode = Schema.Struct({
@@ -83,14 +84,14 @@ export const deviceApprovalConsent = (clientId: string) =>
           matcher: (ctx) => ctx.path === "/oauth2/token",
           handler: createAuthMiddleware(async (ctx) => {
             const poll = decodeDevicePoll(ctx.body)
-            if (poll._tag === "None") return
+            if (Option.isNone(poll)) return
             const code = decodePolledDeviceCode(
               await ctx.context.adapter.findOne({
                 model: "deviceCode",
                 where: [{ field: "deviceCode", value: poll.value.device_code }]
               })
             )
-            if (code._tag === "None") return
+            if (Option.isNone(code)) return
             const { status, userId } = code.value
             if (status !== "approved" || !userId) return
             if (await userConsent(ctx.context.adapter, clientId, userId)) return
