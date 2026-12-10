@@ -39,5 +39,16 @@ export const InstanceGroup = HttpApiGroup.make("instance")
       error: [NotFound, EmailTaken, Forbidden]
     })
   )
+  .add(
+    HttpApiEndpoint.delete(
+      "removeSignIn",
+      "/instance/users/:userId/sign-in-methods/:providerId",
+      {
+        params: Schema.Struct({ userId: UserId, providerId: Schema.String }),
+        success: InstanceUserDetail,
+        error: NotFound
+      }
+    )
+  )
   .middleware(InstanceAdminAccess)
   .middleware(Authentication)

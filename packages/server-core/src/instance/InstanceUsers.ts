@@ -1,6 +1,14 @@
 import { Db } from "@pp/db"
-import { account, member, organization, session, user } from "@pp/db/schema"
 import {
+  account,
+  member,
+  organization,
+  session,
+  user,
+  userSettings
+} from "@pp/db/schema"
+import {
+  AvatarSource,
   EmailTaken,
   encodeCursor,
   Forbidden,
@@ -37,6 +45,8 @@ const decodeDetail = Schema.decodeUnknownEffect(
   Schema.toType(InstanceUserDetail)
 )
 
+const isAvatarSource = Schema.is(AvatarSource)
+
 const sortKey = sql<string>`lower(${user.name})`
 
 export type Actor = Readonly<{ id: string; email: string }>
@@ -56,6 +66,11 @@ export class InstanceUsers extends Context.Service<
       userId: string,
       email: string
     ) => Effect.Effect<InstanceUserDetail, NotFound | EmailTaken | Forbidden>
+    removeSignIn: (
+      actor: Actor,
+      userId: string,
+      providerId: string
+    ) => Effect.Effect<InstanceUserDetail, NotFound>
   }>
 >()("@pp/server-core/instance/InstanceUsers") {}
 
@@ -230,7 +245,54 @@ const make = Effect.gen(function* () {
     return yield* get(userId)
   })
 
-  return InstanceUsers.of({ list, get, changeEmail })
+  const removeSignIn = Effect.fn("InstanceUsers.removeSignIn")(function* (
+    actor: Actor,
+    userId: string,
+    providerId: string
+  ) {
+    const removed = yield* db
+      .transaction(() =>
+        Effect.gen(function* () {
+          const rows = yield* db
+            .delete(account)
+            .where(
+              and(
+                eq(account.userId, userId),
+                eq(account.providerId, providerId)
+              )
+            )
+            .returning({ id: account.id })
+          const released = isAvatarSource(providerId)
+            ? yield* db
+                .update(userSettings)
+                .set({ avatarSource: null })
+                .where(
+                  and(
+                    eq(userSettings.userId, userId),
+                    eq(userSettings.avatarSource, providerId)
+                  )
+                )
+                .returning({ userId: userSettings.userId })
+            : []
+          if (released.length > 0)
+            yield* db
+              .update(user)
+              .set({ image: null })
+              .where(eq(user.id, userId))
+          return rows.length
+        })
+      )
+      .pipe(Effect.orDie)
+    if (removed === 0) return yield* new NotFound()
+    yield* Effect.logInfo("instance admin removed a sign-in method", {
+      admin: actor.email,
+      userId,
+      provider: providerId
+    })
+    return yield* get(userId)
+  })
+
+  return InstanceUsers.of({ list, get, changeEmail, removeSignIn })
 })
 
 export const layer = Layer.effect(InstanceUsers, make)
