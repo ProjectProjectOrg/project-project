@@ -9,7 +9,6 @@ import {
 } from "@pp/ui/dropdown-menu"
 import { Copy, Pencil, Trash2 } from "@pp/ui/icons"
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router"
-import * as Exit from "effect/Exit"
 import { useRef, useState, type ReactElement } from "react"
 
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
@@ -62,7 +61,7 @@ export function ViewMenu({
                 setComposer({
                   kind: "edit",
                   initial: detailsOf(view),
-                  save: actions.update
+                  save: (details) => void actions.update(details)
                 })
               }
               className="cursor-pointer"
@@ -94,18 +93,14 @@ export function ViewMenu({
                 confirmLabel={m.project_views_delete_confirm()}
                 busyLabel={m.common_deleting_button()}
                 describeError={describeCause}
-                onConfirm={async () => {
-                  const exit = await actions.remove()
-                  if (
-                    Exit.isSuccess(exit) &&
-                    openRef === saved.ref &&
-                    ticketId === undefined
-                  )
+                onConfirm={() => {
+                  // The view goes at once, so its list does too.
+                  if (openRef === saved.ref && ticketId === undefined)
                     void navigate({
                       to: "/orgs/$orgSlug/projects/$slug/backlog",
                       params: { orgSlug, slug }
                     })
-                  return exit
+                  return actions.remove()
                 }}
               />
             </>

@@ -13,12 +13,12 @@ import {
   type SharedView,
   SidebarPin,
   type UpdateViewInput,
+  type CreatePersonalViewInput,
   ViewDefinition,
   withViewUpdate
 } from "@pp/shared"
 import { and, eq, inArray, type SQL, sql } from "drizzle-orm"
 import * as Context from "effect/Context"
-import * as Crypto from "effect/Crypto"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
@@ -44,7 +44,7 @@ export class SidebarPins extends Context.Service<
       ProjectScope
     >
     createView: (
-      definition: ViewDefinition
+      input: CreatePersonalViewInput
     ) => Effect.Effect<PersonalViewPin, NotFound, ProjectScope>
     updateView: (
       id: PersonalViewId,
@@ -161,7 +161,6 @@ const make = Effect.gen(function* () {
   const access = yield* Access.Access
   const groupDocs = yield* GroupDocs.GroupDocs
   const views = yield* Views.Views
-  const crypto = yield* Crypto.Crypto
 
   const sprintOf = (scope: PinScope, id: string) =>
     groupDocs.read(scope.orgSlug, scope.slug, id).pipe(
@@ -397,11 +396,11 @@ const make = Effect.gen(function* () {
     )
   })
 
-  const createView = Effect.fn("SidebarPins.createView")(function* (
-    view: ViewDefinition
-  ) {
+  const createView = Effect.fn("SidebarPins.createView")(function* ({
+    id: ref,
+    ...view
+  }: CreatePersonalViewInput) {
     const scope = yield* ProjectScope
-    const ref = yield* crypto.randomUUIDv4().pipe(Effect.orDie)
     const orderKey = generateKeyBetween(null, yield* topKey(scope))
     yield* db
       .insert(sidebarPin)

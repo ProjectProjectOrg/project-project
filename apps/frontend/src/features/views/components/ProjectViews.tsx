@@ -1,20 +1,22 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react"
 import { ViewOrderKey, type SharedView } from "@pp/shared"
-import { SidebarRowGroup, SidebarSection } from "@pp/ui/sidebar"
+import { SidebarNote, SidebarRowGroup, SidebarSection } from "@pp/ui/sidebar"
 import * as Result from "effect/reactivity/AsyncResult"
 import * as Schema from "effect/Schema"
-import * as Struct from "effect/Struct"
 import { useContext } from "react"
 
 import { fireMutation } from "@/api/viewMutation"
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
 import {
+  createSharedView,
   reorderSharedView,
   viewsFor,
   viewsRequest
 } from "@/features/views/atoms/views"
-import { ViewRow } from "@/features/views/components/ViewRow"
+import { ViewFailureNote, ViewRow } from "@/features/views/components/ViewRow"
+import { savedOfShared } from "@/features/views/lib/savedViews"
 import { useProjectActor } from "@/hooks/useActor"
+import { mutationErrorText } from "@/lib/mutationError"
 import { movedItem } from "@/lib/orderKey"
 import { m } from "@/paraglide/messages"
 
@@ -30,7 +32,8 @@ export function ProjectViews({
   const req = viewsRequest(orgSlug, slug)
   const result = useAtomValue(viewsFor(req))
   const views = Result.isSuccess(result) ? result.value : []
-  if (views.length === 0) return null
+  const createFailure = mutationErrorText(useAtomValue(createSharedView(req)))
+  if (views.length === 0 && createFailure === null) return null
   const reorder = (order: ReadonlyArray<string>) => {
     const move = movedItem(views, keyOf, order)
     if (move === null) return
@@ -46,15 +49,17 @@ export function ProjectViews({
         {views.map((view) => (
           <ViewRow
             key={view.key}
-            saved={{
-              kind: "shared",
-              ref: view.key,
-              view: Struct.omit(view, ["key", "orderKey"])
-            }}
+            saved={savedOfShared(view)}
             active={view.key === activeKey}
           />
         ))}
       </SidebarRowGroup>
+      {views.map((view) => (
+        <ViewFailureNote key={view.key} saved={savedOfShared(view)} />
+      ))}
+      {createFailure !== null && (
+        <SidebarNote tone="error">{createFailure}</SidebarNote>
+      )}
     </SidebarSection>
   )
 }

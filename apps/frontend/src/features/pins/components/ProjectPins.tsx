@@ -7,7 +7,12 @@ import * as Atom from "effect/reactivity/Atom"
 import { AnimatePresence, m as motion, useReducedMotion } from "motion/react"
 import { useState, type ReactNode } from "react"
 
-import { pinItem, pinsFor, pinsRequest } from "@/features/pins/atoms/pins"
+import {
+  createPersonalView,
+  pinItem,
+  pinsFor,
+  pinsRequest
+} from "@/features/pins/atoms/pins"
 import { PinTree } from "@/features/pins/components/PinTree"
 import { usePinReorder } from "@/features/pins/hooks/usePinReorder"
 import {
@@ -31,7 +36,11 @@ import {
   ticketRequest
 } from "@/features/tickets/atoms/ticketDetail"
 import { viewsFor, viewsRequest } from "@/features/views/atoms/views"
-import { withSharedViews } from "@/features/views/lib/savedViews"
+import { ViewFailureNote } from "@/features/views/components/ViewRow"
+import {
+  savedViewOfPin,
+  withSharedViews
+} from "@/features/views/lib/savedViews"
 import { mutationErrorText } from "@/lib/mutationError"
 import { m } from "@/paraglide/messages"
 
@@ -148,7 +157,8 @@ export function ProjectPins({
       : null
   const viewedKey = viewed === null ? null : pinKey(viewed)
   const { landedKey, land } = useLandedPin(viewedKey)
-  const failure = mutationErrorText(pinState)
+  const createState = useAtomValue(createPersonalView({ req, slug }))
+  const failure = mutationErrorText(pinState) ?? mutationErrorText(createState)
   const reorder = usePinReorder(orgSlug, slug)
 
   // The live row first, then the pins; sub-tickets nest under their
@@ -189,6 +199,12 @@ export function ProjectPins({
         empty={empty}
         onReorder={(order) => reorder(topPins(tree), order)}
       />
+      {pins.flatMap((pin) => {
+        const saved = savedViewOfPin(pin)
+        return saved?.kind === "personal"
+          ? [<ViewFailureNote key={pinKey(pin)} saved={saved} />]
+          : []
+      })}
       {failure === null ? null : (
         <SidebarNote tone="error">{failure}</SidebarNote>
       )}

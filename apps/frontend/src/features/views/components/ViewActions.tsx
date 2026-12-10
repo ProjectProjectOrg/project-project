@@ -27,6 +27,7 @@ import {
 } from "@/features/views/atoms/views"
 import type { SavedView } from "@/features/views/lib/savedViews"
 import { useProjectActor } from "@/hooks/useActor"
+import { mutationErrorText } from "@/lib/mutationError"
 import { m } from "@/paraglide/messages"
 
 type SaveExit = Promise<Exit.Exit<unknown, unknown>>
@@ -34,6 +35,7 @@ type SaveExit = Promise<Exit.Exit<unknown, unknown>>
 export type ViewActions = Readonly<{
   canEdit: boolean
   canDelete: boolean
+  failure: string | null
   update: (input: UpdateViewInput) => SaveExit
   remove: () => SaveExit
   pinItem: ReactNode
@@ -61,9 +63,12 @@ function SharedViewActions({
   const key = { req: viewsRequest(orgSlug, slug), key: saved.ref }
   const update = useAtomSet(updateSharedView(key), { mode: "promiseExit" })
   const remove = useAtomSet(removeSharedView(key), { mode: "promiseExit" })
+  const updated = useAtomValue(updateSharedView(key))
+  const removed = useAtomValue(removeSharedView(key))
   return children({
     canEdit: actor.call("views", "update"),
     canDelete: actor.call("views", "remove"),
+    failure: mutationErrorText(updated) ?? mutationErrorText(removed),
     update,
     remove: () => remove(),
     pinItem: <SharedPinItem view={saved.view} viewKey={saved.ref} />
@@ -76,16 +81,21 @@ function PersonalViewActions({
 }: ActionsProps<Extract<SavedView, { kind: "personal" }>>) {
   const { orgSlug, slug } = useProjectRoute()
   const req = pinsRequest(orgSlug)
-  const update = useAtomSet(updatePersonalView({ req, slug, id: saved.ref }), {
-    mode: "promiseExit"
+  const updateAtom = updatePersonalView({ req, slug, id: saved.ref })
+  const removeAtom = unpinItem({
+    req,
+    slug,
+    kind: "personalView",
+    ref: saved.ref
   })
-  const remove = useAtomSet(
-    unpinItem({ req, slug, kind: "personalView", ref: saved.ref }),
-    { mode: "promiseExit" }
-  )
+  const update = useAtomSet(updateAtom, { mode: "promiseExit" })
+  const remove = useAtomSet(removeAtom, { mode: "promiseExit" })
+  const updated = useAtomValue(updateAtom)
+  const removed = useAtomValue(removeAtom)
   return children({
     canEdit: true,
     canDelete: true,
+    failure: mutationErrorText(updated) ?? mutationErrorText(removed),
     update,
     remove: () => remove(),
     pinItem: null

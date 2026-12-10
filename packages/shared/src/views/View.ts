@@ -11,6 +11,7 @@ import {
   LibraryDescription,
   LibraryName
 } from "../library/Library"
+import { slugify } from "../slug"
 import { TICKET_BLOCK_TYPE_PATTERN } from "../tickets/blocks"
 
 export const VIEW_KEY_MAX_LENGTH = LIBRARY_KEY_MAX_LENGTH
@@ -21,6 +22,22 @@ export const ViewKey = Schema.String.pipe(
   Schema.brand("ViewKey")
 )
 export type ViewKey = typeof ViewKey.Type
+
+const makeKey = Schema.decodeSync(ViewKey)
+
+// The key a new view named `name` gets: its slug, numbered past the keys
+// taken. The server assigns it; the client predicts it for an instant create.
+export const freeViewKey = (name: string, taken: ReadonlySet<string>) => {
+  const base = slugify(name) || "view"
+  for (let n = 1; ; n++) {
+    const suffix = n === 1 ? "" : `-${n}`
+    const stem = base
+      .slice(0, VIEW_KEY_MAX_LENGTH - suffix.length)
+      .replace(/-+$/u, "")
+    const key = `${stem}${suffix}`
+    if (!taken.has(key)) return makeKey(key)
+  }
+}
 
 export const ViewOrderKey = Schema.String.pipe(
   Schema.check(Schema.isPattern(/^[A-Za-z][0-9A-Za-z]*$/u)),
@@ -117,6 +134,13 @@ export const PersonalViewId = Schema.String.pipe(
   Schema.brand("PersonalViewId")
 )
 export type PersonalViewId = typeof PersonalViewId.Type
+
+// The client picks the id, so the new view can open before the server answers.
+export const CreatePersonalViewInput = Schema.Struct({
+  id: PersonalViewId,
+  ...ViewDefinition.fields
+})
+export type CreatePersonalViewInput = typeof CreatePersonalViewInput.Type
 
 export const ReorderViewInput = Schema.Struct({ orderKey: ViewOrderKey })
 export type ReorderViewInput = typeof ReorderViewInput.Type

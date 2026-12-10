@@ -1,26 +1,30 @@
 import {
+  PinOrderKey,
   SidebarPin,
   withViewUpdate,
+  type CreatePersonalViewInput,
   type PersonalViewId,
   type UpdateViewInput,
-  type ViewDefinition,
   type PinTarget,
   type PinKind,
   type ReorderPinInput
 } from "@pp/shared"
 import * as Match from "effect/Match"
 import * as Atom from "effect/reactivity/Atom"
+import { generateKeyBetween } from "fractional-indexing"
 
 import { Keys } from "@/api/keys"
 import { query } from "@/api/query"
 import { viewMutation } from "@/api/viewMutation"
 import {
+  pinsIn,
   withOrderKey,
   withoutPin,
   withPin,
   withPredictedPin,
   type PinPrediction
 } from "@/features/pins/lib/pins"
+import { FAILURE_TTL } from "@/features/views/atoms/views"
 
 export type PinsRequest = ReturnType<typeof pinsRequest>
 
@@ -87,7 +91,7 @@ export const unpinItem = Atom.family(({ req, slug, kind, ref }: PinItemKey) =>
       }),
     confirm: (pins) => withoutPin(pins, { projectSlug: slug, _tag: kind, ref }),
     publish: () => [Keys.pins(req.params.orgSlug)]
-  })
+  }).pipe(Atom.setIdleTTL(FAILURE_TTL))
 )
 
 export const reorderPin = Atom.family(({ req, slug, kind, ref }: PinItemKey) =>
@@ -114,14 +118,29 @@ export type ProjectPinsKey = Readonly<{ req: PinsRequest; slug: string }>
 export const createPersonalView = Atom.family(({ req, slug }: ProjectPinsKey) =>
   viewMutation(pinsFor(req), {
     name: "createPersonalView",
-    predict: (pins: ReadonlyArray<SidebarPin>, _input: ViewDefinition) => pins,
+    // Like the server: a new personal view goes on top of the project's pins.
+    predict: (
+      pins: ReadonlyArray<SidebarPin>,
+      { id, ...view }: CreatePersonalViewInput
+    ) =>
+      withPin(
+        pins,
+        SidebarPin.cases.personalView.make({
+          projectSlug: slug,
+          ref: id,
+          orderKey: PinOrderKey.make(
+            generateKeyBetween(null, pinsIn(pins, slug)[0]?.orderKey ?? null)
+          ),
+          view
+        })
+      ),
     call: (client, payload) =>
       client.sidebarPins.createView({
         params: { ...req.params, slug },
         payload
       }),
     confirm: withPin
-  })
+  }).pipe(Atom.setIdleTTL(FAILURE_TTL))
 )
 
 export type PersonalViewKey = Readonly<{
@@ -148,5 +167,5 @@ export const updatePersonalView = Atom.family(
           payload
         }),
       confirm: withPin
-    })
+    }).pipe(Atom.setIdleTTL(FAILURE_TTL))
 )

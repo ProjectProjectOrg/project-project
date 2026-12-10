@@ -10,6 +10,7 @@ import {
   GroupId,
   type GroupKind,
   OrgScope,
+  PersonalViewId,
   PinOrderKey,
   PinTarget,
   ProjectScope,
@@ -215,6 +216,11 @@ const backlogView = (name: string) =>
     }
   })
 
+const personalView = (name: string) => ({
+  id: PersonalViewId.make(randomUUID()),
+  ...backlogView(name)
+})
+
 const createGroup = (fixture: Fixture, id: string, kind: GroupKind) =>
   Effect.flatMap(GroupDocs.GroupDocs, (docs) =>
     docs.create(fixture.orgSlug, fixture.slug, {
@@ -376,7 +382,7 @@ describe.skipIf(!databaseUrl)("sidebar pins", () => {
         const pins = yield* SidebarPins.SidebarPins
         yield* pins.pin(ticket("T-1")).pipe(inProject(fixture))
         const created = yield* pins
-          .createView(backlogView("My work"))
+          .createView(personalView("My work"))
           .pipe(inProject(fixture))
         expect(created).toMatchObject({
           _tag: "personalView",
@@ -410,7 +416,7 @@ describe.skipIf(!databaseUrl)("sidebar pins", () => {
       const fixture = yield* seed
       const pins = yield* SidebarPins.SidebarPins
       const created = yield* pins
-        .createView(backlogView("My work"))
+        .createView(personalView("My work"))
         .pipe(inProject(fixture))
       const updated = yield* pins
         .updateView(created.ref, { name: "Mine, flagged" })

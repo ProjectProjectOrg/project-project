@@ -40,15 +40,25 @@ const withView = (views: ReadonlyArray<SharedView>, view: SharedView) =>
 const withoutView = (views: ReadonlyArray<SharedView>, key: ViewKey) =>
   views.filter((view) => view.key !== key)
 
+// A failed save shows after its menu or form has closed, so mutations
+// outlive their caller for a while.
+export const FAILURE_TTL = "5 minutes"
+
+export type CreateViewInput = Readonly<{
+  payload: ViewDefinition
+  prediction: Pick<SharedView, "key" | "orderKey">
+}>
+
 export const createSharedView = Atom.family((req: ViewsRequest) =>
   viewMutation(viewsFor(req), {
     name: "createSharedView",
-    predict: (views: ReadonlyArray<SharedView>, _input: ViewDefinition) =>
-      views,
-    call: (client, payload) =>
+    predict: (views: ReadonlyArray<SharedView>, input: CreateViewInput) =>
+      withView(views, { ...input.payload, ...input.prediction }),
+    call: (client, { payload }) =>
       client.views.create({ params: req.params, payload }),
-    confirm: withView
-  })
+    confirm: (views, created, input) =>
+      withView(withoutView(views, input.prediction.key), created)
+  }).pipe(Atom.setIdleTTL(FAILURE_TTL))
 )
 
 export type SharedViewKey = Readonly<{ req: ViewsRequest; key: ViewKey }>
@@ -64,7 +74,7 @@ export const updateSharedView = Atom.family(({ req, key }: SharedViewKey) =>
       client.views.update({ params: { ...req.params, key }, payload }),
     confirm: withView,
     publish: () => [Keys.pins(req.params.orgSlug)]
-  })
+  }).pipe(Atom.setIdleTTL(FAILURE_TTL))
 )
 
 export const removeSharedView = Atom.family(({ req, key }: SharedViewKey) =>
@@ -75,7 +85,7 @@ export const removeSharedView = Atom.family(({ req, key }: SharedViewKey) =>
     call: (client) => client.views.remove({ params: { ...req.params, key } }),
     confirm: (views) => withoutView(views, key),
     publish: () => [Keys.pins(req.params.orgSlug)]
-  })
+  }).pipe(Atom.setIdleTTL(FAILURE_TTL))
 )
 
 export const reorderSharedView = Atom.family(({ req, key }: SharedViewKey) =>

@@ -1,6 +1,6 @@
 import { BlockIconGlyph } from "@pp/ui/editor/blocks/block-icon-glyph"
 import { MoreHorizontal } from "@pp/ui/icons"
-import { SidebarRow, SidebarRowAction } from "@pp/ui/sidebar"
+import { SidebarNote, SidebarRow, SidebarRowAction } from "@pp/ui/sidebar"
 
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
 import { WithViewActions } from "@/features/views/components/ViewActions"
@@ -39,5 +39,20 @@ export function ViewRow({
       }
       render={viewLink({ orgSlug, slug }, view.settings, saved.ref)}
     />
+  )
+}
+
+// Under the section: a save or delete that failed after its menu closed.
+export function ViewFailureNote({ saved }: Readonly<{ saved: SavedView }>) {
+  return (
+    <WithViewActions saved={saved}>
+      {({ failure }) =>
+        failure === null ? null : (
+          <SidebarNote tone="error">
+            {m.project_views_failure({ name: saved.view.name, error: failure })}
+          </SidebarNote>
+        )
+      }
+    </WithViewActions>
   )
 }

@@ -1,6 +1,9 @@
-import { useAtomSet } from "@effect/atom-react"
+import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import {
   FALLBACK_BLOCK_ICON,
+  freeViewKey,
+  PersonalViewId,
+  ViewOrderKey,
   type ViewDefinition,
   type ViewSettings
 } from "@pp/shared"
@@ -9,8 +12,8 @@ import { Composer } from "@pp/ui/composer"
 import { Input } from "@pp/ui/input"
 import { Popover, PopoverClose, PopoverTrigger } from "@pp/ui/popover"
 import { SegmentedTabs } from "@pp/ui/segmented-tabs"
-import * as Cause from "effect/Cause"
-import * as Exit from "effect/Exit"
+import * as Result from "effect/reactivity/AsyncResult"
+import { generateKeyBetween } from "fractional-indexing"
 import {
   useState,
   type FormEvent,
@@ -22,10 +25,13 @@ import {
 import { IconAndColorField } from "@/features/library/components/DefinitionAside"
 import { createPersonalView, pinsRequest } from "@/features/pins/atoms/pins"
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
-import { createSharedView, viewsRequest } from "@/features/views/atoms/views"
+import {
+  createSharedView,
+  viewsFor,
+  viewsRequest
+} from "@/features/views/atoms/views"
 import { useOpenView } from "@/features/views/hooks/useOpenView"
 import { useProjectActor } from "@/hooks/useActor"
-import { errorMessage } from "@/lib/errorMessage"
 import { m } from "@/paraglide/messages"
 
 export type ViewDetails = Omit<ViewDefinition, "settings">
@@ -39,8 +45,6 @@ export const blankViewDetails = {
   description: ""
 } satisfies ViewDetails
 
-type SubmitExit = Exit.Exit<unknown, unknown>
-
 function ViewForm({
   initial,
   scopes,
@@ -51,32 +55,25 @@ function ViewForm({
   initial: ViewDetails
   scopes: ReadonlyArray<Scope>
   submitLabel: string
-  onSubmit: (details: ViewDetails, scope: Scope) => Promise<SubmitExit>
+  // Saves show at once; a failure shows in the sidebar once the form is gone.
+  onSubmit: (details: ViewDetails, scope: Scope) => void
   onDone: () => void
 }>) {
   const [details, setDetails] = useState(initial)
   const [scope, setScope] = useState<Scope>(scopes[0] ?? "personal")
-  const [error, setError] = useState<string | null>(null)
-  const [pending, setPending] = useState(false)
   const name = details.name.trim()
-  const canSubmit = name !== "" && !pending
-  const patch = (next: Partial<ViewDetails>) => {
+  const canSubmit = name !== ""
+  const patch = (next: Partial<ViewDetails>) =>
     setDetails((current) => ({ ...current, ...next }))
-    setError(null)
-  }
 
   const submit = (event?: FormEvent) => {
     event?.preventDefault()
     if (!canSubmit) return
-    setPending(true)
-    void onSubmit(
+    onSubmit(
       { ...details, name, description: details.description.trim() },
       scope
-    ).then((exit) => {
-      setPending(false)
-      if (Exit.isSuccess(exit)) onDone()
-      else setError(errorMessage(Cause.squash(exit.cause)))
-    })
+    )
+    onDone()
   }
 
   const onSubmitShortcut = (event: KeyboardEvent) => {
@@ -111,7 +108,6 @@ function ViewForm({
           onChange={(event) => patch({ description: event.target.value })}
         />
       </Composer.Body>
-      <Composer.Error>{error}</Composer.Error>
       <Composer.Tray>
         <Composer.Footer>
           <IconAndColorField
@@ -136,12 +132,7 @@ function ViewForm({
             <Button type="button" variant="ghost" size="sm" onClick={onDone}>
               {m.common_cancel_button()}
             </Button>
-            <Button
-              type="submit"
-              size="sm"
-              disabled={!canSubmit}
-              loading={pending}
-            >
+            <Button type="submit" size="sm" disabled={!canSubmit}>
               {submitLabel}
             </Button>
           </Composer.Actions>
@@ -163,22 +154,33 @@ export function CreateViewForm({
   const { orgSlug, slug } = useProjectRoute()
   const actor = useProjectActor()
   const openView = useOpenView()
-  const createShared = useAtomSet(
-    createSharedView(viewsRequest(orgSlug, slug)),
-    { mode: "promiseExit" }
-  )
+  const req = viewsRequest(orgSlug, slug)
+  const shared = useAtomValue(viewsFor(req))
+  const createShared = useAtomSet(createSharedView(req))
   const createPersonal = useAtomSet(
-    createPersonalView({ req: pinsRequest(orgSlug), slug }),
-    { mode: "promiseExit" }
+    createPersonalView({ req: pinsRequest(orgSlug), slug })
   )
-  const create = async (details: ViewDetails, scope: Scope) => {
-    const definition = { ...details, settings } satisfies ViewDefinition
-    const exit =
-      scope === "shared"
-        ? Exit.map(await createShared(definition), (view) => view.key)
-        : Exit.map(await createPersonal(definition), (pin) => pin.ref)
-    if (Exit.isSuccess(exit)) void openView(settings, exit.value)
-    return exit
+  // The new view's key or id is known up front, so it opens right away.
+  const create = (details: ViewDetails, scope: Scope) => {
+    const payload = { ...details, settings } satisfies ViewDefinition
+    if (scope === "personal") {
+      // An event handler, outside Effect: no Crypto service to reach for.
+      // @effect-diagnostics-next-line cryptoRandomUUID:off
+      const id = PersonalViewId.make(crypto.randomUUID())
+      createPersonal({ id, ...payload })
+      void openView(settings, id)
+      return
+    }
+    const views = Result.isSuccess(shared) ? shared.value : []
+    const key = freeViewKey(
+      payload.name,
+      new Set(views.map((view) => view.key))
+    )
+    const orderKey = ViewOrderKey.make(
+      generateKeyBetween(views.at(-1)?.orderKey ?? null, null)
+    )
+    createShared({ payload, prediction: { key, orderKey } })
+    void openView(settings, key)
   }
   return (
     <ViewForm
@@ -198,7 +200,7 @@ export type ComposerMode =
   | Readonly<{
       kind: "edit"
       initial: ViewDetails
-      save: (details: ViewDetails) => Promise<SubmitExit>
+      save: (details: ViewDetails) => void
     }>
 
 export function ViewComposer({

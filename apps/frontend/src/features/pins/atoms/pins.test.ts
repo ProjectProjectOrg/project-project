@@ -1,4 +1,11 @@
-import { PinTarget, SidebarPin, StatusSlug, TicketId } from "@pp/shared"
+import {
+  PersonalViewId,
+  PinTarget,
+  SidebarPin,
+  StatusSlug,
+  TicketId,
+  ViewDefinition
+} from "@pp/shared"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as Schema from "effect/Schema"
@@ -6,9 +13,16 @@ import { describe, expect, it, vi } from "vitest"
 
 import { stubFetch } from "@/api/testFetch"
 
-import { pinItem, pinsFor, pinsRequest, unpinItem } from "./pins"
+import {
+  createPersonalView,
+  pinItem,
+  pinsFor,
+  pinsRequest,
+  unpinItem
+} from "./pins"
 
 const decodePin = Schema.decodeSync(SidebarPin)
+const decodeDefinition = Schema.decodeSync(ViewDefinition)
 const encodePins = Schema.encodeSync(Schema.Array(SidebarPin))
 const encodePin = Schema.encodeSync(SidebarPin)
 const fetchStub = stubFetch()
@@ -80,6 +94,34 @@ describe("pinItem", () => {
       post.resolve(Response.json(encodePin(added)))
       await vi.waitFor(() => expect(registry.get(mutation).waiting).toBe(false))
       expect(refs(registry)).toEqual(["WEB-2", "WEB-1"])
+    } finally {
+      registry.dispose()
+    }
+  })
+})
+
+describe("createPersonalView", () => {
+  it("puts the new view on top of its project before the server answers", async () => {
+    const registry = await loaded([ticketPin("WEB-1", "a0")])
+    const mutation = createPersonalView({ req, slug: "web" })
+    registry.mount(mutation)
+    try {
+      fetchStub.set(() => new Promise<Response>(() => {}))
+      const id = PersonalViewId.make("8354b35c-fcbd-4ea2-b4ab-b43ed48b7e80")
+      registry.set(mutation, {
+        id,
+        ...decodeDefinition({
+          name: "Mine",
+          settings: {
+            opens: "backlog",
+            layout: "list",
+            grouping: "status",
+            filter: {},
+            sort: { key: "manual", dir: "asc" }
+          }
+        })
+      })
+      expect(refs(registry)).toEqual([id, "WEB-1"])
     } finally {
       registry.dispose()
     }
