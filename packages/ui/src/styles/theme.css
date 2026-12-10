@@ -765,8 +765,6 @@
   outline-color: var(--destructive);
 }
 
-/* The caret InputOTP draws in an empty slot: on most of the time, like a
-   native caret. */
 @keyframes caret-blink {
   0%,
   70%,

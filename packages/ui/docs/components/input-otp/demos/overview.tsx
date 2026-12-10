@@ -49,9 +49,6 @@ function Four({
   )
 }
 
-// Hover and focus can't be pinned on the hidden input, so these cells draw
-// the slots from a fixed state, the way InputOTP would while hovered or
-// typing.
 function Pinned({
   value,
   active,
@@ -80,8 +77,6 @@ function Pinned({
   )
 }
 
-// At its real size: under CSS zoom, motion measures the ring's glide in the
-// wrong scale and it starts half a slot back.
 function Large() {
   const [value, setValue] = useState("")
   return (

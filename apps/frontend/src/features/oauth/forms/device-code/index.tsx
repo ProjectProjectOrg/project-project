@@ -13,7 +13,6 @@ import { m } from "@/paraglide/messages"
 
 import { deviceCodeFormOpts } from "./opts"
 
-// Two groups of four, as `pp login --device` prints the code.
 const half = cliOAuthClient.deviceCodeLength / 2
 const firstSlots = Array.from({ length: half }, (_, index) => index)
 const secondSlots = firstSlots.map((index) => index + half)
@@ -40,7 +39,6 @@ export function DeviceCodeForm({
           const invalid = field.errors.length > 0
           return (
             <>
-              {/* The error takes the description's place, so nothing moves. */}
               <p
                 role={invalid ? "alert" : undefined}
                 className={

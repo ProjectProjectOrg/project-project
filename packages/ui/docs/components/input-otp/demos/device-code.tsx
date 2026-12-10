@@ -8,8 +8,6 @@ import {
 } from "@pp/ui/input-otp"
 import { useState } from "react"
 
-// The /device page: the code `pp login --device` prints, in two groups of
-// four. Pasting "mu97-fbcw" fills every slot.
 export default function DeviceCode() {
   const [value, setValue] = useState("")
   const [error, setError] = useState(false)
@@ -22,7 +20,6 @@ export default function DeviceCode() {
         setError(value.length < 8)
       }}
     >
-      {/* The error takes the description's place, so nothing moves. */}
       <p
         role={error ? "alert" : undefined}
         className={

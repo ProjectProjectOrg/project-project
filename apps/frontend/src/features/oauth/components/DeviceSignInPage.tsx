@@ -8,7 +8,9 @@ import { useState } from "react"
 import { me } from "@/features/auth/atoms/auth"
 import {
   decideDeviceSignInAtom,
-  deviceSignInAtom
+  deviceSignInAtom,
+  deviceSignInRequest,
+  type DeviceSignInRequest
 } from "@/features/oauth/atoms/deviceSignIn"
 import { OauthShell } from "@/features/oauth/components/OauthShell"
 import { DeviceCodeForm } from "@/features/oauth/forms/device-code"
@@ -44,7 +46,13 @@ function DeviceReview({
   userCode,
   onEnterAnother
 }: Readonly<{ userCode: string; onEnterAnother: () => void }>) {
-  const signIn = useAtomValue(deviceSignInAtom(userCode))
+  const req = deviceSignInRequest(userCode)
+  const signIn = useAtomValue(deviceSignInAtom(req))
+  const error = mutationErrorText(
+    useAtomValue(decideDeviceSignInAtom(req)),
+    errorMessage,
+    m.auth_device_error_retry
+  )
 
   return Result.match(signIn, {
     onInitial: () => <OauthShell title={m.auth_device_title()} />,
@@ -66,11 +74,19 @@ function DeviceReview({
         </Button>
       </OauthShell>
     ),
-    onSuccess: ({ value }) => <DeviceDecision signIn={value} />
+    onSuccess: ({ value }) => (
+      <DeviceDecision req={req} signIn={value} error={error} />
+    )
   })
 }
 
-function DeviceDecision({ signIn }: Readonly<{ signIn: DeviceSignIn }>) {
+type DecisionProps = Readonly<{
+  req: DeviceSignInRequest
+  signIn: DeviceSignIn
+  error: string | null
+}>
+
+function DeviceDecision({ req, signIn, error }: DecisionProps) {
   switch (signIn.status) {
     case "approved":
       return (
@@ -89,7 +105,7 @@ function DeviceDecision({ signIn }: Readonly<{ signIn: DeviceSignIn }>) {
         </OauthShell>
       )
     case "pending":
-      return <DeviceApproval signIn={signIn} />
+      return <DeviceApproval req={req} signIn={signIn} error={error} />
     default: {
       const _exhaustive: never = signIn.status
       return _exhaustive
@@ -97,25 +113,12 @@ function DeviceDecision({ signIn }: Readonly<{ signIn: DeviceSignIn }>) {
   }
 }
 
-function DeviceApproval({ signIn }: Readonly<{ signIn: DeviceSignIn }>) {
-  const decide = useAtomSet(decideDeviceSignInAtom(signIn.userCode), {
-    mode: "promiseExit"
-  })
-  const decision = useAtomValue(decideDeviceSignInAtom(signIn.userCode))
-  const [pending, setPending] = useState<"approve" | "deny" | null>(null)
-  const error = mutationErrorText(
-    decision,
-    errorMessage,
-    m.auth_device_error_retry
-  )
+function DeviceApproval({ req, signIn, error }: DecisionProps) {
+  const decide = useAtomSet(decideDeviceSignInAtom(req))
   const client =
     signIn.clientName?.trim() || m.auth_oauth_consent_client_fallback()
-
-  const onDecide = async (approve: boolean) => {
-    setPending(approve ? "approve" : "deny")
-    await decide(approve)
-    setPending(null)
-  }
+  const onDecide = (approve: boolean) =>
+    decide({ userCode: signIn.userCode, approve })
 
   const capabilities = [
     m.auth_oauth_consent_capability_read(),
@@ -146,26 +149,16 @@ function DeviceApproval({ signIn }: Readonly<{ signIn: DeviceSignIn }>) {
       </div>
 
       <div className="flex w-full flex-col gap-2">
-        <Button
-          onClick={() => onDecide(true)}
-          disabled={pending !== null}
-          size="lg"
-          className="w-full"
-        >
-          {pending === "approve"
-            ? m.auth_device_approve_pending()
-            : m.auth_device_approve_button()}
+        <Button onClick={() => onDecide(true)} size="lg" className="w-full">
+          {m.auth_device_approve_button()}
         </Button>
         <Button
           variant="tertiary"
           onClick={() => onDecide(false)}
-          disabled={pending !== null}
           size="lg"
           className="w-full"
         >
-          {pending === "deny"
-            ? m.auth_device_deny_pending()
-            : m.auth_device_deny_button()}
+          {m.auth_device_deny_button()}
         </Button>
       </div>
 

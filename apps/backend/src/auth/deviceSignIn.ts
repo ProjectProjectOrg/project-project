@@ -44,9 +44,6 @@ const unionOfApproved = (
   resources: [...new Set(approved.flatMap((code) => code.resources ?? []))]
 })
 
-// Approving a device code doesn't record an OAuth consent, but bearer auth
-// only accepts tokens whose `pp_consent_ids` name a live one. Record it here so
-// a device sign-in shows up, and is revoked, like a browser sign-in.
 export const deviceApprovalConsent = (clientId: string) =>
   ({
     id: "pp-device-approval-consent",

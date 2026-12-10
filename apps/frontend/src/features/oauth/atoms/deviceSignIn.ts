@@ -1,30 +1,40 @@
-import * as Effect from "effect/Effect"
+import type { DeviceSignIn } from "@pp/shared"
 import * as Atom from "effect/reactivity/Atom"
-import * as Reactivity from "effect/reactivity/Reactivity"
 
-import { Api } from "@/api/Api"
 import { Keys } from "@/api/keys"
 import { query } from "@/api/query"
+import { viewMutation } from "@/api/viewMutation"
 
-export const deviceSignInAtom = Atom.family((userCode: string) =>
+export const deviceSignInRequest = (userCode: string) =>
+  ({ _view: "deviceSignIn", query: { user_code: userCode } }) as const
+
+export type DeviceSignInRequest = ReturnType<typeof deviceSignInRequest>
+
+const deviceSignInQuery = (req: DeviceSignInRequest) =>
   query("oauthApplications", "deviceSignIn", {
-    query: { user_code: userCode },
-    reactivityKeys: [Keys.deviceSignIn(userCode)]
+    query: req.query,
+    reactivityKeys: [Keys.deviceSignIn(req.query.user_code)]
   })
+
+export const deviceSignInAtom = Atom.family((req: DeviceSignInRequest) =>
+  Atom.optimistic(deviceSignInQuery(req))
 )
 
-export const decideDeviceSignInAtom = Atom.family((userCode: string) =>
-  Api.runtime.fn(
-    Effect.fn("decideDeviceSignIn")(function* (approve: boolean) {
-      yield* Api.use((client) =>
-        client.oauthApplications.decideDeviceSignIn({
-          payload: { userCode, approve }
-        })
-      )
-      yield* Reactivity.invalidate([
-        Keys.deviceSignIn(userCode),
-        ...(approve ? [Keys.oauthApplications()] : [])
-      ])
-    })
-  )
+export type DeviceDecision = Readonly<{ userCode: string; approve: boolean }>
+
+const decided = (signIn: DeviceSignIn, input: DeviceDecision) => ({
+  ...signIn,
+  status: input.approve ? ("approved" as const) : ("denied" as const)
+})
+
+export const decideDeviceSignInAtom = Atom.family((req: DeviceSignInRequest) =>
+  viewMutation(deviceSignInAtom(req), {
+    name: "decideDeviceSignIn",
+    predict: decided,
+    call: (client, input: DeviceDecision) =>
+      client.oauthApplications.decideDeviceSignIn({ payload: input }),
+    confirm: (signIn, _confirmed, input) => decided(signIn, input),
+    publish: (_confirmed, input) =>
+      input.approve ? [Keys.oauthApplications()] : []
+  })
 )

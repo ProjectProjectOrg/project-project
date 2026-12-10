@@ -19,8 +19,6 @@ function InputOTP({
   className,
   ...props
 }: ComponentProps<typeof OTPInput>) {
-  // Its own layout group, so the focus ring glides between this field's
-  // slots only.
   return (
     <LayoutGroup id={useId()}>
       <OTPInput
@@ -46,9 +44,6 @@ function InputOTPGroup({ className, ...props }: ComponentProps<"div">) {
   )
 }
 
-// A key-shaped cell: Input's field, line and tints. The focus ring is one
-// element that glides to the slot the next character goes in; a character
-// rises in, and sinks out when it's deleted.
 function InputOTPSlot({
   index,
   className,
