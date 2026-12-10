@@ -1,0 +1,103 @@
+import * as Effect from "effect/Effect"
+import * as Schema from "effect/Schema"
+import * as Struct from "effect/Struct"
+
+import { BacklogGrouping, TicketFilter, TicketSort } from "../filters/Ticket"
+import { FALLBACK_BLOCK_ICON } from "../library/icons"
+import {
+  BlockIcon,
+  LIBRARY_KEY_MAX_LENGTH,
+  LibraryColor,
+  LibraryDescription,
+  LibraryName
+} from "../library/Library"
+import { TICKET_BLOCK_TYPE_PATTERN } from "../tickets/blocks"
+
+export const VIEW_KEY_MAX_LENGTH = LIBRARY_KEY_MAX_LENGTH
+
+export const ViewKey = Schema.String.pipe(
+  Schema.check(Schema.isPattern(TICKET_BLOCK_TYPE_PATTERN)),
+  Schema.check(Schema.isMaxLength(VIEW_KEY_MAX_LENGTH)),
+  Schema.brand("ViewKey")
+)
+export type ViewKey = typeof ViewKey.Type
+
+export const ViewOrderKey = Schema.String.pipe(
+  Schema.check(Schema.isPattern(/^[A-Za-z][0-9A-Za-z]*$/u)),
+  Schema.check(Schema.isMaxLength(128)),
+  Schema.brand("ViewOrderKey")
+).annotate({
+  description:
+    "A fractional index key; shared views sort byte-wise by it in the sidebar."
+})
+export type ViewOrderKey = typeof ViewOrderKey.Type
+
+export const ViewLayout = Schema.Literals(["list", "board"])
+export type ViewLayout = typeof ViewLayout.Type
+
+const querySettings = {
+  sort: TicketSort,
+  q: Schema.optional(Schema.String)
+}
+
+export const BacklogViewSettings = Schema.Struct({
+  opens: Schema.Literal("backlog"),
+  layout: ViewLayout,
+  grouping: BacklogGrouping,
+  filter: TicketFilter,
+  ...querySettings
+})
+export type BacklogViewSettings = typeof BacklogViewSettings.Type
+
+export const CurrentSprintViewSettings = Schema.Struct({
+  opens: Schema.Literal("current-sprint"),
+  layout: ViewLayout,
+  filter: Schema.Struct(Struct.omit(TicketFilter.fields, ["groupId"])),
+  ...querySettings
+})
+export type CurrentSprintViewSettings = typeof CurrentSprintViewSettings.Type
+
+export const ViewSettings = Schema.Union([
+  BacklogViewSettings,
+  CurrentSprintViewSettings
+]).annotate({
+  description:
+    "Where the view opens and how: `backlog` with a layout, grouping, filter and sort, or `current-sprint` (whichever sprint is running when it opens) with a layout, filter and sort."
+})
+export type ViewSettings = typeof ViewSettings.Type
+
+const withDefault = <S extends Schema.Top>(schema: S, value: S["Type"]) =>
+  schema.pipe(Schema.withDecodingDefaultTypeKey(Effect.succeed(value)))
+
+const detailFields = {
+  name: LibraryName,
+  icon: withDefault(BlockIcon, FALLBACK_BLOCK_ICON),
+  color: withDefault(LibraryColor, null),
+  description: withDefault(LibraryDescription, "")
+}
+
+export const SharedView = Schema.Struct({
+  key: ViewKey,
+  orderKey: ViewOrderKey,
+  ...detailFields,
+  settings: ViewSettings
+})
+export type SharedView = typeof SharedView.Type
+
+export const CreateViewInput = Schema.Struct({
+  ...detailFields,
+  settings: ViewSettings
+})
+export type CreateViewInput = typeof CreateViewInput.Type
+
+export const UpdateViewInput = Schema.Struct({
+  name: Schema.optional(LibraryName),
+  icon: Schema.optional(BlockIcon),
+  color: Schema.optional(LibraryColor),
+  description: Schema.optional(LibraryDescription),
+  settings: Schema.optional(ViewSettings)
+})
+export type UpdateViewInput = typeof UpdateViewInput.Type
+
+export const ReorderViewInput = Schema.Struct({ orderKey: ViewOrderKey })
+export type ReorderViewInput = typeof ReorderViewInput.Type

@@ -145,6 +145,7 @@ import { T3CODE_ICON_PATH, t3codeIconRoute } from "./t3code/ProjectIconRoutes"
 import { TagsHandlerLive } from "./tags/Handlers"
 import { TicketsHandlerLive } from "./tickets/Handlers"
 import { ToolsRouteLive } from "./tools/http"
+import { ViewsHandlerLive } from "./views/Handlers"
 
 // Exported so tests can compose them without booting a real Bun server.
 export const HealthHandlerLive = HttpApiBuilder.group(
@@ -231,7 +232,7 @@ export const ApiRoutesLive = HttpApiBuilder.layer(AppApi).pipe(
   Layer.provide(TagsHandlerLive),
   Layer.provide(Layer.mergeAll(StatusesHandlerLive, GitAutomationHandlerLive)),
   Layer.provide(GroupsHandlerLive),
-  Layer.provide(LibraryHandlerLive),
+  Layer.provide(Layer.mergeAll(LibraryHandlerLive, ViewsHandlerLive)),
   Layer.provide(OAuthApplicationsHandlerLive),
   Layer.provide(Layer.mergeAll(PublicOAuthHandlerLive, PublicAuthHandlerLive)),
   Layer.provide(

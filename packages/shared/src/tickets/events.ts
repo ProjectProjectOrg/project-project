@@ -12,6 +12,9 @@ export const ProjectChange = Schema.Union([
     kind: Schema.Literal("sprints"),
     id: Schema.NullOr(GroupId)
   }),
-  Schema.Struct({ kind: Schema.Literal("project"), id: Schema.Null })
+  Schema.Struct({
+    kind: Schema.Literals(["project", "views"]),
+    id: Schema.Null
+  })
 ])
 export type ProjectChange = typeof ProjectChange.Type

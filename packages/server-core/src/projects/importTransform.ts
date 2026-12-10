@@ -214,6 +214,27 @@ const transformGroup = (mapping: ImportMapping, content: string) => {
   return markdownFileContent(frontmatter, rewriteText(mapping, body))
 }
 
+const transformView = (mapping: ImportMapping, content: string) => {
+  const { data, content: body } = parseMarkdownFile(content)
+  const filter: Record<string, unknown> = Predicate.isObject(data.filter)
+    ? { ...data.filter }
+    : {}
+  if (Array.isArray(filter.assignee))
+    filter.assignee = stringsIn(filter.assignee).flatMap((id) => {
+      if (id === "mine" || id === "unassigned") return [id]
+      const target = importedAssignee(mapping, id)
+      return target === undefined ? [] : [target]
+    })
+  if (Array.isArray(filter.parent))
+    filter.parent = stringsIn(filter.parent).map((id) =>
+      id === "none" ? id : renameTicketId(mapping, id)
+    )
+  return markdownFileContent(
+    Predicate.isObject(data.filter) ? { ...data, filter } : data,
+    rewriteText(mapping, body)
+  )
+}
+
 const transformProject = (
   mapping: ImportMapping,
   identity: ImportedProjectIdentity,
@@ -256,6 +277,8 @@ export const transformImportedFile = (
     }
   if (file.path.startsWith("groups/") && file.path.endsWith(".md"))
     return { path: file.path, content: transformGroup(mapping, file.content) }
+  if (file.path.startsWith("views/") && file.path.endsWith(".md"))
+    return { path: file.path, content: transformView(mapping, file.content) }
   return file.path.endsWith(".md")
     ? { path: file.path, content: rewriteText(mapping, file.content) }
     : file

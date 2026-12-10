@@ -43,6 +43,7 @@ import { TicketSubscriptionsGroup } from "./subscriptions/SubscriptionsApi"
 import { T3CodeGroup } from "./t3code/T3CodeApi"
 import { TagsGroup } from "./tags/TagsApi"
 import { TicketActivityGroup, TicketsGroup } from "./tickets/TicketsApi"
+import { ViewsGroup } from "./views/ViewsApi"
 
 const HealthResponse = Schema.Struct({
   status: Schema.Literal("ok"),
@@ -108,6 +109,7 @@ export const AppApi = HttpApi.make("projectproject")
   .add(GitAutomationGroup)
   .add(GroupsGroup)
   .add(LibraryGroup)
+  .add(ViewsGroup)
   .add(OAuthApplicationsGroup)
   .add(PublicOAuthGroup)
   .add(PublicAuthGroup)

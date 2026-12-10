@@ -77,6 +77,7 @@ import * as TicketDocs from "@pp/server-core/tickets/TicketDocs"
 import * as TicketDocumentLock from "@pp/server-core/tickets/ticketDocumentLock"
 import * as TicketRewrites from "@pp/server-core/tickets/TicketRewrites"
 import * as Users from "@pp/server-core/users/Users"
+import * as Views from "@pp/server-core/views/Views"
 import * as Effect from "effect/Effect"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as Layer from "effect/Layer"
@@ -197,7 +198,7 @@ export const makeBackendServicesLive = <TE, TR, EE, ER, CE, CR>(
           SidebarPins.layer
         )
       ),
-      Layer.provideMerge(Library.layer),
+      Layer.provideMerge(Layer.mergeAll(Library.layer, Views.layer)),
       Layer.provideMerge(LibraryMigration.layer),
       Layer.provideMerge(AttachmentUploads.layer),
       Layer.provideMerge(FigmaLinks.layer),

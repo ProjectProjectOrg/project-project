@@ -39,7 +39,7 @@ export type TicketParts = Readonly<{
   region: string
 }>
 
-export type LibraryKind = "blocks" | "types"
+export type LibraryKind = "blocks" | "types" | "views"
 
 export type LibraryFile = Readonly<{ key: string; content: string }>
 

@@ -16,6 +16,7 @@ export const projectStatement = Statement.make({
   epic: Schema.Literals(["manage"]),
   workflow: Schema.Literals(["manage"]),
   library: Schema.Literals(["manage"]),
+  view: Schema.Literals(["manage"]),
   docs: Schema.Literals(["read", "write"]),
   github: Schema.Literals(["read", "write"]),
   time: Schema.Literals(["read", "log"]),
