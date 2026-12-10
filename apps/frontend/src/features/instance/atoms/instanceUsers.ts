@@ -59,10 +59,7 @@ export const removeInstanceUserSignIn = Atom.family(
   }: Readonly<{ req: InstanceUserRequest; providerId: string }>) =>
     viewMutation(instanceUser(req), {
       name: "removeInstanceUserSignIn",
-      predict: (user, _input: void) => ({
-        ...user,
-        signInMethods: user.signInMethods.filter((id) => id !== providerId)
-      }),
+      predict: (user, _input: void) => user,
       call: (client) =>
         client.instance.removeSignIn({
           params: { ...req.params, providerId }

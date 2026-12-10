@@ -245,6 +245,41 @@ describe.skipIf(!databaseUrl)("InstanceUsers", () => {
       })
     )
 
+    it.effect("clears the avatar that came from a removed sign-in", () =>
+      Effect.gen(function* () {
+        const suffix = yield* seedUsers(1)
+        const id = `instance-${suffix}-1`
+        yield* withClient(async (client) => {
+          await client.query(
+            `insert into account (id, account_id, provider_id, user_id, created_at, updated_at)
+               values ($1, $2, 'github', $3, now(), now())`,
+            [`instance-account-${suffix}`, `gh-${suffix}`, id]
+          )
+          await client.query(
+            `update "user" set image = 'https://avatars.example/gh.png' where id = $1`,
+            [id]
+          )
+          await client.query(
+            `insert into user_settings (user_id, avatar_source, created_at, updated_at)
+               values ($1, 'github', now(), now())`,
+            [id]
+          )
+        })
+        const users = yield* InstanceUsers.InstanceUsers
+
+        const detail = yield* users.removeSignIn(actor, id, "github")
+        const settings = yield* withClient((client) =>
+          client.query<{ avatar_source: string | null }>(
+            `select avatar_source from user_settings where user_id = $1`,
+            [id]
+          )
+        )
+
+        expect(detail.image).toBeNull()
+        expect(settings.rows[0]?.avatar_source).toBeNull()
+      })
+    )
+
     it.effect("fails with NotFound for an unknown user", () =>
       Effect.gen(function* () {
         const users = yield* InstanceUsers.InstanceUsers

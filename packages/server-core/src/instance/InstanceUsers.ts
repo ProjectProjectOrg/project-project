@@ -1,6 +1,14 @@
 import { Db } from "@pp/db"
-import { account, member, organization, session, user } from "@pp/db/schema"
 import {
+  account,
+  member,
+  organization,
+  session,
+  user,
+  userSettings
+} from "@pp/db/schema"
+import {
+  AvatarSource,
   EmailTaken,
   encodeCursor,
   Forbidden,
@@ -36,6 +44,8 @@ const decodeUser = Schema.decodeUnknownEffect(Schema.toType(InstanceUser))
 const decodeDetail = Schema.decodeUnknownEffect(
   Schema.toType(InstanceUserDetail)
 )
+
+const isAvatarSource = Schema.is(AvatarSource)
 
 const sortKey = sql<string>`lower(${user.name})`
 
@@ -235,21 +245,45 @@ const make = Effect.gen(function* () {
     return yield* get(userId)
   })
 
-  // Deleting the account row frees that Google, GitHub or Microsoft
-  // identity to sign up or be linked elsewhere. Sessions stay.
   const removeSignIn = Effect.fn("InstanceUsers.removeSignIn")(function* (
     actor: Actor,
     userId: string,
     providerId: string
   ) {
     const removed = yield* db
-      .delete(account)
-      .where(
-        and(eq(account.userId, userId), eq(account.providerId, providerId))
+      .transaction(() =>
+        Effect.gen(function* () {
+          const rows = yield* db
+            .delete(account)
+            .where(
+              and(
+                eq(account.userId, userId),
+                eq(account.providerId, providerId)
+              )
+            )
+            .returning({ id: account.id })
+          const released = isAvatarSource(providerId)
+            ? yield* db
+                .update(userSettings)
+                .set({ avatarSource: null })
+                .where(
+                  and(
+                    eq(userSettings.userId, userId),
+                    eq(userSettings.avatarSource, providerId)
+                  )
+                )
+                .returning({ userId: userSettings.userId })
+            : []
+          if (released.length > 0)
+            yield* db
+              .update(user)
+              .set({ image: null })
+              .where(eq(user.id, userId))
+          return rows.length
+        })
       )
-      .returning({ id: account.id })
       .pipe(Effect.orDie)
-    if (removed.length === 0) return yield* new NotFound()
+    if (removed === 0) return yield* new NotFound()
     yield* Effect.logInfo("instance admin removed a sign-in method", {
       admin: actor.email,
       userId,
