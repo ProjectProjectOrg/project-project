@@ -1,4 +1,8 @@
-import type { InstanceEmailChange, UserId } from "@pp/shared"
+import type {
+  InstanceEmailChange,
+  InstanceUserDisabled,
+  UserId
+} from "@pp/shared"
 import * as Atom from "effect/reactivity/Atom"
 
 import { Keys } from "@/api/keys"
@@ -67,4 +71,29 @@ export const removeInstanceUserSignIn = Atom.family(
       confirm: (_user, confirmed) => confirmed,
       publish: () => [Keys.instanceUsers()]
     })
+)
+
+export const signOutInstanceUser = Atom.family((req: InstanceUserRequest) =>
+  viewMutation(instanceUser(req), {
+    name: "signOutInstanceUser",
+    predict: (user, _input: void) => ({ ...user, activeSessions: 0 }),
+    call: (client) => client.instance.signOutUser({ params: req.params }),
+    confirm: (_user, confirmed) => confirmed,
+    publish: () => [Keys.instanceUsers()]
+  })
+)
+
+export const setInstanceUserDisabled = Atom.family((req: InstanceUserRequest) =>
+  viewMutation(instanceUser(req), {
+    name: "setInstanceUserDisabled",
+    predict: (user, input: InstanceUserDisabled) => ({
+      ...user,
+      disabled: input.disabled,
+      activeSessions: input.disabled ? 0 : user.activeSessions
+    }),
+    call: (client, payload) =>
+      client.instance.setUserDisabled({ params: req.params, payload }),
+    confirm: (_user, confirmed) => confirmed,
+    publish: () => [Keys.instanceUsers()]
+  })
 )

@@ -280,6 +280,71 @@ describe.skipIf(!databaseUrl)("InstanceUsers", () => {
       })
     )
 
+    it.effect("disabling ends sessions and app grants until re-enabled", () =>
+      Effect.gen(function* () {
+        const suffix = yield* seedUsers(1)
+        const id = `instance-${suffix}-1`
+        const clientId = `instance-client-${suffix}`
+        yield* withClient(async (client) => {
+          await client.query(
+            `insert into session (id, token, user_id, expires_at, created_at, updated_at)
+                 values ($1, $1, $2, now() + interval '1 day', now(), now())`,
+            [`instance-live-${suffix}`, id]
+          )
+          await client.query(
+            `insert into oauth_client (id, client_id, redirect_uris)
+                 values ($1, $1, '{}')`,
+            [clientId]
+          )
+          await client.query(
+            `insert into oauth_provider_consent (id, client_id, user_id, scopes, created_at, updated_at)
+                 values ($1, $2, $3, '{}', now(), now())`,
+            [`instance-consent-${suffix}`, clientId, id]
+          )
+        })
+        yield* Effect.addFinalizer(() =>
+          withClient((client) =>
+            client.query(`delete from oauth_client where client_id = $1`, [
+              clientId
+            ])
+          )
+        )
+        const users = yield* InstanceUsers.InstanceUsers
+
+        const disabled = yield* users.setDisabled(actor, id, true)
+        const consents = yield* withClient((client) =>
+          client.query(
+            `select 1 from oauth_provider_consent where user_id = $1`,
+            [id]
+          )
+        )
+        const enabled = yield* users.setDisabled(actor, id, false)
+
+        expect(disabled.disabled).toBe(true)
+        expect(disabled.activeSessions).toBe(0)
+        expect(consents.rowCount).toBe(0)
+        expect(enabled.disabled).toBe(false)
+      })
+    )
+
+    it.effect("refuses to disable a server admin", () =>
+      Effect.gen(function* () {
+        const suffix = yield* seedUsers(1)
+        const id = `instance-${suffix}-1`
+        yield* withClient((client) =>
+          client.query(`update "user" set email = $1 where id = $2`, [
+            `admin-${suffix}@example.com`,
+            id
+          ])
+        )
+        const users = yield* InstanceUsers.InstanceUsers
+
+        const error = yield* Effect.flip(users.setDisabled(actor, id, true))
+
+        expect(error._tag).toBe("Forbidden")
+      })
+    )
+
     it.effect("fails with NotFound for an unknown user", () =>
       Effect.gen(function* () {
         const users = yield* InstanceUsers.InstanceUsers

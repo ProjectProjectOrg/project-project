@@ -1,5 +1,6 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import type { InstanceUserDetail, UserId } from "@pp/shared"
+import { Badge } from "@pp/ui/badge"
 import { Button } from "@pp/ui/button"
 import { cn } from "@pp/ui/lib/utils"
 import { MemberAvatar } from "@pp/ui/member-avatar"
@@ -16,6 +17,7 @@ import { getLocale } from "@/paraglide/runtime"
 
 import { instanceUser, instanceUserRequest } from "../atoms/instanceUsers"
 import { ChangeEmailForm } from "../forms/change-email"
+import { SignOutEverywhere, ToggleDisabled } from "./AccountAccess"
 import { RemoveSignIn } from "./RemoveSignIn"
 import { SignInMark, signInMethods } from "./SignInMethod"
 
@@ -50,8 +52,15 @@ function UserDetail({
         <div className="flex items-center gap-4">
           <MemberAvatar member={user} size={48} />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <h2 className="truncate text-title font-semibold">
-              {user.name || user.email}
+            <h2 className="flex items-center gap-2 text-title font-semibold">
+              <span className="truncate">{user.name || user.email}</span>
+              {user.disabled ? (
+                <span className={cn(waiting && "animate-pulse")}>
+                  <Badge tone="red" size="xs">
+                    {m.instance_user_disabled()}
+                  </Badge>
+                </span>
+              ) : null}
             </h2>
             <p
               className={cn(
@@ -83,7 +92,9 @@ function UserDetail({
             : formatRelative(user.lastActiveAt, now)}
         </Fact>
         <Fact label={m.instance_user_active_sessions()}>
-          {user.activeSessions}
+          <span className={cn(waiting && "animate-pulse")}>
+            {user.activeSessions}
+          </span>
         </Fact>
         <Fact label={m.instance_user_joined()}>
           {longDate(getLocale()).format(user.createdAt)}
@@ -126,6 +137,36 @@ function UserDetail({
           </Row>
         ))}
       </Section>
+      <Section heading={m.instance_access_heading()}>
+        <Row
+          label={
+            <Described
+              label={m.instance_sign_out_everywhere()}
+              hint={m.instance_sign_out_everywhere_hint()}
+            />
+          }
+        >
+          <SignOutEverywhere user={user} />
+        </Row>
+        <Row
+          pending={waiting}
+          label={
+            user.disabled ? (
+              <Described
+                label={m.instance_enable_label()}
+                hint={m.instance_enable_hint()}
+              />
+            ) : (
+              <Described
+                label={m.instance_disable_label()}
+                hint={m.instance_disable_hint()}
+              />
+            )
+          }
+        >
+          <ToggleDisabled user={user} />
+        </Row>
+      </Section>
     </article>
   )
 }
@@ -139,6 +180,17 @@ function Fact({
       <dt className="text-caption text-muted-foreground">{label}</dt>
       <dd className="truncate text-body tabular-nums">{children}</dd>
     </div>
+  )
+}
+
+function Described({ label, hint }: Readonly<{ label: string; hint: string }>) {
+  return (
+    <span className="flex flex-col gap-0.5 py-2">
+      {label}
+      <span className="text-caption whitespace-normal text-muted-foreground">
+        {hint}
+      </span>
+    </span>
   )
 }
 
@@ -164,11 +216,16 @@ function Section({
 
 function Row({
   label,
+  pending = false,
   children
-}: Readonly<{ label: ReactNode; children?: ReactNode }>) {
+}: Readonly<{ label: ReactNode; pending?: boolean; children?: ReactNode }>) {
   return (
     <div className="flex min-h-10 items-center justify-between gap-3 border-b border-border last:border-b-0">
-      <span className="min-w-0 truncate text-body">{label}</span>
+      <span
+        className={cn("min-w-0 truncate text-body", pending && "animate-pulse")}
+      >
+        {label}
+      </span>
       {children}
     </div>
   )

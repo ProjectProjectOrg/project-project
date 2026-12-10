@@ -2,6 +2,9 @@ import { Db } from "@pp/db"
 import {
   account,
   member,
+  oauthAccessToken,
+  oauthConsent,
+  oauthRefreshToken,
   organization,
   session,
   user,
@@ -71,6 +74,15 @@ export class InstanceUsers extends Context.Service<
       userId: string,
       providerId: string
     ) => Effect.Effect<InstanceUserDetail, NotFound>
+    signOut: (
+      actor: Actor,
+      userId: string
+    ) => Effect.Effect<InstanceUserDetail, NotFound>
+    setDisabled: (
+      actor: Actor,
+      userId: string,
+      disabled: boolean
+    ) => Effect.Effect<InstanceUserDetail, NotFound | Forbidden>
   }>
 >()("@pp/server-core/instance/InstanceUsers") {}
 
@@ -86,6 +98,7 @@ const make = Effect.gen(function* () {
         email: string
         image: string | null
         createdAt: Date
+        disabled: boolean
         sort: string
       }>
     >
@@ -133,6 +146,7 @@ const make = Effect.gen(function* () {
         email: row.email,
         image: row.image,
         createdAt: row.createdAt,
+        disabled: row.disabled,
         lastActiveAt:
           activity.find((entry) => entry.userId === row.id)?.lastActiveAt ??
           null,
@@ -152,6 +166,7 @@ const make = Effect.gen(function* () {
     email: user.email,
     image: user.image,
     createdAt: user.createdAt,
+    disabled: sql<boolean>`coalesce(${user.banned}, false) and (${user.banExpires} is null or ${user.banExpires} > now())`,
     sort: sortKey
   }
 
@@ -292,7 +307,75 @@ const make = Effect.gen(function* () {
     return yield* get(userId)
   })
 
-  return InstanceUsers.of({ list, get, changeEmail, removeSignIn })
+  const findEmail = Effect.fn("InstanceUsers.findEmail")(function* (
+    userId: string
+  ) {
+    const [row] = yield* db
+      .select({ email: user.email })
+      .from(user)
+      .where(eq(user.id, userId))
+      .pipe(Effect.orDie)
+    if (row === undefined) return yield* new NotFound()
+    return row.email
+  })
+
+  const endSessions = (userId: string) =>
+    Effect.all([
+      db.delete(session).where(eq(session.userId, userId)),
+      db.delete(oauthAccessToken).where(eq(oauthAccessToken.userId, userId)),
+      db.delete(oauthRefreshToken).where(eq(oauthRefreshToken.userId, userId)),
+      db.delete(oauthConsent).where(eq(oauthConsent.userId, userId))
+    ])
+
+  const signOut = Effect.fn("InstanceUsers.signOut")(function* (
+    actor: Actor,
+    userId: string
+  ) {
+    yield* findEmail(userId)
+    yield* db.transaction(() => endSessions(userId)).pipe(Effect.orDie)
+    yield* Effect.logInfo("instance admin signed a user out everywhere", {
+      admin: actor.email,
+      userId
+    })
+    return yield* get(userId)
+  })
+
+  const setDisabled = Effect.fn("InstanceUsers.setDisabled")(function* (
+    actor: Actor,
+    userId: string,
+    disabled: boolean
+  ) {
+    const email = yield* findEmail(userId)
+    if (disabled && (yield* admins.isAdmin({ id: userId, email })))
+      return yield* new Forbidden()
+    yield* db
+      .transaction(() =>
+        Effect.gen(function* () {
+          yield* db
+            .update(user)
+            .set({ banned: disabled, banReason: null, banExpires: null })
+            .where(eq(user.id, userId))
+          if (disabled) yield* endSessions(userId)
+        })
+      )
+      .pipe(Effect.orDie)
+    yield* Effect.logInfo(
+      disabled
+        ? "instance admin disabled a user"
+        : "instance admin re-enabled a user",
+      { admin: actor.email, userId }
+    )
+    return yield* get(userId)
+  })
+
+  return InstanceUsers.of({
+    list,
+    get,
+    changeEmail,
+    removeSignIn,
+    signOut,
+    setDisabled
+  })
 })
 
 export const layer = Layer.effect(InstanceUsers, make)

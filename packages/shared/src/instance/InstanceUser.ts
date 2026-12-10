@@ -17,6 +17,7 @@ export const InstanceUser = Schema.Struct({
   email: Schema.String,
   image: Schema.NullOr(Schema.String),
   createdAt: Schema.DateFromString,
+  disabled: Schema.Boolean,
   lastActiveAt: Schema.NullOr(Schema.DateFromString),
   orgs: Schema.Array(InstanceUserOrg),
   signInMethods: Schema.Array(Schema.String)
@@ -45,3 +46,6 @@ export class EmailTaken extends Schema.TaggedError<EmailTaken>()(
   { name: Schema.String },
   { httpApiStatus: 409 }
 ) {}
+
+export const InstanceUserDisabled = Schema.Struct({ disabled: Schema.Boolean })
+export type InstanceUserDisabled = typeof InstanceUserDisabled.Type

@@ -36,4 +36,22 @@ export const InstanceHandlerLive = HttpApiBuilder.group(
           )
         })
       )
+      .handle("signOutUser", ({ params }) =>
+        Effect.gen(function* () {
+          const users = yield* InstanceUsers.InstanceUsers
+          const actor = yield* CurrentUser
+          return yield* users.signOut(actor, params.userId)
+        })
+      )
+      .handle("setUserDisabled", ({ params, payload }) =>
+        Effect.gen(function* () {
+          const users = yield* InstanceUsers.InstanceUsers
+          const actor = yield* CurrentUser
+          return yield* users.setDisabled(
+            actor,
+            params.userId,
+            payload.disabled
+          )
+        })
+      )
 )

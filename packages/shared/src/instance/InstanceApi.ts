@@ -11,6 +11,7 @@ import {
   InstanceEmailChange,
   InstanceUser,
   InstanceUserDetail,
+  InstanceUserDisabled,
   InstanceUsersQuery
 } from "./InstanceUser"
 
@@ -49,6 +50,21 @@ export const InstanceGroup = HttpApiGroup.make("instance")
         error: NotFound
       }
     )
+  )
+  .add(
+    HttpApiEndpoint.post("signOutUser", "/instance/users/:userId/sign-out", {
+      params: userParams,
+      success: InstanceUserDetail,
+      error: NotFound
+    })
+  )
+  .add(
+    HttpApiEndpoint.put("setUserDisabled", "/instance/users/:userId/disabled", {
+      params: userParams,
+      payload: InstanceUserDisabled,
+      success: InstanceUserDetail,
+      error: [NotFound, Forbidden]
+    })
   )
   .middleware(InstanceAdminAccess)
   .middleware(Authentication)
