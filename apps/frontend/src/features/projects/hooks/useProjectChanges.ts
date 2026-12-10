@@ -3,10 +3,11 @@ import { ProjectChange } from "@pp/shared"
 import * as Option from "effect/Option"
 import type { AtomRegistry } from "effect/reactivity/AtomRegistry"
 import * as Schema from "effect/Schema"
-import { use, useEffect, useEffectEvent } from "react"
+import { use, useEffect } from "react"
 
 import type { ReactivityKey } from "@/api/keys"
 import { streamedKeys } from "@/api/query"
+import { withoutEchoes } from "@/api/viewMutation"
 import { invalidateProjectKeys } from "@/features/projects/atoms/projectChanges"
 import {
   changeKeys,
@@ -14,8 +15,6 @@ import {
   streamedProjectKeys
 } from "@/features/projects/lib/projectChanges"
 
-const REWARM_DELAY_MS = 1000
-const REWARM_INTERVAL_MS = 10_000
 const SILENCE_MS = 60_000
 const connectedProjects = new WeakMap<AtomRegistry, Set<string>>()
 
@@ -23,15 +22,10 @@ const decodeChanges = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Array(ProjectChange))
 )
 
-export function useProjectChanges(
-  orgSlug: string,
-  slug: string,
-  rewarm: () => void
-) {
+export function useProjectChanges(orgSlug: string, slug: string) {
   const registry = use(RegistryContext)
   const invalidate = useAtomSet(invalidateProjectKeys)
   const setStreamed = useAtomSet(streamedKeys)
-  const onRewarm = useEffectEvent(rewarm)
 
   useEffect(
     () =>
@@ -40,8 +34,7 @@ export function useProjectChanges(
         slug,
         registry,
         invalidate,
-        setStreamed,
-        onRewarm
+        setStreamed
       }),
     [orgSlug, slug, registry, invalidate, setStreamed]
   )
@@ -52,8 +45,7 @@ function subscribeProjectChanges({
   slug,
   registry,
   invalidate,
-  setStreamed,
-  onRewarm
+  setStreamed
 }: Readonly<{
   orgSlug: string
   slug: string
@@ -62,7 +54,6 @@ function subscribeProjectChanges({
   setStreamed: (
     update: (keys: ReadonlySet<unknown>) => ReadonlySet<unknown>
   ) => void
-  onRewarm: () => void
 }>) {
   const params = { orgSlug, slug }
   const streamed = new Set<unknown>(streamedProjectKeys(params))
@@ -76,24 +67,7 @@ function subscribeProjectChanges({
   let retry: number | undefined
   let silence: number | undefined
   let delay = 1000
-  let warming: number | undefined
-  let warmedAt = -REWARM_INTERVAL_MS
 
-  const scheduleRewarm = () => {
-    if (warming !== undefined) return
-    warming = window.setTimeout(
-      () => {
-        warming = undefined
-        if (document.visibilityState !== "visible") return
-        warmedAt = performance.now()
-        onRewarm()
-      },
-      Math.max(
-        REWARM_DELAY_MS,
-        warmedAt + REWARM_INTERVAL_MS - performance.now()
-      )
-    )
-  }
   const stream = (on: boolean) => {
     if (on === streaming) return
     streaming = on
@@ -104,9 +78,7 @@ function subscribeProjectChanges({
     )
   }
   const apply = (keys: ReadonlyArray<ReactivityKey>) => {
-    if (keys.length === 0) return
-    invalidate(keys)
-    scheduleRewarm()
+    if (keys.length > 0) invalidate(keys)
   }
   const heard = () => {
     window.clearTimeout(silence)
@@ -138,11 +110,13 @@ function subscribeProjectChanges({
         apply(resyncKeys(params))
         return
       }
-      apply([
-        ...new Set(
-          changes.value.flatMap((change) => changeKeys(params, change))
-        )
-      ])
+      apply(
+        withoutEchoes(registry, [
+          ...new Set(
+            changes.value.flatMap((change) => changeKeys(params, change))
+          )
+        ])
+      )
     })
     next.addEventListener("error", () => {
       needsResync = true
@@ -169,7 +143,6 @@ function subscribeProjectChanges({
   document.addEventListener("visibilitychange", follow)
   return () => {
     document.removeEventListener("visibilitychange", follow)
-    window.clearTimeout(warming)
     close()
     stream(false)
   }

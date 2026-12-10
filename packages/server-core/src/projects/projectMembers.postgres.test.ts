@@ -214,6 +214,14 @@ describe.skipIf(!databaseUrl)("project members", () => {
     }
   })
 
+  const assignDeveloper = (projectId: string, ticketId: string) =>
+    Effect.promise(() =>
+      pool.query(
+        "INSERT INTO ticket_index (organization_id,project_id,ticket_id,title,status,type,priority,rank,assignees,created_by,created_at,updated_at) VALUES ($1,$2,$3,'Assigned','todo','feat','med','a0',ARRAY[$4],$4,now(),now())",
+        [organizationId, projectId, ticketId, developer]
+      )
+    )
+
   const addDeveloper = () =>
     run(pm)((projects) =>
       projects.addMember({
@@ -505,12 +513,13 @@ describe.skipIf(!databaseUrl)("project members", () => {
             hidden.id
           ])
         )
+        yield* assignDeveloper(projectId, "MEM-902")
+        yield* assignDeveloper(other.id, "OTH-1")
+        yield* assignDeveloper(hidden.id, "HID-1")
         unassignedProjects.length = 0
-        ticketFiles.push(decodeTicketId("MEM-902"))
         yield* Effect.flatMap(TicketRewrites.TicketRewrites, (rewrites) =>
           rewrites.unassignUserFromOrgTickets(orgSlug, developer)
         ).pipe(asUser(pm), Effect.provide(projectsLayer))
-        ticketFiles.length = 0
         expect(unassignedProjects).toEqual(
           expect.arrayContaining([slug, other.slug])
         )
@@ -698,12 +707,11 @@ describe.skipIf(!databaseUrl)("project members", () => {
             role: "developer"
           })
         )
+        yield* assignDeveloper(project.id, "RMV-1")
         unassignedProjects.length = 0
-        ticketFiles.push(decodeTicketId("MEM-902"))
         const detail = yield* inProject(pm)((projects) =>
           projects.removeMember(developer)
         )
-        ticketFiles.length = 0
         expect(detail.members.map((member) => member.id)).toEqual([pm])
         expect(unassignedProjects).toContain(project.slug)
       })

@@ -1,45 +1,28 @@
 import { RegistryContext, useAtom, useAtomValue } from "@effect/atom-react"
 import { CommandMenuDialog } from "@pp/ui/command-menu"
 import { Freeze } from "@pp/ui/freeze"
-import { useNavigate, useParams } from "@tanstack/react-router"
 import { useContext, useEffect, useState } from "react"
 
-import { fireMutation } from "@/api/viewMutation"
-import { useIntegrationCommands } from "@/features/integrations/hooks/useIntegrationCommands"
-import { TicketContextChip } from "@/features/tickets/components/command-pages/TicketContextChip"
-import { TicketSelectionChips } from "@/features/tickets/components/command-pages/TicketSelectionChips"
 import { appHotkeys } from "@/lib/appHotkeys"
+import { deferredComponent } from "@/lib/deferredComponent"
 import { m } from "@/paraglide/messages"
 
-import { commandContext, sprintTargetContext } from "../atoms/commandContext"
 import {
   commandMenuState,
   commandScopes,
   pointedTicket
 } from "../atoms/commandMenu"
 import {
-  backCommandMenu,
   CLOSED_COMMAND_MENU,
   CommandMenuState,
-  currentCommandPage,
-  openCommandMenu,
-  pushCommandPage,
-  actOnTicket,
-  deselectFromCommandMenu,
-  type OpenCommandMenu
+  openCommandMenu
 } from "../lib/commandMenu"
-import type { CommandContext, CommandEnv } from "../lib/commands"
-import {
-  openFromScopes,
-  scopeCommands,
-  scopeSprint,
-  scopeView,
-  type CommandScope
-} from "../lib/commandScopes"
-import { CommandSubpage } from "../pages"
-import { commandRegistry } from "../registry"
+import { openFromScopes, type CommandScope } from "../lib/commandScopes"
 import { CommandHotkeys } from "./CommandHotkeys"
-import { RootCommands } from "./RootCommands"
+
+const { Component: CommandMenuPage, preload } = deferredComponent(() =>
+  import("./CommandMenuPage").then((module) => module.CommandMenuPage)
+)
 
 export function CommandMenuHost({ orgSlug }: Readonly<{ orgSlug: string }>) {
   const registry = useContext(RegistryContext)
@@ -77,6 +60,7 @@ export function CommandMenuHost({ orgSlug }: Readonly<{ orgSlug: string }>) {
               state={shown}
               scopes={shownScopes}
               onChange={setState}
+              prewarm={false}
             />
           </Freeze>
         )}
@@ -102,14 +86,23 @@ function CommandMenuPrewarm({
       return () => cancelAnimationFrame(frame)
     }
     if (phase !== "waiting") return undefined
+    let cancelled = false
+    const warm = () =>
+      void preload().then(() => {
+        if (!cancelled) setPhase("warming")
+      })
     if (typeof requestIdleCallback === "undefined") {
-      const frame = requestAnimationFrame(() => setPhase("warming"))
-      return () => cancelAnimationFrame(frame)
+      const frame = requestAnimationFrame(warm)
+      return () => {
+        cancelled = true
+        cancelAnimationFrame(frame)
+      }
     }
-    const idle = requestIdleCallback(() => setPhase("warming"), {
-      timeout: PREWARM_TIMEOUT_MS
-    })
-    return () => cancelIdleCallback(idle)
+    const idle = requestIdleCallback(warm, { timeout: PREWARM_TIMEOUT_MS })
+    return () => {
+      cancelled = true
+      cancelIdleCallback(idle)
+    }
   }, [phase])
   if (phase !== "warming") return null
   return (
@@ -123,6 +116,7 @@ function CommandMenuPrewarm({
         state={PREWARM_STATE}
         scopes={scopes}
         onChange={ignoreChange}
+        prewarm
       />
     </div>
   )
@@ -131,78 +125,3 @@ function CommandMenuPrewarm({
 const PREWARM_TIMEOUT_MS = 3000
 
 const ignoreChange = () => {}
-
-function useCommandEnv(
-  state: OpenCommandMenu,
-  onChange: (state: CommandMenuState) => void
-) {
-  const registry = useContext(RegistryContext)
-  const navigate = useNavigate()
-  return {
-    registry,
-    execute: (atom, value) => void fireMutation(registry, atom, value),
-    navigate: (to, search) => void navigate({ to, search }),
-    copy: (text) => void navigator.clipboard.writeText(text),
-    open: (page, from) => onChange(pushCommandPage(state, page, from)),
-    actOn: (ticket, from) => onChange(actOnTicket(state, ticket, from)),
-    close: () => onChange(CLOSED_COMMAND_MENU)
-  } satisfies CommandEnv
-}
-
-function CommandMenuPage({
-  orgSlug,
-  state,
-  scopes,
-  onChange
-}: Readonly<{
-  orgSlug: string
-  state: OpenCommandMenu
-  scopes: ReadonlyArray<CommandScope>
-  onChange: (state: CommandMenuState) => void
-}>) {
-  const { ticket } = state
-  const params = useParams({ strict: false })
-  const projectSlug = params.slug ?? ticket?.slug ?? null
-  const context: CommandContext = {
-    ...useAtomValue(commandContext({ orgSlug, projectSlug, ticket })),
-    routeProjectSlug: params.slug ?? null,
-    selection: state.selection,
-    sprint:
-      useAtomValue(sprintTargetContext(state.sprint)) ?? scopeSprint(scopes),
-    view: scopeView(scopes)
-  }
-  const integrations = useIntegrationCommands(context)
-  const env = useCommandEnv(state, onChange)
-  const props = {
-    context,
-    chip:
-      state.selection.length > 1 ? (
-        <TicketSelectionChips
-          tickets={state.selection}
-          onDeselect={(ticketId) =>
-            onChange(deselectFromCommandMenu(state, ticketId))
-          }
-        />
-      ) : ticket === null ? null : (
-        <TicketContextChip ticket={ticket} />
-      ),
-    onBack: () => onChange(backCommandMenu(state)),
-    env
-  }
-  const page = currentCommandPage(state)
-  if (page === "root") {
-    return (
-      <RootCommands
-        {...props}
-        initialSearch={state.search}
-        initialFocus={state.focus}
-        commands={[
-          ...scopeCommands(scopes),
-          ...commandRegistry,
-          ...integrations
-        ]}
-      />
-    )
-  }
-  return <CommandSubpage page={page} {...props} />
-}

@@ -16,6 +16,7 @@ import {
   type AttachmentListParams,
   type AttachmentListPage,
   type AttachmentSort,
+  type AttachmentStatusTotals,
   type AttachmentSummary,
   AttachmentNotUploaded,
   AttachmentTooLarge,
@@ -44,6 +45,7 @@ import {
   inArray,
   isNotNull,
   isNull,
+  lt,
   or,
   sql
 } from "drizzle-orm"
@@ -166,37 +168,13 @@ export const planDedupe = (input: {
 
 const STATUS_ORDER = ["live", "orphaned", "pending"] as const
 
-export const summarizeAttachments = (input: {
-  readonly rows: ReadonlyArray<{
-    readonly objectKey: string
-    readonly byteSize: number
-    readonly status: "pending" | "live" | "orphaned"
-  }>
-}) => {
-  const counts = new Map<string, { count: number; bytes: number }>()
-  const charged = new Set<string>()
-
-  const ordered = [...input.rows].sort(
-    (left, right) =>
-      STATUS_ORDER.indexOf(left.status) - STATUS_ORDER.indexOf(right.status)
+export const summarizeAttachments = (
+  totals: ReadonlyArray<AttachmentStatusTotals>
+) => {
+  const byStatus = STATUS_ORDER.flatMap((status) =>
+    totals.filter((row) => row.status === status)
   )
-
-  for (const row of ordered) {
-    const entry = counts.get(row.status) ?? { count: 0, bytes: 0 }
-    entry.count += 1
-    if (!charged.has(row.objectKey)) {
-      charged.add(row.objectKey)
-      entry.bytes += row.byteSize
-    }
-    counts.set(row.status, entry)
-  }
-
-  const byStatus = STATUS_ORDER.filter((status) => counts.has(status)).map(
-    (status) => ({ status, ...counts.get(status)! })
-  )
-
   const stored = byStatus.filter((row) => row.status !== "pending")
-
   return {
     byStatus,
     count: stored.reduce((total, row) => total + row.count, 0),
@@ -381,30 +359,6 @@ export const planStatuses = (input: {
   }
   return { toLive, toOrphan }
 }
-
-export interface ReapRow {
-  readonly id: string
-  readonly status: "pending" | "live" | "orphaned"
-  readonly createdAt: Date
-  readonly orphanedAt: Date | null
-}
-
-export const planReap = (input: {
-  readonly now: number
-  readonly rows: ReadonlyArray<ReapRow>
-}) =>
-  input.rows
-    .filter((row) => {
-      if (row.status === "pending") {
-        return input.now - row.createdAt.getTime() > PENDING_TTL_MS
-      }
-      if (row.status === "orphaned") {
-        if (row.orphanedAt === null) return false
-        return input.now - row.orphanedAt.getTime() > ORPHAN_GRACE_MS
-      }
-      return false
-    })
-    .map((row) => row.id)
 
 const mapS3Unavailable = (error: { reason: string }) =>
   new StorageError({ reason: error.reason })
@@ -850,11 +804,14 @@ const make = Effect.gen(function* () {
     function* () {
       const { organizationId } = yield* OrgScope
 
-      const rows = yield* db
+      const visible = db
         .select({
-          objectKey: attachmentIndex.objectKey,
+          status: attachmentIndex.status,
           byteSize: attachmentIndex.byteSize,
-          status: attachmentIndex.status
+          charged: sql<boolean>`row_number() over (
+            partition by ${attachmentIndex.objectKey}
+            order by array_position(${sql.param([...STATUS_ORDER])}::text[], ${attachmentIndex.status})
+          ) = 1`.as("charged")
         })
         .from(attachmentIndex)
         .leftJoin(projectIndex, eq(projectIndex.id, attachmentIndex.projectId))
@@ -864,9 +821,22 @@ const make = Effect.gen(function* () {
             libraryAttachmentIsVisible()
           )
         )
+        .as("visible")
+
+      const totals = yield* db
+        .select({
+          status: visible.status,
+          count: sql<number>`count(*)::int`,
+          bytes:
+            sql<number>`coalesce(sum(${visible.byteSize}) filter (where ${visible.charged}), 0)`.mapWith(
+              Number
+            )
+        })
+        .from(visible)
+        .groupBy(visible.status)
         .pipe(Effect.orDie)
 
-      return summarizeAttachments({ rows })
+      return summarizeAttachments(totals)
     }
   )
 
@@ -1164,31 +1134,28 @@ const make = Effect.gen(function* () {
   const reapOnce = Effect.fn("Attachments.reapOnce")(function* () {
     const outsideHiddenProject = sql`not exists (select 1 from ${projectIndex} where ${projectIndex.id} = ${attachmentIndex.projectId} and ${projectIndex.publishedAt} is null)`
     return yield* Effect.gen(function* () {
-      const rows = yield* db
+      const now = yield* Clock.currentTimeMillis
+      const before = (ms: number) =>
+        DateTime.toDate(DateTime.makeUnsafe(now - ms))
+      const candidates = yield* db
         .select()
         .from(attachmentIndex)
         .where(
           and(
-            inArray(attachmentIndex.status, ["pending", "orphaned"]),
+            or(
+              and(
+                eq(attachmentIndex.status, "pending"),
+                lt(attachmentIndex.createdAt, before(PENDING_TTL_MS))
+              ),
+              and(
+                eq(attachmentIndex.status, "orphaned"),
+                lt(attachmentIndex.orphanedAt, before(ORPHAN_GRACE_MS))
+              )
+            ),
             outsideHiddenProject
           )
         )
         .pipe(Effect.orDie)
-
-      const now = yield* Clock.currentTimeMillis
-      const ids = new Set(
-        planReap({
-          now,
-          rows: rows.map((row) => ({
-            id: row.id,
-            status: row.status,
-            createdAt: row.createdAt,
-            orphanedAt: row.orphanedAt
-          }))
-        })
-      )
-
-      const candidates = rows.filter((row) => ids.has(row.id))
 
       const byOrg = new Map<string, Array<(typeof candidates)[number]>>()
       for (const row of candidates) {

@@ -3,7 +3,7 @@ import type { NodeKey } from "lexical"
 import {
   AnimatePresence,
   LayoutGroup,
-  motion,
+  m as motion,
   useReducedMotion
 } from "motion/react"
 import { useLayoutEffect, useRef, type ReactNode } from "react"

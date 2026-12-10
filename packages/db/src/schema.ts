@@ -610,7 +610,8 @@ export const projectGithubRepository = pgTable(
     }).onDelete("cascade"),
     uniqueIndex("project_github_repository_active_repo_uidx")
       .on(t.organizationId, t.repoId)
-      .where(sql`${t.status} = 'active'`)
+      .where(sql`${t.status} = 'active'`),
+    index("project_github_repository_repo_idx").on(t.repoId)
   ]
 )
 
@@ -888,7 +889,11 @@ export const everhourTimeAttribution = pgTable(
       t.projectIntegrationLinkId,
       t.ticketId
     ),
-    index("everhour_time_attribution_time_idx").on(t.everhourTimeId)
+    index("everhour_time_attribution_time_idx").on(t.everhourTimeId),
+    index("everhour_time_attribution_group_idx").on(
+      t.projectIntegrationLinkId,
+      t.groupId
+    )
   ]
 )
 
@@ -965,7 +970,45 @@ export const ticketIndex = pgTable(
     index("ticket_index_moved_from_idx").using("gin", t.movedFrom),
     index("ticket_index_parent_idx").on(t.projectId, t.parent),
     index("ticket_index_sprint_idx").on(t.projectId, t.sprintId),
-    index("ticket_index_rank_idx").on(t.projectId, sql`${t.rank} collate "C"`)
+    index("ticket_index_rank_idx").on(t.projectId, sql`${t.rank} collate "C"`),
+    index("ticket_index_title_trgm_idx").using(
+      "gin",
+      sql`replace(lower(${t.title}), 'ς', 'σ') gin_trgm_ops`
+    ),
+    index("ticket_index_ticket_id_trgm_idx").using(
+      "gin",
+      sql`lower(${t.ticketId}) gin_trgm_ops`
+    ),
+    index("ticket_index_tags_idx").using("gin", t.tags),
+    index("ticket_index_active_status_idx")
+      .on(t.projectId, t.status)
+      .where(sql`${t.archivedAt} is null`),
+    index("ticket_index_active_created_by_idx")
+      .on(t.projectId, t.createdBy)
+      .where(sql`${t.archivedAt} is null`),
+    index("ticket_index_active_type_idx")
+      .on(t.projectId, t.type)
+      .where(sql`${t.archivedAt} is null`),
+    index("ticket_index_active_updated_idx")
+      .on(
+        t.projectId,
+        t.updatedAt.desc().nullsFirst(),
+        t.ticketId.desc().nullsFirst()
+      )
+      .where(sql`${t.archivedAt} is null`),
+    index("ticket_index_active_created_idx")
+      .on(
+        t.projectId,
+        t.createdAt.desc().nullsFirst(),
+        t.ticketId.desc().nullsFirst()
+      )
+      .where(sql`${t.archivedAt} is null`),
+    index("ticket_index_merged_pr_base_idx")
+      .on(t.projectId, t.prBase)
+      .where(sql`${t.prState} = 'merged'`),
+    index("ticket_index_active_branch_idx")
+      .on(t.projectId, t.ticketId)
+      .where(sql`${t.branch} is not null and ${t.archivedAt} is null`)
   ]
 )
 
@@ -1045,7 +1088,18 @@ export const ticketRelationIndex = pgTable(
       columns: [t.projectId, t.fromTicketId],
       foreignColumns: [ticketIndex.projectId, ticketIndex.ticketId]
     }).onDelete("cascade"),
-    index("ticket_relation_index_to_idx").on(t.projectId, t.toTicketId)
+    index("ticket_relation_index_from_kind_idx").on(
+      t.projectId,
+      t.fromTicketId,
+      t.kind,
+      t.toTicketId
+    ),
+    index("ticket_relation_index_to_idx").on(
+      t.projectId,
+      t.toTicketId,
+      t.kind,
+      t.fromTicketId
+    )
   ]
 )
 
@@ -1094,7 +1148,12 @@ export const commentIndex = pgTable(
       sql`${t.origin} <> 'native' or ${t.authorKind} = 'user'`
     ),
     index("comment_index_ticket_idx").on(t.projectId, t.ticketId, t.createdAt),
-    index("comment_index_author_idx").on(t.authorId, t.projectId, t.ticketId)
+    index("comment_index_author_idx").on(
+      t.authorId,
+      t.projectId,
+      t.ticketId,
+      t.createdAt.desc().nullsFirst()
+    )
   ]
 )
 
@@ -1185,6 +1244,12 @@ export const ticketActivity = pgTable(
       sql`(${t.change}->>'kind')`,
       t.occurredAt,
       t.seq
+    ),
+    index("ticket_activity_project_kind_idx").on(
+      t.projectId,
+      sql`(${t.change}->>'kind')`,
+      t.occurredAt,
+      t.ticketId
     ),
     index("ticket_activity_actor_user_idx")
       .on(t.actorUserId)
@@ -1292,7 +1357,11 @@ export const inboxEntry = pgTable(
     index("inbox_entry_user_active_idx")
       .on(t.userId, t.latestAt, t.id)
       .where(sql`${t.state} <> 'cleared'`),
-    index("inbox_entry_user_latest_idx").on(t.userId, t.latestAt, t.id)
+    index("inbox_entry_user_latest_idx").on(t.userId, t.latestAt, t.id),
+    index("inbox_entry_project_member_idx").on(t.projectId, t.userId),
+    index("inbox_entry_user_unread_idx")
+      .on(t.userId, t.projectId)
+      .where(sql`${t.state} = 'unread'`)
   ]
 )
 

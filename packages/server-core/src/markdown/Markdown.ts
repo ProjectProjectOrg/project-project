@@ -7,10 +7,12 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
+import * as Option from "effect/Option"
 import * as Path from "effect/Path"
 import * as Schema from "effect/Schema"
 
 import { splitDescriptionAndCommentsRegion } from "../comments/comments-region"
+import { type FileCache, createFileCache } from "./fileCache"
 import {
   markdownFileContent,
   parseMarkdownFile,
@@ -223,6 +225,15 @@ const SAFE_SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
 const LEGACY_TEMPLATES_FOLDER = "templates"
 
+const FILE_CACHE_CAPACITY = 2_000
+
+const fileStamp = (info: FileSystem.File.Info) =>
+  Option.match(info.mtime, {
+    onNone: () => undefined,
+    onSome: (mtime) =>
+      `${Option.getOrElse(info.ino, () => "")}:${mtime.getTime()}:${info.size}`
+  })
+
 function ensureSafeSlug(slug: string) {
   if (!SAFE_SLUG.test(slug)) {
     return Effect.fail(
@@ -251,6 +262,68 @@ const make = Effect.gen(function* () {
     )
   )
 
+  const documents = createFileCache<ParsedMarkdown>(FILE_CACHE_CAPACITY)
+  const libraryFiles = createFileCache<LibraryFile>(FILE_CACHE_CAPACITY)
+
+  const forget = (target: string) => {
+    const matches = (file: string) =>
+      file === target || file.startsWith(`${target}${path.sep}`)
+    documents.invalidate(matches)
+    libraryFiles.invalidate(matches)
+  }
+
+  const forgetting =
+    (target: string) =>
+    <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+      effect.pipe(Effect.ensuring(Effect.sync(() => forget(target))))
+
+  const cachedRead = <A, E>(
+    cache: FileCache<A>,
+    file: string,
+    load: Effect.Effect<A, E>
+  ) =>
+    Effect.gen(function* () {
+      const since = cache.epoch()
+      const stamp = fileStamp(yield* fs.stat(file))
+      const hit = stamp === undefined ? undefined : cache.lookup(file, stamp)
+      if (hit !== undefined) return hit.value
+      const value = yield* load
+      if (stamp !== undefined) cache.store(file, stamp, value, since)
+      return value
+    })
+
+  const readFailed =
+    (file: string) => (cause: Effect.Error<ReturnType<typeof fs.stat>>) =>
+      Match.value(cause.reason).pipe(
+        Match.tag("NotFound", () => new NotFound()),
+        Match.orElse(
+          () => new MarkdownError({ cause, message: `read failed: ${file}` })
+        )
+      )
+
+  const loadParsedFile = (file: string) =>
+    fs.readFileString(file, "utf8").pipe(
+      Effect.mapError(readFailed(file)),
+      Effect.flatMap((raw) =>
+        Effect.try({
+          try: () => parseMarkdownFile(raw),
+          catch: (cause) =>
+            new MarkdownError({ cause, message: `parse failed: ${file}` })
+        })
+      ),
+      Effect.map(
+        (parsed) =>
+          ({ data: parsed.data, body: parsed.content }) satisfies ParsedMarkdown
+      )
+    )
+
+  const readParsedFile = (file: string) =>
+    cachedRead(documents, file, loadParsedFile(file)).pipe(
+      Effect.catchTag("PlatformError", (cause) =>
+        Effect.fail(readFailed(file)(cause))
+      )
+    )
+
   const projectDir = (orgSlug: string, slug: string) =>
     path.join(absoluteRoot, "orgs", orgSlug, "projects", slug)
 
@@ -268,43 +341,16 @@ const make = Effect.gen(function* () {
     slug: string
   ) {
     yield* ensureSafeOrgAndProject(orgSlug, slug)
-    const file = projectFilePath(orgSlug, slug)
-    const raw = yield* fs.readFileString(file, "utf8").pipe(
-      Effect.mapError((cause) =>
-        Match.value(cause.reason).pipe(
-          Match.tag("NotFound", () => new NotFound()),
-          Match.orElse(
-            () => new MarkdownError({ cause, message: `read failed: ${file}` })
-          )
-        )
-      )
-    )
-    const parsed = yield* Effect.try({
-      try: () => parseMarkdownFile(raw),
-      catch: (cause) =>
-        new MarkdownError({ cause, message: `parse failed: ${file}` })
-    })
-    return {
-      data: parsed.data,
-      body: parsed.content
-    }
+    return yield* readParsedFile(projectFilePath(orgSlug, slug))
   })
 
   const readProjectFileRaw = Effect.fn("Markdown.readProjectFileRaw")(
     function* (orgSlug: string, slug: string) {
       yield* ensureSafeOrgAndProject(orgSlug, slug)
       const file = projectFilePath(orgSlug, slug)
-      const content = yield* fs.readFileString(file, "utf8").pipe(
-        Effect.mapError((cause) =>
-          Match.value(cause.reason).pipe(
-            Match.tag("NotFound", () => new NotFound()),
-            Match.orElse(
-              () =>
-                new MarkdownError({ cause, message: `read failed: ${file}` })
-            )
-          )
-        )
-      )
+      const content = yield* fs
+        .readFileString(file, "utf8")
+        .pipe(Effect.mapError(readFailed(file)))
       return {
         path: `orgs/${orgSlug}/projects/${slug}/project.md`,
         content
@@ -330,14 +376,13 @@ const make = Effect.gen(function* () {
             new MarkdownError({ cause, message: `write failed: ${file}` })
         )
       )
-    yield* fs
-      .writeFileString(file, content)
-      .pipe(
-        Effect.mapError(
-          (cause) =>
-            new MarkdownError({ cause, message: `write failed: ${file}` })
-        )
-      )
+    yield* fs.writeFileString(file, content).pipe(
+      Effect.mapError(
+        (cause) =>
+          new MarkdownError({ cause, message: `write failed: ${file}` })
+      ),
+      forgetting(file)
+    )
   })
 
   const removeProjectDir = Effect.fn("Markdown.removeProjectDir")(function* (
@@ -346,14 +391,13 @@ const make = Effect.gen(function* () {
   ) {
     yield* ensureSafeOrgAndProject(orgSlug, slug)
     const dir = projectDir(orgSlug, slug)
-    yield* fs
-      .remove(dir, { recursive: true, force: true })
-      .pipe(
-        Effect.mapError(
-          (cause) =>
-            new MarkdownError({ cause, message: `remove failed: ${dir}` })
-        )
-      )
+    yield* fs.remove(dir, { recursive: true, force: true }).pipe(
+      Effect.mapError(
+        (cause) =>
+          new MarkdownError({ cause, message: `remove failed: ${dir}` })
+      ),
+      forgetting(dir)
+    )
   })
 
   const isSafeTicketId = Schema.is(TicketId)
@@ -388,26 +432,7 @@ const make = Effect.gen(function* () {
   ) {
     yield* ensureSafeOrgAndProject(orgSlug, slug)
     yield* ensureSafeId(id)
-    const file = ticketFilePath(orgSlug, slug, id)
-    const raw = yield* fs.readFileString(file, "utf8").pipe(
-      Effect.mapError((cause) =>
-        Match.value(cause.reason).pipe(
-          Match.tag("NotFound", () => new NotFound()),
-          Match.orElse(
-            () => new MarkdownError({ cause, message: `read failed: ${file}` })
-          )
-        )
-      )
-    )
-    const parsed = yield* Effect.try({
-      try: () => parseMarkdownFile(raw),
-      catch: (cause) =>
-        new MarkdownError({ cause, message: `parse failed: ${file}` })
-    })
-    return {
-      data: parsed.data,
-      body: parsed.content
-    }
+    return yield* loadParsedFile(ticketFilePath(orgSlug, slug, id))
   })
 
   const readTicketParts = Effect.fn("Markdown.readTicketParts")(function* (
@@ -428,16 +453,9 @@ const make = Effect.gen(function* () {
     yield* ensureSafeOrgAndProject(orgSlug, slug)
     yield* ensureSafeId(id)
     const file = ticketFilePath(orgSlug, slug, id)
-    const content = yield* fs.readFileString(file, "utf8").pipe(
-      Effect.mapError((cause) =>
-        Match.value(cause.reason).pipe(
-          Match.tag("NotFound", () => new NotFound()),
-          Match.orElse(
-            () => new MarkdownError({ cause, message: `read failed: ${file}` })
-          )
-        )
-      )
-    )
+    const content = yield* fs
+      .readFileString(file, "utf8")
+      .pipe(Effect.mapError(readFailed(file)))
     return {
       path: `orgs/${orgSlug}/projects/${slug}/tickets/${id}.md`,
       content
@@ -676,26 +694,7 @@ const make = Effect.gen(function* () {
   ) {
     yield* ensureSafeOrgAndProject(orgSlug, slug)
     yield* ensureSafeGroupId(id)
-    const file = groupFilePath(orgSlug, slug, id)
-    const raw = yield* fs.readFileString(file, "utf8").pipe(
-      Effect.mapError((cause) =>
-        Match.value(cause.reason).pipe(
-          Match.tag("NotFound", () => new NotFound()),
-          Match.orElse(
-            () => new MarkdownError({ cause, message: `read failed: ${file}` })
-          )
-        )
-      )
-    )
-    const parsed = yield* Effect.try({
-      try: () => parseMarkdownFile(raw),
-      catch: (cause) =>
-        new MarkdownError({ cause, message: `parse failed: ${file}` })
-    })
-    return {
-      data: parsed.data,
-      body: parsed.content
-    }
+    return yield* readParsedFile(groupFilePath(orgSlug, slug, id))
   })
 
   const readGroupFileRaw = Effect.fn("Markdown.readGroupFileRaw")(function* (
@@ -706,16 +705,9 @@ const make = Effect.gen(function* () {
     yield* ensureSafeOrgAndProject(orgSlug, slug)
     yield* ensureSafeGroupId(id)
     const file = groupFilePath(orgSlug, slug, id)
-    const content = yield* fs.readFileString(file, "utf8").pipe(
-      Effect.mapError((cause) =>
-        Match.value(cause.reason).pipe(
-          Match.tag("NotFound", () => new NotFound()),
-          Match.orElse(
-            () => new MarkdownError({ cause, message: `read failed: ${file}` })
-          )
-        )
-      )
-    )
+    const content = yield* fs
+      .readFileString(file, "utf8")
+      .pipe(Effect.mapError(readFailed(file)))
     return {
       path: `orgs/${orgSlug}/projects/${slug}/groups/${id}.md`,
       content
@@ -754,7 +746,8 @@ const make = Effect.gen(function* () {
               })
           )
         )
-      )
+      ),
+      forgetting(file)
     )
   })
 
@@ -769,14 +762,13 @@ const make = Effect.gen(function* () {
     yield* ensureSafeGroupId(id)
     const file = groupFilePath(orgSlug, slug, id)
     const content = markdownFileContent(frontmatter, body)
-    yield* fs
-      .writeFileString(file, content)
-      .pipe(
-        Effect.mapError(
-          (cause) =>
-            new MarkdownError({ cause, message: `write failed: ${file}` })
-        )
-      )
+    yield* fs.writeFileString(file, content).pipe(
+      Effect.mapError(
+        (cause) =>
+          new MarkdownError({ cause, message: `write failed: ${file}` })
+      ),
+      forgetting(file)
+    )
   })
 
   const writeGroupFileIfExists = Effect.fn("Markdown.writeGroupFileIfExists")(
@@ -800,14 +792,13 @@ const make = Effect.gen(function* () {
           )
         )
       if (!exists) return yield* new NotFound()
-      yield* fs
-        .writeFileString(file, content)
-        .pipe(
-          Effect.mapError(
-            (cause) =>
-              new MarkdownError({ cause, message: `write failed: ${file}` })
-          )
-        )
+      yield* fs.writeFileString(file, content).pipe(
+        Effect.mapError(
+          (cause) =>
+            new MarkdownError({ cause, message: `write failed: ${file}` })
+        ),
+        forgetting(file)
+      )
     }
   )
 
@@ -831,7 +822,8 @@ const make = Effect.gen(function* () {
               })
           )
         )
-      )
+      ),
+      forgetting(file)
     )
   })
 
@@ -904,8 +896,14 @@ const make = Effect.gen(function* () {
 
   const readLibraryFile = (dir: string, key: string) => {
     const file = path.join(dir, `${key}.md`)
-    return fs.readFileString(file, "utf8").pipe(
-      Effect.map((content) => [{ key, content }]),
+    return cachedRead(
+      libraryFiles,
+      file,
+      fs
+        .readFileString(file, "utf8")
+        .pipe(Effect.map((content) => ({ key, content }) satisfies LibraryFile))
+    ).pipe(
+      Effect.map((entry) => [entry]),
       Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed([])),
       Effect.mapError(
         (cause) => new MarkdownError({ cause, message: `read failed: ${file}` })
@@ -968,7 +966,8 @@ const make = Effect.gen(function* () {
       Effect.mapError(
         (cause) =>
           new MarkdownError({ cause, message: `remove failed: ${dir}` })
-      )
+      ),
+      forgetting(dir)
     )
   })
 
@@ -1020,7 +1019,10 @@ const make = Effect.gen(function* () {
         .pipe(Effect.mapError(failed))
       yield* fs.rename(temporary, file).pipe(Effect.mapError(failed))
     }).pipe(
-      Effect.ensuring(fs.remove(temporary, { force: true }).pipe(Effect.ignore))
+      Effect.ensuring(
+        fs.remove(temporary, { force: true }).pipe(Effect.ignore)
+      ),
+      forgetting(file)
     )
   })
 
@@ -1104,7 +1106,8 @@ const make = Effect.gen(function* () {
             cause,
             message: `remove failed: ${file}`
           })
-      )
+      ),
+      forgetting(file)
     )
   })
 

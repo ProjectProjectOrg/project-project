@@ -125,6 +125,14 @@ type StackedTicketEntry = TicketIndex.TicketGitEntry &
     stack: ReadonlyArray<TicketBranchEntry>
   }>
 
+const everyTicket = () => true
+
+const hasGit = (ticket: StackedTicketEntry) =>
+  ticket.branch !== null || ticket.stack.length > 0
+
+const onlyTicket = (ticketId: string) => (ticket: StackedTicketEntry) =>
+  ticket.id === ticketId
+
 const sameStack = Schema.toEquivalence(Schema.Array(TicketBranchEntry))
 
 type GitHubReadFailure = RepoGone | RateLimited | GitHubError
@@ -1252,12 +1260,14 @@ const make = Effect.gen(function* () {
     )
   })
 
-  const readGitStates = Effect.fn("TicketGit.readGitStates")(function* () {
+  const readGitStates = Effect.fn("TicketGit.readGitStates")(function* (
+    include: (ticket: StackedTicketEntry) => boolean
+  ) {
     const scope = yield* ProjectScope
     const repositories = yield* projectGithubLinks.integrations()
     if (repositories.length === 0) return notConnected
 
-    const tickets = yield* stackedTickets(scope)
+    const tickets = (yield* stackedTickets(scope)).filter(include)
     const repositoryOf = (ticket: StackedTicketEntry) =>
       ProjectGithub.integrationForRepo(repositories, ticket.repoId)
     const byNumber = yield* storedSnapshots(repositories, tickets)
@@ -1777,7 +1787,7 @@ const make = Effect.gen(function* () {
       active.map((ticket) => ticket.id),
       false
     )
-    const stateNow = yield* readGitStates()
+    const stateNow = yield* readGitStates(everyTicket)
     const linked = discovery.linked
     return {
       ...mergeGitStates([refreshed, statusOnly(discovery.status)]),
@@ -1823,7 +1833,7 @@ const make = Effect.gen(function* () {
     ticketId: string
   ) {
     const refreshed = yield* refreshTickets([ticketId], false)
-    const stateNow = yield* readGitStates()
+    const stateNow = yield* readGitStates(onlyTicket(ticketId))
     return {
       ...refreshed,
       states: { ...stateNow.states, ...refreshed.states },
@@ -1836,11 +1846,11 @@ const make = Effect.gen(function* () {
     options: Readonly<{ sync: boolean }>
   ) {
     if (ticketId === undefined) {
-      return yield* options.sync ? syncGitStates() : readGitStates()
+      return yield* options.sync ? syncGitStates() : readGitStates(everyTicket)
     }
     const all: GitStatesResponse = yield* options.sync
       ? refreshTicket(ticketId)
-      : readGitStates()
+      : readGitStates(onlyTicket(ticketId))
     const single = all.states[ticketId]
     const stack = all.stacks?.[ticketId]
     return {
@@ -1869,7 +1879,7 @@ const make = Effect.gen(function* () {
     stackBranch: (id, input) => markingDue(id)(stackBranch(id, input)),
     unstackBranch,
     getGitState,
-    listGitStates: readGitStates,
+    listGitStates: () => readGitStates(hasGit),
     syncGitStates,
     refreshDue,
     discoverDue

@@ -39,6 +39,7 @@ export const ChangelogHandlerLive = HttpApiBuilder.group(
       const path = yield* Config.String("CHANGELOG_PATH").pipe(
         Config.withDefault("changelog.json")
       )
-      return handlers.handle("get", () => readChangelog(path))
+      const changelog = yield* Effect.cached(readChangelog(path))
+      return handlers.handle("get", () => changelog)
     })
 )

@@ -11,16 +11,7 @@ import {
   type TagChoice
 } from "./draft"
 import type { PeopleChoice } from "./people"
-
-export const jiraSetupSections = [
-  "people",
-  "statuses",
-  "types",
-  "priorities",
-  "tags",
-  "sprints",
-  "destination"
-] as const
+import { jiraSetupSections } from "./search"
 
 export type JiraSetupSection = (typeof jiraSetupSections)[number]
 

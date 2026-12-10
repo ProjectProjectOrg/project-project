@@ -47,6 +47,7 @@ import { InListRow } from "./inListRow"
 import { ParentPrefix } from "./ParentPrefix"
 import { useRowSettings } from "./RowSettings"
 import { RowSources } from "./rowSources"
+import { sameRowProps } from "./sameRowProps"
 import { SprintField } from "./SprintField"
 import { StatusGlyph, statusFieldLabel } from "./StatusField"
 import { useRowSelectionState } from "./TicketSelection"
@@ -291,20 +292,6 @@ function RowPriority({ priority }: Readonly<{ priority: Ticket["priority"] }>) {
     >
       <Icon className={cn("size-3.5", meta.className)} strokeWidth={1.75} />
     </button>
-  )
-}
-
-// After a change the list refetches and hands every row a new ticket
-// object, changed or not; a row renders again only when its ticket's
-// contents did (Ticket is plain data, so JSON compares it), or any other
-// prop changed.
-const sameRowProps = (previous: RowProps, next: RowProps) => {
-  const keys = new Set([...Object.keys(previous), ...Object.keys(next)])
-  return [...keys].every((key) =>
-    key === "ticket"
-      ? previous.ticket === next.ticket ||
-        JSON.stringify(previous.ticket) === JSON.stringify(next.ticket)
-      : Reflect.get(previous, key) === Reflect.get(next, key)
   )
 }
 

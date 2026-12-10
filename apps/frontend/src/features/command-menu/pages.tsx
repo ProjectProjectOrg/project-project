@@ -25,7 +25,6 @@ import {
   type SprintPageProps
 } from "@/features/sprints/components/SprintCommandPages"
 import { SprintPlanPage } from "@/features/sprints/components/SprintPlanPage"
-import { TicketT3CodeStartPage } from "@/features/t3code/components/StartTicketPage"
 import { TicketAssigneeCommands } from "@/features/tickets/components/command-pages/TicketAssigneeCommands"
 import {
   TicketArchivePage,
@@ -55,6 +54,13 @@ import { MarkDuplicatePage } from "@/features/tickets/components/MarkDuplicatePa
 import { MarkAsCommands } from "@/features/tickets/components/ticket-marks/MarkAsCommands"
 import { MarkTicketCommand } from "@/features/tickets/components/ticket-marks/MarkTicketCommand"
 import type { MarkPickKind } from "@/features/tickets/lib/relationGroups"
+import { deferredComponent } from "@/lib/deferredComponent"
+
+const { Component: TicketT3CodeStartPage } = deferredComponent(() =>
+  import("@/features/t3code/components/StartTicketPage").then(
+    (mod) => mod.TicketT3CodeStartPage
+  )
+)
 
 import { SettingsCommands } from "./components/SettingsCommands"
 import { ShortcutSheetPage } from "./components/ShortcutSheet"

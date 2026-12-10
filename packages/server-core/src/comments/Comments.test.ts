@@ -6,7 +6,7 @@ import { it } from "@effect/vitest"
 import { DbLive, migrationsFolder, PgLive } from "@pp/db"
 import { commentIndex } from "@pp/db/schema"
 import { EMPTY_TICKET_RELATIONS } from "@pp/shared"
-import { ActivityActor, CommentId, ProjectScope } from "@pp/shared"
+import { ActivityActor, CommentId, NotFound, ProjectScope } from "@pp/shared"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import * as DateTime from "effect/DateTime"
@@ -106,6 +106,7 @@ const FakeTicketIndex = Layer.succeed(TicketIndex.TicketIndex, {
   findTicketIdsByStatus: () => unexpected("TicketIndex.findTicketIdsByStatus"),
   upsertTicket: () => unexpected("TicketIndex.upsertTicket"),
   relationsOf: () => Effect.succeed(EMPTY_TICKET_RELATIONS),
+  relationsOfMany: () => Effect.succeed(new Map()),
   relationEdges: () => Effect.succeed([]),
   deleteTicket: () => unexpected("TicketIndex.deleteTicket")
 } satisfies TicketIndex.TicketIndex["Service"])
@@ -129,30 +130,13 @@ const author = {
   email: "user@example.com",
   name: "User",
   username: "user",
-  image: null,
-  createdAt: at("2026-01-01T00:00:00.000Z"),
-  activeOrgSlug: "org",
-  personalGithub: { connected: false },
-  settings: {
-    avatarSource: null,
-    editorPreference: "github" as const,
-    chipColors: "flat" as const
-  },
-  personalEverhour: {
-    connected: false,
-    everhourUserId: null,
-    name: null,
-    email: null,
-    lastVerifiedAt: null,
-    lastCheckError: null
-  },
-  avatarOptions: []
+  image: null
 }
 
 const FakeUsers = Layer.succeed(Users.Users, {
   findByEmail: () => unexpected("Users.findByEmail"),
-  findManyByIds: () => unexpected("Users.findManyByIds"),
-  fullByIds: () => Effect.succeed([author])
+  findManyByIds: () => Effect.succeed([author]),
+  identitiesByIds: () => unexpected("Users.identitiesByIds")
 } satisfies Users.Users["Service"])
 
 const FakeDb = databaseLayer(({ sql }) =>
@@ -507,6 +491,52 @@ it.effect(
     }).pipe(Effect.provide(layer))
   }
 )
+
+it.effect("prepareList gives each ticket its own comments", () => {
+  const at = DateTime.toDate(DateTime.makeUnsafe("2026-05-07T10:00:00.000Z"))
+  const withComment = (id: string, commentId: string) => ({
+    ...makeTicketDocument(id),
+    commentsRegion: serializeCommentsRegion([
+      {
+        id: commentId,
+        author: { kind: "user", userId: "user-1" },
+        origin: "native",
+        createdAt: at,
+        editedAt: null,
+        body: commentId
+      }
+    ])
+  })
+  const documents = new Map([
+    ["T-1", withComment("T-1", "c_one")],
+    ["T-2", withComment("T-2", "c_two")]
+  ])
+  const layer = makeLayer(
+    makeTicketDocs(),
+    databaseLayer(({ sql }) =>
+      Effect.succeed(
+        sql.startsWith("select")
+          ? [
+              commentRow({ id: "c_one", ticketId: "T-1" }),
+              commentRow({ id: "c_two", ticketId: "T-2" })
+            ]
+          : []
+      )
+    )
+  )
+
+  return Effect.gen(function* () {
+    const comments = yield* Comments.Comments
+    const ids = ["T-1", "T-2", "T-3"].map((id) => ticketId(id))
+    const list = yield* comments.prepareList(ids, (id) => {
+      const found = documents.get(id)
+      return found ? Effect.succeed(found) : Effect.fail(new NotFound())
+    })
+    expect((yield* list(ids[0])).map(({ body }) => body)).toEqual(["c_one"])
+    expect((yield* list(ids[1])).map(({ body }) => body)).toEqual(["c_two"])
+    expect(yield* Effect.flip(list(ids[2]))).toBeInstanceOf(NotFound)
+  }).pipe(Effect.provide(layer))
+})
 
 it.effect(
   "imports Jira history with complete bodies and exact timestamps",

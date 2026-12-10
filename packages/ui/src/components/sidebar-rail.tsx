@@ -1,5 +1,5 @@
 import type { useRender } from "@base-ui/react/use-render"
-import { LayoutGroup, motion } from "motion/react"
+import { LayoutGroup, m as motion } from "motion/react"
 import {
   createContext,
   use,

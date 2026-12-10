@@ -3,7 +3,7 @@ import {
   attachmentFileFormat,
   type AttachmentFileFormat
 } from "@pp/shared"
-import { motion } from "motion/react"
+import { m as motion } from "motion/react"
 import { useEffect, useId, useState, type ReactNode } from "react"
 
 import { transitions } from "../lib/springs"

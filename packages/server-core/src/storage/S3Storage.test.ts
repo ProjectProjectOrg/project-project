@@ -230,3 +230,51 @@ describe("S3 failure classification", () => {
     )
   })
 })
+
+describe("client pooling", () => {
+  it.effect(
+    "reuses one client per connection and destroys them when the layer closes",
+    () => {
+      const connection = {
+        endpoint: "https://storage.example.test",
+        bucket: "test",
+        region: "auto",
+        keyPrefix: null,
+        forcePathStyle: true,
+        accessKeyId: "test",
+        secretAccessKey: "test"
+      }
+      const clients = new Set<S3Client>()
+      const send = vi
+        .spyOn(S3Client.prototype, "send")
+        .mockImplementation(function (this: S3Client) {
+          clients.add(this)
+          return Promise.resolve({ $metadata: {} })
+        })
+      const destroy = vi.spyOn(S3Client.prototype, "destroy")
+
+      return Effect.gen(function* () {
+        const storage = yield* S3Storage.S3Storage
+        yield* storage.checkConnection(connection)
+        yield* storage.checkConnection({ ...connection, bucket: "other" })
+        yield* storage.checkConnection({
+          ...connection,
+          secretAccessKey: "rotated"
+        })
+        expect(clients.size).toBe(2)
+        expect(destroy).not.toHaveBeenCalled()
+      }).pipe(
+        Effect.provide(S3Storage.layer),
+        Effect.andThen(
+          Effect.sync(() => expect(destroy).toHaveBeenCalledTimes(2))
+        ),
+        Effect.ensuring(
+          Effect.sync(() => {
+            send.mockRestore()
+            destroy.mockRestore()
+          })
+        )
+      )
+    }
+  )
+})

@@ -1,8 +1,11 @@
+import { useAtomValue } from "@effect/atom-react"
 import type { TicketListQuery } from "@pp/shared"
 import { FilterX, SlidersHorizontal } from "@pp/ui/icons"
 import { useMemo } from "react"
 
+import { commandMenuState } from "@/features/command-menu/atoms/commandMenu"
 import { useCommandScope } from "@/features/command-menu/hooks/useCommandScope"
+import { CommandMenuState } from "@/features/command-menu/lib/commandMenu"
 import { Command } from "@/features/command-menu/lib/commands"
 import {
   FILTER_DIMENSION_META,
@@ -33,7 +36,8 @@ export function ViewFilterCommandScope({
   onQueryChange: (query: TicketListQuery) => void
   onQueryPrefetch: (query: TicketListQuery) => void
 }>) {
-  const options = useFilterOptions(dimensions, query)
+  const menuOpen = CommandMenuState.$is("open")(useAtomValue(commandMenuState))
+  const options = useFilterOptions(dimensions, query, menuOpen)
   const scope = useMemo(() => {
     const toggle = (choice: FilterChoice) =>
       onQueryChange({ ...query, ...toggleChoice(query, choice) })

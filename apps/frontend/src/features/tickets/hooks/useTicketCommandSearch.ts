@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react"
 import type { TicketTextHit, TicketTitle } from "@pp/shared"
 import { useDebouncedValue } from "@tanstack/react-pacer"
 import * as Result from "effect/reactivity/AsyncResult"
+import * as Atom from "effect/reactivity/Atom"
 import { useState } from "react"
 
 import type { CommandContext } from "@/features/command-menu/lib/commands"
@@ -31,6 +32,10 @@ const NO_TEXT: ShownText = { query: "", hits: [] }
 type FinishedText = ReadonlyMap<string, ReadonlyArray<TicketTextHit>>
 
 const NO_FINISHED: FinishedText = new Map()
+
+const idleRecentTickets = Atom.make<
+  Atom.Type<ReturnType<typeof recentTickets>>
+>(Result.initial())
 
 const RECENT_LIMIT = 6
 const PROJECT_BONUS = 20
@@ -92,7 +97,8 @@ function matchingTextHits(
 
 export function useTicketCommandSearch(
   { orgSlug, projectSlug }: CommandContext,
-  search: string
+  search: string,
+  prewarm: boolean
 ) {
   const query = search.trim()
   const inProject = projectSlug !== null && query !== ""
@@ -114,7 +120,7 @@ export function useTicketCommandSearch(
       : idleTicketTextSearch
   )
   const recentResult = useAtomValue(
-    recentTickets(recentTicketsRequest(orgSlug))
+    prewarm ? idleRecentTickets : recentTickets(recentTicketsRequest(orgSlug))
   )
   const [shownText, setShownText] = useState<ShownText>(NO_TEXT)
   const arrived =

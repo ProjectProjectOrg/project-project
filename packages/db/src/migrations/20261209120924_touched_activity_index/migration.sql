@@ -1,0 +1,1 @@
+CREATE INDEX "ticket_activity_project_kind_idx" ON "ticket_activity" ("project_id",("change"->>'kind'),"occurred_at","ticket_id");

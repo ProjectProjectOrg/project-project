@@ -6,7 +6,7 @@
 import { mergeProps } from "@base-ui/react/merge-props"
 import { useRender } from "@base-ui/react/use-render"
 import type { AppHotkey } from "@tanstack/react-hotkeys"
-import { AnimatePresence, motion, type Transition } from "motion/react"
+import { AnimatePresence, m as motion, type Transition } from "motion/react"
 import * as React from "react"
 import { createPortal } from "react-dom"
 

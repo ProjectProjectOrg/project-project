@@ -11,7 +11,7 @@ import {
   TagName,
   TicketId,
   TicketStatus,
-  type User,
+  type UserSummary,
   UserId,
   ProjectScope,
   TicketChanged
@@ -211,30 +211,13 @@ const fakeUser = (id: string) =>
     email: `${id}@example.com`,
     name: id,
     username: null,
-    image: null,
-    createdAt: DateTime.toDate(DateTime.makeUnsafe("2026-01-01T00:00:00.000Z")),
-    activeOrgSlug: null,
-    personalGithub: { connected: false },
-    settings: {
-      avatarSource: null,
-      editorPreference: "github",
-      chipColors: "flat"
-    },
-    personalEverhour: {
-      connected: false,
-      everhourUserId: null,
-      name: null,
-      email: null,
-      lastVerifiedAt: null,
-      lastCheckError: null
-    },
-    avatarOptions: []
-  }) satisfies User
+    image: null
+  }) satisfies UserSummary
 
 const FakeUsers = Layer.succeed(Users.Users, {
   findByEmail: () => unexpected("Users.findByEmail"),
-  findManyByIds: () => unexpected("Users.findManyByIds"),
-  fullByIds: (ids) => Effect.succeed(ids.map(fakeUser))
+  findManyByIds: (ids) => Effect.succeed(ids.map(fakeUser)),
+  identitiesByIds: () => unexpected("Users.identitiesByIds")
 } satisfies Users.Users["Service"])
 
 const FakeTicketIndex = Layer.succeed(TicketIndex.TicketIndex, {
@@ -281,6 +264,7 @@ const FakeTicketIndex = Layer.succeed(TicketIndex.TicketIndex, {
       return Effect.void
     }),
   relationsOf: () => Effect.succeed(EMPTY_TICKET_RELATIONS),
+  relationsOfMany: () => Effect.succeed(new Map()),
   relationEdges: () => Effect.succeed([]),
   deleteTicket: () => Effect.void
 } satisfies TicketIndex.TicketIndex["Service"])
@@ -331,7 +315,7 @@ const FakeDb = databaseLayer(({ sql }) =>
 )
 
 const PassthroughLibrary = Layer.mock(Library.Library, {
-  resolveSynced: (_orgSlug, _slug, body) => Effect.succeed(body),
+  syncedResolver: () => Effect.succeed((body) => Effect.succeed(body)),
   typeKeys: () => Effect.succeed(new Set<string>(BUILTIN_TYPE_KEYS)),
   expandForCreate: () => Effect.succeed({ body: "", priority: null, tags: [] })
 })

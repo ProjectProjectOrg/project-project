@@ -8,7 +8,7 @@ import {
   type StagedInbox,
   type StagedInboxDelivery
 } from "@pp/db/schema"
-import { and, eq, inArray, ne, sql } from "drizzle-orm"
+import { and, eq, inArray, isNull, ne, notInArray, sql } from "drizzle-orm"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 
@@ -39,21 +39,38 @@ const slot = (userId: string, key: string) => `${userId}\u0000${key}`
 
 type Slot = Readonly<{ userId: string; key: string; value: EntryValue }>
 
-const loadEntries = (db: Database, projectId: string, ticketId: string) =>
+const groupByTicket = <A>(
+  rows: ReadonlyArray<A & Readonly<{ ticketId: string }>>
+) => {
+  const byTicket = new Map<string, Array<A>>()
+  for (const row of rows) {
+    const current = byTicket.get(row.ticketId)
+    if (current === undefined) byTicket.set(row.ticketId, [row])
+    else current.push(row)
+  }
+  return byTicket
+}
+
+const loadEntries = (
+  db: Database,
+  projectId: string,
+  ticketIds: ReadonlyArray<string>
+) =>
   db
     .select()
     .from(inboxEntry)
     .where(
       and(
         eq(inboxEntry.projectId, projectId),
-        eq(inboxEntry.ticketId, ticketId)
+        inArray(inboxEntry.ticketId, [...ticketIds])
       )
     )
     .pipe(
-      Effect.map(
-        (rows) =>
+      Effect.map((rows) => {
+        const byTicket = groupByTicket(rows)
+        return (ticketId: string) =>
           new Map<string, Slot>(
-            rows.map(
+            (byTicket.get(ticketId) ?? []).map(
               ({
                 id: _id,
                 projectId: _p,
@@ -65,21 +82,34 @@ const loadEntries = (db: Database, projectId: string, ticketId: string) =>
               }) => [slot(userId, key), { userId, key, value }]
             )
           )
-      )
+      })
     )
 
-const subscribersOf = (db: Database, projectId: string, ticketId: string) =>
+const subscribersOf = (
+  db: Database,
+  projectId: string,
+  ticketIds: ReadonlyArray<string>
+) =>
   db
-    .select({ userId: ticketSubscription.userId })
+    .select({
+      ticketId: ticketSubscription.ticketId,
+      userId: ticketSubscription.userId
+    })
     .from(ticketSubscription)
     .where(
       and(
         eq(ticketSubscription.projectId, projectId),
-        eq(ticketSubscription.ticketId, ticketId),
+        inArray(ticketSubscription.ticketId, [...ticketIds]),
         eq(ticketSubscription.subscribed, true)
       )
     )
-    .pipe(Effect.map((rows) => rows.map((row) => row.userId)))
+    .pipe(
+      Effect.map((rows) => {
+        const byTicket = groupByTicket(rows)
+        return (ticketId: string) =>
+          (byTicket.get(ticketId) ?? []).map((row) => row.userId)
+      })
+    )
 
 const membersAmong = (
   db: Database,
@@ -102,22 +132,22 @@ const membersAmong = (
 const upsert = (
   db: Database,
   projectId: string,
-  ticketId: string,
-  entries: ReadonlyMap<string, Slot>
-) =>
-  entries.size === 0
+  byTicket: ReadonlyArray<readonly [string, ReadonlyMap<string, Slot>]>
+) => {
+  const values = byTicket.flatMap(([ticketId, entries]) =>
+    [...entries.values()].map(({ userId, key, value }) => ({
+      projectId,
+      ticketId,
+      userId,
+      key,
+      ...value
+    }))
+  )
+  return values.length === 0
     ? Effect.void
     : db
         .insert(inboxEntry)
-        .values(
-          [...entries.values()].map(({ userId, key, value }) => ({
-            projectId,
-            ticketId,
-            userId,
-            key,
-            ...value
-          }))
-        )
+        .values(values)
         .onConflictDoUpdate({
           target: [
             inboxEntry.projectId,
@@ -145,46 +175,36 @@ const upsert = (
           }
         })
         .pipe(Effect.asVoid)
+}
 
-const isStillBlocked = (
+const stillBlocked = (
   db: Database,
   projectId: string,
-  waitingId: string,
+  waitingIds: ReadonlyArray<string>,
   finishedId: string,
   finished: ReadonlyArray<string>
 ) =>
-  Effect.gen(function* () {
-    const blockers = yield* db
-      .select({ ticketId: ticketRelationIndex.toTicketId })
-      .from(ticketRelationIndex)
-      .where(
-        and(
-          eq(ticketRelationIndex.projectId, projectId),
-          eq(ticketRelationIndex.fromTicketId, waitingId),
-          eq(ticketRelationIndex.kind, "blocked_by"),
-          ne(ticketRelationIndex.toTicketId, finishedId)
-        )
+  db
+    .selectDistinct({ ticketId: ticketRelationIndex.fromTicketId })
+    .from(ticketRelationIndex)
+    .innerJoin(
+      ticketIndex,
+      and(
+        eq(ticketIndex.projectId, ticketRelationIndex.projectId),
+        eq(ticketIndex.ticketId, ticketRelationIndex.toTicketId)
       )
-    if (blockers.length === 0) return false
-    const states = yield* db
-      .select({
-        status: ticketIndex.status,
-        archivedAt: ticketIndex.archivedAt
-      })
-      .from(ticketIndex)
-      .where(
-        and(
-          eq(ticketIndex.projectId, projectId),
-          inArray(
-            ticketIndex.ticketId,
-            blockers.map((blocker) => blocker.ticketId)
-          )
-        )
-      )
-    return states.some(
-      (state) => state.archivedAt === null && !finished.includes(state.status)
     )
-  })
+    .where(
+      and(
+        eq(ticketRelationIndex.projectId, projectId),
+        inArray(ticketRelationIndex.fromTicketId, [...waitingIds]),
+        eq(ticketRelationIndex.kind, "blocked_by"),
+        ne(ticketRelationIndex.toTicketId, finishedId),
+        isNull(ticketIndex.archivedAt),
+        notInArray(ticketIndex.status, [...finished])
+      )
+    )
+    .pipe(Effect.map((rows) => new Set(rows.map((row) => row.ticketId))))
 
 const deliverTo = (
   entries: ReadonlyMap<string, Slot>,
@@ -226,7 +246,9 @@ export const applyInbox = (projectId: string, staged: StagedInbox | null) =>
       staged.ticketId,
       ...waiting.map((entry) => entry.ticketId)
     ])
-    const entries = yield* loadEntries(db, projectId, staged.ticketId)
+    const entries = (yield* loadEntries(db, projectId, [staged.ticketId]))(
+      staged.ticketId
+    )
     const changed = new Map<string, Slot>()
 
     if (staged.resolve.length > 0)
@@ -248,11 +270,9 @@ export const applyInbox = (projectId: string, staged: StagedInbox | null) =>
         deliverTo(entries, changed, userId, delivery, at, staged.actor)
       }
       if (staged.subscribers.length > 0)
-        for (const userId of yield* subscribersOf(
-          db,
-          projectId,
+        for (const userId of (yield* subscribersOf(db, projectId, [
           staged.ticketId
-        )) {
+        ]))(staged.ticketId)) {
           if (userId === actorUserId || reached.has(userId)) continue
           for (const event of staged.subscribers)
             deliverTo(
@@ -289,28 +309,34 @@ export const applyInbox = (projectId: string, staged: StagedInbox | null) =>
         })
     }
 
-    yield* upsert(db, projectId, staged.ticketId, changed)
+    yield* upsert(db, projectId, [[staged.ticketId, changed]])
 
-    if (!staged.notify || staged.unblockWith === null) return
-    const finished = staged.unblockWith
-    for (const { ticketId } of waiting) {
-      if (
-        yield* isStillBlocked(
-          db,
-          projectId,
-          ticketId,
-          staged.ticketId,
-          finished
-        )
-      )
-        continue
-      const waitingEntries = yield* loadEntries(db, projectId, ticketId)
-      const unblocked = new Map<string, Slot>()
-      for (const userId of yield* subscribersOf(db, projectId, ticketId)) {
+    if (!staged.notify || staged.unblockWith === null || waiting.length === 0)
+      return
+    const blocked = yield* stillBlocked(
+      db,
+      projectId,
+      waiting.map((entry) => entry.ticketId),
+      staged.ticketId,
+      staged.unblockWith
+    )
+    const unblockedIds = waiting.flatMap(({ ticketId }) =>
+      blocked.has(ticketId) ? [] : [ticketId]
+    )
+    if (unblockedIds.length === 0) return
+    const [entriesOf, subscribersFor] = yield* Effect.all([
+      loadEntries(db, projectId, unblockedIds),
+      subscribersOf(db, projectId, unblockedIds)
+    ])
+    const unblocked: Array<readonly [string, ReadonlyMap<string, Slot>]> = []
+    for (const ticketId of unblockedIds) {
+      const existing = entriesOf(ticketId)
+      const waitingChanged = new Map<string, Slot>()
+      for (const userId of subscribersFor(ticketId)) {
         if (userId === actorUserId) continue
         deliverTo(
-          waitingEntries,
-          unblocked,
+          existing,
+          waitingChanged,
           userId,
           {
             key: updatesKey,
@@ -321,8 +347,9 @@ export const applyInbox = (projectId: string, staged: StagedInbox | null) =>
           staged.actor
         )
       }
-      yield* upsert(db, projectId, ticketId, unblocked)
+      unblocked.push([ticketId, waitingChanged])
     }
+    yield* upsert(db, projectId, unblocked)
   })
 
 export const removeTicketInbox = (projectId: string, ticketId: string) =>

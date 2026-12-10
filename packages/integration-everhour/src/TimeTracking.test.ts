@@ -22,28 +22,6 @@ describe("timerComment", () => {
   })
 })
 
-describe("summariseAttribution", () => {
-  const rows = [
-    { everhourUserId: "u-1", seconds: 3600 },
-    { everhourUserId: "u-2", seconds: 1800 },
-    { everhourUserId: "u-1", seconds: 600 }
-  ]
-
-  it("totals all seconds and isolates the actor's seconds", () => {
-    expect(TimeTracking.summariseAttribution(rows, "u-1")).toEqual({
-      totalSeconds: 6000,
-      userSeconds: 4200
-    })
-  })
-
-  it("reports zero user seconds when the actor has no Everhour identity", () => {
-    expect(TimeTracking.summariseAttribution(rows, null)).toEqual({
-      totalSeconds: 6000,
-      userSeconds: 0
-    })
-  })
-})
-
 describe("workTypeOptions", () => {
   it("sorts by order regardless of array order", () => {
     const config: OrgEverhourConfig = {

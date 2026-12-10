@@ -84,6 +84,28 @@ describe.skipIf(databaseUrl === undefined)("ticket event subscriptions", () => {
       }).pipe(Effect.scoped, Effect.provide(live))
   )
 
+  it.live("sends every subscriber of a project the same batch", () =>
+    Effect.gen(function* () {
+      const events = yield* TicketEvents.TicketEvents
+      const pg = yield* PgClient.PgClient
+      const shared = "0b7c2f86-46d4-4c3f-a7b2-3f5e0f0f6a11"
+      const streams = yield* Effect.forEach(["a", "b"], (account) =>
+        events.subscribe(shared, account)
+      )
+      const firsts = yield* Effect.forEach(streams, (stream) => {
+        if (stream === null) throw new Error("Stream was rejected")
+        return stream.pipe(Stream.runHead, Effect.forkScoped)
+      })
+      yield* pg`select pg_notify('project_sync', ${payload(shared, "tickets", "T-1")})`
+      const batches = yield* Effect.forEach(firsts, (first) =>
+        Fiber.join(first).pipe(Effect.timeout("1 second"))
+      )
+      expect(batches.map((batch) => Option.getOrElse(batch, () => []))).toEqual(
+        [[{ kind: "tickets", id: "T-1" }], [{ kind: "tickets", id: "T-1" }]]
+      )
+    }).pipe(Effect.scoped, Effect.provide(live))
+  )
+
   it.live(
     "notifies a project of its ticket index writes and not of identical rewrites",
     () =>

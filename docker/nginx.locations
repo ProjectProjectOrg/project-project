@@ -8,7 +8,7 @@ location = /api/attachment-uploads {
   access_log off;
   client_max_body_size 25m;
   proxy_request_buffering off;
-  proxy_pass http://app:3000;
+  proxy_pass http://pp_app;
   proxy_http_version 1.1;
   proxy_set_header Host $host;
   proxy_set_header X-Real-IP $remote_addr;
@@ -20,7 +20,7 @@ location = /api/attachment-uploads {
 location ~ ^/api/orgs/[^/]+/project-imports$ {
   client_max_body_size 2g;
   proxy_request_buffering off;
-  proxy_pass http://app:3000;
+  proxy_pass http://pp_app;
   proxy_http_version 1.1;
   proxy_set_header Host $host;
   proxy_set_header X-Real-IP $remote_addr;
@@ -31,7 +31,7 @@ location ~ ^/api/orgs/[^/]+/project-imports$ {
 }
 
 location ~ ^/api/orgs/[^/]+/projects/[^/]+/tickets/events$ {
-  proxy_pass http://app:3000;
+  proxy_pass http://pp_app;
   proxy_pass_header X-Accel-Buffering;
   proxy_http_version 1.1;
   proxy_set_header Host $host;
@@ -42,7 +42,7 @@ location ~ ^/api/orgs/[^/]+/projects/[^/]+/tickets/events$ {
 }
 
 location /api/ {
-  proxy_pass http://app:3000;
+  proxy_pass http://pp_app;
   proxy_http_version 1.1;
   proxy_set_header Host $host;
   proxy_set_header X-Real-IP $remote_addr;
@@ -52,7 +52,7 @@ location /api/ {
 }
 
 location /mcp {
-  proxy_pass http://app:3000;
+  proxy_pass http://pp_app;
   proxy_http_version 1.1;
   proxy_set_header Host $host;
   proxy_set_header X-Real-IP $remote_addr;
@@ -62,12 +62,16 @@ location /mcp {
 }
 
 location /.well-known/ {
-  proxy_pass http://app:3000;
+  proxy_pass http://pp_app;
   proxy_http_version 1.1;
   proxy_set_header Host $host;
   proxy_set_header X-Real-IP $remote_addr;
   proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
   proxy_set_header X-Forwarded-Proto $scheme;
+}
+
+location = /index.html {
+  add_header Cache-Control "no-cache";
 }
 
 location / {

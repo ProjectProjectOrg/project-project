@@ -7,7 +7,12 @@ import { beforeAll, expect, it, vi } from "vitest"
 
 import { tagsFor, tagsRequest, updateTag } from "@/features/tags/atoms/tags"
 
-import { restoreQueries, shownQueries } from "./querySnapshot"
+import {
+  readSnapshot,
+  restoreQueries,
+  saveSnapshot,
+  shownQueries
+} from "./querySnapshot"
 import { stubFetch, type FetchHandler } from "./testFetch"
 
 const encode = Schema.encodeSync(Tag)
@@ -21,11 +26,24 @@ const tag = {
 } satisfies Tag
 
 const fetchStub = stubFetch()
+const stored = new Map<string, string>()
 
 beforeAll(() => {
   vi.stubGlobal("window", new EventTarget())
   vi.stubGlobal("document", { visibilityState: "visible" })
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: (key: string, value: string) => stored.set(key, value),
+    removeItem: (key: string) => stored.delete(key)
+  })
 })
+
+const roundTrip = (registry: AtomRegistry.AtomRegistry) => {
+  saveSnapshot("user-1", "build-1", shownQueries(registry))
+  const snapshot = readSnapshot("build-1", "user-1")
+  if (snapshot === null) throw new Error("snapshot was not saved")
+  return snapshot.queries
+}
 
 it("keeps the server values of shown reads, without failures, idle reads or predictions", async () => {
   const gets = vi.fn<FetchHandler>((input, init) => {
@@ -63,7 +81,7 @@ it("keeps the server values of shown reads, without failures, idle reads or pred
       value: [{ name: after }]
     })
 
-    restoreQueries(restored, shownQueries(registry))
+    restoreQueries(restored, roundTrip(registry))
 
     expect(restored.get(tagsFor(shown))).toMatchObject({
       _tag: "Success",
@@ -92,7 +110,7 @@ it("paints a restored read at once and revalidates it with one request", async (
     await vi.waitFor(() =>
       expect(registry.get(tagsFor(req))).toMatchObject({ waiting: false })
     )
-    const snapshot = shownQueries(registry)
+    const snapshot = roundTrip(registry)
     current = renamed
     gets.mockClear()
 

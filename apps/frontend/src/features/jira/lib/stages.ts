@@ -2,6 +2,8 @@ import type { JiraMigrationStatus } from "@pp/shared"
 
 import { m } from "@/paraglide/messages"
 
+import type { jiraImportSteps } from "./search"
+
 export const jiraImportStages = [
   "source",
   "scan",
@@ -11,8 +13,6 @@ export const jiraImportStages = [
 ] as const
 
 export type JiraImportStage = (typeof jiraImportStages)[number]
-
-export const jiraImportSteps = ["scan", "setup", "review"] as const
 
 export type JiraImportStep = (typeof jiraImportSteps)[number]
 

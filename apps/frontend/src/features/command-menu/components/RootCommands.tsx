@@ -79,16 +79,18 @@ export function RootCommands({
   env,
   commands,
   initialSearch,
-  initialFocus
+  initialFocus,
+  prewarm
 }: CommandPageProps &
   Readonly<{
     commands: ReadonlyArray<Command>
     initialSearch: string
     initialFocus: string | null
+    prewarm: boolean
   }>) {
   const [search, setSearch] = useState(initialSearch)
   const [recentIds, rememberCommand] = useRecentCommands()
-  const { recent, found } = useTicketCommandSearch(context, search)
+  const { recent, found } = useTicketCommandSearch(context, search, prewarm)
   const projects = useProjectSearchTargets(context.orgSlug, context.projectSlug)
   const self = context.ticket
   const onOwnPage = useIsOnTicketPage(self)

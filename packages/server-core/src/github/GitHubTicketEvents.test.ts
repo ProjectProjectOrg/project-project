@@ -129,6 +129,7 @@ const makeFakeIndex = (overrides: Partial<FakeIndexShape> = {}) => {
     markBranchStale: () => Effect.succeed([]),
     clearBranchStale: () => Effect.void,
     relationsOf: () => Effect.succeed(EMPTY_TICKET_RELATIONS),
+    relationsOfMany: () => Effect.succeed(new Map()),
     relationEdges: () => Effect.succeed([]),
     deleteTicket: () => Effect.void,
     ...overrides

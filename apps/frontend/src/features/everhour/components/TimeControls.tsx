@@ -5,7 +5,7 @@ import { transitions } from "@pp/ui/lib/springs"
 import { AnimatePresence, m as motion, useReducedMotion } from "motion/react"
 
 import { WorkTypeSelect } from "@/features/everhour/components/WorkTypeSelect"
-import * as m from "@/paraglide/messages"
+import { m } from "@/paraglide/messages"
 
 export interface TimeControlsProps {
   value: string

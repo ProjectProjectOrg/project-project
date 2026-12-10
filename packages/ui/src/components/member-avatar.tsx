@@ -1,7 +1,7 @@
 import { agentAssignee } from "@pp/shared"
 import {
   AnimatePresence,
-  motion,
+  m as motion,
   useIsPresent,
   useReducedMotion
 } from "motion/react"

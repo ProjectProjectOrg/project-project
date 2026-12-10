@@ -1,7 +1,7 @@
 import type { WorkTypeOption } from "@pp/shared"
 import { Select, SelectTrigger } from "@pp/ui/select"
 
-import * as m from "@/paraglide/messages"
+import { m } from "@/paraglide/messages"
 
 export function WorkTypeSelect({
   value,

@@ -1,21 +1,9 @@
 import { Db } from "@pp/db"
-import {
-  defaultChipColors,
-  defaultEditorPreference,
-  UserId,
-  type User
-} from "@pp/shared"
+import { UserId, type UserIdentity, type UserSummary } from "@pp/shared"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
-
-export type UserSummary = Readonly<{
-  id: string
-  email: string
-  name: string
-  username: string | null
-}>
 
 export class Users extends Context.Service<
   Users,
@@ -24,20 +12,30 @@ export class Users extends Context.Service<
     findManyByIds: (
       ids: ReadonlyArray<string>
     ) => Effect.Effect<ReadonlyArray<UserSummary>>
-    fullByIds: (
+    identitiesByIds: (
       ids: ReadonlyArray<string>
-    ) => Effect.Effect<ReadonlyArray<User>>
+    ) => Effect.Effect<ReadonlyArray<UserIdentity>>
   }>
 >()("@pp/server-core/users/Users") {}
 
 const decodeUserId = Schema.decodeSync(UserId)
 
-const userColumns = {
+const summaryColumns = {
   id: true,
   email: true,
   name: true,
-  username: true
+  username: true,
+  image: true
 } as const
+
+const toSummary = (row: Readonly<Omit<UserSummary, "id"> & { id: string }>) =>
+  ({
+    id: decodeUserId(row.id),
+    email: row.email,
+    name: row.name,
+    username: row.username,
+    image: row.image
+  }) satisfies UserSummary
 
 const make = Effect.gen(function* () {
   const db = yield* Db
@@ -45,81 +43,52 @@ const make = Effect.gen(function* () {
   const findByEmail = Effect.fn("Users.findByEmail")(function* (email: string) {
     const row = yield* db.query.user
       .findFirst({
-        columns: userColumns,
+        columns: summaryColumns,
         where: {
           RAW: (table, _operators) =>
             _operators.eq(table.email, email.toLowerCase())
         }
       })
       .pipe(Effect.orDie)
-    return row ?? null
+    return row === undefined ? null : toSummary(row)
   })
 
   const findManyByIds = Effect.fn("Users.findManyByIds")(function* (
     ids: ReadonlyArray<string>
   ) {
     if (ids.length === 0) return []
-    return yield* db.query.user
+    const rows = yield* db.query.user
       .findMany({
-        columns: userColumns,
+        columns: summaryColumns,
         where: {
           RAW: (table, _operators) => _operators.inArray(table.id, [...ids])
         }
       })
       .pipe(Effect.orDie)
+    return rows.map(toSummary)
   })
 
-  const fullByIds = Effect.fn("Users.fullByIds")(function* (
+  const identitiesByIds = Effect.fn("Users.identitiesByIds")(function* (
     ids: ReadonlyArray<string>
   ) {
     if (ids.length === 0) return []
     const rows = yield* db.query.user
       .findMany({
-        columns: {
-          id: true,
-          email: true,
-          name: true,
-          username: true,
-          image: true,
-          createdAt: true
-        },
+        columns: { ...summaryColumns, createdAt: true },
         where: {
           RAW: (table, _operators) => _operators.inArray(table.id, [...ids])
         }
       })
       .pipe(Effect.orDie)
     return rows.map(
-      (r) =>
-        ({
-          id: decodeUserId(r.id),
-          email: r.email,
-          name: r.name,
-          username: r.username,
-          image: r.image ?? null,
-          createdAt: r.createdAt,
-          activeOrgSlug: null,
-          personalGithub: {
-            connected: false
-          },
-          settings: {
-            avatarSource: null,
-            editorPreference: defaultEditorPreference,
-            chipColors: defaultChipColors
-          },
-          personalEverhour: {
-            connected: false,
-            everhourUserId: null,
-            name: null,
-            email: null,
-            lastVerifiedAt: null,
-            lastCheckError: null
-          },
-          avatarOptions: []
-        }) satisfies User
+      (row) =>
+        Object.assign(toSummary(row), {
+          createdAt: row.createdAt
+        }) satisfies UserIdentity
     )
   })
 
-  return Users.of({ findByEmail, findManyByIds, fullByIds })
+  return Users.of({ findByEmail, findManyByIds, identitiesByIds })
 })
 
 export const layer = Layer.effect(Users, make)

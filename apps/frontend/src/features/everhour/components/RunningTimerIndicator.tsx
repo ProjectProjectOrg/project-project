@@ -48,7 +48,7 @@ import {
 } from "@/features/sprints/atoms/sprintList"
 import { TicketIdText } from "@/features/tickets/components/TicketIdText"
 import { mutationErrorText } from "@/lib/mutationError"
-import * as m from "@/paraglide/messages"
+import { m } from "@/paraglide/messages"
 
 const decodeGroupId = Schema.decodeUnknownSync(GroupId)
 const decodeTicketId = Schema.decodeUnknownSync(TicketId)

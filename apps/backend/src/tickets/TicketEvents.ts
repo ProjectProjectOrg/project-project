@@ -13,6 +13,8 @@ import * as Schema from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 
+import { sharedRevalidation } from "./liveStream"
+
 const channel = "project_sync"
 const accountLimit = 32
 const pendingLimit = 64
@@ -33,14 +35,21 @@ const decodeNotification = (payload: string) =>
 const everything = { kind: "project", id: null } satisfies ProjectChange
 const changeKey = ({ kind, id }: ProjectChange) => `${kind}/${id ?? ""}`
 
+type Pending = Map<string, ProjectChange>
+
 type Subscriber = Readonly<{
   wake: Queue.Queue<void, Done>
-  pending: Map<string, ProjectChange>
+  pending: Pending
 }>
 
-const collect = ({ pending }: Subscriber, change: ProjectChange) => {
+type Project = Readonly<{
+  subscribers: Set<Subscriber>
+  pending: Pending
+}>
+
+const collect = (pending: Pending, change: ProjectChange, limit: number) => {
   if (pending.has(changeKey(everything))) return
-  if (change.kind === "project" || pending.size >= pendingLimit) {
+  if (change.kind === "project" || pending.size >= limit) {
     pending.clear()
     pending.set(changeKey(everything), everything)
     return
@@ -48,7 +57,16 @@ const collect = ({ pending }: Subscriber, change: ProjectChange) => {
   pending.set(changeKey(change), change)
 }
 
-const drain = ({ pending }: Subscriber) => {
+const deliver = (
+  { pending, wake }: Subscriber,
+  changes: ReadonlyArray<ProjectChange>
+) => {
+  const limit = pending.size === 0 ? Infinity : pendingLimit
+  for (const change of changes) collect(pending, change, limit)
+  Queue.offerUnsafe(wake, undefined)
+}
+
+const drain = (pending: Pending) => {
   const changes = [...pending.values()]
   pending.clear()
   return changes
@@ -65,14 +83,21 @@ export class TicketEvents extends Context.Service<
       never,
       Scope.Scope
     >
+    revalidating: (
+      key: string,
+      check: Effect.Effect<boolean>
+    ) => Effect.Effect<Effect.Effect<boolean>, never, Scope.Scope>
   }>
 >()("@pp/backend/tickets/TicketEvents") {}
 
 const make = Effect.gen(function* () {
   const pg = yield* PgClient.PgClient
   const listening = yield* Latch.make()
-  const projects = new Map<string, Set<Subscriber>>()
+  const projects = new Map<string, Project>()
+  const flushing = new Set<Project>()
   const accounts = new Map<string, number>()
+  const layerScope = yield* Effect.scope
+  const revalidating = yield* sharedRevalidation
 
   const expand = Effect.fn("TicketEvents.expand")(function* (
     project: string,
@@ -115,9 +140,12 @@ const make = Effect.gen(function* () {
         const streams = accounts.get(account) ?? 0
         if (streams >= accountLimit) return false
         accounts.set(account, streams + 1)
-        const subscribers = projects.get(projectId) ?? new Set<Subscriber>()
-        projects.set(projectId, subscribers)
-        subscribers.add(subscriber)
+        const project = projects.get(projectId) ?? {
+          subscribers: new Set<Subscriber>(),
+          pending: new Map()
+        }
+        projects.set(projectId, project)
+        project.subscribers.add(subscriber)
         return true
       }),
       (registered) =>
@@ -126,28 +154,55 @@ const make = Effect.gen(function* () {
           const streams = accounts.get(account) ?? 1
           if (streams === 1) accounts.delete(account)
           else accounts.set(account, streams - 1)
-          const subscribers = projects.get(projectId)
-          subscribers?.delete(subscriber)
-          if (subscribers?.size === 0) projects.delete(projectId)
+          const project = projects.get(projectId)
+          project?.subscribers.delete(subscriber)
+          if (project?.subscribers.size === 0) projects.delete(projectId)
           Queue.shutdownUnsafe(subscriber.wake)
         })
     )
     if (!registered) return null
     return Stream.fromQueue(subscriber.wake).pipe(
-      Stream.mapEffect(() =>
-        Effect.sleep(batchWindow).pipe(
-          Effect.andThen(() => expand(projectId, drain(subscriber))),
-          Effect.catch(() => Effect.succeed([everything]))
-        )
-      ),
+      Stream.map(() => drain(subscriber.pending)),
       Stream.filter((changes) => changes.length > 0)
     )
   })
 
+  const flush: (projectId: string, project: Project) => Effect.Effect<void> = (
+    projectId,
+    project
+  ) =>
+    Effect.sleep(batchWindow).pipe(
+      Effect.andThen(() => expand(projectId, drain(project.pending))),
+      Effect.catch(() => Effect.succeed([everything])),
+      Effect.flatMap((changes) =>
+        Effect.suspend(() => {
+          if (changes.length > 0)
+            for (const subscriber of project.subscribers)
+              deliver(subscriber, changes)
+          if (project.pending.size > 0) return flush(projectId, project)
+          flushing.delete(project)
+          return Effect.void
+        })
+      )
+    )
+
+  const notify = (projectId: string, change: ProjectChange) =>
+    Effect.suspend(() => {
+      const project = projects.get(projectId)
+      if (project === undefined) return Effect.void
+      collect(project.pending, change, pendingLimit)
+      if (flushing.has(project)) return Effect.void
+      flushing.add(project)
+      return Effect.forkIn(flush(projectId, project), layerScope).pipe(
+        Effect.asVoid
+      )
+    })
+
   const disconnect = () => {
     listening.closeUnsafe()
-    for (const subscribers of projects.values())
-      for (const subscriber of subscribers) Queue.endUnsafe(subscriber.wake)
+    for (const project of projects.values())
+      for (const subscriber of project.subscribers)
+        Queue.endUnsafe(subscriber.wake)
   }
   const listen = Effect.gen(function* () {
     const notifications = yield* pg.listen(channel)
@@ -159,13 +214,7 @@ const make = Effect.gen(function* () {
             Effect.logWarning("Ignoring malformed project notification", {
               payload
             }),
-          onSome: ({ project, change }) =>
-            Effect.sync(() => {
-              for (const subscriber of projects.get(project) ?? []) {
-                collect(subscriber, change)
-                Queue.offerUnsafe(subscriber.wake, undefined)
-              }
-            })
+          onSome: ({ project, change }) => notify(project, change)
         })
       )
     )
@@ -189,7 +238,7 @@ const make = Effect.gen(function* () {
     Effect.forkScoped
   )
   yield* listen
-  return TicketEvents.of({ subscribe })
+  return TicketEvents.of({ subscribe, revalidating })
 })
 
 export const layer = Layer.effect(TicketEvents, make)

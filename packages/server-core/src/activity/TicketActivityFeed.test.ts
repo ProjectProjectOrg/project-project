@@ -15,6 +15,7 @@ import { describe, expect } from "vitest"
 
 import { projectScope, testUser } from "../access/testing"
 import {
+  FakeDb,
   makeTicketDocument,
   ticketId,
   unexpected,
@@ -74,6 +75,7 @@ const feedLayer = (
   TicketActivityFeed.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
+        FakeDb,
         Layer.succeed(TicketActivity.TicketActivity, {
           record: () => unexpected("TicketActivity.record"),
           recover: () => unexpected("TicketActivity.recover"),
@@ -99,8 +101,8 @@ const feedLayer = (
         } satisfies TicketDocs.TicketDocs["Service"]),
         Layer.succeed(Users.Users, {
           findByEmail: () => unexpected("Users.findByEmail"),
-          findManyByIds: () => unexpected("Users.findManyByIds"),
-          fullByIds: (ids) => Effect.succeed(ids.map(testUser))
+          findManyByIds: (ids) => Effect.succeed(ids.map(testUser)),
+          identitiesByIds: () => unexpected("Users.identitiesByIds")
         })
       )
     ),

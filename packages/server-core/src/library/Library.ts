@@ -160,11 +160,12 @@ export class Library extends Context.Service<
       orgSlug: string,
       slug: string
     ) => Effect.Effect<(body: string) => boolean, Markdown.MarkdownError>
-    resolveSynced: (
+    syncedResolver: (
       orgSlug: string,
-      slug: string,
-      body: string
-    ) => Effect.Effect<string, Markdown.MarkdownError>
+      slug: string
+    ) => Effect.Effect<
+      (body: string) => Effect.Effect<string, Markdown.MarkdownError>
+    >
   }>
 >()("@pp/server-core/library/Library") {}
 
@@ -710,18 +711,25 @@ const make = Effect.gen(function* () {
     }
   })
 
-  const resolveSynced = Effect.fn("Library.resolveSynced")(function* (
+  const syncedResolver = Effect.fn("Library.syncedResolver")(function* (
     orgSlug: string,
-    slug: string,
-    body: string
+    slug: string
   ) {
-    if (!SYNCED_OPENER.test(body)) return body
-    const library = resolveLibrary(yield* layersFor(orgSlug, slug), false)
-    return yield* sanitizeSyncedMentions(
-      orgSlug,
-      slug,
-      resolveSyncedBlocks(body, blockLookupFor(library))
+    const lookup = yield* Effect.cached(
+      Effect.map(layersFor(orgSlug, slug), (layers) =>
+        blockLookupFor(resolveLibrary(layers, false))
+      )
     )
+    return (body: string) =>
+      SYNCED_OPENER.test(body)
+        ? Effect.flatMap(lookup, (blocks) =>
+            sanitizeSyncedMentions(
+              orgSlug,
+              slug,
+              resolveSyncedBlocks(body, blocks)
+            )
+          )
+        : Effect.succeed(body)
   })
 
   const createBlockIn = <E, R>(
@@ -886,7 +894,7 @@ const make = Effect.gen(function* () {
     expandForCreate,
     typeKeys,
     untouchedBodyCheck,
-    resolveSynced
+    syncedResolver
   })
 })
 

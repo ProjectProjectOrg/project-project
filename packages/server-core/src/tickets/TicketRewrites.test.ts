@@ -1,12 +1,12 @@
 import { it } from "@effect/vitest"
-import { ActivityActor } from "@pp/shared"
+import { ActivityActor, assigneeCountsAs } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import { describe, expect } from "vitest"
 
+import { databaseLayer } from "../../test/database"
 import { FinishedStatuses } from "../projects/FinishedStatuses"
 import {
-  FakeDb,
   isoDate,
   makeFakeTicketDocs,
   makeFakeTicketIndex,
@@ -68,6 +68,24 @@ const fixture = (malformed: ReadonlyArray<string> = []) => {
               )
             )
   })
+  const indexedAssignments = databaseLayer(({ sql }) =>
+    Effect.sync(() => {
+      if (!sql.includes('from "ticket_index"'))
+        throw new Error(`Unexpected SQL: ${sql}`)
+      const assigned = [...index.values()].flatMap((document) =>
+        document.assignees.some((id) => assigneeCountsAs(id, removed))
+          ? [document.id]
+          : []
+      )
+      return [...assigned, ...malformed].map((id) => [
+        "org",
+        "org-id",
+        "project-id",
+        "p",
+        id
+      ])
+    })
+  )
   const layer = TicketRewrites.layer.pipe(
     Layer.provide(ticketDocs),
     Layer.provide(
@@ -78,7 +96,7 @@ const fixture = (malformed: ReadonlyArray<string> = []) => {
     ),
     Layer.provide(FinishedStatuses.baseline),
     Layer.provide(TicketDocumentLock.layer),
-    Layer.provide(FakeDb)
+    Layer.provide(indexedAssignments)
   )
   return { documents: docs.documents, activity, upserts, layer }
 }

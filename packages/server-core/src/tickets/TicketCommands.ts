@@ -2,6 +2,8 @@ import { GroupPolicy, TicketPolicy } from "@pp/access/policies"
 import { Db } from "@pp/db"
 import * as schema from "@pp/db/schema"
 import {
+  extractAttachmentRefs,
+  extractFigmaRefs,
   type BulkArchiveTicketsInput,
   type BulkDeleteTicketsInput,
   type BulkTicketsResult,
@@ -143,6 +145,13 @@ const makeTicketStatus = Schema.decodeSync(TicketStatus)
 const makeSlug = Schema.decodeSync(Slug)
 const DEFAULT_STATUS = Schema.decodeSync(TicketStatus)("todo")
 const BULK_WRITE_CONCURRENCY = 8
+
+const hasAttachmentRefs = (document: TicketDocs.TicketDocument) =>
+  extractAttachmentRefs(ticketFileBody(document.body, document.commentsRegion))
+    .length > 0
+
+const hasFigmaRefs = (document: TicketDocs.TicketDocument) =>
+  extractFigmaRefs(document.body).length > 0
 
 const requireTicketChange = (change: TicketPolicy.Change) =>
   requirePolicy((scope) => TicketPolicy.canChange(scope, change))
@@ -596,26 +605,34 @@ const make = Effect.gen(function* () {
 
   const reconcileBodyLinks = (
     project: TicketProject,
+    previous: TicketDocs.TicketDocument,
     document: TicketDocs.TicketDocument
-  ) =>
-    Effect.all(
+  ) => {
+    const either = (has: (document: TicketDocs.TicketDocument) => boolean) =>
+      has(previous) || has(document)
+    return Effect.all(
       [
-        attachments.reconcileTicket(
-          project.orgSlug,
-          project.slug,
-          document.id,
-          ticketFileBody(document.body, document.commentsRegion)
-        ),
-        figmaLinks.reconcileTicket(
-          project.orgSlug,
-          project.slug,
-          document.id,
-          document.title,
-          document.body
-        )
+        either(hasAttachmentRefs)
+          ? attachments.reconcileTicket(
+              project.orgSlug,
+              project.slug,
+              document.id,
+              ticketFileBody(document.body, document.commentsRegion)
+            )
+          : Effect.void,
+        either(hasFigmaRefs)
+          ? figmaLinks.reconcileTicket(
+              project.orgSlug,
+              project.slug,
+              document.id,
+              document.title,
+              document.body
+            )
+          : Effect.void
       ],
       { concurrency: 2, discard: true }
     )
+  }
 
   const rankAtTop = (project: TicketProject) =>
     ticketIndex
@@ -808,17 +825,16 @@ const make = Effect.gen(function* () {
     const [, body] = yield* Effect.all(
       [
         validateTagsExist(projectId, tags),
-        library
-          .resolveSynced(
-            orgSlug,
-            slug,
-            normalizeLineEndings(input.body ?? expansion?.body ?? "")
-          )
-          .pipe(
-            Effect.tap((body) =>
-              body === "" ? Effect.void : validateBody(body, scope)
+        library.syncedResolver(orgSlug, slug).pipe(
+          Effect.flatMap((resolveSynced) =>
+            resolveSynced(
+              normalizeLineEndings(input.body ?? expansion?.body ?? "")
             )
           ),
+          Effect.tap((body) =>
+            body === "" ? Effect.void : validateBody(body, scope)
+          )
+        ),
         validateNewParent(scope, ownerId, type, input.parent),
         validateRelationTargets(scope, null, [
           ...(input.blockedBy ?? []),
@@ -889,6 +905,7 @@ const make = Effect.gen(function* () {
     )
     const changesRelations =
       input.blockedBy !== undefined || input.relatedTo !== undefined
+    const resolveSynced = yield* library.syncedResolver(orgSlug, slug)
     const locked = withTicketDocumentLock(
       orgSlug,
       slug,
@@ -911,11 +928,7 @@ const make = Effect.gen(function* () {
               : validateBody(input.flag.reason, scope),
             input.body === undefined
               ? Effect.succeed(undefined)
-              : library.resolveSynced(
-                  orgSlug,
-                  slug,
-                  normalizeLineEndings(input.body)
-                ),
+              : resolveSynced(normalizeLineEndings(input.body)),
             input.position === undefined
               ? Effect.succeed(undefined)
               : rankAt(scope, id, input.position)
@@ -924,6 +937,7 @@ const make = Effect.gen(function* () {
         )
 
         let bodyChanged = input.body !== undefined
+        let previous: TicketDocs.TicketDocument | undefined
         let startsAgents = false
         const checkExpected = Effect.fnUntraced(function* (
           existing: TicketDocs.TicketDocument
@@ -936,8 +950,7 @@ const make = Effect.gen(function* () {
           }
           if (
             expected?.body !== undefined &&
-            (yield* library.resolveSynced(orgSlug, slug, existing.body)) !==
-              expected.body
+            (yield* resolveSynced(existing.body)) !== expected.body
           ) {
             return yield* new TicketChanged({ kind: "body_changed" })
           }
@@ -949,6 +962,7 @@ const make = Effect.gen(function* () {
             id,
             (existing) =>
               Effect.gen(function* () {
+                previous = existing
                 yield* checkExpected(existing)
                 if (body !== undefined)
                   yield* validateBody(body, scope, existing.body)
@@ -1022,24 +1036,7 @@ const make = Effect.gen(function* () {
             (next) =>
               (!bodyChanged
                 ? Effect.void
-                : Effect.all(
-                    [
-                      attachments.reconcileTicket(
-                        orgSlug,
-                        slug,
-                        id,
-                        ticketFileBody(next.body, next.commentsRegion)
-                      ),
-                      figmaLinks.reconcileTicket(
-                        orgSlug,
-                        slug,
-                        id,
-                        next.title,
-                        next.body
-                      )
-                    ],
-                    { concurrency: 2, discard: true }
-                  )
+                : reconcileBodyLinks(scope, previous ?? next, next)
               ).pipe(Effect.andThen(ticketIndex.upsertTicket(scope, next)))
           )
         const next =
@@ -2342,7 +2339,7 @@ const make = Effect.gen(function* () {
                 { settleLater: true }
               )
               if (saved.body !== original.body) {
-                yield* reconcileBodyLinks(scope, saved)
+                yield* reconcileBodyLinks(scope, original, saved)
               }
             }),
           { concurrency: BULK_WRITE_CONCURRENCY, discard: true }

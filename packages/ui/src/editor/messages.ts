@@ -1,7 +1,8 @@
 /*
  * The editor's strings. The app registers its own messages once, at its
- * root (provideEditorMessages(m), with its Paraglide `m`, which has every
- * key below); the gallery registers English. The editor's code reads them
+ * root (provideEditorMessages, with just these keys of its Paraglide `m`,
+ * so the rest of the app's messages stay in the chunks that use them); the
+ * gallery registers English. The editor's code reads them
  * through `m` from this module, so its call sites look like the app's.
  * Nothing has a default: reading a string before messages are provided
  * throws.

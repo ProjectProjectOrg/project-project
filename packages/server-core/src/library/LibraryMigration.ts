@@ -325,11 +325,14 @@ const make = Effect.gen(function* () {
       const plan = planOrgLayer(state.layer)
       const migration = yield* applyPlan(orgSlug, null, plan)
       const projectSlugs = yield* markdown.listProjectSlugs(orgSlug)
-      const outcomes = yield* Effect.forEach(projectSlugs, (projectSlug) =>
-        Effect.map(
-          migrateProjectSafely(orgSlug, projectSlug, state.layer, plan),
-          (outcome) => ({ projectSlug, ...outcome })
-        )
+      const outcomes = yield* Effect.forEach(
+        projectSlugs,
+        (projectSlug) =>
+          Effect.map(
+            migrateProjectSafely(orgSlug, projectSlug, state.layer, plan),
+            (outcome) => ({ projectSlug, ...outcome })
+          ),
+        { concurrency: 8 }
       )
       const projects = outcomes.flatMap((outcome) =>
         outcome.migration === null ? [] : [outcome.migration]
@@ -375,7 +378,9 @@ const make = Effect.gen(function* () {
   const migrateTemplates = Effect.fn("LibraryMigration.migrateTemplates")(
     function* () {
       const orgSlugs = yield* markdown.listOrgSlugs()
-      const summaries = yield* Effect.forEach(orgSlugs, migrateOrgSafely)
+      const summaries = yield* Effect.forEach(orgSlugs, migrateOrgSafely, {
+        concurrency: 8
+      })
       return {
         migrated: summaries.flatMap((summary) => summary.migrated),
         failed: summaries.flatMap((summary) => summary.failed)

@@ -175,6 +175,7 @@ const annotateGroupDoc = <A, E, R>(
 const make = Effect.gen(function* () {
   const markdown = yield* Markdown.Markdown
   const ticketActivity = yield* TicketActivity.TicketActivity
+  const decoded = new WeakMap<Markdown.ParsedMarkdown, GroupDocument>()
 
   const listIds = Effect.fn("GroupDocs.listIds")(function* (
     orgSlug: string,
@@ -207,8 +208,12 @@ const make = Effect.gen(function* () {
       { groupId: id },
       Effect.gen(function* () {
         const file = yield* markdown.readGroupFile(orgSlug, slug, id)
+        const known = decoded.get(file)
+        if (known !== undefined) return known
         const group = yield* decodeFrontmatter(file.data).pipe(Effect.orDie)
-        return toDocument(group, file.body)
+        const document = toDocument(group, file.body)
+        decoded.set(file, document)
+        return document
       })
     )
   })

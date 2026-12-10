@@ -1,7 +1,7 @@
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
 import { ATTACHMENT_MIN_WIDTH, clampAttachmentWidth } from "@pp/shared"
 import { $getNodeByKey, type NodeKey } from "lexical"
-import { motion, type MotionProps } from "motion/react"
+import { m as motion, type MotionProps } from "motion/react"
 import { useRef, useState } from "react"
 
 import {

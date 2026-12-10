@@ -2,7 +2,7 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { useHotkey, type AppHotkey } from "@tanstack/react-hotkeys"
 import {
   animate,
-  motion,
+  m as motion,
   useReducedMotion,
   type AnimationPlaybackControls
 } from "motion/react"

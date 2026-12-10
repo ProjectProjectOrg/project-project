@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "motion/react"
+import { AnimatePresence, m as motion } from "motion/react"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 
 import { spring } from "../lib/springs"

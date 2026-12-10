@@ -268,3 +268,87 @@ describe("Markdown deletion (real fs)", () => {
       }).pipe(Effect.provide(TestLayer))
   )
 })
+
+describe("Markdown parsed-file cache (real fs)", () => {
+  it.effect(
+    "returns the same parsed project, group and library files while they are unchanged",
+    () =>
+      Effect.gen(function* () {
+        const md = yield* Markdown.Markdown
+        yield* md.writeProjectFile(
+          "acme",
+          "foo",
+          projectFrontmatter("foo"),
+          "# Foo\n"
+        )
+        yield* md.createGroupFile("acme", "foo", "G-1", { name: "One" }, "")
+        yield* md.writeLibraryFile(
+          "acme",
+          "foo",
+          "blocks",
+          "notes",
+          "---\nname: Notes\n---\nBody\n"
+        )
+
+        expect(yield* md.readProjectFile("acme", "foo")).toBe(
+          yield* md.readProjectFile("acme", "foo")
+        )
+        expect(yield* md.readGroupFile("acme", "foo", "G-1")).toBe(
+          yield* md.readGroupFile("acme", "foo", "G-1")
+        )
+        const [library] = yield* md.listLibraryFiles("acme", "foo", "blocks")
+        const [again] = yield* md.listLibraryFiles("acme", "foo", "blocks")
+        expect(again).toBe(library)
+      }).pipe(Effect.provide(TestLayer))
+  )
+
+  it.effect(
+    "serves a write made through Markdown even when size and mtime match the cached read",
+    () =>
+      Effect.gen(function* () {
+        const md = yield* Markdown.Markdown
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const file = path.join(md.projectDir("acme", "foo"), "project.md")
+        const mtime = 1_767_225_600
+
+        yield* md.writeProjectFile(
+          "acme",
+          "foo",
+          projectFrontmatter("foo"),
+          "A"
+        )
+        yield* fs.utimes(file, mtime, mtime)
+        expect((yield* md.readProjectFile("acme", "foo")).body).toBe("A\n")
+
+        yield* md.writeProjectFile(
+          "acme",
+          "foo",
+          projectFrontmatter("foo"),
+          "B"
+        )
+        yield* fs.utimes(file, mtime, mtime)
+        expect((yield* md.readProjectFile("acme", "foo")).body).toBe("B\n")
+      }).pipe(Effect.provide(TestLayer))
+  )
+
+  it.effect("picks up an edit made on disk outside Markdown", () =>
+    Effect.gen(function* () {
+      const md = yield* Markdown.Markdown
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const file = path.join(md.projectDir("acme", "foo"), "groups", "G-1.md")
+
+      yield* md.createGroupFile("acme", "foo", "G-1", { name: "One" }, "A")
+      yield* fs.utimes(file, 1_000, 1_000)
+      expect((yield* md.readGroupFile("acme", "foo", "G-1")).body).toBe("A\n")
+
+      yield* fs.writeFileString(file, "---\nname: Two\n---\nB\n")
+      yield* fs.utimes(file, 2_000, 2_000)
+      expect(yield* md.readGroupFile("acme", "foo", "G-1")).toEqual({
+        data: { name: "Two" },
+        body: "B\n"
+      })
+    }).pipe(Effect.provide(TestLayer))
+  )
+})

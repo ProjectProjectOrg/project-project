@@ -106,8 +106,8 @@ const LegacyJiraSnapshotCommentData = Schema.Struct({
   tickets: Tickets
 })
 const CommentBlockData = Schema.Union([
-  LegacyCommentData,
   NativeCommentData,
+  LegacyCommentData,
   ImportedCommentData,
   LegacyJiraSnapshotCommentData
 ])

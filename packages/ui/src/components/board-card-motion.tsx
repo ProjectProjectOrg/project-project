@@ -40,6 +40,7 @@ export function useBoardDropGap(
   }, [ids])
   useEffect(() => {
     if (!enabled) return undefined
+    let height: number | null = null
     const update: Parameters<typeof monitorForElements>[0]["onDrag"] = ({
       source,
       location
@@ -60,23 +61,29 @@ export function useBoardDropGap(
                   ? items.indexOf(card.id)
                   : items.indexOf(drop.id) + (drop.edge === "bottom" ? 1 : 0)
             })
-      const height =
+      const cardHeight =
+        height ??
         source.element
           .closest(`[${boardSlotAttribute}]`)
-          ?.getBoundingClientRect().height ?? ESTIMATED_CARD_HEIGHT
+          ?.getBoundingClientRect().height ??
+        ESTIMATED_CARD_HEIGHT
+      height = cardHeight
       setDrag((current) =>
         current?.id === card.id &&
         current.index === index &&
-        current.height === height
+        current.height === cardHeight
           ? current
-          : { id: card.id, index, height }
+          : { id: card.id, index, height: cardHeight }
       )
     }
     return monitorForElements({
       onDragStart: update,
       onDrag: update,
       onDropTargetChange: update,
-      onDrop: () => setDrag(null)
+      onDrop: () => {
+        height = null
+        setDrag(null)
+      }
     })
   }, [enabled, status])
   return drag
@@ -113,10 +120,10 @@ export function BoardDropGap({
   )
 }
 
-const translateYOf = (node: HTMLElement) => {
-  const transform = getComputedStyle(node).transform
-  return transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42
-}
+type Slide = Readonly<{ animation: Animation; from: number; to: number }>
+
+const slideOffset = ({ animation, from, to }: Slide) =>
+  from + (to - from) * (animation.effect?.getComputedTiming().progress ?? 1)
 
 // A card in a column, sliding to make room: when its place (`start`) or its
 // gap offset changes it eases there over 180ms from wherever it was,
@@ -147,7 +154,7 @@ export function BoardCardMotion({
     hidden: boolean
     resetKey: string | undefined
   }> | null>(null)
-  const animation = useRef<Animation | null>(null)
+  const slide = useRef<Slide | null>(null)
 
   useLayoutEffect(() => {
     const node = element.current
@@ -160,15 +167,15 @@ export function BoardCardMotion({
       before.hidden === hidden &&
       before.resetKey === resetKey
     ) {
-      if (reducedMotion) animation.current?.cancel()
+      if (reducedMotion) slide.current?.animation.cancel()
       return
     }
-    const sliding = animation.current?.playState === "running"
-    const currentOffset = sliding
-      ? translateYOf(node)
-      : (before?.offset ?? offset)
+    const running = slide.current
+    const sliding = running?.animation.playState === "running"
+    const currentOffset =
+      running && sliding ? slideOffset(running) : (before?.offset ?? offset)
     const from = before ? before.start + currentOffset - start : offset
-    animation.current?.cancel()
+    running?.animation.cancel()
     node.style.transform = `translateY(${offset}px)`
     previous.current = { index, start, offset, hidden, resetKey }
     if (
@@ -184,16 +191,20 @@ export function BoardCardMotion({
       Math.abs(from - offset) < 0.5
     )
       return
-    animation.current = node.animate(
-      [
-        { transform: `translateY(${from}px)` },
-        { transform: `translateY(${offset}px)` }
-      ],
-      { duration: 180, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
-    )
+    slide.current = {
+      animation: node.animate(
+        [
+          { transform: `translateY(${from}px)` },
+          { transform: `translateY(${offset}px)` }
+        ],
+        { duration: 180, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+      ),
+      from,
+      to: offset
+    }
   }, [index, start, offset, hidden, reducedMotion, resetKey])
 
-  useLayoutEffect(() => () => animation.current?.cancel(), [])
+  useLayoutEffect(() => () => slide.current?.animation.cancel(), [])
 
   return (
     <div

@@ -482,6 +482,31 @@ it.effect("listGitStates serves the pull request a sync stored", () => {
   }).pipe(Effect.provide(layer))
 })
 
+it.effect(
+  "listGitStates leaves out tickets without a branch, a single read keeps them",
+  () => {
+    const docs = makeFakeTicketDocs(["T-1", "T-2"])
+    docs.documents.set(
+      "T-1",
+      makeTicketDocument("T-1", { branch: "feat/T-1-search" })
+    )
+    const layer = makeTicketsLayer("T", docs.layer, {
+      projects: makeFakeProjects("T"),
+      projectGithub: makeFakeProjectGithub({
+        integration: () => Effect.succeed(githubIntegration)
+      }),
+      ticketIndex: makeFakeTicketIndex(docs.documents)
+    })
+    return Effect.gen(function* () {
+      const git = yield* TicketGit.TicketGit
+      const listed = yield* git.listGitStates()
+      expect(Object.keys(listed.states)).toEqual(["T-1"])
+      const single = yield* git.getGitState("T-2", { sync: false })
+      expect(single.states["T-2"]).toMatchObject({ tag: "no_branch" })
+    }).pipe(Effect.provide(layer))
+  }
+)
+
 it.effect("syncGitStates leaves landed tickets to storage", () => {
   const docs = makeFakeTicketDocs(["T-1", "T-2"])
   docs.documents.set(

@@ -93,12 +93,17 @@ export const UpdateUserSettingsInput = Schema.Struct({
 })
 export type UpdateUserSettingsInput = typeof UpdateUserSettingsInput.Type
 
-export const User = Schema.Struct({
+export const UserSummary = Schema.Struct({
   id: UserId,
   email: Schema.String,
   name: Schema.String,
   username: Schema.NullOr(Schema.String),
-  image: Schema.NullOr(Schema.String),
+  image: Schema.NullOr(Schema.String)
+})
+export type UserSummary = typeof UserSummary.Type
+
+export const User = Schema.Struct({
+  ...UserSummary.fields,
   createdAt: Schema.DateFromString,
   // The slug of the org this user is currently acting in (mirrors
   // session.activeOrganizationId, joined to organization.slug). Null when

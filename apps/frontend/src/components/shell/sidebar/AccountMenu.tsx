@@ -26,10 +26,7 @@ import { useRef, useState, type ReactElement } from "react"
 
 import { logout } from "@/features/auth/atoms/auth"
 import { hasFeedbackDraft } from "@/features/feedback/atoms/feedbackDraft"
-import {
-  FeedbackPopover,
-  useFeedbackEnabled
-} from "@/features/feedback/components/FeedbackPopover"
+import { useFeedbackEnabled } from "@/features/feedback/hooks/useFeedbackEnabled"
 import { instanceHealth } from "@/features/instance/atoms/instance"
 import { displayVersion } from "@/features/instance/lib/displayVersion"
 import {
@@ -38,7 +35,14 @@ import {
 } from "@/features/projects/atoms/projects"
 import { useOrgActor } from "@/hooks/useActor"
 import { THEME_ITEMS, useTheme } from "@/hooks/useTheme"
+import { deferredComponent } from "@/lib/deferredComponent"
 import { m } from "@/paraglide/messages"
+
+const { Component: FeedbackPopover } = deferredComponent(() =>
+  import("@/features/feedback/components/FeedbackPopover").then(
+    (module) => module.FeedbackPopover
+  )
+)
 
 export function AccountMenu({
   user,

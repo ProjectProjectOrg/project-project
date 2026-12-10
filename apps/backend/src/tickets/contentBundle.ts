@@ -3,7 +3,6 @@ import * as Comments from "@pp/server-core/comments/Comments"
 import * as TicketSubscriptions from "@pp/server-core/subscriptions/TicketSubscriptions"
 import * as TicketQueries from "@pp/server-core/tickets/TicketQueries"
 import {
-  CHILD_TICKET_SORT,
   ProjectScope,
   TicketContent,
   TicketContentLine,
@@ -26,33 +25,55 @@ export const contentBundle = Effect.fnUntraced(function* ({
   const subscriptions = yield* TicketSubscriptions.TicketSubscriptions
   const uniqueKinds = [...new Set(kinds)]
   const uniqueIds = [...new Set(ids)]
-  const details = uniqueKinds.includes("Detail")
-    ? yield* tickets.prepareDetails(uniqueIds)
-    : tickets.get
-  const read = Effect.fnUntraced(function* (
+  const content = yield* tickets.prepareContent(uniqueIds)
+  const read = content.read
+  const commentsOf = yield* Effect.cached(comments.prepareList(uniqueIds, read))
+  const activityOf = yield* Effect.cached(activity.prepareList(uniqueIds, read))
+  const subscribersOf = yield* Effect.cached(
+    subscriptions.prepareList(uniqueIds)
+  )
+  const prepare = (kind: TicketContentKind) => {
+    switch (kind) {
+      case "Detail":
+      case "Children":
+        return Effect.void
+      case "Comments":
+        return Effect.asVoid(commentsOf)
+      case "Activity":
+        return Effect.asVoid(activityOf)
+      case "Subscribers":
+        return Effect.asVoid(subscribersOf)
+    }
+    return kind satisfies never
+  }
+  yield* Effect.forEach(uniqueKinds, prepare, {
+    concurrency: "unbounded",
+    discard: true
+  })
+  const load = Effect.fnUntraced(function* (
     kind: TicketContentKind,
     id: TicketId
   ) {
     switch (kind) {
       case "Detail":
-        return TicketContent.cases.Detail.make({ value: yield* details(id) })
+        return TicketContent.cases.Detail.make({
+          value: yield* content.detail(id)
+        })
       case "Comments":
         return TicketContent.cases.Comments.make({
-          value: yield* comments.list(id)
+          value: yield* (yield* commentsOf)(id)
         })
       case "Activity":
         return TicketContent.cases.Activity.make({
-          value: yield* activity
-            .list(id, undefined)
-            .pipe(Effect.catchTag("Validation", Effect.die))
+          value: yield* (yield* activityOf)(id)
         })
       case "Subscribers":
         return TicketContent.cases.Subscribers.make({
-          value: yield* subscriptions.list(id)
+          value: yield* (yield* subscribersOf)(id)
         })
       case "Children":
         return TicketContent.cases.Children.make({
-          value: yield* tickets.list({ parent: [id], sort: CHILD_TICKET_SORT })
+          value: yield* content.children(id)
         })
     }
     return kind satisfies never
@@ -60,7 +81,7 @@ export const contentBundle = Effect.fnUntraced(function* ({
   return yield* Effect.forEach(
     uniqueIds.flatMap((id) => uniqueKinds.map((kind) => ({ id, kind }))),
     ({ id, kind }) =>
-      read(kind, id).pipe(
+      load(kind, id).pipe(
         Effect.map((content) =>
           TicketContentLine.cases.Found.make({ id, content })
         ),

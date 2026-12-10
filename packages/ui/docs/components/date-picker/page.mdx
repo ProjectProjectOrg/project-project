@@ -75,7 +75,11 @@ With focus on the field trigger, just start typing: the trigger turns into a tex
 
 ### A library reads the dates
 
-Typed dates are read by chrono-node, behind `@pp/ui/lib/parseDate`: an Effect-native layer that returns whole local days (`DateTime.Zoned`) as `Option`s, reads a range's end from its start ("two weeks later" means after the start, not after today), and adds "for N weeks". ⌘K's sprint scheduling reads with the same layer.
+Typed dates are read by chrono-node, behind `@pp/ui/lib/parseDate`: an Effect-native layer that returns whole local days (`DateTime.Zoned`) as `Option`s, reads a range's end from its start ("two weeks later" means after the start, not after today), and adds "for N weeks". ⌘K's sprint scheduling reads with the same layer, through `useParseDate`.
+
+### The heavy parts load after the page
+
+chrono-node and the Calendar (react-day-picker) aren't in the page's first download: they start loading when the first picker mounts (`lib/lazyModule`), so they're ready before anyone opens it. A trigger never waits for them.
 
 ### One picker everywhere
 

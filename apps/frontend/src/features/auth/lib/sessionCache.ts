@@ -124,11 +124,7 @@ export function createSessionCache<
     persist: () => {
       if (disposed || !trusted || build === undefined) return
       if (identity === undefined || identity === null) return
-      saveSnapshot({
-        user: identity,
-        build,
-        queries: shownQueries(session.registry)
-      })
+      saveSnapshot(identity, build, shownQueries(session.registry))
     },
     dispose: () => {
       disposed = true

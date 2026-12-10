@@ -194,7 +194,7 @@ const make = Effect.gen(function* () {
       })
       yield* checkExpiry
       const uploaderScope = Effect.gen(function* () {
-        const [uploader] = yield* users.fullByIds([grant.userId])
+        const [uploader] = yield* users.identitiesByIds([grant.userId])
         if (uploader === undefined) return yield* new Unauthorized()
         const scope = yield* access
           .project(grant.orgSlug, grant.projectSlug)

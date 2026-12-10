@@ -85,6 +85,21 @@ describe("changedGitStateTicketIds", () => {
     expect(changedGitStateTicketIds(before, after)).toEqual(["T-1"])
   })
 
+  it("invalidates a ticket whose branch drops out of the response", () => {
+    const before: GitStatesResponse = {
+      states: {
+        "T-1": { tag: "branch_no_pr", name: "feat/T-1", baseBranch: "main" },
+        "T-2": { tag: "no_branch", baseBranch: "main" }
+      },
+      transitioned: [],
+      tokenStatus: "ok",
+      repoStatus: "ok"
+    }
+    expect(changedGitStateTicketIds(before, { ...before, states: {} })).toEqual(
+      ["T-1"]
+    )
+  })
+
   it("does not invalidate for a checks-only update", () => {
     const state = {
       tag: "pr_open",

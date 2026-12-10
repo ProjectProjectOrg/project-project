@@ -1,5 +1,5 @@
 import { attachmentDownloadSrc, attachmentFileFormat } from "@pp/shared"
-import { motion } from "motion/react"
+import { m as motion } from "motion/react"
 import { useState, type ReactNode } from "react"
 
 import { transitions } from "../lib/springs"

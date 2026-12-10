@@ -1,5 +1,5 @@
-import { createCommand } from "lexical"
+import type { LexicalCommand } from "lexical"
 
-export const UPLOAD_FILES_COMMAND = createCommand<ReadonlyArray<File>>(
-  "UPLOAD_FILES_COMMAND"
-)
+export const UPLOAD_FILES_COMMAND: LexicalCommand<ReadonlyArray<File>> = {
+  type: "UPLOAD_FILES_COMMAND"
+}

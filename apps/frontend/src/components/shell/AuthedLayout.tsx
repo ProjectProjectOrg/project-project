@@ -20,13 +20,19 @@ import { Sidebar } from "@/components/shell/sidebar/Sidebar"
 import { me } from "@/features/auth/atoms/auth"
 import { authedRouteRedirect } from "@/features/auth/lib/authRedirect"
 import { CommandMenuHost } from "@/features/command-menu/components/CommandMenuHost"
-import { RunningTimerIndicator } from "@/features/everhour/components/RunningTimerIndicator"
 import { usePreloadRouteCode } from "@/hooks/usePreloadRouteCode"
+import { deferredComponent } from "@/lib/deferredComponent"
 import { PageBackdropContext } from "@/lib/pageBackdrop"
+
+const { Component: RunningTimerIndicator } = deferredComponent(() =>
+  import("@/features/everhour/components/RunningTimerIndicator").then(
+    (module) => module.RunningTimerIndicator
+  )
+)
 
 export function AuthedLayout() {
   const viewer = useAtomValue(me())
-  const { pathname } = useLocation()
+  const pathname = useLocation({ select: (location) => location.pathname })
   const { orgSlug } = useParams({ strict: false })
 
   return Result.matchWithError(viewer, {
@@ -108,7 +114,7 @@ function Topbar({ user }: { user: User }) {
     <header className="flex h-14 items-center gap-2 px-4 lg:hidden">
       <MobileNav user={user} />
       <div className="flex-1" />
-      {user.activeOrgSlug ? (
+      {user.activeOrgSlug && user.personalEverhour.connected ? (
         <RunningTimerIndicator orgSlug={user.activeOrgSlug} />
       ) : null}
     </header>
@@ -123,7 +129,7 @@ function PageBar({ user }: { user: User }) {
       <div className="min-w-0 flex-1">
         <Breadcrumbs />
       </div>
-      {user.activeOrgSlug ? (
+      {user.activeOrgSlug && user.personalEverhour.connected ? (
         <div className="hidden lg:block">
           <RunningTimerIndicator orgSlug={user.activeOrgSlug} />
         </div>

@@ -24,7 +24,7 @@ export const SlackHostLive = Layer.effect(
     const ticketSummary: SlackHost["Service"]["ticketSummary"] = Effect.fn(
       "SlackHost.ticketSummary"
     )(function* (request) {
-      const [viewer] = yield* users.fullByIds([request.userId])
+      const [viewer] = yield* users.identitiesByIds([request.userId])
       if (!viewer) return null
       const scope = yield* access
         .project(request.orgSlug, request.slug)

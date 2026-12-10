@@ -22,7 +22,7 @@ export function SettingsCommands({
   onBack,
   env
 }: CommandPageProps) {
-  const integrations = useIntegrationCommands(context)
+  const integrations = useIntegrationCommands(context, true)
   const sections = settingsCommands.filter(
     (command) => command.id !== "settings.search"
   )

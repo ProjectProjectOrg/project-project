@@ -1,6 +1,6 @@
 import { mergeProps } from "@base-ui/react/merge-props"
 import { useRender } from "@base-ui/react/use-render"
-import { AnimatePresence, motion, useIsPresent } from "motion/react"
+import { AnimatePresence, m as motion, useIsPresent } from "motion/react"
 import * as React from "react"
 
 import { standardEaseCss, transitions } from "../lib/springs"

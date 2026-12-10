@@ -51,6 +51,7 @@ export type CommandContextKey = Readonly<{
   orgSlug: string
   projectSlug: string | null
   ticket: TicketContext | null
+  prewarm: boolean
 }>
 
 export type TargetContext = Omit<
@@ -76,9 +77,9 @@ const success = <A>(result: AsyncResult.AsyncResult<A, unknown>) =>
 
 export const commandContext = Atom.family((key: CommandContextKey) =>
   Atom.make((get) => {
-    const { orgSlug, projectSlug, ticket } = key
+    const { orgSlug, projectSlug, ticket, prewarm } = key
     const org = get(orgActor(orgRequest(orgSlug)))
-    const feedback = success(get(feedbackStatus(orgSlug)))
+    const feedback = prewarm ? null : success(get(feedbackStatus(orgSlug)))
     const projectReq =
       projectSlug === null ? null : projectRequest(orgSlug, projectSlug)
     const actor = projectReq === null ? null : get(projectActor(projectReq))

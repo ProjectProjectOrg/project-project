@@ -1,5 +1,5 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
+import { AnimatePresence, m as motion, useReducedMotion } from "motion/react"
 import * as React from "react"
 
 import { useActivityHiddenPortalRef } from "../hooks/useActivityHiddenPortalRef"

@@ -267,7 +267,7 @@ describe.skipIf(!databaseUrl)("Slack integration", () => {
     const instance = yield* startServices()
     const [admin, sharer] = yield* Effect.provide(
       Effect.flatMap(Users.Users, (users) =>
-        users.fullByIds([adminId, userId])
+        users.identitiesByIds([adminId, userId])
       ),
       instance.context
     )

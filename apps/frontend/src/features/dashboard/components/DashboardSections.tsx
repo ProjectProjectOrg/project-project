@@ -1,8 +1,11 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
+import type { Ticket } from "@pp/shared"
 import {
-  BoardColumn,
   boardColumnClass,
-  BoardColumnTitle
+  BoardColumnCount,
+  boardColumnHeaderClass,
+  BoardColumnTitle,
+  boardColumnTone
 } from "@pp/ui/board-column"
 import {
   Empty,
@@ -19,6 +22,8 @@ import { useRef } from "react"
 import { AsyncView } from "@/components/shell/AsyncView"
 import { ReadFailure } from "@/components/shell/ReadFailure"
 import { currentUserId } from "@/features/auth/atoms/auth"
+import { BoardCardControls } from "@/features/sprints/components/BoardCardControls"
+import { VirtualSprintCards } from "@/features/sprints/components/VirtualSprintCards"
 import { useBoardViewport } from "@/features/sprints/hooks/useBoardViewport"
 import { getStatusIcon } from "@/features/statuses/lib/statusIcons"
 import {
@@ -206,34 +211,59 @@ function TicketBoard({
     >
       <div className="flex h-full gap-3">
         {columns.map((column) => (
-          <BoardColumn
-            key={column.key}
-            title={
-              <BoardColumnTitle
-                icon={
-                  <StatusGlyph
-                    icon={getStatusIcon(column.icon)}
-                    color={column.color}
-                  />
-                }
-                label={column.label}
-              />
-            }
-            count={column.count}
-            scrollLabel={m.common_scroll_area_label()}
-          >
-            {column.items.map((item) => (
+          <TicketColumn key={column.key} req={req} column={column} />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function TicketColumn({
+  req,
+  column
+}: Readonly<{ req: MyTicketsRequest; column: CountedColumn }>) {
+  const items = new Map(column.items.map((item) => [item.ticket, item]))
+  const keyOf = (ticket: Ticket) =>
+    `${items.get(ticket)?.project.slug ?? ""}/${ticket.id}`
+  return (
+    <section
+      data-slot="board-column"
+      className={boardColumnClass}
+      style={boardColumnTone(null)}
+    >
+      <div className={boardColumnHeaderClass}>
+        <BoardColumnTitle
+          icon={
+            <StatusGlyph
+              icon={getStatusIcon(column.icon)}
+              color={column.color}
+            />
+          }
+          label={column.label}
+        />
+        <BoardColumnCount value={column.count} />
+      </div>
+      <BoardCardControls>
+        <VirtualSprintCards
+          tickets={column.items.map((item) => item.ticket)}
+          isDraggable={false}
+          status={column.key}
+          filterKey={column.key}
+          keyOf={keyOf}
+        >
+          {(ticket) => {
+            const item = items.get(ticket)
+            return item === undefined ? null : (
               <DashboardCard
-                key={`${item.project.slug}/${item.ticket.id}`}
                 orgSlug={req.params.orgSlug}
                 item={item}
                 update={myTicketUpdates(req)}
               />
-            ))}
-          </BoardColumn>
-        ))}
-      </div>
-    </div>
+            )
+          }}
+        </VirtualSprintCards>
+      </BoardCardControls>
+    </section>
   )
 }
 

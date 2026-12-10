@@ -1,5 +1,6 @@
 import { it } from "@effect/vitest"
 import {
+  CHILD_TICKET_SORT,
   DEFAULT_TICKET_SORT,
   NotFound,
   GroupDetail,
@@ -317,7 +318,7 @@ it.effect(
   }
 )
 
-it.effect("prepareDetails reads each ticket as get does", () => {
+it.effect("prepareContent reads each ticket as get does", () => {
   const docs = makeFakeTicketDocs(["T-1", "T-2"])
   docs.documents.set(
     "T-1",
@@ -337,10 +338,63 @@ it.effect("prepareDetails reads each ticket as get does", () => {
 
   return Effect.gen(function* () {
     const queries = yield* TicketQueries.TicketQueries
-    const read = yield* queries.prepareDetails(["T-1", "T-2"])
-    for (const id of ["T-1", "T-2"]) {
-      expect(yield* read(TicketId.make(id))).toEqual(yield* queries.get(id))
+    const ids = [TicketId.make("T-1"), TicketId.make("T-2")]
+    const { detail } = yield* queries.prepareContent(ids)
+    for (const id of ids) {
+      expect(yield* detail(id)).toEqual(yield* queries.get(id))
     }
+  }).pipe(Effect.provide(layer))
+})
+
+it.effect("prepareContent lists each ticket's children as list does", () => {
+  const docs = makeFakeTicketDocs(["T-1", "T-2", "T-3", "T-4"])
+  for (const id of ["T-3", "T-4"]) {
+    docs.documents.set(
+      id,
+      makeTicketDocument(id, { parent: TicketId.make("T-1") })
+    )
+  }
+  const layer = makeTicketsLayer("T", docs.layer, {
+    ticketIndex: makeFakeTicketIndex(docs.documents)
+  })
+
+  return Effect.gen(function* () {
+    const queries = yield* TicketQueries.TicketQueries
+    const ids = ["T-1", "T-2", "T-9"].map((id) => TicketId.make(id))
+    const { children } = yield* queries.prepareContent(ids)
+    for (const id of ids) {
+      expect(yield* children(id)).toEqual(
+        yield* queries.list({ parent: [id], sort: CHILD_TICKET_SORT })
+      )
+    }
+  }).pipe(Effect.provide(layer))
+})
+
+it.effect("prepareContent reads each ticket file once", () => {
+  const docs = makeFakeTicketDocs(["T-1"])
+  const reads: Array<string> = []
+  const layer = makeTicketsLayer(
+    "T",
+    Layer.succeed(TicketDocs.TicketDocs, {
+      ...docs.service,
+      read: (org, slug, id) =>
+        Effect.sync(() => reads.push(id)).pipe(
+          Effect.andThen(docs.service.read(org, slug, id))
+        )
+    }),
+    { ticketIndex: makeFakeTicketIndex(docs.documents) }
+  )
+
+  return Effect.gen(function* () {
+    const queries = yield* TicketQueries.TicketQueries
+    const ids = [TicketId.make("T-1"), TicketId.make("T-9")]
+    const { read, detail } = yield* queries.prepareContent(ids)
+    yield* detail(ids[0])
+    for (const id of ids) {
+      yield* Effect.exit(read(id))
+      yield* Effect.exit(read(id))
+    }
+    expect(reads.toSorted()).toEqual(["T-1", "T-9"])
   }).pipe(Effect.provide(layer))
 })
 

@@ -28,7 +28,7 @@ import {
   OrgScope,
   ProjectScope
 } from "@pp/shared"
-import { and, desc, eq, inArray } from "drizzle-orm"
+import { and, desc, eq, inArray, sql as drizzleSql } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -116,26 +116,6 @@ export const timerComment = (
   return [head, trimmedNote ? trimmedNote : null]
     .filter((part): part is string => part !== null)
     .join(" — ")
-}
-
-export const summariseAttribution = (
-  rows: ReadonlyArray<
-    Readonly<{
-      everhourUserId: string
-      seconds: number
-    }>
-  >,
-  everhourUserId: string | null
-) => {
-  let totalSeconds = 0
-  let userSeconds = 0
-  for (const row of rows) {
-    totalSeconds += row.seconds
-    if (everhourUserId !== null && row.everhourUserId === everhourUserId) {
-      userSeconds += row.seconds
-    }
-  }
-  return { totalSeconds, userSeconds }
 }
 
 export const latestEntry = (record: Client.EverhourTimeRecord) =>
@@ -696,19 +676,26 @@ const make = Effect.gen(function* () {
         { concurrency: 2 }
       )
       if (!link) return null
-      const rows = yield* db.query.everhourTimeAttribution
-        .findMany({
-          columns: { everhourUserId: true, seconds: true },
-          where: {
-            RAW: (table, _operators) =>
-              _operators.and(
-                _operators.eq(table.projectIntegrationLinkId, link.linkId),
-                _operators.eq(table[column], id)
-              )!
-          }
+      const seconds = everhourTimeAttribution.seconds
+      const rows = yield* db
+        .select({
+          totalSeconds: drizzleSql`coalesce(sum(${seconds}), 0)`.mapWith(
+            Number
+          ),
+          userSeconds: (everhourUserId === null
+            ? drizzleSql`0`
+            : drizzleSql`coalesce(sum(${seconds}) filter (where ${eq(everhourTimeAttribution.everhourUserId, everhourUserId)}), 0)`
+          ).mapWith(Number)
         })
+        .from(everhourTimeAttribution)
+        .where(
+          and(
+            eq(everhourTimeAttribution.projectIntegrationLinkId, link.linkId),
+            eq(everhourTimeAttribution[column], id)
+          )
+        )
         .pipe(Effect.orDie)
-      return summariseAttribution(rows, everhourUserId)
+      return rows[0] ?? { totalSeconds: 0, userSeconds: 0 }
     })
 
   const ticketTimeSummary = Effect.fn("EverhourTimeTracking.ticketTimeSummary")(

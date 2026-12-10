@@ -7,7 +7,7 @@ import {
 } from "@atlaskit/pragmatic-drag-and-drop/element/adapter"
 import { disableNativeDragPreview } from "@atlaskit/pragmatic-drag-and-drop/element/disable-native-drag-preview"
 import type { ElementDragType } from "@atlaskit/pragmatic-drag-and-drop/types"
-import { RegistryContext } from "@effect/atom-react"
+import { RegistryContext, useAtomValue } from "@effect/atom-react"
 import {
   BULK_TICKETS_MAX,
   SPRINT_SECTION_UNSCHEDULED,
@@ -15,6 +15,7 @@ import {
   type Ticket
 } from "@pp/shared"
 import { cn } from "@pp/ui/lib/utils"
+import * as Atom from "effect/reactivity/Atom"
 import * as Schema from "effect/Schema"
 import {
   createContext,
@@ -63,12 +64,28 @@ const draggedRows = (data: DragPayload) =>
     ? data.rows.map(({ ticketType, ...row }) => ({ ...row, type: ticketType }))
     : null
 
+const notDragging: ReadonlySet<TicketId> = new Set()
+
+const draggingRows = Atom.make((get) => {
+  get.addFinalizer(
+    monitorForElements({
+      canMonitor: ({ source }) => isRowDragData(source.data),
+      onDragStart: ({ source }) =>
+        get.setSelf(new Set(draggedRows(source.data)?.map(({ id }) => id))),
+      onDrop: () => get.setSelf(notDragging)
+    })
+  )
+  return notDragging
+})
+
+const noGap = Atom.make<RowGap | null>(null)
+
 type Landing = Readonly<{ ids: ReadonlyArray<TicketId>; at: number }>
 
 export type SectionDrop = Readonly<{
   section: string
   ordered: boolean
-  gap: RowGap | null
+  gap: Atom.Atom<RowGap | null>
   landed: Landing | null
   settle: () => void
   accepts: (data: DragPayload) => boolean
@@ -114,7 +131,7 @@ export function useSectionDrop(
   const registry = useContext(RegistryContext)
   const selection = useSelectionStore()
   const [over, setOver] = useState(false)
-  const [gap, setGap] = useState<RowGap | null>(null)
+  const [gap] = useState(() => Atom.make<RowGap | null>(null))
   const [landed, setLanded] = useState<Landing | null>(null)
   const latest = useRef(options)
   useLayoutEffect(() => {
@@ -139,7 +156,8 @@ export function useSectionDrop(
       onDrag: ({ source, location }) => {
         const rows = draggedRows(source.data)
         const inner = location.current.dropTargets[0]?.data
-        setGap(
+        registry.set(
+          gap,
           rows === null || !isRowDropData(inner)
             ? null
             : rows.length === 1
@@ -149,11 +167,11 @@ export function useSectionDrop(
       },
       onDragLeave: () => {
         setOver(false)
-        setGap(null)
+        registry.set(gap, null)
       },
       onDrop: ({ source, location }) => {
         setOver(false)
-        setGap(null)
+        registry.set(gap, null)
         const rows = draggedRows(source.data)
         const current = latest.current
         if (rows === null || current.target === undefined) return
@@ -196,7 +214,7 @@ export function useSectionDrop(
         setLanded({ ids: move.tickets, at })
       }
     })
-  }, [ref, active, key, registry, selection])
+  }, [ref, active, key, registry, selection, gap])
 
   const settle = () => setLanded(null)
   const drop: SectionDrop | null = active
@@ -240,7 +258,7 @@ export function DraggableRow({
   const { slug } = useProjectRoute()
   const selection = useSelectionActions(selectionKey(slug, ticket.id))
   const ref = useRef<HTMLDivElement>(null)
-  const [dragging, setDragging] = useState(false)
+  const dragging = useAtomValue(draggingRows, (ids) => ids.has(ticket.id))
   const latest = useRef({ drop, selected: selection.selectedTickets })
   useLayoutEffect(() => {
     latest.current = { drop, selected: selection.selectedTickets }
@@ -249,19 +267,6 @@ export function DraggableRow({
   const ordered = drop?.ordered ?? false
   const { id, type, title, priority, rank } = ticket
   const subTicketCount = ticket.subTicketCount ?? 0
-
-  useEffect(
-    () =>
-      monitorForElements({
-        canMonitor: ({ source }) => isRowDragData(source.data),
-        onDragStart: ({ source }) =>
-          setDragging(
-            draggedRows(source.data)?.some((row) => row.id === id) ?? false
-          ),
-        onDrop: () => setDragging(false)
-      }),
-    [id]
-  )
 
   useEffect(() => {
     const element = ref.current
@@ -318,9 +323,9 @@ export function DraggableRow({
   ])
 
   const landed = drop?.landed?.ids.includes(id) ? drop.landed : null
-  const gap = drop?.gap ?? null
-  const edge =
+  const edge = useAtomValue(drop?.gap ?? noGap, (gap) =>
     gap === id ? "top" : gap === "end" && nextId === null ? "bottom" : null
+  )
 
   return (
     <RowEnter

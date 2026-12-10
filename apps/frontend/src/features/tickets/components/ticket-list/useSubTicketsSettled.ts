@@ -10,10 +10,10 @@ import {
 } from "@/features/tickets/atoms/childTickets"
 import { useSubTicketsExpanded } from "@/features/tickets/hooks/useSubTicketsExpanded"
 
-// Loads the sub-tickets of every board card in `snapshot`, so turning
-// expansion on later shows them at once. Returns whether they've loaded when
-// cards open expanded, so the board can leave its loading state with them
-// instead of before them. List rows don't nest, so there's nothing to load.
+// Loads the sub-tickets of every board card in `snapshot` while cards open
+// expanded. Returns whether they've loaded, so the board can leave its
+// loading state with them instead of before them. List rows don't nest, so
+// there's nothing to load.
 export function useSubTicketsSettled(
   snapshot: BacklogValue | null,
   statuses: ReadonlyArray<TicketStatus> | undefined,
@@ -23,7 +23,7 @@ export function useSubTicketsSettled(
   const [expandedByDefault] = useSubTicketsExpanded()
   const allowed = new Set(statuses)
   const tickets =
-    snapshot === null || !board
+    snapshot === null || !board || !expandedByDefault
       ? []
       : Object.entries(snapshot.sections).flatMap(([key, page]) =>
           allowed.size > 0 && !allowed.has(TicketStatus.make(key))
@@ -33,13 +33,12 @@ export function useSubTicketsSettled(
   const settled = useAtomValue(
     expandedChildrenSettled(boardRequests(orgSlug, slug, tickets))
   )
-  return !expandedByDefault || settled
+  return settled
 }
 
-// Loads the sub-tickets of every card on a board, so turning expansion on
-// later shows them at once. Returns whether they've loaded once when cards
-// open expanded. Latches so a later refresh that brings in a new parent
-// doesn't send the board back to its loading state.
+// Loads the sub-tickets of every card on a board while cards open expanded.
+// Returns whether they've loaded once. Latches so a later refresh that brings
+// in a new parent doesn't send the board back to its loading state.
 export function useBoardSubTicketsSettled(
   tickets: ReadonlyArray<Ticket> | null
 ) {
@@ -47,7 +46,9 @@ export function useBoardSubTicketsSettled(
   const [expandedByDefault] = useSubTicketsExpanded()
   const settled = useAtomValue(
     expandedChildrenSettled(
-      tickets === null ? [] : boardRequests(orgSlug, slug, tickets)
+      tickets === null || !expandedByDefault
+        ? []
+        : boardRequests(orgSlug, slug, tickets)
     )
   )
   const [settledOnce, setSettledOnce] = useState(false)

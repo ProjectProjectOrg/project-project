@@ -1,4 +1,4 @@
-import { motion, type Transition } from "motion/react"
+import { m as motion, type Transition } from "motion/react"
 import type { ReactNode } from "react"
 import { useLayoutEffect, useRef, useState } from "react"
 

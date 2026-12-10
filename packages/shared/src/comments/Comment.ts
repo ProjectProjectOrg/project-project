@@ -1,13 +1,13 @@
 import * as Schema from "effect/Schema"
 
-import { User } from "../auth/User"
+import { UserSummary } from "../auth/User"
 import { Slug } from "../projects/Project"
 import { TicketId } from "../tickets/Ticket"
 import { CommentId } from "./CommentId"
 
 const UserCommentAuthor = Schema.Struct({
   kind: Schema.Literal("user"),
-  user: User
+  user: UserSummary
 })
 export const ImportedSource = Schema.Literals(["jira", "projectproject"])
 export type ImportedSource = typeof ImportedSource.Type
@@ -39,7 +39,7 @@ const CommentFields = {
   editedAt: Schema.NullOr(Schema.DateFromString),
   replyTo: Schema.NullOr(CommentId),
   resolution: Schema.NullOr(
-    Schema.Struct({ by: Schema.NullOr(User), at: Schema.DateFromString })
+    Schema.Struct({ by: Schema.NullOr(UserSummary), at: Schema.DateFromString })
   ),
   tickets: Schema.Array(
     Schema.Struct({ projectSlug: Schema.NullOr(Slug), id: TicketId })

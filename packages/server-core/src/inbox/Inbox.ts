@@ -14,7 +14,7 @@ import {
   type InboxEntry,
   type InboxEntryState,
   type InboxListScope,
-  type User
+  type UserSummary
 } from "@pp/shared"
 import {
   and,
@@ -125,6 +125,25 @@ const changes = (value: EntryValue) => ({
   readByClientName: value.readByClientName
 })
 
+const readAll = (reader: string | null) => ({
+  state: sql`case when ${inboxEntry.kind} = 'mentioned' then 'read' else 'cleared' end`,
+  clearedBy: sql`case when ${inboxEntry.kind} = 'mentioned' then null else 'read' end`,
+  readRevision: sql`${inboxEntry.revision}`,
+  eventCount: 0,
+  readByClientName: reader
+})
+
+const bodyOf = (raw: string) => {
+  const file = raw.replace(/^\uFEFF/, "")
+  if (!file.startsWith("---") || file.charAt(3) === "-") return file
+  const afterOpen = file.slice(3)
+  const language = afterOpen.slice(0, afterOpen.search(/\r?\n/))
+  const rest =
+    language.trim() === "" ? afterOpen : afterOpen.slice(language.length)
+  const close = rest.indexOf("\n---")
+  return close === -1 ? "" : rest.slice(close + 4).replace(/^\r?\n?/, "")
+}
+
 const make = Effect.gen(function* () {
   const db = yield* Db
   const markdown = yield* Markdown.Markdown
@@ -197,9 +216,9 @@ const make = Effect.gen(function* () {
       .transaction(() =>
         Effect.gen(function* () {
           yield* lockTickets(db, scope.projectId, [ticketId])
-          const rows = yield* db
-            .select()
-            .from(inboxEntry)
+          yield* db
+            .update(inboxEntry)
+            .set(readAll(null))
             .where(
               and(
                 eq(inboxEntry.projectId, scope.projectId),
@@ -208,15 +227,6 @@ const make = Effect.gen(function* () {
                 ne(inboxEntry.state, "cleared")
               )
             )
-          for (const row of rows) {
-            const before = valueOf(row)
-            const after = read(before, before.revision, null)
-            if (after !== before)
-              yield* db
-                .update(inboxEntry)
-                .set(changes(after))
-                .where(eq(inboxEntry.id, row.id))
-          }
         })
       )
       .pipe(Effect.orDie)
@@ -267,22 +277,16 @@ const make = Effect.gen(function* () {
             .where(unreadUpTo)
           if (targets.length === 0) return 0
           const byProject = new Map<string, Array<string>>()
-          for (const { projectId, ticketId } of targets)
-            byProject.set(projectId, [
-              ...(byProject.get(projectId) ?? []),
-              ticketId
-            ])
+          for (const { projectId, ticketId } of targets) {
+            const tickets = byProject.get(projectId) ?? []
+            tickets.push(ticketId)
+            byProject.set(projectId, tickets)
+          }
           for (const projectId of [...byProject.keys()].toSorted())
             yield* lockTickets(db, projectId, byProject.get(projectId) ?? [])
           const updated = yield* db
             .update(inboxEntry)
-            .set({
-              state: sql`case when ${inboxEntry.kind} = 'mentioned' then 'read' else 'cleared' end`,
-              clearedBy: sql`case when ${inboxEntry.kind} = 'mentioned' then null else 'read' end`,
-              readRevision: sql`${inboxEntry.revision}`,
-              eventCount: 0,
-              readByClientName: reader
-            })
+            .set(readAll(reader))
             .where(
               and(
                 unreadUpTo,
@@ -311,16 +315,13 @@ const make = Effect.gen(function* () {
     Effect.forEach(
       tickets,
       ({ slug, ticketId }) =>
-        markdown.readTicketParts(orgSlug, slug, ticketId).pipe(
-          Effect.map((parts) => {
-            const { description } = splitDescriptionAndCommentsRegion(
-              parts.description
+        markdown.readTicketFileRaw(orgSlug, slug, ticketId).pipe(
+          Effect.map(({ content }) => {
+            const { description, region } = splitDescriptionAndCommentsRegion(
+              bodyOf(content)
             )
             const comments = new Map(
-              parseCommentsRegion(parts.region).map((block) => [
-                block.id,
-                block.body
-              ])
+              parseCommentsRegion(region).map((block) => [block.id, block.body])
             )
             return [`${slug}/${ticketId}`, { description, comments }] as const
           }),
@@ -411,7 +412,7 @@ const make = Effect.gen(function* () {
       return paragraphMentioning(ticket.description, scope.userId)
     }
     const texts = rows.map(sourceOf)
-    const people = yield* users.fullByIds([
+    const people = yield* users.findManyByIds([
       ...new Set([
         ...actors.flatMap((actor) => {
           const id = storedActorUserId(actor)
@@ -422,7 +423,9 @@ const make = Effect.gen(function* () {
         )
       ])
     ])
-    const byId = new Map<string, User>(people.map((user) => [user.id, user]))
+    const byId = new Map<string, UserSummary>(
+      people.map((user) => [user.id, user])
+    )
     const handles = new Map(
       people.map((user) => [user.id, user.username ?? user.name])
     )

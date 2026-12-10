@@ -1,4 +1,4 @@
-import { motion, useReducedMotion, type MotionValue } from "motion/react"
+import { m as motion, useReducedMotion, type MotionValue } from "motion/react"
 
 import { liftedSurfaceShadowClass } from "../../components/tooltip"
 import { transitions } from "../../lib/springs"
