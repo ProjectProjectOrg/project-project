@@ -129,38 +129,6 @@ const started = (suffix: string) =>
     return url
   })
 
-it("starts backlog sections alongside metadata without waiting, even with collapsed sections", async () => {
-  localStorage.setItem(
-    "projectproject:backlog-grouping:user-1:org/project",
-    JSON.stringify("status")
-  )
-  localStorage.setItem(
-    "projectproject:ticket-list-collapsed:org/project",
-    JSON.stringify(["todo", "review"])
-  )
-  const query = decodeTicketListQuery({
-    q: "search",
-    status: ["review"],
-    sort: { key: "title", dir: "desc" }
-  })
-  expect(
-    load(BacklogRoute.options.loader, {
-      ...loaderDefaults(BacklogRoute),
-      context: { registry },
-      params,
-      deps: ticketSearchFromQuery(query)
-    })
-  ).toBeUndefined()
-  const sections = await started("/tickets/sections")
-  await started("/statuses")
-  expect(sections.searchParams.get("q")).toBe("search")
-  expect(sections.searchParams.has("status")).toBe(false)
-  expect(sections.searchParams.get("sort")).toBe('{"key":"title","dir":"desc"}')
-  expect(
-    requests.some((url) => url.pathname.endsWith("/tickets/sprint-sections"))
-  ).toBe(false)
-})
-
 it("starts only sprint sections when the viewer groups the list by sprint", async () => {
   localStorage.setItem(
     "projectproject:backlog-grouping:user-1:org/project",

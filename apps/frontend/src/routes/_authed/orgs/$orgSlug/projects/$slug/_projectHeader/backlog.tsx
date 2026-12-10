@@ -1,6 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
 import * as Schema from "effect/Schema"
 
+import { Crumb } from "@/components/shell/crumb"
 import { currentUserId } from "@/features/auth/atoms/auth"
 import { project, projectRequest } from "@/features/projects/atoms/projects"
 import {
@@ -30,6 +31,7 @@ import {
   ticketQueryFromSearch
 } from "@/features/tickets/lib/ticketSearch"
 import { readViewPreference } from "@/hooks/useViewPreference"
+import { m } from "@/paraglide/messages"
 
 export const Route = createFileRoute(
   "/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/backlog"
@@ -86,6 +88,13 @@ export const Route = createFileRoute(
       registry.mount(
         epicSections(epicSectionsRequest(orgSlug, slug, query, grouping))
       )()
+    }
+    return {
+      crumb: Crumb.static({
+        label: m.project_detail_tab_backlog(),
+        to: "/orgs/$orgSlug/projects/$slug/backlog",
+        params: { orgSlug, slug }
+      })
     }
   },
   validateSearch: Schema.toStandardSchemaV1(BacklogSearch)
