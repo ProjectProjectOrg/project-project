@@ -16,6 +16,8 @@ export const profileCommands: ReadonlyArray<Command> = [
       "vscode",
       "vs code",
       "cursor",
+      "jetbrains",
+      "intellij",
       "web editor",
       "open branch"
     ],

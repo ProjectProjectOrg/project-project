@@ -1,0 +1,1 @@
+ALTER TABLE "user_settings" DROP CONSTRAINT "user_settings_editor_preference_check", ADD CONSTRAINT "user_settings_editor_preference_check" CHECK ("editor_preference" in ('github', 'github_dev', 'vscode', 'cursor', 'jetbrains'));

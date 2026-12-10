@@ -1,0 +1,38 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "c6178d4e-a9d9-4e35-aef9-459e2b16f514",
+  "prevIds": [
+    "0d17e41e-c87e-4ef1-b3c5-94f217ca0fcd"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "user_settings"
+      ],
+      "writes": [
+        "s|ck|public.user_settings.user_settings_editor_preference_check"
+      ],
+      "reads": [
+        "n|tbl|public.user_settings",
+        "n|sch|public",
+        "n|col|public.user_settings.editor_preference",
+        "e|col|public.user_settings.editor_preference"
+      ],
+      "sqlHash": "15644d51545bebcf"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"user_settings\",\"user_settings_editor_preference_check\"]",
+      "set": {
+        "value": "\"editor_preference\" in ('github', 'github_dev', 'vscode', 'cursor', 'jetbrains')"
+      }
+    }
+  ]
+}

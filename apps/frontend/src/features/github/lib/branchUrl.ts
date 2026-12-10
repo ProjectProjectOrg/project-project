@@ -16,6 +16,8 @@ export function branchUrl(
       return `vscode://vscode.git/clone?url=${encodeURIComponent(cloneUrl(repoSlug))}`
     case "cursor":
       return `cursor://vscode.git/clone?url=${encodeURIComponent(cloneUrl(repoSlug))}`
+    case "jetbrains":
+      return `jetbrains://idea/checkout/git?idea.required.plugins.id=Git4Idea&checkout.repo=${encodeURIComponent(cloneUrl(repoSlug))}`
     case "github":
     default:
       return `https://github.com/${repoSlug}/tree/${branch}`

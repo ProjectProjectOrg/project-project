@@ -59,7 +59,8 @@ export const EditorPreference = Schema.Literals([
   "github",
   "github_dev",
   "vscode",
-  "cursor"
+  "cursor",
+  "jetbrains"
 ])
 export type EditorPreference = typeof EditorPreference.Type
 
