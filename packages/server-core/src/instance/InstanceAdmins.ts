@@ -38,7 +38,7 @@ const make = Effect.gen(function* () {
       .from(user)
       .where(eq(user.id, account.id))
       .pipe(Effect.orDie)
-    return row?.verified === true
+    return row?.verified ?? false
   })
   return InstanceAdmins.of({ isAdmin })
 }).pipe(Effect.orDie)
