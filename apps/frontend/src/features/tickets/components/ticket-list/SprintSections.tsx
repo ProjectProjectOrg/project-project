@@ -94,19 +94,26 @@ export function SprintSections(props: Props) {
   const refreshGroups = useAtomRefresh(sprintList(groupsReq))
   const refreshSnapshot = useAtomRefresh(sprintSections(snapshotReq))
   const groups = Option.getOrUndefined(Result.value(groupsResult))
+  const savedView = useSearch({
+    strict: false,
+    select: (search) => search.savedView
+  })
   const [previous, setPrevious] = useState<Readonly<{
     req: SprintSectionsRequest
     query: TicketListQuery
+    savedView: string | undefined
     value: SprintSectionsValue
   }> | null>(null)
   if (
     Result.isSuccess(snapshotResult) &&
     (!Equal.equals(previous?.req, snapshotReq) ||
-      previous?.value !== snapshotResult.value)
+      previous?.value !== snapshotResult.value ||
+      previous.savedView !== savedView)
   ) {
     setPrevious({
       req: snapshotReq,
       query: props.query,
+      savedView,
       value: snapshotResult.value
     })
   }
@@ -114,7 +121,12 @@ export function SprintSections(props: Props) {
     sprintSections(previous?.req ?? snapshotReq)
   )
   const latest = Result.isSuccess(snapshotResult)
-    ? { req: snapshotReq, query: props.query, value: snapshotResult.value }
+    ? {
+        req: snapshotReq,
+        query: props.query,
+        savedView,
+        value: snapshotResult.value
+      }
     : previous?.req.params.orgSlug === orgSlug &&
         previous.req.params.slug === slug &&
         !Result.isFailure(snapshotResult)
@@ -127,10 +139,6 @@ export function SprintSections(props: Props) {
         }
       : null
   const active = useDeferredOnRequestChange(latest)
-  const savedView = useSearch({
-    strict: false,
-    select: (search) => search.savedView
-  })
   // One object while the search stays the same: every row reads it.
   const viewSource = useStableValue(
     active
@@ -141,7 +149,7 @@ export function SprintSections(props: Props) {
               query: viewQuery(active.query)
             })
           ),
-          savedView
+          savedView: active.savedView
         }
       : undefined
   )

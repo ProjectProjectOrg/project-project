@@ -112,9 +112,14 @@ function StatusSections({
   const req = backlogRequest(orgSlug, slug, query)
   const result = useAtomValue(backlog(req))
   const refresh = useAtomRefresh(backlog(req))
+  const savedView = useSearch({
+    strict: false,
+    select: (search) => search.savedView
+  })
   const [previous, setPrevious] = useState<{
     req: BacklogRequest
     query: TicketListQuery
+    savedView: string | undefined
     value: BacklogValue
   } | null>(null)
   const subTicketsSettled = useSubTicketsSettled(
@@ -126,13 +131,15 @@ function StatusSections({
     Result.isSuccess(result) && subTicketsSettled ? result.value : null
   if (
     current !== null &&
-    (!Equal.equals(previous?.req, req) || previous?.value !== current)
+    (!Equal.equals(previous?.req, req) ||
+      previous?.value !== current ||
+      previous.savedView !== savedView)
   ) {
-    setPrevious({ req, query, value: current })
+    setPrevious({ req, query, savedView, value: current })
   }
   const retainedResult = useAtomValue(backlog(previous?.req ?? req))
   const latest = current
-    ? { req, query, value: current }
+    ? { req, query, savedView, value: current }
     : Result.isFailure(result) && !Equal.equals(previous?.req, req)
       ? null
       : previous && {
@@ -143,10 +150,6 @@ function StatusSections({
           )
         }
   const active = useDeferredOnRequestChange(latest)
-  const savedView = useSearch({
-    strict: false,
-    select: (search) => search.savedView
-  })
   const viewSource = useStableValue<TicketNavigationSearch | undefined>(
     active
       ? {
@@ -154,7 +157,7 @@ function StatusSections({
           from: "sections",
           group: "status",
           sprint,
-          savedView
+          savedView: active.savedView
         }
       : undefined
   )

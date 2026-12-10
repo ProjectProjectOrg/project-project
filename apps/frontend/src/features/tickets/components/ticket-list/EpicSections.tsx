@@ -64,19 +64,26 @@ export function EpicSections(props: Props) {
   const snapshotReq = epicSectionsRequest(orgSlug, slug, props.query, props.by)
   const snapshotResult = useAtomValue(epicSections(snapshotReq))
   const refresh = useAtomRefresh(epicSections(snapshotReq))
+  const savedView = useSearch({
+    strict: false,
+    select: (search) => search.savedView
+  })
   const [previous, setPrevious] = useState<Readonly<{
     req: EpicSectionsRequest
     query: TicketListQuery
+    savedView: string | undefined
     value: EpicSectionsValue
   }> | null>(null)
   if (
     Result.isSuccess(snapshotResult) &&
     (!Equal.equals(previous?.req, snapshotReq) ||
-      previous?.value !== snapshotResult.value)
+      previous?.value !== snapshotResult.value ||
+      previous.savedView !== savedView)
   ) {
     setPrevious({
       req: snapshotReq,
       query: props.query,
+      savedView,
       value: snapshotResult.value
     })
   }
@@ -84,7 +91,12 @@ export function EpicSections(props: Props) {
     epicSections(previous?.req ?? snapshotReq)
   )
   const active = Result.isSuccess(snapshotResult)
-    ? { req: snapshotReq, query: props.query, value: snapshotResult.value }
+    ? {
+        req: snapshotReq,
+        query: props.query,
+        savedView,
+        value: snapshotResult.value
+      }
     : previous?.req.params.orgSlug === orgSlug &&
         previous.req.params.slug === slug &&
         !Result.isFailure(snapshotResult)
@@ -96,10 +108,6 @@ export function EpicSections(props: Props) {
           )
         }
       : null
-  const savedView = useSearch({
-    strict: false,
-    select: (search) => search.savedView
-  })
   // One object while the search stays the same: every row reads it.
   const viewSource = useStableValue(
     active
@@ -110,7 +118,7 @@ export function EpicSections(props: Props) {
               query: viewQuery(active.query)
             })
           ),
-          savedView
+          savedView: active.savedView
         }
       : undefined
   )
