@@ -69,7 +69,7 @@ export function ToggleDisabled({
           }
           label={label}
           tone={user.disabled ? "neutral" : "destructive"}
-          onConfirm={() => setDisabled(!user.disabled)}
+          onConfirm={() => setDisabled({ disabled: !user.disabled })}
         />
       </ConfirmButton.Confirm>
     </ConfirmButton.Root>

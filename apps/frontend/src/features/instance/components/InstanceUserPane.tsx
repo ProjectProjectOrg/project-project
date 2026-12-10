@@ -55,9 +55,11 @@ function UserDetail({
             <h2 className="flex items-center gap-2 text-title font-semibold">
               <span className="truncate">{user.name || user.email}</span>
               {user.disabled ? (
-                <Badge tone="red" size="xs">
-                  {m.instance_user_disabled()}
-                </Badge>
+                <span className={cn(waiting && "animate-pulse")}>
+                  <Badge tone="red" size="xs">
+                    {m.instance_user_disabled()}
+                  </Badge>
+                </span>
               ) : null}
             </h2>
             <p
@@ -90,7 +92,9 @@ function UserDetail({
             : formatRelative(user.lastActiveAt, now)}
         </Fact>
         <Fact label={m.instance_user_active_sessions()}>
-          {user.activeSessions}
+          <span className={cn(waiting && "animate-pulse")}>
+            {user.activeSessions}
+          </span>
         </Fact>
         <Fact label={m.instance_user_joined()}>
           {longDate(getLocale()).format(user.createdAt)}
@@ -145,6 +149,7 @@ function UserDetail({
           <SignOutEverywhere user={user} />
         </Row>
         <Row
+          pending={waiting}
           label={
             user.disabled ? (
               <Described
@@ -211,11 +216,16 @@ function Section({
 
 function Row({
   label,
+  pending = false,
   children
-}: Readonly<{ label: ReactNode; children?: ReactNode }>) {
+}: Readonly<{ label: ReactNode; pending?: boolean; children?: ReactNode }>) {
   return (
     <div className="flex min-h-10 items-center justify-between gap-3 border-b border-border last:border-b-0">
-      <span className="min-w-0 truncate text-body">{label}</span>
+      <span
+        className={cn("min-w-0 truncate text-body", pending && "animate-pulse")}
+      >
+        {label}
+      </span>
       {children}
     </div>
   )
