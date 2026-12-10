@@ -45,8 +45,11 @@ const MONTHS = [
   "nov",
   "dec"
 ]
-const NUMERIC_DAY =
-  /(?<![\d/.-])(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{4}|\d{2}))?(?![\d/-]|\.\d)/gu
+const MONTH = `(?:${MONTHS.join("|")})`
+const NUMERIC_DAY = new RegExp(
+  `(?<![\\d/.-]|${MONTH}[a-z]*\\.?\\s*)(\\d{1,2})[/.-](\\d{1,2})(?:[/.-](\\d{4}|\\d{2}))?(?![\\d/-]|\\.\\d|\\s*${MONTH})`,
+  "giu"
+)
 
 const monthName = (month: string) => MONTHS[Number(month) - 1]
 
