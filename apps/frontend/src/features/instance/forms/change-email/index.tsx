@@ -28,7 +28,9 @@ export function ChangeEmailForm({
     : mutationErrorText(state, (error) =>
         Predicate.isTagged(error, "EmailTaken")
           ? m.instance_email_taken({ name: error.name })
-          : errorMessage(error)
+          : Predicate.isTagged(error, "Forbidden")
+            ? m.instance_email_admin()
+            : errorMessage(error)
       )
   const form = useAppForm({
     ...changeEmailFormOpts(user.email),

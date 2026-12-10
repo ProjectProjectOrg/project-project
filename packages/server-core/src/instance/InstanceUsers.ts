@@ -3,6 +3,7 @@ import { account, member, organization, session, user } from "@pp/db/schema"
 import {
   EmailTaken,
   encodeCursor,
+  Forbidden,
   INSTANCE_USERS_LIMIT,
   InstanceUser,
   InstanceUserDetail,
@@ -29,6 +30,8 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
 
+import { InstanceAdmins } from "./InstanceAdmins"
+
 const decodeUser = Schema.decodeUnknownEffect(Schema.toType(InstanceUser))
 const decodeDetail = Schema.decodeUnknownEffect(
   Schema.toType(InstanceUserDetail)
@@ -36,7 +39,6 @@ const decodeDetail = Schema.decodeUnknownEffect(
 
 const sortKey = sql<string>`lower(${user.name})`
 
-// The instance admin acting, for the server log.
 export type Actor = Readonly<{ id: string; email: string }>
 
 export class InstanceUsers extends Context.Service<
@@ -53,12 +55,13 @@ export class InstanceUsers extends Context.Service<
       actor: Actor,
       userId: string,
       email: string
-    ) => Effect.Effect<InstanceUserDetail, NotFound | EmailTaken>
+    ) => Effect.Effect<InstanceUserDetail, NotFound | EmailTaken | Forbidden>
   }>
 >()("@pp/server-core/instance/InstanceUsers") {}
 
 const make = Effect.gen(function* () {
   const db = yield* Db
+  const admins = yield* InstanceAdmins
 
   const describe = Effect.fn("InstanceUsers.describe")(function* (
     rows: ReadonlyArray<
@@ -204,6 +207,8 @@ const make = Effect.gen(function* () {
       .pipe(Effect.orDie)
     if (current === undefined) return yield* new NotFound()
     if (current.email === next) return yield* get(userId)
+    if (yield* admins.isAdmin({ id: userId, email: current.email }))
+      return yield* new Forbidden()
     const [taken] = yield* db
       .select({ name: user.name, email: user.email })
       .from(user)

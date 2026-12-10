@@ -4,7 +4,7 @@ import * as Schema from "effect/Schema"
 import { InstanceAdminAccess } from "../access/InstanceAdminAccess"
 import { Authentication } from "../auth/Authentication"
 import { UserId } from "../auth/User"
-import { NotFound } from "../errors"
+import { Forbidden, NotFound } from "../errors"
 import { Page } from "../pagination/Pagination"
 import {
   EmailTaken,
@@ -36,7 +36,7 @@ export const InstanceGroup = HttpApiGroup.make("instance")
       params: userParams,
       payload: InstanceEmailChange,
       success: InstanceUserDetail,
-      error: [NotFound, EmailTaken]
+      error: [NotFound, EmailTaken, Forbidden]
     })
   )
   .middleware(InstanceAdminAccess)

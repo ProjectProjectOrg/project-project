@@ -9,6 +9,7 @@ import * as Layer from "effect/Layer"
 import pg from "pg"
 import { describe, expect } from "vitest"
 
+import * as InstanceAdmins from "./InstanceAdmins"
 import * as InstanceUsers from "./InstanceUsers"
 
 const { Client } = pg
@@ -38,7 +39,15 @@ const withClient = <A>(use: (client: pg.Client) => Promise<A>) =>
   }).pipe(Effect.orDie)
 
 const TestLayer = InstanceUsers.layer.pipe(
-  Layer.provide(DbLive.pipe(Layer.provideMerge(PgLive)))
+  Layer.provide(DbLive.pipe(Layer.provideMerge(PgLive))),
+  Layer.provide(
+    Layer.succeed(
+      InstanceAdmins.InstanceAdmins,
+      InstanceAdmins.InstanceAdmins.of({
+        isAdmin: ({ email }) => Effect.succeed(email.startsWith("admin-"))
+      })
+    )
+  )
 )
 
 const actor = { id: "admin", email: "admin@example.com" }
@@ -164,6 +173,26 @@ describe.skipIf(!databaseUrl)("InstanceUsers", () => {
 
         expect(detail.email).toBe(`new-${suffix}@example.com`)
         expect(verified.rows[0]?.email_verified).toBe(false)
+      })
+    )
+
+    it.effect("refuses to change a server admin's email", () =>
+      Effect.gen(function* () {
+        const suffix = yield* seedUsers(1)
+        const id = `instance-${suffix}-1`
+        yield* withClient((client) =>
+          client.query(`update "user" set email = $1 where id = $2`, [
+            `admin-${suffix}@example.com`,
+            id
+          ])
+        )
+        const users = yield* InstanceUsers.InstanceUsers
+
+        const error = yield* Effect.flip(
+          users.changeEmail(actor, id, `new-${suffix}@example.com`)
+        )
+
+        expect(error._tag).toBe("Forbidden")
       })
     )
 

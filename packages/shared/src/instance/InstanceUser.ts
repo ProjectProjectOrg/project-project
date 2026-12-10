@@ -40,7 +40,6 @@ export const INSTANCE_USERS_LIMIT = 50
 export const InstanceEmailChange = Schema.Struct({ email: InviteEmail })
 export type InstanceEmailChange = typeof InstanceEmailChange.Type
 
-// 409: another account already signs in with that address.
 export class EmailTaken extends Schema.TaggedError<EmailTaken>()(
   "EmailTaken",
   { name: Schema.String },
