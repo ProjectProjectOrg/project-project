@@ -301,7 +301,7 @@ export async function runServers(
       shutdown.signal
     )
     await ready()
-    const galleryUrl = new URL(env.BETTER_AUTH_URL)
+    const galleryUrl = new URL(process.env.PORTLESS_URL ?? env.BETTER_AUTH_URL)
     galleryUrl.hostname = `${galleryName}.localhost`
     process.stdout.write(
       `\nAgent app: ${env.BETTER_AUTH_URL}${fixturePath}\nLogin: ${await loginUrl(environment.worktree, env)}\nGallery: ${galleryUrl}\n\n`

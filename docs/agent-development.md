@@ -24,6 +24,16 @@ bun run dev:agent:trust
 
 Use the printed hostname, including `:1355`, rather than the underlying Vite port. API, authentication, MCP and discovery requests go through that origin to this worktree's backend. `dev:login` must run in the same worktree as the servers. Magic links are credentials: do not commit them, paste them into PRs, or store them in the registry.
 
+## Opening it from another device over Tailscale
+
+On a machine without a browser, start the environment with:
+
+```sh
+bun run dev:agent:tailscale
+```
+
+Portless then serves the app through `tailscale serve` at the machine's tailnet name, such as `https://<machine>.<tailnet>.ts.net`, with a Tailscale certificate, so any device signed in to the same tailnet opens it in its own browser without a tunnel or a trusted local certificate. Each running worktree takes the next free HTTPS port (443, 8443, 8444, …). That address becomes the app's origin: the printed app address, the magic link and `bun run dev:login` use it, and sign-in works only there, not on the `.localhost` address. The component gallery stays on its `.localhost` address. It needs the `tailscale` CLI, a connected machine that the current user may run `tailscale serve` on (`tailscale up --operator=$USER`), and HTTPS certificates enabled in the tailnet's DNS settings. It is not public; Funnel is not used. Stopping the environment removes the serve entry. Start without `:tailscale` to go back to the local address.
+
 ## Isolation and persistence
 
 All agent environments share the dedicated `projectproject-agent-postgres` container and `projectproject-agent-postgres-data` volume. The server publishes PostgreSQL only on an automatically allocated loopback port. It is separate from the existing development Compose project. Setup and cleanup never stop that project or remove its volumes.

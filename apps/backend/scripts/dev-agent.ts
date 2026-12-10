@@ -45,6 +45,7 @@ const { root, directory } = await location()
 const registry = new AgentRegistry(directory)
 const operation = process.argv[2] ?? "start"
 const production = process.argv.includes("--prod")
+const tailscale = process.argv.includes("--tailscale")
 const decodeStorageOwner = Schema.decodeUnknownSync(
   Schema.Struct({ id: Schema.String })
 )
@@ -253,7 +254,8 @@ async function start() {
       cwd: root,
       env: {
         ...childEnvironment(environment, await secretsFor(environment), "0"),
-        ...portlessEnvironment(directory)
+        ...portlessEnvironment(directory),
+        PORTLESS_TAILSCALE: tailscale ? "1" : "0"
       },
       stdin: "inherit",
       stdout: "inherit",
@@ -263,18 +265,28 @@ async function start() {
   process.exitCode = await child.exited
 }
 
+function publicOrigin(environment: Environment) {
+  const local = process.env.PORTLESS_URL
+  if (
+    !local ||
+    new URL(local).hostname !==
+      `pp-${environment.id}.projectproject.localhost` ||
+    new URL(local).protocol !== "https:"
+  )
+    throw new Error("Expected a local Portless origin")
+  const shared = process.env.PORTLESS_TAILSCALE_URL
+  if (!shared) return local
+  const url = new URL(shared)
+  if (url.protocol !== "https:" || !url.hostname.endsWith(".ts.net"))
+    throw new Error("Expected a Tailscale HTTPS origin from Portless")
+  return url.origin
+}
+
 async function serve() {
   let running: Promise<void> | undefined
   await registry.exclusive(async () => {
     let environment = await findEnvironment()
-    const origin = process.env.PORTLESS_URL
-    if (
-      !origin ||
-      new URL(origin).hostname !==
-        `pp-${environment.id}.projectproject.localhost` ||
-      new URL(origin).protocol !== "https:"
-    )
-      throw new Error("Expected a local Portless origin")
+    const origin = publicOrigin(environment)
     const live = await liveOwner(environment)
     if (live) throw await alreadyRunning(environment, live.owner)
     const current = await migrationHistory(root)
