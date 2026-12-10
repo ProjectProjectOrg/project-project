@@ -1065,6 +1065,19 @@ const components = {
 // Day buttons are named with the day as it's shown ("Sunday, November 1",
 // not DayPicker's "1st"), so the visible number is part of the name (WCAG
 // 2.5.3, label in name).
+type WeekInfo = Readonly<{ firstDay: number }>
+
+const WEEK_STARTS = [0, 1, 2, 3, 4, 5, 6] as const
+
+// Browsers without Intl week info start the week on Monday.
+const weekStartsOn = (locale: string) => {
+  const info: Intl.Locale &
+    Partial<Readonly<{ getWeekInfo: () => WeekInfo; weekInfo: WeekInfo }>> =
+    new Intl.Locale(locale)
+  const firstDay = (info.getWeekInfo?.() ?? info.weekInfo)?.firstDay ?? 1
+  return WEEK_STARTS[firstDay % 7] ?? 1
+}
+
 const dayButtonLabel = (locale: string) => {
   const dayName = new Intl.DateTimeFormat(locale, {
     weekday: "long",
@@ -1149,6 +1162,7 @@ function Calendar(props: CalendarProps) {
 
   const shared = {
     labels: { labelDayButton },
+    weekStartsOn: weekStartsOn(locale),
     numberOfMonths,
     autoFocus,
     defaultMonth,

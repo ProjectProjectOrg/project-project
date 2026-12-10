@@ -279,6 +279,11 @@ export function SprintDatesField({
   const [draft, setDraft] = useState<SprintDateDraft>(() =>
     sprintDateDraft(sprint)
   )
+  const latestDraft = useRef(draft)
+  const changeDraft = (next: SprintDateDraft) => {
+    latestDraft.current = next
+    setDraft(next)
+  }
 
   const fmt = shortDateFormatter()
   const label =
@@ -302,14 +307,14 @@ export function SprintDatesField({
   return (
     <SprintDatesPicker
       value={draft}
-      onChange={setDraft}
+      onChange={changeDraft}
       allowPast
       onOpenChange={(open) => {
         if (open) {
-          setDraft(sprintDateDraft(sprint))
+          changeDraft(sprintDateDraft(sprint))
           return
         }
-        const patch = sprintDatesPatch(sprint, draft)
+        const patch = sprintDatesPatch(sprint, latestDraft.current)
         if (patch) update(patch)
       }}
       trigger={
