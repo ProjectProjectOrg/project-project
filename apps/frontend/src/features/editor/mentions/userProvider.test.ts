@@ -28,6 +28,7 @@ it.effect(
             image: null,
             createdAt: "2026-01-01T00:00:00.000Z",
             activeOrgSlug: "org",
+            instanceAdmin: false,
             settings: {
               avatarSource: null,
               editorPreference: "github",
