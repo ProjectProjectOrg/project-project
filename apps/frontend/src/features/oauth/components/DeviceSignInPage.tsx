@@ -1,6 +1,7 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { DeviceSignIn } from "@pp/shared"
 import { Button } from "@pp/ui/button"
+import { cn } from "@pp/ui/lib/utils"
 import { Navigate } from "@tanstack/react-router"
 import * as Result from "effect/reactivity/AsyncResult"
 import { useState } from "react"
@@ -74,8 +75,13 @@ function DeviceReview({
         </Button>
       </OauthShell>
     ),
-    onSuccess: ({ value }) => (
-      <DeviceDecision req={req} signIn={value} error={error} />
+    onSuccess: ({ value, waiting }) => (
+      <DeviceDecision
+        req={req}
+        signIn={value}
+        waiting={waiting}
+        error={error}
+      />
     )
   })
 }
@@ -83,25 +89,26 @@ function DeviceReview({
 type DecisionProps = Readonly<{
   req: DeviceSignInRequest
   signIn: DeviceSignIn
+  waiting: boolean
   error: string | null
 }>
 
-function DeviceDecision({ req, signIn, error }: DecisionProps) {
+function DeviceDecision({ req, signIn, waiting, error }: DecisionProps) {
+  const decidedClass = cn(
+    "text-center text-body text-muted-foreground",
+    waiting && "animate-pulse"
+  )
   switch (signIn.status) {
     case "approved":
       return (
         <OauthShell title={m.auth_device_approved_title()}>
-          <p className="text-center text-body text-muted-foreground">
-            {m.auth_device_approved_body()}
-          </p>
+          <p className={decidedClass}>{m.auth_device_approved_body()}</p>
         </OauthShell>
       )
     case "denied":
       return (
         <OauthShell title={m.auth_device_denied_title()}>
-          <p className="text-center text-body text-muted-foreground">
-            {m.auth_device_denied_body()}
-          </p>
+          <p className={decidedClass}>{m.auth_device_denied_body()}</p>
         </OauthShell>
       )
     case "pending":
@@ -113,7 +120,11 @@ function DeviceDecision({ req, signIn, error }: DecisionProps) {
   }
 }
 
-function DeviceApproval({ req, signIn, error }: DecisionProps) {
+function DeviceApproval({
+  req,
+  signIn,
+  error
+}: Omit<DecisionProps, "waiting">) {
   const decide = useAtomSet(decideDeviceSignInAtom(req))
   const client =
     signIn.clientName?.trim() || m.auth_oauth_consent_client_fallback()
