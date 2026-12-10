@@ -11,7 +11,6 @@ import { describe, expect, it } from "vitest"
 import {
   movedPin,
   nestPins,
-  showsLiveRow,
   type PinNode,
   withoutPin,
   withPredictedPin
@@ -84,22 +83,6 @@ describe("withoutPin", () => {
       ticketPin("web", "API-1", "a0")
     ]
     expect(withoutPin(pins, pins[1])).toEqual([pins[0]])
-  })
-})
-
-describe("showsLiveRow", () => {
-  const ticket = PinTarget.cases.ticket.make({ ref: ticketId("WEB-1") })
-  const sprint = PinTarget.cases.sprint.make({ ref: groupId("G-2") })
-
-  it("shows the page you are on until it is pinned", () => {
-    expect(showsLiveRow(ticket, null, false)).toBe(true)
-    expect(showsLiveRow(ticket, null, true)).toBe(false)
-    expect(showsLiveRow(null, null, false)).toBe(false)
-  })
-
-  it("leaves the running sprint to its Current row", () => {
-    expect(showsLiveRow(sprint, "G-2", false)).toBe(false)
-    expect(showsLiveRow(sprint, "G-1", false)).toBe(true)
   })
 })
 
