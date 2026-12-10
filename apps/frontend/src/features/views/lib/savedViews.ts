@@ -47,6 +47,24 @@ export const savedViewOfPin = (pin: SidebarPin) =>
         } satisfies SavedView)
       : null
 
+const definitionOf = (view: SharedView) =>
+  Struct.omit(view, ["key", "orderKey"])
+
+// A pinned shared view shows the project's views list, the list every edit
+// predicts into, so a rename or delete shows in its pinned row at once. The
+// pin's own copy stands in until that list has loaded.
+export const withSharedViews = (
+  pins: ReadonlyArray<SidebarPin>,
+  shared: ReadonlyArray<SharedView> | null
+) =>
+  shared === null
+    ? pins
+    : pins.flatMap<SidebarPin>((pin) => {
+        if (!SidebarPin.isAnyOf(["view"])(pin)) return [pin]
+        const view = shared.find((each) => each.key === pin.ref)
+        return view === undefined ? [] : [{ ...pin, view: definitionOf(view) }]
+      })
+
 export const findSavedView = (
   ref: string,
   shared: ReadonlyArray<SharedView>,
@@ -58,7 +76,7 @@ export const findSavedView = (
     return {
       kind: "shared",
       ref: sharedView.key,
-      view: Struct.omit(sharedView, ["key", "orderKey"])
+      view: definitionOf(sharedView)
     } satisfies SavedView
   const pin = pins
     .filter(SidebarPin.isAnyOf(["personalView"]))

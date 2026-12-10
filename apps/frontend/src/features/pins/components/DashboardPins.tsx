@@ -1,7 +1,8 @@
 import { useAtomValue } from "@effect/atom-react"
-import type { Project, SidebarPin } from "@pp/shared"
+import { SidebarPin, type Project, type SharedView } from "@pp/shared"
 import { SidebarRowGroup, SidebarSection } from "@pp/ui/sidebar"
 import * as Result from "effect/reactivity/AsyncResult"
+import * as Atom from "effect/reactivity/Atom"
 
 import { pinsFor, pinsRequest } from "@/features/pins/atoms/pins"
 import { PinTree } from "@/features/pins/components/PinTree"
@@ -16,6 +17,12 @@ import {
 } from "@/features/pins/lib/pins"
 import { projectRequest } from "@/features/projects/atoms/projects"
 import { ProjectContext } from "@/features/projects/hooks/useProject"
+import { viewsFor, viewsRequest } from "@/features/views/atoms/views"
+import { withSharedViews } from "@/features/views/lib/savedViews"
+
+const noViews: Atom.Atom<
+  Result.AsyncResult<ReadonlyArray<SharedView>, unknown>
+> = Atom.make(Result.initial())
 
 export function DashboardPins({
   orgSlug,
@@ -47,8 +54,18 @@ function ProjectGroup({
   pins: ReadonlyArray<SidebarPin>
 }>) {
   const reorder = usePinReorder(orgSlug, project.slug)
+  const shared = useAtomValue(
+    pins.some(SidebarPin.isAnyOf(["view"]))
+      ? viewsFor(viewsRequest(orgSlug, project.slug))
+      : noViews
+  )
+  const shown = withSharedViews(
+    pins,
+    Result.isSuccess(shared) ? shared.value : null
+  )
+  if (shown.length === 0) return null
   const tree = nestPins(
-    pins.map((pin) => ({
+    shown.map((pin) => ({
       key: pinKey(pin),
       target: pin,
       display: predictionOf(pin),

@@ -30,6 +30,8 @@ import {
   ticketDetail,
   ticketRequest
 } from "@/features/tickets/atoms/ticketDetail"
+import { viewsFor, viewsRequest } from "@/features/views/atoms/views"
+import { withSharedViews } from "@/features/views/lib/savedViews"
 import { mutationErrorText } from "@/lib/mutationError"
 import { m } from "@/paraglide/messages"
 
@@ -128,7 +130,13 @@ export function ProjectPins({
   const req = pinsRequest(orgSlug)
   const result = useAtomValue(pinsFor(req))
   const pinState = useAtomValue(pinItem({ req, slug }))
-  const pins = Result.isSuccess(result) ? pinsIn(result.value, slug) : []
+  const shared = useAtomValue(viewsFor(viewsRequest(orgSlug, slug)))
+  const pins = Result.isSuccess(result)
+    ? withSharedViews(
+        pinsIn(result.value, slug),
+        Result.isSuccess(shared) ? shared.value : null
+      )
+    : []
   const viewed = viewing === null ? null : { projectSlug: slug, ...viewing }
   const viewingPinned =
     viewed !== null && pins.some((pin) => samePin(pin, viewed))
