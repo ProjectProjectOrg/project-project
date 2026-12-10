@@ -504,6 +504,13 @@ describe.skipIf(!databaseUrl)("MCP OAuth provider compatibility", () => {
     const mcpResource = `${baseUrl}/mcp`
     const redirectUri = "http://127.0.0.1:54321/callback"
     const verifier = `pp-cli-pkce-verifier-${randomUUID()}-${randomUUID()}`
+    // Tests run in random order; start from a user who never signed the CLI
+    // in, whatever the device code test left behind.
+    for (const table of ["oauth_provider_consent", "oauth_refresh_token"])
+      await pool.query(
+        `DELETE FROM ${table} WHERE client_id=$1 AND user_id=$2`,
+        [cliOAuthClient.id, userId]
+      )
     const authorize = (params: Readonly<Record<string, string>>) =>
       auth.handler(
         new Request(
