@@ -55,7 +55,8 @@ function Panes() {
   const { user } = route.useSearch()
   const wide = useWide()
   const list = <UserList selected={user} />
-  const detail = user === undefined ? null : <InstanceUserPane userId={user} />
+  const detail =
+    user === undefined ? null : <InstanceUserPane key={user} userId={user} />
   if (!wide)
     return detail === null ? (
       list

@@ -174,8 +174,6 @@ function useSidebarRoute(user: Me) {
   }
 }
 
-// Settings and server admin replace the sidebar; Back returns to where
-// the user was before entering either.
 const isPanelPath = (pathname: string) =>
   isSettingsPath(pathname) || isInstancePath(pathname)
 

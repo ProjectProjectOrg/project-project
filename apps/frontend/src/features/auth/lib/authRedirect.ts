@@ -8,7 +8,6 @@ export function authedRouteRedirect(
   pathname: string,
   activeOrgSlug: string | null
 ) {
-  // Server admin needs no org: an admin may belong to none.
   if (!activeOrgSlug)
     return isInstancePath(pathname)
       ? null

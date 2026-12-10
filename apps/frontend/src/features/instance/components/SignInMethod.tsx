@@ -22,7 +22,6 @@ const isKnown = (providerId: string): providerId is keyof typeof PROVIDERS =>
 export const signInMethodLabel = (providerId: string) =>
   isKnown(providerId) ? PROVIDERS[providerId].label() : providerId
 
-// Everyone can sign in with an email link, so it is always the last method.
 export const signInMethods = (providerIds: ReadonlyArray<string>) => [
   ...providerIds.map((id) => ({ id, label: signInMethodLabel(id) })),
   { id: "email", label: m.instance_sign_in_email() }

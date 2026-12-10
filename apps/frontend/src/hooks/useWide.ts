@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from "react"
 
-// Wide enough for a list and its detail side by side.
 const WIDE = "(min-width: 1024px)"
 
 const subscribeWide = (notify: () => void) => {

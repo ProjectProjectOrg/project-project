@@ -17,9 +17,6 @@ export const parseAdminEmails = (value: string) =>
 export class InstanceAdmins extends Context.Service<
   InstanceAdmins,
   Readonly<{
-    // Listed in INSTANCE_ADMINS and verified: a Microsoft sign-in can create
-    // an account with an address it never proved, which must not make anyone
-    // an admin.
     isAdmin: (
       account: Readonly<{ id: string; email: string }>
     ) => Effect.Effect<boolean>
