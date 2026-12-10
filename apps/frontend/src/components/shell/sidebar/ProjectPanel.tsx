@@ -107,12 +107,7 @@ export function ProjectPanel({
             />
           }
         />
-        <ProjectPins
-          orgSlug={orgSlug}
-          slug={slug}
-          viewing={viewing}
-          activeSprintId={activeSprintId}
-        />
+        <ProjectPins orgSlug={orgSlug} slug={slug} viewing={viewing} />
       </SidebarPanelBody>
     </ProjectContext>
   )

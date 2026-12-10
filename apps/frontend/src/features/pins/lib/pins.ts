@@ -81,17 +81,6 @@ export const withPredictedPin = (
   return pin === null ? pins : withPin(pins, pin)
 }
 
-export function showsLiveRow(
-  viewing: PinTarget | null,
-  activeSprintId: string | null,
-  pinned: boolean
-): viewing is PinTarget {
-  if (viewing === null || pinned) return false
-  return !(
-    PinTarget.isAnyOf(["sprint"])(viewing) && viewing.ref === activeSprintId
-  )
-}
-
 export type PinMove = Readonly<{ pin: SidebarPin; orderKey: PinOrderKey }>
 
 const withoutKey = (keys: ReadonlyArray<string>, key: string) =>

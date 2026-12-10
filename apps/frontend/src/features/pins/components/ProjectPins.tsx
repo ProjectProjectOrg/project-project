@@ -18,7 +18,6 @@ import {
   pinKey,
   pinsIn,
   samePin,
-  showsLiveRow,
   ticketLinkOf,
   type PinPrediction
 } from "@/features/pins/lib/pins"
@@ -117,13 +116,11 @@ function HeadSlot({
 export function ProjectPins({
   orgSlug,
   slug,
-  viewing,
-  activeSprintId
+  viewing
 }: Readonly<{
   orgSlug: string
   slug: string
   viewing: PinTarget | null
-  activeSprintId: string | null
 }>) {
   const req = pinsRequest(orgSlug)
   const result = useAtomValue(pinsFor(req))
@@ -132,7 +129,7 @@ export function ProjectPins({
   const viewed = viewing === null ? null : { projectSlug: slug, ...viewing }
   const viewingPinned =
     viewed !== null && pins.some((pin) => samePin(pin, viewed))
-  const shown = showsLiveRow(viewing, activeSprintId, viewingPinned)
+  const shown = viewing !== null && !viewingPinned
   const prediction = useLivePrediction(orgSlug, slug, viewing, shown)
   const live =
     shown && prediction !== null
