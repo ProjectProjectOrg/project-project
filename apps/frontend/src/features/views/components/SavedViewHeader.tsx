@@ -4,6 +4,7 @@ import { BlockIconGlyph } from "@pp/ui/editor/blocks/block-icon-glyph"
 import { Bookmark, MoreHorizontal, RotateCcw } from "@pp/ui/icons"
 import { useRef, useState } from "react"
 
+import { FailureMarker } from "@/features/tickets/components/ticket-list/UpdateFailureMarker"
 import {
   WithViewActions,
   type ViewActions
@@ -56,6 +57,7 @@ function ViewHeader({
           </p>
         )}
       </div>
+      <FailureMarker message={actions.failure} />
       {dirty && (
         <div className="flex shrink-0 items-center gap-1">
           <Button
