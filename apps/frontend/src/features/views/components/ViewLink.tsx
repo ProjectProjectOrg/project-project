@@ -11,14 +11,14 @@ export function viewLink(
   const target = viewTarget(settings, ref)
   return target.page === "backlog" ? (
     <Link
-      activeOptions={{ exact: true, includeSearch: false }}
+      activeOptions={{ exact: true }}
       to="/orgs/$orgSlug/projects/$slug/backlog"
       params={params}
       search={target.search}
     />
   ) : (
     <Link
-      activeOptions={{ exact: true, includeSearch: false }}
+      activeOptions={{ exact: true }}
       to="/orgs/$orgSlug/projects/$slug/sprints/current"
       params={params}
       search={target.search}

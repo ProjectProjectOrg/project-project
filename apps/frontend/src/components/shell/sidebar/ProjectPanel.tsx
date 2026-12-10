@@ -57,6 +57,10 @@ export function ProjectPanel({
   const viewPinned =
     viewPin !== null &&
     pinList.some((pin) => samePin(pin, { projectSlug: slug, ...viewPin }))
+  // A sprint view opens on the sprint's own page, so the view's row stands
+  // for that page and the sprint gets no live row of its own.
+  const viewingPage =
+    viewPin !== null && viewing?._tag === "sprint" ? null : viewing
   const current = projectNavActive(
     route,
     activeSprintId,
@@ -100,7 +104,7 @@ export function ProjectPanel({
           active={current === "backlog"}
           render={
             <Link
-              activeOptions={{ exact: true, includeSearch: false }}
+              activeOptions={{ exact: true }}
               to="/orgs/$orgSlug/projects/$slug/backlog"
               params={params}
             />
@@ -138,7 +142,7 @@ export function ProjectPanel({
         <ProjectPins
           orgSlug={orgSlug}
           slug={slug}
-          viewing={viewing}
+          viewing={viewingPage}
           viewingView={viewPin}
         />
       </SidebarPanelBody>

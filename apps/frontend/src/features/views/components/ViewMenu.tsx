@@ -8,7 +8,7 @@ import {
   DropdownMenuTrigger
 } from "@pp/ui/dropdown-menu"
 import { Copy, Pencil, Trash2 } from "@pp/ui/icons"
-import { useNavigate, useSearch } from "@tanstack/react-router"
+import { useNavigate, useParams, useSearch } from "@tanstack/react-router"
 import * as Exit from "effect/Exit"
 import { useRef, useState, type ReactElement } from "react"
 
@@ -47,6 +47,7 @@ export function ViewMenu({
     strict: false,
     select: (search) => search.savedView
   })
+  const ticketId = useParams({ strict: false, select: (params) => params.id })
   const anchor = useRef<HTMLButtonElement>(null)
   const [composer, setComposer] = useState<ComposerMode | null>(null)
   const { view } = saved
@@ -95,7 +96,11 @@ export function ViewMenu({
                 describeError={describeCause}
                 onConfirm={async () => {
                   const exit = await actions.remove()
-                  if (Exit.isSuccess(exit) && openRef === saved.ref)
+                  if (
+                    Exit.isSuccess(exit) &&
+                    openRef === saved.ref &&
+                    ticketId === undefined
+                  )
                     void navigate({
                       to: "/orgs/$orgSlug/projects/$slug/backlog",
                       params: { orgSlug, slug }
