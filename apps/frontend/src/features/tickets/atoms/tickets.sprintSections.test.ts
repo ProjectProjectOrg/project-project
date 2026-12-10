@@ -98,6 +98,7 @@ const viewer = () =>
     image: null,
     createdAt: "2026-09-15T10:00:00.000Z",
     activeOrgSlug: "org",
+    instanceAdmin: false,
     personalGithub: { connected: false },
     settings: {
       avatarSource: null,
