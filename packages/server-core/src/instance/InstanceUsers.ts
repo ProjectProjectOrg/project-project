@@ -1,7 +1,9 @@
 import { Db } from "@pp/db"
 import { account, member, organization, session, user } from "@pp/db/schema"
 import {
+  EmailTaken,
   encodeCursor,
+  Forbidden,
   INSTANCE_USERS_LIMIT,
   InstanceUser,
   InstanceUserDetail,
@@ -19,6 +21,7 @@ import {
   inArray,
   isNull,
   max,
+  ne,
   or,
   sql
 } from "drizzle-orm"
@@ -27,12 +30,16 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
 
+import * as InstanceAdmins from "./InstanceAdmins"
+
 const decodeUser = Schema.decodeUnknownEffect(Schema.toType(InstanceUser))
 const decodeDetail = Schema.decodeUnknownEffect(
   Schema.toType(InstanceUserDetail)
 )
 
 const sortKey = sql<string>`lower(${user.name})`
+
+export type Actor = Readonly<{ id: string; email: string }>
 
 export class InstanceUsers extends Context.Service<
   InstanceUsers,
@@ -44,11 +51,17 @@ export class InstanceUsers extends Context.Service<
       }>
     >
     get: (userId: string) => Effect.Effect<InstanceUserDetail, NotFound>
+    changeEmail: (
+      actor: Actor,
+      userId: string,
+      email: string
+    ) => Effect.Effect<InstanceUserDetail, NotFound | EmailTaken | Forbidden>
   }>
 >()("@pp/server-core/instance/InstanceUsers") {}
 
 const make = Effect.gen(function* () {
   const db = yield* Db
+  const admins = yield* InstanceAdmins.InstanceAdmins
 
   const describe = Effect.fn("InstanceUsers.describe")(function* (
     rows: ReadonlyArray<
@@ -181,7 +194,43 @@ const make = Effect.gen(function* () {
     }).pipe(Effect.orDie)
   })
 
-  return InstanceUsers.of({ list, get })
+  const changeEmail = Effect.fn("InstanceUsers.changeEmail")(function* (
+    actor: Actor,
+    userId: string,
+    email: string
+  ) {
+    const next = email.trim().toLowerCase()
+    const [current] = yield* db
+      .select({ email: user.email })
+      .from(user)
+      .where(eq(user.id, userId))
+      .pipe(Effect.orDie)
+    if (current === undefined) return yield* new NotFound()
+    if (current.email === next) return yield* get(userId)
+    if (yield* admins.isAdmin({ id: userId, email: current.email }))
+      return yield* new Forbidden()
+    const [taken] = yield* db
+      .select({ name: user.name, email: user.email })
+      .from(user)
+      .where(and(eq(sql`lower(${user.email})`, next), ne(user.id, userId)))
+      .pipe(Effect.orDie)
+    if (taken !== undefined)
+      return yield* new EmailTaken({ name: taken.name || taken.email })
+    yield* db
+      .update(user)
+      .set({ email: next, emailVerified: false })
+      .where(eq(user.id, userId))
+      .pipe(Effect.orDie)
+    yield* Effect.logInfo("instance admin changed a user's email", {
+      admin: actor.email,
+      userId,
+      from: current.email,
+      to: next
+    })
+    return yield* get(userId)
+  })
+
+  return InstanceUsers.of({ list, get, changeEmail })
 })
 
 export const layer = Layer.effect(InstanceUsers, make)

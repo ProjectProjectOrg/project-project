@@ -1,7 +1,9 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import type { InstanceUserDetail, UserId } from "@pp/shared"
+import { Button } from "@pp/ui/button"
+import { cn } from "@pp/ui/lib/utils"
 import { MemberAvatar } from "@pp/ui/member-avatar"
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 
 import { AsyncView } from "@/components/shell/AsyncView"
 import { SettingsSkeleton } from "@/components/shell/settings/SettingsSkeleton"
@@ -13,6 +15,7 @@ import { m } from "@/paraglide/messages"
 import { getLocale } from "@/paraglide/runtime"
 
 import { instanceUser, instanceUserRequest } from "../atoms/instanceUsers"
+import { ChangeEmailForm } from "../forms/change-email"
 import { SignInMark, signInMethods } from "./SignInMethod"
 
 const longDate = perLocale(Intl.DateTimeFormat, { dateStyle: "long" })
@@ -27,25 +30,50 @@ export function InstanceUserPane({ userId }: Readonly<{ userId: UserId }>) {
       reset={refresh}
       contained
       onInitial={() => <SettingsSkeleton rows={4} />}
-      onSuccess={({ value }) => <UserDetail user={value} />}
+      onSuccess={({ value, waiting }) => (
+        <UserDetail user={value} waiting={waiting} />
+      )}
     />
   )
 }
 
-function UserDetail({ user }: Readonly<{ user: InstanceUserDetail }>) {
+function UserDetail({
+  user,
+  waiting
+}: Readonly<{ user: InstanceUserDetail; waiting: boolean }>) {
   const now = useNow()
+  const [editingEmail, setEditingEmail] = useState(false)
   return (
     <article className="flex flex-col gap-8 px-4 pt-1">
-      <header className="flex items-center gap-4">
-        <MemberAvatar member={user} size={48} />
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <h2 className="truncate text-title font-semibold">
-            {user.name || user.email}
-          </h2>
-          <p className="truncate text-body text-muted-foreground">
-            {user.email}
-          </p>
+      <header className="flex flex-col gap-4">
+        <div className="flex items-center gap-4">
+          <MemberAvatar member={user} size={48} />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <h2 className="truncate text-title font-semibold">
+              {user.name || user.email}
+            </h2>
+            <p
+              className={cn(
+                "truncate text-body text-muted-foreground",
+                waiting && "animate-pulse"
+              )}
+            >
+              {user.email}
+            </p>
+          </div>
+          {editingEmail ? null : (
+            <Button
+              variant="tertiary"
+              size="sm"
+              onClick={() => setEditingEmail(true)}
+            >
+              {m.instance_email_change()}
+            </Button>
+          )}
         </div>
+        {editingEmail ? (
+          <ChangeEmailForm user={user} onClose={() => setEditingEmail(false)} />
+        ) : null}
       </header>
       <dl className="grid grid-cols-3 gap-4">
         <Fact label={m.instance_user_last_active()}>

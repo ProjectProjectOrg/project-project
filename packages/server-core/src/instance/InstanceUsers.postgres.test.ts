@@ -9,6 +9,7 @@ import * as Layer from "effect/Layer"
 import pg from "pg"
 import { describe, expect } from "vitest"
 
+import * as InstanceAdmins from "./InstanceAdmins"
 import * as InstanceUsers from "./InstanceUsers"
 
 const { Client } = pg
@@ -38,8 +39,18 @@ const withClient = <A>(use: (client: pg.Client) => Promise<A>) =>
   }).pipe(Effect.orDie)
 
 const TestLayer = InstanceUsers.layer.pipe(
-  Layer.provide(DbLive.pipe(Layer.provideMerge(PgLive)))
+  Layer.provide(DbLive.pipe(Layer.provideMerge(PgLive))),
+  Layer.provide(
+    Layer.succeed(
+      InstanceAdmins.InstanceAdmins,
+      InstanceAdmins.InstanceAdmins.of({
+        isAdmin: ({ email }) => Effect.succeed(email.startsWith("admin-"))
+      })
+    )
+  )
 )
+
+const actor = { id: "admin", email: "admin@example.com" }
 
 const seedUsers = (count: number) =>
   Effect.gen(function* () {
@@ -133,6 +144,75 @@ describe.skipIf(!databaseUrl)("InstanceUsers", () => {
           `Instance ${suffix} 051`
         ])
         expect(second.nextCursor).toBeNull()
+      })
+    )
+
+    it.effect("changes a user's email and marks it unverified", () =>
+      Effect.gen(function* () {
+        const suffix = yield* seedUsers(1)
+        const id = `instance-${suffix}-1`
+        yield* withClient((client) =>
+          client.query(
+            `update "user" set email_verified = true where id = $1`,
+            [id]
+          )
+        )
+        const users = yield* InstanceUsers.InstanceUsers
+
+        const detail = yield* users.changeEmail(
+          actor,
+          id,
+          ` New-${suffix}@Example.com `
+        )
+        const verified = yield* withClient((client) =>
+          client.query<{ email_verified: boolean }>(
+            `select email_verified from "user" where id = $1`,
+            [id]
+          )
+        )
+
+        expect(detail.email).toBe(`new-${suffix}@example.com`)
+        expect(verified.rows[0]?.email_verified).toBe(false)
+      })
+    )
+
+    it.effect("refuses to change a server admin's email", () =>
+      Effect.gen(function* () {
+        const suffix = yield* seedUsers(1)
+        const id = `instance-${suffix}-1`
+        yield* withClient((client) =>
+          client.query(`update "user" set email = $1 where id = $2`, [
+            `admin-${suffix}@example.com`,
+            id
+          ])
+        )
+        const users = yield* InstanceUsers.InstanceUsers
+
+        const error = yield* Effect.flip(
+          users.changeEmail(actor, id, `new-${suffix}@example.com`)
+        )
+
+        expect(error._tag).toBe("Forbidden")
+      })
+    )
+
+    it.effect("refuses an email another account uses, naming it", () =>
+      Effect.gen(function* () {
+        const suffix = yield* seedUsers(2)
+        const users = yield* InstanceUsers.InstanceUsers
+
+        const error = yield* Effect.flip(
+          users.changeEmail(
+            actor,
+            `instance-${suffix}-1`,
+            `INSTANCE-${suffix}-2@example.com`
+          )
+        )
+
+        expect(error).toMatchObject({
+          _tag: "EmailTaken",
+          name: `Instance ${suffix} 002`
+        })
       })
     )
 

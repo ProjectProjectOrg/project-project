@@ -179,8 +179,7 @@ export const makeBackendServicesLive = <TE, TR, EE, ER, CE, CR>(
   Layer.mergeAll(
     Tags.layer,
     ProjectReferences.layer,
-    InstanceAdmins.layer,
-    InstanceUsers.layer
+    InstanceUsers.layer.pipe(Layer.provideMerge(InstanceAdmins.layer))
   )
     .pipe(
       Layer.provideMerge(AgentStarts.assigneesLayer),

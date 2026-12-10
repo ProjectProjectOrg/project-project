@@ -1,7 +1,7 @@
 import * as Schema from "effect/Schema"
 
 import { UserId } from "../auth/User"
-import { OrgRole } from "../organizations/Org"
+import { InviteEmail, OrgRole } from "../organizations/Org"
 import { Slug } from "../projects/Project"
 
 export const InstanceUserOrg = Schema.Struct({
@@ -36,3 +36,12 @@ export const InstanceUsersQuery = Schema.Struct({
 export type InstanceUsersQuery = typeof InstanceUsersQuery.Type
 
 export const INSTANCE_USERS_LIMIT = 50
+
+export const InstanceEmailChange = Schema.Struct({ email: InviteEmail })
+export type InstanceEmailChange = typeof InstanceEmailChange.Type
+
+export class EmailTaken extends Schema.TaggedError<EmailTaken>()(
+  "EmailTaken",
+  { name: Schema.String },
+  { httpApiStatus: 409 }
+) {}
