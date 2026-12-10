@@ -1,6 +1,11 @@
 import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
 import * as OAuthApplications from "@pp/server-core/oauth/OAuthApplications"
-import { AppApi, CurrentUser, OAuthConsentRejected } from "@pp/shared"
+import {
+  AppApi,
+  CurrentUser,
+  DeviceCodeRejected,
+  OAuthConsentRejected
+} from "@pp/shared"
 import { isAPIError } from "better-auth/api"
 import * as Effect from "effect/Effect"
 import { HttpServerRequest } from "effect/http"
@@ -22,6 +27,18 @@ export const consentErrorToFailure = (error: BetterAuth.BetterAuthError) => {
     message: body?.message,
     oauthError: typeof oauthError === "string" ? oauthError : undefined
   }).pipe(Effect.andThen(Effect.fail(new OAuthConsentRejected())))
+}
+
+export const deviceErrorToFailure = (error: BetterAuth.BetterAuthError) => {
+  const { cause } = error
+  if (!isAPIError(cause) || cause.statusCode < 400 || cause.statusCode >= 500) {
+    return Effect.die(error)
+  }
+  return Effect.fail(
+    new DeviceCodeRejected({
+      reason: cause.body?.error === "expired_token" ? "expired" : "invalid"
+    })
+  )
 }
 
 export const OAuthApplicationsHandlerLive = HttpApiBuilder.group(
@@ -54,6 +71,29 @@ export const OAuthApplicationsHandlerLive = HttpApiBuilder.group(
             .submitConsent(request, payload)
             .pipe(Effect.catchTag("BetterAuthError", consentErrorToFailure))
           return { redirectURI: result.redirectURI }
+        })
+      )
+      .handle("deviceSignIn", ({ query }) =>
+        Effect.gen(function* () {
+          yield* CurrentUser
+          const ba = yield* BetterAuth.BetterAuth
+          const req = yield* HttpServerRequest.HttpServerRequest
+          const request = yield* HttpServerRequest.toWeb(req).pipe(Effect.orDie)
+          return yield* ba
+            .deviceSignIn(request, query.user_code)
+            .pipe(Effect.catchTag("BetterAuthError", deviceErrorToFailure))
+        })
+      )
+      .handle("decideDeviceSignIn", ({ payload }) =>
+        Effect.gen(function* () {
+          yield* CurrentUser
+          const ba = yield* BetterAuth.BetterAuth
+          const req = yield* HttpServerRequest.HttpServerRequest
+          const request = yield* HttpServerRequest.toWeb(req).pipe(Effect.orDie)
+          yield* ba
+            .decideDeviceSignIn(request, payload)
+            .pipe(Effect.catchTag("BetterAuthError", deviceErrorToFailure))
+          return { ok: true } as const
         })
       )
 )

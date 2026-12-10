@@ -59,7 +59,9 @@ describe("login", () => {
       expect(Option.getOrNull(catalogNotice(discovered))).toContain(
         "`pp upgrade`"
       )
-      const failure = yield* Effect.flip(login("pp.example.com"))
+      const failure = yield* Effect.flip(
+        login("pp.example.com", { device: false })
+      )
       expect(failure.message).toBe("listening")
     }).pipe(Effect.provide(services))
   )

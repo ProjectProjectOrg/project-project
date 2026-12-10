@@ -68,6 +68,14 @@ const Token = Schema.Struct({
 
 const decodeUnknownTokenSync = Schema.decodeUnknownSync(Token)
 
+const decodeUnknownDeviceCodeSync = Schema.decodeUnknownSync(
+  Schema.Struct({
+    device_code: Schema.String,
+    user_code: Schema.String,
+    verification_uri: Schema.String
+  })
+)
+
 describe.skipIf(!databaseUrl)("MCP OAuth provider compatibility", () => {
   let server: Server
   let pool: Pool
@@ -76,11 +84,12 @@ describe.skipIf(!databaseUrl)("MCP OAuth provider compatibility", () => {
   let cookie: string
   let clientId: string | undefined
   let projectsDir: string
-  let handleMcp: (request: Request) => Promise<Response>
-  let disposeMcp = async () => {}
+  let handleApi: (request: Request) => Promise<Response>
+  let disposeApi = async () => {}
   const migratedClientId = randomUUID()
   const unrelatedClientId = randomUUID()
   const cimdClientId = "https://agent.example/oauth/client.json"
+  const deviceClientId = randomUUID()
   const userId = randomUUID()
   const secret = "isolated-effect-v4-oauth-compatibility-test-secret"
 
@@ -144,16 +153,17 @@ describe.skipIf(!databaseUrl)("MCP OAuth provider compatibility", () => {
       drizzle({ client: pool, relations: schema.relations })
     )
     const { McpLive } = await import("../mcp/Mcp")
+    const { ToolsRouteLive } = await import("../tools/http")
     const { BackendServicesLive, BackendInfrastructureLive } =
       await import("../runtime")
-    const app = McpLive.pipe(
+    const app = Layer.mergeAll(McpLive, ToolsRouteLive).pipe(
       Layer.provide(
         BackendServicesLive.pipe(Layer.provideMerge(BackendInfrastructureLive))
       )
     )
     const built = HttpRouter.toWebHandler(app, { disableLogger: true })
-    handleMcp = built.handler
-    disposeMcp = built.dispose
+    handleApi = built.handler
+    disposeApi = built.dispose
     server.on("request", toNodeHandler(auth))
     await pool.query(
       'INSERT INTO "user" (id,name,email,email_verified,created_at,updated_at) VALUES ($1,$2,$3,true,now(),now())',
@@ -167,7 +177,7 @@ describe.skipIf(!databaseUrl)("MCP OAuth provider compatibility", () => {
 
   afterAll(async () => {
     const results = await Promise.allSettled([
-      disposeMcp(),
+      disposeApi(),
       projectsDir
         ? rm(projectsDir, { recursive: true, force: true })
         : Promise.resolve(),
@@ -176,8 +186,14 @@ describe.skipIf(!databaseUrl)("MCP OAuth provider compatibility", () => {
         try {
           const deletions = await Promise.allSettled([
             pool.query(
-              "DELETE FROM oauth_client WHERE client_id IN ($1, $2, $3, $4)",
-              [clientId, unrelatedClientId, migratedClientId, cimdClientId]
+              "DELETE FROM oauth_client WHERE client_id IN ($1, $2, $3, $4, $5)",
+              [
+                clientId,
+                unrelatedClientId,
+                migratedClientId,
+                cimdClientId,
+                deviceClientId
+              ]
             ),
             pool.query("DELETE FROM oauth_application WHERE client_id=$1", [
               migratedClientId
@@ -416,7 +432,7 @@ describe.skipIf(!databaseUrl)("MCP OAuth provider compatibility", () => {
       ).status
     ).toBe(401)
     const listTools = () =>
-      handleMcp(
+      handleApi(
         new Request(resource, {
           method: "POST",
           headers: {
@@ -488,6 +504,11 @@ describe.skipIf(!databaseUrl)("MCP OAuth provider compatibility", () => {
     const mcpResource = `${baseUrl}/mcp`
     const redirectUri = "http://127.0.0.1:54321/callback"
     const verifier = `pp-cli-pkce-verifier-${randomUUID()}-${randomUUID()}`
+    for (const table of ["oauth_provider_consent", "oauth_refresh_token"])
+      await pool.query(
+        `DELETE FROM ${table} WHERE client_id=$1 AND user_id=$2`,
+        [cliOAuthClient.id, userId]
+      )
     const authorize = (params: Readonly<Record<string, string>>) =>
       auth.handler(
         new Request(
@@ -598,6 +619,92 @@ describe.skipIf(!databaseUrl)("MCP OAuth provider compatibility", () => {
       )
     )
     expect(lifetimeDays).toEqual([90])
+  })
+
+  it("signs the PP CLI in with a device code, redeemable only once its consent is recorded, for the CLI only", async () => {
+    const toolsResource = `${baseUrl}${cliOAuthClient.resourcePath}`
+    const requestCode = (client: string) =>
+      httpFetch(`${baseUrl}/api/auth/device/code`, {
+        method: "POST",
+        body: new URLSearchParams({
+          client_id: client,
+          scope: "openid profile email offline_access",
+          resource: toolsResource
+        })
+      })
+    await pool.query(
+      `INSERT INTO oauth_client (id, client_id, redirect_uris, token_endpoint_auth_method, grant_types, response_types, require_pkce)
+       VALUES ($1, $1, $2, 'none', $3, $4, true)`,
+      [deviceClientId, [], ["urn:ietf:params:oauth:grant-type:device_code"], []]
+    )
+    expect((await requestCode(deviceClientId)).status).toBe(400)
+    const newCode = async () => {
+      const response = await requestCode(cliOAuthClient.id)
+      expect(response.status, await response.clone().text()).toBe(200)
+      return decodeUnknownDeviceCodeSync(await response.json())
+    }
+    const code = await newCode()
+    expect(code.verification_uri).toBe(`${baseUrl}${cliOAuthClient.devicePath}`)
+    await pool.query(
+      "DELETE FROM oauth_provider_consent WHERE client_id=$1 AND user_id=$2",
+      [cliOAuthClient.id, userId]
+    )
+    const poll = (deviceCode: string) =>
+      httpFetch(`${baseUrl}/api/auth/oauth2/token`, {
+        method: "POST",
+        body: new URLSearchParams({
+          grant_type: "urn:ietf:params:oauth:grant-type:device_code",
+          client_id: cliOAuthClient.id,
+          device_code: deviceCode,
+          resource: toolsResource
+        })
+      })
+    const pollAnswer = async (deviceCode: string) =>
+      (await poll(deviceCode)).json()
+    expect(await pollAnswer(code.device_code)).toMatchObject({
+      error: "authorization_pending"
+    })
+    const stalled = await newCode()
+    const approveWithoutConsent = (expiresIn: string) =>
+      pool.query(
+        "UPDATE device_code SET status='approved', user_id=$2, last_polled_at=NULL, expires_at=now() + $3::interval WHERE device_code=$1",
+        [stalled.device_code, userId, expiresIn]
+      )
+    await approveWithoutConsent("10 minutes")
+    expect(await pollAnswer(stalled.device_code)).toMatchObject({
+      error: "authorization_pending"
+    })
+    await approveWithoutConsent("-1 second")
+    expect(await pollAnswer(stalled.device_code)).toMatchObject({
+      error: "expired_token"
+    })
+    const signedIn = { cookie, origin: baseUrl }
+    await auth.api.deviceVerify({
+      query: { user_code: code.user_code },
+      headers: new Headers(signedIn)
+    })
+    await auth.api.deviceApprove({
+      body: { userCode: code.user_code },
+      headers: new Headers(signedIn)
+    })
+    await pool.query(
+      "UPDATE device_code SET last_polled_at = NULL WHERE device_code=$1",
+      [code.device_code]
+    )
+    const tokenResponse = await poll(code.device_code)
+    expect(tokenResponse.status, await tokenResponse.clone().text()).toBe(200)
+    const token = decodeUnknownTokenSync(await tokenResponse.json())
+    const me = await handleApi(
+      new Request(`${toolsResource}/me`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${token.access_token}`,
+          "content-type": "application/json"
+        },
+        body: "{}"
+      })
+    )
+    expect(me.status, await me.clone().text()).toBe(200)
   })
 
   it("won't take over an oauth_client it didn't create, and keeps the CLI to the tools resource", async () => {

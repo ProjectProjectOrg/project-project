@@ -1,3 +1,4 @@
+import { DEVICE_CODE_GRANT_TYPE } from "@better-auth/oauth-provider"
 import { sql } from "drizzle-orm"
 import * as Schema from "effect/Schema"
 
@@ -47,7 +48,7 @@ export const builtInOAuthClient = ({
         VALUES (
           ${client.id}, ${client.id}, ${client.name}, 'native', 'none',
           ARRAY[${client.redirectUri}]::text[],
-          ARRAY['authorization_code', 'refresh_token']::text[],
+          ARRAY['authorization_code', 'refresh_token', ${DEVICE_CODE_GRANT_TYPE}]::text[],
           ARRAY['code']::text[],
           true, false, false, now(), now()
         )

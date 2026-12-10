@@ -134,6 +134,8 @@ export const Keys = {
   oauthApplications: () => key("oauth-applications"),
   /** One public OAuth client's metadata. */
   oauthClient: (clientId: string) => key(`oauth-client/${clientId}`),
+  /** One device sign-in, by the code shown in the terminal. */
+  deviceSignIn: (userCode: string) => key(`device-sign-in/${userCode}`),
   jiraMigrations: (orgSlug: string) => key(`jira-migrations/${orgSlug}`),
   jiraMigration: (orgSlug: string, migrationId: string) =>
     key(`jira-migration/${orgSlug}/${migrationId}`)

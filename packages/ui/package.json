@@ -109,6 +109,7 @@
     "effect": "4.0.5",
     "frimousse": "^0.3.0",
     "geist": "^1.7.0",
+    "input-otp": "^1.5.0",
     "lexical": "0.53.0",
     "mdast-util-to-markdown": "2.2.3",
     "motion": "^12.38.0",

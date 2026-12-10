@@ -72,6 +72,7 @@ import type {
   FeedbackRejected,
   NonMemberAssignees,
   AgentAssigneeRefused,
+  DeviceCodeRejected,
   OAuthConsentRejected,
   OrgConflict,
   OrgRestoreRejected,
@@ -139,6 +140,7 @@ export type AppError =
   | LibraryContentRejected
   | NonMemberAssignees
   | AgentAssigneeRefused
+  | DeviceCodeRejected
   | OAuthConsentRejected
   | OrgConflict
   | OrgRestoreRejected
@@ -315,6 +317,10 @@ const messages: Messages = {
       : m.org_deleted_restore_error(),
   OrgEmailError: ({ reason }) => emailFailureMessage(reason),
   OAuthConsentRejected: () => m.auth_oauth_consent_error_invalid_link(),
+  DeviceCodeRejected: ({ reason }) =>
+    reason === "expired"
+      ? m.auth_device_error_expired()
+      : m.auth_device_error_invalid(),
   AvatarSourceUnavailable: () => m.error_unknown(),
   SprintCompletedImmutable: () => m.error_sprint_completed_immutable(),
   SprintInvalid: () => m.error_unknown(),

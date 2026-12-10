@@ -19,7 +19,8 @@ const projectProject = fakeHttp((url) => {
       issuer: `${origin}/api/auth`,
       authorization_endpoint: `${origin}/api/auth/oauth2/authorize`,
       token_endpoint: `${origin}/api/auth/oauth2/token`,
-      revocation_endpoint: `${origin}/api/auth/oauth2/revoke`
+      revocation_endpoint: `${origin}/api/auth/oauth2/revoke`,
+      device_authorization_endpoint: `${origin}/api/auth/device/code`
     })
   }
   return new Response("not found", { status: 404 })
@@ -34,6 +35,7 @@ describe("discover", () => {
         authorizationEndpoint: `${origin}/api/auth/oauth2/authorize`,
         tokenEndpoint: `${origin}/api/auth/oauth2/token`,
         revocationEndpoint: `${origin}/api/auth/oauth2/revoke`,
+        deviceAuthorizationEndpoint: `${origin}/api/auth/device/code`,
         catalogVersion: undefined,
         signInPages: Option.none()
       })

@@ -1,0 +1,93 @@
+export const meta = {
+  title: "Input OTP",
+  group: "Primitives",
+  description:
+    "A short code typed one character per slot, with the focus ring gliding to the slot the next character goes in. Used on the /device page, where people enter the code `pp login --device` prints.",
+  sources: [
+    {
+      kind: "shadcn",
+      name: "input-otp",
+      note: "starting point, restyled and animated",
+      href: "https://ui.shadcn.com/docs/components/input-otp"
+    }
+  ]
+}
+
+## Overview
+
+A live field to type or paste into, at its real size (the ring's glide is measured by motion, which CSS zoom throws off), then every state. Hover and focus can't be pinned on the hidden input, so those cells draw the slots from a fixed state.
+
+<Demo name="overview" title="All states" />
+
+## Usage
+
+The field is one hidden `input` laid over the slots, so typing, pasting, selecting and password managers behave natively. Give it an accessible name, and mark a failed code with `aria-invalid`.
+
+```tsx
+import {
+  InputOTP,
+  InputOTPGroup,
+  InputOTPSeparator,
+  InputOTPSlot,
+  REGEXP_ONLY_DIGITS_AND_CHARS
+} from "@pp/ui/input-otp"
+
+<InputOTP
+  maxLength={8}
+  value={field.value}
+  onChange={(value) => field.handleChange(value.toUpperCase())}
+  pattern={REGEXP_ONLY_DIGITS_AND_CHARS}
+  pasteTransformer={(pasted) => pasted.replace(/[^a-z0-9]/giu, "")}
+  aria-label={m.auth_device_code_aria_label()}
+  aria-invalid={field.errors.length > 0}
+>
+  <InputOTPGroup>
+    {[0, 1, 2, 3].map((index) => <InputOTPSlot key={index} index={index} />)}
+  </InputOTPGroup>
+  <InputOTPSeparator />
+  <InputOTPGroup>
+    {[4, 5, 6, 7].map((index) => <InputOTPSlot key={index} index={index} />)}
+  </InputOTPGroup>
+</InputOTP>
+```
+
+| Part                | Props                                                                                                    |
+| ------------------- | -------------------------------------------------------------------------------------------------------- |
+| `InputOTP`          | input-otp's `OTPInput`: `maxLength`, `value`, `onChange`, `onComplete`, `pattern`, `pasteTransformer`, `containerClassName`, and native `input` props |
+| `InputOTPGroup`     | `div` props; slots that sit 6px apart                                                                    |
+| `InputOTPSlot`      | `div` props, plus `index`: which character it shows                                                      |
+| `InputOTPSeparator` | `div` props; a short dash between groups, hidden from assistive tech                                     |
+
+## Rules
+
+### Slots are Input's field
+
+The same `--field` fill, `--field-line` edge, hover tint and focus tint as `Input`, 36px tall like a large Input, so the code reads as a field and sits level with the Continue button under it.
+
+### Slots are keys, not pills
+
+Corners are 12px with `--button-corner`, not half the height: at 18px a 32px-wide slot turns round, and a row of circles reads as dots rather than places for characters.
+
+### One focus ring that glides
+
+While the field has focus, a 2px `--ring` ring sits around the slot the next character goes in, and springs to the next one with `spring.moderate` as you type or move the caret. It's one element, so it slides instead of jumping. It stands 1px off the slot, not the house 2px: with slots 6px apart, that leaves 3px of air to the next slot, where 2px would nearly touch it. With reduced motion it moves at once.
+
+### Characters rise in
+
+A typed character rises 6px and unblurs into place (`spring.moderate`); a deleted one sinks and blurs out on the spring's exit timing. Reduced motion keeps only the fade. An empty active slot shows a blinking caret, on for most of each 1.2s cycle like a native one.
+
+### Groups split long codes
+
+Codes longer than six characters come in groups of four with a dash between, the way `pp` prints them, so people can keep their place while copying. The dash is decoration: the input's value has no separator.
+
+### Invalid and disabled
+
+`aria-invalid` turns every slot's edge and the focus ring `--destructive`. `disabled` dims the field to 50% with a not-allowed cursor and drops the hover tint.
+
+## Examples
+
+### Device code
+
+The /device page: the description, the code in two groups of four, and Continue. A short code replaces the description with the error, so nothing moves.
+
+<Demo name="device-code" title="Device code" />

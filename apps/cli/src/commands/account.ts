@@ -1,4 +1,4 @@
-import { Argument, Command } from "effect/cli"
+import { Argument, Command, Flag } from "effect/cli"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
@@ -51,13 +51,19 @@ export const loginCommand = Command.make(
     address: originArgument(
       "address",
       "The server's address, e.g. pp.example.com."
+    ),
+    device: Flag.Boolean("device").pipe(
+      Flag.withDescription(
+        "Sign in with a code you approve on another device, for machines without a browser."
+      ),
+      Flag.withDefault(false)
     )
   },
-  ({ address }) =>
+  ({ address, device }) =>
     Effect.gen(function* () {
       const flags = yield* root
       const previousDefault = (yield* (yield* ServerStore).list).defaultServer
-      const server = yield* login(address)
+      const server = yield* login(address, { device })
       const scope = yield* chooseDefaultScope(server)
       if (flags.json) {
         return yield* printResult(
@@ -82,11 +88,13 @@ export const loginCommand = Command.make(
       yield* printSignedIn(lines, stdoutTerminal())
     })
 ).pipe(
-  Command.withDescription(
-    "Sign in to a ProjectProject server in your browser and save it."
-  ),
+  Command.withDescription("Sign in to a ProjectProject server and save it."),
   Command.withExamples([
-    { command: "pp login pp.example.com", description: "Sign in" }
+    { command: "pp login pp.example.com", description: "Sign in" },
+    {
+      command: "pp login pp.example.com --device",
+      description: "Sign in from a machine without a browser"
+    }
   ])
 )
 
