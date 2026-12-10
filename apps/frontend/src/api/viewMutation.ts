@@ -38,17 +38,14 @@ export const ECHO_WINDOW_MS = 2000
 
 const published = new WeakMap<
   Registry.AtomRegistry,
-  Map<ReactivityKey, Array<number>>
+  Map<ReactivityKey, number>
 >()
 
 const recentlyPublished = (registry: Registry.AtomRegistry, now: number) => {
-  const recent =
-    published.get(registry) ?? new Map<ReactivityKey, Array<number>>()
+  const recent = published.get(registry) ?? new Map<ReactivityKey, number>()
   published.set(registry, recent)
-  for (const [key, expiries] of recent) {
-    const live = expiries.filter((expiry) => expiry > now)
-    if (live.length === 0) recent.delete(key)
-    else recent.set(key, live)
+  for (const [key, expiry] of recent) {
+    if (expiry <= now) recent.delete(key)
   }
   return recent
 }
@@ -61,13 +58,7 @@ export const withoutEchoes = (
     registry,
     DateTime.toEpochMillis(DateTime.nowUnsafe())
   )
-  return keys.filter((key) => {
-    const expiries = recent.get(key)
-    if (expiries === undefined) return true
-    expiries.shift()
-    if (expiries.length === 0) recent.delete(key)
-    return false
-  })
+  return keys.filter((key) => !recent.delete(key))
 }
 
 const publish = (
@@ -78,8 +69,7 @@ const publish = (
   if (keys === undefined || keys.length === 0) return Effect.void
   const now = DateTime.toEpochMillis(DateTime.nowUnsafe())
   const recent = recentlyPublished(registry, now)
-  for (const key of new Set(keys))
-    recent.set(key, [...(recent.get(key) ?? []), now + ECHO_WINDOW_MS])
+  for (const key of new Set(keys)) recent.set(key, now + ECHO_WINDOW_MS)
   return invalidateBesideView(registry, view, keys)
 }
 

@@ -59,6 +59,13 @@ it("drops only one echo per publish, so a later change to the same key gets thro
   expect(withoutEchoes(registry, [own])).toEqual([own])
 })
 
+it("does not stack extra tokens when two publishes coalesce into one stream batch", async () => {
+  await publishOwn()
+  await publishOwn()
+  expect(withoutEchoes(registry, [own])).toEqual([])
+  expect(withoutEchoes(registry, [own])).toEqual([own])
+})
+
 it("lets the key through once the echo window has passed", async () => {
   await publishOwn()
   vi.setSystemTime(start + ECHO_WINDOW_MS)
