@@ -638,39 +638,46 @@ describe.skipIf(!databaseUrl)("MCP OAuth provider compatibility", () => {
       [deviceClientId, [], ["urn:ietf:params:oauth:grant-type:device_code"], []]
     )
     expect((await requestCode(deviceClientId)).status).toBe(400)
-    const codeResponse = await requestCode(cliOAuthClient.id)
-    expect(codeResponse.status, await codeResponse.clone().text()).toBe(200)
-    const code = decodeUnknownDeviceCodeSync(await codeResponse.json())
+    const newCode = async () => {
+      const response = await requestCode(cliOAuthClient.id)
+      expect(response.status, await response.clone().text()).toBe(200)
+      return decodeUnknownDeviceCodeSync(await response.json())
+    }
+    const code = await newCode()
     expect(code.verification_uri).toBe(`${baseUrl}${cliOAuthClient.devicePath}`)
     await pool.query(
       "DELETE FROM oauth_provider_consent WHERE client_id=$1 AND user_id=$2",
       [cliOAuthClient.id, userId]
     )
-    const poll = () =>
+    const poll = (deviceCode: string) =>
       httpFetch(`${baseUrl}/api/auth/oauth2/token`, {
         method: "POST",
         body: new URLSearchParams({
           grant_type: "urn:ietf:params:oauth:grant-type:device_code",
           client_id: cliOAuthClient.id,
-          device_code: code.device_code,
+          device_code: deviceCode,
           resource: toolsResource
         })
       })
-    expect(await (await poll()).json()).toMatchObject({
+    const pollAnswer = async (deviceCode: string) =>
+      (await poll(deviceCode)).json()
+    expect(await pollAnswer(code.device_code)).toMatchObject({
       error: "authorization_pending"
     })
-    const setCode = (status: string, user: string | null) =>
+    const stalled = await newCode()
+    const approveWithoutConsent = (expiresIn: string) =>
       pool.query(
-        "UPDATE device_code SET status=$2, user_id=$3, last_polled_at=NULL WHERE device_code=$1",
-        [code.device_code, status, user]
+        "UPDATE device_code SET status='approved', user_id=$2, last_polled_at=NULL, expires_at=now() + $3::interval WHERE device_code=$1",
+        [stalled.device_code, userId, expiresIn]
       )
-    await setCode("approved", userId)
-    const beforeConsent = await poll()
-    expect(beforeConsent.status).toBe(400)
-    expect(await beforeConsent.json()).toMatchObject({
+    await approveWithoutConsent("10 minutes")
+    expect(await pollAnswer(stalled.device_code)).toMatchObject({
       error: "authorization_pending"
     })
-    await setCode("pending", null)
+    await approveWithoutConsent("-1 second")
+    expect(await pollAnswer(stalled.device_code)).toMatchObject({
+      error: "expired_token"
+    })
     const signedIn = { cookie, origin: baseUrl }
     await auth.api.deviceVerify({
       query: { user_code: code.user_code },
@@ -684,7 +691,7 @@ describe.skipIf(!databaseUrl)("MCP OAuth provider compatibility", () => {
       "UPDATE device_code SET last_polled_at = NULL WHERE device_code=$1",
       [code.device_code]
     )
-    const tokenResponse = await poll()
+    const tokenResponse = await poll(code.device_code)
     expect(tokenResponse.status, await tokenResponse.clone().text()).toBe(200)
     const token = decodeUnknownTokenSync(await tokenResponse.json())
     const me = await handleApi(

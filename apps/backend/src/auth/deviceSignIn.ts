@@ -35,7 +35,8 @@ const decodeDevicePoll = Schema.decodeUnknownOption(DevicePoll)
 
 const PolledDeviceCode = Schema.Struct({
   status: Schema.String,
-  userId: Schema.NullishOr(Schema.String)
+  userId: Schema.NullishOr(Schema.String),
+  expiresAt: Schema.Date
 })
 
 const decodePolledDeviceCode = Schema.decodeUnknownOption(PolledDeviceCode)
@@ -92,8 +93,10 @@ export const deviceApprovalConsent = (clientId: string) =>
               })
             )
             if (Option.isNone(code)) return
-            const { status, userId } = code.value
+            const { status, userId, expiresAt } = code.value
             if (status !== "approved" || !userId) return
+            if (DateTime.isPastUnsafe(DateTime.fromDateUnsafe(expiresAt)))
+              return
             if (await userConsent(ctx.context.adapter, clientId, userId)) return
             throw new APIError("BAD_REQUEST", {
               error: "authorization_pending",
