@@ -3,8 +3,8 @@ import { Button } from "@pp/ui/button"
 import { Inbox } from "@pp/ui/inbox"
 import { Link } from "@tanstack/react-router"
 
-import { InboxActorMark } from "@/features/inbox/components/InboxActorMark"
 import {
+  InboxEntryMark,
   InboxEntryMessage,
   reasonGlyph
 } from "@/features/inbox/components/InboxEntryRow"
@@ -17,7 +17,7 @@ export function InboxEntryReason({
   return (
     <Inbox.Reason className="-mx-4">
       <Inbox.Avatar reason={reasonGlyph(entry)}>
-        <InboxActorMark actor={entry.actor} />
+        <InboxEntryMark entry={entry} />
       </Inbox.Avatar>
       <InboxEntryMessage orgSlug={orgSlug} entry={entry} />
       {entry.commentId === null ? null : (

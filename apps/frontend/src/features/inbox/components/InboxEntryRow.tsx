@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react"
 import type { ExcerptPart, InboxEntry, ProjectStatus } from "@pp/shared"
-import { AtSign, UserPlus } from "@pp/ui/icons"
+import { Avatar, AvatarFallback } from "@pp/ui/avatar"
+import { AtSign, Unlink, UserPlus } from "@pp/ui/icons"
 import { Inbox } from "@pp/ui/inbox"
 import { ItemLink } from "@pp/ui/item-link"
 import { TicketKey } from "@pp/ui/ticket-key"
@@ -31,6 +32,23 @@ export const reasonGlyph = (entry: InboxEntry) =>
     <UserPlus strokeWidth={2} />
   ) : undefined
 
+export function InboxEntryMark({ entry }: Readonly<{ entry: InboxEntry }>) {
+  return entry.latest.kind === "unblocked" ? (
+    <Avatar aria-hidden className="size-7">
+      <AvatarFallback>
+        <Unlink className="size-3.5" strokeWidth={2} />
+      </AvatarFallback>
+    </Avatar>
+  ) : (
+    <InboxActorMark actor={entry.actor} />
+  )
+}
+
+const entryActor = (entry: InboxEntry) =>
+  entry.latest.kind === "unblocked"
+    ? m.inbox_unblocked_by_label({ ticket: entry.latest.by })
+    : actorName(entry.actor)
+
 function Excerpt({ parts }: Readonly<{ parts: ReadonlyArray<ExcerptPart> }>) {
   return parts.map((part, index) =>
     part.kind === "text" ? (
@@ -56,12 +74,16 @@ export function InboxEntryMessage({
       status,
       AsyncResult.isSuccess(statuses) ? statuses.value : NO_STATUSES
     )
-  const actor = actorName(entry.actor)
   const said = entry.excerpt !== null && entry.excerpt.length > 0
-  return (
-    <Inbox.Message>
-      <Inbox.Text>
-        <Inbox.Actor>{actor}</Inbox.Actor>
+  const headline =
+    entry.latest.kind === "unblocked" ? (
+      <>
+        <Inbox.Actor>{m.inbox_unblocked_by()}</Inbox.Actor>
+        <TicketKey value={entry.latest.by} />
+      </>
+    ) : (
+      <>
+        <Inbox.Actor>{actorName(entry.actor)}</Inbox.Actor>
         {said && entry.excerpt !== null ? (
           <Inbox.Summary kind="said">
             <Excerpt parts={entry.excerpt} />
@@ -71,7 +93,11 @@ export function InboxEntryMessage({
             {eventSummary(entry, label)}
           </Inbox.Summary>
         )}
-      </Inbox.Text>
+      </>
+    )
+  return (
+    <Inbox.Message>
+      <Inbox.Text>{headline}</Inbox.Text>
       {entry.eventCount > 1 ? (
         <Inbox.Count>
           {m.inbox_more({ count: entry.eventCount - 1 })}
@@ -103,7 +129,7 @@ export const InboxEntryRow = memo(function InboxEntryRow({
   selected: boolean
 }>) {
   const { orgSlug } = req.params
-  const actor = actorName(entry.actor)
+  const actor = entryActor(entry)
   const unread = entry.state === "unread"
   const labelArgs = {
     actor,
@@ -128,7 +154,7 @@ export const InboxEntryRow = memo(function InboxEntryRow({
         }
       />
       <Inbox.Avatar reason={reasonGlyph(entry)}>
-        <InboxActorMark actor={entry.actor} />
+        <InboxEntryMark entry={entry} />
       </Inbox.Avatar>
       <InboxEntryMessage orgSlug={orgSlug} entry={entry} />
       <Inbox.Ticket>

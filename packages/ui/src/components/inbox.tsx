@@ -340,7 +340,7 @@ function Reason({ className, ...props }: ComponentProps<"div">) {
     <div
       data-slot="inbox-reason"
       className={cn(
-        "grid grid-cols-[1.75rem_minmax(0,1fr)] items-start gap-x-2 gap-y-1 rounded-[20px] py-3 pr-4 pl-6 shadow-[inset_0_0_0_1px_var(--border)] [corner-shape:var(--button-corner)] [&_[data-kind=said]]:text-foreground [&_[data-slot=inbox-message]]:items-start [&_[data-slot=inbox-text]]:whitespace-normal [&>:not(:first-child)]:col-start-2",
+        "grid grid-cols-[1.75rem_minmax(0,1fr)] items-start gap-x-2 gap-y-1 rounded-[20px] py-3 pr-4 pl-6 shadow-[inset_0_0_0_1px_var(--border)] [corner-shape:var(--button-corner)] [&_[data-kind=said]]:text-foreground [&_[data-slot=inbox-message]]:min-h-7 [&_[data-slot=inbox-message]]:flex-wrap [&_[data-slot=inbox-message]]:content-center [&_[data-slot=inbox-message]]:items-baseline [&_[data-slot=inbox-text]]:whitespace-normal [&>:first-child]:row-span-1 [&>:not(:first-child)]:col-start-2",
         className
       )}
       {...props}
