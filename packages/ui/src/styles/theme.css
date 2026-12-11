@@ -539,8 +539,6 @@
   @apply surface-lit;
   background-color: transparent;
 }
-/* The row hands its scroll fill back to the gliding highlight when scrolling
-   stops: a fade there would show both at once on landing. */
 [data-hover-highlight][data-slot="list-row"]:not(
     [data-selected],
     [data-keyboard-navigation] *
