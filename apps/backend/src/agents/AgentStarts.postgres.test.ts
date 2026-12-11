@@ -202,8 +202,7 @@ const servicesFor = (state: Fake) =>
           : Effect.succeed({
               threadId: "thread-1",
               link: "https://t3.example/threads/thread-1",
-              t3ProjectId: "t3-web",
-              t3ProjectTitle: "web",
+              t3Project: { environmentId: "env-1", id: "t3-web", title: "web" },
               modelSelection: opus
             })
       }

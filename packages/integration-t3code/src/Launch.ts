@@ -5,6 +5,8 @@ import {
   userT3codeProjectLink
 } from "@pp/db/schema"
 import {
+  offersModel,
+  projectRef,
   runtimeModeWithin,
   T3CodeCannotStartThreads,
   T3CodeError,
@@ -13,7 +15,8 @@ import {
   T3CodeProjectNotChosen,
   T3CodeReconnectRequired,
   type T3CodeLaunchSettings as LaunchSettingsDto,
-  type T3CodeModelSelection
+  type T3CodeModelSelection,
+  type T3CodeProjectRef
 } from "@pp/shared"
 import { and, eq } from "drizzle-orm"
 import * as Context from "effect/Context"
@@ -23,7 +26,7 @@ import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
 
 import { T3CodeConnections } from "./Connections"
-import { T3CodeLaunchSettings } from "./LaunchSettings"
+import { linkRef, T3CodeLaunchSettings } from "./LaunchSettings"
 import { suggestT3Project } from "./suggestion"
 
 const LAUNCH_TIMEOUT = Duration.seconds(90)
@@ -45,7 +48,7 @@ export type LaunchInput = Readonly<{
   message: string
   branch: string
   baseRef: string
-  t3Project?: Readonly<{ id: string; title: string }>
+  t3Project?: T3CodeProjectRef
   modelSelection?: T3CodeModelSelection | null
   workspace?: LaunchSettingsDto["workspace"]
 }>
@@ -53,8 +56,7 @@ export type LaunchInput = Readonly<{
 export type LaunchedThread = Readonly<{
   threadId: string
   link: string | null
-  t3ProjectId: string
-  t3ProjectTitle: string
+  t3Project: T3CodeProjectRef
   modelSelection: T3CodeModelSelection | null
 }>
 
@@ -103,8 +105,9 @@ const make = Effect.gen(function* () {
   ) {
     const [chosen] = yield* db
       .select({
-        id: userT3codeProjectLink.t3ProjectId,
-        title: userT3codeProjectLink.t3ProjectTitle
+        t3EnvironmentId: userT3codeProjectLink.t3EnvironmentId,
+        t3ProjectId: userT3codeProjectLink.t3ProjectId,
+        t3ProjectTitle: userT3codeProjectLink.t3ProjectTitle
       })
       .from(userT3codeProjectLink)
       .where(
@@ -115,7 +118,7 @@ const make = Effect.gen(function* () {
       )
       .limit(1)
       .pipe(Effect.orDie)
-    if (chosen !== undefined) return chosen
+    if (chosen !== undefined) return linkRef(chosen)
     const [repositories, available] = yield* Effect.all(
       [
         db
@@ -139,14 +142,17 @@ const make = Effect.gen(function* () {
             )
           )
           .pipe(Effect.orDie),
-        settings.t3Projects(userId)
+        settings.available(userId)
       ],
       { concurrency: 2 }
     )
-    const suggested = suggestT3Project(repositories, available)
-    const match = available.find((project) => project.id === suggested)
-    if (match === undefined) return yield* new T3CodeProjectNotChosen()
-    return { id: match.id, title: match.title }
+    const suggested = suggestT3Project(
+      repositories,
+      available.t3Projects,
+      available.connectedEnvironmentId
+    )
+    if (suggested === null) return yield* new T3CodeProjectNotChosen()
+    return projectRef(suggested)
   })
 
   const launch = Effect.fn("T3CodeLauncher.launch")(function* (
@@ -161,22 +167,28 @@ const make = Effect.gen(function* () {
       })
     }
     if (!profile.canStartThreads) return yield* new T3CodeCannotStartThreads()
-    const [launchSettings, t3Project, capabilities] = yield* Effect.all(
+    const [launchSettings, t3Project] = yield* Effect.all(
       [
         settings.get(userId),
         input.t3Project === undefined
           ? t3ProjectFor(userId, input.projectId)
-          : Effect.succeed(input.t3Project),
-        settings.capabilities(userId)
+          : Effect.succeed(input.t3Project)
       ],
-      { concurrency: 3 }
+      { concurrency: 2 }
     )
-    const model =
+    const capabilities = yield* settings.capabilities(
+      userId,
+      t3Project.environmentId
+    )
+    const wanted =
       input.modelSelection === undefined
         ? launchSettings.modelSelection
         : input.modelSelection
+    const model =
+      wanted !== null && offersModel(capabilities, wanted) ? wanted : null
     const workspace = input.workspace ?? launchSettings.workspace
     const args: Record<string, Schema.Json> = {
+      environmentId: t3Project.environmentId,
       projectId: t3Project.id,
       title: input.title,
       message: input.message,
@@ -216,8 +228,7 @@ const make = Effect.gen(function* () {
     return {
       threadId: launched.threadId,
       link: launched.link ?? null,
-      t3ProjectId: t3Project.id,
-      t3ProjectTitle: t3Project.title,
+      t3Project,
       modelSelection: model
     } satisfies LaunchedThread
   })

@@ -1775,6 +1775,7 @@ export const userT3codeProjectLink = pgTable(
     projectId: uuid("project_id")
       .notNull()
       .references(() => projectIndex.id, { onDelete: "cascade" }),
+    t3EnvironmentId: text("t3_environment_id").notNull(),
     t3ProjectId: text("t3_project_id").notNull(),
     t3ProjectTitle: text("t3_project_title").notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true })

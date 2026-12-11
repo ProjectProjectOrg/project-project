@@ -95,17 +95,21 @@ export const updateT3CodeLaunchSettingsAtom = Atom.family(
     })
 )
 
-export const t3codeCapabilitiesRequest = () =>
-  ({ _view: "t3codeCapabilities" }) as const
+export const t3codeCapabilitiesRequest = (environmentId?: string) =>
+  ({
+    _view: "t3codeCapabilities",
+    query: environmentId === undefined ? {} : { environmentId }
+  }) as const
 
 export type T3CodeCapabilitiesRequest = ReturnType<
   typeof t3codeCapabilitiesRequest
 >
 
 export const t3codeCapabilitiesAtom = Atom.family(
-  (_req: T3CodeCapabilitiesRequest) =>
+  (req: T3CodeCapabilitiesRequest) =>
     Atom.optimistic(
       query("t3code", "capabilities", {
+        query: req.query,
         reactivityKeys: [Keys.t3codeProfile()]
       })
     )
@@ -139,13 +143,7 @@ const withChoice = (
   ({
     ...view,
     projects: view.projects.map((project) =>
-      project.slug === slug
-        ? {
-            ...project,
-            t3ProjectId: choice.t3ProjectId,
-            t3ProjectTitle: choice.t3ProjectTitle
-          }
-        : project
+      project.slug === slug ? { ...project, chosen: choice.project } : project
     )
   }) satisfies T3CodeOrgProjects
 

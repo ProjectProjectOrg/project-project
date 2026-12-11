@@ -1,5 +1,9 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
-import type { T3CodeOrgProjects, T3CodeProjectChoice } from "@pp/shared"
+import {
+  projectRef,
+  type T3CodeOrgProjects,
+  type T3CodeProjectChoice
+} from "@pp/shared"
 
 import { AsyncView } from "@/components/shell/AsyncView"
 import { SettingsGroup } from "@/components/shell/settings/SettingsGroup"
@@ -17,7 +21,10 @@ import {
 } from "@/features/t3code/atoms/t3code"
 import {
   effectiveT3Project,
-  repositoryDetail
+  environmentOf,
+  repositoryDetail,
+  t3ProjectKey,
+  t3ProjectsByEnvironment
 } from "@/features/t3code/lib/launchOptions"
 import { mutationErrorText } from "@/lib/mutationError"
 import { m } from "@/paraglide/messages"
@@ -87,7 +94,7 @@ function OrgProjects({
 }
 
 const pickerItem = (t3Project: T3CodeOrgProjects["t3Projects"][number]) => ({
-  value: t3Project.id,
+  value: t3ProjectKey(t3Project),
   label: t3Project.title,
   detail: repositoryDetail(t3Project.title, t3Project.repository)
 })
@@ -105,14 +112,17 @@ function ProjectRow({
   const set = useAtomSet(mutation)
   const state = useAtomValue(mutation)
   const effective = effectiveT3Project(project)
-  const suggested = view.t3Projects.find(
-    (t3Project) => t3Project.id === project.suggestedT3ProjectId
+  const environment =
+    effective === null
+      ? null
+      : environmentOf(view, effective.project.environmentId)
+  const byKey = new Map(
+    view.t3Projects.map((t3Project) => [t3ProjectKey(t3Project), t3Project])
   )
-  const others = view.t3Projects.filter(
-    (t3Project) => t3Project.id !== project.suggestedT3ProjectId
-  )
-  const titleOf = (id: string) =>
-    view.t3Projects.find((t3Project) => t3Project.id === id)?.title ?? null
+  const matches = project.matches.flatMap((match) => {
+    const found = byKey.get(t3ProjectKey(match))
+    return found === undefined ? [] : [found]
+  })
 
   return (
     <SettingsRow
@@ -120,44 +130,53 @@ function ProjectRow({
       description={
         effective === null
           ? m.t3code_projects_none()
-          : effective.source === "chosen"
-            ? m.t3code_projects_chosen()
-            : m.t3code_projects_suggested()
+          : environment?.status === "unreachable"
+            ? m.t3code_projects_unreachable({ environment: environment.label })
+            : effective.source === "chosen"
+              ? m.t3code_projects_chosen()
+              : m.t3code_projects_suggested()
       }
       error={mutationErrorText(state)}
     >
       <SearchPicker
         label={project.name}
-        value={effective?.id ?? null}
+        value={effective === null ? null : t3ProjectKey(effective.project)}
         display={
           effective === null
             ? m.t3code_projects_not_set()
-            : (titleOf(effective.id) ??
-              project.t3ProjectTitle ??
-              m.t3code_projects_not_set())
+            : m.t3code_projects_on_environment({
+                project:
+                  byKey.get(t3ProjectKey(effective.project))?.title ??
+                  effective.project.title,
+                environment:
+                  environment?.label ?? effective.project.environmentId
+              })
         }
         searchPlaceholder={m.t3code_projects_search()}
         noMatch={m.t3code_projects_no_match()}
         groups={[
-          ...(suggested === undefined
+          ...(matches.length === 0
             ? []
             : [
                 {
                   label: m.t3code_projects_group_match(),
-                  items: [pickerItem(suggested)]
+                  items: matches.map((match) => ({
+                    ...pickerItem(match),
+                    detail:
+                      environmentOf(view, match.environmentId)?.label ??
+                      undefined
+                  }))
                 }
               ]),
-          {
-            label: m.t3code_projects_group_all(),
-            items: others.map(pickerItem)
-          }
+          ...t3ProjectsByEnvironment(view, matches).map((group) => ({
+            label: group.environment.label,
+            items: group.projects.map(pickerItem)
+          }))
         ]}
-        onChange={(t3ProjectId) =>
-          set({
-            t3ProjectId,
-            t3ProjectTitle: titleOf(t3ProjectId)
-          })
-        }
+        onChange={(key) => {
+          const picked = byKey.get(key)
+          if (picked !== undefined) set({ project: projectRef(picked) })
+        }}
       />
     </SettingsRow>
   )

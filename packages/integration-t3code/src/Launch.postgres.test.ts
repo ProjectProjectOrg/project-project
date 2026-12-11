@@ -9,6 +9,7 @@ import {
   type PersonalT3Code,
   T3CodeError,
   type T3CodeLaunchSettings as LaunchSettingsDto,
+  type T3CodeModelSelection,
   type T3CodeProject,
   type T3CodeRuntimeMode
 } from "@pp/shared"
@@ -74,6 +75,7 @@ type Fake = Readonly<{
   profile: PersonalT3Code
   settings: LaunchSettingsDto
   t3Projects: ReadonlyArray<T3CodeProject>
+  offered: Readonly<Record<string, ReadonlyArray<T3CodeModelSelection>>>
   approved: T3CodeRuntimeMode | null
   refusal?: string
 }>
@@ -153,12 +155,17 @@ const connectRepository = (fixture: Fixture, owner: string, name: string) =>
     )
   })
 
-const chooseProject = (fixture: Fixture, id: string, title: string) =>
+const chooseProject = (
+  fixture: Fixture,
+  id: string,
+  title: string,
+  environmentId = "env-1"
+) =>
   withClient((client) =>
     client.query(
-      `insert into user_t3code_project_link (user_id, project_id, t3_project_id, t3_project_title)
-         values ($1, $2, $3, $4)`,
-      [fixture.userId, fixture.projectId, id, title]
+      `insert into user_t3code_project_link (user_id, project_id, t3_environment_id, t3_project_id, t3_project_title)
+         values ($1, $2, $3, $4, $5)`,
+      [fixture.userId, fixture.projectId, environmentId, id, title]
     )
   )
 
@@ -195,12 +202,32 @@ const launcherLayer = (fake: Fake, calls: Array<Call>) =>
           T3CodeLaunchSettings,
           T3CodeLaunchSettings.of({
             get: () => Effect.succeed(fake.settings),
-            t3Projects: () => Effect.succeed(fake.t3Projects),
+            available: () =>
+              Effect.succeed({
+                connectedEnvironmentId: "env-1",
+                environments: [],
+                t3Projects: fake.t3Projects
+              }),
             update: unexpected("update"),
-            capabilities: () =>
+            capabilities: (_userId, environmentId) =>
               Effect.succeed({
                 approvedRuntimeMode: fake.approved,
-                providers: []
+                providers: (fake.offered[environmentId ?? ""] ?? []).map(
+                  (offer) => ({
+                    instanceId: offer.instanceId,
+                    driverKind: null,
+                    name: offer.instanceId,
+                    runtimeModes: null,
+                    models: [
+                      {
+                        id: offer.model,
+                        label: null,
+                        favorite: false,
+                        options: []
+                      }
+                    ]
+                  })
+                )
               }),
             orgProjects: unexpected("orgProjects"),
             setProject: unexpected("setProject")
@@ -226,10 +253,14 @@ const launch = (fixture: Fixture, fake: Fake, calls: Array<Call>) =>
     launcher.launch(fixture.userId, input(fixture))
   ).pipe(Effect.provide(launcherLayer(fake, calls)))
 
+const opus = { instanceId: "claude", model: "opus", options: {} }
+const gpt = { instanceId: "codex", model: "gpt-6", options: {} }
+
 const base = {
   profile: connectedProfile,
   settings: defaultSettings,
   t3Projects: [],
+  offered: { "env-1": [opus, gpt] },
   approved: "full-access"
 } satisfies Fake
 
@@ -258,8 +289,7 @@ describe.skipIf(!databaseUrl)("T3 Code launch", () => {
       expect(thread).toEqual({
         threadId: "thread-1",
         link: "https://t3.example/threads/thread-1",
-        t3ProjectId: "t3-web",
-        t3ProjectTitle: "web",
+        t3Project: { environmentId: "env-1", id: "t3-web", title: "web" },
         modelSelection: {
           instanceId: "claude",
           model: "opus",
@@ -270,6 +300,7 @@ describe.skipIf(!databaseUrl)("T3 Code launch", () => {
         {
           name: "t3_thread_launch",
           args: {
+            environmentId: "env-1",
             projectId: "t3-web",
             title: "T-1: Fix the login redirect",
             message: "Work on T-1",
@@ -305,6 +336,7 @@ describe.skipIf(!databaseUrl)("T3 Code launch", () => {
           calls
         )
         expect(calls[0]?.args).toEqual({
+          environmentId: "env-1",
           projectId: "t3-web",
           title: "T-1: Fix the login redirect",
           message: "Work on T-1",
@@ -353,7 +385,7 @@ describe.skipIf(!databaseUrl)("T3 Code launch", () => {
         const thread = yield* Effect.flatMap(T3CodeLauncher, (launcher) =>
           launcher.launch(fixture.userId, {
             ...input(fixture),
-            t3Project: { id: "t3-api", title: "api" },
+            t3Project: { environmentId: "env-1", id: "t3-api", title: "api" },
             modelSelection: {
               instanceId: "codex",
               model: "gpt-6",
@@ -362,12 +394,45 @@ describe.skipIf(!databaseUrl)("T3 Code launch", () => {
             workspace: "root"
           })
         ).pipe(Effect.provide(launcherLayer(base, calls)))
-        expect(thread.t3ProjectTitle).toBe("api")
+        expect(thread.t3Project.title).toBe("api")
         expect(calls[0]?.args).toMatchObject({
           projectId: "t3-api",
           modelSelection: { instanceId: "codex", model: "gpt-6" },
           workspaceStrategy: { type: "root" }
         })
+      }).pipe(Effect.scoped)
+  )
+
+  it.live(
+    "starts on the chosen project's machine with a model that machine offers",
+    () =>
+      Effect.gen(function* () {
+        const fixture = yield* seed
+        yield* chooseProject(fixture, "t3-web", "web", "env-2")
+        const calls: Array<Call> = []
+        const launchWith = (modelSelection: T3CodeModelSelection) =>
+          launch(
+            fixture,
+            {
+              ...base,
+              settings: { ...defaultSettings, modelSelection },
+              offered: { "env-1": [opus, gpt], "env-2": [opus] }
+            },
+            calls
+          )
+        const thread = yield* launchWith(gpt)
+        yield* launchWith(opus)
+        expect(thread.t3Project.environmentId).toBe("env-2")
+        expect(thread.modelSelection).toBeNull()
+        expect(
+          calls.map((call) => [
+            call.args.environmentId,
+            call.args.modelSelection
+          ])
+        ).toEqual([
+          ["env-2", undefined],
+          ["env-2", opus]
+        ])
       }).pipe(Effect.scoped)
   )
 
@@ -382,12 +447,14 @@ describe.skipIf(!databaseUrl)("T3 Code launch", () => {
           ...base,
           t3Projects: [
             {
+              environmentId: "env-1",
               id: "t3-api",
               title: "api",
               repository: "github.com/acme/api",
               faviconPath: null
             },
             {
+              environmentId: "env-1",
               id: "t3-web",
               title: "web",
               repository: "github.com/acme/web",
@@ -397,7 +464,7 @@ describe.skipIf(!databaseUrl)("T3 Code launch", () => {
         },
         calls
       )
-      expect(thread.t3ProjectId).toBe("t3-web")
+      expect(thread.t3Project.id).toBe("t3-web")
       expect(calls[0]?.args.projectId).toBe("t3-web")
     }).pipe(Effect.scoped)
   )

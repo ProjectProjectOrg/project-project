@@ -21,6 +21,7 @@ import {
   t3codeProfileAtom,
   t3codeProfileRequest
 } from "@/features/t3code/atoms/t3code"
+import { offeredModel } from "@/features/t3code/lib/launchOptions"
 import {
   StartReadiness,
   startReadiness
@@ -92,9 +93,6 @@ export function TicketT3CodeStartPage({
   const settings = valueOf(
     useAtomValue(t3codeLaunchSettingsAtom(t3codeLaunchSettingsRequest()))
   )
-  const capabilities = valueOf(
-    useAtomValue(t3codeCapabilitiesAtom(t3codeCapabilitiesRequest()))
-  )
   const detail = valueOf(
     useAtomValue(
       ticketDetail(ticketRequest(ticket.orgSlug, ticket.slug, ticket.ticketId))
@@ -110,16 +108,26 @@ export function TicketT3CodeStartPage({
 
   const readiness =
     profile === null ? null : startReadiness(profile, projects, ticket.slug)
+  const t3Project =
+    overrides.t3Project ??
+    (readiness !== null && StartReadiness.$is("ready")(readiness)
+      ? readiness.t3Project
+      : null)
+  const capabilities = valueOf(
+    useAtomValue(
+      t3codeCapabilitiesAtom(
+        t3codeCapabilitiesRequest(t3Project?.environmentId)
+      )
+    )
+  )
   const choices: StartChoices = {
-    t3Project:
-      overrides.t3Project ??
-      (readiness !== null && StartReadiness.$is("ready")(readiness)
-        ? readiness.t3Project
-        : null),
-    modelSelection:
+    t3Project,
+    modelSelection: offeredModel(
+      capabilities,
       overrides.modelSelection === undefined
         ? (settings?.modelSelection ?? null)
-        : overrides.modelSelection,
+        : overrides.modelSelection
+    ),
     workspace: overrides.workspace ?? settings?.workspace ?? "worktree"
   }
   const blocked =
