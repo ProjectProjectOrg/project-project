@@ -60,6 +60,7 @@ import { stackLayerFor, ticketBranches } from "./stack"
 import { stackLayerStates } from "./stackLayerStates"
 import {
   planAutomaticBranchLinks,
+  planClosingBranchLinks,
   planAutomaticStacks,
   planStackPullRequests,
   planTicketGitStates
@@ -1573,15 +1574,26 @@ const make = Effect.gen(function* () {
         }
       }
       yield* pullRequestSnapshots.record(snapshotsOf(projectGithub.repoId, raw))
-      const automaticLinks = planAutomaticBranchLinks(
+      const closingLinks = planClosingBranchLinks(
         tickets,
-        raw.existingBranches,
         projectGithub.defaultBaseBranch,
         raw.openPullRequestText,
         raw.prByBranch,
         knownIds,
         resolveId
       )
+      const automaticLinks = new Map([
+        ...closingLinks,
+        ...planAutomaticBranchLinks(
+          tickets,
+          raw.existingBranches,
+          projectGithub.defaultBaseBranch,
+          raw.openPullRequestText,
+          raw.prByBranch,
+          knownIds,
+          resolveId
+        )
+      ])
       const automaticStacks = planAutomaticStacks(
         tickets,
         automaticLinks,
@@ -1623,10 +1635,11 @@ const make = Effect.gen(function* () {
             ticket.branchAutoLinkDisabled ||
             (ticket.ignoredBranches ?? []).includes(automaticBranch) ||
             ticket.archivedAt !== null ||
-            (yield* ticketBranchIndex.isRepositoryBranchAttached(
-              projectGithub.repoId,
-              automaticBranch
-            ))
+            (closingLinks.get(ticketId) !== automaticBranch &&
+              (yield* ticketBranchIndex.isRepositoryBranchAttached(
+                projectGithub.repoId,
+                automaticBranch
+              )))
           ) {
             return
           }

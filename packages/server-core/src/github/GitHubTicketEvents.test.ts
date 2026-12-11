@@ -550,7 +550,8 @@ layer(TicketDocumentLock.layer)("pull request webhooks", (it) => {
     documents: ReadonlyArray<TicketDocs.TicketDocument>,
     change: Partial<GitHubPullRequestWebhookChange>,
     indexOverrides: Partial<FakeIndexShape> = {},
-    isDefaultRepository = true
+    isDefaultRepository = true,
+    linkedTicketIds: ReadonlySet<string> = new Set()
   ) =>
     Effect.gen(function* () {
       const docs = makeFakeDocs(documents)
@@ -570,7 +571,8 @@ layer(TicketDocumentLock.layer)("pull request webhooks", (it) => {
         project,
         { ...openChange, branch: "fix-login", title: "Fix login", ...change },
         "delivery-1",
-        isDefaultRepository
+        isDefaultRepository,
+        linkedTicketIds
       )
       return docs
     })
@@ -700,6 +702,40 @@ layer(TicketDocumentLock.layer)("pull request webhooks", (it) => {
       })
     )
   }
+
+  it.effect(
+    "links every ticket its description closes to a branch another ticket already has",
+    () =>
+      Effect.gen(function* () {
+        const docs = yield* linkPullRequest(
+          [
+            unlinked({ id: ticketId("T-2") }),
+            unlinked({ id: ticketId("T-3") }),
+            unlinked({ id: ticketId("T-4") })
+          ],
+          {
+            title: "T-1: fix login",
+            body: "Closes T-2\nCloses T-3\nRelated to T-4",
+            state: "merged"
+          },
+          { isRepositoryBranchAttached: () => Effect.succeed(true) },
+          true,
+          new Set(["T-1"])
+        )
+
+        expect(docs.writes).toEqual(
+          ["T-2", "T-3"].map((id) => ({
+            id,
+            document: expect.objectContaining({
+              branch: "fix-login",
+              pr: 80,
+              prState: "merged",
+              status: "done"
+            })
+          }))
+        )
+      })
+  )
 
   it.effect(
     "moves a ticket linked by a merged pull request by the merge rule",

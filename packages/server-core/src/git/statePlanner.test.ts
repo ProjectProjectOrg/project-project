@@ -1,11 +1,13 @@
 import { TicketId, TicketStatus } from "@pp/shared"
 import * as DateTime from "effect/DateTime"
+import { identity } from "effect/Function"
 import * as Schema from "effect/Schema"
 import { describe, expect, it } from "vitest"
 
 import type * as GitHub from "../github/GitHub"
 import {
   planAutomaticBranchLinks,
+  planClosingBranchLinks,
   planAutomaticStacks,
   planPullRequestWebhookTicket,
   planStackPullRequests,
@@ -528,6 +530,39 @@ describe("planAutomaticBranchLinks", () => {
         "main"
       )
     ).toEqual(new Map([[ticketId("PP-12"), "feat/PP-12-new"]]))
+  })
+})
+
+describe("planClosingBranchLinks", () => {
+  it("links every ticket an open pull request closes, even on a branch another ticket has", () => {
+    expect(
+      planClosingBranchLinks(
+        [
+          { id: ticketId("PP-12"), branch: "feat/PP-12" },
+          { id: ticketId("PP-13"), branch: null },
+          { id: ticketId("PP-14"), branch: null },
+          { id: ticketId("PP-15"), branch: null, archivedAt: now }
+        ],
+        "main",
+        new Map([
+          [
+            "feat/PP-12",
+            {
+              title: "PP-12: login",
+              body: "Closes PP-12\nCloses PP-13\nFixes PP-14\nFixes PP-15"
+            }
+          ]
+        ]),
+        new Map(),
+        new Set(["PP-12", "PP-13", "PP-14", "PP-15"]),
+        identity
+      )
+    ).toEqual(
+      new Map([
+        [ticketId("PP-13"), "feat/PP-12"],
+        [ticketId("PP-14"), "feat/PP-12"]
+      ])
+    )
   })
 })
 

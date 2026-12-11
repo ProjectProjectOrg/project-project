@@ -7,7 +7,11 @@ import {
   projectIndex,
   projectIntegrationLink
 } from "@pp/db/schema"
-import { ActivityActor, resolveTicketId } from "@pp/shared"
+import {
+  ActivityActor,
+  closingTicketIdsInText,
+  resolveTicketId
+} from "@pp/shared"
 import type {
   GitHubPullRequestWebhookChange,
   GitHubBranchChange,
@@ -19,7 +23,6 @@ import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as Option from "effect/Option"
 
 import {
   gitAutomationActivity,
@@ -30,7 +33,8 @@ import * as GitSyncSchedule from "../git/GitSyncSchedule"
 import * as GitTicketSchedule from "../git/GitTicketSchedule"
 import * as ProjectGitAutomation from "../git/ProjectGitAutomation"
 import {
-  pickPullRequestTicket,
+  type PullRequestTicketPick,
+  pullRequestTicketPicks,
   pullRequestTicketReferences
 } from "../git/pullRequestReference"
 import {
@@ -385,7 +389,8 @@ export const linkPullRequestWebhookToTicket = Effect.fn(
   project: TicketProject,
   change: GitHubPullRequestWebhookChange,
   deliveryId: string | null,
-  isDefaultRepository = true
+  isDefaultRepository = true,
+  linkedTicketIds: ReadonlySet<string> = new Set()
 ) {
   const logSkipped = (
     reason: PullRequestLinkSkip,
@@ -414,6 +419,8 @@ export const linkPullRequestWebhookToTicket = Effect.fn(
     yield* logSkipped("default_branch")
     return
   }
+  const branchLinked = linkedTicketIds.size > 0
+  if (branchLinked && closingTicketIdsInText(change.body).size === 0) return
   const keys = yield* deps.ticketIndex.projectKeys(project)
   const references = pullRequestTicketReferences(change, (id) =>
     resolveTicketId(keys, id)
@@ -423,92 +430,101 @@ export const linkPullRequestWebhookToTicket = Effect.fn(
     yield* logSkipped("no_reference")
     return
   }
-  const pick = pickPullRequestTicket(
+  const picks = pullRequestTicketPicks(
     references,
     yield* deps.ticketIndex.existingIds(project, mentioned)
+  ).filter(
+    ({ ticketId, source }) =>
+      !linkedTicketIds.has(ticketId) && (source === "body" || !branchLinked)
   )
-  if (Option.isNone(pick)) {
+  if (picks.length === 0) {
     yield* logSkipped("no_single_ticket", { mentioned })
     return
   }
-  const { ticketId, source } = pick.value
-  const match = {
-    ...project,
-    ticketId,
-    branch: change.branch,
-    repoId: change.repositoryId,
-    isDefault: isDefaultRepository
-  }
-  yield* deps.ticketDocumentLock.withTicketDocumentLock(
-    project.orgSlug,
-    project.slug,
-    ticketId,
-    deps.ticketDocumentLock.withRepositoryBranchLock(
-      change.repositoryId,
-      Effect.gen(function* () {
-        if (
-          yield* deps.ticketBranchIndex.isRepositoryBranchAttached(
-            change.repositoryId,
-            change.branch
-          )
-        ) {
-          yield* logSkipped("branch_attached", { ticketId })
-          return
-        }
-        yield* writePullRequestWebhook(
-          deps,
-          match,
-          deliveryId,
-          change,
-          (ticket) => {
-            const notLinkable = logSkipped("ticket_not_linkable", {
-              ticketId
-            }).pipe(Effect.as(null))
-            if (ticket.archivedAt !== null) return notLinkable
-            if (ticket.branch !== null) {
-              if (
-                ticket.repo === undefined
-                  ? !isDefaultRepository
-                  : ticket.repo !== change.repositoryId
-              ) {
-                return notLinkable
-              }
-              const layer = planStackAttach(
-                ticket,
-                stackPullRequest(change),
-                source === "branch"
-              )
-              return layer === null
-                ? notLinkable
-                : Effect.succeed({ stack: [...(ticket.stack ?? []), layer] })
-            }
+  const linkPick = ({ ticketId, source }: PullRequestTicketPick) =>
+    Effect.gen(function* () {
+      const match = {
+        ...project,
+        ticketId,
+        branch: change.branch,
+        repoId: change.repositoryId,
+        isDefault: isDefaultRepository
+      }
+      yield* deps.ticketDocumentLock.withTicketDocumentLock(
+        project.orgSlug,
+        project.slug,
+        ticketId,
+        deps.ticketDocumentLock.withRepositoryBranchLock(
+          change.repositoryId,
+          Effect.gen(function* () {
             if (
-              ticket.branchAutoLinkDisabled === true ||
-              (ticket.ignoredBranches ?? []).includes(change.branch)
+              source !== "body" &&
+              (yield* deps.ticketBranchIndex.isRepositoryBranchAttached(
+                change.repositoryId,
+                change.branch
+              ))
             ) {
-              return notLinkable
+              yield* logSkipped("branch_attached", { ticketId })
+              return
             }
-            return Effect.succeed({
-              repo: change.repositoryId,
-              branch: change.branch,
-              prBase: change.baseBranch,
-              ...planPullRequestPatch(
-                {
-                  ...ticket,
+            yield* writePullRequestWebhook(
+              deps,
+              match,
+              deliveryId,
+              change,
+              (ticket) => {
+                const notLinkable = logSkipped("ticket_not_linkable", {
+                  ticketId
+                }).pipe(Effect.as(null))
+                if (ticket.archivedAt !== null) return notLinkable
+                if (ticket.branch !== null) {
+                  if (
+                    ticket.repo === undefined
+                      ? !isDefaultRepository
+                      : ticket.repo !== change.repositoryId
+                  ) {
+                    return notLinkable
+                  }
+                  const layer = planStackAttach(
+                    ticket,
+                    stackPullRequest(change),
+                    source === "branch"
+                  )
+                  return layer === null
+                    ? notLinkable
+                    : Effect.succeed({
+                        stack: [...(ticket.stack ?? []), layer]
+                      })
+                }
+                if (
+                  ticket.branchAutoLinkDisabled === true ||
+                  (ticket.ignoredBranches ?? []).includes(change.branch)
+                ) {
+                  return notLinkable
+                }
+                return Effect.succeed({
+                  repo: change.repositoryId,
                   branch: change.branch,
-                  pr: null,
-                  prState: null,
-                  prDraft: false,
-                  lastTransitionedPr: null
-                },
-                { ...change, landed: mergeLanded(change) }
-              )
-            })
-          }
-        ).pipe(Effect.annotateLogs({ linkedFrom: source }))
-      })
-    )
-  )
+                  prBase: change.baseBranch,
+                  ...planPullRequestPatch(
+                    {
+                      ...ticket,
+                      branch: change.branch,
+                      pr: null,
+                      prState: null,
+                      prDraft: false,
+                      lastTransitionedPr: null
+                    },
+                    { ...change, landed: mergeLanded(change) }
+                  )
+                })
+              }
+            ).pipe(Effect.annotateLogs({ linkedFrom: source }))
+          })
+        )
+      )
+    })
+  yield* Effect.forEach(picks, linkPick, { concurrency: 1, discard: true })
 })
 
 const make = Effect.gen(function* () {
@@ -690,21 +706,20 @@ const make = Effect.gen(function* () {
               { concurrency: 2 }
             )
             const unknownBranch = owners.length === 0 && stacked.length === 0
-            if (unknownBranch) {
-              yield* linkPullRequestWebhookToTicket(
-                deps,
-                link,
-                linkChange,
-                deliveryId,
-                link.isDefault
-              ).pipe(
-                Effect.annotateLogs({
-                  installationId: change.installationId,
-                  repositoryId: change.repositoryId,
-                  projectIntegrationLinkId: link.id
-                })
-              )
-            }
+            yield* linkPullRequestWebhookToTicket(
+              deps,
+              link,
+              linkChange,
+              deliveryId,
+              link.isDefault,
+              new Set([...owners, ...stacked].map(({ ticketId }) => ticketId))
+            ).pipe(
+              Effect.annotateLogs({
+                installationId: change.installationId,
+                repositoryId: change.repositoryId,
+                projectIntegrationLinkId: link.id
+              })
+            )
             yield* Effect.forEach(
               owners,
               (match) =>
