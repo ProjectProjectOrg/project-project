@@ -126,7 +126,7 @@ export function HistoryDock({
 
 function RestoreButton({ restore }: Readonly<{ restore: DockRestore }>) {
   return (
-    <ConfirmButton.Root flow>
+    <ConfirmButton.Root>
       <ConfirmButton.Trigger
         type="button"
         variant="secondary"
@@ -137,7 +137,7 @@ function RestoreButton({ restore }: Readonly<{ restore: DockRestore }>) {
         {m.tickets_history_restore()}
       </ConfirmButton.Trigger>
       {restore.enabled && (
-        <ConfirmButton.Confirm className="flex-wrap justify-center sm:flex-nowrap sm:whitespace-nowrap">
+        <ConfirmButton.Confirm>
           <ConfirmButton.Action
             tone="neutral"
             prompt={m.tickets_history_restore_prompt()}
