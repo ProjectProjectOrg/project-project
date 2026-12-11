@@ -25,6 +25,40 @@ import {
 
 export type SavedViewState = ReturnType<typeof useSavedViewState>
 
+export function useOpenSavedView({
+  orgSlug,
+  slug,
+  groupId,
+  ref
+}: Readonly<{
+  orgSlug: string
+  slug: string
+  groupId: string | null
+  ref: string | undefined
+}>) {
+  const sprints = useAtomValue(sprintList(sprintListRequest(orgSlug, slug)))
+  const shared = useAtomValue(viewsFor(viewsRequest(orgSlug, slug)))
+  const pins = useAtomValue(pinsFor(pinsRequest(orgSlug)))
+  const running = Result.isSuccess(sprints)
+    ? pickActiveSprint(sprints.value)?.id
+    : undefined
+  const opens =
+    groupId === null ? "backlog" : groupId === running ? "current-sprint" : null
+  const found =
+    ref === undefined || opens === null
+      ? null
+      : findSavedView(
+          ref,
+          Result.isSuccess(shared) ? shared.value : [],
+          Result.isSuccess(pins) ? pins.value : [],
+          slug
+        )
+  return {
+    opens,
+    saved: found !== null && found.view.settings.opens === opens ? found : null
+  }
+}
+
 export function useSavedViewState({
   groupId,
   view,
@@ -45,35 +79,20 @@ export function useSavedViewState({
     from: "/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/sprints/$groupId",
     shouldThrow: false
   })
-  const sprints = useAtomValue(sprintList(sprintListRequest(orgSlug, slug)))
-  const shared = useAtomValue(viewsFor(viewsRequest(orgSlug, slug)))
-  const pins = useAtomValue(pinsFor(pinsRequest(orgSlug)))
-  const running = Result.isSuccess(sprints)
-    ? pickActiveSprint(sprints.value)?.id
-    : undefined
+  const open = useOpenSavedView({
+    orgSlug,
+    slug,
+    groupId,
+    ref: (groupId === null ? backlogMatch : sprintMatch)?.search.savedView
+  })
   const layout = view === "board" ? "board" : "list"
   const live: LiveView | null =
-    view === "description"
+    view === "description" || open.opens === null
       ? null
-      : groupId === null
+      : open.opens === "backlog"
         ? { opens: "backlog", layout, grouping, query }
-        : groupId === running
-          ? { opens: "current-sprint", layout, query }
-          : null
-  const ref = (groupId === null ? backlogMatch : sprintMatch)?.search.savedView
-  const found =
-    ref === undefined
-      ? null
-      : findSavedView(
-          ref,
-          Result.isSuccess(shared) ? shared.value : [],
-          Result.isSuccess(pins) ? pins.value : [],
-          slug
-        )
-  const saved =
-    found !== null && live !== null && found.view.settings.opens === live.opens
-      ? found
-      : null
+        : { opens: "current-sprint", layout, query }
+  const saved = live === null ? null : open.saved
   const settings = live === null ? null : settingsOf(live)
   return {
     live,

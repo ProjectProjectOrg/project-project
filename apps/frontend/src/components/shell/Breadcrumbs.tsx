@@ -3,6 +3,7 @@ import type { GroupId, TicketId } from "@pp/shared"
 import { BreadcrumbItem, Breadcrumbs as Trail } from "@pp/ui/breadcrumbs"
 import {
   Link,
+  useMatch,
   useMatches,
   useRouterState,
   useSearch
@@ -10,6 +11,7 @@ import {
 import * as Data from "effect/Data"
 import * as Result from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
+import type { ReactElement } from "react"
 
 import {
   libraryView,
@@ -27,6 +29,7 @@ import {
   ticketDetail,
   ticketRequest
 } from "@/features/tickets/atoms/ticketDetail"
+import { useOpenSavedView } from "@/features/views/hooks/useSavedViewState"
 import { m } from "@/paraglide/messages"
 
 import { Crumb, type CrumbData } from "./crumb"
@@ -71,6 +74,7 @@ export function Breadcrumbs({ className }: { className?: string }) {
   const lastTicket =
     last !== undefined && Crumb.$is("ticket")(last) ? last : null
   const parent = useTrailParent(lastTicket)
+  const list = useListWithSavedView()
   if (crumbs.length === 0) return null
   return (
     <Trail label={m.nav_breadcrumb_label()} className={className}>
@@ -85,8 +89,52 @@ export function Breadcrumbs({ className }: { className?: string }) {
           parent={parent}
         />
       )}
-      {last ? <CrumbItem key={keys.at(-1)} crumb={last} /> : null}
+      {last === undefined ? null : list === null ? (
+        <CrumbItem key={keys.at(-1)} crumb={last} />
+      ) : (
+        <SavedViewCrumb
+          key={keys.at(-1)}
+          {...list}
+          fallback={<CrumbItem crumb={last} />}
+        />
+      )}
     </Trail>
+  )
+}
+
+function useListWithSavedView() {
+  const backlog = useMatch({
+    from: "/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/backlog",
+    shouldThrow: false
+  })
+  const sprint = useMatch({
+    from: "/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/sprints/$groupId",
+    shouldThrow: false
+  })
+  const list =
+    backlog !== undefined
+      ? { ...backlog.params, groupId: null, ref: backlog.search.savedView }
+      : sprint !== undefined
+        ? { ...sprint.params, ref: sprint.search.savedView }
+        : null
+  return list === null || list.ref === undefined ? null : list
+}
+
+// An open saved view names the list in place of Backlog or the sprint.
+function SavedViewCrumb({
+  fallback,
+  ...list
+}: Readonly<
+  Parameters<typeof useOpenSavedView>[0] & { fallback: ReactElement }
+>) {
+  const { saved } = useOpenSavedView(list)
+  if (saved === null) return fallback
+  const { name, description } = saved.view
+  return (
+    <BreadcrumbItem
+      label={name}
+      detail={description === "" ? undefined : description}
+    />
   )
 }
 

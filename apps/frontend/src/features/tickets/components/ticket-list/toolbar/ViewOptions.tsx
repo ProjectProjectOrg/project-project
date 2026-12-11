@@ -114,7 +114,10 @@ export function ViewOptions({ showSort }: Readonly<{ showSort: boolean }>) {
           )}
           <DisplayProperties />
         </div>
-        <PopoverFooter show={changed || saveActions.length > 0}>
+        <PopoverFooter
+          show={changed || saveActions.length > 0}
+          className="flex-wrap"
+        >
           {changed && (
             <Button
               variant="ghost"
