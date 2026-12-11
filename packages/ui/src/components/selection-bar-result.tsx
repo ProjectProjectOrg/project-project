@@ -227,7 +227,7 @@ export function ResultContent({
             animate={{ width: "auto", opacity: 1 }}
             exit={{ width: 0, opacity: 0 }}
             transition={transitions.morph}
-            className="flex shrink-0 overflow-hidden"
+            className="flex shrink-0 overflow-clip [overflow-clip-margin:4px]"
           >
             <Button
               type="button"

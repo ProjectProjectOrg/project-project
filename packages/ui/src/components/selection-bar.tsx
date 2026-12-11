@@ -255,7 +255,7 @@ export function SelectionBar({
                             fold.instant ? { duration: 0 } : transitions.morph
                           }
                           inert={fold.selectAllFolded}
-                          className="flex shrink-0 overflow-hidden"
+                          className="flex shrink-0 overflow-clip [overflow-clip-margin:4px]"
                         >
                           <Button
                             variant="ghost"
