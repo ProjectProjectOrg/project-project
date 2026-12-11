@@ -55,19 +55,47 @@ const startsUnit = (line: string) =>
   ORDERED.test(line) ||
   QUOTE.test(line)
 
-const continued = (unit: DiffUnit, line: string, text = line.trim()) => {
+const hasTrailingSpaces = (line: string) => / {2,}$/u.test(line)
+
+const hasTrailingBackslash = (line: string) => {
+  let slashes = 0
+  for (let i = line.length - 1; i >= 0 && line[i] === "\\"; i -= 1) slashes += 1
+  return slashes % 2 === 1
+}
+
+const lastSourceLine = (source: string) => {
+  const nl = source.lastIndexOf("\n")
+  return nl === -1 ? source : source.slice(nl + 1)
+}
+
+const continued = (unit: DiffUnit, line: string, text = line) => {
   const source = `${unit.source}\n${line}`
   switch (unit.kind) {
     case "code":
     case "table":
     case "heading":
       return { ...unit, source } satisfies DiffUnit
-    default:
+    default: {
+      const prev = lastSourceLine(unit.source)
+      const trailingSpaces = hasTrailingSpaces(prev)
+      const trailingBackslash = !trailingSpaces && hasTrailingBackslash(prev)
+      const clean = text.trim()
+      if (trailingSpaces || trailingBackslash) {
+        const prefix = trailingBackslash
+          ? unit.text.slice(0, -1).replace(/[ \t]+$/u, "")
+          : unit.text
+        return {
+          ...unit,
+          source,
+          text: `${prefix}\n${clean}`
+        } satisfies DiffUnit
+      }
       return {
         ...unit,
         source,
-        text: `${unit.text} ${text}`.trim()
+        text: clean === "" ? unit.text : `${unit.text} ${clean}`.trim()
       } satisfies DiffUnit
+    }
   }
 }
 
@@ -89,7 +117,7 @@ const lineUnit = (line: string, at: number) => {
       line: at,
       depth: depthOf(task[1] ?? ""),
       checked: task[2] !== " ",
-      text: task[3] ?? ""
+      text: (task[3] ?? "").trim()
     } satisfies DiffUnit
   const bullet = BULLET.exec(line)
   if (bullet !== null)
@@ -98,7 +126,7 @@ const lineUnit = (line: string, at: number) => {
       source: line,
       line: at,
       depth: depthOf(bullet[1] ?? ""),
-      text: bullet[2] ?? ""
+      text: (bullet[2] ?? "").trim()
     } satisfies DiffUnit
   const ordered = ORDERED.exec(line)
   if (ordered !== null)
@@ -108,7 +136,7 @@ const lineUnit = (line: string, at: number) => {
       line: at,
       depth: depthOf(ordered[1] ?? ""),
       marker: ordered[2] ?? "",
-      text: ordered[3] ?? ""
+      text: (ordered[3] ?? "").trim()
     } satisfies DiffUnit
   const quote = QUOTE.exec(line)
   if (quote !== null)
@@ -116,7 +144,7 @@ const lineUnit = (line: string, at: number) => {
       kind: "quote",
       source: line,
       line: at,
-      text: quote[1] ?? ""
+      text: (quote[1] ?? "").trim()
     } satisfies DiffUnit
   return {
     kind: "paragraph",
@@ -209,7 +237,11 @@ const comparable = (a: DiffUnit, b: DiffUnit) =>
 
 const visibleWords = (text: string) =>
   parseInlineTokens(text)
-    .map((span) => (span.kind === "mention" ? span.label : span.text))
+    .flatMap((span) =>
+      span.kind === "break"
+        ? []
+        : [span.kind === "mention" ? span.label : span.text]
+    )
     .filter((word) => word.trim() !== "")
 
 const similarity = (a: string, b: string) => {

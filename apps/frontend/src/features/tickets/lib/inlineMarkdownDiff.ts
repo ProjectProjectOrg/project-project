@@ -101,6 +101,7 @@ export type InlineSpan =
   | Readonly<{ kind: "text"; text: string; marks?: InlineMarks }>
   | Readonly<{ kind: "code"; text: string }>
   | Readonly<{ kind: "mention"; type: MentionType; id: string; label: string }>
+  | Readonly<{ kind: "break" }>
 
 export type InlinePart = Readonly<{
   kind: "same" | "added" | "removed"
@@ -117,6 +118,7 @@ const sameMarks = (a?: InlineMarks, b?: InlineMarks) =>
 
 const sameSpan = (a: InlineSpan, b: InlineSpan) => {
   if (a.kind !== b.kind) return false
+  if (a.kind === "break") return true
   if (a.kind === "code" && b.kind === "code") return a.text === b.text
   if (a.kind === "mention" && b.kind === "mention")
     return a.type === b.type && a.id === b.id && a.label === b.label
@@ -164,6 +166,12 @@ const pushInlineTokens = (
   }
   while (i < text.length) {
     const ch = text[i]
+    if (ch === "\n") {
+      flush()
+      out.push({ kind: "break" })
+      i += 1
+      continue
+    }
     if (ch === "\\" && i + 1 < text.length) {
       plain += text[i + 1]
       i += 2

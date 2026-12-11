@@ -284,6 +284,51 @@ describe("diffDescription", () => {
     ])
   })
 
+  it("preserves markdown hard line breaks inside modified paragraphs", () => {
+    const [section] = diffDescription(
+      "Move between tickets with J and K.",
+      [
+        "Move between tickets with J and K.\\",
+        "\\",
+        "hello how is it going  \\",
+        "\\",
+        "\\",
+        "en dit is nog een nieuwe ticket"
+      ].join("\n")
+    ).sections
+    expect(hunks(section)[0]?.changes).toEqual([
+      expect.objectContaining({
+        change: "modified",
+        parts: [
+          {
+            kind: "same",
+            span: { kind: "text", text: "Move between tickets with J and K." }
+          },
+          { kind: "added", span: { kind: "break" } },
+          { kind: "added", span: { kind: "break" } },
+          {
+            kind: "added",
+            span: { kind: "text", text: "hello how is it going" }
+          },
+          { kind: "added", span: { kind: "break" } },
+          { kind: "added", span: { kind: "break" } },
+          { kind: "added", span: { kind: "break" } },
+          {
+            kind: "added",
+            span: { kind: "text", text: "en dit is nog een nieuwe ticket" }
+          }
+        ]
+      })
+    ])
+
+    expect(parseUnits("First  \nSecond\\")).toEqual([
+      expect.objectContaining({
+        kind: "paragraph",
+        text: "First\nSecond\\"
+      })
+    ])
+  })
+
   it("handles long paragraphs within the alignment budget without failing", () => {
     const prefix = Array.from({ length: 3000 }, (_, i) => `word${i}`).join(" ")
     const parts = diffInline(`${prefix} old tail`, `${prefix} new tail`)

@@ -218,6 +218,7 @@ function ChangeRow({
 const SAFE_HREF = /^(?:https?:|mailto:|\/|#)/iu
 
 function SpanContent({ span }: Readonly<{ span: InlineSpan }>) {
+  if (span.kind === "break") return <br />
   if (span.kind === "mention")
     return <MentionChip type={span.type} id={span.id} label={span.label} />
   if (span.kind === "code") return <code>{span.text}</code>
@@ -235,9 +236,11 @@ function SpanContent({ span }: Readonly<{ span: InlineSpan }>) {
 }
 
 const spanLength = (span: InlineSpan) =>
-  span.kind === "mention"
-    ? span.id.length + span.label.length
-    : span.text.length
+  span.kind === "break"
+    ? 1
+    : span.kind === "mention"
+      ? span.id.length + span.label.length
+      : span.text.length
 
 function InlineParts({
   parts
@@ -246,6 +249,8 @@ function InlineParts({
   return parts.map((part) => {
     const key = `${part.kind}-${part.span.kind}-${offset}`
     offset += spanLength(part.span) + 1
+    if (part.span.kind === "break")
+      return part.kind === "removed" ? null : <br key={key} />
     if (part.kind === "same")
       return (
         <Fragment key={key}>
