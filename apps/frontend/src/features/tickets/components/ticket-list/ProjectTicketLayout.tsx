@@ -4,7 +4,7 @@ import type { GroupId, TicketListQuery } from "@pp/shared"
 import type { BacklogGrouping } from "@pp/shared"
 import { ItemList } from "@pp/ui/item-list"
 import * as Result from "effect/reactivity/AsyncResult"
-import { Activity, type ReactNode } from "react"
+import { Activity, useRef, type ReactNode } from "react"
 
 import { ErrorPage } from "@/components/shell/ErrorPage"
 import { PageContainer } from "@/components/shell/Page"
@@ -28,12 +28,10 @@ import {
   DEFAULT_GROUPING,
   backlogGroupingKey
 } from "@/features/tickets/lib/backlogGrouping"
-import {
-  SaveViewButton,
-  SavedViewHeader
-} from "@/features/views/components/SavedViewHeader"
+import { SavedViewHeader } from "@/features/views/components/SavedViewHeader"
 import { SaveViewCommandScope } from "@/features/views/components/ViewCommandScopes"
 import { useSavedViewState } from "@/features/views/hooks/useSavedViewState"
+import { useSaveViewActions } from "@/features/views/hooks/useSaveViewActions"
 import { useProjectActor } from "@/hooks/useActor"
 import { useLocalStorageState } from "@/hooks/useLocalStorageState"
 import { m } from "@/paraglide/messages"
@@ -130,6 +128,8 @@ export function ProjectTicketLayout({
   } as const
   const { counts, refreshCounts, countError } = useToolbarCounts(countsSource)
   const savedView = useSavedViewState({ groupId, view, grouping, query })
+  const toolbarRef = useRef<HTMLDivElement>(null)
+  const saving = useSaveViewActions(savedView, toolbarRef)
   return (
     <>
       {savedView.savable && savedView.settings !== null && (
@@ -147,11 +147,10 @@ export function ProjectTicketLayout({
             <ProjectTicketCreator groupId={groupId} query={query} />
           </Activity>
           <Activity mode={visible}>
-            <div className="flex flex-col gap-2">
-              {savedView.saved !== null && savedView.settings !== null && (
+            <div ref={toolbarRef} className="flex flex-col gap-2">
+              {savedView.saved !== null && (
                 <SavedViewHeader
                   saved={savedView.saved}
-                  settings={savedView.settings}
                   dirty={savedView.dirty}
                 />
               )}
@@ -172,11 +171,7 @@ export function ProjectTicketLayout({
                     ? () => setGrouping(DEFAULT_GROUPING)
                     : undefined
                 }
-                actions={
-                  savedView.savable && savedView.settings !== null ? (
-                    <SaveViewButton settings={savedView.settings} />
-                  ) : undefined
-                }
+                saveActions={saving.actions}
                 viewControls={
                   <>
                     <ViewSwitcher />
@@ -189,6 +184,7 @@ export function ProjectTicketLayout({
                   </>
                 }
               />
+              {saving.composer}
               {groupId && isBoard && countError && (
                 <ErrorPage
                   error={countError.error}
