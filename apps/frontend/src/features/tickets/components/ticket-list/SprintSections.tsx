@@ -11,12 +11,12 @@ import {
 } from "@pp/shared"
 import { Chip } from "@pp/ui/chip"
 import { Inbox, CalendarRange } from "@pp/ui/icons"
-import { useLocation, useSearch } from "@tanstack/react-router"
+import { useLocation } from "@tanstack/react-router"
 import * as Equal from "effect/Equal"
 import * as Option from "effect/Option"
 import * as Result from "effect/reactivity/AsyncResult"
 import * as Schema from "effect/Schema"
-import { useEffect, useRef, useState } from "react"
+import { useContext, useEffect, useRef, useState } from "react"
 
 import { ErrorPage } from "@/components/shell/ErrorPage"
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
@@ -43,6 +43,7 @@ import {
   type SprintSectionValue,
   type SprintSectionsValue
 } from "@/features/tickets/atoms/sprintSections"
+import { ListSavedViewContext } from "@/features/tickets/hooks/listSavedView"
 import { TicketViewSourceContext } from "@/features/tickets/hooks/ticketViewSource"
 import { sprintSectionAnchor } from "@/features/tickets/lib/sprintSectionAnchor"
 import {
@@ -94,10 +95,7 @@ export function SprintSections(props: Props) {
   const refreshGroups = useAtomRefresh(sprintList(groupsReq))
   const refreshSnapshot = useAtomRefresh(sprintSections(snapshotReq))
   const groups = Option.getOrUndefined(Result.value(groupsResult))
-  const savedView = useSearch({
-    strict: false,
-    select: (search) => search.savedView
-  })
+  const savedView = useContext(ListSavedViewContext)
   const [previous, setPrevious] = useState<Readonly<{
     req: SprintSectionsRequest
     query: TicketListQuery

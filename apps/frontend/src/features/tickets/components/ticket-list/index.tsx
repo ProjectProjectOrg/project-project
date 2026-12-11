@@ -1,11 +1,10 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import type { GroupId, Member, TicketListQuery } from "@pp/shared"
 import { ListHoverScope } from "@pp/ui/list-row"
-import { useSearch } from "@tanstack/react-router"
 import * as Equal from "effect/Equal"
 import * as Option from "effect/Option"
 import * as Result from "effect/reactivity/AsyncResult"
-import { Activity, useState, type ReactNode } from "react"
+import { Activity, type ReactNode, useContext, useState } from "react"
 
 import { ErrorPage } from "@/components/shell/ErrorPage"
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
@@ -15,6 +14,7 @@ import {
   type BacklogRequest,
   type BacklogValue
 } from "@/features/tickets/atoms/backlog"
+import { ListSavedViewContext } from "@/features/tickets/hooks/listSavedView"
 import { TicketViewSourceContext } from "@/features/tickets/hooks/ticketViewSource"
 import { viewQuery } from "@/features/tickets/lib/ticketRows"
 import {
@@ -112,10 +112,7 @@ function StatusSections({
   const req = backlogRequest(orgSlug, slug, query)
   const result = useAtomValue(backlog(req))
   const refresh = useAtomRefresh(backlog(req))
-  const savedView = useSearch({
-    strict: false,
-    select: (search) => search.savedView
-  })
+  const savedView = useContext(ListSavedViewContext)
   const [previous, setPrevious] = useState<{
     req: BacklogRequest
     query: TicketListQuery

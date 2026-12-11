@@ -57,9 +57,7 @@ export const savedOfShared = (view: SharedView) =>
     view: definitionOf(view)
   }) satisfies SavedView
 
-// A pinned shared view shows the project's views list, the list every edit
-// predicts into, so a rename or delete shows in its pinned row at once. The
-// pin's own copy stands in until that list has loaded.
+// Pinned shared views read the project's views list, so edits show at once.
 export const withSharedViews = (
   pins: ReadonlyArray<SidebarPin>,
   shared: ReadonlyArray<SharedView> | null

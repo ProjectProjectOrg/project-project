@@ -57,8 +57,7 @@ export function ProjectPanel({
   const viewPinned =
     viewPin !== null &&
     pinList.some((pin) => samePin(pin, { projectSlug: slug, ...viewPin }))
-  // A sprint view opens on the sprint's own page, so the view's row stands
-  // for that page and the sprint gets no live row of its own.
+  // A sprint view's row stands for its sprint page, so no live sprint row.
   const viewingPage =
     viewPin !== null && viewing?._tag === "sprint" ? null : viewing
   const current = projectNavActive(

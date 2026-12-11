@@ -1,17 +1,23 @@
-import { RegistryContext, useAtomValue } from "@effect/atom-react"
+import {
+  RegistryContext,
+  useAtomRefresh,
+  useAtomValue
+} from "@effect/atom-react"
 import { ViewOrderKey, type SharedView } from "@pp/shared"
 import { SidebarNote, SidebarRowGroup, SidebarSection } from "@pp/ui/sidebar"
-import * as Result from "effect/reactivity/AsyncResult"
 import * as Schema from "effect/Schema"
 import { useContext } from "react"
 
 import { fireMutation } from "@/api/viewMutation"
+import { AsyncView } from "@/components/shell/AsyncView"
+import { ReadFailure } from "@/components/shell/ReadFailure"
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
 import {
   createSharedView,
   reorderSharedView,
   viewsFor,
-  viewsRequest
+  viewsRequest,
+  type ViewsRequest
 } from "@/features/views/atoms/views"
 import { ViewFailureNote, ViewRow } from "@/features/views/components/ViewRow"
 import { savedOfShared } from "@/features/views/lib/savedViews"
@@ -27,11 +33,36 @@ export function ProjectViews({
   activeKey
 }: Readonly<{ activeKey: SharedView["key"] | null }>) {
   const { orgSlug, slug } = useProjectRoute()
-  const registry = useContext(RegistryContext)
-  const canReorder = useProjectActor().call("views", "reorder")
   const req = viewsRequest(orgSlug, slug)
   const result = useAtomValue(viewsFor(req))
-  const views = Result.isSuccess(result) ? result.value : []
+  const refresh = useAtomRefresh(viewsFor(req))
+  return (
+    <AsyncView
+      result={result}
+      onInitial={() => null}
+      onFailure={(failure) => (
+        <SidebarSection label={m.chrome_sidebar_views()}>
+          <ReadFailure failure={failure} onRetry={refresh} className="px-2.5" />
+        </SidebarSection>
+      )}
+      onSuccess={({ value }) => (
+        <ViewList req={req} views={value} activeKey={activeKey} />
+      )}
+    />
+  )
+}
+
+function ViewList({
+  req,
+  views,
+  activeKey
+}: Readonly<{
+  req: ViewsRequest
+  views: ReadonlyArray<SharedView>
+  activeKey: SharedView["key"] | null
+}>) {
+  const registry = useContext(RegistryContext)
+  const canReorder = useProjectActor().call("views", "reorder")
   const createFailure = mutationErrorText(useAtomValue(createSharedView(req)))
   if (views.length === 0 && createFailure === null) return null
   const reorder = (order: ReadonlyArray<string>) => {

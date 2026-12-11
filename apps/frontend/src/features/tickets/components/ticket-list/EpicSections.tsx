@@ -9,12 +9,11 @@ import {
   TicketStatus
 } from "@pp/shared"
 import { Inbox, ListTree } from "@pp/ui/icons"
-import { useSearch } from "@tanstack/react-router"
 import * as Equal from "effect/Equal"
 import * as Option from "effect/Option"
 import * as Result from "effect/reactivity/AsyncResult"
 import * as Schema from "effect/Schema"
-import { useState } from "react"
+import { useContext, useState } from "react"
 
 import { ErrorPage } from "@/components/shell/ErrorPage"
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
@@ -29,6 +28,7 @@ import {
   type EpicSectionsRequest
 } from "@/features/tickets/atoms/epicSections"
 import { TypeGlyph } from "@/features/tickets/components/TypeGlyph"
+import { ListSavedViewContext } from "@/features/tickets/hooks/listSavedView"
 import { TicketViewSourceContext } from "@/features/tickets/hooks/ticketViewSource"
 import { useTicketTypes } from "@/features/tickets/hooks/useTicketTypes"
 import type { ParentGrouping } from "@/features/tickets/lib/backlogGrouping"
@@ -64,10 +64,7 @@ export function EpicSections(props: Props) {
   const snapshotReq = epicSectionsRequest(orgSlug, slug, props.query, props.by)
   const snapshotResult = useAtomValue(epicSections(snapshotReq))
   const refresh = useAtomRefresh(epicSections(snapshotReq))
-  const savedView = useSearch({
-    strict: false,
-    select: (search) => search.savedView
-  })
+  const savedView = useContext(ListSavedViewContext)
   const [previous, setPrevious] = useState<Readonly<{
     req: EpicSectionsRequest
     query: TicketListQuery

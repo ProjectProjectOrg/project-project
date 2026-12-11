@@ -3,6 +3,7 @@ import {
   freeViewKey,
   PersonalViewId,
   ViewOrderKey,
+  type Project,
   type ViewDefinition,
   type ViewLayout,
   type ViewSettings
@@ -11,6 +12,8 @@ import { Button } from "@pp/ui/button"
 import { Composer } from "@pp/ui/composer"
 import { Input } from "@pp/ui/input"
 import { Popover, PopoverClose } from "@pp/ui/popover"
+import { useRouter } from "@tanstack/react-router"
+import * as Exit from "effect/Exit"
 import * as Result from "effect/reactivity/AsyncResult"
 import { generateKeyBetween } from "fractional-indexing"
 import {
@@ -24,10 +27,7 @@ import {
 import { IconAndColorField } from "@/features/library/components/DefinitionAside"
 import { createPersonalView, pinsRequest } from "@/features/pins/atoms/pins"
 import { ProjectSelect } from "@/features/projects/components/ProjectSelect"
-import {
-  useProject,
-  useProjectRoute
-} from "@/features/projects/hooks/useProject"
+import { useProjectRoute } from "@/features/projects/hooks/useProject"
 import {
   createSharedView,
   viewsFor,
@@ -164,23 +164,27 @@ function ViewForm({
 }
 
 export function CreateViewForm({
+  project,
   settings,
   initial,
   initialScope,
   onDone
 }: Readonly<{
+  project: Project
   settings: ViewSettings
   initial: ViewDetails
   initialScope: Scope
   onDone: () => void
 }>) {
   const { orgSlug, slug } = useProjectRoute()
-  const project = useProject()
   const actor = useProjectActor()
   const openView = useOpenView()
   const req = viewsRequest(orgSlug, slug)
   const shared = useAtomValue(viewsFor(req))
-  const createShared = useAtomSet(createSharedView(req))
+  const createShared = useAtomSet(createSharedView(req), {
+    mode: "promiseExit"
+  })
+  const router = useRouter()
   const createPersonal = useAtomSet(
     createPersonalView({ req: pinsRequest(orgSlug), slug })
   )
@@ -203,8 +207,14 @@ export function CreateViewForm({
     const orderKey = ViewOrderKey.make(
       generateKeyBetween(views.at(-1)?.orderKey ?? null, null)
     )
-    createShared({ payload, prediction: { key, orderKey } })
     void openView(settings, key)
+    void createShared({ payload, prediction: { key, orderKey } }).then(
+      (exit) => {
+        const stillOpen = router.state.location.search.savedView === key
+        if (Exit.isSuccess(exit) && exit.value.key !== key && stillOpen)
+          void openView(settings, exit.value.key, { replace: true })
+      }
+    )
   }
   return (
     <ViewForm

@@ -22,6 +22,7 @@ import {
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
 import {
   removeSharedView,
+  reorderSharedView,
   updateSharedView,
   viewsRequest
 } from "@/features/views/atoms/views"
@@ -65,10 +66,14 @@ function SharedViewActions({
   const remove = useAtomSet(removeSharedView(key), { mode: "promiseExit" })
   const updated = useAtomValue(updateSharedView(key))
   const removed = useAtomValue(removeSharedView(key))
+  const reordered = useAtomValue(reorderSharedView(key))
   return children({
     canEdit: actor.call("views", "update"),
     canDelete: actor.call("views", "remove"),
-    failure: mutationErrorText(updated) ?? mutationErrorText(removed),
+    failure:
+      mutationErrorText(updated) ??
+      mutationErrorText(removed) ??
+      mutationErrorText(reordered),
     update,
     remove: () => remove(),
     pinItem: <SharedPinItem view={saved.view} viewKey={saved.ref} />

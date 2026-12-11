@@ -18,7 +18,11 @@ import {
 import { projectRequest } from "@/features/projects/atoms/projects"
 import { ProjectContext } from "@/features/projects/hooks/useProject"
 import { viewsFor, viewsRequest } from "@/features/views/atoms/views"
-import { withSharedViews } from "@/features/views/lib/savedViews"
+import { ViewFailureNote } from "@/features/views/components/ViewRow"
+import {
+  savedViewOfPin,
+  withSharedViews
+} from "@/features/views/lib/savedViews"
 
 const noViews: Atom.Atom<
   Result.AsyncResult<ReadonlyArray<SharedView>, unknown>
@@ -96,6 +100,12 @@ function ProjectGroup({
             />
           ))}
         </SidebarRowGroup>
+        {shown.flatMap((pin) => {
+          const saved = savedViewOfPin(pin)
+          return saved === null
+            ? []
+            : [<ViewFailureNote key={pinKey(pin)} saved={saved} />]
+        })}
       </SidebarSection>
     </ProjectContext>
   )

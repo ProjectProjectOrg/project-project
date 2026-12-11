@@ -100,5 +100,5 @@ export const reorderSharedView = Atom.family(({ req, key }: SharedViewKey) =>
     call: (client, payload) =>
       client.views.reorder({ params: { ...req.params, key }, payload }),
     confirm: withView
-  })
+  }).pipe(Atom.setIdleTTL(FAILURE_TTL))
 )
