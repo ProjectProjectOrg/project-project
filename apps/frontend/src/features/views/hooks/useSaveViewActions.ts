@@ -24,6 +24,14 @@ export function useSaveViewActions(state: SavedViewState) {
   const openView = useOpenView()
   const update = useUpdateSettings(state.saved)
   const { saved, settings } = state
+  const discard: ToolbarSaveAction | undefined =
+    saved !== null && state.dirty
+      ? {
+          label: m.project_views_reset(),
+          icon: RotateCcw,
+          run: () => void openView(saved.view.settings, saved.ref)
+        }
+      : undefined
   const actions: ReadonlyArray<ToolbarSaveAction> =
     settings === null
       ? []
@@ -39,11 +47,6 @@ export function useSaveViewActions(state: SavedViewState) {
           : []
         : state.dirty
           ? [
-              {
-                label: m.project_views_reset(),
-                icon: RotateCcw,
-                run: () => void openView(saved.view.settings, saved.ref)
-              },
               {
                 label: m.project_views_save_as_new(),
                 icon: Copy,
@@ -61,7 +64,7 @@ export function useSaveViewActions(state: SavedViewState) {
                   ])
             ]
           : []
-  return actions
+  return { saveActions: actions, discard }
 }
 
 function useUpdateSettings(saved: SavedView | null) {
