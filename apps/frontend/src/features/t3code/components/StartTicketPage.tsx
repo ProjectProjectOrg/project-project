@@ -156,7 +156,7 @@ export function TicketT3CodeStartPage({
       provider: "t3code",
       clientRequestId,
       promptTemplate: promptTemplate(template),
-      t3Project: overrides.t3Project ?? undefined,
+      t3Project: choices.t3Project ?? undefined,
       modelSelection: overrides.modelSelection,
       workspace: overrides.workspace
     }
