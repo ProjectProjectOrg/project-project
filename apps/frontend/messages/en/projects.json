@@ -790,6 +790,7 @@
   "project_views_save_as_new": "Save as new",
   "project_views_save_button": "Save view",
   "project_views_save_changes": "Save changes",
+  "project_views_save_title": "Save view",
   "project_views_scope_aria": "Who sees this view",
   "project_views_scope_personal": "Only me",
   "project_views_scope_shared": "Everyone",

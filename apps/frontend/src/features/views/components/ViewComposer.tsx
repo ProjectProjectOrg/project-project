@@ -18,12 +18,17 @@ import {
   useState,
   type FormEvent,
   type KeyboardEvent,
+  type ReactNode,
   type RefObject
 } from "react"
 
 import { IconAndColorField } from "@/features/library/components/DefinitionAside"
 import { createPersonalView, pinsRequest } from "@/features/pins/atoms/pins"
-import { useProjectRoute } from "@/features/projects/hooks/useProject"
+import { ProjectSelect } from "@/features/projects/components/ProjectSelect"
+import {
+  useProject,
+  useProjectRoute
+} from "@/features/projects/hooks/useProject"
 import {
   createSharedView,
   viewsFor,
@@ -46,6 +51,7 @@ export const blankViewDetails = {
 } satisfies ViewDetails
 
 function ViewForm({
+  header,
   initial,
   layout,
   scopes,
@@ -53,6 +59,7 @@ function ViewForm({
   onSubmit,
   onDone
 }: Readonly<{
+  header?: ReactNode
   initial: ViewDetails
   layout: ViewLayout
   scopes: ReadonlyArray<Scope>
@@ -87,6 +94,7 @@ function ViewForm({
 
   return (
     <form onSubmit={submit} className="flex flex-col">
+      {header}
       <Composer.Title>
         <Input
           variant="bare"
@@ -100,14 +108,14 @@ function ViewForm({
         />
       </Composer.Title>
       <Composer.Body>
-        <Input
-          variant="bare"
+        <textarea
           aria-label={m.project_views_description_placeholder()}
           placeholder={m.project_views_description_placeholder()}
           value={details.description}
           maxLength={200}
           onKeyDown={onSubmitShortcut}
           onChange={(event) => patch({ description: event.target.value })}
+          className="block field-sizing-content min-h-32 w-full resize-none bg-transparent text-body outline-none placeholder:text-muted-foreground"
         />
       </Composer.Body>
       <Composer.Tray>
@@ -168,6 +176,7 @@ export function CreateViewForm({
   onDone: () => void
 }>) {
   const { orgSlug, slug } = useProjectRoute()
+  const project = useProject()
   const actor = useProjectActor()
   const openView = useOpenView()
   const req = viewsRequest(orgSlug, slug)
@@ -200,6 +209,20 @@ export function CreateViewForm({
   }
   return (
     <ViewForm
+      header={
+        <Composer.Header>
+          <ProjectSelect
+            orgSlug={orgSlug}
+            projects={[project]}
+            value={project.slug}
+            onChange={() => undefined}
+            readOnly
+          />
+          <h2 className="text-body font-normal text-muted-foreground">
+            {m.project_views_save_title()}
+          </h2>
+        </Composer.Header>
+      }
       initial={initial}
       layout={settings.layout}
       scopes={
