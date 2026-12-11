@@ -223,18 +223,32 @@ type CheckOption<A extends string> = Readonly<{
   separated?: boolean
 }>
 
+const NONE_KNOWN: ReadonlyArray<string> = []
+
 function CheckboxOptions<A extends string>({
   options,
   selected,
-  onChange
+  onChange,
+  loaded = true,
+  known = NONE_KNOWN
 }: Readonly<{
   options: ReadonlyArray<CheckOption<A>>
   selected: ReadonlyArray<A> | undefined
   onChange: (next: ReadonlyArray<A> | undefined) => void
+  loaded?: boolean
+  known?: ReadonlyArray<string>
 }>) {
   const checked = new Set(selected)
+  const offered = new Set([...options.map((option) => option.value), ...known])
+  const stale = loaded
+    ? (selected ?? []).filter((value) => !offered.has(value))
+    : []
   return (
     <>
+      <StaleOptions
+        values={stale}
+        onRemove={(value) => onChange(toggled(selected, value))}
+      />
       {options.map((option) => (
         <Fragment key={option.value}>
           <DropdownMenuCheckboxItem
@@ -255,6 +269,33 @@ function CheckboxOptions<A extends string>({
 const text = (label: string) => (
   <span className="min-w-0 truncate">{label}</span>
 )
+
+function StaleOptions<A extends string>({
+  values,
+  onRemove
+}: Readonly<{
+  values: ReadonlyArray<A>
+  onRemove: (value: A) => void
+}>) {
+  return values.map((value, index) => (
+    <Fragment key={value}>
+      <DropdownMenuCheckboxItem
+        label={value}
+        checked
+        closeOnClick={false}
+        onCheckedChange={() => onRemove(value)}
+      >
+        <span className="min-w-0 truncate text-muted-foreground line-through">
+          {value}
+        </span>
+        <span data-menu-meta className={menuItemMetaClass}>
+          {m.tickets_filters_stale_value()}
+        </span>
+      </DropdownMenuCheckboxItem>
+      {index === values.length - 1 && <DropdownMenuSeparator />}
+    </Fragment>
+  ))
+}
 
 function FilterStatus({
   value,
@@ -277,6 +318,7 @@ function FilterStatus({
       <CheckboxOptions
         selected={value}
         onChange={onChange}
+        loaded={Result.isSuccess(result)}
         options={boardStatusesFor(statuses).map((status) => {
           const meta = statusMetaFor(status, statuses)
           const SIcon = meta.icon
@@ -452,6 +494,8 @@ function FilterSprint({
       <CheckboxOptions
         selected={value}
         onChange={onChange}
+        loaded={Result.isSuccess(sprintsList)}
+        known={allSprints.map((sprint) => sprint.id)}
         options={[
           {
             value: "ungrouped",
@@ -507,6 +551,7 @@ function FilterEpic({
         <CheckboxOptions
           selected={value}
           onChange={onChange}
+          loaded={Result.isSuccess(result)}
           options={[
             {
               value: "none",
@@ -542,7 +587,11 @@ function FilterTags({
     () => (Result.isSuccess(tags) ? sortTagsByColor(tags.value) : []),
     [tags]
   )
-  if (tagList.length === 0) return null
+  const known = new Set(tagList.map((tag) => tag.name))
+  const stale = Result.isSuccess(tags)
+    ? (value ?? []).filter((name) => !known.has(name))
+    : []
+  if (tagList.length === 0 && stale.length === 0) return null
   const selected = new Set(value)
   return (
     <FilterSubmenu
@@ -556,6 +605,10 @@ function FilterTags({
         aria-label={m.tickets_filters_tags_search_placeholder()}
       />
       <DropdownMenuList className="max-h-72 overflow-y-auto">
+        <StaleOptions
+          values={stale}
+          onRemove={(name) => onChange(toggled(value, name))}
+        />
         {tagList.map((tag) => (
           <TagMenuItem
             key={tag.name}

@@ -28,6 +28,11 @@ import {
   DEFAULT_GROUPING,
   backlogGroupingKey
 } from "@/features/tickets/lib/backlogGrouping"
+import {
+  SaveViewButton,
+  SavedViewHeader
+} from "@/features/views/components/SavedViewHeader"
+import { useSavedViewState } from "@/features/views/hooks/useSavedViewState"
 import { useProjectActor } from "@/hooks/useActor"
 import { useLocalStorageState } from "@/hooks/useLocalStorageState"
 import { m } from "@/paraglide/messages"
@@ -123,6 +128,7 @@ export function ProjectTicketLayout({
     query
   } as const
   const { counts, refreshCounts, countError } = useToolbarCounts(countsSource)
+  const savedView = useSavedViewState({ groupId, view, grouping, query })
   return (
     <>
       <ViewFilterCommandScope
@@ -137,7 +143,14 @@ export function ProjectTicketLayout({
             <ProjectTicketCreator groupId={groupId} query={query} />
           </Activity>
           <Activity mode={visible}>
-            <div>
+            <div className="flex flex-col gap-2">
+              {savedView.saved !== null && savedView.settings !== null && (
+                <SavedViewHeader
+                  saved={savedView.saved}
+                  settings={savedView.settings}
+                  dirty={savedView.dirty}
+                />
+              )}
               <TicketToolbar
                 scopeKey={scope}
                 query={query}
@@ -154,6 +167,11 @@ export function ProjectTicketLayout({
                   grouped && grouping !== DEFAULT_GROUPING
                     ? () => setGrouping(DEFAULT_GROUPING)
                     : undefined
+                }
+                actions={
+                  savedView.savable && savedView.settings !== null ? (
+                    <SaveViewButton settings={savedView.settings} />
+                  ) : undefined
                 }
                 viewControls={
                   <>

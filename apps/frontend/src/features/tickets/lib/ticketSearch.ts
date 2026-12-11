@@ -62,16 +62,20 @@ export const TicketListSearch = Schema.Struct({
 })
 export type TicketListSearch = typeof TicketListSearch.Type
 
+const savedView = Schema.optional(Schema.String)
+
 export const BacklogSearch = TicketListSearch.pipe(
   Schema.fieldsAssign({
     view: Schema.optional(Schema.Literals(["list", "board"])),
-    group: Schema.optional(BacklogGrouping)
+    group: Schema.optional(BacklogGrouping),
+    savedView
   })
 )
 
 export const SprintSearch = TicketListSearch.pipe(
   Schema.fieldsAssign({
-    view: Schema.optional(Schema.Literals(["list", "board", "description"]))
+    view: Schema.optional(Schema.Literals(["list", "board", "description"])),
+    savedView
   })
 )
 

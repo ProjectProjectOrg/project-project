@@ -1,8 +1,12 @@
 import {
+  SidebarPin,
+  withViewUpdate,
+  type PersonalViewId,
+  type UpdateViewInput,
+  type ViewDefinition,
   type PinTarget,
   type PinKind,
-  type ReorderPinInput,
-  type SidebarPin
+  type ReorderPinInput
 } from "@pp/shared"
 import * as Match from "effect/Match"
 import * as Atom from "effect/reactivity/Atom"
@@ -103,4 +107,46 @@ export const reorderPin = Atom.family(({ req, slug, kind, ref }: PinItemKey) =>
     confirm: withPin,
     publish: () => [Keys.pins(req.params.orgSlug)]
   })
+)
+
+export type ProjectPinsKey = Readonly<{ req: PinsRequest; slug: string }>
+
+export const createPersonalView = Atom.family(({ req, slug }: ProjectPinsKey) =>
+  viewMutation(pinsFor(req), {
+    name: "createPersonalView",
+    predict: (pins: ReadonlyArray<SidebarPin>, _input: ViewDefinition) => pins,
+    call: (client, payload) =>
+      client.sidebarPins.createView({
+        params: { ...req.params, slug },
+        payload
+      }),
+    confirm: withPin
+  })
+)
+
+export type PersonalViewKey = Readonly<{
+  req: PinsRequest
+  slug: string
+  id: PersonalViewId
+}>
+
+export const updatePersonalView = Atom.family(
+  ({ req, slug, id }: PersonalViewKey) =>
+    viewMutation(pinsFor(req), {
+      name: "updatePersonalView",
+      predict: (pins: ReadonlyArray<SidebarPin>, input: UpdateViewInput) =>
+        pins.map((pin) =>
+          pin.projectSlug === slug &&
+          SidebarPin.isAnyOf(["personalView"])(pin) &&
+          pin.ref === id
+            ? { ...pin, view: withViewUpdate(pin.view, input) }
+            : pin
+        ),
+      call: (client, payload) =>
+        client.sidebarPins.updateView({
+          params: { ...req.params, slug, id },
+          payload
+        }),
+      confirm: withPin
+    })
 )

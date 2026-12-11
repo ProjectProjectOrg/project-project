@@ -5,7 +5,7 @@ import { SidebarRow, SidebarRowAction } from "@pp/ui/sidebar"
 import { Link } from "@tanstack/react-router"
 
 import { pinItem, pinsRequest, unpinItem } from "@/features/pins/atoms/pins"
-import type { PinPrediction } from "@/features/pins/lib/pins"
+import type { RowPrediction } from "@/features/pins/lib/pins"
 import { SprintStateIcon } from "@/features/sprints/components/SprintChip"
 import { sprintCountdown } from "@/features/sprints/lib/sprintDates"
 import { countdownLabel } from "@/features/sprints/lib/sprintPresentation"
@@ -17,7 +17,7 @@ type PinRowProps = Readonly<{
   orgSlug: string
   slug: string
   target: PinTarget
-  display: PinPrediction
+  display: RowPrediction
   active: boolean
   highlight?: boolean
   onPinned?: () => void

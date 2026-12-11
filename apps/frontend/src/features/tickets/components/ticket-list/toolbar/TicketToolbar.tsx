@@ -18,7 +18,8 @@ export function TicketToolbar({
   scopeKey,
   viewControls,
   onResetViewControls,
-  boardScope
+  boardScope,
+  actions
 }: TicketToolbarProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
@@ -76,6 +77,7 @@ export function TicketToolbar({
           <div className="relative flex flex-wrap items-center gap-2">
             <Filters />
             <ViewOptions showSort={showSort} />
+            {actions}
           </div>
         )}
       </div>

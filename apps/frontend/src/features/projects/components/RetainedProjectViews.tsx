@@ -65,7 +65,8 @@ function useNormalizedSearch(activeSearch: TicketListSearch | undefined) {
           sort: normalizedSort ?? activeQuery.sort,
           cursor: undefined
         }),
-        view: previous.view
+        view: previous.view,
+        savedView: previous.savedView
       }),
       replace: true,
       resetScroll: false
@@ -154,7 +155,8 @@ export function RetainedProjectViews() {
       to: router.state.location.pathname,
       search: (previous) => ({
         ...querySearch(query, previous),
-        view: previous.view
+        view: previous.view,
+        savedView: previous.savedView
       }),
       replace: true,
       resetScroll: false
@@ -165,7 +167,8 @@ export function RetainedProjectViews() {
       to: router.state.location.pathname,
       search: (previous) => ({
         ...querySearch(query, previous),
-        view: previous.view
+        view: previous.view,
+        savedView: previous.savedView
       })
     })
   }

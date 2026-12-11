@@ -23,9 +23,13 @@ export type TicketToolbarProps = Readonly<{
   onResetViewControls?: () => void
   showSort?: boolean
   boardScope?: BoardScope
+  actions?: ReactNode
 }>
 
-type TicketToolbarContextValue = Omit<TicketToolbarProps, "showSort"> &
+type TicketToolbarContextValue = Omit<
+  TicketToolbarProps,
+  "showSort" | "actions"
+> &
   Readonly<{
     search: ReturnType<typeof useTicketSearch>
     searchActive: boolean
