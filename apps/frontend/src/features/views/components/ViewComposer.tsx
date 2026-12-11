@@ -10,7 +10,7 @@ import {
 import { Button } from "@pp/ui/button"
 import { Composer } from "@pp/ui/composer"
 import { Input } from "@pp/ui/input"
-import { Popover, PopoverClose, PopoverTrigger } from "@pp/ui/popover"
+import { Popover, PopoverClose } from "@pp/ui/popover"
 import { SegmentedTabs } from "@pp/ui/segmented-tabs"
 import * as Result from "effect/reactivity/AsyncResult"
 import { generateKeyBetween } from "fractional-indexing"
@@ -18,7 +18,6 @@ import {
   useState,
   type FormEvent,
   type KeyboardEvent,
-  type ReactElement,
   type RefObject
 } from "react"
 
@@ -122,6 +121,13 @@ function ViewForm({
                 layout={layout}
               />
             }
+            iconClear={{
+              label: m.project_views_icon_layout(),
+              icon: (
+                <ViewIcon icon={null} color={details.color} layout={layout} />
+              ),
+              onClear: () => patch({ icon: null })
+            }}
             color={details.color}
             onIcon={(icon) => patch({ icon })}
             onColor={(color) => patch({ color })}
@@ -206,58 +212,41 @@ export function CreateViewForm({
   )
 }
 
-export type ComposerMode =
-  | Readonly<{ kind: "create"; settings: ViewSettings; initial: ViewDetails }>
-  | Readonly<{
-      kind: "edit"
-      initial: ViewDetails
-      layout: ViewLayout
-      save: (details: ViewDetails) => void
-    }>
-
-export function ViewComposer({
-  mode,
-  open,
-  onOpenChange,
-  trigger,
+export function ViewEditor({
+  initial,
+  layout,
+  save,
+  onClose,
   anchor
 }: Readonly<{
-  mode: ComposerMode
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  trigger?: ReactElement
-  anchor?: RefObject<HTMLElement | null>
+  initial: ViewDetails
+  layout: ViewLayout
+  save: (details: ViewDetails) => void
+  onClose: () => void
+  anchor: RefObject<HTMLElement | null>
 }>) {
-  const close = () => onOpenChange(false)
   return (
-    <Popover open={open} onOpenChange={onOpenChange} modal="trap-focus">
-      {trigger !== undefined && <PopoverTrigger render={trigger} />}
+    <Popover
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+      modal="trap-focus"
+    >
       <Composer.Popover
         anchor={anchor}
         align="start"
         sideOffset={6}
-        aria-label={
-          mode.kind === "create"
-            ? m.project_views_composer_aria()
-            : m.project_views_edit_aria()
-        }
+        aria-label={m.project_views_edit_aria()}
       >
-        {mode.kind === "create" ? (
-          <CreateViewForm
-            settings={mode.settings}
-            initial={mode.initial}
-            onDone={close}
-          />
-        ) : (
-          <ViewForm
-            initial={mode.initial}
-            layout={mode.layout}
-            scopes={[]}
-            submitLabel={m.common_save_button()}
-            onSubmit={mode.save}
-            onDone={close}
-          />
-        )}
+        <ViewForm
+          initial={initial}
+          layout={layout}
+          scopes={[]}
+          submitLabel={m.common_save_button()}
+          onSubmit={save}
+          onDone={onClose}
+        />
         <PopoverClose tabIndex={-1} className="sr-only">
           {m.common_close()}
         </PopoverClose>

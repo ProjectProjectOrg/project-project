@@ -14,10 +14,10 @@ import { useRef, useState, type ReactElement } from "react"
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
 import type { ViewActions } from "@/features/views/components/ViewActions"
 import {
-  ViewComposer,
-  type ComposerMode,
+  ViewEditor,
   type ViewDetails
 } from "@/features/views/components/ViewComposer"
+import { useOpenSaveView } from "@/features/views/hooks/useOpenSaveView"
 import type { SavedView } from "@/features/views/lib/savedViews"
 import { describeCause } from "@/lib/errorMessage"
 import { m } from "@/paraglide/messages"
@@ -48,7 +48,8 @@ export function ViewMenu({
   })
   const ticketId = useParams({ strict: false, select: (params) => params.id })
   const anchor = useRef<HTMLButtonElement>(null)
-  const [composer, setComposer] = useState<ComposerMode | null>(null)
+  const [editing, setEditing] = useState(false)
+  const openSaveView = useOpenSaveView()
   const { view } = saved
   return (
     <>
@@ -57,14 +58,7 @@ export function ViewMenu({
         <DropdownMenuContent align="end" sideOffset={6} className="w-52">
           {actions.canEdit && (
             <DropdownMenuItem
-              onClick={() =>
-                setComposer({
-                  kind: "edit",
-                  initial: detailsOf(view),
-                  layout: view.settings.layout,
-                  save: (details) => void actions.update(details)
-                })
-              }
+              onClick={() => setEditing(true)}
               className="cursor-pointer"
             >
               <Pencil className="size-4" strokeWidth={1.75} />
@@ -72,13 +66,7 @@ export function ViewMenu({
             </DropdownMenuItem>
           )}
           <DropdownMenuItem
-            onClick={() =>
-              setComposer({
-                kind: "create",
-                settings: view.settings,
-                initial: copyOf(view)
-              })
-            }
+            onClick={() => openSaveView(view.settings, copyOf(view))}
             className="cursor-pointer"
           >
             <Copy className="size-4" strokeWidth={1.75} />
@@ -108,13 +96,12 @@ export function ViewMenu({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-      {composer !== null && (
-        <ViewComposer
-          mode={composer}
-          open
-          onOpenChange={(open) => {
-            if (!open) setComposer(null)
-          }}
+      {editing && (
+        <ViewEditor
+          initial={detailsOf(view)}
+          layout={view.settings.layout}
+          save={(details) => void actions.update(details)}
+          onClose={() => setEditing(false)}
           anchor={anchor}
         />
       )}

@@ -4,7 +4,7 @@ import type { GroupId, TicketListQuery } from "@pp/shared"
 import type { BacklogGrouping } from "@pp/shared"
 import { ItemList } from "@pp/ui/item-list"
 import * as Result from "effect/reactivity/AsyncResult"
-import { Activity, useRef, type ReactNode } from "react"
+import { Activity, type ReactNode } from "react"
 
 import { ErrorPage } from "@/components/shell/ErrorPage"
 import { PageContainer } from "@/components/shell/Page"
@@ -128,8 +128,7 @@ export function ProjectTicketLayout({
   } as const
   const { counts, refreshCounts, countError } = useToolbarCounts(countsSource)
   const savedView = useSavedViewState({ groupId, view, grouping, query })
-  const toolbarRef = useRef<HTMLDivElement>(null)
-  const saving = useSaveViewActions(savedView, toolbarRef)
+  const saveActions = useSaveViewActions(savedView)
   return (
     <>
       {savedView.savable && savedView.settings !== null && (
@@ -147,7 +146,7 @@ export function ProjectTicketLayout({
             <ProjectTicketCreator groupId={groupId} query={query} />
           </Activity>
           <Activity mode={visible}>
-            <div ref={toolbarRef} className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2">
               {savedView.saved !== null && (
                 <SavedViewHeader
                   saved={savedView.saved}
@@ -171,7 +170,7 @@ export function ProjectTicketLayout({
                     ? () => setGrouping(DEFAULT_GROUPING)
                     : undefined
                 }
-                saveActions={saving.actions}
+                saveActions={saveActions}
                 viewControls={
                   <>
                     <ViewSwitcher />
@@ -184,7 +183,6 @@ export function ProjectTicketLayout({
                   </>
                 }
               />
-              {saving.composer}
               {groupId && isBoard && countError && (
                 <ErrorPage
                   error={countError.error}

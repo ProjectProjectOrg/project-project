@@ -4,10 +4,7 @@ import type { CommandPageProps } from "@/features/command-menu/lib/commandPages"
 import { projectRequest } from "@/features/projects/atoms/projects"
 import { ProjectContext } from "@/features/projects/hooks/useProject"
 import { saveViewRequest } from "@/features/views/atoms/saveViewRequest"
-import {
-  blankViewDetails,
-  CreateViewForm
-} from "@/features/views/components/ViewComposer"
+import { CreateViewForm } from "@/features/views/components/ViewComposer"
 
 export function SaveViewPage({ env }: CommandPageProps) {
   const request = useAtomValue(saveViewRequest)
@@ -16,7 +13,7 @@ export function SaveViewPage({ env }: CommandPageProps) {
     <ProjectContext value={projectRequest(request.orgSlug, request.slug)}>
       <CreateViewForm
         settings={request.settings}
-        initial={blankViewDetails}
+        initial={request.initial}
         onDone={() => {
           env.registry.set(saveViewRequest, null)
           env.close()

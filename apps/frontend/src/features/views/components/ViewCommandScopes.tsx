@@ -12,6 +12,7 @@ import { pinsIn } from "@/features/pins/lib/pins"
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
 import { saveViewRequest } from "@/features/views/atoms/saveViewRequest"
 import { viewsFor, viewsRequest } from "@/features/views/atoms/views"
+import { blankViewDetails } from "@/features/views/components/ViewComposer"
 import { useOpenView } from "@/features/views/hooks/useOpenView"
 import { savedViewOfPin, type SavedView } from "@/features/views/lib/savedViews"
 import { useStableValue } from "@/hooks/useStableValue"
@@ -78,7 +79,8 @@ export function SaveViewCommandScope({
             env.registry.set(saveViewRequest, {
               orgSlug,
               slug,
-              settings: stable
+              settings: stable,
+              initial: blankViewDetails
             })
             env.open("saveView")
           }

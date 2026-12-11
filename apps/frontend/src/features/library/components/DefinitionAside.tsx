@@ -23,7 +23,7 @@ import { Select, SelectTrigger } from "@pp/ui/select"
 import { TextSwap } from "@pp/ui/text-swap"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Schema from "effect/Schema"
-import { useState, type ReactNode } from "react"
+import { useState, type ComponentProps, type ReactNode } from "react"
 
 import { tagsFor, tagsRequest } from "@/features/tags/atoms/tags"
 import { MetaRow } from "@/features/tickets/components/ticket-page/MetaRow"
@@ -98,13 +98,15 @@ export function BlockIconPicker({
   color,
   onChange,
   disabled = false,
-  triggerIcon
+  triggerIcon,
+  clear
 }: Readonly<{
   value: BlockIconName | null
   color: LibraryColor
   onChange: (icon: BlockIconName) => void
   disabled?: boolean
   triggerIcon?: ReactNode
+  clear?: ComponentProps<typeof IconGridPicker>["clear"]
 }>) {
   return (
     <IconGridPicker
@@ -118,6 +120,7 @@ export function BlockIconPicker({
         (value !== null && <BlockIconGlyph icon={value} color={color} />)
       }
       optionLabel={(name) => m.templates_editor_icon_option_aria({ name })}
+      clear={clear}
       renderIcon={(name) => (
         <BlockIconGlyph icon={name} color={color} className="size-3.5" />
       )}
@@ -131,7 +134,8 @@ export function IconAndColorField({
   onIcon,
   onColor,
   disabled = false,
-  triggerIcon
+  triggerIcon,
+  iconClear
 }: Readonly<{
   icon: BlockIconName | null
   color: LibraryColor
@@ -139,6 +143,7 @@ export function IconAndColorField({
   onColor: (color: LibraryColor) => void
   disabled?: boolean
   triggerIcon?: ReactNode
+  iconClear?: ComponentProps<typeof IconGridPicker>["clear"]
 }>) {
   return (
     <div className="flex items-center gap-2">
@@ -148,6 +153,7 @@ export function IconAndColorField({
         onChange={onIcon}
         disabled={disabled}
         triggerIcon={triggerIcon}
+        clear={iconClear}
       />
       {disabled ? null : (
         <ColorPicker
