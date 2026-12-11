@@ -311,3 +311,72 @@ export function diffInline(from: string, to: string) {
   }
   return parts satisfies ReadonlyArray<InlinePart>
 }
+
+export type InlineLineGroup = Readonly<{
+  changed: boolean
+  tone: "changed" | "removed"
+  lines: ReadonlyArray<ReadonlyArray<InlinePart>>
+}>
+
+const isVisibleContent = (part: InlinePart) =>
+  part.span.kind !== "text" || part.span.text.trim() !== ""
+
+export function groupInlineLines(parts: ReadonlyArray<InlinePart>) {
+  const rawLines: Array<Array<InlinePart>> = [[]]
+  for (const part of parts) {
+    if (part.span.kind === "break") {
+      if (part.kind !== "removed") rawLines.push([])
+      continue
+    }
+    if (
+      part.kind === "removed" &&
+      part.span.kind === "text" &&
+      part.span.text.trim() === ""
+    )
+      continue
+    rawLines[rawLines.length - 1]?.push(part)
+  }
+  if (rawLines.length <= 1) return null
+  const hasContent = rawLines.map((line) => line.some(isVisibleContent))
+  const lineChanged = rawLines.map((line) =>
+    line.some((part) => part.kind !== "same" && isVisibleContent(part))
+  )
+  const barred = rawLines.map((_, index) => {
+    if (hasContent[index]) return lineChanged[index] ?? false
+    let prev = index - 1
+    while (prev >= 0 && !hasContent[prev]) prev -= 1
+    let next = index + 1
+    while (next < rawLines.length && !hasContent[next]) next += 1
+    return (
+      prev >= 0 &&
+      next < rawLines.length &&
+      (lineChanged[prev] ?? false) &&
+      (lineChanged[next] ?? false)
+    )
+  })
+  if (!barred.some(Boolean) || barred.every(Boolean)) return null
+  const groups: Array<{
+    changed: boolean
+    lines: Array<ReadonlyArray<InlinePart>>
+  }> = []
+  for (const [index, line] of rawLines.entries()) {
+    const changed = barred[index] ?? false
+    const last = groups.at(-1)
+    if (last !== undefined && last.changed === changed) last.lines.push(line)
+    else groups.push({ changed, lines: [line] })
+  }
+  return groups.map((group) => {
+    const changedParts = group.lines
+      .flat()
+      .filter((part) => part.kind !== "same" && isVisibleContent(part))
+    const removedOnly =
+      group.changed &&
+      changedParts.length > 0 &&
+      changedParts.every((part) => part.kind === "removed")
+    return {
+      changed: group.changed,
+      tone: removedOnly ? "removed" : "changed",
+      lines: group.lines
+    } satisfies InlineLineGroup
+  })
+}

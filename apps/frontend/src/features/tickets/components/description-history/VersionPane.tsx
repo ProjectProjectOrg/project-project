@@ -225,7 +225,7 @@ function PaneShell({
     <div className="relative flex min-h-0 min-w-0 flex-col">
       <div
         ref={scrollRef}
-        className="min-h-0 flex-1 overflow-y-auto pt-5 pr-7 pb-24 pl-12"
+        className="min-h-0 flex-1 [scrollbar-gutter:stable] overflow-y-auto pt-5 pr-7 pb-24 pl-12"
       >
         <div className="mx-auto max-w-3xl">
           <span className="inline-flex h-6 items-center rounded-full border border-border px-2.5 text-caption text-muted-foreground tabular-nums">

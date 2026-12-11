@@ -3,13 +3,22 @@ import { parseTicketBlocks, TicketBlockSegment } from "@pp/shared"
 import {
   align,
   diffInline,
+  groupInlineLines,
   parseInlineTokens,
+  type InlineLineGroup,
   type InlineMarks,
   type InlinePart,
   type InlineSpan
 } from "./inlineMarkdownDiff"
 
-export { diffInline, type InlineMarks, type InlinePart, type InlineSpan }
+export {
+  diffInline,
+  groupInlineLines,
+  type InlineLineGroup,
+  type InlineMarks,
+  type InlinePart,
+  type InlineSpan
+}
 
 export type DiffUnit = Readonly<{ source: string; line: number }> &
   (

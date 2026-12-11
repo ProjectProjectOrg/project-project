@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import {
   diffDescription,
   diffInline,
+  groupInlineLines,
   parseUnits,
   sameRunMarkdown,
   type DiffRun,
@@ -342,6 +343,66 @@ describe("diffDescription", () => {
     const coarse = diffInline(a, b)
     expect(coarse.some((part) => part.kind === "removed")).toBe(true)
     expect(coarse.some((part) => part.kind === "added")).toBe(true)
+  })
+})
+
+describe("groupInlineLines", () => {
+  it("bars only changed lines and blank lines between them, leaving unchanged leading lines unbarred", () => {
+    const parts = diffInline(
+      "Move between tickets with J and K.",
+      "Move between tickets with J and K.\n\nhello how is it going\n\n\nen dit is nog een nieuwe ticket"
+    )
+    expect(groupInlineLines(parts)).toEqual([
+      {
+        changed: false,
+        tone: "changed",
+        lines: [
+          [
+            {
+              kind: "same",
+              span: {
+                kind: "text",
+                text: "Move between tickets with J and K."
+              }
+            }
+          ],
+          []
+        ]
+      },
+      {
+        changed: true,
+        tone: "changed",
+        lines: [
+          [
+            {
+              kind: "added",
+              span: { kind: "text", text: "hello how is it going" }
+            }
+          ],
+          [],
+          [],
+          [
+            {
+              kind: "added",
+              span: { kind: "text", text: "en dit is nog een nieuwe ticket" }
+            }
+          ]
+        ]
+      }
+    ])
+  })
+
+  it("returns null for single-line diffs or when every line changed, and tones removed-only groups as removed", () => {
+    expect(groupInlineLines(diffInline("old text", "new text"))).toBeNull()
+    expect(groupInlineLines(diffInline("a\nb", "a2\nb2"))).toBeNull()
+    expect(
+      groupInlineLines(diffInline("keep\ndrop this", "keep\n"))?.map(
+        (group) => [group.changed, group.tone]
+      )
+    ).toEqual([
+      [false, "changed"],
+      [true, "removed"]
+    ])
   })
 })
 
