@@ -66,10 +66,9 @@ export function ViewScopeSelect({
               closeOnClick: true,
               label: (
                 <span className="flex min-w-0 items-start gap-2">
-                  <OptionIcon
-                    className="mt-0.5 size-4 shrink-0"
-                    strokeWidth={1.75}
-                  />
+                  <span className="flex h-5 shrink-0 items-center">
+                    <OptionIcon className="size-4" strokeWidth={1.75} />
+                  </span>
                   <span className="flex min-w-0 flex-col">
                     <span>{option.label()}</span>
                     <span className="text-caption text-muted-foreground">
