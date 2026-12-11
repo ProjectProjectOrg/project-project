@@ -125,20 +125,19 @@ export function ViewOptions({ showSort }: Readonly<{ showSort: boolean }>) {
               {m.tickets_view_options_reset()}
             </Button>
           )}
-          {saveActions.map(({ label, icon: Icon, run }, index) => (
+          {saveActions.map(({ label, run }, index) => (
             <PopoverClose
               key={label}
               render={
                 <Button
                   variant={
-                    index === saveActions.length - 1 ? "primary" : "outline"
+                    index === saveActions.length - 1 ? "secondary" : "ghost"
                   }
                   size="sm"
                   onClick={run}
                 />
               }
             >
-              <Icon className="size-4" strokeWidth={1.75} />
               {label}
             </PopoverClose>
           ))}
