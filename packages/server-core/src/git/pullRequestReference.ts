@@ -65,3 +65,24 @@ export const pickPullRequestTicket = (
       )
     )
   )
+
+export const pullRequestTicketPicks = (
+  references: ReadonlyArray<PullRequestTicketReference>,
+  existing: ReadonlySet<string>
+) => {
+  const closingIds = new Set(
+    references.flatMap(({ source, ticketIds }) =>
+      source === "body" ? [...ticketIds].filter((id) => existing.has(id)) : []
+    )
+  )
+  const owner = Option.toArray(pickPullRequestTicket(references, existing))
+  return [
+    ...owner.map((pick) => ({
+      ...pick,
+      closes: closingIds.has(pick.ticketId)
+    })),
+    ...[...closingIds]
+      .filter((id) => !owner.some((pick) => pick.ticketId === id))
+      .map((ticketId) => ({ source: "body" as const, ticketId, closes: true }))
+  ]
+}

@@ -4,6 +4,7 @@ import type {
   TicketId,
   TicketStatus
 } from "@pp/shared"
+import { closingTicketIdsInText } from "@pp/shared"
 import { identity } from "effect/Function"
 import * as Option from "effect/Option"
 
@@ -56,6 +57,33 @@ const chainBottom = (
   return bottoms.length === 1 ? (bottoms[0] ?? null) : null
 }
 
+const planLinks = (
+  tickets: ReadonlyArray<AutomaticBranchLinkTicket>,
+  candidatePairs: Iterable<readonly [TicketId, string]>,
+  prByBranch: ReadonlyMap<string, GitHub.RawBranchEntry>
+) => {
+  const eligible = new Map(
+    tickets
+      .filter((ticket) => ticket.branch === null && ticket.archivedAt == null)
+      .map((ticket) => [ticket.id, ticket.ignoredBranches ?? []])
+  )
+  const candidates = new Map<TicketId, Set<string>>()
+  for (const [ticketId, branch] of candidatePairs) {
+    const ignored = eligible.get(ticketId)
+    if (ignored === undefined || ignored.includes(branch)) continue
+    const branchesForId = candidates.get(ticketId) ?? new Set()
+    branchesForId.add(branch)
+    candidates.set(ticketId, branchesForId)
+  }
+
+  const links = new Map<TicketId, string>()
+  for (const [id, candidateBranches] of candidates) {
+    const branch = chainBottom(candidateBranches, prByBranch)
+    if (branch !== null) links.set(id, branch)
+  }
+  return links
+}
+
 export function planAutomaticBranchLinks(
   tickets: ReadonlyArray<AutomaticBranchLinkTicket>,
   branches: ReadonlySet<string>,
@@ -71,36 +99,42 @@ export function planAutomaticBranchLinks(
   const attachedBranches = new Set(
     tickets.flatMap((ticket) => [...ticketBranches(ticket)])
   )
-  const eligible = new Map(
-    tickets
-      .filter((ticket) => ticket.branch === null && ticket.archivedAt == null)
-      .map((ticket) => [ticket.id, ticket.ignoredBranches ?? []])
+  return planLinks(
+    tickets,
+    [...branches].flatMap((branch) => {
+      if (branch === defaultBranch || attachedBranches.has(branch)) return []
+      return Option.match(
+        pickBranchTicket(branch, knownIds, openPullRequestText, resolveId),
+        {
+          onNone: () => [],
+          onSome: ({ ticketId }) => [[ticketId, branch] as const]
+        }
+      )
+    }),
+    prByBranch
   )
-  const candidates = new Map<TicketId, Set<string>>()
-
-  for (const branch of branches) {
-    if (branch === defaultBranch || attachedBranches.has(branch)) continue
-    const pick = pickBranchTicket(
-      branch,
-      knownIds,
-      openPullRequestText,
-      resolveId
-    )
-    if (Option.isNone(pick)) continue
-    const ignored = eligible.get(pick.value.ticketId)
-    if (ignored === undefined || ignored.includes(branch)) continue
-    const branchesForId = candidates.get(pick.value.ticketId) ?? new Set()
-    branchesForId.add(branch)
-    candidates.set(pick.value.ticketId, branchesForId)
-  }
-
-  const links = new Map<TicketId, string>()
-  for (const [id, candidateBranches] of candidates) {
-    const branch = chainBottom(candidateBranches, prByBranch)
-    if (branch !== null) links.set(id, branch)
-  }
-  return links
 }
+
+export const planClosingBranchLinks = (
+  tickets: ReadonlyArray<AutomaticBranchLinkTicket>,
+  defaultBranch: string,
+  openPullRequestText: ReadonlyMap<string, GitHub.RawPullRequestText>,
+  prByBranch: ReadonlyMap<string, GitHub.RawBranchEntry>,
+  knownIds: ReadonlySet<string>,
+  resolveId: ResolveTicketId
+) =>
+  planLinks(
+    tickets,
+    [...openPullRequestText].flatMap(([branch, { body }]) =>
+      branch === defaultBranch
+        ? []
+        : [...closingTicketIdsInText(body)]
+            .map(resolveId)
+            .filter((ticketId) => knownIds.has(ticketId))
+            .map((ticketId) => [ticketId, branch] as const)
+    ),
+    prByBranch
+  )
 
 export function planAutomaticStacks(
   tickets: ReadonlyArray<AutomaticBranchLinkTicket>,

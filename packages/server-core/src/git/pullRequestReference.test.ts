@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   pickPullRequestTicket,
+  pullRequestTicketPicks,
   pullRequestTicketReferences,
   type PullRequestText
 } from "./pullRequestReference"
@@ -63,5 +64,27 @@ describe("pickPullRequestTicket", () => {
     }
   ])("picks $name", ({ pr, expected }) => {
     expect(pick(pr, ["T-1", "T-2", "T-3"])).toEqual(expected)
+  })
+})
+
+describe("pullRequestTicketPicks", () => {
+  it("adds every ticket a closing keyword names to the named ticket", () => {
+    expect(
+      pullRequestTicketPicks(
+        pullRequestTicketReferences(
+          {
+            branch: "fix-login",
+            title: "T-1: fix login",
+            body: "Closes T-1\nCloses T-2\nFixes T-3\nFixes T-9"
+          },
+          identity
+        ),
+        new Set(["T-1", "T-2", "T-3"])
+      )
+    ).toEqual([
+      { source: "title", ticketId: "T-1", closes: true },
+      { source: "body", ticketId: "T-2", closes: true },
+      { source: "body", ticketId: "T-3", closes: true }
+    ])
   })
 })
