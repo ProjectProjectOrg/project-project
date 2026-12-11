@@ -31,6 +31,7 @@ import { useEditorBlocks } from "@/features/editor/hooks/useEditorBlocks"
 import { orgStorage, storageRequest } from "@/features/projects/atoms/storage"
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
 import {
+  bodyWriteEpoch,
   ticketBodyDraft,
   ticketReadEditFailed,
   ticketRequest,
@@ -152,7 +153,9 @@ export function DescriptionField({
   }, [autoFocus, editor, editorRef, library, lookup])
 
   const [readEditFailed, setReadEditFailed] = useAtom(ticketReadEditFailed(req))
+  const draftEpochRef = useRef(bodyWriteEpoch(req))
   const saveBody = async (next: string) => {
+    if (draftEpochRef.current !== bodyWriteEpoch(req)) return
     const exit = await update({ body: next })
     if (Exit.isFailure(exit)) throw Cause.squash(exit.cause)
     setBodyDraft((draft) => (draft === next ? null : draft))
@@ -162,6 +165,7 @@ export function DescriptionField({
   const taskSave = useRef(0)
   const saveReadEdit = (next: string) => {
     const save = ++taskSave.current
+    draftEpochRef.current = bodyWriteEpoch(req)
     setBodyDraft(next)
     setSaveStatus("saving")
     const finish = (status: SaveStatus) => {
@@ -180,6 +184,7 @@ export function DescriptionField({
   if (!editing && body !== editorBody.body)
     setEditorBody({ body, generation: editorBody.generation + 1 })
   const onDraftChange = (next: string) => {
+    draftEpochRef.current = bodyWriteEpoch(req)
     setBodyDraft(next)
     setEditorBody((current) => ({ ...current, body: next }))
   }

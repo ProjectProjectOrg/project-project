@@ -1,4 +1,9 @@
-import { NotFound, LIBRARY_KEY_MAX_LENGTH, TicketId } from "@pp/shared"
+import {
+  ContentHash,
+  NotFound,
+  LIBRARY_KEY_MAX_LENGTH,
+  TicketId
+} from "@pp/shared"
 import * as Config from "effect/Config"
 import * as Context from "effect/Context"
 import * as Crypto from "effect/Crypto"
@@ -14,7 +19,10 @@ import * as Schema from "effect/Schema"
 import { splitDescriptionAndCommentsRegion } from "../comments/comments-region"
 import { type FileCache, createFileCache } from "./fileCache"
 import {
+  contentHash,
+  descriptionContent,
   markdownFileContent,
+  MAX_DESCRIPTION_SNAPSHOT_BYTES,
   parseMarkdownFile,
   ticketFileBody
 } from "./fileContent"
@@ -218,6 +226,34 @@ export class Markdown extends Context.Service<
       orgSlug: string,
       projectSlug: string | null
     ) => Effect.Effect<boolean, MarkdownError>
+    saveDescriptionSnapshot: (
+      orgSlug: string,
+      slug: string,
+      body: string
+    ) => Effect.Effect<ContentHash, MarkdownError>
+    readDescriptionSnapshot: (
+      orgSlug: string,
+      slug: string,
+      hash: string
+    ) => Effect.Effect<string, NotFound | MarkdownError>
+    existingDescriptionSnapshots: (
+      orgSlug: string,
+      slug: string,
+      hashes: ReadonlyArray<string>
+    ) => Effect.Effect<ReadonlySet<string>, MarkdownError>
+    copyDescriptionSnapshots: (
+      fromOrgSlug: string,
+      fromSlug: string,
+      toOrgSlug: string,
+      toSlug: string,
+      hashes: ReadonlyArray<string>,
+      rewrite?: (body: string) => string
+    ) => Effect.Effect<ReadonlyMap<string, ContentHash>, MarkdownError>
+    removeDescriptionSnapshots: (
+      orgSlug: string,
+      slug: string,
+      hashes: ReadonlyArray<string>
+    ) => Effect.Effect<void, MarkdownError>
   }>
 >()("@pp/server-core/markdown/Markdown") {}
 
@@ -1111,6 +1147,172 @@ const make = Effect.gen(function* () {
     )
   })
 
+  const isContentHash = Schema.is(ContentHash)
+
+  const historyFilePath = (orgSlug: string, slug: string, hash: string) =>
+    path.join(projectDir(orgSlug, slug), "history", `${hash}.md`)
+
+  const writeSnapshot = Effect.fnUntraced(function* (
+    file: string,
+    content: string
+  ) {
+    const failed = (cause: unknown) =>
+      new MarkdownError({ cause, message: `write failed: ${file}` })
+    const existing = yield* fs.readFileString(file, "utf8").pipe(
+      Effect.catchReason("PlatformError", "NotFound", () =>
+        Effect.succeed(null)
+      ),
+      Effect.mapError(failed)
+    )
+    if (existing === content) return
+    yield* fs
+      .makeDirectory(path.dirname(file), { recursive: true })
+      .pipe(Effect.mapError(failed))
+    const temporary = yield* ticketTemporaryFile(file)
+    yield* fs
+      .writeFileString(temporary, content, { flag: "wx" })
+      .pipe(
+        Effect.andThen(
+          existing === null
+            ? fs
+                .link(temporary, file)
+                .pipe(
+                  Effect.catchReason(
+                    "PlatformError",
+                    "AlreadyExists",
+                    () => Effect.void
+                  )
+                )
+            : fs.rename(temporary, file)
+        ),
+        Effect.mapError(failed),
+        Effect.ensuring(
+          fs.remove(temporary, { force: true }).pipe(Effect.ignore)
+        )
+      )
+  })
+
+  const saveDescriptionSnapshot = Effect.fn("Markdown.saveDescriptionSnapshot")(
+    function* (orgSlug: string, slug: string, body: string) {
+      yield* ensureSafeOrgAndProject(orgSlug, slug)
+      const content = descriptionContent(body)
+      const hash = ContentHash.make(contentHash(content))
+      if (Buffer.byteLength(content, "utf8") <= MAX_DESCRIPTION_SNAPSHOT_BYTES)
+        yield* writeSnapshot(historyFilePath(orgSlug, slug, hash), content)
+      return hash
+    }
+  )
+
+  const readDescriptionSnapshot = Effect.fn("Markdown.readDescriptionSnapshot")(
+    function* (orgSlug: string, slug: string, hash: string) {
+      yield* ensureSafeOrgAndProject(orgSlug, slug)
+      if (!isContentHash(hash))
+        return yield* new MarkdownError({
+          cause: undefined,
+          message: `unsafe description hash: ${hash}`
+        })
+      const file = historyFilePath(orgSlug, slug, hash)
+      return yield* fs
+        .readFileString(file, "utf8")
+        .pipe(Effect.mapError(readFailed(file)))
+    }
+  )
+
+  const existingDescriptionSnapshots = Effect.fn(
+    "Markdown.existingDescriptionSnapshots"
+  )(function* (orgSlug: string, slug: string, hashes: ReadonlyArray<string>) {
+    yield* ensureSafeOrgAndProject(orgSlug, slug)
+    const found = yield* Effect.forEach(
+      new Set(hashes.filter(isContentHash)),
+      (hash) => {
+        const file = historyFilePath(orgSlug, slug, hash)
+        return fs.exists(file).pipe(
+          Effect.map((exists) => (exists ? [hash] : [])),
+          Effect.mapError(
+            (cause) =>
+              new MarkdownError({ cause, message: `read failed: ${file}` })
+          )
+        )
+      },
+      { concurrency: 16 }
+    )
+    return new Set<string>(found.flat())
+  })
+
+  const copyDescriptionSnapshots = Effect.fn(
+    "Markdown.copyDescriptionSnapshots"
+  )(function* (
+    fromOrgSlug: string,
+    fromSlug: string,
+    toOrgSlug: string,
+    toSlug: string,
+    hashes: ReadonlyArray<string>,
+    rewrite?: (body: string) => string
+  ) {
+    yield* ensureSafeOrgAndProject(fromOrgSlug, fromSlug)
+    yield* ensureSafeOrgAndProject(toOrgSlug, toSlug)
+    const mapped = new Map<string, ContentHash>()
+    yield* Effect.forEach(
+      new Set(hashes.filter(isContentHash)),
+      (hash) => {
+        const source = historyFilePath(fromOrgSlug, fromSlug, hash)
+        return fs.readFileString(source, "utf8").pipe(
+          Effect.catchReason("PlatformError", "NotFound", () =>
+            Effect.succeed(null)
+          ),
+          Effect.mapError(
+            (cause) =>
+              new MarkdownError({ cause, message: `read failed: ${source}` })
+          ),
+          Effect.flatMap((content) => {
+            if (content === null) return Effect.void
+            const nextContent =
+              rewrite === undefined
+                ? content
+                : descriptionContent(rewrite(content))
+            const nextHash = ContentHash.make(
+              rewrite === undefined ? hash : contentHash(nextContent)
+            )
+            return writeSnapshot(
+              historyFilePath(toOrgSlug, toSlug, nextHash),
+              nextContent
+            ).pipe(
+              Effect.tap(() =>
+                Effect.sync(() => {
+                  mapped.set(hash, nextHash)
+                })
+              )
+            )
+          })
+        )
+      },
+      { concurrency: 16, discard: true }
+    )
+    return mapped satisfies ReadonlyMap<string, ContentHash>
+  })
+
+  const removeDescriptionSnapshots = Effect.fn(
+    "Markdown.removeDescriptionSnapshots"
+  )(function* (orgSlug: string, slug: string, hashes: ReadonlyArray<string>) {
+    yield* ensureSafeOrgAndProject(orgSlug, slug)
+    yield* Effect.forEach(
+      new Set(hashes.filter(isContentHash)),
+      (hash) => {
+        const file = historyFilePath(orgSlug, slug, hash)
+        return fs.remove(file, { force: true }).pipe(
+          Effect.mapError(
+            (cause) =>
+              new MarkdownError({
+                cause,
+                message: `failed to remove ${file}`
+              })
+          )
+        )
+      },
+      { concurrency: 16, discard: true }
+    )
+  })
+
   return Markdown.of({
     projectDir,
     readProjectFile,
@@ -1145,6 +1347,11 @@ const make = Effect.gen(function* () {
     listProjectSlugs,
     listLegacyTemplateFiles,
     removeLegacyTemplatesDir,
+    saveDescriptionSnapshot,
+    readDescriptionSnapshot,
+    existingDescriptionSnapshots,
+    copyDescriptionSnapshots,
+    removeDescriptionSnapshots,
     root: absoluteRoot
   })
 })

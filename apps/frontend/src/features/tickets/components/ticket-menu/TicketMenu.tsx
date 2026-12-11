@@ -19,6 +19,7 @@ import {
   CircleSlash,
   Flag,
   FlagOff,
+  History,
   MoreHorizontal,
   Split,
   Trash2,
@@ -332,6 +333,7 @@ function TicketMenuItems({
     ),
     single && (
       <Fragment key="copy">
+        <DescriptionHistoryItem ticketId={ticket.id} />
         <CopySubmenu ticket={ticket} />
         <BranchSubmenu
           ticket={ticket}
@@ -414,6 +416,26 @@ function TicketMenuItems({
       {section}
     </Fragment>
   ))
+}
+
+function DescriptionHistoryItem({
+  ticketId
+}: Readonly<{ ticketId: TicketId }>) {
+  const { orgSlug, slug } = useProjectRoute()
+  return (
+    <DropdownMenuItem
+      render={
+        <Link
+          to="/orgs/$orgSlug/projects/$slug/tickets/$id/history"
+          params={{ orgSlug, slug, id: ticketId }}
+          className="cursor-pointer"
+        />
+      }
+    >
+      <History className="size-4" strokeWidth={1.75} />
+      {m.tickets_menu_description_history()}
+    </DropdownMenuItem>
+  )
 }
 
 function StartAgentItem({ onOpen }: Readonly<{ onOpen: () => void }>) {

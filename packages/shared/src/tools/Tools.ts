@@ -102,6 +102,10 @@ import {
 } from "../tickets/Ticket"
 import { TicketActivityPage } from "../tickets/TicketActivity"
 import {
+  TicketDescriptionHistory,
+  TicketDescriptionRevisionContent
+} from "../tickets/TicketDescriptionHistory"
+import {
   TicketTextHit,
   TicketTextSearchQuery
 } from "../tickets/TicketTextSearch"
@@ -517,6 +521,49 @@ export const Tools = Toolkit.make(
       cursor: Pagination.fields.cursor
     }),
     success: TicketActivityPage
+  }),
+  defineTool("list_ticket_description_history", {
+    title: "List ticket description history",
+    hints: reads,
+    description:
+      "List the revisions of a ticket's description, newest first, with " +
+      "who made each and when. Edits by the same person within 10 " +
+      "minutes are coalesced into one revision. `available: false` marks " +
+      "a revision whose before and after text is not stored, such as an " +
+      "edit made before history was kept. Read one revision's text with " +
+      "`get_ticket_description_revision`. Other changes to the ticket " +
+      "are in `list_ticket_activity`.",
+    cli: {
+      command: ["tickets", "history"],
+      args: ["id"],
+      summary: "List the revisions of a ticket's description."
+    },
+    parameters: Schema.Struct({ orgSlug, projectSlug, id: ticketId }),
+    success: TicketDescriptionHistory
+  }),
+  defineTool("get_ticket_description_revision", {
+    title: "Get ticket description revision",
+    hints: reads,
+    description:
+      "Read the description markdown before and after one revision from " +
+      "`list_ticket_description_history`: `fromBody` and `toBody` hold " +
+      "the description only, never frontmatter or comments. A revision " +
+      "marked `available: false` fails with `NotFound`. To restore an " +
+      "earlier version, pass its text as `body` to `update_ticket`.",
+    cli: {
+      command: ["tickets", "revision"],
+      args: ["id", "revisionId"],
+      summary: "Show a ticket description before and after one revision."
+    },
+    parameters: Schema.Struct({
+      orgSlug,
+      projectSlug,
+      id: ticketId,
+      revisionId: Schema.NonEmptyString.annotate({
+        description: "A revision id, from `list_ticket_description_history`."
+      })
+    }),
+    success: TicketDescriptionRevisionContent
   }),
   defineTool("get_ticket", {
     title: "Get ticket",

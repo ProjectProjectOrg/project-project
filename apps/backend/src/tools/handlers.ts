@@ -1,4 +1,5 @@
 import * as TicketActivityFeed from "@pp/server-core/activity/TicketActivityFeed"
+import * as TicketDescriptionHistory from "@pp/server-core/activity/TicketDescriptionHistory"
 import * as AttachmentUploads from "@pp/server-core/attachments/AttachmentUploads"
 import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
 import * as Comments from "@pp/server-core/comments/Comments"
@@ -223,6 +224,20 @@ const list_ticket_activity = (
 ) =>
   Effect.flatMap(TicketActivityFeed.TicketActivityFeed, (feed) =>
     feed.list(input.id, input.cursor)
+  )
+
+const list_ticket_description_history = (
+  input: typeof Tools.tools.list_ticket_description_history.parametersSchema.Type
+) =>
+  Effect.flatMap(TicketDescriptionHistory.TicketDescriptionHistory, (history) =>
+    history.list(input.id)
+  )
+
+const get_ticket_description_revision = (
+  input: typeof Tools.tools.get_ticket_description_revision.parametersSchema.Type
+) =>
+  Effect.flatMap(TicketDescriptionHistory.TicketDescriptionHistory, (history) =>
+    history.getRevision(input.id, input.revisionId)
   )
 
 const get_ticket = (input: {
@@ -758,6 +773,14 @@ export const ToolHandlersLive = Tools.toLayer(
       list_ticket_activity: run.project(
         { ticket: ["read"] },
         list_ticket_activity
+      ),
+      list_ticket_description_history: run.project(
+        { ticket: ["read"] },
+        list_ticket_description_history
+      ),
+      get_ticket_description_revision: run.project(
+        { ticket: ["read"] },
+        get_ticket_description_revision
       ),
       get_ticket: run.project({ ticket: ["read"] }, get_ticket),
       list_statuses: run.project({ ticket: ["read"] }, list_statuses),

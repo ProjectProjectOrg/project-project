@@ -28,5 +28,16 @@ export const markdownFileContent = (
 export const ticketFileBody = (description: string, region: string) =>
   region ? `${description.replace(/\s+$/, "")}\n\n${region}` : description
 
+export const descriptionContent = (body: string) => {
+  const normalized = body
+    .replace(/\r\n?/gu, "\n")
+    .replace(/^(?:[ \t]*\n)+|(?:\n[ \t]*)+$/gu, "")
+  return normalized.trim() === "" ? "" : normalized
+}
+
+export const MAX_DESCRIPTION_SNAPSHOT_BYTES = 512 * 1024
+
+export const DESCRIPTION_HISTORY_FILE = /^history\/([0-9a-f]{64})\.md$/u
+
 export const contentHash = (content: string) =>
   createHash("sha256").update(content).digest("hex")

@@ -23,6 +23,7 @@ import {
 import * as Access from "@pp/server-core/access/Access"
 import { accessLayer, projectScope } from "@pp/server-core/access/testing"
 import * as TicketActivityFeed from "@pp/server-core/activity/TicketActivityFeed"
+import * as TicketDescriptionHistory from "@pp/server-core/activity/TicketDescriptionHistory"
 import * as Attachments from "@pp/server-core/attachments/Attachments"
 import * as AttachmentUploads from "@pp/server-core/attachments/AttachmentUploads"
 import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
@@ -276,6 +277,7 @@ const fixture = Effect.fn("attachmentFixture")(function* (
       Layer.mock(ProjectDocs.ProjectDocs, {}),
       Layer.mock(GroupDocs.GroupDocs, {}),
       Layer.mock(TicketActivityFeed.TicketActivityFeed, {}),
+      Layer.mock(TicketDescriptionHistory.TicketDescriptionHistory, {}),
       Layer.mock(TicketSubscriptions.TicketSubscriptions, {}),
       Layer.mock(Inbox.Inbox, {}),
       Layer.mock(TicketIndex.TicketIndex, {}),
@@ -892,6 +894,7 @@ describe("MCP attachment contracts", () => {
             Layer.mock(Tags.Tags, {}),
             Layer.mock(TicketDocs.TicketDocs, {}),
             Layer.mock(TicketActivityFeed.TicketActivityFeed, {}),
+            Layer.mock(TicketDescriptionHistory.TicketDescriptionHistory, {}),
             Layer.mock(TicketSubscriptions.TicketSubscriptions, {}),
             Layer.mock(Inbox.Inbox, {}),
             Layer.mock(TicketIndex.TicketIndex, {}),

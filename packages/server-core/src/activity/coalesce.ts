@@ -1,12 +1,17 @@
-import { Estimate, type TicketActivityChange } from "@pp/shared"
+import { ContentHash, Estimate, type TicketActivityChange } from "@pp/shared"
 import * as Schema from "effect/Schema"
 
 import type { StoredActor } from "./actorRow"
 import type * as TicketActivity from "./TicketActivity"
 
 export const DESCRIPTION_EDIT_WINDOW_MS = 10 * 60 * 1000
+export const MAX_RETAINED_REVISIONS_PER_TICKET = 100
 export const VALUE_CHANGE_WINDOW_MS = 60 * 1000
 const sameEstimate = Schema.toEquivalence(Schema.NullOr(Estimate))
+const isContentHash = Schema.is(ContentHash)
+
+const hashOf = (hash: string | undefined) =>
+  hash !== undefined && isContentHash(hash) ? hash : null
 
 type ValueChange = Extract<
   TicketActivityChange,
@@ -110,4 +115,76 @@ export const coalesceActivity = (
     output.push(next)
   }
   return output.map((run) => run.entry).filter((entry) => !isNoOp(entry.change))
+}
+
+type StoredRevision = Readonly<{
+  id: string
+  occurredAt: Date
+  actor: StoredActor
+  cause: TicketActivity.StoredTicketActivity["cause"]
+  fromHash: ContentHash | null
+  toHash: ContentHash | null
+}>
+
+export const coalesceDescriptionRevisions = (
+  newestFirst: ReadonlyArray<TicketActivity.StoredTicketActivity>,
+  stored?: ReadonlySet<string>
+) => {
+  const runs: Array<StoredRevision & Readonly<{ newestAt: number }>> = []
+  const priorHashes = new Set<string>()
+  const isAvailable = (
+    fromHash: ContentHash | null,
+    toHash: ContentHash | null
+  ) =>
+    stored !== undefined &&
+    fromHash !== null &&
+    toHash !== null &&
+    stored.has(fromHash) &&
+    stored.has(toHash)
+  for (let i = newestFirst.length - 1; i >= 0; i -= 1) {
+    const entry = newestFirst[i]
+    if (entry === undefined || entry.change.kind !== "description_edited")
+      continue
+    const fromHash = hashOf(entry.change.fromHash)
+    const toHash = hashOf(entry.change.toHash)
+    if (fromHash !== null && fromHash === toHash) continue
+    const at = entry.occurredAt.getTime()
+    const last = runs.at(-1)
+    const sameSession =
+      last !== undefined &&
+      actorKey(last.actor) === actorKey(entry.actor) &&
+      last.cause === entry.cause &&
+      at - last.newestAt <= DESCRIPTION_EDIT_WINDOW_MS
+    const revertsToPrior = toHash !== null && priorHashes.has(toHash)
+    const hidesStoredEdit =
+      last !== undefined &&
+      isAvailable(fromHash, toHash) &&
+      !isAvailable(last.fromHash, last.toHash)
+    if (sameSession && !revertsToPrior && !hidesStoredEdit) {
+      runs[runs.length - 1] = {
+        ...last,
+        occurredAt: entry.occurredAt,
+        toHash,
+        newestAt: at
+      }
+      continue
+    }
+    if (last?.toHash !== null && last?.toHash !== undefined)
+      priorHashes.add(last.toHash)
+    if (fromHash !== null) priorHashes.add(fromHash)
+    runs.push({
+      id: entry.id,
+      occurredAt: entry.occurredAt,
+      actor: entry.actor,
+      cause: entry.cause,
+      fromHash,
+      toHash,
+      newestAt: at
+    })
+  }
+  return runs
+    .toReversed()
+    .map(
+      ({ cause: _cause, newestAt: _newestAt, ...revision }) => revision
+    ) satisfies ReadonlyArray<Omit<StoredRevision, "cause">>
 }

@@ -23,8 +23,10 @@ export const agentGuide = {
     "Find existing work with `search_tickets`, which searches titles, " +
     "descriptions and comments of unarchived tickets. Use `list_tickets` " +
     "for structured filters; its `q` searches titles and ticket IDs only. Read a found " +
-    "ticket with `get_ticket`, its discussion with `list_comments` and " +
-    "its change history with `list_ticket_activity`.",
+    "ticket with `get_ticket`, its discussion with `list_comments`, " +
+    "its change history with `list_ticket_activity`, and earlier versions " +
+    "of its description with `list_ticket_description_history` and " +
+    "`get_ticket_description_revision`.",
   workingOnTicket:
     "Working on a ticket:\n" +
     "1. Read it with `get_ticket`. If its status says it isn't ready to " +

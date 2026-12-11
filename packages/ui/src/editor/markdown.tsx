@@ -294,13 +294,16 @@ function TaskCheckbox(
 export function MarkdownSegment({
   text,
   morphId: attachmentId,
+  references: explicitReferences,
   onToggleTask
 }: Readonly<{
   text: string
   morphId: string
+  references?: string
   onToggleTask?: (line: number) => void
 }>) {
-  const references = useContext(LinkReferencesContext)
+  const contextReferences = useContext(LinkReferencesContext)
+  const references = explicitReferences ?? contextReferences
   const body = withEmptyTaskItems(text)
   return (
     <ReactMarkdown

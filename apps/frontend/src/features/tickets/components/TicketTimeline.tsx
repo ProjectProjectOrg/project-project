@@ -87,7 +87,9 @@ const size = 20
 const box = "size-5"
 const glyph = "size-3"
 
-function ActorMark({ actor }: Readonly<{ actor: TicketActivityActor | null }>) {
+export function ActorMark({
+  actor
+}: Readonly<{ actor: TicketActivityActor | null }>) {
   if (actor?.kind === "imported")
     return (
       <MemberAvatar
@@ -139,7 +141,9 @@ const people = (lines: ReadonlyArray<TimelineLine>) => {
   return [...byPerson.values()]
 }
 
-function ActorName({ actor }: Readonly<{ actor: TicketActivityActor | null }>) {
+export function ActorName({
+  actor
+}: Readonly<{ actor: TicketActivityActor | null }>) {
   if (actor === null || actor.kind === "system") {
     return (
       <TimelineActor>

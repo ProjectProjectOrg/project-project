@@ -108,6 +108,7 @@ import {
   Heading06Icon,
   HelpCircleIcon,
   HexagonIcon,
+  HistoryIcon,
   HourglassIcon,
   Idea01Icon,
   Image01Icon,
@@ -645,6 +646,7 @@ export const Heading5 = icon(Heading05Icon, "Heading5")
 export const Heading6 = icon(Heading06Icon, "Heading6")
 export const Heart = icon(FavouriteIcon, "Heart")
 export const Hexagon = icon(HexagonIcon, "Hexagon")
+export const History = icon(HistoryIcon, "History")
 export const Hourglass = icon(HourglassIcon, "Hourglass")
 export const Image = icon(Image01Icon, "Image")
 export const Import = icon(FileImportIcon, "Import")

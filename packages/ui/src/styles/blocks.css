@@ -48,7 +48,7 @@
 .prose-md .ticket-block > .ticket-block-icon {
   position: absolute;
   top: 6px;
-  left: -16px;
+  left: var(--block-icon-left, -16px);
   display: flex;
   align-items: center;
   height: var(--block-first-line);

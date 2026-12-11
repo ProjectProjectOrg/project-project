@@ -70,7 +70,7 @@ import {
   personAssignees,
   type AgentAssigneeRefused
 } from "@pp/shared"
-import { and, eq, inArray } from "drizzle-orm"
+import { and, eq, inArray, sql } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -613,12 +613,21 @@ const make = Effect.gen(function* () {
     return Effect.all(
       [
         either(hasAttachmentRefs)
-          ? attachments.reconcileTicket(
-              project.orgSlug,
-              project.slug,
-              document.id,
-              ticketFileBody(document.body, document.commentsRegion)
-            )
+          ? ticketActivity
+              .descriptionSnapshotTexts(project, document.id)
+              .pipe(
+                Effect.flatMap((snapshots) =>
+                  attachments.reconcileTicket(
+                    project.orgSlug,
+                    project.slug,
+                    document.id,
+                    [
+                      ticketFileBody(document.body, document.commentsRegion),
+                      ...snapshots
+                    ].join("\n\n")
+                  )
+                )
+              )
           : Effect.void,
         either(hasFigmaRefs)
           ? figmaLinks.reconcileTicket(
@@ -1594,7 +1603,8 @@ const make = Effect.gen(function* () {
     source: TicketProject,
     destination: TicketProject,
     moved: ReadonlyArray<MovedTicket>,
-    mentions: MoveMentionContext
+    mentions: MoveMentionContext,
+    historyHashes: ReadonlyMap<string, string>
   ) =>
     db
       .transaction(() =>
@@ -1677,6 +1687,59 @@ const make = Effect.gen(function* () {
                         eq(schema.ticketActivity.ticketId, from)
                       )
                     )
+                  const remappedHistory = [...historyHashes].some(
+                    ([oldHash, newHash]) => oldHash !== newHash
+                  )
+                  if (remappedHistory) {
+                    const edits = yield* db
+                      .select({
+                        id: schema.ticketActivity.id,
+                        change: schema.ticketActivity.change
+                      })
+                      .from(schema.ticketActivity)
+                      .where(
+                        and(
+                          eq(
+                            schema.ticketActivity.projectId,
+                            destination.projectId
+                          ),
+                          eq(schema.ticketActivity.ticketId, to),
+                          eq(
+                            sql<string>`${schema.ticketActivity.change}->>'kind'`,
+                            "description_edited"
+                          )
+                        )
+                      )
+                    for (const row of edits) {
+                      if (row.change.kind !== "description_edited") continue
+                      const nextFrom =
+                        row.change.fromHash === undefined
+                          ? undefined
+                          : (historyHashes.get(row.change.fromHash) ??
+                            row.change.fromHash)
+                      const nextTo =
+                        row.change.toHash === undefined
+                          ? undefined
+                          : (historyHashes.get(row.change.toHash) ??
+                            row.change.toHash)
+                      if (
+                        nextFrom === row.change.fromHash &&
+                        nextTo === row.change.toHash
+                      )
+                        continue
+                      const nextChange: {
+                        kind: "description_edited"
+                        fromHash?: string
+                        toHash?: string
+                      } = { kind: "description_edited" }
+                      if (nextFrom !== undefined) nextChange.fromHash = nextFrom
+                      if (nextTo !== undefined) nextChange.toHash = nextTo
+                      yield* db
+                        .update(schema.ticketActivity)
+                        .set({ change: nextChange })
+                        .where(eq(schema.ticketActivity.id, row.id))
+                    }
+                  }
                   yield* db
                     .update(schema.ticketSubscription)
                     .set(target)
@@ -1938,6 +2001,13 @@ const make = Effect.gen(function* () {
             } satisfies TicketDocs.TicketDocument
           })
 
+          const historyHashes = yield* ticketActivity.copyDescriptionHistory(
+            source,
+            destination,
+            sourceIds,
+            (body) => rewriteMentionsInMovedTicket(body, mentions)
+          )
+
           const created: Array<TicketDocs.TicketDocument> = []
           yield* Effect.forEach(
             documents,
@@ -2000,7 +2070,13 @@ const make = Effect.gen(function* () {
             { discard: true }
           ).pipe(
             Effect.andThen(
-              rehomeTicketRows(source, destination, moved, mentions)
+              rehomeTicketRows(
+                source,
+                destination,
+                moved,
+                mentions,
+                historyHashes
+              )
             ),
             Effect.onError(() =>
               Effect.forEach(

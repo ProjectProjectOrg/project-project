@@ -84,7 +84,14 @@ const feedLayer = (
           page: (_projectId, _ticketId, _before, limit, includeGit) => {
             gitRequests.push(includeGit)
             return Effect.succeed(rows.slice(0, limit))
-          }
+          },
+          descriptionEdits: () => unexpected("TicketActivity.descriptionEdits"),
+          copyDescriptionHistory: () =>
+            unexpected("TicketActivity.copyDescriptionHistory"),
+          descriptionSnapshotTexts: () =>
+            unexpected("TicketActivity.descriptionSnapshotTexts"),
+          pruneDescriptionHistory: () =>
+            unexpected("TicketActivity.pruneDescriptionHistory")
         }),
         Layer.succeed(TicketDocs.TicketDocs, {
           listIds: () => unexpected("TicketDocs.listIds"),

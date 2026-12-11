@@ -1,6 +1,7 @@
 import { it } from "@effect/vitest"
 import { accessLayer, orgScope } from "@pp/server-core/access/testing"
 import * as TicketActivityFeed from "@pp/server-core/activity/TicketActivityFeed"
+import * as TicketDescriptionHistory from "@pp/server-core/activity/TicketDescriptionHistory"
 import * as AttachmentUploads from "@pp/server-core/attachments/AttachmentUploads"
 import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
 import * as Comments from "@pp/server-core/comments/Comments"
@@ -104,6 +105,7 @@ const unused = Layer.mergeAll(
   Layer.mock(GroupDocs.GroupDocs, {}),
   Layer.mock(TicketDocs.TicketDocs, {}),
   Layer.mock(TicketActivityFeed.TicketActivityFeed, {}),
+  Layer.mock(TicketDescriptionHistory.TicketDescriptionHistory, {}),
   Layer.mock(TicketIndex.TicketIndex, {}),
   Layer.mock(TicketIndexMaintenance.TicketIndexMaintenance, {}),
   Layer.mock(ProjectStatuses.ProjectStatuses, {}),

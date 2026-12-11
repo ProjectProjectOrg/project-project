@@ -512,6 +512,52 @@ describe("TicketDocs activity capture", () => {
     })
   )
 
+  it.effect(
+    "snapshots the description before and after an edit, and only then",
+    () => {
+      const recorded: Array<RecordedActivity> = []
+      return Effect.gen(function* () {
+        const docs = yield* TicketDocs.TicketDocs
+        const markdown = yield* Markdown.Markdown
+        const fs = yield* FileSystem.FileSystem
+        const history = `${markdown.projectDir("acme", "project")}/history`
+        yield* docs.create("acme", "project", ticketDocument("T-1"))
+        const edit = (
+          change: Partial<TicketDocs.TicketDocument>,
+          silent = false
+        ) =>
+          docs.update(
+            "acme",
+            "project",
+            "T-1",
+            (ticket) =>
+              Effect.succeed({ ...ticket, ...change, updatedAt: later }),
+            undefined,
+            { silent }
+          )
+
+        yield* edit({ title: "Renamed", status: ticketStatus("done") })
+        yield* edit({ body: "# Quietly rewritten\n" }, true)
+        expect(yield* fs.exists(history)).toBe(false)
+
+        yield* edit({ body: "# Rewritten\n" })
+        const change = recorded.at(-1)?.changes[0]?.change
+        const hashes =
+          change?.kind === "description_edited"
+            ? [change.fromHash ?? "", change.toHash ?? ""]
+            : []
+        expect(
+          yield* Effect.forEach(hashes, (hash) =>
+            markdown.readDescriptionSnapshot("acme", "project", hash)
+          )
+        ).toEqual(["# Quietly rewritten", "# Rewritten"])
+      }).pipe(
+        Effect.provideService(ActivityActor, ActivityActor.user("user-2")),
+        Effect.provide(testLayer(recordingTicketActivity(recorded)))
+      )
+    }
+  )
+
   it.effect("records a relation change on both tickets from one write", () =>
     Effect.gen(function* () {
       const { recorded, result } = yield* capture((docs) =>
@@ -778,7 +824,11 @@ describe("TicketDocs activity capture", () => {
         recover: () => Effect.void,
         release: () => Effect.void,
         removeTicket: () => Effect.void,
-        page: () => Effect.succeed([])
+        page: () => Effect.succeed([]),
+        descriptionEdits: () => Effect.succeed([]),
+        copyDescriptionHistory: () => Effect.succeed(new Map()),
+        descriptionSnapshotTexts: () => Effect.succeed([]),
+        pruneDescriptionHistory: () => Effect.void
       })
     )
     const interruptAfterWrite = <A, E>(fiber: Fiber.Fiber<A, E>) =>

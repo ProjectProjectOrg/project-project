@@ -21,8 +21,9 @@ import {
   type ConfirmButtonContextValue,
   useConfirmButton
 } from "./confirm-button-context"
-import { Trash2, X } from "./icons"
+import { CircleAlert, Trash2, X } from "./icons"
 import { Input } from "./input"
+import { LogoLoader } from "./logo"
 import { TextSwap } from "./text-swap"
 
 const DEFAULT_KEY = "default"
@@ -674,6 +675,121 @@ function CapsuleAction({
   )
 }
 
+type InPlaceProps<E> = Readonly<{
+  label: string
+  confirmLabel: string
+  busyLabel: string
+  icon?: ReactNode
+  onConfirm: () => Promise<ConfirmOutcome<E>> | ConfirmOutcome<E>
+  describeError: (cause: Cause.Cause<E>) => string
+  tone?: "destructive" | "neutral"
+  variant?: "secondary" | "tertiary" | "ghost"
+  size?: "xs" | "compact" | "sm" | "md"
+  timeout?: number | false
+  disabled?: boolean
+  className?: string
+}>
+
+function InPlace<E = unknown>({
+  label,
+  confirmLabel,
+  busyLabel,
+  icon,
+  onConfirm,
+  describeError,
+  tone = "destructive",
+  variant = "secondary",
+  size = "sm",
+  timeout = CONFIRM_SECONDS,
+  disabled = false,
+  className
+}: InPlaceProps<E>) {
+  const [phase, setPhase] = useState<"idle" | "armed" | "busy">("idle")
+  const [error, setError] = useState<string | null>(null)
+  const disarm = () => {
+    setPhase("idle")
+    setError(null)
+  }
+  const counting = phase === "armed" && timeout !== false
+
+  async function run() {
+    setPhase("busy")
+    setError(null)
+    const outcome = await Promise.resolve()
+      .then(onConfirm)
+      .catch(() => false as const)
+    if (outcome === false) return setPhase("armed")
+    if (Exit.isExit(outcome) && Exit.isFailure(outcome)) {
+      setPhase("armed")
+      return setError(describeError(outcome.cause))
+    }
+    setPhase("idle")
+  }
+
+  const destructive = tone === "destructive"
+  const activeVariant =
+    phase !== "idle" && destructive ? "destructive" : variant
+  const activeTone = error !== null ? "error" : undefined
+
+  return (
+    <Button
+      type="button"
+      variant={activeVariant}
+      size={size}
+      tone={activeTone}
+      disabled={disabled || phase === "busy"}
+      aria-busy={phase === "busy" || undefined}
+      data-armed={phase === "idle" ? undefined : ""}
+      countdown={counting ? { seconds: timeout, onElapsed: disarm } : undefined}
+      onClick={() => {
+        if (phase === "idle") setPhase("armed")
+        else if (phase === "armed") void run()
+      }}
+      onKeyDown={(event) => {
+        if (
+          event.key === "Escape" &&
+          phase === "armed" &&
+          !event.defaultPrevented
+        ) {
+          event.preventDefault()
+          disarm()
+        }
+      }}
+      className={cn(
+        error !== null && "[--countdown-fill:transparent]",
+        className
+      )}
+    >
+      <TextSwap
+        className={size === "md" ? "gap-1.5" : "gap-1"}
+        icon={
+          phase === "busy" ? (
+            <LogoLoader tone="current" className="size-3.5" />
+          ) : error !== null ? (
+            <CircleAlert className="size-3.5" strokeWidth={1.75} />
+          ) : (
+            icon
+          )
+        }
+        iconKey={phase === "busy" ? "busy" : error !== null ? "error" : "icon"}
+        announce
+      >
+        {error ??
+          (phase === "idle"
+            ? label
+            : phase === "busy"
+              ? busyLabel
+              : confirmLabel)}
+      </TextSwap>
+      {error === null ? null : (
+        <span role="alert" className="sr-only">
+          {error}
+        </span>
+      )}
+    </Button>
+  )
+}
+
 export const ConfirmButton = {
   Root,
   Trigger,
@@ -681,5 +797,6 @@ export const ConfirmButton = {
   Idle,
   Confirm,
   Cancel,
-  Action
+  Action,
+  InPlace
 }

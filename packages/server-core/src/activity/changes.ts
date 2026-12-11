@@ -12,7 +12,7 @@ import {
 } from "@pp/shared"
 import * as Schema from "effect/Schema"
 
-import { contentHash } from "../markdown/fileContent"
+import { contentHash, descriptionContent } from "../markdown/fileContent"
 import type * as TicketDocs from "../tickets/TicketDocs"
 
 const makeUserId = Schema.decodeUnknownSync(UserId)
@@ -154,8 +154,8 @@ export const ticketChanges = (
       removed: tags.removed
     })
   }
-  const fromBody = before.body.trim()
-  const toBody = after.body.trim()
+  const fromBody = descriptionContent(before.body)
+  const toBody = descriptionContent(after.body)
   if (fromBody !== toBody) {
     changes.push({
       kind: "description_edited",

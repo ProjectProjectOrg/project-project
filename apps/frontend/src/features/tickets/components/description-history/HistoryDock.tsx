@@ -1,0 +1,142 @@
+import { Button } from "@pp/ui/button"
+import { ConfirmButton } from "@pp/ui/confirm-button"
+import { ChevronDown, ChevronUp, RotateCcw } from "@pp/ui/icons"
+import { transitions } from "@pp/ui/lib/springs"
+import { cn } from "@pp/ui/lib/utils"
+import { Switch } from "@pp/ui/switch"
+import { TextSwap } from "@pp/ui/text-swap"
+import type * as Exit from "effect/Exit"
+import { AnimatePresence, m as motion, useReducedMotion } from "motion/react"
+
+import { describeCause } from "@/lib/errorMessage"
+import { m } from "@/paraglide/messages"
+
+export type DockStepper = Readonly<{
+  active: number
+  count: number
+  onStep: (by: 1 | -1) => void
+}>
+
+export type DockRestore =
+  | Readonly<{ enabled: false }>
+  | Readonly<{
+      enabled: true
+      onRestore: () => Promise<Exit.Exit<unknown, unknown>>
+    }>
+
+export function HistoryDock({
+  versionKey,
+  highlight,
+  highlightDisabled,
+  onHighlight,
+  stepper,
+  restore
+}: Readonly<{
+  versionKey: string
+  highlight: boolean
+  highlightDisabled: boolean
+  onHighlight: (highlight: boolean) => void
+  stepper: DockStepper | null
+  restore: DockRestore | null
+}>) {
+  const reduceMotion = useReducedMotion() ?? false
+  const transition = reduceMotion ? { duration: 0 } : transitions.layout
+  return (
+    <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-3 sm:px-4">
+      <motion.div
+        initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={transition}
+        className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 rounded-2xl border border-border/80 surface-(--tooltip) px-2.5 py-1.5 shadow-(--tooltip-edge) sm:flex-nowrap sm:gap-x-0 sm:rounded-full"
+      >
+        <label
+          className={cn(
+            "flex cursor-pointer items-center gap-2 pl-1 text-caption whitespace-nowrap select-none",
+            highlightDisabled && "cursor-default text-muted-foreground"
+          )}
+        >
+          <Switch
+            checked={highlight && !highlightDisabled}
+            disabled={highlightDisabled}
+            onCheckedChange={onHighlight}
+          />
+          {m.tickets_history_highlight()}
+        </label>
+        <AnimatePresence initial={false}>
+          {stepper !== null && stepper.count > 0 && (
+            <motion.div
+              key="stepper"
+              initial={{ opacity: 0, width: 0 }}
+              animate={{ opacity: 1, width: "auto" }}
+              exit={{ opacity: 0, width: 0 }}
+              transition={transition}
+              className="overflow-hidden"
+            >
+              <div className="flex items-center gap-1 whitespace-nowrap sm:pl-2.5">
+                <span
+                  aria-hidden
+                  className="mr-1.5 h-4 w-px shrink-0 bg-border"
+                />
+                <TextSwap
+                  speed="fast"
+                  className="text-caption whitespace-nowrap text-muted-foreground tabular-nums"
+                >
+                  {m.tickets_history_change_counter({
+                    current: stepper.active + 1,
+                    total: stepper.count
+                  })}
+                </TextSwap>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="square-7"
+                  aria-label={m.tickets_history_previous_change()}
+                  title={m.tickets_history_previous_change()}
+                  onClick={() => stepper.onStep(-1)}
+                >
+                  <ChevronUp className="size-4" strokeWidth={1.75} />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="square-7"
+                  aria-label={m.tickets_history_next_change()}
+                  title={m.tickets_history_next_change()}
+                  onClick={() => stepper.onStep(1)}
+                >
+                  <ChevronDown className="size-4" strokeWidth={1.75} />
+                </Button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+        {restore !== null && (
+          <div className="flex items-center gap-2.5 sm:pl-2.5">
+            <span
+              aria-hidden
+              className="hidden h-4 w-px shrink-0 bg-border sm:block"
+            />
+            <RestoreButton key={versionKey} restore={restore} />
+          </div>
+        )}
+      </motion.div>
+    </div>
+  )
+}
+
+function RestoreButton({ restore }: Readonly<{ restore: DockRestore }>) {
+  return (
+    <ConfirmButton.InPlace
+      tone="neutral"
+      variant="secondary"
+      size="sm"
+      disabled={!restore.enabled}
+      icon={<RotateCcw className="size-3.5" strokeWidth={1.75} />}
+      label={m.tickets_history_restore()}
+      confirmLabel={m.tickets_history_restore_prompt()}
+      busyLabel={m.tickets_history_restoring()}
+      describeError={describeCause}
+      onConfirm={restore.enabled ? restore.onRestore : () => false}
+    />
+  )
+}

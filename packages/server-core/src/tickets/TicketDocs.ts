@@ -668,6 +668,14 @@ const make = Effect.gen(function* () {
             current.commentsRegion,
             next.commentsRegion
           )
+          if (changes.some((change) => change.kind === "description_edited"))
+            yield* Effect.all(
+              [
+                markdown.saveDescriptionSnapshot(orgSlug, slug, current.body),
+                markdown.saveDescriptionSnapshot(orgSlug, slug, next.body)
+              ],
+              { concurrency: 2, discard: true }
+            )
           return yield* Effect.gen(function* () {
             yield* ticketActivity.record(
               orgSlug,
@@ -703,6 +711,10 @@ const make = Effect.gen(function* () {
                 commentsChanged: current.commentsRegion !== next.commentsRegion
               }
             )
+            if (changes.some((change) => change.kind === "description_edited"))
+              yield* ticketActivity
+                .pruneDescriptionHistory(orgSlug, slug, next.id)
+                .pipe(Effect.ignore)
             if (onPersist) yield* onPersist(next)
             return next
           }).pipe(Effect.uninterruptible)
