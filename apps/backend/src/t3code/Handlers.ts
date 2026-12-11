@@ -52,11 +52,11 @@ export const T3CodeHandlerLive = HttpApiBuilder.group(
           return yield* settings.update(user.id, payload)
         })
       )
-      .handle("capabilities", () =>
+      .handle("capabilities", ({ query }) =>
         Effect.gen(function* () {
           const user = yield* CurrentUser
           const settings = yield* T3CodeLaunchSettings
-          return yield* settings.capabilities(user.id)
+          return yield* settings.capabilities(user.id, query.environmentId)
         })
       )
       .handle("orgProjects", () =>

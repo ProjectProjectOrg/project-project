@@ -1,7 +1,10 @@
-import type {
-  T3CodeCapabilities,
-  T3CodeModelSelection,
-  T3CodeProjectChoice
+import {
+  offersModel,
+  type T3CodeCapabilities,
+  type T3CodeModelSelection,
+  type T3CodeOrgProjects,
+  type T3CodeProjectChoice,
+  type T3CodeProjectRef
 } from "@pp/shared"
 
 const SEPARATOR = "\u0000"
@@ -127,14 +130,52 @@ export const selectionAt = (
 }
 
 export const effectiveT3Project = (choice: T3CodeProjectChoice) => {
-  if (choice.t3ProjectId !== null) {
-    return { id: choice.t3ProjectId, source: "chosen" as const }
+  if (choice.chosen !== null) {
+    return { project: choice.chosen, source: "chosen" as const }
   }
-  if (choice.suggestedT3ProjectId !== null) {
-    return { id: choice.suggestedT3ProjectId, source: "suggested" as const }
+  if (choice.suggested !== null) {
+    return { project: choice.suggested, source: "suggested" as const }
   }
   return null
 }
+
+export const t3ProjectKey = (
+  project: Pick<T3CodeProjectRef, "environmentId" | "id">
+) => `${project.environmentId}${SEPARATOR}${project.id}`
+
+export const environmentOf = (
+  view: Pick<T3CodeOrgProjects, "environments">,
+  environmentId: string
+) =>
+  view.environments.find((environment) => environment.id === environmentId) ??
+  null
+
+export const t3ProjectsByEnvironment = (
+  view: Pick<T3CodeOrgProjects, "environments" | "t3Projects">,
+  except: ReadonlyArray<Pick<T3CodeProjectRef, "environmentId" | "id">> = []
+) => {
+  const excluded = new Set(except.map(t3ProjectKey))
+  return view.environments
+    .map((environment) => ({
+      environment,
+      projects: view.t3Projects.filter(
+        (project) =>
+          project.environmentId === environment.id &&
+          !excluded.has(t3ProjectKey(project))
+      )
+    }))
+    .filter((group) => group.projects.length > 0)
+}
+
+export const offeredModel = (
+  capabilities: T3CodeCapabilities | null,
+  selection: T3CodeModelSelection | null
+) =>
+  selection === null ||
+  capabilities === null ||
+  offersModel(capabilities, selection)
+    ? selection
+    : null
 
 export const modelTabs = (
   capabilities: T3CodeCapabilities,

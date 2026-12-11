@@ -1,8 +1,10 @@
-import type {
-  T3CodeCapabilities,
-  T3CodeModelSelection,
-  T3CodeOrgProjects,
-  T3CodeWorkspace
+import {
+  projectRef,
+  type T3CodeCapabilities,
+  type T3CodeModelSelection,
+  type T3CodeOrgProjects,
+  type T3CodeProjectRef,
+  type T3CodeWorkspace
 } from "@pp/shared"
 import { Button } from "@pp/ui/button"
 import {
@@ -13,17 +15,20 @@ import {
 } from "@pp/ui/dropdown-menu"
 import { Folder, FolderGit2 } from "@pp/ui/icons"
 
-import { repositoryDetail } from "@/features/t3code/lib/launchOptions"
+import {
+  environmentOf,
+  repositoryDetail,
+  t3ProjectKey,
+  t3ProjectsByEnvironment
+} from "@/features/t3code/lib/launchOptions"
 import { m } from "@/paraglide/messages"
 
 import { ModelCombobox } from "./ModelCombobox"
 import { SearchPicker } from "./SearchPicker"
 import { T3ProjectIcon } from "./T3ProjectIcon"
 
-type Project = Readonly<{ id: string; title: string }>
-
 export type StartChoices = Readonly<{
-  t3Project: Project | null
+  t3Project: T3CodeProjectRef | null
   modelSelection: T3CodeModelSelection | null
   workspace: T3CodeWorkspace
 }>
@@ -58,8 +63,14 @@ export function StartFields({
   onChange: (patch: Partial<StartChoices>) => void
 }>) {
   const t3Projects = projects?.t3Projects ?? []
+  const key =
+    choices.t3Project === null ? null : t3ProjectKey(choices.t3Project)
   const chosen =
-    t3Projects.find((project) => project.id === choices.t3Project?.id) ?? null
+    t3Projects.find((project) => t3ProjectKey(project) === key) ?? null
+  const environment =
+    projects === null || choices.t3Project === null
+      ? null
+      : environmentOf(projects, choices.t3Project.environmentId)
   return (
     <>
       <SearchPicker
@@ -72,31 +83,44 @@ export function StartFields({
           />
         }
         label={m.t3code_start_project_label()}
-        value={choices.t3Project?.id ?? null}
-        display={choices.t3Project?.title ?? m.t3code_projects_not_set()}
+        value={key}
+        display={
+          choices.t3Project === null
+            ? m.t3code_projects_not_set()
+            : m.t3code_projects_on_environment({
+                project: chosen?.title ?? choices.t3Project.title,
+                environment:
+                  environment?.label ?? choices.t3Project.environmentId
+              })
+        }
         searchPlaceholder={m.t3code_projects_search()}
         noMatch={m.t3code_projects_no_match()}
         disabled={projects === null}
-        groups={[
-          {
-            items: t3Projects.map((project) => ({
-              value: project.id,
-              label: project.title,
-              detail: repositoryDetail(project.title, project.repository),
-              icon: (
-                <T3ProjectIcon
-                  orgSlug={orgSlug}
-                  project={project}
-                  className="size-4"
-                />
-              )
-            }))
-          }
-        ]}
-        onChange={(id) => {
-          const picked = t3Projects.find((project) => project.id === id)
-          if (picked !== undefined) {
-            onChange({ t3Project: { id: picked.id, title: picked.title } })
+        groups={
+          projects === null
+            ? []
+            : t3ProjectsByEnvironment(projects).map((group) => ({
+                label: group.environment.label,
+                items: group.projects.map((project) => ({
+                  value: t3ProjectKey(project),
+                  label: project.title,
+                  detail: repositoryDetail(project.title, project.repository),
+                  icon: (
+                    <T3ProjectIcon
+                      orgSlug={orgSlug}
+                      project={project}
+                      className="size-4"
+                    />
+                  )
+                }))
+              }))
+        }
+        onChange={(picked) => {
+          const project = t3Projects.find(
+            (candidate) => t3ProjectKey(candidate) === picked
+          )
+          if (project !== undefined) {
+            onChange({ t3Project: projectRef(project) })
           }
         }}
       />

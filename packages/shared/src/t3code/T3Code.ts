@@ -113,7 +113,25 @@ export const T3CodeCapabilities = Schema.Struct({
 })
 export type T3CodeCapabilities = Schema.Schema.Type<typeof T3CodeCapabilities>
 
+export const offersModel = (
+  capabilities: T3CodeCapabilities,
+  selection: Pick<T3CodeModelSelection, "instanceId" | "model">
+) =>
+  capabilities.providers.some(
+    (provider) =>
+      provider.instanceId === selection.instanceId &&
+      provider.models.some((model) => model.id === selection.model)
+  )
+
+export const T3CodeEnvironment = Schema.Struct({
+  id: Schema.String,
+  label: Schema.String,
+  status: Schema.Literals(["connected", "linked", "unreachable"])
+})
+export type T3CodeEnvironment = Schema.Schema.Type<typeof T3CodeEnvironment>
+
 export const T3CodeProject = Schema.Struct({
+  environmentId: Schema.String,
   id: Schema.String,
   title: Schema.String,
   repository: Schema.NullOr(Schema.String),
@@ -121,24 +139,40 @@ export const T3CodeProject = Schema.Struct({
 })
 export type T3CodeProject = Schema.Schema.Type<typeof T3CodeProject>
 
+export const T3CodeProjectRef = Schema.Struct({
+  environmentId: Schema.String,
+  id: Schema.String,
+  title: Schema.String
+})
+export type T3CodeProjectRef = Schema.Schema.Type<typeof T3CodeProjectRef>
+
+export const projectRef = (
+  project: Pick<T3CodeProjectRef, "environmentId" | "id" | "title">
+) =>
+  ({
+    environmentId: project.environmentId,
+    id: project.id,
+    title: project.title
+  }) satisfies T3CodeProjectRef
+
 export const T3CodeProjectChoice = Schema.Struct({
   slug: Schema.String,
   name: Schema.String,
-  t3ProjectId: Schema.NullOr(Schema.String),
-  t3ProjectTitle: Schema.NullOr(Schema.String),
-  suggestedT3ProjectId: Schema.NullOr(Schema.String)
+  chosen: Schema.NullOr(T3CodeProjectRef),
+  suggested: Schema.NullOr(T3CodeProjectRef),
+  matches: Schema.Array(T3CodeProjectRef)
 })
 export type T3CodeProjectChoice = Schema.Schema.Type<typeof T3CodeProjectChoice>
 
 export const T3CodeOrgProjects = Schema.Struct({
+  environments: Schema.Array(T3CodeEnvironment),
   t3Projects: Schema.Array(T3CodeProject),
   projects: Schema.Array(T3CodeProjectChoice)
 })
 export type T3CodeOrgProjects = Schema.Schema.Type<typeof T3CodeOrgProjects>
 
 export const SetT3CodeProjectInput = Schema.Struct({
-  t3ProjectId: Schema.NullOr(Schema.String),
-  t3ProjectTitle: Schema.NullOr(Schema.String)
+  project: Schema.NullOr(T3CodeProjectRef)
 })
 export type SetT3CodeProjectInput = Schema.Schema.Type<
   typeof SetT3CodeProjectInput

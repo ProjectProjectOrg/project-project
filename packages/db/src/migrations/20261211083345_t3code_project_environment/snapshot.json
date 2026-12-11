@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "26bebea4-0e3b-4656-9d41-6d7cea585834",
+  "prevIds": [
+    "7f90ad32-8f60-447b-845b-8e648639d87e"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "user_t3code_project_link",
+        "t3_environment_id"
+      ],
+      "writes": [
+        "s|col|public.user_t3code_project_link.t3_environment_id",
+        "n|col|public.user_t3code_project_link.t3_environment_id",
+        "e|col|public.user_t3code_project_link.t3_environment_id"
+      ],
+      "reads": [
+        "n|tbl|public.user_t3code_project_link",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_t3code_project_link",
+        "name": "t3_environment_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import type {
   PersonalT3Code,
   T3CodeOrgProjects,
+  T3CodeProjectRef,
   T3CodeReconnectReason
 } from "@pp/shared"
 import * as Data from "effect/Data"
@@ -8,7 +9,7 @@ import * as Data from "effect/Data"
 import { effectiveT3Project } from "./launchOptions"
 
 export type StartReadiness = Data.TaggedEnum<{
-  ready: Readonly<{ t3Project: Readonly<{ id: string; title: string }> | null }>
+  ready: Readonly<{ t3Project: T3CodeProjectRef | null }>
   notConnected: {}
   reconnect: Readonly<{ reason: T3CodeReconnectReason }>
   readOnly: {}
@@ -36,9 +37,5 @@ export const startReadiness = (
   }
   const effective = effectiveT3Project(choice)
   if (effective === null) return StartReadiness.noProject()
-  const title =
-    projects.t3Projects.find((project) => project.id === effective.id)?.title ??
-    choice.t3ProjectTitle ??
-    effective.id
-  return StartReadiness.ready({ t3Project: { id: effective.id, title } })
+  return StartReadiness.ready({ t3Project: effective.project })
 }
