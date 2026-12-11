@@ -66,7 +66,9 @@ export function ViewMenu({
             </DropdownMenuItem>
           )}
           <DropdownMenuItem
-            onClick={() => openSaveView(view.settings, copyOf(view))}
+            onClick={() =>
+              openSaveView(view.settings, copyOf(view), saved.kind)
+            }
             className="cursor-pointer"
           >
             <Copy className="size-4" strokeWidth={1.75} />

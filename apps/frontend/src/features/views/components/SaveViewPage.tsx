@@ -14,6 +14,7 @@ export function SaveViewPage({ env }: CommandPageProps) {
       <CreateViewForm
         settings={request.settings}
         initial={request.initial}
+        initialScope={request.scope}
         onDone={() => {
           env.registry.set(saveViewRequest, null)
           env.close()

@@ -36,12 +36,13 @@ import {
 } from "@/features/views/atoms/views"
 import { ViewIcon } from "@/features/views/components/ViewIcon"
 import { useOpenView } from "@/features/views/hooks/useOpenView"
+import type { SavedView } from "@/features/views/lib/savedViews"
 import { useProjectActor } from "@/hooks/useActor"
 import { m } from "@/paraglide/messages"
 
 export type ViewDetails = Omit<ViewDefinition, "settings">
 
-type Scope = "shared" | "personal"
+type Scope = SavedView["kind"]
 
 export const blankViewDetails = {
   name: "",
@@ -62,6 +63,7 @@ function ViewForm({
   header?: ReactNode
   initial: ViewDetails
   layout: ViewLayout
+  // The first is picked to start with.
   scopes: ReadonlyArray<Scope>
   submitLabel: string
   // Saves show at once; a failure shows in the sidebar once the form is gone.
@@ -169,10 +171,12 @@ function ViewForm({
 export function CreateViewForm({
   settings,
   initial,
+  initialScope,
   onDone
 }: Readonly<{
   settings: ViewSettings
   initial: ViewDetails
+  initialScope: Scope
   onDone: () => void
 }>) {
   const { orgSlug, slug } = useProjectRoute()
@@ -226,7 +230,11 @@ export function CreateViewForm({
       initial={initial}
       layout={settings.layout}
       scopes={
-        actor.call("views", "create") ? ["shared", "personal"] : ["personal"]
+        !actor.call("views", "create")
+          ? ["personal"]
+          : initialScope === "personal"
+            ? ["personal", "shared"]
+            : ["shared", "personal"]
       }
       submitLabel={m.project_views_save_button()}
       onSubmit={create}

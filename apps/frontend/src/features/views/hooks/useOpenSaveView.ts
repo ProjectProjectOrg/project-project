@@ -13,8 +13,12 @@ export function useOpenSaveView() {
   const registry = use(RegistryContext)
   const { orgSlug, slug } = useProjectRoute()
   const openCommandMenu = useOpenCommandMenu(orgSlug)
-  return (settings: ViewSettings, initial: SaveViewRequest["initial"]) => {
-    registry.set(saveViewRequest, { orgSlug, slug, settings, initial })
+  return (
+    settings: ViewSettings,
+    initial: SaveViewRequest["initial"],
+    scope: SaveViewRequest["scope"]
+  ) => {
+    registry.set(saveViewRequest, { orgSlug, slug, settings, initial, scope })
     openCommandMenu("saveView")
   }
 }

@@ -31,7 +31,7 @@ export function useSaveViewActions(state: SavedViewState) {
               {
                 label: m.project_views_save_button(),
                 icon: Bookmark,
-                run: () => openSaveView(settings, blankViewDetails)
+                run: () => openSaveView(settings, blankViewDetails, "shared")
               }
             ]
           : []
@@ -40,7 +40,8 @@ export function useSaveViewActions(state: SavedViewState) {
               {
                 label: m.project_views_save_as_new(),
                 icon: Copy,
-                run: () => openSaveView(settings, copyOf(saved.view))
+                run: () =>
+                  openSaveView(settings, copyOf(saved.view), saved.kind)
               },
               ...(update === null
                 ? []

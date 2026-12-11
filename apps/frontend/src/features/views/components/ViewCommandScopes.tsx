@@ -80,7 +80,8 @@ export function SaveViewCommandScope({
               orgSlug,
               slug,
               settings: stable,
-              initial: blankViewDetails
+              initial: blankViewDetails,
+              scope: "shared"
             })
             env.open("saveView")
           }
