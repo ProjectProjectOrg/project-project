@@ -1,7 +1,7 @@
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { it } from "@effect/vitest"
 import {
-  CreateViewInput,
+  ViewDefinition,
   NotFound,
   ProjectScope,
   ViewOrderKey
@@ -21,7 +21,7 @@ import * as KeyedLock from "../locks/KeyedLock"
 import * as Markdown from "../markdown/Markdown"
 import * as Views from "./Views"
 
-const makeInput = Schema.decodeUnknownSync(CreateViewInput)
+const makeInput = Schema.decodeUnknownSync(ViewDefinition)
 const makeOrderKey = Schema.decodeSync(ViewOrderKey)
 
 const backlogView = makeInput({

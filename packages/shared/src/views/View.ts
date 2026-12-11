@@ -84,11 +84,11 @@ export const SharedView = Schema.Struct({
 })
 export type SharedView = typeof SharedView.Type
 
-export const CreateViewInput = Schema.Struct({
+export const ViewDefinition = Schema.Struct({
   ...detailFields,
   settings: ViewSettings
 })
-export type CreateViewInput = typeof CreateViewInput.Type
+export type ViewDefinition = typeof ViewDefinition.Type
 
 export const UpdateViewInput = Schema.Struct({
   name: Schema.optional(LibraryName),
@@ -98,6 +98,25 @@ export const UpdateViewInput = Schema.Struct({
   settings: Schema.optional(ViewSettings)
 })
 export type UpdateViewInput = typeof UpdateViewInput.Type
+
+export const withViewUpdate = <V extends ViewDefinition>(
+  view: V,
+  input: UpdateViewInput
+) =>
+  ({
+    ...view,
+    name: input.name ?? view.name,
+    icon: input.icon ?? view.icon,
+    color: input.color === undefined ? view.color : input.color,
+    description: input.description ?? view.description,
+    settings: input.settings ?? view.settings
+  }) satisfies V
+
+export const PersonalViewId = Schema.String.pipe(
+  Schema.check(Schema.isUUID()),
+  Schema.brand("PersonalViewId")
+)
+export type PersonalViewId = typeof PersonalViewId.Type
 
 export const ReorderViewInput = Schema.Struct({ orderKey: ViewOrderKey })
 export type ReorderViewInput = typeof ReorderViewInput.Type

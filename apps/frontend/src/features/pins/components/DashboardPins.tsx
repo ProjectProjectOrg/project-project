@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react"
-import type { Project, SidebarPin } from "@pp/shared"
+import type { Project } from "@pp/shared"
 import { SidebarRowGroup, SidebarSection } from "@pp/ui/sidebar"
 import * as Result from "effect/reactivity/AsyncResult"
 
@@ -11,8 +11,9 @@ import {
   topPins,
   nestPins,
   pinKey,
-  pinsIn,
-  ticketLinkOf
+  shownPinsIn,
+  ticketLinkOf,
+  type ShownPin
 } from "@/features/pins/lib/pins"
 
 export function DashboardPins({
@@ -22,7 +23,7 @@ export function DashboardPins({
   const result = useAtomValue(pinsFor(pinsRequest(orgSlug)))
   if (!Result.isSuccess(result)) return null
   return projects.map((project) => {
-    const pins = pinsIn(result.value, project.slug)
+    const pins = shownPinsIn(result.value, project.slug)
     if (pins.length === 0) return null
     return (
       <ProjectGroup
@@ -42,7 +43,7 @@ function ProjectGroup({
 }: Readonly<{
   orgSlug: string
   project: Project
-  pins: ReadonlyArray<SidebarPin>
+  pins: ReadonlyArray<ShownPin>
 }>) {
   const reorder = usePinReorder(orgSlug, project.slug)
   const tree = nestPins(

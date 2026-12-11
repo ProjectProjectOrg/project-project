@@ -1,9 +1,10 @@
 import {
-  PinTarget,
+  type PinTarget,
   type PinKind,
   type ReorderPinInput,
   type SidebarPin
 } from "@pp/shared"
+import * as Match from "effect/Match"
 import * as Atom from "effect/reactivity/Atom"
 
 import { Keys } from "@/api/keys"
@@ -48,9 +49,16 @@ export const pinItem = Atom.family(
         withPredictedPin(pins, slug, input.payload, input.prediction),
       call: (client, { payload }) => {
         const params = { ...req.params, slug }
-        return PinTarget.isAnyOf(["ticket"])(payload)
-          ? client.sidebarPins.pin({ params, payload })
-          : client.sidebarPins.pin({ params, payload })
+        return Match.value(payload).pipe(
+          Match.tagsExhaustive({
+            ticket: (target) =>
+              client.sidebarPins.pin({ params, payload: target }),
+            sprint: (target) =>
+              client.sidebarPins.pin({ params, payload: target }),
+            view: (target) =>
+              client.sidebarPins.pin({ params, payload: target })
+          })
+        )
       },
       confirm: withPin,
       publish: () => [Keys.pins(req.params.orgSlug)]
