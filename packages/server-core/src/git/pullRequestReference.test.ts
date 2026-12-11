@@ -82,9 +82,9 @@ describe("pullRequestTicketPicks", () => {
         new Set(["T-1", "T-2", "T-3"])
       )
     ).toEqual([
-      { source: "title", ticketId: "T-1" },
-      { source: "body", ticketId: "T-2" },
-      { source: "body", ticketId: "T-3" }
+      { source: "title", ticketId: "T-1", closes: true },
+      { source: "body", ticketId: "T-2", closes: true },
+      { source: "body", ticketId: "T-3", closes: true }
     ])
   })
 })

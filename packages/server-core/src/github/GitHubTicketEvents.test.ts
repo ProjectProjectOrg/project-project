@@ -714,7 +714,7 @@ layer(TicketDocumentLock.layer)("pull request webhooks", (it) => {
             unlinked({ id: ticketId("T-4") })
           ],
           {
-            title: "T-1: fix login",
+            title: "T-2: fix login",
             body: "Closes T-2\nCloses T-3\nRelated to T-4",
             state: "merged"
           },

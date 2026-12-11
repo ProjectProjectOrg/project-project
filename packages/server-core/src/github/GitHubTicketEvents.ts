@@ -33,7 +33,6 @@ import * as GitSyncSchedule from "../git/GitSyncSchedule"
 import * as GitTicketSchedule from "../git/GitTicketSchedule"
 import * as ProjectGitAutomation from "../git/ProjectGitAutomation"
 import {
-  type PullRequestTicketPick,
   pullRequestTicketPicks,
   pullRequestTicketReferences
 } from "../git/pullRequestReference"
@@ -434,14 +433,14 @@ export const linkPullRequestWebhookToTicket = Effect.fn(
     references,
     yield* deps.ticketIndex.existingIds(project, mentioned)
   ).filter(
-    ({ ticketId, source }) =>
-      !linkedTicketIds.has(ticketId) && (source === "body" || !branchLinked)
+    ({ ticketId, closes }) =>
+      !linkedTicketIds.has(ticketId) && (closes || !branchLinked)
   )
   if (picks.length === 0) {
     yield* logSkipped("no_single_ticket", { mentioned })
     return
   }
-  const linkPick = ({ ticketId, source }: PullRequestTicketPick) =>
+  const linkPick = ({ ticketId, source, closes }: (typeof picks)[number]) =>
     Effect.gen(function* () {
       const match = {
         ...project,
@@ -458,7 +457,7 @@ export const linkPullRequestWebhookToTicket = Effect.fn(
           change.repositoryId,
           Effect.gen(function* () {
             if (
-              source !== "body" &&
+              !closes &&
               (yield* deps.ticketBranchIndex.isRepositoryBranchAttached(
                 change.repositoryId,
                 change.branch
