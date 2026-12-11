@@ -19,6 +19,7 @@ export const streamedProjectKeys = ({ orgSlug, slug }: ProjectParams) => {
     Keys.statuses(scope),
     Keys.project(scope),
     Keys.projectLibrary(scope),
+    Keys.projectViews(scope),
     Keys.gitAutomation(scope),
     Keys.gitStates(scope),
     Keys.branches(scope),
@@ -59,7 +60,8 @@ export const changeKeys = (params: ProjectParams, change: ProjectChange) => {
         id === null
           ? [Keys.sprints(scope), Keys.projectResync(scope)]
           : [Keys.sprints(scope), Keys.sprint(scope, id)],
-      project: () => resyncKeys(params)
+      project: () => resyncKeys(params),
+      views: () => [Keys.projectViews(scope)]
     })
   )
 }

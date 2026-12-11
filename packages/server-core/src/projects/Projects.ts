@@ -21,7 +21,8 @@ import {
   ProjectKey,
   OrgScope,
   ProjectScope,
-  ProjectIdentifierTaken
+  ProjectIdentifierTaken,
+  slugify
 } from "@pp/shared"
 import type {
   CreateProjectInput,
@@ -66,15 +67,6 @@ const defaultSetup = () =>
     invitePeopleDismissedAt: null,
     connectGithubDismissedAt: null
   }) satisfies ProjectSetup
-
-function slugify(name: string) {
-  return name
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-}
 
 export class Projects extends Context.Service<
   Projects,

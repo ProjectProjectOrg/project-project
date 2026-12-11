@@ -125,6 +125,7 @@ const projectMatrix: ReadonlyArray<
   ["edit docs", { docs: ["write"] }, ["pm", "developer", "tester"]],
   ["manage tags, statuses and workflow", { workflow: ["manage"] }, ["pm"]],
   ["manage project blocks and templates", { library: ["manage"] }, ["pm"]],
+  ["manage shared saved views", { view: ["manage"] }, ["pm"]],
   [
     "manage project settings and integrations",
     { settings: ["manage"] },

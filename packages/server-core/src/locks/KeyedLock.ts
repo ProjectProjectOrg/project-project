@@ -8,6 +8,8 @@ import * as Semaphore from "effect/Semaphore"
 export const LockKey = {
   groupFiles: (orgSlug: string, projectSlug: string) =>
     JSON.stringify(["group-files", orgSlug, projectSlug]),
+  viewFiles: (orgSlug: string, projectSlug: string) =>
+    JSON.stringify(["view-files", orgSlug, projectSlug]),
   libraryLayer: (orgSlug: string, projectSlug: string | null) =>
     JSON.stringify(["library-layer", orgSlug, projectSlug]),
   ticketDocument: (orgSlug: string, projectSlug: string, ticketId: string) =>

@@ -91,6 +91,8 @@ export * from "./projects/identity"
 
 export * from "./slack/Slack"
 
+export * from "./slug"
+
 export * from "./statuses/Status"
 export * from "./statuses/phase"
 export * from "./statuses/slug"
@@ -110,3 +112,5 @@ export * from "./tickets/hierarchy"
 export * from "./tickets/listEdit"
 export * from "./tickets/move"
 export * from "./tickets/references"
+
+export * from "./views/View"
