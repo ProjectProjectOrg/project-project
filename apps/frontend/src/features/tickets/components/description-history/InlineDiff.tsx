@@ -2,11 +2,12 @@ import { MentionChip } from "@pp/ui/editor/mentions/mention-chip"
 import { cn } from "@pp/ui/lib/utils"
 import { Fragment, type ReactNode } from "react"
 
+import type { DiffTone } from "@/features/tickets/lib/descriptionDiff"
+import type { DiffChange } from "@/features/tickets/lib/descriptionPieces"
 import type {
-  InlineLineGroup,
   InlinePart,
   InlineSpan
-} from "@/features/tickets/lib/descriptionDiff"
+} from "@/features/tickets/lib/inlineMarkdownDiff"
 import { m } from "@/paraglide/messages"
 
 const ADDED_WORDS =
@@ -14,25 +15,49 @@ const ADDED_WORDS =
 const REMOVED_WORDS =
   "rounded-xs bg-destructive/12 text-destructive line-through ring-2 ring-destructive/12 box-decoration-clone"
 const SAFE_HREF = /^(?:https?:|mailto:|\/|#)/iu
-
-export const GUTTER_TONES = {
+const GUTTER_TONES = {
   changed: ["bg-foreground/45", "bg-foreground/80"],
   removed: ["bg-destructive/65", "bg-destructive"]
+} as const
+const CHANGE_LABELS = {
+  added: m.tickets_history_line_added,
+  removed: m.tickets_history_line_removed,
+  modified: m.tickets_history_line_changed
 } as const
 
 export function GutterBar({
   tone,
-  active
-}: Readonly<{ tone: "changed" | "removed"; active: boolean }>) {
+  active,
+  joinAbove,
+  joinBelow = false,
+  left = "-0.75rem"
+}: Readonly<{
+  tone: DiffTone
+  active: boolean
+  joinAbove?: string
+  joinBelow?: boolean
+  left?: string
+}>) {
   return (
     <span
       aria-hidden
       className={cn(
-        "absolute inset-y-0.5 -left-3 w-0.5 rounded-full transition-colors duration-150",
+        "absolute w-0.5 rounded-full transition-colors duration-150",
+        joinAbove !== undefined && "rounded-t-none",
+        joinBelow && "rounded-b-none",
         GUTTER_TONES[tone][active ? 1 : 0]
       )}
+      style={{
+        left,
+        top: joinAbove === undefined ? "0.125rem" : `calc(-1 * ${joinAbove})`,
+        bottom: joinBelow ? 0 : "0.125rem"
+      }}
     />
   )
+}
+
+export function ChangeLabel({ change }: Readonly<{ change: DiffChange }>) {
+  return <span className="sr-only">{CHANGE_LABELS[change]()} </span>
 }
 
 function SpanContent({ span }: Readonly<{ span: InlineSpan }>) {
@@ -53,12 +78,11 @@ function SpanContent({ span }: Readonly<{ span: InlineSpan }>) {
   return node
 }
 
-const spanLength = (span: InlineSpan) =>
-  span.kind === "break"
-    ? 1
-    : span.kind === "mention"
-      ? span.id.length + span.label.length
-      : span.text.length
+const spanLength = (span: InlineSpan) => {
+  if (span.kind === "break") return 1
+  if (span.kind === "mention") return span.id.length + span.label.length
+  return span.text.length
+}
 
 export function InlineParts({
   parts
@@ -102,44 +126,6 @@ export function InlineParts({
         <span className="sr-only">{m.tickets_history_line_removed()} </span>
         <SpanContent span={part.span} />
       </del>
-    )
-  })
-}
-
-export function GroupedInlineParts({
-  groups,
-  hunkIndex,
-  active
-}: Readonly<{
-  groups: ReadonlyArray<InlineLineGroup>
-  hunkIndex: number
-  active: boolean
-}>) {
-  let lineNo = 0
-  let taggedHunk = false
-  return groups.map((group) => {
-    const start = lineNo
-    const rows = group.lines.map((line) => {
-      const id = lineNo
-      lineNo += 1
-      return (
-        <span key={`line-${id}`} className="block">
-          {line.length === 0 ? <br /> : <InlineParts parts={line} />}
-        </span>
-      )
-    })
-    if (!group.changed) return <Fragment key={`same-${start}`}>{rows}</Fragment>
-    const hunkAttr = taggedHunk ? undefined : hunkIndex
-    taggedHunk = true
-    return (
-      <span
-        key={`changed-${start}`}
-        data-change-hunk={hunkAttr}
-        className="relative block"
-      >
-        <GutterBar tone={group.tone} active={active} />
-        {rows}
-      </span>
     )
   })
 }

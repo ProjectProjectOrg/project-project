@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest"
 import {
   dateBucket,
   descriptionVersions,
-  freezeHistoricalBlocks,
   groupVersionsByDate
 } from "./descriptionHistoryVersions"
 
@@ -110,7 +109,14 @@ describe("descriptionVersions", () => {
 })
 
 describe("dateBucket", () => {
-  const now = date("2026-12-10T09:00:00")
+  const local = (iso: string) =>
+    DateTime.toDateUtc(
+      DateTime.makeZonedUnsafe(iso, {
+        timeZone: DateTime.zoneMakeLocal(),
+        adjustForTimeZone: true
+      })
+    )
+  const now = local("2026-12-10T09:00:00")
 
   it.each([
     ["2026-12-10T00:05:00", { kind: "today" }],
@@ -120,11 +126,11 @@ describe("dateBucket", () => {
     ["2026-11-19T12:00:00", { kind: "weeks", count: 3 }],
     ["2026-10-02T12:00:00", { kind: "months", count: 2 }]
   ])("puts %s in %o", (at, bucket) => {
-    expect(dateBucket(date(at), now)).toEqual(bucket)
+    expect(dateBucket(local(at), now)).toEqual(bucket)
   })
 
   it("falls back to the month for edits a year or more ago", () => {
-    const at = date("2025-11-20T12:00:00")
+    const at = local("2025-11-20T12:00:00")
     expect(dateBucket(at, now)).toEqual({ kind: "month", at })
   })
 })
@@ -147,19 +153,5 @@ describe("groupVersionsByDate", () => {
       [{ kind: "today" }, ["edit-3:to", "edit-2:to"]],
       [{ kind: "days", count: 3 }, ["edit-1:to", "edit-1:from"]]
     ])
-  })
-})
-
-describe("freezeHistoricalBlocks", () => {
-  it("freezes synced blocks to their stored content while keeping normal blocks", () => {
-    const input = [
-      '<block type="context">\n\n## Context\n\nStored context\n\n</block>',
-      '<block type="definition-of-done" sync>\n\n## Definition of done\n\n- [x] Old step\n\n</block>'
-    ].join("\n\n")
-    const frozen = freezeHistoricalBlocks(input)
-    expect(frozen).toContain('<block type="context">')
-    expect(frozen).toContain('<block type="definition-of-done">')
-    expect(frozen).not.toContain(" sync>")
-    expect(frozen).toContain("- [x] Old step")
   })
 })

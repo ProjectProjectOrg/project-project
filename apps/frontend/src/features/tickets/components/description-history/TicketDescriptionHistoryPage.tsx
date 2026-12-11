@@ -34,6 +34,7 @@ import {
 import { useProject } from "@/features/projects/hooks/useProject"
 import {
   descriptionHistoryRequest,
+  descriptionHistorySettling,
   ticketDescriptionHistory,
   type DescriptionHistoryRequest
 } from "@/features/tickets/atoms/ticketDescriptionHistory"
@@ -41,6 +42,7 @@ import {
   ticketDetail,
   ticketRequest
 } from "@/features/tickets/atoms/ticketDetail"
+import { useSettledOnce } from "@/features/tickets/hooks/useSettledOnce"
 import { descriptionVersions } from "@/features/tickets/lib/descriptionHistoryVersions"
 import { useProjectActor } from "@/hooks/useActor"
 import { m } from "@/paraglide/messages"
@@ -182,6 +184,10 @@ function TicketHistoryBody({
   const req = descriptionHistoryRequest(orgSlug, slug, ticket.id)
   const result = useAtomValue(ticketDescriptionHistory(req))
   const refresh = useAtomRefresh(ticketDescriptionHistory(req))
+  const settled = useSettledOnce(
+    ticket.id,
+    !useAtomValue(descriptionHistorySettling(req))
+  )
   return (
     <AsyncView
       result={result}
@@ -194,7 +200,9 @@ function TicketHistoryBody({
         />
       )}
       onSuccess={({ value }) =>
-        value.items.length === 0 ? (
+        !settled ? (
+          <PageSkeleton />
+        ) : value.items.length === 0 ? (
           <Empty
             intensity="subtle"
             animated={false}

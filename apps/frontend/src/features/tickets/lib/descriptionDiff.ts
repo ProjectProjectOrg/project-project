@@ -1,384 +1,66 @@
-import { parseTicketBlocks, TicketBlockSegment } from "@pp/shared"
-
 import {
-  align,
-  diffInline,
-  groupInlineLines,
-  parseInlineTokens,
-  type InlineLineGroup,
-  type InlineMarks,
-  type InlinePart,
-  type InlineSpan
-} from "./inlineMarkdownDiff"
+  piecesBetween,
+  type DiffChange,
+  type DiffLine,
+  type LineChange,
+  type Piece
+} from "./descriptionPieces"
+import {
+  isList,
+  isText,
+  type DiffUnit,
+  type ListUnit,
+  type OpaqueUnit,
+  type TextUnit
+} from "./descriptionUnits"
+import { diffInline, type InlinePart } from "./inlineMarkdownDiff"
 
-export {
-  diffInline,
-  groupInlineLines,
-  type InlineLineGroup,
-  type InlineMarks,
-  type InlinePart,
-  type InlineSpan
-}
+export type DiffTone = "changed" | "removed"
+export type Hunk = Readonly<{ index: number; tone: DiffTone }>
 
-export type DiffUnit = Readonly<{ source: string; line: number }> &
-  (
-    | Readonly<{ kind: "heading"; level: number; text: string }>
-    | Readonly<{ kind: "task"; depth: number; checked: boolean; text: string }>
-    | Readonly<{ kind: "bullet"; depth: number; text: string }>
-    | Readonly<{ kind: "ordered"; depth: number; marker: string; text: string }>
-    | Readonly<{ kind: "quote"; text: string }>
-    | Readonly<{ kind: "code" }>
-    | Readonly<{ kind: "table" }>
-    | Readonly<{ kind: "paragraph"; text: string }>
-  )
+export type LineGroup = Readonly<{
+  hunk: Hunk | null
+  lines: ReadonlyArray<DiffLine>
+}>
 
-type ListUnit = Extract<DiffUnit, { depth: number }>
+export type ListItem = Readonly<{
+  unit: ListUnit
+  change: LineChange
+  parts: ReadonlyArray<InlinePart>
+  checkChanged: boolean
+  hunk: Hunk | null
+}>
 
-const FENCE = /^ {0,3}(`{3,}|~{3,})/u
-const HEADING = /^ {0,3}(#{1,6})(?:\s+(.*?))?\s*#*\s*$/u
-const TASK = /^(\s*)[-*+]\s+\[([ xX])\](?:\s+(.*))?$/u
-const BULLET = /^(\s*)[-*+](?:\s+(.*))?$/u
-const ORDERED = /^(\s*)(\d{1,9}[.)])(?:\s+(.*))?$/u
-const QUOTE = /^ {0,3}>\s?(.*)$/u
-const TABLE_DELIMITER =
-  /^ {0,3}\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$/u
-const HAS_IMAGE = /!\[[^\]]*\]\([^)]+\)/u
-
-const isTableStart = (line: string, nextLine: string | undefined) =>
-  nextLine !== undefined &&
-  line.includes("|") &&
-  nextLine.includes("|") &&
-  TABLE_DELIMITER.test(nextLine)
-
-const depthOf = (indent: string) =>
-  Math.floor(indent.replace(/\t/gu, "  ").length / 2)
-
-const isList = (unit: DiffUnit | undefined): unit is ListUnit =>
-  unit !== undefined &&
-  (unit.kind === "task" || unit.kind === "bullet" || unit.kind === "ordered")
-
-const startsUnit = (line: string) =>
-  FENCE.test(line) ||
-  HEADING.test(line) ||
-  BULLET.test(line) ||
-  ORDERED.test(line) ||
-  QUOTE.test(line)
-
-const hasTrailingSpaces = (line: string) => / {2,}$/u.test(line)
-
-const hasTrailingBackslash = (line: string) => {
-  let slashes = 0
-  for (let i = line.length - 1; i >= 0 && line[i] === "\\"; i -= 1) slashes += 1
-  return slashes % 2 === 1
-}
-
-const lastSourceLine = (source: string) => {
-  const nl = source.lastIndexOf("\n")
-  return nl === -1 ? source : source.slice(nl + 1)
-}
-
-const continued = (unit: DiffUnit, line: string, text = line) => {
-  const source = `${unit.source}\n${line}`
-  switch (unit.kind) {
-    case "code":
-    case "table":
-    case "heading":
-      return { ...unit, source } satisfies DiffUnit
-    default: {
-      const prev = lastSourceLine(unit.source)
-      const trailingSpaces = hasTrailingSpaces(prev)
-      const trailingBackslash = !trailingSpaces && hasTrailingBackslash(prev)
-      const clean = text.trim()
-      if (trailingSpaces || trailingBackslash) {
-        const prefix = trailingBackslash
-          ? unit.text.slice(0, -1).replace(/[ \t]+$/u, "")
-          : unit.text
-        return {
-          ...unit,
-          source,
-          text: `${prefix}\n${clean}`
-        } satisfies DiffUnit
-      }
-      return {
-        ...unit,
-        source,
-        text: clean === "" ? unit.text : `${unit.text} ${clean}`.trim()
-      } satisfies DiffUnit
-    }
-  }
-}
-
-const lineUnit = (line: string, at: number) => {
-  const heading = HEADING.exec(line)
-  if (heading !== null)
-    return {
-      kind: "heading",
-      source: line,
-      line: at,
-      level: heading[1]?.length ?? 1,
-      text: heading[2] ?? ""
-    } satisfies DiffUnit
-  const task = TASK.exec(line)
-  if (task !== null)
-    return {
-      kind: "task",
-      source: line,
-      line: at,
-      depth: depthOf(task[1] ?? ""),
-      checked: task[2] !== " ",
-      text: (task[3] ?? "").trim()
-    } satisfies DiffUnit
-  const bullet = BULLET.exec(line)
-  if (bullet !== null)
-    return {
-      kind: "bullet",
-      source: line,
-      line: at,
-      depth: depthOf(bullet[1] ?? ""),
-      text: (bullet[2] ?? "").trim()
-    } satisfies DiffUnit
-  const ordered = ORDERED.exec(line)
-  if (ordered !== null)
-    return {
-      kind: "ordered",
-      source: line,
-      line: at,
-      depth: depthOf(ordered[1] ?? ""),
-      marker: ordered[2] ?? "",
-      text: (ordered[3] ?? "").trim()
-    } satisfies DiffUnit
-  const quote = QUOTE.exec(line)
-  if (quote !== null)
-    return {
-      kind: "quote",
-      source: line,
-      line: at,
-      text: (quote[1] ?? "").trim()
-    } satisfies DiffUnit
-  return {
-    kind: "paragraph",
-    source: line,
-    line: at,
-    text: line.trim()
-  } satisfies DiffUnit
-}
-
-export function parseUnits(markdown: string) {
-  const lines = markdown.replace(/\r\n?/gu, "\n").split("\n")
-  const units: Array<DiffUnit> = []
-  let open: DiffUnit | null = null
-  let fence: string | null = null
-  const close = () => {
-    if (open !== null) units.push(open)
-    open = null
-  }
-  for (const [at, line] of lines.entries()) {
-    if (fence !== null && open !== null) {
-      open = continued(open, line)
-      const closing = FENCE.exec(line)?.[1]
-      if (
-        closing !== undefined &&
-        closing[0] === fence[0] &&
-        closing.length >= fence.length &&
-        line.trim() === closing
-      ) {
-        fence = null
-        close()
-      }
-      continue
-    }
-    if (line.trim() === "") {
-      close()
-      continue
-    }
-    const opening = FENCE.exec(line)?.[1]
-    if (opening !== undefined) {
-      close()
-      fence = opening
-      open = { kind: "code", source: line, line: at }
-      continue
-    }
-    const current: DiffUnit | null = open
-    if (current !== null) {
-      if (current.kind === "table" && line.includes("|")) {
-        open = continued(current, line)
-        continue
-      }
-      const lazy =
-        (current.kind === "paragraph" &&
-          !startsUnit(line) &&
-          !isTableStart(line, lines[at + 1])) ||
-        (isList(current) && /^\s+\S/u.test(line) && !startsUnit(line))
-      const quoted = current.kind === "quote" ? QUOTE.exec(line) : null
-      if (quoted !== null) {
-        open = continued(current, line, quoted[1] ?? "")
-        continue
-      }
-      if (lazy) {
-        open = continued(current, line)
-        continue
-      }
-    }
-    close()
-    if (isTableStart(line, lines[at + 1])) {
-      open = { kind: "table", source: line, line: at }
-      continue
-    }
-    const unit = lineUnit(line, at)
-    if (unit.kind === "heading") units.push(unit)
-    else open = unit
-  }
-  close()
-  return units satisfies ReadonlyArray<DiffUnit>
-}
-
-const textOf = (unit: DiffUnit) =>
-  unit.kind === "code" || unit.kind === "table" ? unit.source : unit.text
-
-const comparable = (a: DiffUnit, b: DiffUnit) =>
-  a.kind !== "code" &&
-  b.kind !== "code" &&
-  a.kind !== "table" &&
-  b.kind !== "table" &&
-  !HAS_IMAGE.test(textOf(a)) &&
-  !HAS_IMAGE.test(textOf(b)) &&
-  (a.kind === b.kind || (isList(a) && isList(b)))
-
-const visibleWords = (text: string) =>
-  parseInlineTokens(text)
-    .flatMap((span) =>
-      span.kind === "break"
-        ? []
-        : [span.kind === "mention" ? span.label : span.text]
-    )
-    .filter((word) => word.trim() !== "")
-
-const similarity = (a: string, b: string) => {
-  const from = visibleWords(a)
-  const to = visibleWords(b)
-  if (from.length === 0 && to.length === 0) return 1
-  const shared = align(from, to, (x, y) => x === y).filter(
-    (step) => step.kind === "same"
-  ).length
-  return (2 * shared) / (from.length + to.length)
-}
-
-const SIMILAR = 0.4
-
-export type UnitChange =
-  | Readonly<{ change: "added"; unit: DiffUnit }>
-  | Readonly<{ change: "removed"; unit: DiffUnit }>
+export type DiffElement =
+  | Readonly<{ kind: "same"; key: string; markdown: string }>
   | Readonly<{
-      change: "modified"
-      from: DiffUnit
-      unit: DiffUnit
+      kind: "unit"
+      key: string
+      change: DiffChange
+      unit: Exclude<TextUnit, ListUnit>
       parts: ReadonlyArray<InlinePart>
+      hunk: Hunk
     }>
-
-const pairChanges = (
-  removed: ReadonlyArray<DiffUnit>,
-  added: ReadonlyArray<DiffUnit>
-) => {
-  const changes: Array<UnitChange> = []
-  let next = 0
-  for (const from of removed) {
-    let match = -1
-    for (let j = next; j < added.length; j += 1) {
-      const to = added[j]
-      if (
-        to !== undefined &&
-        comparable(from, to) &&
-        similarity(textOf(from), textOf(to)) >= SIMILAR
-      ) {
-        match = j
-        break
-      }
-    }
-    if (match === -1) {
-      changes.push({ change: "removed", unit: from })
-      continue
-    }
-    for (const unit of added.slice(next, match))
-      changes.push({ change: "added", unit })
-    const to = added[match]
-    if (to !== undefined)
-      changes.push({
-        change: "modified",
-        from,
-        unit: to,
-        parts: diffInline(textOf(from), textOf(to))
-      })
-    next = match + 1
-  }
-  for (const unit of added.slice(next)) changes.push({ change: "added", unit })
-  return changes
-}
-
-export type DiffRun =
-  | Readonly<{ kind: "same"; units: ReadonlyArray<DiffUnit> }>
   | Readonly<{
-      kind: "hunk"
-      index: number
-      tone: "changed" | "removed"
-      changes: ReadonlyArray<UnitChange>
+      kind: "opaque"
+      key: string
+      change: "added" | "removed"
+      unit: OpaqueUnit
+      hunk: Hunk
     }>
-
-const diffUnits = (
-  from: ReadonlyArray<DiffUnit>,
-  to: ReadonlyArray<DiffUnit>,
-  firstHunk: number
-) => {
-  const runs: Array<DiffRun> = []
-  let removed: Array<DiffUnit> = []
-  let added: Array<DiffUnit> = []
-  let hunks = firstHunk
-  const flush = () => {
-    if (removed.length === 0 && added.length === 0) return
-    const changes = pairChanges(removed, added)
-    runs.push({
-      kind: "hunk",
-      index: hunks,
-      tone: changes.every((c) => c.change === "removed")
-        ? "removed"
-        : "changed",
-      changes
-    })
-    hunks += 1
-    removed = []
-    added = []
-  }
-  for (const step of align(from, to, (a, b) => a.source === b.source)) {
-    if (step.kind === "removed") removed.push(step.from)
-    else if (step.kind === "added") added.push(step.to)
-    else {
-      flush()
-      const last = runs.at(-1)
-      if (last?.kind === "same")
-        runs[runs.length - 1] = {
-          kind: "same",
-          units: [...last.units, step.to]
-        }
-      else runs.push({ kind: "same", units: [step.to] })
-    }
-  }
-  flush()
-  return { runs, hunks }
-}
-
-type Section = Readonly<{ blockType: string | null; text: string }>
-
-const sectionsOf = (markdown: string) =>
-  parseTicketBlocks(markdown).map((segment) =>
-    TicketBlockSegment.$is("block")(segment)
-      ? { blockType: segment.type, text: segment.content }
-      : { blockType: null, text: segment.text }
-  ) satisfies ReadonlyArray<Section>
+  | Readonly<{ kind: "lines"; key: string; groups: ReadonlyArray<LineGroup> }>
+  | Readonly<{
+      kind: "list"
+      key: string
+      ordered: boolean
+      items: ReadonlyArray<ListItem>
+    }>
 
 export type DiffSection = Readonly<{
   key: string
   blockType: string | null
-  change: "same" | "added" | "removed" | "modified"
-  runs: ReadonlyArray<DiffRun>
+  change: "same" | DiffChange
+  elements: ReadonlyArray<DiffElement>
 }>
 
 export type DescriptionDiff = Readonly<{
@@ -386,50 +68,234 @@ export type DescriptionDiff = Readonly<{
   hunkCount: number
 }>
 
-export function diffDescription(from: string, to: string) {
-  const sections: Array<DiffSection> = []
-  let hunkCount = 0
-  const push = (
-    blockType: string | null,
-    before: string,
-    after: string,
-    change: DiffSection["change"]
-  ) => {
-    const { runs, hunks } = diffUnits(
-      parseUnits(before),
-      parseUnits(after),
-      hunkCount
+const toneOf = (changes: ReadonlyArray<LineChange>) =>
+  changes.every((change) => change === "removed" || change === "same")
+    ? "removed"
+    : "changed"
+
+const sectionChange = (pieces: ReadonlyArray<Piece>) => {
+  const changes = pieces.map((piece) =>
+    piece.kind === "change" ? piece.change : piece.kind
+  )
+  if (changes.every((change) => change === "same")) return "same"
+  if (changes.every((change) => change === "added")) return "added"
+  if (changes.every((change) => change === "removed")) return "removed"
+  return "modified"
+}
+
+const containerOf = (unit: DiffUnit) =>
+  isList(unit) ? (unit.kind === "ordered" ? "ol" : "ul") : null
+
+const joined = (
+  units: ReadonlyArray<Readonly<{ unit: DiffUnit; markdown: string }>>
+) =>
+  units.reduce((markdown, { unit, markdown: next }, index) => {
+    if (index === 0) return next
+    const previous = units[index - 1]?.unit
+    const container = containerOf(unit)
+    const separator =
+      container !== null &&
+      previous !== undefined &&
+      containerOf(previous) === container
+        ? "\n"
+        : "\n\n"
+    return `${markdown}${separator}${next}`
+  }, "")
+
+function buildSection(pieces: ReadonlyArray<Piece>, nextHunk: () => number) {
+  const elements: Array<DiffElement> = []
+  let same: Array<Readonly<{ unit: DiffUnit; markdown: string }>> = []
+  let run: number | null = null
+  const flushSame = () => {
+    if (same.length === 0) return
+    elements.push({
+      kind: "same",
+      key: `same-${same[0]?.unit.line ?? elements.length}`,
+      markdown: joined(same)
+    })
+    same = []
+  }
+  const closeRun = () => {
+    if (run === null) return
+    const hunk = run
+    run = null
+    const inRun = (element: DiffElement) =>
+      (element.kind === "unit" || element.kind === "opaque") &&
+      element.hunk.index === hunk
+    const tone = toneOf(
+      elements.flatMap((element) =>
+        (element.kind === "unit" || element.kind === "opaque") && inRun(element)
+          ? [element.change]
+          : []
+      )
     )
-    hunkCount = hunks
-    sections.push({
-      key: `${blockType ?? "markdown"}-${sections.length}`,
-      blockType,
-      change:
-        change === "same" && runs.some((run) => run.kind === "hunk")
-          ? "modified"
-          : change,
-      runs
+    for (const [index, element] of elements.entries())
+      if (
+        (element.kind === "unit" || element.kind === "opaque") &&
+        inRun(element)
+      )
+        elements[index] = { ...element, hunk: { index: hunk, tone } }
+  }
+  let index = 0
+  while (index < pieces.length) {
+    const piece = pieces[index]
+    if (piece === undefined) break
+    const container = containerOf(piece.unit)
+    if (container !== null) {
+      let end = index + 1
+      while (end < pieces.length) {
+        const next = pieces[end]
+        if (next === undefined || containerOf(next.unit) !== container) break
+        end += 1
+      }
+      const group = pieces.slice(index, end)
+      index = end
+      closeRun()
+      if (group.every((item) => item.kind === "same")) {
+        for (const item of group)
+          if (item.kind === "same")
+            same.push({ unit: item.unit, markdown: item.markdown })
+        continue
+      }
+      flushSame()
+      elements.push(listElement(group, container === "ol", nextHunk))
+      continue
+    }
+    index += 1
+    if (piece.kind === "same") {
+      closeRun()
+      same.push({ unit: piece.unit, markdown: piece.markdown })
+      continue
+    }
+    flushSame()
+    if (piece.kind === "lines") {
+      closeRun()
+      elements.push(linesElement(piece, nextHunk))
+      continue
+    }
+    run ??= nextHunk()
+    const hunk = { index: run, tone: "changed" } satisfies Hunk
+    const key = `${piece.change}-${piece.unit.line}`
+    if (isText(piece.unit) && !isList(piece.unit))
+      elements.push({
+        kind: "unit",
+        key,
+        change: piece.change,
+        unit: piece.unit,
+        parts: piece.parts,
+        hunk
+      })
+    else if (!isText(piece.unit) && piece.change !== "modified")
+      elements.push({
+        kind: "opaque",
+        key,
+        change: piece.change,
+        unit: piece.unit,
+        hunk
+      })
+  }
+  flushSame()
+  closeRun()
+  return elements satisfies ReadonlyArray<DiffElement>
+}
+
+function listElement(
+  group: ReadonlyArray<Piece>,
+  ordered: boolean,
+  nextHunk: () => number
+) {
+  const items: Array<ListItem> = []
+  let open: Array<number> = []
+  const close = () => {
+    const tone = toneOf(open.map((at) => items[at]?.change ?? "same"))
+    for (const at of open) {
+      const item = items[at]
+      if (item !== undefined && item.hunk !== null)
+        items[at] = { ...item, hunk: { ...item.hunk, tone } }
+    }
+    open = []
+  }
+  let current: Hunk | null = null
+  for (const piece of group) {
+    if (!isList(piece.unit)) continue
+    if (piece.kind !== "change") {
+      if (open.length > 0) close()
+      current = null
+      items.push({
+        unit: piece.unit,
+        change: "same",
+        parts: diffInline(piece.unit.text, piece.unit.text),
+        checkChanged: false,
+        hunk: null
+      })
+      continue
+    }
+    current ??= { index: nextHunk(), tone: "changed" }
+    open.push(items.length)
+    items.push({
+      unit: piece.unit,
+      change: piece.change,
+      parts: piece.parts,
+      checkChanged: piece.checkChanged,
+      hunk: current
     })
   }
-  for (const step of align(
-    sectionsOf(from),
-    sectionsOf(to),
-    (a, b) => a.blockType === b.blockType
-  )) {
-    if (step.kind === "same")
-      push(step.to.blockType, step.from.text, step.to.text, "same")
-    else if (step.kind === "removed")
-      push(step.from.blockType, step.from.text, "", "removed")
-    else push(step.to.blockType, "", step.to.text, "added")
+  if (open.length > 0) close()
+  return {
+    kind: "list",
+    key: `list-${group[0]?.unit.line ?? 0}`,
+    ordered,
+    items
+  } satisfies DiffElement
+}
+
+function linesElement(
+  piece: Extract<Piece, { kind: "lines" }>,
+  nextHunk: () => number
+) {
+  const groups: Array<{ changed: boolean; lines: Array<DiffLine> }> = []
+  for (const line of piece.lines) {
+    const changed = line.change !== "same"
+    const last = groups.at(-1)
+    if (last?.changed === changed) last.lines.push(line)
+    else groups.push({ changed, lines: [line] })
+  }
+  return {
+    kind: "lines",
+    key: `lines-${piece.unit.line}`,
+    groups: groups.map((group) => ({
+      hunk: group.changed
+        ? {
+            index: nextHunk(),
+            tone: toneOf(group.lines.map((line) => line.change))
+          }
+        : null,
+      lines: group.lines
+    }))
+  } satisfies DiffElement
+}
+
+export function diffDescription(from: string, to: string) {
+  const { pieces, blockTypeOf } = piecesBetween(from, to)
+  let hunkCount = 0
+  const nextHunk = () => {
+    hunkCount += 1
+    return hunkCount - 1
+  }
+  const sections: Array<DiffSection> = []
+  let start = 0
+  for (let index = 1; index <= pieces.length; index += 1) {
+    if (index < pieces.length && pieces[index]?.frame === pieces[start]?.frame)
+      continue
+    const run = pieces.slice(start, index)
+    const frame = run[0]?.frame ?? ""
+    sections.push({
+      key: `${frame}-${sections.length}`,
+      blockType: blockTypeOf(frame),
+      change: sectionChange(run),
+      elements: buildSection(run, nextHunk)
+    })
+    start = index
   }
   return { sections, hunkCount } satisfies DescriptionDiff
 }
-
-export const sameRunMarkdown = (units: ReadonlyArray<DiffUnit>) =>
-  units.reduce(
-    (markdown, unit, index) =>
-      index === 0
-        ? unit.source
-        : `${markdown}${isList(unit) && isList(units[index - 1]) ? "\n" : "\n\n"}${unit.source}`,
-    ""
-  )

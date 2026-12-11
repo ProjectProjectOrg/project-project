@@ -110,6 +110,36 @@ export type InlinePart = Readonly<{
 
 const tokens = (text: string) => text.split(/(\s+)/u).filter((t) => t !== "")
 
+const AUTOLINK = /^<((?:https?|mailto):[^\s<>]+)>/u
+const IMAGE = /^!\[([^\]]*)\]\([^)]*\)/u
+const BARE_URL = /^(.*?)(https?:\/\/[^\s<]*[^\s<.,:;"')\]!?*_~])(.*)$/u
+const NAMED_ENTITIES = new Map([
+  ["amp", "&"],
+  ["lt", "<"],
+  ["gt", ">"],
+  ["quot", '"'],
+  ["apos", "'"],
+  ["nbsp", "\u00a0"]
+])
+
+const decodeEntities = (text: string) =>
+  text.replace(
+    /&(?:#(\d{1,7})|#[xX]([\da-fA-F]{1,6})|([a-zA-Z]+));/gu,
+    (entity, decimal?: string, hex?: string, name?: string) => {
+      const code =
+        decimal !== undefined
+          ? Number.parseInt(decimal, 10)
+          : hex !== undefined
+            ? Number.parseInt(hex, 16)
+            : null
+      if (code !== null)
+        return code > 0 && code <= 0x10ffff
+          ? String.fromCodePoint(code)
+          : entity
+      return NAMED_ENTITIES.get(name ?? "") ?? entity
+    }
+  )
+
 const sameMarks = (a?: InlineMarks, b?: InlineMarks) =>
   Boolean(a?.strong) === Boolean(b?.strong) &&
   Boolean(a?.em) === Boolean(b?.em) &&
@@ -148,13 +178,24 @@ const pushInlineTokens = (
   out: Array<InlineSpan>,
   marks?: InlineMarks
 ) => {
+  const pushWord = (word: string, wordMarks = marks) =>
+    out.push(
+      wordMarks === undefined
+        ? { kind: "text", text: word }
+        : { kind: "text", text: word, marks: wordMarks }
+    )
   const pushPlain = (chunk: string) => {
-    for (const word of tokens(chunk))
-      out.push(
-        marks === undefined
-          ? { kind: "text", text: word }
-          : { kind: "text", text: word, marks }
-      )
+    for (const word of tokens(decodeEntities(chunk))) {
+      const url = BARE_URL.exec(word)
+      if (url === null || marks?.href !== undefined) {
+        pushWord(word)
+        continue
+      }
+      const [, before = "", href = "", after = ""] = url
+      if (before !== "") pushWord(before)
+      pushWord(href, withMark(marks, { href }))
+      if (after !== "") pushWord(after)
+    }
   }
   let plain = ""
   let i = 0
@@ -194,6 +235,26 @@ const pushInlineTokens = (
             : raw
         out.push({ kind: "code", text: content })
         i = close + ticks
+        continue
+      }
+    }
+    if (ch === "<") {
+      const autolink = AUTOLINK.exec(text.slice(i))
+      if (autolink !== null) {
+        flush()
+        const href = autolink[1] ?? ""
+        pushWord(href, withMark(marks, { href }))
+        i += autolink[0].length
+        continue
+      }
+    }
+    if (ch === "!" && text[i + 1] === "[") {
+      const image = IMAGE.exec(text.slice(i))
+      if (image !== null) {
+        flush()
+        if ((image[1] ?? "") !== "")
+          pushInlineTokens(image[1] ?? "", out, marks)
+        i += image[0].length
         continue
       }
     }
@@ -310,73 +371,4 @@ export function diffInline(from: string, to: string) {
     else push("added", step.to)
   }
   return parts satisfies ReadonlyArray<InlinePart>
-}
-
-export type InlineLineGroup = Readonly<{
-  changed: boolean
-  tone: "changed" | "removed"
-  lines: ReadonlyArray<ReadonlyArray<InlinePart>>
-}>
-
-const isVisibleContent = (part: InlinePart) =>
-  part.span.kind !== "text" || part.span.text.trim() !== ""
-
-export function groupInlineLines(parts: ReadonlyArray<InlinePart>) {
-  const rawLines: Array<Array<InlinePart>> = [[]]
-  for (const part of parts) {
-    if (part.span.kind === "break") {
-      if (part.kind !== "removed") rawLines.push([])
-      continue
-    }
-    if (
-      part.kind === "removed" &&
-      part.span.kind === "text" &&
-      part.span.text.trim() === ""
-    )
-      continue
-    rawLines[rawLines.length - 1]?.push(part)
-  }
-  if (rawLines.length <= 1) return null
-  const hasContent = rawLines.map((line) => line.some(isVisibleContent))
-  const lineChanged = rawLines.map((line) =>
-    line.some((part) => part.kind !== "same" && isVisibleContent(part))
-  )
-  const barred = rawLines.map((_, index) => {
-    if (hasContent[index]) return lineChanged[index] ?? false
-    let prev = index - 1
-    while (prev >= 0 && !hasContent[prev]) prev -= 1
-    let next = index + 1
-    while (next < rawLines.length && !hasContent[next]) next += 1
-    return (
-      prev >= 0 &&
-      next < rawLines.length &&
-      (lineChanged[prev] ?? false) &&
-      (lineChanged[next] ?? false)
-    )
-  })
-  if (!barred.some(Boolean) || barred.every(Boolean)) return null
-  const groups: Array<{
-    changed: boolean
-    lines: Array<ReadonlyArray<InlinePart>>
-  }> = []
-  for (const [index, line] of rawLines.entries()) {
-    const changed = barred[index] ?? false
-    const last = groups.at(-1)
-    if (last !== undefined && last.changed === changed) last.lines.push(line)
-    else groups.push({ changed, lines: [line] })
-  }
-  return groups.map((group) => {
-    const changedParts = group.lines
-      .flat()
-      .filter((part) => part.kind !== "same" && isVisibleContent(part))
-    const removedOnly =
-      group.changed &&
-      changedParts.length > 0 &&
-      changedParts.every((part) => part.kind === "removed")
-    return {
-      changed: group.changed,
-      tone: removedOnly ? "removed" : "changed",
-      lines: group.lines
-    } satisfies InlineLineGroup
-  })
 }

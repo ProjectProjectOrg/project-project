@@ -1,7 +1,4 @@
 import {
-  parseTicketBlocks,
-  serializeTicketBlocks,
-  TicketBlockSegment,
   type TicketActivityActor,
   type TicketDescriptionRevision,
   type TicketDetail
@@ -119,18 +116,6 @@ export function groupVersionsByDate(
   }
   return groups satisfies ReadonlyArray<VersionGroup>
 }
-
-export const freezeHistoricalBlocks = (markdown: string) =>
-  serializeTicketBlocks(
-    parseTicketBlocks(markdown).map((segment) =>
-      TicketBlockSegment.$is("block")(segment) && segment.sync === true
-        ? TicketBlockSegment.block({
-            type: segment.type,
-            content: segment.content
-          })
-        : segment
-    )
-  )
 
 export const formatVersionDate = (at: Date) =>
   at.toLocaleDateString(dateLocale(), {

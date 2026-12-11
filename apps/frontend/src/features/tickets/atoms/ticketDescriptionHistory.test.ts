@@ -9,6 +9,7 @@ import { stubFetch } from "@/api/testFetch"
 
 import {
   descriptionHistoryRequest,
+  descriptionHistorySettling,
   descriptionRevisionRequest,
   ticketDescriptionHistory,
   ticketDescriptionRevision
@@ -95,6 +96,47 @@ describe("ticketDescriptionHistory", () => {
         expect(revisionIds(registry)).toEqual(["edit-0", "edit-1"])
       )
       await vi.waitFor(() => expect(revBody()).toBe("After 1"))
+    } finally {
+      registry.dispose()
+    }
+  })
+
+  it("stays settling until a save in flight and the history refetch after it have both landed", async () => {
+    let edits = 0
+    const save = Promise.withResolvers<void>()
+    fetchStub.set(async (_input, init) => {
+      if (init?.method === "PATCH") {
+        await save.promise
+        edits += 1
+        return Response.json(
+          encodeUpdateResult({
+            ticket: { ...ticket, body: "Edited" },
+            orderKey: null
+          })
+        )
+      }
+      return Response.json({
+        items: Array.from({ length: edits + 1 }, (_, index) =>
+          revision(`edit-${index}`)
+        )
+      })
+    })
+    const registry = AtomRegistry.make()
+    const update = updateTicketDetail(ticketRequest("acme", "web", ticketId))
+    const settling = descriptionHistorySettling(req)
+    const settledWith: Array<ReadonlyArray<string> | null> = []
+    registry.mount(ticketDescriptionHistory(req))
+    registry.mount(update)
+    try {
+      await vi.waitFor(() => expect(registry.get(settling)).toBe(false))
+      registry.subscribe(settling, (value) => {
+        if (!value) settledWith.push(revisionIds(registry))
+      })
+      registry.set(update, { body: "Edited" })
+      expect(registry.get(settling)).toBe(true)
+      save.resolve()
+      await vi.waitFor(() => expect(settledWith.length).toBeGreaterThan(0))
+      expect(settledWith).toEqual([["edit-0", "edit-1"]])
     } finally {
       registry.dispose()
     }

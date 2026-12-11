@@ -1,8 +1,11 @@
 import type { TicketId } from "@pp/shared"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
 import { Keys, projectScope } from "@/api/keys"
 import { query } from "@/api/query"
+
+import { ticketRequest, updateTicketDetail } from "./ticketDetail"
 
 export const descriptionHistoryRequest = (
   orgSlug: string,
@@ -59,4 +62,30 @@ export const ticketDescriptionHistory = Atom.family(
 
 export const ticketDescriptionRevision = Atom.family(
   (req: DescriptionRevisionRequest) => Atom.optimistic(revisionQuery(req))
+)
+
+const behindSource = <A, E>(
+  source: AsyncResult.AsyncResult<A, E>,
+  shown: AsyncResult.AsyncResult<A, E>
+) =>
+  source.waiting ||
+  (AsyncResult.isSuccess(source) &&
+    (!AsyncResult.isSuccess(shown) || shown.value !== source.value))
+
+export const descriptionHistorySettling = Atom.family(
+  (req: DescriptionHistoryRequest) =>
+    Atom.readable((get) => {
+      const { orgSlug, slug, id } = req.params
+      return (
+        get(updateTicketDetail(ticketRequest(orgSlug, slug, id))).waiting ||
+        behindSource(get(historyQuery(req)), get(ticketDescriptionHistory(req)))
+      )
+    })
+)
+
+export const descriptionRevisionSettling = Atom.family(
+  (req: DescriptionRevisionRequest) =>
+    Atom.readable((get) =>
+      behindSource(get(revisionQuery(req)), get(ticketDescriptionRevision(req)))
+    )
 )

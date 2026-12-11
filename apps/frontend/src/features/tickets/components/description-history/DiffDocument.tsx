@@ -1,317 +1,275 @@
-import { Checkbox } from "@pp/ui/checkbox"
 import { BlockFrame } from "@pp/ui/editor/blocks/block-frame"
 import { MarkdownSegment } from "@pp/ui/editor/markdown"
-import { useId, type ReactNode } from "react"
+import { FigmaTargetContext } from "@pp/ui/editor/markdown-figma"
+import type { TicketTarget } from "@pp/ui/editor/services"
+import { cn } from "@pp/ui/lib/utils"
+import { Fragment, useId, type ReactNode } from "react"
 
-import {
-  groupInlineLines,
-  sameRunMarkdown,
-  type DescriptionDiff,
-  type DiffRun,
-  type DiffSection,
-  type DiffUnit,
-  type InlineLineGroup,
-  type UnitChange
+import type {
+  DescriptionDiff,
+  DiffElement,
+  LineGroup
 } from "@/features/tickets/lib/descriptionDiff"
-import { m } from "@/paraglide/messages"
+import type { DiffLine } from "@/features/tickets/lib/descriptionPieces"
 
-import { GroupedInlineParts, GutterBar, InlineParts } from "./InlineDiff"
+import { DiffList } from "./DiffList"
+import { ChangeLabel, GutterBar, InlineParts } from "./InlineDiff"
 
-const ROW_TONES = {
-  added: "-mx-2 rounded-md bg-foreground/7 px-2 py-0.5",
-  removed:
-    "-mx-2 rounded-md bg-destructive/10 px-2 py-0.5 text-destructive line-through **:text-destructive",
-  modified: ""
-} as const
-const CHANGE_LABELS = {
-  added: m.tickets_history_line_added,
-  removed: m.tickets_history_line_removed,
-  modified: m.tickets_history_line_changed
-} as const
+type Whole = Extract<DiffElement, { kind: "unit" | "opaque" }>
+
 const HEADINGS = ["h1", "h2", "h3", "h4", "h5", "h6"] as const
+
+const isWhole = (element: DiffElement | undefined): element is Whole =>
+  element?.kind === "unit" || element?.kind === "opaque"
+
+const sameRun = (a: DiffElement | undefined, b: DiffElement | undefined) =>
+  isWhole(a) && isWhole(b) && a.hunk.index === b.hunk.index
+
+const gapAbove = (previous: Whole, element: Whole, inBlock: boolean) => {
+  if (inBlock) return "12px"
+  if (
+    (element.kind === "opaque" && element.unit.kind === "rule") ||
+    (previous.kind === "opaque" && previous.unit.kind === "rule")
+  )
+    return "24px"
+  if (element.kind === "unit" && element.unit.kind === "heading")
+    return element.unit.level <= 2 ? "24px" : "20px"
+  return previous.kind === "unit" && previous.unit.kind === "heading"
+    ? "8px"
+    : "12px"
+}
 
 export function DiffDocument({
   diff,
   activeHunk,
-  fromReferences = "",
-  toReferences = ""
+  target,
+  fromReferences,
+  toReferences
 }: Readonly<{
   diff: DescriptionDiff
-  activeHunk: number
-  fromReferences?: string
-  toReferences?: string
+  activeHunk: number | null
+  target: TicketTarget
+  fromReferences: string
+  toReferences: string
 }>) {
   const id = useId()
   return (
-    <div className="prose-md">
-      {diff.sections.map((section) =>
-        section.blockType === null ? (
-          <Runs
-            key={section.key}
-            id={`${id}-${section.key}`}
-            runs={section.runs}
-            activeHunk={activeHunk}
-            fromReferences={fromReferences}
-            toReferences={toReferences}
-          />
-        ) : (
-          <BlockSection
-            key={section.key}
-            id={`${id}-${section.key}`}
-            section={section}
-            blockType={section.blockType}
-            activeHunk={activeHunk}
-            fromReferences={fromReferences}
-            toReferences={toReferences}
-          />
-        )
-      )}
-    </div>
-  )
-}
-
-function BlockSection({
-  id,
-  section,
-  blockType,
-  activeHunk,
-  fromReferences,
-  toReferences
-}: Readonly<{
-  id: string
-  section: DiffSection
-  blockType: string
-  activeHunk: number
-  fromReferences: string
-  toReferences: string
-}>) {
-  return (
-    <BlockFrame blockType={blockType}>
-      <Runs
-        id={id}
-        runs={section.runs}
-        activeHunk={activeHunk}
-        fromReferences={fromReferences}
-        toReferences={toReferences}
-      />
-    </BlockFrame>
-  )
-}
-
-function Runs({
-  id,
-  runs,
-  activeHunk,
-  fromReferences,
-  toReferences
-}: Readonly<{
-  id: string
-  runs: ReadonlyArray<DiffRun>
-  activeHunk: number
-  fromReferences: string
-  toReferences: string
-}>) {
-  return runs.map((run) => {
-    if (run.kind === "same")
-      return (
-        <MarkdownSegment
-          key={`same-${run.units[0]?.line}`}
-          text={sameRunMarkdown(run.units)}
-          morphId={`${id}-${run.units[0]?.line}`}
-          references={toReferences}
-        />
-      )
-    const single = run.changes.length === 1 ? run.changes[0] : undefined
-    const lineGroups =
-      single?.change === "modified" && single.unit.kind === "paragraph"
-        ? groupInlineLines(single.parts)
-        : null
-    const active = run.index === activeHunk
-    return (
-      <div
-        key={`hunk-${run.index}`}
-        data-change-hunk={lineGroups === null ? run.index : undefined}
-        className="relative flex flex-col gap-1.5 [&_.task-list-item]:my-0"
-      >
-        {lineGroups === null && <GutterBar tone={run.tone} active={active} />}
-        {run.changes.map((change) => {
-          const key = `${change.change}-${change.unit.line}`
-          return (
-            <ChangeRow
-              key={key}
-              id={`${id}-${key}`}
-              change={change}
-              lineGroups={lineGroups}
-              hunkIndex={run.index}
-              active={active}
-              references={
-                change.change === "removed" ? fromReferences : toReferences
-              }
+    <FigmaTargetContext value={target}>
+      <div className="prose-md">
+        {diff.sections.map((section) => {
+          const elements = (
+            <Elements
+              id={`${id}-${section.key}`}
+              elements={section.elements}
+              inBlock={section.blockType !== null}
+              activeHunk={activeHunk}
+              fromReferences={fromReferences}
+              toReferences={toReferences}
             />
+          )
+          return section.blockType === null ? (
+            <Fragment key={section.key}>{elements}</Fragment>
+          ) : (
+            <BlockFrame key={section.key} blockType={section.blockType}>
+              {elements}
+            </BlockFrame>
           )
         })}
       </div>
+    </FigmaTargetContext>
+  )
+}
+
+function Elements({
+  id,
+  elements,
+  inBlock,
+  activeHunk,
+  fromReferences,
+  toReferences
+}: Readonly<{
+  id: string
+  elements: ReadonlyArray<DiffElement>
+  inBlock: boolean
+  activeHunk: number | null
+  fromReferences: string
+  toReferences: string
+}>) {
+  return elements.map((element, index) => {
+    const morphId = `${id}-${element.key}`
+    switch (element.kind) {
+      case "same":
+        return (
+          <MarkdownSegment
+            key={element.key}
+            text={element.markdown}
+            morphId={morphId}
+            references={toReferences}
+          />
+        )
+      case "lines":
+        return (
+          <ChangedLines
+            key={element.key}
+            groups={element.groups}
+            activeHunk={activeHunk}
+          />
+        )
+      case "list":
+        return (
+          <DiffList
+            key={element.key}
+            ordered={element.ordered}
+            items={element.items}
+            activeHunk={activeHunk}
+          />
+        )
+      default: {
+        const previous = elements[index - 1]
+        const joined = sameRun(previous, element) && isWhole(previous)
+        const bar = (
+          <GutterBar
+            tone={element.hunk.tone}
+            active={element.hunk.index === activeHunk}
+            joinAbove={
+              joined ? gapAbove(previous, element, inBlock) : undefined
+            }
+            joinBelow={sameRun(element, elements[index + 1])}
+          />
+        )
+        const hunkAttr = joined ? undefined : element.hunk.index
+        return element.kind === "unit" ? (
+          <ChangedUnit
+            key={element.key}
+            element={element}
+            bar={bar}
+            hunk={hunkAttr}
+          />
+        ) : (
+          <div
+            key={element.key}
+            data-change-hunk={hunkAttr}
+            className={cn(
+              "relative rounded-2xl outline-2 outline-offset-2",
+              element.change === "added"
+                ? "outline-foreground/11"
+                : "outline-destructive/25"
+            )}
+          >
+            {bar}
+            <ChangeLabel change={element.change} />
+            <div className={cn(element.change === "removed" && "opacity-55")}>
+              <MarkdownSegment
+                text={element.unit.markdown}
+                morphId={morphId}
+                references={
+                  element.change === "removed" ? fromReferences : toReferences
+                }
+              />
+            </div>
+          </div>
+        )
+      }
+    }
+  })
+}
+
+function ChangedUnit({
+  element,
+  bar,
+  hunk
+}: Readonly<{
+  element: Extract<DiffElement, { kind: "unit" }>
+  bar: ReactNode
+  hunk: number | undefined
+}>) {
+  const content = (
+    <>
+      {bar}
+      <ChangeLabel change={element.change} />
+      <InlineParts parts={element.parts} />
+    </>
+  )
+  const { unit } = element
+  if (unit.kind === "heading") {
+    const Heading = HEADINGS[unit.level - 1] ?? "h6"
+    return (
+      <Heading data-change-hunk={hunk} className="relative">
+        {content}
+      </Heading>
+    )
+  }
+  if (unit.kind === "quote")
+    return (
+      <blockquote data-change-hunk={hunk} className="relative">
+        <p className="break-words">{content}</p>
+      </blockquote>
+    )
+  return (
+    <p data-change-hunk={hunk} className="relative break-words">
+      {content}
+    </p>
+  )
+}
+
+function GapRows({ count }: Readonly<{ count: number }>) {
+  return count === 0 ? null : (
+    <span aria-hidden className="block" style={{ height: `${count}lh` }} />
+  )
+}
+
+function LineRows({
+  lines,
+  skipFirstGap = false
+}: Readonly<{ lines: ReadonlyArray<DiffLine>; skipFirstGap?: boolean }>) {
+  let row = 0
+  return lines.map((line) => {
+    row += 1
+    return (
+      <Fragment key={`line-${row}`}>
+        <GapRows count={row === 1 && skipFirstGap ? 0 : line.gap} />
+        <span className="block">
+          <InlineParts parts={line.parts} />
+        </span>
+      </Fragment>
     )
   })
 }
 
-const listDepthOf = (unit: DiffUnit) =>
-  unit.kind === "task" || unit.kind === "bullet" || unit.kind === "ordered"
-    ? unit.depth
-    : 0
+const keyedGroups = (groups: ReadonlyArray<LineGroup>) =>
+  groups.map((group, index) => ({
+    group,
+    key:
+      group.hunk === null
+        ? `same-after-${groups[index - 1]?.hunk?.index ?? "start"}`
+        : `hunk-${group.hunk.index}`
+  }))
 
-function ChangeRow({
-  id,
-  change,
-  lineGroups,
-  hunkIndex,
-  active,
-  references
-}: Readonly<{
-  id: string
-  change: UnitChange
-  lineGroups: ReadonlyArray<InlineLineGroup> | null
-  hunkIndex: number
-  active: boolean
-  references: string
-}>) {
-  const label = (
-    <span className="sr-only">{CHANGE_LABELS[change.change]()} </span>
-  )
-  if (
-    change.change !== "modified" ||
-    change.unit.kind === "code" ||
-    change.unit.kind === "table"
-  ) {
-    const depth = listDepthOf(change.unit)
-    return (
-      <div className={ROW_TONES[change.change]}>
-        {label}
-        <div
-          style={
-            depth > 0 ? { marginInlineStart: `${depth * 1.4}em` } : undefined
-          }
-        >
-          <MarkdownSegment
-            text={
-              depth > 0 ? change.unit.source.trimStart() : change.unit.source
-            }
-            morphId={id}
-            references={references}
-          />
-        </div>
-      </div>
-    )
-  }
-  const checkedChanged =
-    change.from.kind === "task" &&
-    change.unit.kind === "task" &&
-    change.from.checked !== change.unit.checked
-  const structureOnly = change.parts.every((part) => part.kind === "same")
+function ChangedLines({
+  groups,
+  activeHunk
+}: Readonly<{ groups: ReadonlyArray<LineGroup>; activeHunk: number | null }>) {
   return (
-    <div
-      className={
-        checkedChanged || structureOnly ? ROW_TONES.added : ROW_TONES.modified
-      }
-    >
-      <UnitBody unit={change.unit}>
-        {label}
-        {lineGroups !== null ? (
-          <GroupedInlineParts
-            groups={lineGroups}
-            hunkIndex={hunkIndex}
-            active={active}
-          />
-        ) : (
-          <InlineParts parts={change.parts} />
-        )}
-      </UnitBody>
-    </div>
+    <p className="break-words">
+      {keyedGroups(groups).map(({ group, key }) => {
+        if (group.hunk === null)
+          return <LineRows key={key} lines={group.lines} />
+        return (
+          <Fragment key={key}>
+            <GapRows count={group.lines[0]?.gap ?? 0} />
+            <span
+              data-change-hunk={group.hunk.index}
+              className="relative block"
+            >
+              <GutterBar
+                tone={group.hunk.tone}
+                active={group.hunk.index === activeHunk}
+              />
+              <LineRows lines={group.lines} skipFirstGap />
+            </span>
+          </Fragment>
+        )
+      })}
+    </p>
   )
-}
-
-function TaskItem({
-  depth,
-  checked,
-  children
-}: Readonly<{ depth: number; checked: boolean; children: ReactNode }>) {
-  const labelId = useId()
-  return (
-    <ul
-      className="contains-task-list"
-      style={depth > 0 ? { marginInlineStart: `${depth * 1.4}em` } : undefined}
-    >
-      <li className="task-list-item">
-        <Checkbox
-          checked={checked}
-          readOnly
-          tabIndex={-1}
-          aria-labelledby={labelId}
-        />
-        <span id={labelId} className="break-words">
-          {children}
-        </span>
-      </li>
-    </ul>
-  )
-}
-
-function UnitBody({
-  unit,
-  children
-}: Readonly<{
-  unit: Exclude<DiffUnit, Readonly<{ kind: "code" | "table" }>>
-  children: ReactNode
-}>) {
-  switch (unit.kind) {
-    case "heading": {
-      const Heading = HEADINGS[unit.level - 1] ?? "h6"
-      return <Heading>{children}</Heading>
-    }
-    case "quote":
-      return (
-        <blockquote>
-          <p>{children}</p>
-        </blockquote>
-      )
-    case "paragraph":
-      return <p className="break-words">{children}</p>
-    case "task":
-      return (
-        <TaskItem depth={unit.depth} checked={unit.checked}>
-          {children}
-        </TaskItem>
-      )
-    case "bullet":
-      return (
-        <ul
-          style={
-            unit.depth > 0
-              ? { marginInlineStart: `${unit.depth * 1.4}em` }
-              : undefined
-          }
-        >
-          <li className="break-words">{children}</li>
-        </ul>
-      )
-    default:
-      return (
-        <div
-          className="flex items-baseline gap-2"
-          style={
-            unit.depth > 0
-              ? { marginInlineStart: `${unit.depth * 1.4}em` }
-              : undefined
-          }
-        >
-          <span
-            aria-hidden
-            className="shrink-0 text-muted-foreground tabular-nums"
-          >
-            {unit.marker}
-          </span>
-          <span className="min-w-0 break-words">{children}</span>
-        </div>
-      )
-  }
 }
