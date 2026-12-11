@@ -1,5 +1,10 @@
 import { parseTicketBlocks, stripHints, TicketBlockSegment } from "@pp/shared"
 
+import {
+  collectReferenceDefinitions,
+  expandReferences
+} from "./markdownReferences"
+
 export type DiffUnit = Readonly<{ line: number; markdown: string }> &
   (
     | Readonly<{ kind: "heading"; level: number; text: string }>
@@ -30,6 +35,7 @@ const QUOTE = /^ {0,3}>\s?(.*)$/u
 const TABLE_DELIMITER =
   /^ {0,3}\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$/u
 const REFERENCE_DEFINITION = /^ {0,3}\[[^\]]+\]:[ \t]*\S/u
+const INDENTED_CODE = /^(?: {4}|\t)/u
 const HAS_IMAGE = /!\[[^\]]*\]\([^)]+\)/u
 
 export const isList = (unit: DiffUnit | undefined): unit is ListUnit =>
@@ -145,15 +151,21 @@ const listHead = (line: string) => {
 
 const finish = (
   draft: Draft,
-  ordinalFor: (depth: number, start: number) => number
+  ordinalFor: (depth: number, start: number) => number,
+  refs: ReadonlyMap<string, string>
 ) => {
-  if (draft.kind !== "text")
+  if (draft.kind !== "text") {
+    const lines = draft.source
+    let end = lines.length
+    if (draft.kind === "code" && draft.fence === null)
+      while (end > 0 && (lines[end - 1]?.trim() ?? "") === "") end -= 1
     return {
       kind: draft.kind,
       line: draft.line,
-      markdown: draft.source.join("\n")
+      markdown: lines.slice(0, end).join("\n")
     } satisfies DiffUnit
-  const text = visualText(draft.content)
+  }
+  const text = expandReferences(visualText(draft.content), refs)
   const { head, line } = draft
   switch (head.kind) {
     case "paragraph":
@@ -213,7 +225,10 @@ const finish = (
   }
 }
 
-export function parseUnits(markdown: string) {
+export function parseUnits(
+  markdown: string,
+  refs: ReadonlyMap<string, string> = collectReferenceDefinitions(markdown)
+) {
   const lines = markdown.replace(/\r\n?/gu, "\n").split("\n")
   const units: Array<DiffUnit> = []
   const counters: Array<number> = []
@@ -231,24 +246,30 @@ export function parseUnits(markdown: string) {
   let open: Draft | null = null
   const close = () => {
     if (open === null) return
-    const unit = finish(open, ordinalFor)
+    const unit = finish(open, ordinalFor, refs)
     if (unit !== null) push(unit)
     open = null
   }
   for (const [at, line] of lines.entries()) {
     const current: Draft | null = open
     if (current?.kind === "code") {
-      current.source.push(line)
-      const closing = FENCE.exec(line)?.[1]
-      if (
-        closing !== undefined &&
-        current.fence !== null &&
-        closing[0] === current.fence[0] &&
-        closing.length >= current.fence.length &&
-        line.trim() === closing
-      )
-        close()
-      continue
+      if (current.fence !== null) {
+        current.source.push(line)
+        const closing = FENCE.exec(line)?.[1]
+        if (
+          closing !== undefined &&
+          closing[0] === current.fence[0] &&
+          closing.length >= current.fence.length &&
+          line.trim() === closing
+        )
+          close()
+        continue
+      }
+      if (line.trim() === "" || INDENTED_CODE.test(line)) {
+        current.source.push(line)
+        continue
+      }
+      close()
     }
     if (line.trim() === "") {
       close()
@@ -267,7 +288,10 @@ export function parseUnits(markdown: string) {
       }
       const setext = head.kind === "paragraph" ? SETEXT.exec(line) : null
       if (setext !== null) {
-        const text = visualText(current.content).replace(/\n+/gu, " ")
+        const text = expandReferences(
+          visualText(current.content).replace(/\n+/gu, " "),
+          refs
+        )
         const level = setext[1]?.startsWith("=") ? 1 : 2
         push({
           kind: "heading",
@@ -298,6 +322,10 @@ export function parseUnits(markdown: string) {
       open = { kind: "code", line: at, source: [line], fence }
       continue
     }
+    if (INDENTED_CODE.test(line)) {
+      open = { kind: "code", line: at, source: [line], fence: null }
+      continue
+    }
     if (isTableStart(line, lines[at + 1])) {
       open = { kind: "table", line: at, source: [line], fence: null }
       continue
@@ -305,7 +333,7 @@ export function parseUnits(markdown: string) {
     if (REFERENCE_DEFINITION.test(line)) continue
     const heading = HEADING.exec(line)
     if (heading !== null) {
-      const text = heading[2] ?? ""
+      const text = expandReferences(heading[2] ?? "", refs)
       const level = heading[1]?.length ?? 1
       push({
         kind: "heading",
@@ -355,12 +383,14 @@ export type DocumentSection = Readonly<{
   units: ReadonlyArray<DiffUnit>
 }>
 
-export const documentSections = (markdown: string) =>
-  parseTicketBlocks(markdown).map((segment) =>
+export const documentSections = (markdown: string) => {
+  const refs = collectReferenceDefinitions(markdown)
+  return parseTicketBlocks(markdown).map((segment) =>
     TicketBlockSegment.$is("block")(segment)
       ? {
           blockType: segment.type,
-          units: parseUnits(stripHints(segment.content))
+          units: parseUnits(stripHints(segment.content), refs)
         }
-      : { blockType: null, units: parseUnits(segment.text) }
+      : { blockType: null, units: parseUnits(segment.text, refs) }
   ) satisfies ReadonlyArray<DocumentSection>
+}

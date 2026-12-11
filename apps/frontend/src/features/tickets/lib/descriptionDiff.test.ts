@@ -324,4 +324,31 @@ describe("diffDescription", () => {
       ]
     ])
   })
+
+  it("keeps indented code blocks as code units instead of normalizing them as prose", () => {
+    const body = "Intro\n\n    # shell comment\n    echo hi"
+    const diff = diffDescription(body, body)
+    expect(diff.hunkCount).toBe(0)
+    expect(diff.sections[0]?.elements).toEqual([
+      expect.objectContaining({
+        kind: "same",
+        markdown: "Intro\n\n    # shell comment\n    echo hi"
+      })
+    ])
+  })
+
+  it("surfaces changes to reference link definitions in the diff", () => {
+    const diff = diffDescription(
+      "[Spec][s]\n\n[s]: https://old.example",
+      "[Spec][s]\n\n[s]: https://new.example"
+    )
+    expect(diff.hunkCount).toBe(1)
+  })
+
+  it("bounds pairing work when many unrelated paragraphs are replaced", () => {
+    const from = Array.from({ length: 600 }, (_, i) => `old${i}`).join("\n\n")
+    const to = Array.from({ length: 600 }, (_, i) => `new${i}`).join("\n\n")
+    const diff = diffDescription(from, to)
+    expect(diff.hunkCount).toBe(1)
+  })
 })

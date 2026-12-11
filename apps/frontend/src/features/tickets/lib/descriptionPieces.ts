@@ -159,16 +159,26 @@ const comparable = (a: Atom, b: Atom) =>
   isText(b.unit) &&
   (a.unit.kind === b.unit.kind || (isList(a.unit) && isList(b.unit)))
 
+const MAX_PAIR_COMPARISONS = 2_000
+
 const paired = (removed: ReadonlyArray<Atom>, added: ReadonlyArray<Atom>) => {
   const steps: Array<Step> = []
   let next = 0
+  let comparisons = 0
   for (const from of removed) {
-    const match = added.findIndex(
-      (to, index) =>
-        index >= next &&
-        comparable(from, to) &&
-        similarity(from.text, to.text) >= SIMILAR
-    )
+    let match = -1
+    if (comparisons < MAX_PAIR_COMPARISONS) {
+      for (let index = next; index < added.length; index += 1) {
+        const to = added[index]
+        if (to === undefined || !comparable(from, to)) continue
+        comparisons += 1
+        if (similarity(from.text, to.text) >= SIMILAR) {
+          match = index
+          break
+        }
+        if (comparisons >= MAX_PAIR_COMPARISONS) break
+      }
+    }
     if (match === -1) {
       steps.push({ kind: "removed", from })
       continue
