@@ -11,7 +11,6 @@ import { Button } from "@pp/ui/button"
 import { Composer } from "@pp/ui/composer"
 import { Input } from "@pp/ui/input"
 import { Popover, PopoverClose } from "@pp/ui/popover"
-import { SegmentedTabs } from "@pp/ui/segmented-tabs"
 import * as Result from "effect/reactivity/AsyncResult"
 import { generateKeyBetween } from "fractional-indexing"
 import {
@@ -35,6 +34,7 @@ import {
   viewsRequest
 } from "@/features/views/atoms/views"
 import { ViewIcon } from "@/features/views/components/ViewIcon"
+import { ViewScopeSelect } from "@/features/views/components/ViewScopeSelect"
 import { useOpenView } from "@/features/views/hooks/useOpenView"
 import type { SavedView } from "@/features/views/lib/savedViews"
 import { useProjectActor } from "@/hooks/useActor"
@@ -142,16 +142,11 @@ function ViewForm({
             onIcon={(icon) => patch({ icon })}
             onColor={(color) => patch({ color })}
           />
-          {scopes.length > 1 && (
-            <SegmentedTabs
-              variant="inline"
-              aria-label={m.project_views_scope_aria()}
-              items={[
-                { key: "shared", label: m.project_views_scope_shared() },
-                { key: "personal", label: m.project_views_scope_personal() }
-              ]}
+          {scopes.length > 0 && (
+            <ViewScopeSelect
               value={scope}
-              onValueChange={setScope}
+              scopes={scopes}
+              onChange={setScope}
             />
           )}
           <Composer.Actions>
