@@ -87,7 +87,11 @@ const feedLayer = (
           },
           descriptionEdits: () => unexpected("TicketActivity.descriptionEdits"),
           copyDescriptionHistory: () =>
-            unexpected("TicketActivity.copyDescriptionHistory")
+            unexpected("TicketActivity.copyDescriptionHistory"),
+          descriptionSnapshotTexts: () =>
+            unexpected("TicketActivity.descriptionSnapshotTexts"),
+          pruneDescriptionHistory: () =>
+            unexpected("TicketActivity.pruneDescriptionHistory")
         }),
         Layer.succeed(TicketDocs.TicketDocs, {
           listIds: () => unexpected("TicketDocs.listIds"),

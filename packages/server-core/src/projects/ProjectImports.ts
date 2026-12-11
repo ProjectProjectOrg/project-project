@@ -107,6 +107,15 @@ const RETENTION_DAYS = 30
 const DOCUMENT_BATCH_SIZE = 50
 const SAFE_PATH = /^(?!.*\.\.)[A-Za-z0-9_-][A-Za-z0-9_./-]*$/
 
+const isAllowedMarkdownPath = (path: string) => {
+  if (!SAFE_PATH.test(path)) return false
+  const first = path
+    .split("/")
+    .find((segment) => segment !== "" && segment !== ".")
+  if (first === "history") return DESCRIPTION_HISTORY_FILE.test(path)
+  return true
+}
+
 const decodeVersion = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Struct({ formatVersion: Schema.Int }))
 )
@@ -484,7 +493,7 @@ const make = Effect.gen(function* () {
       }
       if (name.startsWith(`${PROJECT_EXPORT_MARKDOWN_DIR}/`)) {
         const path = name.slice(PROJECT_EXPORT_MARKDOWN_DIR.length + 1)
-        if (!SAFE_PATH.test(path)) return yield* invalid("unsafe_path")
+        if (!isAllowedMarkdownPath(path)) return yield* invalid("unsafe_path")
         const bytes = yield* readEntry(
           entry.body,
           entry.header.size,
@@ -888,7 +897,7 @@ const make = Effect.gen(function* () {
         orgSlug,
         projectSlug: configuration.slug,
         documents: plan.documents,
-        isAllowedPath: (path) => SAFE_PATH.test(path)
+        isAllowedPath: isAllowedMarkdownPath
       },
       lockAttempt(id, attempt)
     ).pipe(asFailure)

@@ -613,12 +613,21 @@ const make = Effect.gen(function* () {
     return Effect.all(
       [
         either(hasAttachmentRefs)
-          ? attachments.reconcileTicket(
-              project.orgSlug,
-              project.slug,
-              document.id,
-              ticketFileBody(document.body, document.commentsRegion)
-            )
+          ? ticketActivity
+              .descriptionSnapshotTexts(project, document.id)
+              .pipe(
+                Effect.flatMap((snapshots) =>
+                  attachments.reconcileTicket(
+                    project.orgSlug,
+                    project.slug,
+                    document.id,
+                    [
+                      ticketFileBody(document.body, document.commentsRegion),
+                      ...snapshots
+                    ].join("\n\n")
+                  )
+                )
+              )
           : Effect.void,
         either(hasFigmaRefs)
           ? figmaLinks.reconcileTicket(

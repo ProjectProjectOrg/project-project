@@ -68,6 +68,21 @@ export const ticketBodyDraft = Atom.family((_req: TicketRequest) =>
   Atom.make<string | null>(null).pipe(Atom.setIdleTTL("10 minutes"))
 )
 
+const bodyWriteEpochs = new Map<string, number>()
+
+const bodyWriteKey = (req: TicketRequest) =>
+  `${req.params.orgSlug}/${req.params.slug}/${req.params.id}`
+
+export const bodyWriteEpoch = (req: TicketRequest) =>
+  bodyWriteEpochs.get(bodyWriteKey(req)) ?? 0
+
+export const advanceBodyWriteEpoch = (req: TicketRequest) => {
+  const key = bodyWriteKey(req)
+  const next = (bodyWriteEpochs.get(key) ?? 0) + 1
+  bodyWriteEpochs.set(key, next)
+  return next
+}
+
 export const ticketReadEditFailed = Atom.family((_req: TicketRequest) =>
   Atom.make(false).pipe(Atom.setIdleTTL("10 minutes"))
 )

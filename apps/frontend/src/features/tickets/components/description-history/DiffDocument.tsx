@@ -119,9 +119,12 @@ function Elements({
         return (
           <DiffList
             key={element.key}
+            id={morphId}
             ordered={element.ordered}
             items={element.items}
             activeHunk={activeHunk}
+            fromReferences={fromReferences}
+            toReferences={toReferences}
           />
         )
       default: {

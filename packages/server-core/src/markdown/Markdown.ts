@@ -22,6 +22,7 @@ import {
   contentHash,
   descriptionContent,
   markdownFileContent,
+  MAX_DESCRIPTION_SNAPSHOT_BYTES,
   parseMarkdownFile,
   ticketFileBody
 } from "./fileContent"
@@ -248,6 +249,11 @@ export class Markdown extends Context.Service<
       hashes: ReadonlyArray<string>,
       rewrite?: (body: string) => string
     ) => Effect.Effect<ReadonlyMap<string, ContentHash>, MarkdownError>
+    removeDescriptionSnapshots: (
+      orgSlug: string,
+      slug: string,
+      hashes: ReadonlyArray<string>
+    ) => Effect.Effect<void, MarkdownError>
   }>
 >()("@pp/server-core/markdown/Markdown") {}
 
@@ -1191,7 +1197,8 @@ const make = Effect.gen(function* () {
       yield* ensureSafeOrgAndProject(orgSlug, slug)
       const content = descriptionContent(body)
       const hash = ContentHash.make(contentHash(content))
-      yield* writeSnapshot(historyFilePath(orgSlug, slug, hash), content)
+      if (Buffer.byteLength(content, "utf8") <= MAX_DESCRIPTION_SNAPSHOT_BYTES)
+        yield* writeSnapshot(historyFilePath(orgSlug, slug, hash), content)
       return hash
     }
   )
@@ -1284,6 +1291,28 @@ const make = Effect.gen(function* () {
     return mapped satisfies ReadonlyMap<string, ContentHash>
   })
 
+  const removeDescriptionSnapshots = Effect.fn(
+    "Markdown.removeDescriptionSnapshots"
+  )(function* (orgSlug: string, slug: string, hashes: ReadonlyArray<string>) {
+    yield* ensureSafeOrgAndProject(orgSlug, slug)
+    yield* Effect.forEach(
+      new Set(hashes.filter(isContentHash)),
+      (hash) => {
+        const file = historyFilePath(orgSlug, slug, hash)
+        return fs.remove(file, { force: true }).pipe(
+          Effect.mapError(
+            (cause) =>
+              new MarkdownError({
+                cause,
+                message: `failed to remove ${file}`
+              })
+          )
+        )
+      },
+      { concurrency: 16, discard: true }
+    )
+  })
+
   return Markdown.of({
     projectDir,
     readProjectFile,
@@ -1322,6 +1351,7 @@ const make = Effect.gen(function* () {
     readDescriptionSnapshot,
     existingDescriptionSnapshots,
     copyDescriptionSnapshots,
+    removeDescriptionSnapshots,
     root: absoluteRoot
   })
 })

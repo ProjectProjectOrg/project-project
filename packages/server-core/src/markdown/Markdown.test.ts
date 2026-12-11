@@ -467,4 +467,29 @@ describe("Markdown description snapshots (real fs)", () => {
         )
       }).pipe(Effect.provide(TestLayer))
   )
+
+  it.effect(
+    "preserves leading indentation, skips oversized snapshots, and removes obsolete ones",
+    () =>
+      Effect.gen(function* () {
+        const md = yield* Markdown.Markdown
+        const indented = "\n\n    first\n    second\n\n"
+        const hash = yield* md.saveDescriptionSnapshot("acme", "foo", indented)
+        expect(yield* md.readDescriptionSnapshot("acme", "foo", hash)).toBe(
+          "    first\n    second"
+        )
+        const huge = "x".repeat(600 * 1024)
+        const hugeHash = yield* md.saveDescriptionSnapshot("acme", "foo", huge)
+        expect([
+          ...(yield* md.existingDescriptionSnapshots("acme", "foo", [
+            hash,
+            hugeHash
+          ]))
+        ]).toEqual([hash])
+        yield* md.removeDescriptionSnapshots("acme", "foo", [hash])
+        expect([
+          ...(yield* md.existingDescriptionSnapshots("acme", "foo", [hash]))
+        ]).toEqual([])
+      }).pipe(Effect.provide(TestLayer))
+  )
 })

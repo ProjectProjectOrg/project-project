@@ -15,6 +15,7 @@ import {
 } from "@pp/db/schema"
 import {
   activityPeople,
+  extractAttachmentRefs,
   NotFound,
   resolveLibrary,
   blockLookupFor,
@@ -350,10 +351,18 @@ const make = Effect.gen(function* () {
       rows.imageSlots,
       (r) => r.attachmentId
     )
+    const snapshotAttachmentIds = portableFiles.flatMap((file) =>
+      DESCRIPTION_HISTORY_FILE.test(file.path)
+        ? extractAttachmentRefs(textDecoder.decode(file.bytes))
+            .filter((ref) => ref.orgSlug === orgSlug)
+            .map((ref) => ref.id)
+        : []
+    )
     const attachmentRows = yield* loadAttachmentRows(
       unique([
         ...Object.keys(referencesByAttachment),
-        ...Object.keys(slotsByAttachment)
+        ...Object.keys(slotsByAttachment),
+        ...snapshotAttachmentIds
       ])
     )
     const { connection, stored } = yield* locateAttachments(

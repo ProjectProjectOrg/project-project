@@ -63,6 +63,7 @@ export function TicketDescriptionHistoryPage() {
   const navigate = useNavigate()
   const req = ticketRequest(orgSlug, slug, ticketId)
   const result = useAtomValue(ticketDetail(req))
+  const refreshTicket = useAtomRefresh(ticketDetail(req))
   const project = useProject()
   const library = useAtomValue(
     projectLibraryFor(projectLibraryRequest(orgSlug, slug))
@@ -97,9 +98,13 @@ export function TicketDescriptionHistoryPage() {
             body={m.tickets_not_found_body()}
           />
         )),
-        Match.orElse((failure) => <ErrorPage contained error={failure} />)
+        Match.orElse((failure) => (
+          <ErrorPage contained error={failure} reset={refreshTicket} />
+        ))
       ),
-    onDefect: (defect) => <ErrorPage contained error={defect} />,
+    onDefect: (defect) => (
+      <ErrorPage contained error={defect} reset={refreshTicket} />
+    ),
     onSuccess: ({ value: ticket }) => (
       <LibraryContext
         value={AsyncResult.isSuccess(library) ? library.value : null}

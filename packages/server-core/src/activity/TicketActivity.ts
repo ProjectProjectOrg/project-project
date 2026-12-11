@@ -19,7 +19,17 @@ import {
   TicketActivityChange,
   type ActivityCause
 } from "@pp/shared"
-import { and, desc, eq, inArray, lt, notInArray, or, sql } from "drizzle-orm"
+import {
+  and,
+  desc,
+  eq,
+  inArray,
+  lt,
+  ne,
+  notInArray,
+  or,
+  sql
+} from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as Crypto from "effect/Crypto"
 import * as DateTime from "effect/DateTime"
@@ -48,6 +58,10 @@ import {
 } from "../subscriptions/subscriptionRows"
 import { actorColumns, actorOf, type StoredActor } from "./actorRow"
 import type { TicketScopedChange } from "./changes"
+import {
+  coalesceDescriptionRevisions,
+  MAX_RETAINED_REVISIONS_PER_TICKET
+} from "./coalesce"
 
 export type ActivityDocument = Readonly<{
   kind: "ticket" | "group"
@@ -118,6 +132,15 @@ export class TicketActivity extends Context.Service<
       ticketIds: ReadonlyArray<string>,
       rewrite?: (body: string) => string
     ) => Effect.Effect<ReadonlyMap<string, string>, Markdown.MarkdownError>
+    descriptionSnapshotTexts: (
+      project: Readonly<{ projectId: string; orgSlug: string; slug: string }>,
+      ticketId: string
+    ) => Effect.Effect<ReadonlyArray<string>>
+    pruneDescriptionHistory: (
+      orgSlug: string,
+      slug: string,
+      ticketId: string
+    ) => Effect.Effect<void>
   }>
 >()("@pp/server-core/activity/TicketActivity") {}
 
@@ -547,6 +570,63 @@ const make = Effect.gen(function* () {
     }
   })
 
+  const hashesOfEdits = (edits: ReadonlyArray<StoredTicketActivity>) => [
+    ...new Set(
+      edits.flatMap(({ change }) =>
+        change.kind === "description_edited"
+          ? [change.fromHash, change.toHash].filter(
+              (hash) => hash !== undefined
+            )
+          : []
+      )
+    )
+  ]
+
+  const pruneUnreferencedSnapshots = Effect.fnUntraced(function* (
+    projectId: string,
+    orgSlug: string,
+    slug: string,
+    candidates: ReadonlyArray<string>,
+    excludeTicketId?: string
+  ) {
+    if (candidates.length === 0) return
+    const stillUsedRows = yield* db
+      .select({ change: ticketActivity.change })
+      .from(ticketActivity)
+      .where(
+        and(
+          eq(ticketActivity.projectId, projectId),
+          excludeTicketId === undefined
+            ? undefined
+            : ne(ticketActivity.ticketId, excludeTicketId),
+          eq(
+            sql<string>`${ticketActivity.change}->>'kind'`,
+            "description_edited"
+          ),
+          or(
+            inArray(sql<string>`${ticketActivity.change}->>'fromHash'`, [
+              ...candidates
+            ]),
+            inArray(sql<string>`${ticketActivity.change}->>'toHash'`, [
+              ...candidates
+            ])
+          )
+        )
+      )
+      .pipe(Effect.orDie)
+    const stillUsed = new Set<string>()
+    for (const row of stillUsedRows) {
+      if (row.change.kind !== "description_edited") continue
+      if (row.change.fromHash !== undefined) stillUsed.add(row.change.fromHash)
+      if (row.change.toHash !== undefined) stillUsed.add(row.change.toHash)
+    }
+    const obsolete = candidates.filter((hash) => !stillUsed.has(hash))
+    if (obsolete.length > 0)
+      yield* markdown
+        .removeDescriptionSnapshots(orgSlug, slug, obsolete)
+        .pipe(Effect.ignore)
+  })
+
   const removeTicket = Effect.fn("TicketActivity.removeTicket")(function* (
     orgSlug: string,
     slug: string,
@@ -554,6 +634,9 @@ const make = Effect.gen(function* () {
   ) {
     const projectId = yield* projectIdOf(orgSlug, slug)
     if (projectId === null) return
+    const candidates = hashesOfEdits(
+      yield* descriptionEdits(projectId, [ticketId])
+    )
     yield* db
       .delete(ticketActivity)
       .where(
@@ -573,6 +656,7 @@ const make = Effect.gen(function* () {
         )
       )
       .pipe(Effect.orDie)
+    yield* pruneUnreferencedSnapshots(projectId, orgSlug, slug, candidates)
   })
 
   const page = Effect.fn("TicketActivity.page")(function* (
@@ -643,14 +727,54 @@ const make = Effect.gen(function* () {
       source.slug,
       destination.orgSlug,
       destination.slug,
-      edits.flatMap(({ change }) =>
-        change.kind === "description_edited"
-          ? [change.fromHash, change.toHash].filter(
-              (hash) => hash !== undefined
-            )
-          : []
-      ),
+      hashesOfEdits(edits),
       rewrite
+    )
+  })
+
+  const descriptionSnapshotTexts = Effect.fn(
+    "TicketActivity.descriptionSnapshotTexts"
+  )(function* (
+    project: Readonly<{ projectId: string; orgSlug: string; slug: string }>,
+    ticketId: string
+  ) {
+    const hashes = hashesOfEdits(
+      yield* descriptionEdits(project.projectId, [ticketId])
+    )
+    const texts = yield* Effect.forEach(
+      hashes,
+      (hash) =>
+        markdown
+          .readDescriptionSnapshot(project.orgSlug, project.slug, hash)
+          .pipe(Effect.option),
+      { concurrency: 16 }
+    )
+    return texts.flatMap((text) => (Option.isSome(text) ? [text.value] : []))
+  })
+
+  const pruneDescriptionHistory = Effect.fn(
+    "TicketActivity.pruneDescriptionHistory"
+  )(function* (orgSlug: string, slug: string, ticketId: string) {
+    const projectId = yield* projectIdOf(orgSlug, slug)
+    if (projectId === null) return
+    const edits = yield* descriptionEdits(projectId, [ticketId])
+    const allHashes = hashesOfEdits(edits)
+    if (allHashes.length === 0) return
+    const retained = new Set<string>()
+    for (const revision of coalesceDescriptionRevisions(edits).slice(
+      0,
+      MAX_RETAINED_REVISIONS_PER_TICKET
+    )) {
+      if (revision.fromHash !== null) retained.add(revision.fromHash)
+      if (revision.toHash !== null) retained.add(revision.toHash)
+    }
+    const dropped = allHashes.filter((hash) => !retained.has(hash))
+    yield* pruneUnreferencedSnapshots(
+      projectId,
+      orgSlug,
+      slug,
+      dropped,
+      ticketId
     )
   })
 
@@ -727,7 +851,9 @@ const make = Effect.gen(function* () {
     removeTicket,
     page,
     descriptionEdits,
-    copyDescriptionHistory
+    copyDescriptionHistory,
+    descriptionSnapshotTexts,
+    pruneDescriptionHistory
   })
 })
 

@@ -1,4 +1,5 @@
 import { Checkbox } from "@pp/ui/checkbox"
+import { MarkdownSegment } from "@pp/ui/editor/markdown"
 import { cn } from "@pp/ui/lib/utils"
 import { useId, type CSSProperties, type ReactNode } from "react"
 
@@ -8,6 +9,7 @@ import { ChangeLabel, GutterBar, InlineParts } from "./InlineDiff"
 
 const INDENT_EM = { task: 1.75, bullet: 1.4, ordered: 1.4 } as const
 const ITEM_GAP = { task: "0.3em", bullet: "4px", ordered: "4px" } as const
+const HAS_IMAGE = /!\[[^\]]*\]\(/u
 
 const sameHunk = (a: ListItem | undefined, b: ListItem | undefined) =>
   a !== undefined &&
@@ -16,21 +18,30 @@ const sameHunk = (a: ListItem | undefined, b: ListItem | undefined) =>
   a.hunk.index === b.hunk?.index
 
 export function DiffList({
+  id,
   ordered,
   items,
-  activeHunk
+  activeHunk,
+  fromReferences,
+  toReferences
 }: Readonly<{
+  id: string
   ordered: boolean
   items: ReadonlyArray<ListItem>
   activeHunk: number | null
+  fromReferences: string
+  toReferences: string
 }>) {
   const rows = items.map((item, index) => (
     <Item
       key={`${item.change}-${item.unit.line}`}
+      morphId={`${id}-${item.change}-${item.unit.line}`}
       item={item}
       joined={sameHunk(items[index - 1], item)}
       joinBelow={sameHunk(item, items[index + 1])}
       activeHunk={activeHunk}
+      fromReferences={fromReferences}
+      toReferences={toReferences}
     />
   ))
   if (ordered) return <ol>{rows}</ol>
@@ -46,15 +57,21 @@ export function DiffList({
 }
 
 function Item({
+  morphId,
   item,
   joined,
   joinBelow,
-  activeHunk
+  activeHunk,
+  fromReferences,
+  toReferences
 }: Readonly<{
+  morphId: string
   item: ListItem
   joined: boolean
   joinBelow: boolean
   activeHunk: number | null
+  fromReferences: string
+  toReferences: string
 }>) {
   const labelId = useId()
   const { unit } = item
@@ -65,7 +82,19 @@ function Item({
     style.counterIncrement = "none"
   }
   if (unit.kind === "bullet" && unit.depth > 0) style.listStyleType = "circle"
-  const text: ReactNode = (
+  const hasImage = HAS_IMAGE.test(unit.text)
+  const text: ReactNode = hasImage ? (
+    <>
+      {item.change !== "same" && <ChangeLabel change={item.change} />}
+      <div className={cn(item.change === "removed" && "opacity-55")}>
+        <MarkdownSegment
+          text={unit.text}
+          morphId={morphId}
+          references={item.change === "removed" ? fromReferences : toReferences}
+        />
+      </div>
+    </>
+  ) : (
     <>
       {item.change !== "same" && <ChangeLabel change={item.change} />}
       <InlineParts parts={item.parts} />

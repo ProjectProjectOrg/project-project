@@ -23,6 +23,7 @@ import {
   type DescriptionHistoryRequest
 } from "@/features/tickets/atoms/ticketDescriptionHistory"
 import {
+  advanceBodyWriteEpoch,
   ticketBodyDraft,
   ticketRequest,
   updateTicketDetail
@@ -137,6 +138,7 @@ export function RevisionPane({
       })
   }
   const restore = async (restored: string) => {
+    advanceBodyWriteEpoch(ticketReq)
     const exit = await update({ body: restored })
     if (Exit.isSuccess(exit)) {
       setDraft(null)

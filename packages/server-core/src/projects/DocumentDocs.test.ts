@@ -99,6 +99,8 @@ function makeMarkdown(overrides: Partial<Markdown.Markdown["Service"]>) {
       unexpectedMarkdownCall("existingDescriptionSnapshots"),
     copyDescriptionSnapshots: () =>
       unexpectedMarkdownCall("copyDescriptionSnapshots"),
+    removeDescriptionSnapshots: () =>
+      unexpectedMarkdownCall("removeDescriptionSnapshots"),
     ...overrides
   } satisfies Markdown.Markdown["Service"]
 

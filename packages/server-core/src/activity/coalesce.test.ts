@@ -8,7 +8,7 @@ import * as DateTime from "effect/DateTime"
 import * as Schema from "effect/Schema"
 import { describe, expect, it } from "vitest"
 
-import { coalesceActivity } from "./coalesce"
+import { coalesceActivity, coalesceDescriptionRevisions } from "./coalesce"
 import type * as TicketActivity from "./TicketActivity"
 
 const status = Schema.decodeUnknownSync(TicketStatus)
@@ -167,6 +167,38 @@ describe("coalesceActivity", () => {
     expect(coalesceActivity(newestFirst([manual, remapped]))).toEqual([
       remapped,
       manual
+    ])
+  })
+})
+
+describe("coalesceDescriptionRevisions", () => {
+  const hash = (ch: string) => ch.repeat(64)
+
+  it("keeps a restore to an older version separate from the current autosave session", () => {
+    const initial = entry(0, {
+      kind: "description_edited",
+      fromHash: hash("a"),
+      toHash: hash("c")
+    })
+    const edit = entry(20 * 60, {
+      kind: "description_edited",
+      fromHash: hash("c"),
+      toHash: hash("d")
+    })
+    const restore = entry(21 * 60, {
+      kind: "description_edited",
+      fromHash: hash("d"),
+      toHash: hash("a")
+    })
+    const revisions = coalesceDescriptionRevisions(
+      newestFirst([initial, edit, restore])
+    )
+    expect(
+      revisions.map((revision) => [revision.fromHash, revision.toHash])
+    ).toEqual([
+      [hash("d"), hash("a")],
+      [hash("c"), hash("d")],
+      [hash("a"), hash("c")]
     ])
   })
 })

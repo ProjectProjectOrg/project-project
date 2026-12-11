@@ -711,6 +711,10 @@ const make = Effect.gen(function* () {
                 commentsChanged: current.commentsRegion !== next.commentsRegion
               }
             )
+            if (changes.some((change) => change.kind === "description_edited"))
+              yield* ticketActivity
+                .pruneDescriptionHistory(orgSlug, slug, next.id)
+                .pipe(Effect.ignore)
             if (onPersist) yield* onPersist(next)
             return next
           }).pipe(Effect.uninterruptible)

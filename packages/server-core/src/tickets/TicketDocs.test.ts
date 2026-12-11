@@ -826,7 +826,9 @@ describe("TicketDocs activity capture", () => {
         removeTicket: () => Effect.void,
         page: () => Effect.succeed([]),
         descriptionEdits: () => Effect.succeed([]),
-        copyDescriptionHistory: () => Effect.succeed(new Map())
+        copyDescriptionHistory: () => Effect.succeed(new Map()),
+        descriptionSnapshotTexts: () => Effect.succeed([]),
+        pruneDescriptionHistory: () => Effect.void
       })
     )
     const interruptAfterWrite = <A, E>(fiber: Fiber.Fiber<A, E>) =>
