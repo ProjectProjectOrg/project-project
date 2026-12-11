@@ -63,9 +63,19 @@ type StoredRevision = Readonly<{
 }>
 
 export const coalesceDescriptionRevisions = (
-  newestFirst: ReadonlyArray<TicketActivity.StoredTicketActivity>
+  newestFirst: ReadonlyArray<TicketActivity.StoredTicketActivity>,
+  stored?: ReadonlySet<string>
 ) => {
   const runs: Array<StoredRevision & Readonly<{ newestAt: number }>> = []
+  const isAvailable = (
+    fromHash: ContentHash | null,
+    toHash: ContentHash | null
+  ) =>
+    stored !== undefined &&
+    fromHash !== null &&
+    toHash !== null &&
+    stored.has(fromHash) &&
+    stored.has(toHash)
   for (let i = newestFirst.length - 1; i >= 0; i -= 1) {
     const entry = newestFirst[i]
     if (entry === undefined || entry.change.kind !== "description_edited")
@@ -85,7 +95,11 @@ export const coalesceDescriptionRevisions = (
       last.fromHash !== null &&
       toHash !== null &&
       last.fromHash === toHash
-    if (sameSession && !revertsSession) {
+    const hidesStoredEdit =
+      last !== undefined &&
+      isAvailable(fromHash, toHash) &&
+      !isAvailable(last.fromHash, last.toHash)
+    if (sameSession && !revertsSession && !hidesStoredEdit) {
       runs[runs.length - 1] = {
         ...last,
         occurredAt: entry.occurredAt,
@@ -121,7 +135,23 @@ const make = Effect.gen(function* () {
     const scope = yield* ProjectScope
     yield* ticketDocs.read(scope.orgSlug, scope.slug, ticketId)
     const rows = yield* activity.descriptionEdits(scope.projectId, [ticketId])
-    return { scope, revisions: coalesceDescriptionRevisions(rows) }
+    const hashes = rows.flatMap(({ change }) =>
+      change.kind === "description_edited"
+        ? [hashOf(change.fromHash), hashOf(change.toHash)].filter(
+            (hash) => hash !== null
+          )
+        : []
+    )
+    const stored = yield* markdown.existingDescriptionSnapshots(
+      scope.orgSlug,
+      scope.slug,
+      hashes
+    )
+    return {
+      scope,
+      stored,
+      revisions: coalesceDescriptionRevisions(rows, stored)
+    }
   })
 
   const usersOf = (actors: ReadonlyArray<StoredActor>) =>
@@ -140,20 +170,8 @@ const make = Effect.gen(function* () {
   const list = Effect.fn("TicketDescriptionHistory.list")(function* (
     ticketId: string
   ) {
-    const { scope, revisions } = yield* revisionsOf(ticketId)
-    const [byId, stored] = yield* Effect.all(
-      [
-        usersOf(revisions.map((revision) => revision.actor)),
-        markdown.existingDescriptionSnapshots(
-          scope.orgSlug,
-          scope.slug,
-          revisions
-            .flatMap((revision) => [revision.fromHash, revision.toHash])
-            .filter((hash) => hash !== null)
-        )
-      ],
-      { concurrency: "unbounded" }
-    )
+    const { stored, revisions } = yield* revisionsOf(ticketId)
+    const byId = yield* usersOf(revisions.map((revision) => revision.actor))
     const items = revisions.flatMap((revision) => {
       const actor = presentActor(revision.actor, byId)
       return actor === null

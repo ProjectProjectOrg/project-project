@@ -5,46 +5,87 @@ export type Aligned<T> =
   | Readonly<{ kind: "removed"; from: T }>
   | Readonly<{ kind: "added"; to: T }>
 
+const MAX_ALIGNMENT_CELLS = 250_000
+
 export const align = <T extends object | string>(
   from: ReadonlyArray<T>,
   to: ReadonlyArray<T>,
   same: (a: T, b: T) => boolean
 ) => {
-  const width = to.length + 1
-  const common = new Uint32Array((from.length + 1) * width)
-  for (let i = from.length - 1; i >= 0; i -= 1)
-    for (let j = to.length - 1; j >= 0; j -= 1) {
-      const a = from[i]
-      const b = to[j]
-      common[i * width + j] =
-        a !== undefined && b !== undefined && same(a, b)
-          ? (common[(i + 1) * width + j + 1] ?? 0) + 1
-          : Math.max(
-              common[(i + 1) * width + j] ?? 0,
-              common[i * width + j + 1] ?? 0
-            )
-    }
+  let prefix = 0
+  while (prefix < from.length && prefix < to.length) {
+    const a = from[prefix]
+    const b = to[prefix]
+    if (a === undefined || b === undefined || !same(a, b)) break
+    prefix += 1
+  }
+  let suffix = 0
+  while (suffix < from.length - prefix && suffix < to.length - prefix) {
+    const a = from[from.length - 1 - suffix]
+    const b = to[to.length - 1 - suffix]
+    if (a === undefined || b === undefined || !same(a, b)) break
+    suffix += 1
+  }
+  const midFrom = from.slice(prefix, from.length - suffix)
+  const midTo = to.slice(prefix, to.length - suffix)
   const steps: Array<Aligned<T>> = []
-  let i = 0
-  let j = 0
-  while (i < from.length || j < to.length) {
-    const removed = from[i]
-    const added = to[j]
-    if (removed !== undefined && added !== undefined && same(removed, added)) {
-      steps.push({ kind: "same", from: removed, to: added })
-      i += 1
-      j += 1
-    } else if (
-      removed !== undefined &&
-      (added === undefined ||
-        (common[(i + 1) * width + j] ?? 0) >= (common[i * width + j + 1] ?? 0))
-    ) {
+  for (let k = 0; k < prefix; k += 1) {
+    const a = from[k]
+    const b = to[k]
+    if (a !== undefined && b !== undefined)
+      steps.push({ kind: "same", from: a, to: b })
+  }
+  if ((midFrom.length + 1) * (midTo.length + 1) > MAX_ALIGNMENT_CELLS) {
+    for (const removed of midFrom)
       steps.push({ kind: "removed", from: removed })
-      i += 1
-    } else if (added !== undefined) {
-      steps.push({ kind: "added", to: added })
-      j += 1
+    for (const added of midTo) steps.push({ kind: "added", to: added })
+  } else if (midFrom.length > 0 || midTo.length > 0) {
+    const width = midTo.length + 1
+    const common = new Uint32Array((midFrom.length + 1) * width)
+    for (let i = midFrom.length - 1; i >= 0; i -= 1)
+      for (let j = midTo.length - 1; j >= 0; j -= 1) {
+        const a = midFrom[i]
+        const b = midTo[j]
+        common[i * width + j] =
+          a !== undefined && b !== undefined && same(a, b)
+            ? (common[(i + 1) * width + j + 1] ?? 0) + 1
+            : Math.max(
+                common[(i + 1) * width + j] ?? 0,
+                common[i * width + j + 1] ?? 0
+              )
+      }
+    let i = 0
+    let j = 0
+    while (i < midFrom.length || j < midTo.length) {
+      const removed = midFrom[i]
+      const added = midTo[j]
+      if (
+        removed !== undefined &&
+        added !== undefined &&
+        same(removed, added)
+      ) {
+        steps.push({ kind: "same", from: removed, to: added })
+        i += 1
+        j += 1
+      } else if (
+        removed !== undefined &&
+        (added === undefined ||
+          (common[(i + 1) * width + j] ?? 0) >=
+            (common[i * width + j + 1] ?? 0))
+      ) {
+        steps.push({ kind: "removed", from: removed })
+        i += 1
+      } else if (added !== undefined) {
+        steps.push({ kind: "added", to: added })
+        j += 1
+      }
     }
+  }
+  for (let k = suffix - 1; k >= 0; k -= 1) {
+    const a = from[from.length - 1 - k]
+    const b = to[to.length - 1 - k]
+    if (a !== undefined && b !== undefined)
+      steps.push({ kind: "same", from: a, to: b })
   }
   return steps satisfies ReadonlyArray<Aligned<T>>
 }

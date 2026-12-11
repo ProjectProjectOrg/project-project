@@ -22,7 +22,7 @@ export const passthroughTicketActivity = Layer.succeed(
     removeTicket: () => Effect.void,
     page: () => Effect.succeed([]),
     descriptionEdits: () => Effect.succeed([]),
-    copyDescriptionHistory: () => Effect.void
+    copyDescriptionHistory: () => Effect.succeed(new Map())
   })
 )
 
@@ -61,7 +61,7 @@ export const recordingTicketActivity = (
       removeTicket: () => Effect.void,
       page: () => Effect.succeed([]),
       descriptionEdits: () => Effect.succeed([]),
-      copyDescriptionHistory: () => Effect.void
+      copyDescriptionHistory: () => Effect.succeed(new Map())
     })
   )
 
@@ -139,7 +139,7 @@ export const deferringTicketActivity = (
       removeTicket: () => Effect.void,
       page: () => Effect.succeed([]),
       descriptionEdits: () => Effect.succeed([]),
-      copyDescriptionHistory: () => Effect.void
+      copyDescriptionHistory: () => Effect.succeed(new Map())
     })
   )
 }

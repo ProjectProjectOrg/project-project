@@ -9,7 +9,9 @@ import { stubFetch } from "@/api/testFetch"
 
 import {
   descriptionHistoryRequest,
-  ticketDescriptionHistory
+  descriptionRevisionRequest,
+  ticketDescriptionHistory,
+  ticketDescriptionRevision
 } from "./ticketDescriptionHistory"
 import { ticketRequest, updateTicketDetail } from "./ticketDetail"
 
@@ -55,6 +57,16 @@ describe("ticketDescriptionHistory", () => {
         input instanceof Request ? input.url : String(input),
         "http://localhost"
       )
+      if (url.pathname.endsWith("/description-history/edit-0"))
+        return Promise.resolve(
+          Response.json({
+            ...revision("edit-0"),
+            fromHash: "0".repeat(64),
+            toHash: String(edits).repeat(64),
+            fromBody: "Before",
+            toBody: edits === 0 ? "After 0" : "After 1"
+          })
+        )
       if (!url.pathname.endsWith("/description-history"))
         return Promise.resolve(Response.json({}, { status: 404 }))
       return Promise.resolve(
@@ -67,14 +79,22 @@ describe("ticketDescriptionHistory", () => {
     })
     const registry = AtomRegistry.make()
     const update = updateTicketDetail(ticketRequest("acme", "web", ticketId))
+    const revReq = descriptionRevisionRequest(req, "edit-0")
+    const revBody = () => {
+      const result = registry.get(ticketDescriptionRevision(revReq))
+      return AsyncResult.isSuccess(result) ? result.value.toBody : null
+    }
     registry.mount(ticketDescriptionHistory(req))
+    registry.mount(ticketDescriptionRevision(revReq))
     registry.mount(update)
     try {
       await vi.waitFor(() => expect(revisionIds(registry)).toEqual(["edit-0"]))
+      await vi.waitFor(() => expect(revBody()).toBe("After 0"))
       registry.set(update, { body: "Restored" })
       await vi.waitFor(() =>
         expect(revisionIds(registry)).toEqual(["edit-0", "edit-1"])
       )
+      await vi.waitFor(() => expect(revBody()).toBe("After 1"))
     } finally {
       registry.dispose()
     }

@@ -60,6 +60,8 @@ export function DescriptionHistoryOverlay() {
   const popupRef = useRef<HTMLDivElement>(null)
   const open = target !== null
   const close = () => setTarget(null)
+  const closeSession = (session: DescriptionHistoryTarget) =>
+    setTarget((current) => (current === session ? null : current))
   return (
     <Dialog.Root
       open={open}
@@ -96,7 +98,7 @@ export function DescriptionHistoryOverlay() {
                 <Inspector
                   key={`${shown.orgSlug}/${shown.slug}/${shown.ticketId}`}
                   target={shown}
-                  onClose={close}
+                  onClose={() => closeSession(shown)}
                 />
               </ProjectContext>
             )}

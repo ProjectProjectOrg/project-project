@@ -261,6 +261,43 @@ describe("diffDescription", () => {
       )
     ).toEqual([0, 1, 2])
   })
+
+  it("keeps GFM tables and image-bearing paragraphs on whole-block Markdown diffs", () => {
+    const [tableSection] = diffDescription(
+      "| Name | Value |\n| --- | --- |\n| A | old |",
+      "| Name | Value |\n| --- | --- |\n| A | new |"
+    ).sections
+    expect(
+      hunks(tableSection)[0]?.changes.map((c) => [c.change, c.unit.kind])
+    ).toEqual([
+      ["removed", "table"],
+      ["added", "table"]
+    ])
+
+    const [imageSection] = diffDescription(
+      "See ![old](https://example.com/a.png) here",
+      "See ![new](https://example.com/a.png) here"
+    ).sections
+    expect(hunks(imageSection)[0]?.changes.map((c) => c.change)).toEqual([
+      "removed",
+      "added"
+    ])
+  })
+
+  it("handles long paragraphs within the alignment budget without failing", () => {
+    const prefix = Array.from({ length: 3000 }, (_, i) => `word${i}`).join(" ")
+    const parts = diffInline(`${prefix} old tail`, `${prefix} new tail`)
+    expect(parts.filter((part) => part.kind !== "same")).toEqual([
+      { kind: "removed", span: { kind: "text", text: "old" } },
+      { kind: "added", span: { kind: "text", text: "new" } }
+    ])
+
+    const a = Array.from({ length: 700 }, (_, i) => `left${i}`).join(" ")
+    const b = Array.from({ length: 700 }, (_, i) => `right${i}`).join(" ")
+    const coarse = diffInline(a, b)
+    expect(coarse.some((part) => part.kind === "removed")).toBe(true)
+    expect(coarse.some((part) => part.kind === "added")).toBe(true)
+  })
 })
 
 describe("sameRunMarkdown", () => {

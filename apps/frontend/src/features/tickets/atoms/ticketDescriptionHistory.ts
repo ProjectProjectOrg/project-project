@@ -42,8 +42,16 @@ const historyQuery = (req: DescriptionHistoryRequest) => {
   })
 }
 
-const revisionQuery = (req: DescriptionRevisionRequest) =>
-  query("tickets", "descriptionRevision", { params: req.params })
+const revisionQuery = (req: DescriptionRevisionRequest) => {
+  const scope = projectScope(req.params.orgSlug, req.params.slug)
+  return query("tickets", "descriptionRevision", {
+    params: req.params,
+    reactivityKeys: [
+      Keys.ticket(scope, req.params.id),
+      Keys.projectResync(scope)
+    ]
+  })
+}
 
 export const ticketDescriptionHistory = Atom.family(
   (req: DescriptionHistoryRequest) => Atom.optimistic(historyQuery(req))

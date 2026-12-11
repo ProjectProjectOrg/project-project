@@ -275,13 +275,13 @@ it.effect.each(
       response: {
         ...descriptionRevision,
         fromBody: "First draft.\n\nWith a second paragraph.",
-        toBody: "Second draft."
+        toBody: "Second  draft."
       },
       visible: [
         "rev-1",
         "Grace",
         "First draft.\n\nWith a second paragraph.",
-        "Second draft."
+        "Second  draft."
       ]
     }
   ].flatMap((fixture) => [true, false].map((json) => ({ ...fixture, json })))

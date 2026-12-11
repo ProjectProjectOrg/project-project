@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest"
 import {
   dateBucket,
   descriptionVersions,
+  freezeHistoricalBlocks,
   groupVersionsByDate
 } from "./descriptionHistoryVersions"
 
@@ -146,5 +147,19 @@ describe("groupVersionsByDate", () => {
       [{ kind: "today" }, ["edit-3:to", "edit-2:to"]],
       [{ kind: "days", count: 3 }, ["edit-1:to", "edit-1:from"]]
     ])
+  })
+})
+
+describe("freezeHistoricalBlocks", () => {
+  it("freezes synced blocks to their stored content while keeping normal blocks", () => {
+    const input = [
+      '<block type="context">\n\n## Context\n\nStored context\n\n</block>',
+      '<block type="definition-of-done" sync>\n\n## Definition of done\n\n- [x] Old step\n\n</block>'
+    ].join("\n\n")
+    const frozen = freezeHistoricalBlocks(input)
+    expect(frozen).toContain('<block type="context">')
+    expect(frozen).toContain('<block type="definition-of-done">')
+    expect(frozen).not.toContain(" sync>")
+    expect(frozen).toContain("- [x] Old step")
   })
 })

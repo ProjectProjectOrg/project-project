@@ -115,8 +115,9 @@ export class TicketActivity extends Context.Service<
     copyDescriptionHistory: (
       source: Readonly<{ projectId: string; orgSlug: string; slug: string }>,
       destination: Readonly<{ orgSlug: string; slug: string }>,
-      ticketIds: ReadonlyArray<string>
-    ) => Effect.Effect<void, Markdown.MarkdownError>
+      ticketIds: ReadonlyArray<string>,
+      rewrite?: (body: string) => string
+    ) => Effect.Effect<ReadonlyMap<string, string>, Markdown.MarkdownError>
   }>
 >()("@pp/server-core/activity/TicketActivity") {}
 
@@ -633,10 +634,11 @@ const make = Effect.gen(function* () {
   )(function* (
     source: Readonly<{ projectId: string; orgSlug: string; slug: string }>,
     destination: Readonly<{ orgSlug: string; slug: string }>,
-    ticketIds: ReadonlyArray<string>
+    ticketIds: ReadonlyArray<string>,
+    rewrite?: (body: string) => string
   ) {
     const edits = yield* descriptionEdits(source.projectId, ticketIds)
-    yield* markdown.copyDescriptionSnapshots(
+    return yield* markdown.copyDescriptionSnapshots(
       source.orgSlug,
       source.slug,
       destination.orgSlug,
@@ -647,7 +649,8 @@ const make = Effect.gen(function* () {
               (hash) => hash !== undefined
             )
           : []
-      )
+      ),
+      rewrite
     )
   })
 

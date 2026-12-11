@@ -1,6 +1,7 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { TicketDetail } from "@pp/shared"
 import { Markdown } from "@pp/ui/editor/markdown"
+import { linkReferenceDefinitions } from "@pp/ui/editor/markdown-text"
 import { TextSwap } from "@pp/ui/text-swap"
 import * as Exit from "effect/Exit"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -30,6 +31,7 @@ import { diffDescription } from "@/features/tickets/lib/descriptionDiff"
 import {
   formatVersionDate,
   formatVersionTime,
+  freezeHistoricalBlocks,
   type DescriptionVersion
 } from "@/features/tickets/lib/descriptionHistoryVersions"
 import { m } from "@/paraglide/messages"
@@ -53,6 +55,7 @@ export function UnavailablePane({
       version={version}
       dock={
         <HistoryDock
+          versionKey={version.key}
           highlight={highlight}
           highlightDisabled
           onHighlight={onHighlight}
@@ -98,12 +101,21 @@ export function RevisionPane({
   const scroller = useRef<HTMLDivElement>(null)
   const [hunk, setHunk] = useState({ key: version.key, active: 0 })
   const content = AsyncResult.isSuccess(result) ? result.value : null
+  const diffable = version.role !== "initial" && content !== null
+  const showDiff = highlight && diffable
   const diff = useMemo(
+    () => (showDiff ? diffDescription(content.fromBody, content.toBody) : null),
+    [content, showDiff]
+  )
+  const references = useMemo(
     () =>
-      content === null
-        ? null
-        : diffDescription(content.fromBody, content.toBody),
-    [content]
+      showDiff
+        ? {
+            from: linkReferenceDefinitions(content.fromBody),
+            to: linkReferenceDefinitions(content.toBody)
+          }
+        : null,
+    [content, showDiff]
   )
   const body =
     content === null
@@ -111,10 +123,12 @@ export function RevisionPane({
       : version.side === "from"
         ? content.fromBody
         : content.toBody
-  const diffable = version.role !== "initial" && diff !== null
-  const showDiff = highlight && diffable
+  const previewBody = useMemo(
+    () => (body === null || showDiff ? null : freezeHistoricalBlocks(body)),
+    [body, showDiff]
+  )
   const activeHunk = hunk.key === version.key ? hunk.active : 0
-  const hunkCount = showDiff ? diff.hunkCount : 0
+  const hunkCount = diff === null ? 0 : diff.hunkCount
   const step = (by: 1 | -1) => {
     if (hunkCount === 0) return
     const next = (activeHunk + by + hunkCount) % hunkCount
@@ -140,11 +154,12 @@ export function RevisionPane({
       scroller={scroller}
       dock={
         <HistoryDock
+          versionKey={version.key}
           highlight={highlight}
           highlightDisabled={!diffable}
           onHighlight={onHighlight}
           stepper={
-            showDiff
+            diff !== null
               ? { active: activeHunk, count: hunkCount, onStep: step }
               : null
           }
@@ -165,15 +180,20 @@ export function RevisionPane({
           <ReadFailure failure={failure} onRetry={refresh} />
         )}
         onSuccess={() =>
-          showDiff ? (
-            <DiffDocument diff={diff} activeHunk={activeHunk} />
-          ) : body === null || body.trim() === "" ? (
+          diff !== null ? (
+            <DiffDocument
+              diff={diff}
+              activeHunk={activeHunk}
+              fromReferences={references?.from}
+              toReferences={references?.to}
+            />
+          ) : previewBody === null || previewBody.trim() === "" ? (
             <p className="text-body text-muted-foreground">
               {m.tickets_history_preview_empty()}
             </p>
           ) : (
             <Markdown figmaTarget={{ orgSlug, slug, ticketId: ticket.id }}>
-              {body}
+              {previewBody}
             </Markdown>
           )
         }

@@ -22,6 +22,8 @@ import {
   splitDescriptionAndCommentsRegion
 } from "../comments/comments-region"
 import {
+  contentHash,
+  descriptionContent,
   DESCRIPTION_HISTORY_FILE,
   markdownFileContent,
   parseMarkdownFile,
@@ -239,6 +241,23 @@ const TICKET_PATH = /^tickets\/([A-Za-z0-9_-]+)\.md$/
 
 export type ImportedFile = Readonly<{ path: string; content: string }>
 
+export const transformHistorySnapshot = (
+  mapping: ImportMapping,
+  file: ImportedFile
+) => {
+  const sourceHash = DESCRIPTION_HISTORY_FILE.exec(file.path)?.[1]
+  if (sourceHash === undefined) return null
+  const sourceContent = descriptionContent(file.content)
+  if (contentHash(sourceContent) !== sourceHash) return null
+  const content = descriptionContent(rewriteText(mapping, sourceContent))
+  const nextHash = contentHash(content)
+  return {
+    sourceHash,
+    nextHash,
+    file: { path: `history/${nextHash}.md`, content } satisfies ImportedFile
+  }
+}
+
 export const transformImportedFile = (
   mapping: ImportMapping,
   identity: ImportedProjectIdentity,
@@ -257,7 +276,8 @@ export const transformImportedFile = (
     }
   if (file.path.startsWith("groups/") && file.path.endsWith(".md"))
     return { path: file.path, content: transformGroup(mapping, file.content) }
-  if (DESCRIPTION_HISTORY_FILE.test(file.path)) return file
+  if (DESCRIPTION_HISTORY_FILE.test(file.path))
+    return transformHistorySnapshot(mapping, file)?.file ?? file
   return file.path.endsWith(".md")
     ? { path: file.path, content: rewriteText(mapping, file.content) }
     : file
@@ -265,7 +285,8 @@ export const transformImportedFile = (
 
 export const rewriteImportedChange = (
   mapping: ImportMapping,
-  change: TicketActivityChangeEncoded
+  change: TicketActivityChangeEncoded,
+  historyHashes?: ReadonlyMap<string, string>
 ) =>
   Match.value(change).pipe(
     Match.discriminator("kind")("assignees_changed", (change) => ({
@@ -304,5 +325,23 @@ export const rewriteImportedChange = (
       to:
         change.to === null ? null : (mapping.types.get(change.to) ?? change.to)
     })),
+    Match.discriminator("kind")("description_edited", (change) => {
+      const fromHash =
+        change.fromHash === undefined
+          ? undefined
+          : (historyHashes?.get(change.fromHash) ?? change.fromHash)
+      const toHash =
+        change.toHash === undefined
+          ? undefined
+          : (historyHashes?.get(change.toHash) ?? change.toHash)
+      const next: {
+        kind: "description_edited"
+        fromHash?: string
+        toHash?: string
+      } = { kind: "description_edited" }
+      if (fromHash !== undefined) next.fromHash = fromHash
+      if (toHash !== undefined) next.toHash = toHash
+      return next
+    }),
     Match.orElse((change) => change)
   )

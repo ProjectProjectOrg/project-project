@@ -245,8 +245,9 @@ export class Markdown extends Context.Service<
       fromSlug: string,
       toOrgSlug: string,
       toSlug: string,
-      hashes: ReadonlyArray<string>
-    ) => Effect.Effect<void, MarkdownError>
+      hashes: ReadonlyArray<string>,
+      rewrite?: (body: string) => string
+    ) => Effect.Effect<ReadonlyMap<string, ContentHash>, MarkdownError>
   }>
 >()("@pp/server-core/markdown/Markdown") {}
 
@@ -1151,17 +1152,38 @@ const make = Effect.gen(function* () {
   ) {
     const failed = (cause: unknown) =>
       new MarkdownError({ cause, message: `write failed: ${file}` })
-    if (yield* fs.exists(file).pipe(Effect.mapError(failed))) return
+    const existing = yield* fs.readFileString(file, "utf8").pipe(
+      Effect.catchReason("PlatformError", "NotFound", () =>
+        Effect.succeed(null)
+      ),
+      Effect.mapError(failed)
+    )
+    if (existing === content) return
     yield* fs
       .makeDirectory(path.dirname(file), { recursive: true })
       .pipe(Effect.mapError(failed))
     const temporary = yield* ticketTemporaryFile(file)
-    yield* fs.writeFileString(temporary, content, { flag: "wx" }).pipe(
-      Effect.andThen(fs.link(temporary, file)),
-      Effect.catchReason("PlatformError", "AlreadyExists", () => Effect.void),
-      Effect.mapError(failed),
-      Effect.ensuring(fs.remove(temporary, { force: true }).pipe(Effect.ignore))
-    )
+    yield* fs
+      .writeFileString(temporary, content, { flag: "wx" })
+      .pipe(
+        Effect.andThen(
+          existing === null
+            ? fs
+                .link(temporary, file)
+                .pipe(
+                  Effect.catchReason(
+                    "PlatformError",
+                    "AlreadyExists",
+                    () => Effect.void
+                  )
+                )
+            : fs.rename(temporary, file)
+        ),
+        Effect.mapError(failed),
+        Effect.ensuring(
+          fs.remove(temporary, { force: true }).pipe(Effect.ignore)
+        )
+      )
   })
 
   const saveDescriptionSnapshot = Effect.fn("Markdown.saveDescriptionSnapshot")(
@@ -1217,10 +1239,12 @@ const make = Effect.gen(function* () {
     fromSlug: string,
     toOrgSlug: string,
     toSlug: string,
-    hashes: ReadonlyArray<string>
+    hashes: ReadonlyArray<string>,
+    rewrite?: (body: string) => string
   ) {
     yield* ensureSafeOrgAndProject(fromOrgSlug, fromSlug)
     yield* ensureSafeOrgAndProject(toOrgSlug, toSlug)
+    const mapped = new Map<string, ContentHash>()
     yield* Effect.forEach(
       new Set(hashes.filter(isContentHash)),
       (hash) => {
@@ -1233,15 +1257,31 @@ const make = Effect.gen(function* () {
             (cause) =>
               new MarkdownError({ cause, message: `read failed: ${source}` })
           ),
-          Effect.flatMap((content) =>
-            content === null
-              ? Effect.void
-              : writeSnapshot(historyFilePath(toOrgSlug, toSlug, hash), content)
-          )
+          Effect.flatMap((content) => {
+            if (content === null) return Effect.void
+            const nextContent =
+              rewrite === undefined
+                ? content
+                : descriptionContent(rewrite(content))
+            const nextHash = ContentHash.make(
+              rewrite === undefined ? hash : contentHash(nextContent)
+            )
+            return writeSnapshot(
+              historyFilePath(toOrgSlug, toSlug, nextHash),
+              nextContent
+            ).pipe(
+              Effect.tap(() =>
+                Effect.sync(() => {
+                  mapped.set(hash, nextHash)
+                })
+              )
+            )
+          })
         )
       },
       { concurrency: 16, discard: true }
     )
+    return mapped satisfies ReadonlyMap<string, ContentHash>
   })
 
   return Markdown.of({

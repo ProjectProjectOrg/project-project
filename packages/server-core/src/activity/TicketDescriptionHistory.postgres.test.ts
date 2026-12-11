@@ -96,7 +96,9 @@ const seed = Effect.gen(function* () {
     missingBlob: randomUUID(),
     otherTicket: randomUUID(),
     revertEdit: randomUUID(),
-    revertRestore: randomUUID()
+    revertRestore: randomUUID(),
+    preUpgrade: randomUUID(),
+    postUpgrade: randomUUID()
   }
   yield* withClient(async (client) => {
     await client.query(
@@ -157,6 +159,14 @@ const seed = Effect.gen(function* () {
     await edit(fixture.revertRestore, "T-3", "2026-03-01T10:01:00Z", {
       fromHash: hash("second"),
       toHash: hash("first")
+    })
+    await edit(fixture.preUpgrade, "T-4", "2026-03-01T10:00:00Z", {
+      fromHash: hash("unsaved"),
+      toHash: hash("second")
+    })
+    await edit(fixture.postUpgrade, "T-4", "2026-03-01T10:02:00Z", {
+      fromHash: hash("second"),
+      toHash: hash("third")
     })
   })
   yield* Effect.addFinalizer(() =>
@@ -293,6 +303,38 @@ describe.skipIf(!databaseUrl)("ticket description history", () => {
             fromHash: hash("first"),
             toHash: hash("second"),
             available: true
+          }
+        ])
+      }).pipe(Effect.scoped, Effect.provide(TestLayer))
+  )
+
+  it.live(
+    "keeps a stored edit separate when coalescing would absorb it into unavailable history",
+    () =>
+      Effect.gen(function* () {
+        const fixture = yield* seed
+        const history = yield* TicketDescriptionHistory.TicketDescriptionHistory
+        const { items } = yield* history.list("T-4").pipe(inProject(fixture))
+
+        expect(
+          items.map(({ id, fromHash, toHash, available }) => ({
+            id,
+            fromHash,
+            toHash,
+            available
+          }))
+        ).toEqual([
+          {
+            id: fixture.postUpgrade,
+            fromHash: hash("second"),
+            toHash: hash("third"),
+            available: true
+          },
+          {
+            id: fixture.preUpgrade,
+            fromHash: hash("unsaved"),
+            toHash: hash("second"),
+            available: false
           }
         ])
       }).pipe(Effect.scoped, Effect.provide(TestLayer))

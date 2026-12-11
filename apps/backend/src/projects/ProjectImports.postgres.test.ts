@@ -9,6 +9,7 @@ import { orgScope, projectScope } from "@pp/server-core/access/testing"
 import { passthroughTicketActivity } from "@pp/server-core/activity/testing"
 import * as LibraryDocs from "@pp/server-core/library/LibraryDocs"
 import * as KeyedLock from "@pp/server-core/locks/KeyedLock"
+import { contentHash } from "@pp/server-core/markdown/fileContent"
 import * as Markdown from "@pp/server-core/markdown/Markdown"
 import { FinishedStatuses } from "@pp/server-core/projects/FinishedStatuses"
 import * as ProjectDocs from "@pp/server-core/projects/ProjectDocs"
@@ -610,7 +611,7 @@ describe.skipIf(!databaseUrl)("project import", () => {
   )
 
   it.live(
-    "carries the description history snapshots the activity refers to, byte for byte",
+    "carries, rewrites and rehashes the description history snapshots the activity refers to",
     () =>
       Effect.scoped(
         Effect.gen(function* () {
@@ -627,7 +628,7 @@ describe.skipIf(!databaseUrl)("project import", () => {
             const after = yield* markdown.saveDescriptionSnapshot(
               source.slug,
               "src",
-              `Now [T-2](mention:ticket/T-2) for (mention:user/${ada})`
+              `Now [T-2](mention:ticket/T-2) for [Ada](mention:user/${ada})`
             )
             const unreferenced = yield* markdown.saveDescriptionSnapshot(
               source.slug,
@@ -679,20 +680,45 @@ describe.skipIf(!databaseUrl)("project import", () => {
               Effect.timeout("10 seconds")
             )
             expect(finished.status).toBe("succeeded")
+            const importedBefore = contentHash(
+              "Was [HIS-2](mention:ticket/HIS-2)"
+            )
+            const importedAfter = contentHash(
+              `Now [HIS-2](mention:ticket/HIS-2) for [Ada](mention:user/${ada})`
+            )
             expect(
               yield* markdown.readDescriptionSnapshot(
                 target.slug,
                 "history",
-                before
+                importedBefore
               )
-            ).toBe("Was [T-2](mention:ticket/T-2)")
+            ).toBe("Was [HIS-2](mention:ticket/HIS-2)")
             expect(
               yield* markdown.readDescriptionSnapshot(
                 target.slug,
                 "history",
-                after
+                importedAfter
               )
-            ).toBe(`Now [T-2](mention:ticket/T-2) for (mention:user/${ada})`)
+            ).toBe(
+              `Now [HIS-2](mention:ticket/HIS-2) for [Ada](mention:user/${ada})`
+            )
+            const importedActivity = yield* Effect.promise(() =>
+              pool.query<{
+                change: Readonly<{
+                  kind: string
+                  fromHash?: string
+                  toHash?: string
+                }>
+              }>(
+                "SELECT a.change FROM ticket_activity a JOIN project_index p ON p.id = a.project_id WHERE p.organization_id = $1 AND p.slug = 'history' AND a.ticket_id = 'HIS-1' AND a.change->>'kind' = 'description_edited'",
+                [target.id]
+              )
+            )
+            expect(importedActivity.rows.map((r) => r.change)).toContainEqual({
+              kind: "description_edited",
+              fromHash: importedBefore,
+              toHash: importedAfter
+            })
             expect([
               ...(yield* markdown.existingDescriptionSnapshots(
                 target.slug,

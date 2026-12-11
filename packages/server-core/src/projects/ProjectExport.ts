@@ -376,11 +376,8 @@ const make = Effect.gen(function* () {
           c.authorId === null ? [] : [c.authorId]
         ),
         ...attachmentRows.map((a) => a.uploadedBy),
-        ...files
-          .filter(
-            (f) =>
-              f.path.endsWith(".md") && !DESCRIPTION_HISTORY_FILE.test(f.path)
-          )
+        ...portableFiles
+          .filter((f) => f.path.endsWith(".md"))
           .flatMap((f) => markdownUserIds(textDecoder.decode(f.bytes)))
       ])
     )

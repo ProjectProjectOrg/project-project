@@ -8,6 +8,7 @@ import {
 } from "@pp/shared"
 import type { Tool } from "effect/ai"
 import { Argument, Command, Flag } from "effect/cli"
+import * as Console from "effect/Console"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
@@ -17,8 +18,8 @@ import * as Schema from "effect/Schema"
 import { callTool, callToolAs } from "../client/callTool"
 import { usage } from "../CliFailure"
 import {
-  presentDescriptionHistory,
-  presentDescriptionRevision
+  formatDescriptionRevision,
+  presentDescriptionHistory
 } from "../output/descriptionHistory"
 import { printResult } from "../output/format"
 import { presentInboxEntry } from "../output/inbox"
@@ -283,6 +284,16 @@ export const commandFor = (entry: CatalogEntry) => {
             ? { items, nextCursor: null, people: [...people.values()] }
             : { ...firstPage, items, nextCursor: null }
       )
+      if (entry.name === "get_ticket_description_revision" && !flags.json) {
+        const revision = yield* callToolAs(
+          server,
+          entry.name,
+          input,
+          Schema.toEncoded(TicketDescriptionRevisionContent)
+        ).pipe(explainDefault(scope))
+        yield* Console.log(formatDescriptionRevision(revision))
+        return
+      }
       const single = flags.json
         ? callTool(server, entry.name, input)
         : entry.name === "list_ticket_description_history"
@@ -295,17 +306,7 @@ export const commandFor = (entry: CatalogEntry) => {
               ),
               presentDescriptionHistory
             )
-          : entry.name === "get_ticket_description_revision"
-            ? Effect.map(
-                callToolAs(
-                  server,
-                  entry.name,
-                  input,
-                  Schema.toEncoded(TicketDescriptionRevisionContent)
-                ),
-                presentDescriptionRevision
-              )
-            : callTool(server, entry.name, input)
+          : callTool(server, entry.name, input)
       const result =
         raw["all"] === true
           ? yield* everyPage.pipe(explainDefault(scope))

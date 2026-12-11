@@ -425,4 +425,46 @@ describe("Markdown description snapshots (real fs)", () => {
         ]).toEqual([kept])
       }).pipe(Effect.provide(TestLayer))
   )
+
+  it.effect(
+    "rewrites copied snapshots under their new hashes and repairs mismatched snapshot content",
+    () =>
+      Effect.gen(function* () {
+        const md = yield* Markdown.Markdown
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const original = yield* md.saveDescriptionSnapshot(
+          "acme",
+          "foo",
+          "See [T-2](mention:ticket/T-2)"
+        )
+        const mapped = yield* md.copyDescriptionSnapshots(
+          "acme",
+          "foo",
+          "acme",
+          "bar",
+          [original],
+          (body) => body.replace("mention:ticket/T-2", "mention:ticket/foo/T-2")
+        )
+        const expected = contentHash("See [T-2](mention:ticket/foo/T-2)")
+        expect(mapped.get(original)).toBe(expected)
+        expect(yield* md.readDescriptionSnapshot("acme", "bar", expected)).toBe(
+          "See [T-2](mention:ticket/foo/T-2)"
+        )
+        const file = path.join(
+          md.projectDir("acme", "bar"),
+          "history",
+          `${expected}.md`
+        )
+        yield* fs.writeFileString(file, "CORRUPTED")
+        yield* md.saveDescriptionSnapshot(
+          "acme",
+          "bar",
+          "See [T-2](mention:ticket/foo/T-2)"
+        )
+        expect(yield* md.readDescriptionSnapshot("acme", "bar", expected)).toBe(
+          "See [T-2](mention:ticket/foo/T-2)"
+        )
+      }).pipe(Effect.provide(TestLayer))
+  )
 })

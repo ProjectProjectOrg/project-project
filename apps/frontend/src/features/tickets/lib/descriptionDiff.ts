@@ -19,6 +19,7 @@ export type DiffUnit = Readonly<{ source: string; line: number }> &
     | Readonly<{ kind: "ordered"; depth: number; marker: string; text: string }>
     | Readonly<{ kind: "quote"; text: string }>
     | Readonly<{ kind: "code" }>
+    | Readonly<{ kind: "table" }>
     | Readonly<{ kind: "paragraph"; text: string }>
   )
 
@@ -30,6 +31,15 @@ const TASK = /^(\s*)[-*+]\s+\[([ xX])\](?:\s+(.*))?$/u
 const BULLET = /^(\s*)[-*+](?:\s+(.*))?$/u
 const ORDERED = /^(\s*)(\d{1,9}[.)])(?:\s+(.*))?$/u
 const QUOTE = /^ {0,3}>\s?(.*)$/u
+const TABLE_DELIMITER =
+  /^ {0,3}\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$/u
+const HAS_IMAGE = /!\[[^\]]*\]\([^)]+\)/u
+
+const isTableStart = (line: string, nextLine: string | undefined) =>
+  nextLine !== undefined &&
+  line.includes("|") &&
+  nextLine.includes("|") &&
+  TABLE_DELIMITER.test(nextLine)
 
 const depthOf = (indent: string) =>
   Math.floor(indent.replace(/\t/gu, "  ").length / 2)
@@ -49,6 +59,7 @@ const continued = (unit: DiffUnit, line: string, text = line.trim()) => {
   const source = `${unit.source}\n${line}`
   switch (unit.kind) {
     case "code":
+    case "table":
     case "heading":
       return { ...unit, source } satisfies DiffUnit
     default:
@@ -152,8 +163,14 @@ export function parseUnits(markdown: string) {
     }
     const current: DiffUnit | null = open
     if (current !== null) {
+      if (current.kind === "table" && line.includes("|")) {
+        open = continued(current, line)
+        continue
+      }
       const lazy =
-        (current.kind === "paragraph" && !startsUnit(line)) ||
+        (current.kind === "paragraph" &&
+          !startsUnit(line) &&
+          !isTableStart(line, lines[at + 1])) ||
         (isList(current) && /^\s+\S/u.test(line) && !startsUnit(line))
       const quoted = current.kind === "quote" ? QUOTE.exec(line) : null
       if (quoted !== null) {
@@ -166,6 +183,10 @@ export function parseUnits(markdown: string) {
       }
     }
     close()
+    if (isTableStart(line, lines[at + 1])) {
+      open = { kind: "table", source: line, line: at }
+      continue
+    }
     const unit = lineUnit(line, at)
     if (unit.kind === "heading") units.push(unit)
     else open = unit
@@ -175,11 +196,15 @@ export function parseUnits(markdown: string) {
 }
 
 const textOf = (unit: DiffUnit) =>
-  unit.kind === "code" ? unit.source : unit.text
+  unit.kind === "code" || unit.kind === "table" ? unit.source : unit.text
 
 const comparable = (a: DiffUnit, b: DiffUnit) =>
   a.kind !== "code" &&
   b.kind !== "code" &&
+  a.kind !== "table" &&
+  b.kind !== "table" &&
+  !HAS_IMAGE.test(textOf(a)) &&
+  !HAS_IMAGE.test(textOf(b)) &&
   (a.kind === b.kind || (isList(a) && isList(b)))
 
 const visibleWords = (text: string) =>

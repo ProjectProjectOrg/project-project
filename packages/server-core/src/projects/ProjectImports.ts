@@ -70,7 +70,11 @@ import { createTarDecoder } from "modern-tar"
 import { ulid } from "ulid"
 
 import * as LibraryDocs from "../library/LibraryDocs"
-import { parseMarkdownFile, markdownFileContent } from "../markdown/fileContent"
+import {
+  DESCRIPTION_HISTORY_FILE,
+  parseMarkdownFile,
+  markdownFileContent
+} from "../markdown/fileContent"
 import type * as Markdown from "../markdown/Markdown"
 import * as OrgStorage from "../storage/OrgStorage"
 import * as S3Storage from "../storage/S3Storage"
@@ -88,6 +92,7 @@ import {
   importedAuthorOf,
   renameTicketId,
   rewriteImportedChange,
+  transformHistorySnapshot,
   transformImportedFile,
   type ImportMapping
 } from "./importTransform"
@@ -755,11 +760,15 @@ const make = Effect.gen(function* () {
                   ImportRow["manifest"]
                 >`${projectImport.manifest} || '{"activity":[],"comments":[]}'::jsonb`,
           files:
-            typeof phase === "string"
+            phase === "metadata"
               ? sql<ImportRow["files"]>`null::jsonb`
-              : sql<
-                  ImportRow["files"]
-                >`jsonb_path_query_array(${projectImport.files}, ${`$[${phase.batch * DOCUMENT_BATCH_SIZE} to ${(phase.batch + 1) * DOCUMENT_BATCH_SIZE - 1}]`}::jsonpath)`
+              : phase === "publish"
+                ? sql<
+                    ImportRow["files"]
+                  >`jsonb_path_query_array(${projectImport.files}, '$[*] ? (@.path starts with "history/")'::jsonpath)`
+                : sql<
+                    ImportRow["files"]
+                  >`jsonb_path_query_array(${projectImport.files}, ${`$[${phase.batch * DOCUMENT_BATCH_SIZE} to ${(phase.batch + 1) * DOCUMENT_BATCH_SIZE - 1}]`}::jsonpath)`
         },
         orgSlug: organization.slug
       })
@@ -1199,7 +1208,24 @@ export const importPlan = (
     createdBy: input.importerId,
     createdAt: createdAt.toISOString()
   }
-  const documents = input.files.map((file) => {
+  const historyHashes = new Map<string, string>()
+  const seenPaths = new Set<string>()
+  const documents = input.files.flatMap((file) => {
+    if (DESCRIPTION_HISTORY_FILE.test(file.path)) {
+      const snapshot = transformHistorySnapshot(mapping, file)
+      if (snapshot === null) return []
+      historyHashes.set(snapshot.sourceHash, snapshot.nextHash)
+      if (seenPaths.has(snapshot.file.path)) return []
+      seenPaths.add(snapshot.file.path)
+      return [
+        {
+          ...snapshot.file,
+          sha256: createHash("sha256")
+            .update(snapshot.file.content)
+            .digest("hex")
+        }
+      ]
+    }
     const original = transformImportedFile(
       mapping,
       {
@@ -1223,10 +1249,13 @@ export const importPlan = (
         )
       }
     }
-    return {
-      ...transformed,
-      sha256: createHash("sha256").update(transformed.content).digest("hex")
-    }
+    seenPaths.add(transformed.path)
+    return [
+      {
+        ...transformed,
+        sha256: createHash("sha256").update(transformed.content).digest("hex")
+      }
+    ]
   })
   const pending = input.staged.map((staged) => {
     const source = byAttachment.get(staged.sourceId)
@@ -1368,7 +1397,7 @@ export const importPlan = (
           importedSource: imported?.source ?? activity.importedSource,
           importedId: imported?.sourceId ?? activity.importedId,
           cause: activity.cause,
-          change: rewriteImportedChange(mapping, activity.change)
+          change: rewriteImportedChange(mapping, activity.change, historyHashes)
         }
       }),
       attachmentReferences: manifest.attachments.flatMap((a) => {

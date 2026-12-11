@@ -40,8 +40,15 @@ const HEADINGS = ["h1", "h2", "h3", "h4", "h5", "h6"] as const
 
 export function DiffDocument({
   diff,
-  activeHunk
-}: Readonly<{ diff: DescriptionDiff; activeHunk: number }>) {
+  activeHunk,
+  fromReferences = "",
+  toReferences = ""
+}: Readonly<{
+  diff: DescriptionDiff
+  activeHunk: number
+  fromReferences?: string
+  toReferences?: string
+}>) {
   const id = useId()
   return (
     <div className="prose-md">
@@ -52,6 +59,8 @@ export function DiffDocument({
             id={`${id}-${section.key}`}
             runs={section.runs}
             activeHunk={activeHunk}
+            fromReferences={fromReferences}
+            toReferences={toReferences}
           />
         ) : (
           <BlockSection
@@ -60,6 +69,8 @@ export function DiffDocument({
             section={section}
             blockType={section.blockType}
             activeHunk={activeHunk}
+            fromReferences={fromReferences}
+            toReferences={toReferences}
           />
         )
       )}
@@ -71,16 +82,26 @@ function BlockSection({
   id,
   section,
   blockType,
-  activeHunk
+  activeHunk,
+  fromReferences,
+  toReferences
 }: Readonly<{
   id: string
   section: DiffSection
   blockType: string
   activeHunk: number
+  fromReferences: string
+  toReferences: string
 }>) {
   return (
     <BlockFrame blockType={blockType}>
-      <Runs id={id} runs={section.runs} activeHunk={activeHunk} />
+      <Runs
+        id={id}
+        runs={section.runs}
+        activeHunk={activeHunk}
+        fromReferences={fromReferences}
+        toReferences={toReferences}
+      />
     </BlockFrame>
   )
 }
@@ -88,11 +109,15 @@ function BlockSection({
 function Runs({
   id,
   runs,
-  activeHunk
+  activeHunk,
+  fromReferences,
+  toReferences
 }: Readonly<{
   id: string
   runs: ReadonlyArray<DiffRun>
   activeHunk: number
+  fromReferences: string
+  toReferences: string
 }>) {
   return runs.map((run) =>
     run.kind === "same" ? (
@@ -100,6 +125,7 @@ function Runs({
         key={`same-${run.units[0]?.line}`}
         text={sameRunMarkdown(run.units)}
         morphId={`${id}-${run.units[0]?.line}`}
+        references={toReferences}
       />
     ) : (
       <div
@@ -116,7 +142,16 @@ function Runs({
         />
         {run.changes.map((change) => {
           const key = `${change.change}-${change.unit.line}`
-          return <ChangeRow key={key} id={`${id}-${key}`} change={change} />
+          return (
+            <ChangeRow
+              key={key}
+              id={`${id}-${key}`}
+              change={change}
+              references={
+                change.change === "removed" ? fromReferences : toReferences
+              }
+            />
+          )
         })}
       </div>
     )
@@ -130,12 +165,17 @@ const listDepthOf = (unit: DiffUnit) =>
 
 function ChangeRow({
   id,
-  change
-}: Readonly<{ id: string; change: UnitChange }>) {
+  change,
+  references
+}: Readonly<{ id: string; change: UnitChange; references: string }>) {
   const label = (
     <span className="sr-only">{CHANGE_LABELS[change.change]()} </span>
   )
-  if (change.change !== "modified" || change.unit.kind === "code") {
+  if (
+    change.change !== "modified" ||
+    change.unit.kind === "code" ||
+    change.unit.kind === "table"
+  ) {
     const depth = listDepthOf(change.unit)
     return (
       <div className={ROW_TONES[change.change]}>
@@ -150,6 +190,7 @@ function ChangeRow({
               depth > 0 ? change.unit.source.trimStart() : change.unit.source
             }
             morphId={id}
+            references={references}
           />
         </div>
       </div>
@@ -231,11 +272,37 @@ function InlineParts({
   })
 }
 
+function TaskItem({
+  depth,
+  checked,
+  children
+}: Readonly<{ depth: number; checked: boolean; children: ReactNode }>) {
+  const labelId = useId()
+  return (
+    <ul
+      className="contains-task-list"
+      style={depth > 0 ? { marginInlineStart: `${depth * 1.4}em` } : undefined}
+    >
+      <li className="task-list-item">
+        <Checkbox
+          checked={checked}
+          readOnly
+          tabIndex={-1}
+          aria-labelledby={labelId}
+        />
+        <span id={labelId} className="break-words">
+          {children}
+        </span>
+      </li>
+    </ul>
+  )
+}
+
 function UnitBody({
   unit,
   children
 }: Readonly<{
-  unit: Exclude<DiffUnit, Readonly<{ kind: "code" }>>
+  unit: Exclude<DiffUnit, Readonly<{ kind: "code" | "table" }>>
   children: ReactNode
 }>) {
   switch (unit.kind) {
@@ -253,24 +320,9 @@ function UnitBody({
       return <p className="break-words">{children}</p>
     case "task":
       return (
-        <ul
-          className="contains-task-list"
-          style={
-            unit.depth > 0
-              ? { marginInlineStart: `${unit.depth * 1.4}em` }
-              : undefined
-          }
-        >
-          <li className="task-list-item">
-            <Checkbox
-              checked={unit.checked}
-              readOnly
-              tabIndex={-1}
-              aria-hidden
-            />
-            <span className="break-words">{children}</span>
-          </li>
-        </ul>
+        <TaskItem depth={unit.depth} checked={unit.checked}>
+          {children}
+        </TaskItem>
       )
     case "bullet":
       return (

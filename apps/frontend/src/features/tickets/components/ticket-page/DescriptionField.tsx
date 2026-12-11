@@ -30,6 +30,7 @@ import {
 import { useEditorBlocks } from "@/features/editor/hooks/useEditorBlocks"
 import { orgStorage, storageRequest } from "@/features/projects/atoms/storage"
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
+import { descriptionHistoryTarget } from "@/features/tickets/atoms/descriptionHistoryTarget"
 import {
   ticketBodyDraft,
   ticketReadEditFailed,
@@ -175,6 +176,19 @@ export function DescriptionField({
       }
     )
   }
+
+  const historyTarget = useAtomValue(descriptionHistoryTarget)
+  useEffect(() => {
+    if (
+      editing &&
+      historyTarget !== null &&
+      historyTarget.orgSlug === orgSlug &&
+      historyTarget.slug === slug &&
+      historyTarget.ticketId === ticket.id
+    ) {
+      stopEditing()
+    }
+  }, [editing, historyTarget, orgSlug, slug, stopEditing, ticket.id])
 
   const [editorBody, setEditorBody] = useState({ body, generation: 0 })
   if (!editing && body !== editorBody.body)

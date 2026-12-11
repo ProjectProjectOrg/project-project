@@ -30,12 +30,14 @@ export type DockRestore =
     }>
 
 export function HistoryDock({
+  versionKey,
   highlight,
   highlightDisabled,
   onHighlight,
   stepper,
   restore
 }: Readonly<{
+  versionKey: string
   highlight: boolean
   highlightDisabled: boolean
   onHighlight: (highlight: boolean) => void
@@ -123,7 +125,7 @@ export function HistoryDock({
                 className="hidden h-4 w-px shrink-0 bg-border sm:block"
               />
               <motion.div layout="position" transition={transition}>
-                <RestoreButton restore={restore} />
+                <RestoreButton key={versionKey} restore={restore} />
               </motion.div>
             </>
           )}

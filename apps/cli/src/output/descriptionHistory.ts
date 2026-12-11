@@ -16,12 +16,13 @@ export const presentDescriptionHistory = (
   }))
 })
 
-export const presentDescriptionRevision = (
+export const formatDescriptionRevision = (
   revision: typeof TicketDescriptionRevisionContent.Encoded
-) => ({
-  id: revision.id,
-  at: revision.occurredAt,
-  by: actorName(revision.actor),
-  before: revision.fromBody,
-  after: revision.toBody
-})
+) =>
+  [
+    `id:  ${revision.id}`,
+    `at:  ${revision.occurredAt}`,
+    `by:  ${actorName(revision.actor)}`,
+    `\nbefore:\n${revision.fromBody}`,
+    `\nafter:\n${revision.toBody}`
+  ].join("\n")
