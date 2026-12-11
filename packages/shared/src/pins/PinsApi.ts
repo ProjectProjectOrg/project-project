@@ -7,6 +7,11 @@ import { Authentication } from "../auth/Authentication"
 import { Forbidden, NotFound, Unauthorized } from "../errors"
 import { OrgPath, ProjectPath } from "../http/paths"
 import { Slug } from "../projects/Project"
+import {
+  CreatePersonalViewInput,
+  PersonalViewId,
+  UpdateViewInput
+} from "../views/View"
 import { PinKind, PinTarget, ReorderPinInput, SidebarPin } from "./SidebarPin"
 
 const PinPath = Schema.Struct({
@@ -17,6 +22,12 @@ const PinPath = Schema.Struct({
 })
 
 const pinPath = "/orgs/:orgSlug/projects/:slug/pins/:kind/:ref"
+
+const PersonalViewPath = Schema.Struct({
+  orgSlug: Slug,
+  slug: Slug,
+  id: PersonalViewId
+})
 
 export const SidebarPinsGroup = HttpApiGroup.make("sidebarPins")
   .add(
@@ -54,6 +65,34 @@ export const SidebarPinsGroup = HttpApiGroup.make("sidebarPins")
       success: HttpApiSchema.NoContent,
       error: [Unauthorized, NotFound, Forbidden]
     })
+      .annotate(RequiresProject, { ticket: ["read"] })
+      .middleware(ProjectAccess)
+  )
+  .add(
+    HttpApiEndpoint.post(
+      "createView",
+      "/orgs/:orgSlug/projects/:slug/personal-views",
+      {
+        params: ProjectPath,
+        payload: CreatePersonalViewInput,
+        success: SidebarPin,
+        error: [Unauthorized, NotFound, Forbidden]
+      }
+    )
+      .annotate(RequiresProject, { ticket: ["read"] })
+      .middleware(ProjectAccess)
+  )
+  .add(
+    HttpApiEndpoint.patch(
+      "updateView",
+      "/orgs/:orgSlug/projects/:slug/personal-views/:id",
+      {
+        params: PersonalViewPath,
+        payload: UpdateViewInput,
+        success: SidebarPin,
+        error: [Unauthorized, NotFound, Forbidden]
+      }
+    )
       .annotate(RequiresProject, { ticket: ["read"] })
       .middleware(ProjectAccess)
   )

@@ -16,7 +16,8 @@ export const rememberEntries = (
 }
 
 const newestFirst = (a: ShownEntry, b: ShownEntry) =>
-  b.entry.latestAt.getTime() - a.entry.latestAt.getTime()
+  b.entry.latestAt.getTime() - a.entry.latestAt.getTime() ||
+  (a.entry.id < b.entry.id ? 1 : a.entry.id > b.entry.id ? -1 : 0)
 
 export const shownEntries = (
   seen: SeenEntries,

@@ -7,6 +7,7 @@ import {
   useProject,
   useProjectRoute
 } from "@/features/projects/hooks/useProject"
+import { ListSavedViewContext } from "@/features/tickets/hooks/listSavedView"
 import {
   normalizeEstimateFilter,
   normalizeEstimateSort
@@ -65,7 +66,8 @@ function useNormalizedSearch(activeSearch: TicketListSearch | undefined) {
           sort: normalizedSort ?? activeQuery.sort,
           cursor: undefined
         }),
-        view: previous.view
+        view: previous.view,
+        savedView: previous.savedView
       }),
       replace: true,
       resetScroll: false
@@ -154,7 +156,8 @@ export function RetainedProjectViews() {
       to: router.state.location.pathname,
       search: (previous) => ({
         ...querySearch(query, previous),
-        view: previous.view
+        view: previous.view,
+        savedView: previous.savedView
       }),
       replace: true,
       resetScroll: false
@@ -165,7 +168,8 @@ export function RetainedProjectViews() {
       to: router.state.location.pathname,
       search: (previous) => ({
         ...querySearch(query, previous),
-        view: previous.view
+        view: previous.view,
+        savedView: previous.savedView
       })
     })
   }
@@ -208,25 +212,31 @@ export function RetainedProjectViews() {
             <>
               <Activity mode={backlog ? "visible" : "hidden"}>
                 {lastBacklog && (
-                  <BacklogView
-                    view={backlogView === "board" ? "board" : "list"}
-                    query={backlogQuery}
-                    onQueryChange={updateQuery}
-                    grouping={grouping}
-                    preferencesKey={preferencesKey}
-                    reorder={reorder}
-                  />
+                  <ListSavedViewContext value={lastBacklog.savedView}>
+                    <BacklogView
+                      view={backlogView === "board" ? "board" : "list"}
+                      query={backlogQuery}
+                      onQueryChange={updateQuery}
+                      grouping={grouping}
+                      preferencesKey={preferencesKey}
+                      reorder={reorder}
+                    />
+                  </ListSavedViewContext>
                 )}
               </Activity>
               <Activity mode={sprint ? "visible" : "hidden"}>
                 {lastSprint && sprintId && (
-                  <SprintDetail
+                  <ListSavedViewContext
                     key={sprintId}
-                    groupId={sprintId}
-                    view={sprintView}
-                    listQuery={sprintQuery}
-                    reorder={reorder}
-                  />
+                    value={lastSprint.search.savedView}
+                  >
+                    <SprintDetail
+                      groupId={sprintId}
+                      view={sprintView}
+                      listQuery={sprintQuery}
+                      reorder={reorder}
+                    />
+                  </ListSavedViewContext>
                 )}
               </Activity>
             </>

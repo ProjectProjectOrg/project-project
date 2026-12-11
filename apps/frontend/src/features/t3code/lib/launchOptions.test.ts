@@ -12,10 +12,12 @@ import {
   modelKey,
   modelRows,
   modelTabs,
+  offeredModel,
   repositoryDetail,
   selectionAt,
   selectionFor,
-  stepTab
+  stepTab,
+  t3ProjectsByEnvironment
 } from "./launchOptions"
 
 const capabilities: T3CodeCapabilities = {
@@ -158,24 +160,82 @@ describe("effectiveT3Project", () => {
   const base = {
     slug: "web",
     name: "Web",
-    t3ProjectId: null,
-    t3ProjectTitle: null,
-    suggestedT3ProjectId: null
+    chosen: null,
+    suggested: null,
+    matches: []
   }
+  const a = { environmentId: "laptop", id: "a", title: "a" }
+  const b = { environmentId: "desktop", id: "b", title: "b" }
 
   it("prefers the member's choice, then the repository match", () => {
-    expect(
-      effectiveT3Project({
-        ...base,
-        t3ProjectId: "a",
-        suggestedT3ProjectId: "b"
-      })
-    ).toEqual({ id: "a", source: "chosen" })
-    expect(effectiveT3Project({ ...base, suggestedT3ProjectId: "b" })).toEqual({
-      id: "b",
+    expect(effectiveT3Project({ ...base, chosen: a, suggested: b })).toEqual({
+      project: a,
+      source: "chosen"
+    })
+    expect(effectiveT3Project({ ...base, suggested: b })).toEqual({
+      project: b,
       source: "suggested"
     })
     expect(effectiveT3Project(base)).toBeNull()
+  })
+})
+
+const project = (environmentId: string, id: string) => ({
+  environmentId,
+  id,
+  title: id,
+  repository: null,
+  faviconPath: null
+})
+
+describe("t3ProjectsByEnvironment", () => {
+  it("groups projects under their machine, leaving out empty machines and the excluded project", () => {
+    const groups = t3ProjectsByEnvironment(
+      {
+        environments: [
+          { id: "laptop", label: "Laptop", status: "connected" },
+          { id: "desktop", label: "Desktop", status: "linked" },
+          { id: "vps", label: "VPS", status: "unreachable" }
+        ],
+        t3Projects: [
+          project("desktop", "web"),
+          project("laptop", "web"),
+          project("laptop", "api")
+        ]
+      },
+      [project("laptop", "web")]
+    )
+    expect(
+      groups.map((group) => [
+        group.environment.label,
+        group.projects.map((one) => one.id)
+      ])
+    ).toEqual([
+      ["Laptop", ["api"]],
+      ["Desktop", ["web"]]
+    ])
+  })
+})
+
+describe("offeredModel", () => {
+  it("keeps a model only when the machine offers it", () => {
+    const offered = { instanceId: "claude", model: "opus", options: {} }
+    const missing = { instanceId: "codex", model: "gpt-6", options: {} }
+    const machine = {
+      approvedRuntimeMode: null,
+      providers: [
+        {
+          instanceId: "claude",
+          driverKind: null,
+          name: "Claude",
+          runtimeModes: null,
+          models: [{ id: "opus", label: null, favorite: false, options: [] }]
+        }
+      ]
+    }
+    expect(offeredModel(machine, offered)).toBe(offered)
+    expect(offeredModel(machine, missing)).toBeNull()
+    expect(offeredModel(null, missing)).toBe(missing)
   })
 })
 

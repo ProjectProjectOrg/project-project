@@ -4,10 +4,14 @@ import {
   type PinnedTicket,
   type PinnedSprint,
   PinTarget,
-  SidebarPin
+  SidebarPin,
+  type ViewDefinition
 } from "@pp/shared"
+import * as Match from "effect/Match"
 import * as Schema from "effect/Schema"
 import { generateKeyBetween } from "fractional-indexing"
+
+import { movedItem } from "@/lib/orderKey"
 
 export type PinRef = Readonly<{
   projectSlug: string
@@ -15,9 +19,13 @@ export type PinRef = Readonly<{
   ref: string
 }>
 
-export type PinPrediction =
+export type RowPrediction =
   | Readonly<{ ticket: PinnedTicket }>
   | Readonly<{ sprint: PinnedSprint }>
+
+export type PinPrediction = RowPrediction | Readonly<{ view: ViewDefinition }>
+
+export type PinItem = Omit<PinRef, "projectSlug">
 
 const decodeOrderKey = Schema.decodeSync(PinOrderKey)
 
@@ -68,6 +76,13 @@ export const predictPin = (
       orderKey,
       sprint: prediction.sprint
     })
+  if (PinTarget.isAnyOf(["view"])(payload) && "view" in prediction)
+    return SidebarPin.cases.view.make({
+      projectSlug,
+      ref: payload.ref,
+      orderKey,
+      view: prediction.view
+    })
   return null
 }
 
@@ -81,38 +96,14 @@ export const withPredictedPin = (
   return pin === null ? pins : withPin(pins, pin)
 }
 
-export type PinMove = Readonly<{ pin: SidebarPin; orderKey: PinOrderKey }>
-
-const withoutKey = (keys: ReadonlyArray<string>, key: string) =>
-  keys.filter((each) => each !== key)
-
-const sameKeys = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
-  a.length === b.length && a.every((key, index) => key === b[index])
-
 export const movedPin = (
   pins: ReadonlyArray<SidebarPin>,
   order: ReadonlyArray<string>
 ) => {
-  const byKey = new Map(pins.map((pin) => [pinKey(pin), pin] as const))
-  const before = pins.map(pinKey)
-  const after = order.filter((key) => byKey.has(key))
-  if (after.length !== before.length || sameKeys(before, after)) return null
-  const moved = before.find(
-    (key) =>
-      before.indexOf(key) !== after.indexOf(key) &&
-      sameKeys(withoutKey(before, key), withoutKey(after, key))
-  )
-  const pin = moved === undefined ? undefined : byKey.get(moved)
-  if (moved === undefined || pin === undefined) return null
-  const at = after.indexOf(moved)
-  const previous = byKey.get(after[at - 1] ?? "")
-  const next = byKey.get(after[at + 1] ?? "")
-  return {
-    pin,
-    orderKey: decodeOrderKey(
-      generateKeyBetween(previous?.orderKey ?? null, next?.orderKey ?? null)
-    )
-  }
+  const move = movedItem(pins, pinKey, order)
+  return move === null
+    ? null
+    : { pin: move.item, orderKey: decodeOrderKey(move.orderKey) }
 }
 
 export const withOrderKey = (
@@ -177,14 +168,19 @@ export const ticketLinkOf = (display: PinPrediction) =>
     : null
 
 export const predictionOf = (pin: SidebarPin) =>
-  SidebarPin.isAnyOf(["ticket"])(pin)
-    ? { ticket: pin.ticket }
-    : { sprint: pin.sprint }
+  Match.value(pin).pipe(
+    Match.tagsExhaustive({
+      ticket: ({ ticket }) => ({ ticket }) satisfies PinPrediction,
+      sprint: ({ sprint }) => ({ sprint }) satisfies PinPrediction,
+      view: ({ view }) => ({ view }) satisfies PinPrediction,
+      personalView: ({ view }) => ({ view }) satisfies PinPrediction
+    })
+  )
 
 // One row of the Pinned list: a pin, or the live row for what you're viewing.
 export type PinRowSpec = Readonly<{
   key: string
-  target: PinTarget
+  target: PinItem
   display: PinPrediction
   // The pin itself, when pinned (for reordering).
   pin: SidebarPin | null

@@ -71,6 +71,16 @@ describe("shownEntries", () => {
     ).toEqual(["a", "u"])
   })
 
+  it("keeps entries from the same moment in place when one is read", () => {
+    const at = "2026-11-26T15:00:00.000Z"
+    const same = ["b", "c", "a"].map((id) => entry(id, "updates", "unread", at))
+    const visit = rememberEntries(new Map(), same)
+    const ids = (latest: ReadonlyArray<typeof mention>) =>
+      shownEntries(visit, latest, null).map((shown) => shown.entry.id)
+    expect(ids(same)).toEqual(["c", "b", "a"])
+    expect(ids([same[0], same[2]])).toEqual(["c", "b", "a"])
+  })
+
   it("hides an entry the person deleted, before and after the refetch", () => {
     const deleted = {
       ...assignment,

@@ -4,7 +4,7 @@ import { Button } from "./button"
 import { Popover, PopoverContent, PopoverTrigger } from "./popover"
 
 type IconGridPickerProps<K extends string> = Readonly<{
-  value: K
+  value: K | null
   options: ReadonlyArray<K>
   onChange: (value: K) => void
   renderIcon: (name: K) => ReactNode
@@ -13,6 +13,8 @@ type IconGridPickerProps<K extends string> = Readonly<{
   optionLabel: (name: K) => string
   onOpenChange?: (open: boolean) => void
   disabled?: boolean
+  // A row under the grid that picks no icon; pressed while none is picked.
+  clear?: Readonly<{ label: string; icon: ReactNode; onClear: () => void }>
 }>
 
 /*
@@ -35,7 +37,8 @@ export function IconGridPicker<K extends string>({
   triggerLabel,
   optionLabel,
   onOpenChange,
-  disabled = false
+  disabled = false,
+  clear
 }: IconGridPickerProps<K>) {
   const [open, setOpen] = useState(false)
   const changeOpen = (next: boolean) => {
@@ -71,6 +74,22 @@ export function IconGridPicker<K extends string>({
             </Button>
           ))}
         </div>
+        {clear && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-pressed={value === null}
+            className="mt-1 w-full justify-start"
+            onClick={() => {
+              clear.onClear()
+              changeOpen(false)
+            }}
+          >
+            {clear.icon}
+            {clear.label}
+          </Button>
+        )}
       </PopoverContent>
     </Popover>
   )

@@ -3,8 +3,14 @@ import * as Schema from "effect/Schema"
 import { Group, GroupId } from "../groups/Group"
 import { Slug } from "../projects/Project"
 import { LinkedTicket, TicketId } from "../tickets/Ticket"
+import { PersonalViewId, ViewDefinition, ViewKey } from "../views/View"
 
-export const PinKind = Schema.Literals(["ticket", "sprint"])
+export const PinKind = Schema.Literals([
+  "ticket",
+  "sprint",
+  "view",
+  "personalView"
+])
 export type PinKind = typeof PinKind.Type
 
 export const PinOrderKey = Schema.String.pipe(
@@ -19,7 +25,8 @@ export type PinOrderKey = typeof PinOrderKey.Type
 
 export const PinTarget = Schema.TaggedUnion({
   ticket: { ref: TicketId },
-  sprint: { ref: GroupId }
+  sprint: { ref: GroupId },
+  view: { ref: ViewKey }
 })
 export type PinTarget = typeof PinTarget.Type
 
@@ -52,9 +59,25 @@ export const SidebarPin = Schema.TaggedUnion({
     ref: GroupId,
     orderKey: PinOrderKey,
     sprint: PinnedSprint
+  },
+  // A pinned shared view, shown with the view's current definition.
+  view: {
+    projectSlug: Slug,
+    ref: ViewKey,
+    orderKey: PinOrderKey,
+    view: ViewDefinition
+  },
+  // A personal view: it exists only as this pin, so unpinning deletes it.
+  personalView: {
+    projectSlug: Slug,
+    ref: PersonalViewId,
+    orderKey: PinOrderKey,
+    view: ViewDefinition
   }
 })
 export type SidebarPin = typeof SidebarPin.Type
+
+export type PersonalViewPin = typeof SidebarPin.cases.personalView.Type
 
 export const ReorderPinInput = Schema.Struct({ orderKey: PinOrderKey })
 export type ReorderPinInput = typeof ReorderPinInput.Type

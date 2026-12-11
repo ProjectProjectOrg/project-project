@@ -42,11 +42,19 @@ in `shared`. Tests run against a fake host and a fake MCP server on loopback.
 **Launch settings.** `T3CodeLaunchSettings` keeps how a member's tickets start:
 a prompt template, a model with its options, a permission mode and whether to
 use a new worktree, as columns on `user_settings` (null means the default),
-and per ProjectProject project which T3 Code project to start in
-(`user_t3code_project_link`). Without a stored choice, the T3 Code project whose
-repository (`repositoryIdentity.canonicalKey`) matches one of the project's
-GitHub repositories is suggested; an ambiguous match suggests nothing. Models
-come live from `orchestrator_capabilities` and projects from `t3_project_list`.
+and per ProjectProject project which T3 Code project to start in and on which
+machine (`user_t3code_project_link`). The machines are the connected T3 Code
+and the environments linked to it (`t3_environment_links`); listing projects,
+reading a project's models and starting a thread pass the machine's
+`environmentId`, the connected one's own included, so the one token reaches
+them all. Projects come live from
+`t3_project_list` on each reachable machine, and a linked machine that doesn't
+answer is listed as unreachable instead of failing the list. Without a stored
+choice, the T3 Code project whose repository (`repositoryIdentity.canonicalKey`)
+matches one of the project's GitHub repositories is suggested; when it matches
+on several machines the connected machine's wins, and an ambiguous match
+suggests nothing. Models come live from `orchestrator_capabilities` on the
+machine asked about.
 The template syntax, the fields and rendering live in `@pp/shared`
 (`t3code/promptTemplate.ts`): ticket values are neutralized so their text can't
 invoke skills, mentions or commands in T3 Code, and a member's one-off
@@ -54,9 +62,10 @@ instructions pass through as written.
 
 **Starting a ticket.** `T3CodeLauncher.launch` checks the connection (connected,
 not expired or revoked, allowed to start threads), picks the T3 Code project
-(the member's choice, else the repository match) and calls `t3_thread_launch`
-with the member's model and permission mode and, for a worktree, the ticket's
-branch, from the remote's default branch (`origin/HEAD`) or the branch the
+and its machine (the member's choice, else the repository match) and calls
+`t3_thread_launch` on that machine with the member's permission mode, their
+model when that machine offers it (else T3 Code's default) and, for a worktree,
+the ticket's branch, from the remote's default branch (`origin/HEAD`) or the branch the
 ticket already has. The caller's `clientRequestId` makes a retry return
 the same thread. A thread runs at most at the mode the member approved
 ProjectProject for (`orchestrator_capabilities` reports it as `runtimeMode`),

@@ -117,7 +117,7 @@ function ConnectedAgents({ ticketId, archived }: TicketAgentsProps) {
       Predicate.isTagged(Cause.squash(attempt.cause), "T3CodeModelRequired") ? (
         <PickModel
           settings={settingsResult.value}
-          capabilities={capabilities}
+          environmentId={last.input.t3Project?.environmentId}
           onPick={(modelSelection) => {
             const input = { ...last.input, modelSelection }
             setLast({ input, modelSelection })
@@ -180,16 +180,22 @@ function ConnectedAgents({ ticketId, archived }: TicketAgentsProps) {
 
 function PickModel({
   settings,
-  capabilities,
+  environmentId,
   onPick,
   onDismiss
 }: Readonly<{
   settings: T3CodeLaunchSettings
-  capabilities: T3CodeCapabilities | null
+  environmentId: string | undefined
   onPick: (modelSelection: T3CodeModelSelection) => void
   onDismiss: () => void
 }>) {
   const save = useLaunchSave(settings)
+  const capabilitiesResult = useAtomValue(
+    t3codeCapabilitiesAtom(t3codeCapabilitiesRequest(environmentId))
+  )
+  const capabilities = Result.isSuccess(capabilitiesResult)
+    ? capabilitiesResult.value
+    : null
   return (
     <div role="alert" className="flex flex-col items-start gap-1 px-2.5">
       <p className="text-caption text-muted-foreground">

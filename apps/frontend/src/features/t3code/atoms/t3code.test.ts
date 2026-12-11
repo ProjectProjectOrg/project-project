@@ -87,16 +87,16 @@ it("saves quick launch-setting edits in order so the last edit wins", async () =
 })
 
 it("shows a failed project link only on that project's row", async () => {
+  const t3Web = { environmentId: "laptop", id: "t3-web", title: "web" }
   const projects: T3CodeOrgProjects = {
-    t3Projects: [
-      { id: "t3-web", title: "web", repository: null, faviconPath: null }
-    ],
+    environments: [{ id: "laptop", label: "Laptop", status: "connected" }],
+    t3Projects: [{ ...t3Web, repository: null, faviconPath: null }],
     projects: ["web", "api"].map((slug) => ({
       slug,
       name: slug,
-      t3ProjectId: null,
-      t3ProjectTitle: null,
-      suggestedT3ProjectId: null
+      chosen: null,
+      suggested: null,
+      matches: []
     }))
   }
   fetchStub.set(async (input, init) =>
@@ -116,7 +116,7 @@ it("shows a failed project link only on that project's row", async () => {
     await vi.waitFor(() =>
       expect(AsyncResult.isSuccess(registry.get(view))).toBe(true)
     )
-    registry.set(web, { t3ProjectId: "t3-web", t3ProjectTitle: "web" })
+    registry.set(web, { project: t3Web })
     await vi.waitFor(() =>
       expect(AsyncResult.isFailure(registry.get(web))).toBe(true)
     )

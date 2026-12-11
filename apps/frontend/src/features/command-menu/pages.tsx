@@ -54,6 +54,7 @@ import { MarkDuplicatePage } from "@/features/tickets/components/MarkDuplicatePa
 import { MarkAsCommands } from "@/features/tickets/components/ticket-marks/MarkAsCommands"
 import { MarkTicketCommand } from "@/features/tickets/components/ticket-marks/MarkTicketCommand"
 import type { MarkPickKind } from "@/features/tickets/lib/relationGroups"
+import { SaveViewPage } from "@/features/views/components/SaveViewPage"
 import { deferredComponent } from "@/lib/deferredComponent"
 
 const { Component: TicketT3CodeStartPage } = deferredComponent(() =>
@@ -179,6 +180,7 @@ const COMMAND_PAGES: Readonly<
   switchProject: SwitchProjectPage,
   createProject: CreateProjectPage,
   createSprint: CreateSprintPage,
+  saveView: SaveViewPage,
   createTicket: CreateTicketPage,
   sendFeedback: SendFeedbackPage,
   theme: ThemeCommands,

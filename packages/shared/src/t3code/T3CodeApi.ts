@@ -1,4 +1,5 @@
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
+import * as Schema from "effect/Schema"
 
 import { OrgAccess, RequiresOrg } from "../access/OrgAccess"
 import { ProjectAccess, RequiresProject } from "../access/ProjectAccess"
@@ -70,6 +71,7 @@ export const T3CodeGroup = HttpApiGroup.make("t3code")
   )
   .add(
     HttpApiEndpoint.get("capabilities", "/integrations/t3code/capabilities", {
+      query: Schema.Struct({ environmentId: Schema.optional(Schema.String) }),
       success: T3CodeCapabilities,
       error: reachT3Code
     })

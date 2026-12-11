@@ -18,7 +18,8 @@ export function TicketToolbar({
   scopeKey,
   viewControls,
   onResetViewControls,
-  boardScope
+  boardScope,
+  saveActions
 }: TicketToolbarProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
@@ -60,6 +61,7 @@ export function TicketToolbar({
         filters,
         estimation,
         boardScope,
+        saveActions,
         search,
         searchActive,
         controlsCompact,

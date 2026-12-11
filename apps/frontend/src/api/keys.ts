@@ -69,6 +69,8 @@ export const Keys = {
   orgLibrary: (orgSlug: string) => key(`org-library/${orgSlug}`),
   /** This project's effective block and template library. */
   projectLibrary: (scope: string) => key(`project-library/${scope}`),
+  /** This project's shared saved views. */
+  projectViews: (scope: string) => key(`project-views/${scope}`),
   /** This project's workflow statuses. */
   statuses: (scope: string) => key(`statuses/${scope}`),
   /** One project's content. */

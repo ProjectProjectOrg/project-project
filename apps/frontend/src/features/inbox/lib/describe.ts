@@ -30,7 +30,7 @@ export const eventSummary = (
       commented: () => m.inbox_event_commented(),
       status_changed: ({ to }) =>
         m.inbox_event_status_changed({ status: statusLabel(to) }),
-      unblocked: ({ by }) => m.inbox_event_unblocked({ ticket: by }),
+      unblocked: ({ by }) => m.inbox_unblocked_by_label({ ticket: by }),
       archived: () => m.inbox_event_archived(),
       moved: ({ fromProject }) => m.inbox_event_moved({ project: fromProject }),
       split: ({ into }) => m.inbox_event_split({ count: into.length }),

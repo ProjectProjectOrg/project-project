@@ -1371,9 +1371,13 @@ export const sidebarPin = pgTable(
     userId: text("user_id").notNull(),
     organizationId: text("organization_id").notNull(),
     projectId: uuid("project_id").notNull(),
-    kind: text("kind", { enum: ["ticket", "sprint"] }).notNull(),
+    kind: text("kind", {
+      enum: ["ticket", "sprint", "view", "personalView"]
+    }).notNull(),
     ref: text("ref").notNull(),
     orderKey: text("order_key").notNull(),
+    // A personal view's definition; null for every other kind.
+    definition: jsonb("definition"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow()
@@ -1775,6 +1779,7 @@ export const userT3codeProjectLink = pgTable(
     projectId: uuid("project_id")
       .notNull()
       .references(() => projectIndex.id, { onDelete: "cascade" }),
+    t3EnvironmentId: text("t3_environment_id").notNull(),
     t3ProjectId: text("t3_project_id").notNull(),
     t3ProjectTitle: text("t3_project_title").notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true })

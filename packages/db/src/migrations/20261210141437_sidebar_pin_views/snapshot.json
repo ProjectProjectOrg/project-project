@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "da6b04da-5ccb-4cad-8138-96581f24a97c",
+  "prevIds": [
+    "7f90ad32-8f60-447b-845b-8e648639d87e"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sidebar_pin",
+        "definition"
+      ],
+      "writes": [
+        "s|col|public.sidebar_pin.definition",
+        "n|col|public.sidebar_pin.definition",
+        "e|col|public.sidebar_pin.definition"
+      ],
+      "reads": [
+        "n|tbl|public.sidebar_pin",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sidebar_pin",
+        "name": "definition",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

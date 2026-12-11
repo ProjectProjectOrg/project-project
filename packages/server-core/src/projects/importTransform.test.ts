@@ -116,6 +116,18 @@ describe("transformImportedFile", () => {
     ])
   })
 
+  it("maps people and ticket ids in a view's filter", () => {
+    const view = transformImportedFile(mapping, identity, {
+      path: "views/team-bugs.md",
+      content:
+        "---\nname: Team bugs\nfilter:\n  assignee: [mine, old-ada, old-bob]\n  parent: [none, T-3]\n---\n"
+    })
+    expect(parseMarkdownFile(view.content).data.filter).toEqual({
+      assignee: ["mine", "new-ada"],
+      parent: ["none", "PP-3"]
+    })
+  })
+
   it("gives project.md the destination org, slug, name, key and former keys", () => {
     const project = transformImportedFile(mapping, identity, {
       path: "project.md",

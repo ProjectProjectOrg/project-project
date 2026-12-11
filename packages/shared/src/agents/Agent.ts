@@ -1,15 +1,17 @@
 import * as Schema from "effect/Schema"
 
-import { T3CodeModelSelection, T3CodeWorkspace } from "../t3code/T3Code"
+import {
+  T3CodeModelSelection,
+  T3CodeProjectRef,
+  T3CodeWorkspace
+} from "../t3code/T3Code"
 
 export const AgentProvider = Schema.Literals(["t3code"])
 export type AgentProvider = typeof AgentProvider.Type
 
 export const StartAgentInput = Schema.Struct({
   provider: Schema.Literal("t3code"),
-  t3Project: Schema.optional(
-    Schema.Struct({ id: Schema.String, title: Schema.String })
-  ),
+  t3Project: Schema.optional(T3CodeProjectRef),
   modelSelection: Schema.optional(Schema.NullOr(T3CodeModelSelection)),
   workspace: Schema.optional(T3CodeWorkspace),
   clientRequestId: Schema.String.pipe(

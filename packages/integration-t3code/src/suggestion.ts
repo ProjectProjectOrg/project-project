@@ -1,15 +1,34 @@
-export const githubRepositoryKey = (
-  repository: Readonly<{ owner: string; name: string }>
-) => `github.com/${repository.owner}/${repository.name}`.toLowerCase()
+type Repository = Readonly<{ owner: string; name: string }>
 
-export const suggestT3Project = (
-  repositories: ReadonlyArray<Readonly<{ owner: string; name: string }>>,
-  t3Projects: ReadonlyArray<Readonly<{ id: string; repository: string | null }>>
+export const githubRepositoryKey = (repository: Repository) =>
+  `github.com/${repository.owner}/${repository.name}`.toLowerCase()
+
+export const repositoryMatches = <
+  Project extends Readonly<{ repository: string | null }>
+>(
+  repositories: ReadonlyArray<Repository>,
+  t3Projects: ReadonlyArray<Project>
 ) => {
   const keys = new Set(repositories.map(githubRepositoryKey))
-  const matches = t3Projects.filter(
+  return t3Projects.filter(
     (project) =>
       project.repository !== null && keys.has(project.repository.toLowerCase())
   )
-  return matches.length === 1 ? (matches[0]?.id ?? null) : null
+}
+
+export const suggestT3Project = <
+  Project extends Readonly<{ environmentId: string; repository: string | null }>
+>(
+  repositories: ReadonlyArray<Repository>,
+  t3Projects: ReadonlyArray<Project>,
+  connectedEnvironmentId: string | null
+) => {
+  const matches = repositoryMatches(repositories, t3Projects)
+  const candidates =
+    matches.length > 1
+      ? matches.filter(
+          (project) => project.environmentId === connectedEnvironmentId
+        )
+      : matches
+  return candidates.length === 1 ? (candidates[0] ?? null) : null
 }

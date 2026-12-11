@@ -117,6 +117,10 @@ The tickets in no sprint.
 A ticket's one position in its project's manual order, stored as a fractional index in its frontmatter. Every list, sprint and board orders by it under **Manual** ordering, so moving a ticket moves it everywhere; planning it into a sprint keeps its place. New tickets go on top.
 _Avoid_: "sprint order", "backlog order" (there is only one order)
 
+**Saved view**:
+A named set of filters, sort and layout that opens either the backlog or the current sprint (whichever sprint is running when it opens). A **shared view** belongs to the project, lives in `views/<key>.md` and only PMs manage it. A **personal view** belongs to one member and is one of their sidebar pins: unpinning it deletes it.
+_Avoid_: "filter preset", "saved search"
+
 ### Git
 
 **GitHub App**:

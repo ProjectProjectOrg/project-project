@@ -7,7 +7,12 @@ import * as Atom from "effect/reactivity/Atom"
 import { AnimatePresence, m as motion, useReducedMotion } from "motion/react"
 import { useState, type ReactNode } from "react"
 
-import { pinItem, pinsFor, pinsRequest } from "@/features/pins/atoms/pins"
+import {
+  createPersonalView,
+  pinItem,
+  pinsFor,
+  pinsRequest
+} from "@/features/pins/atoms/pins"
 import { PinTree } from "@/features/pins/components/PinTree"
 import { usePinReorder } from "@/features/pins/hooks/usePinReorder"
 import {
@@ -19,7 +24,8 @@ import {
   pinsIn,
   samePin,
   ticketLinkOf,
-  type PinPrediction
+  type PinItem,
+  type RowPrediction
 } from "@/features/pins/lib/pins"
 import {
   sprintList,
@@ -29,6 +35,12 @@ import {
   ticketDetail,
   ticketRequest
 } from "@/features/tickets/atoms/ticketDetail"
+import { viewsFor, viewsRequest } from "@/features/views/atoms/views"
+import { ViewFailureNote } from "@/features/views/components/ViewRow"
+import {
+  savedViewOfPin,
+  withSharedViews
+} from "@/features/views/lib/savedViews"
 import { mutationErrorText } from "@/lib/mutationError"
 import { m } from "@/paraglide/messages"
 
@@ -61,7 +73,7 @@ function useLivePrediction(
             archivedAt: current.archivedAt,
             parent: current.parent?.id ?? null
           }
-        } satisfies PinPrediction)
+        } satisfies RowPrediction)
   if (
     viewing !== null &&
     PinTarget.isAnyOf(["sprint"])(viewing) &&
@@ -78,7 +90,7 @@ function useLivePrediction(
             endsAt: sprint.endsAt,
             completedAt: sprint.completedAt
           }
-        } satisfies PinPrediction)
+        } satisfies RowPrediction)
   }
   return null
 }
@@ -116,16 +128,24 @@ function HeadSlot({
 export function ProjectPins({
   orgSlug,
   slug,
-  viewing
+  viewing,
+  viewingView
 }: Readonly<{
   orgSlug: string
   slug: string
   viewing: PinTarget | null
+  viewingView: PinItem | null
 }>) {
   const req = pinsRequest(orgSlug)
   const result = useAtomValue(pinsFor(req))
   const pinState = useAtomValue(pinItem({ req, slug }))
-  const pins = Result.isSuccess(result) ? pinsIn(result.value, slug) : []
+  const shared = useAtomValue(viewsFor(viewsRequest(orgSlug, slug)))
+  const pins = Result.isSuccess(result)
+    ? withSharedViews(
+        pinsIn(result.value, slug),
+        Result.isSuccess(shared) ? shared.value : null
+      )
+    : []
   const viewed = viewing === null ? null : { projectSlug: slug, ...viewing }
   const viewingPinned =
     viewed !== null && pins.some((pin) => samePin(pin, viewed))
@@ -137,7 +157,8 @@ export function ProjectPins({
       : null
   const viewedKey = viewed === null ? null : pinKey(viewed)
   const { landedKey, land } = useLandedPin(viewedKey)
-  const failure = mutationErrorText(pinState)
+  const createState = useAtomValue(createPersonalView({ req, slug }))
+  const failure = mutationErrorText(pinState) ?? mutationErrorText(createState)
   const reorder = usePinReorder(orgSlug, slug)
 
   // The live row first, then the pins; sub-tickets nest under their
@@ -160,7 +181,10 @@ export function ProjectPins({
       target: pin,
       display: predictionOf(pin),
       pin,
-      active: viewed !== null && samePin(pin, viewed),
+      active:
+        (viewed !== null && samePin(pin, viewed)) ||
+        (viewingView !== null &&
+          samePin(pin, { projectSlug: slug, ...viewingView })),
       highlight: landedKey === pinKey(pin)
     }))
   ]
@@ -175,6 +199,12 @@ export function ProjectPins({
         empty={empty}
         onReorder={(order) => reorder(topPins(tree), order)}
       />
+      {pins.flatMap((pin) => {
+        const saved = savedViewOfPin(pin)
+        return saved?.kind === "personal"
+          ? [<ViewFailureNote key={pinKey(pin)} saved={saved} />]
+          : []
+      })}
       {failure === null ? null : (
         <SidebarNote tone="error">{failure}</SidebarNote>
       )}

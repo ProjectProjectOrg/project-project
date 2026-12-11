@@ -62,16 +62,20 @@ export const TicketListSearch = Schema.Struct({
 })
 export type TicketListSearch = typeof TicketListSearch.Type
 
+const savedView = Schema.optional(Schema.String)
+
 export const BacklogSearch = TicketListSearch.pipe(
   Schema.fieldsAssign({
     view: Schema.optional(Schema.Literals(["list", "board"])),
-    group: Schema.optional(BacklogGrouping)
+    group: Schema.optional(BacklogGrouping),
+    savedView
   })
 )
 
 export const SprintSearch = TicketListSearch.pipe(
   Schema.fieldsAssign({
-    view: Schema.optional(Schema.Literals(["list", "board", "description"]))
+    view: Schema.optional(Schema.Literals(["list", "board", "description"])),
+    savedView
   })
 )
 
@@ -79,13 +83,15 @@ const SectionSearch = TicketListSearch.pipe(
   Schema.fieldsAssign({
     from: Schema.Literal("sections"),
     group: BacklogGrouping,
-    sprint: Schema.optional(GroupId)
+    sprint: Schema.optional(GroupId),
+    savedView
   })
 )
 const SprintBoardSearch = TicketListSearch.pipe(
   Schema.fieldsAssign({
     from: Schema.Literal("sprintBoard"),
-    sprint: GroupId
+    sprint: GroupId,
+    savedView
   })
 )
 
@@ -180,7 +186,8 @@ export function ticketSearchFromSource(source: TicketListSource) {
 
 export function ticketPageSearch(
   from: TicketPageSource | undefined,
-  sprint: GroupId | undefined
+  sprint: GroupId | undefined,
+  savedView: string | undefined
 ) {
   if (from === undefined) return {} satisfies TicketDetailSearch
   if (Predicate.isTagged(from, "parent"))
@@ -188,7 +195,7 @@ export function ticketPageSearch(
       from: "parent",
       parentId: from.parent
     } satisfies TicketDetailSearch
-  const search = ticketSearchFromSource(from)
+  const search = { ...ticketSearchFromSource(from), savedView }
   return search.from === "sections" && sprint !== undefined
     ? ({ ...search, sprint } satisfies TicketDetailSearch)
     : (search satisfies TicketDetailSearch)
@@ -197,6 +204,12 @@ export function ticketPageSearch(
 export function sprintFromSearch(search: TicketDetailSearch) {
   return search.from === "sections" || search.from === "sprintBoard"
     ? search.sprint
+    : undefined
+}
+
+export function savedViewFromSearch(search: TicketDetailSearch) {
+  return search.from === "sections" || search.from === "sprintBoard"
+    ? search.savedView
     : undefined
 }
 

@@ -66,7 +66,8 @@ export function SidebarContent({ user }: Readonly<{ user: Me }>) {
     scope,
     inProject,
     project,
-    panelKey
+    panelKey,
+    savedView
   } = useSidebarRoute(user)
   const transition = usePanelTransition(panelKey, railOrder(projects))
 
@@ -112,6 +113,7 @@ export function SidebarContent({ user }: Readonly<{ user: Me }>) {
             project={project}
             route={inProject.route}
             viewing={inProject.viewing}
+            savedView={savedView}
           />
         ) : (
           <DashboardPanel
@@ -130,6 +132,10 @@ function useSidebarRoute(user: Me) {
   const orgSlug = routeOrgSlug ?? user.activeOrgSlug
   const pathname = useLocation({ select: (location) => location.pathname })
   const sprint = useSearch({ strict: false, select: (search) => search.sprint })
+  const savedView = useSearch({
+    strict: false,
+    select: (search) => search.savedView
+  })
   const inSettings = useMatches({
     select: (matches) => isSettingsPath(matches.at(-1)?.pathname ?? "")
   })
@@ -170,7 +176,8 @@ function useSidebarRoute(user: Me) {
     scope,
     inProject,
     project,
-    panelKey
+    panelKey,
+    savedView: savedView ?? null
   }
 }
 

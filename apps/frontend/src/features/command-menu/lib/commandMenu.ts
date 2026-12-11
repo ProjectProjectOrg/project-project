@@ -114,6 +114,7 @@ export type CommandPage =
   | "switchProject"
   | "createProject"
   | "createSprint"
+  | "saveView"
   | "createTicket"
   | "sendFeedback"
   | "theme"

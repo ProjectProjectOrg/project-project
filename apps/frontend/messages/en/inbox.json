@@ -18,7 +18,6 @@
   "inbox_event_split": "split it into {count} tickets",
   "inbox_event_status_changed": "moved it to {status}",
   "inbox_event_t3code_start_failed": "couldn't start it: {reason}",
-  "inbox_event_unblocked": "unblocked it: {ticket} is done",
   "inbox_group_collapse": "Toggle section {label}",
   "inbox_group_count": [
     {
@@ -50,6 +49,8 @@
   "inbox_show_older": "Show older",
   "inbox_showing_older": "Loading older…",
   "inbox_title": "Inbox",
+  "inbox_unblocked_by": "Unblocked by",
+  "inbox_unblocked_by_label": "Unblocked by {ticket}",
   "inbox_unread_count": "{count} unread",
   "inbox_unsubscribe": "Unsubscribe"
 }

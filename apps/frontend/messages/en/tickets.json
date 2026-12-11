@@ -265,6 +265,7 @@
   "tickets_filters_section_tags": "Tags",
   "tickets_filters_section_type": "Type",
   "tickets_filters_sprint_none": "Not in a sprint",
+  "tickets_filters_stale_value": "No longer exists",
   "tickets_grouping_epic": "Epic",
   "tickets_grouping_label": "Group by: {label}",
   "tickets_grouping_no_epic": "No epic",

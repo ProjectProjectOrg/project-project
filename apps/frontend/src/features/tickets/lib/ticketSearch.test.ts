@@ -14,6 +14,8 @@ import {
   BacklogSearch,
   SprintSearch,
   TicketDetailSearch,
+  savedViewFromSearch,
+  sprintFromSearch,
   ticketPageSearch,
   ticketQueryFromSearch,
   ticketSearchFromQuery,
@@ -232,8 +234,22 @@ it("keeps the sprint a section list was opened from when stepping", () => {
     grouping: "sprint",
     query: decodeQuery({})
   })
-  expect(ticketPageSearch(from, sprint)).toMatchObject({
+  expect(ticketPageSearch(from, sprint, undefined)).toMatchObject({
     from: "sections",
     sprint: "G-4"
   })
+})
+
+it("keeps the saved view a ticket was opened from when stepping", () => {
+  const search = decodeTicket(
+    parseSearch("?from=sprintBoard&sprint=G-4&savedView=client-bugs")
+  )
+  const from = ticketSourceFromSearch(search)
+  expect(
+    ticketPageSearch(
+      from,
+      sprintFromSearch(search),
+      savedViewFromSearch(search)
+    )
+  ).toMatchObject({ from: "sprintBoard", savedView: "client-bugs" })
 })

@@ -10,17 +10,21 @@ import {
   GroupId,
   type GroupKind,
   OrgScope,
+  PersonalViewId,
   PinOrderKey,
   PinTarget,
   ProjectScope,
   type SidebarPin,
-  TicketId
+  TicketId,
+  ViewDefinition,
+  ViewKey
 } from "@pp/shared"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as Schema from "effect/Schema"
 import pg from "pg"
 import { describe, expect } from "vitest"
 
@@ -28,7 +32,9 @@ import * as Access from "../access/Access"
 import { orgScope, projectScope } from "../access/testing"
 import * as TicketActivity from "../activity/TicketActivity"
 import * as GroupDocs from "../groups/GroupDocs"
+import * as KeyedLock from "../locks/KeyedLock"
 import * as Markdown from "../markdown/Markdown"
+import * as Views from "../views/Views"
 import * as SidebarPins from "./SidebarPins"
 
 const { Client } = pg
@@ -68,6 +74,8 @@ const TestLayer = Layer.unwrap(
       Layer.provideMerge(Access.layer),
       Layer.provideMerge(GroupDocs.layer),
       Layer.provideMerge(TicketActivity.layer),
+      Layer.provideMerge(Views.layer),
+      Layer.provideMerge(KeyedLock.layer),
       Layer.provideMerge(
         Markdown.layer.pipe(
           Layer.provide(
@@ -86,6 +94,7 @@ const seed = Effect.gen(function* () {
   const suffix = randomUUID().slice(0, 8)
   const fixture = {
     member: `pins-member-${suffix}`,
+    other: `pins-other-${suffix}`,
     organizationId: `pins-org-${suffix}`,
     orgSlug: `pins-${suffix}`,
     slug: `pins-${suffix}`,
@@ -94,21 +103,25 @@ const seed = Effect.gen(function* () {
     hiddenProjectId: randomUUID()
   }
   yield* withClient(async (client) => {
-    await client.query(
-      `insert into "user" (id, name, email, created_at, updated_at)
-         values ($1, $1, $2, now(), now())`,
-      [fixture.member, `${fixture.member}@example.com`]
-    )
+    for (const user of [fixture.member, fixture.other]) {
+      await client.query(
+        `insert into "user" (id, name, email, created_at, updated_at)
+           values ($1, $1, $2, now(), now())`,
+        [user, `${user}@example.com`]
+      )
+    }
     await client.query(
       `insert into organization (id, name, slug, created_at)
          values ($1, 'Pins', $2, now())`,
       [fixture.organizationId, fixture.orgSlug]
     )
-    await client.query(
-      `insert into member (id, organization_id, user_id, role, created_at)
-         values ($1, $2, $1, 'member', now())`,
-      [fixture.member, fixture.organizationId]
-    )
+    for (const user of [fixture.member, fixture.other]) {
+      await client.query(
+        `insert into member (id, organization_id, user_id, role, created_at)
+           values ($1, $2, $1, 'member', now())`,
+        [user, fixture.organizationId]
+      )
+    }
     for (const [id, slug, key] of [
       [fixture.projectId, fixture.slug, "T"],
       [fixture.hiddenProjectId, fixture.hiddenSlug, "H"]
@@ -120,11 +133,16 @@ const seed = Effect.gen(function* () {
         [id, slug, fixture.organizationId, key, fixture.member]
       )
     }
-    await client.query(
-      `insert into project_member (project_id, organization_id, user_id, role_id)
-         values ($1, $2, $3, 'pm')`,
-      [fixture.projectId, fixture.organizationId, fixture.member]
-    )
+    for (const [user, role] of [
+      [fixture.member, "pm"],
+      [fixture.other, "developer"]
+    ]) {
+      await client.query(
+        `insert into project_member (project_id, organization_id, user_id, role_id)
+           values ($1, $2, $3, $4)`,
+        [fixture.projectId, fixture.organizationId, user, role]
+      )
+    }
     for (const [projectId, ticketId] of [
       [fixture.projectId, "T-1"],
       [fixture.projectId, "T-2"],
@@ -143,7 +161,9 @@ const seed = Effect.gen(function* () {
       await client.query("delete from organization where id = $1", [
         fixture.organizationId
       ])
-      await client.query(`delete from "user" where id = $1`, [fixture.member])
+      await client.query(`delete from "user" where id = any($1)`, [
+        [fixture.member, fixture.other]
+      ])
     })
   )
   return fixture
@@ -163,11 +183,11 @@ const inProject = (fixture: Fixture) =>
     })
   )
 
-const inOrg = (fixture: Fixture) =>
+const inOrg = (fixture: Fixture, userId = fixture.member) =>
   Effect.provideService(
     OrgScope,
     orgScope("member", {
-      userId: fixture.member,
+      userId,
       organizationId: fixture.organizationId,
       orgSlug: fixture.orgSlug
     })
@@ -178,6 +198,28 @@ const ticket = (id: string) =>
 
 const sprint = (id: string) =>
   PinTarget.cases.sprint.make({ ref: GroupId.make(id) })
+
+const sharedView = (key: string) =>
+  PinTarget.cases.view.make({ ref: ViewKey.make(key) })
+
+const definition = Schema.decodeUnknownSync(ViewDefinition)
+
+const backlogView = (name: string) =>
+  definition({
+    name,
+    settings: {
+      opens: "backlog",
+      layout: "list",
+      grouping: "status",
+      filter: { assignee: ["mine"] },
+      sort: { key: "manual", dir: "asc" }
+    }
+  })
+
+const personalView = (name: string) => ({
+  id: PersonalViewId.make(randomUUID()),
+  ...backlogView(name)
+})
 
 const createGroup = (fixture: Fixture, id: string, kind: GroupKind) =>
   Effect.flatMap(GroupDocs.GroupDocs, (docs) =>
@@ -251,8 +293,12 @@ describe.skipIf(!databaseUrl)("sidebar pins", () => {
       const epic = yield* Effect.flip(
         pins.pin(sprint("G-1")).pipe(inProject(fixture))
       )
+      const view = yield* Effect.flip(
+        pins.pin(sharedView("missing")).pipe(inProject(fixture))
+      )
       expect(missing._tag).toBe("NotFound")
       expect(epic._tag).toBe("NotFound")
+      expect(view._tag).toBe("NotFound")
     }).pipe(Effect.scoped, Effect.provide(TestLayer))
   )
 
@@ -326,5 +372,91 @@ describe.skipIf(!databaseUrl)("sidebar pins", () => {
       )
       expect(rows.rows).toEqual([])
     }).pipe(Effect.scoped, Effect.provide(TestLayer))
+  )
+
+  it.live(
+    "keeps a personal view as a private pin on top, and unpinning deletes it",
+    () =>
+      Effect.gen(function* () {
+        const fixture = yield* seed
+        const pins = yield* SidebarPins.SidebarPins
+        yield* pins.pin(ticket("T-1")).pipe(inProject(fixture))
+        const created = yield* pins
+          .createView(personalView("My work"))
+          .pipe(inProject(fixture))
+        expect(created).toMatchObject({
+          _tag: "personalView",
+          view: {
+            name: "My work",
+            settings: { filter: { assignee: ["mine"] } }
+          }
+        })
+        expect(refs(yield* pins.list().pipe(inOrg(fixture)))).toEqual([
+          `${fixture.slug}:${created.ref}`,
+          `${fixture.slug}:T-1`
+        ])
+        expect(yield* pins.list().pipe(inOrg(fixture, fixture.other))).toEqual(
+          []
+        )
+        yield* pins.unpin("personalView", created.ref).pipe(inProject(fixture))
+        const gone = yield* Effect.flip(
+          pins
+            .updateView(created.ref, { name: "Renamed" })
+            .pipe(inProject(fixture))
+        )
+        expect(gone._tag).toBe("NotFound")
+        expect(refs(yield* pins.list().pipe(inOrg(fixture)))).toEqual([
+          `${fixture.slug}:T-1`
+        ])
+      }).pipe(Effect.scoped, Effect.provide(TestLayer))
+  )
+
+  it.live("updates a personal view in place", () =>
+    Effect.gen(function* () {
+      const fixture = yield* seed
+      const pins = yield* SidebarPins.SidebarPins
+      const created = yield* pins
+        .createView(personalView("My work"))
+        .pipe(inProject(fixture))
+      const updated = yield* pins
+        .updateView(created.ref, { name: "Mine, flagged" })
+        .pipe(inProject(fixture))
+      expect(updated).toEqual({
+        ...created,
+        view: { ...created.view, name: "Mine, flagged" }
+      })
+      expect(yield* pins.list().pipe(inOrg(fixture))).toEqual([updated])
+    }).pipe(Effect.scoped, Effect.provide(TestLayer))
+  )
+
+  it.live(
+    "shows a pinned shared view as it is now and drops the pin when it's removed",
+    () =>
+      Effect.gen(function* () {
+        const fixture = yield* seed
+        const pins = yield* SidebarPins.SidebarPins
+        const views = yield* Views.Views
+        const view = yield* views
+          .create(backlogView("Client bugs"))
+          .pipe(inProject(fixture))
+        yield* pins.pin(sharedView(view.key)).pipe(inProject(fixture))
+        yield* views
+          .update(view.key, { name: "Client issues" })
+          .pipe(inProject(fixture))
+        expect(yield* pins.list().pipe(inOrg(fixture))).toEqual([
+          expect.objectContaining({
+            _tag: "view",
+            ref: view.key,
+            view: expect.objectContaining({ name: "Client issues" })
+          })
+        ])
+        yield* views.remove(view.key).pipe(inProject(fixture))
+        const rows = yield* withClient((client) =>
+          client.query("select ref from sidebar_pin where project_id = $1", [
+            fixture.projectId
+          ])
+        )
+        expect(rows.rows).toEqual([])
+      }).pipe(Effect.scoped, Effect.provide(TestLayer))
   )
 })
