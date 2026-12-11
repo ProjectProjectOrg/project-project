@@ -4,7 +4,7 @@ import { ListHoverScope } from "@pp/ui/list-row"
 import * as Equal from "effect/Equal"
 import * as Option from "effect/Option"
 import * as Result from "effect/reactivity/AsyncResult"
-import { Activity, useState, type ReactNode } from "react"
+import { Activity, type ReactNode, useContext, useState } from "react"
 
 import { ErrorPage } from "@/components/shell/ErrorPage"
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
@@ -14,6 +14,7 @@ import {
   type BacklogRequest,
   type BacklogValue
 } from "@/features/tickets/atoms/backlog"
+import { ListSavedViewContext } from "@/features/tickets/hooks/listSavedView"
 import { TicketViewSourceContext } from "@/features/tickets/hooks/ticketViewSource"
 import { viewQuery } from "@/features/tickets/lib/ticketRows"
 import {
@@ -111,9 +112,11 @@ function StatusSections({
   const req = backlogRequest(orgSlug, slug, query)
   const result = useAtomValue(backlog(req))
   const refresh = useAtomRefresh(backlog(req))
+  const savedView = useContext(ListSavedViewContext)
   const [previous, setPrevious] = useState<{
     req: BacklogRequest
     query: TicketListQuery
+    savedView: string | undefined
     value: BacklogValue
   } | null>(null)
   const subTicketsSettled = useSubTicketsSettled(
@@ -125,13 +128,15 @@ function StatusSections({
     Result.isSuccess(result) && subTicketsSettled ? result.value : null
   if (
     current !== null &&
-    (!Equal.equals(previous?.req, req) || previous?.value !== current)
+    (!Equal.equals(previous?.req, req) ||
+      previous?.value !== current ||
+      previous.savedView !== savedView)
   ) {
-    setPrevious({ req, query, value: current })
+    setPrevious({ req, query, savedView, value: current })
   }
   const retainedResult = useAtomValue(backlog(previous?.req ?? req))
   const latest = current
-    ? { req, query, value: current }
+    ? { req, query, savedView, value: current }
     : Result.isFailure(result) && !Equal.equals(previous?.req, req)
       ? null
       : previous && {
@@ -148,7 +153,8 @@ function StatusSections({
           ...ticketSearchFromQuery(viewQuery(active.query)),
           from: "sections",
           group: "status",
-          sprint
+          sprint,
+          savedView: active.savedView
         }
       : undefined
   )

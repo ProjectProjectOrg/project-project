@@ -4,12 +4,19 @@ import type {
   TicketFilter,
   TicketListQuery
 } from "@pp/shared"
+import type { IconType } from "@pp/ui/icons"
 import { createContext, use, type ReactNode } from "react"
 
 import type { BoardScope } from "@/features/sprints/hooks/useBoardColumns"
 
 import type { useTicketSearch } from "../search"
 import type { FilterDimension } from "./model"
+
+export type ToolbarSaveAction = Readonly<{
+  label: string
+  icon: IconType
+  run: () => void
+}>
 
 export type TicketToolbarProps = Readonly<{
   query: TicketListQuery
@@ -23,13 +30,10 @@ export type TicketToolbarProps = Readonly<{
   onResetViewControls?: () => void
   showSort?: boolean
   boardScope?: BoardScope
-  actions?: ReactNode
+  saveActions?: ReadonlyArray<ToolbarSaveAction>
 }>
 
-type TicketToolbarContextValue = Omit<
-  TicketToolbarProps,
-  "showSort" | "actions"
-> &
+type TicketToolbarContextValue = Omit<TicketToolbarProps, "showSort"> &
   Readonly<{
     search: ReturnType<typeof useTicketSearch>
     searchActive: boolean

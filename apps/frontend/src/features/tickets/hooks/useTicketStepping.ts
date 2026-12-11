@@ -53,13 +53,14 @@ export type TicketStepping = Readonly<{
 export function useTicketStepping(
   urlId: TicketId,
   from: TicketPageSource | undefined,
-  sprint: GroupId | undefined
+  sprint: GroupId | undefined,
+  savedView: string | undefined
 ) {
   const { orgSlug, slug } = useProjectRoute()
   const router = useRouter()
   const registry = use(RegistryContext)
   const listSource = Predicate.isTagged(from, "parent") ? undefined : from
-  const search = ticketPageSearch(from, sprint)
+  const search = ticketPageSearch(from, sprint, savedView)
 
   const source = JSON.stringify([orgSlug, slug, from ?? null])
   const [entry, setEntry] = useState<Entry>({ id: urlId, source })

@@ -11,11 +11,20 @@ import { m } from "@/paraglide/messages"
 export function UpdateFailureMarker({
   update
 }: Readonly<{ update: TicketUpdateAtom }>) {
-  const message = mutationErrorText(
-    useAtomValue(update),
-    errorMessage,
-    m.tickets_row_update_error_fallback
+  return (
+    <FailureMarker
+      message={mutationErrorText(
+        useAtomValue(update),
+        errorMessage,
+        m.tickets_row_update_error_fallback
+      )}
+    />
   )
+}
+
+export function FailureMarker({
+  message
+}: Readonly<{ message: string | null }>) {
   if (message === null) return null
   return (
     <Tooltip>

@@ -2,18 +2,16 @@ import { Db } from "@pp/db"
 import {
   BlockIcon,
   type ViewDefinition,
-  FALLBACK_BLOCK_ICON,
   LibraryColor,
   LibraryDescription,
   LibraryName,
   normalizeLineEndings,
   NotFound,
   ProjectScope,
+  freeViewKey,
   type ReorderViewInput,
   type SharedView,
-  slugify,
   type UpdateViewInput,
-  VIEW_KEY_MAX_LENGTH,
   ViewKey,
   ViewOrderKey,
   ViewSettings,
@@ -70,7 +68,7 @@ const withDefault = <S extends Schema.Top>(schema: S, value: S["Type"]) =>
 
 const ViewFrontmatter = Schema.Struct({
   name: LibraryName,
-  icon: withDefault(BlockIcon, FALLBACK_BLOCK_ICON),
+  icon: withDefault(Schema.NullOr(BlockIcon), null),
   color: withDefault(LibraryColor, null),
   order: ViewOrderKey
 })
@@ -81,7 +79,6 @@ const decodeKey = Schema.decodeUnknownOption(ViewKey)
 const decodeDescription = Schema.decodeUnknownOption(LibraryDescription)
 const encodeFrontmatter = Schema.encodeSync(ViewFrontmatter)
 const encodeSettings = Schema.encodeSync(ViewSettings)
-const makeKey = Schema.decodeSync(ViewKey)
 const makeOrderKey = Schema.decodeSync(ViewOrderKey)
 
 type EncodedSettings = typeof ViewSettings.Encoded
@@ -141,18 +138,6 @@ const byOrder = (a: SharedView, b: SharedView) =>
     : a.orderKey < b.orderKey
       ? -1
       : 1
-
-const freeViewKey = (name: string, taken: ReadonlySet<string>) => {
-  const base = slugify(name) || "view"
-  for (let n = 1; ; n++) {
-    const suffix = n === 1 ? "" : `-${n}`
-    const stem = base
-      .slice(0, VIEW_KEY_MAX_LENGTH - suffix.length)
-      .replace(/-+$/u, "")
-    const key = `${stem}${suffix}`
-    if (!taken.has(key)) return makeKey(key)
-  }
-}
 
 const make = Effect.gen(function* () {
   const db = yield* Db

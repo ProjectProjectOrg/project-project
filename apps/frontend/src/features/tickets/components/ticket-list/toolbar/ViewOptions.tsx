@@ -6,6 +6,7 @@ import { CollapsingLabel } from "@pp/ui/collapsing-label"
 import { ArrowUp, ArrowDown, SlidersHorizontal } from "@pp/ui/icons"
 import {
   Popover,
+  PopoverClose,
   PopoverContent,
   PopoverFooter,
   PopoverTrigger
@@ -36,7 +37,12 @@ import { useTicketToolbar } from "./context"
 import { OptionPicker, ToolbarChevron } from "./shared"
 
 export function ViewOptions({ showSort }: Readonly<{ showSort: boolean }>) {
-  const { viewControls, boardScope, searchActive: compact } = useTicketToolbar()
+  const {
+    viewControls,
+    boardScope,
+    searchActive: compact,
+    saveActions = []
+  } = useTicketToolbar()
   const { changedCount, reset } = useViewDefaults(showSort)
   const changed = changedCount > 0
   const [shownCount, setShownCount] = useState(changedCount)
@@ -108,10 +114,33 @@ export function ViewOptions({ showSort }: Readonly<{ showSort: boolean }>) {
           )}
           <DisplayProperties />
         </div>
-        <PopoverFooter show={changed}>
-          <Button variant="ghost" size="sm" onClick={reset}>
-            {m.tickets_view_options_reset()}
-          </Button>
+        <PopoverFooter show={changed || saveActions.length > 0}>
+          {changed && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={reset}
+              className="mr-auto"
+            >
+              {m.tickets_view_options_reset()}
+            </Button>
+          )}
+          {saveActions.map(({ label, run }, index) => (
+            <PopoverClose
+              key={label}
+              render={
+                <Button
+                  variant={
+                    index === saveActions.length - 1 ? "secondary" : "ghost"
+                  }
+                  size="sm"
+                  onClick={run}
+                />
+              }
+            >
+              {label}
+            </PopoverClose>
+          ))}
         </PopoverFooter>
       </PopoverContent>
     </Popover>

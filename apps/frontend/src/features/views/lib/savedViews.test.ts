@@ -13,6 +13,7 @@ import {
   sameSettings,
   settingsOf,
   viewTarget,
+  withSharedViews,
   type LiveView
 } from "./savedViews"
 
@@ -83,6 +84,39 @@ describe("saved views", () => {
       view: { name: "Mine" }
     })
     expect(findSavedView(PERSONAL_ID, shared, pins, "other")).toBeNull()
+  })
+
+  it("shows pinned shared views as the views list has them, until it loads", () => {
+    const definition = {
+      settings: {
+        opens: "backlog",
+        layout: "list",
+        grouping: "status",
+        filter: {},
+        sort: { key: "manual", dir: "asc" }
+      }
+    }
+    const pinned = (ref: string, name: string) =>
+      pin({
+        _tag: "view",
+        projectSlug: "website",
+        ref,
+        orderKey: "a0",
+        view: { ...definition, name }
+      })
+    const pins = [pinned("renamed", "Old name"), pinned("deleted", "Gone")]
+    const shared = [
+      sharedView({
+        ...definition,
+        key: "renamed",
+        orderKey: "a0",
+        name: "New name"
+      })
+    ]
+    expect(withSharedViews(pins, shared)).toMatchObject([
+      { ref: "renamed", view: { name: "New name" } }
+    ])
+    expect(withSharedViews(pins, null)).toBe(pins)
   })
 
   it("drops the running sprint from a current sprint view's filter", () => {

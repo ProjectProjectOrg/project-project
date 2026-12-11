@@ -7,7 +7,11 @@ import { Authentication } from "../auth/Authentication"
 import { Forbidden, NotFound, Unauthorized } from "../errors"
 import { OrgPath, ProjectPath } from "../http/paths"
 import { Slug } from "../projects/Project"
-import { PersonalViewId, UpdateViewInput, ViewDefinition } from "../views/View"
+import {
+  CreatePersonalViewInput,
+  PersonalViewId,
+  UpdateViewInput
+} from "../views/View"
 import { PinKind, PinTarget, ReorderPinInput, SidebarPin } from "./SidebarPin"
 
 const PinPath = Schema.Struct({
@@ -70,7 +74,7 @@ export const SidebarPinsGroup = HttpApiGroup.make("sidebarPins")
       "/orgs/:orgSlug/projects/:slug/personal-views",
       {
         params: ProjectPath,
-        payload: ViewDefinition,
+        payload: CreatePersonalViewInput,
         success: SidebarPin,
         error: [Unauthorized, NotFound, Forbidden]
       }

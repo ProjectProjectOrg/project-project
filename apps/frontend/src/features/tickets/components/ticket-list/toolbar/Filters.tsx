@@ -634,7 +634,8 @@ function FilterChoices({
     counts,
     members,
     estimation,
-    boardScope
+    boardScope,
+    saveActions = []
   } = useTicketToolbar()
   const showStatus = !boardScope
   const hasToggles = filters.some((dimension) => TOGGLES.has(dimension))
@@ -727,6 +728,13 @@ function FilterChoices({
           </DropdownMenuItem>
         </>
       )}
+      {saveActions.length > 0 && <DropdownMenuSeparator />}
+      {saveActions.map(({ label, icon: Icon, run }) => (
+        <DropdownMenuItem key={label} onClick={run} className="cursor-pointer">
+          <Icon className="size-4" strokeWidth={1.75} />
+          {label}
+        </DropdownMenuItem>
+      ))}
     </>
   )
 }

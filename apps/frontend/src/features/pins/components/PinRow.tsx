@@ -1,11 +1,12 @@
 import { useAtomSet } from "@effect/atom-react"
-import { sprintState, type PinTarget } from "@pp/shared"
+import { PinTarget, sprintState } from "@pp/shared"
 import { Pin, PinOff } from "@pp/ui/icons"
 import { SidebarRow, SidebarRowAction } from "@pp/ui/sidebar"
 import { Link } from "@tanstack/react-router"
+import * as Schema from "effect/Schema"
 
 import { pinItem, pinsRequest, unpinItem } from "@/features/pins/atoms/pins"
-import type { RowPrediction } from "@/features/pins/lib/pins"
+import type { PinItem, RowPrediction } from "@/features/pins/lib/pins"
 import { SprintStateIcon } from "@/features/sprints/components/SprintChip"
 import { sprintCountdown } from "@/features/sprints/lib/sprintDates"
 import { countdownLabel } from "@/features/sprints/lib/sprintPresentation"
@@ -13,10 +14,12 @@ import { TicketStatusIcon } from "@/features/tickets/components/ticket-marks/Tic
 import { useShownTicket } from "@/features/tickets/hooks/useShownTicket"
 import { m } from "@/paraglide/messages"
 
+const isPinTarget = Schema.is(PinTarget)
+
 type PinRowProps = Readonly<{
   orgSlug: string
   slug: string
-  target: PinTarget
+  target: PinItem
   display: RowPrediction
   active: boolean
   highlight?: boolean
@@ -50,6 +53,7 @@ export function PinRow(props: PinRowProps & Readonly<{ pinned: boolean }>) {
           <SidebarRowAction
             label={m.chrome_sidebar_pin()}
             onClick={() => {
+              if (!isPinTarget(props.target)) return
               props.onPinned?.()
               pin({ payload: props.target, prediction: props.display })
             }}

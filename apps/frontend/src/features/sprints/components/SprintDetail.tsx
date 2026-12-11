@@ -7,6 +7,7 @@ import {
 } from "@pp/shared"
 import * as Match from "effect/Match"
 import * as Result from "effect/reactivity/AsyncResult"
+import { useContext } from "react"
 
 import { ErrorPage } from "@/components/shell/ErrorPage"
 import { NotFoundPage } from "@/components/shell/NotFoundPage"
@@ -18,6 +19,7 @@ import {
   sprintDetail,
   sprintRequest
 } from "@/features/sprints/atoms/sprintDetail"
+import { ListSavedViewContext } from "@/features/tickets/hooks/listSavedView"
 import { TicketViewSourceContext } from "@/features/tickets/hooks/ticketViewSource"
 import { ticketSearchFromSource } from "@/features/tickets/lib/ticketSearch"
 import { useProjectActor } from "@/hooks/useActor"
@@ -50,6 +52,7 @@ export function SprintDetail({
 
   const isBoard = view === "board"
   const isDescription = view === "description"
+  const savedView = useContext(ListSavedViewContext)
 
   return Result.matchWithError(sprint, {
     onInitial: () => <SprintDetailSkeleton />,
@@ -85,12 +88,15 @@ export function SprintDetail({
         <SprintDescription sprint={value} disabled={isCompleted || !canPlan} />
       ) : isBoard ? (
         <TicketViewSourceContext
-          value={ticketSearchFromSource(
-            TicketListSource.cases.sprintBoard.make({
-              groupId,
-              query: listQuery
-            })
-          )}
+          value={{
+            ...ticketSearchFromSource(
+              TicketListSource.cases.sprintBoard.make({
+                groupId,
+                query: listQuery
+              })
+            ),
+            savedView
+          }}
         >
           <SprintBoard
             groupId={value.id}

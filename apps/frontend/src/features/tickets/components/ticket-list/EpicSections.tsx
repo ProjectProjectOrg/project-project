@@ -13,7 +13,7 @@ import * as Equal from "effect/Equal"
 import * as Option from "effect/Option"
 import * as Result from "effect/reactivity/AsyncResult"
 import * as Schema from "effect/Schema"
-import { useState } from "react"
+import { useContext, useState } from "react"
 
 import { ErrorPage } from "@/components/shell/ErrorPage"
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
@@ -28,6 +28,7 @@ import {
   type EpicSectionsRequest
 } from "@/features/tickets/atoms/epicSections"
 import { TypeGlyph } from "@/features/tickets/components/TypeGlyph"
+import { ListSavedViewContext } from "@/features/tickets/hooks/listSavedView"
 import { TicketViewSourceContext } from "@/features/tickets/hooks/ticketViewSource"
 import { useTicketTypes } from "@/features/tickets/hooks/useTicketTypes"
 import type { ParentGrouping } from "@/features/tickets/lib/backlogGrouping"
@@ -63,19 +64,23 @@ export function EpicSections(props: Props) {
   const snapshotReq = epicSectionsRequest(orgSlug, slug, props.query, props.by)
   const snapshotResult = useAtomValue(epicSections(snapshotReq))
   const refresh = useAtomRefresh(epicSections(snapshotReq))
+  const savedView = useContext(ListSavedViewContext)
   const [previous, setPrevious] = useState<Readonly<{
     req: EpicSectionsRequest
     query: TicketListQuery
+    savedView: string | undefined
     value: EpicSectionsValue
   }> | null>(null)
   if (
     Result.isSuccess(snapshotResult) &&
     (!Equal.equals(previous?.req, snapshotReq) ||
-      previous?.value !== snapshotResult.value)
+      previous?.value !== snapshotResult.value ||
+      previous.savedView !== savedView)
   ) {
     setPrevious({
       req: snapshotReq,
       query: props.query,
+      savedView,
       value: snapshotResult.value
     })
   }
@@ -83,7 +88,12 @@ export function EpicSections(props: Props) {
     epicSections(previous?.req ?? snapshotReq)
   )
   const active = Result.isSuccess(snapshotResult)
-    ? { req: snapshotReq, query: props.query, value: snapshotResult.value }
+    ? {
+        req: snapshotReq,
+        query: props.query,
+        savedView,
+        value: snapshotResult.value
+      }
     : previous?.req.params.orgSlug === orgSlug &&
         previous.req.params.slug === slug &&
         !Result.isFailure(snapshotResult)
@@ -98,12 +108,15 @@ export function EpicSections(props: Props) {
   // One object while the search stays the same: every row reads it.
   const viewSource = useStableValue(
     active
-      ? ticketSearchFromSource(
-          TicketListSource.cases.sections.make({
-            grouping: active.req.by,
-            query: viewQuery(active.query)
-          })
-        )
+      ? {
+          ...ticketSearchFromSource(
+            TicketListSource.cases.sections.make({
+              grouping: active.req.by,
+              query: viewQuery(active.query)
+            })
+          ),
+          savedView: active.savedView
+        }
       : undefined
   )
   const renderSections = () =>

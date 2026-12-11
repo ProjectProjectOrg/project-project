@@ -16,7 +16,7 @@ import * as Equal from "effect/Equal"
 import * as Option from "effect/Option"
 import * as Result from "effect/reactivity/AsyncResult"
 import * as Schema from "effect/Schema"
-import { useEffect, useRef, useState } from "react"
+import { useContext, useEffect, useRef, useState } from "react"
 
 import { ErrorPage } from "@/components/shell/ErrorPage"
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
@@ -43,6 +43,7 @@ import {
   type SprintSectionValue,
   type SprintSectionsValue
 } from "@/features/tickets/atoms/sprintSections"
+import { ListSavedViewContext } from "@/features/tickets/hooks/listSavedView"
 import { TicketViewSourceContext } from "@/features/tickets/hooks/ticketViewSource"
 import { sprintSectionAnchor } from "@/features/tickets/lib/sprintSectionAnchor"
 import {
@@ -94,19 +95,23 @@ export function SprintSections(props: Props) {
   const refreshGroups = useAtomRefresh(sprintList(groupsReq))
   const refreshSnapshot = useAtomRefresh(sprintSections(snapshotReq))
   const groups = Option.getOrUndefined(Result.value(groupsResult))
+  const savedView = useContext(ListSavedViewContext)
   const [previous, setPrevious] = useState<Readonly<{
     req: SprintSectionsRequest
     query: TicketListQuery
+    savedView: string | undefined
     value: SprintSectionsValue
   }> | null>(null)
   if (
     Result.isSuccess(snapshotResult) &&
     (!Equal.equals(previous?.req, snapshotReq) ||
-      previous?.value !== snapshotResult.value)
+      previous?.value !== snapshotResult.value ||
+      previous.savedView !== savedView)
   ) {
     setPrevious({
       req: snapshotReq,
       query: props.query,
+      savedView,
       value: snapshotResult.value
     })
   }
@@ -114,7 +119,12 @@ export function SprintSections(props: Props) {
     sprintSections(previous?.req ?? snapshotReq)
   )
   const latest = Result.isSuccess(snapshotResult)
-    ? { req: snapshotReq, query: props.query, value: snapshotResult.value }
+    ? {
+        req: snapshotReq,
+        query: props.query,
+        savedView,
+        value: snapshotResult.value
+      }
     : previous?.req.params.orgSlug === orgSlug &&
         previous.req.params.slug === slug &&
         !Result.isFailure(snapshotResult)
@@ -130,12 +140,15 @@ export function SprintSections(props: Props) {
   // One object while the search stays the same: every row reads it.
   const viewSource = useStableValue(
     active
-      ? ticketSearchFromSource(
-          TicketListSource.cases.sections.make({
-            grouping: "sprint",
-            query: viewQuery(active.query)
-          })
-        )
+      ? {
+          ...ticketSearchFromSource(
+            TicketListSource.cases.sections.make({
+              grouping: "sprint",
+              query: viewQuery(active.query)
+            })
+          ),
+          savedView: active.savedView
+        }
       : undefined
   )
   const waiting = groupsResult.waiting || snapshotResult.waiting

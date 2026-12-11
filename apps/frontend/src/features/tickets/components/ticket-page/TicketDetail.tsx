@@ -26,6 +26,7 @@ import { TicketStepper } from "@/features/tickets/components/ticket-page/TicketS
 import { useRememberViewedTicket } from "@/features/tickets/hooks/useReturnToTicket"
 import { useTicketStepping } from "@/features/tickets/hooks/useTicketStepping"
 import {
+  savedViewFromSearch,
   sprintFromSearch,
   ticketSourceFromSearch,
   type TicketPageSource
@@ -77,7 +78,12 @@ export function TicketDetail() {
   const from = useMemo(() => ticketSourceFromSearch(search), [search])
   const navigate = routeApi.useNavigate()
   const urlId = decodeTicketId(id)
-  const stepping = useTicketStepping(urlId, from, sprintFromSearch(search))
+  const stepping = useTicketStepping(
+    urlId,
+    from,
+    sprintFromSearch(search),
+    savedViewFromSearch(search)
+  )
   const { shown, sequence } = stepping
   const commandScope = useMemo(
     () => ({ ticket: { orgSlug, slug, ticketId: shown } }),

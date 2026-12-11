@@ -572,8 +572,10 @@ const checkboxItemClass =
 const checkboxIndicatorClass =
   "-mr-2 w-0 shrink-0 opacity-0 transition-[width,margin,opacity] duration-[160ms,160ms,80ms] delay-[40ms,40ms,0ms] ease-standard data-[checked]:mr-0 data-[checked]:w-4 data-[checked]:opacity-100 data-[checked]:duration-[260ms,260ms,60ms] data-[checked]:delay-0 data-[checked]:ease-spring motion-reduce:transition-none"
 
+// One line tall at the top, so the dot sits on the first line of a label
+// with a hint under it, and where it always did on a one-line item.
 const radioIndicatorClass =
-  "w-4 shrink-0 opacity-0 transition-opacity duration-80 ease-standard data-[checked]:opacity-100 data-[checked]:duration-60 motion-reduce:transition-none"
+  "flex h-lh w-4 shrink-0 items-center self-start opacity-0 transition-opacity duration-80 ease-standard data-[checked]:opacity-100 data-[checked]:duration-60 motion-reduce:transition-none"
 
 const checkboxTickClass =
   "fill-none stroke-current stroke-2 [stroke-dasharray:1] [stroke-dashoffset:1] [stroke-linecap:round] [stroke-linejoin:round] transition-[stroke-dashoffset] duration-80 ease-standard group-data-[checked]/check:[stroke-dashoffset:0] group-data-[checked]/check:duration-160 group-data-[checked]/check:delay-90 motion-reduce:transition-none"
@@ -755,15 +757,15 @@ function DropdownMenuRadioItem({
       </MenuPrimitive.RadioItemIndicator>
       {children}
       {number !== undefined && (
-        <KbdNumber
-          digit={number}
+        <span
           data-slot="dropdown-menu-shortcut"
           data-menu-meta
           data-number={number}
           aria-hidden
-          size="sm"
-          className="mr-px ml-auto [[data-menu-meta]+&]:ml-0"
-        />
+          className="mr-px ml-auto flex h-lh shrink-0 items-center self-start [[data-menu-meta]+&]:ml-0"
+        >
+          <KbdNumber digit={number} size="sm" />
+        </span>
       )}
     </MenuPrimitive.RadioItem>
   )

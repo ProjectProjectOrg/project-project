@@ -36,6 +36,40 @@ export type LiveView =
       query: TicketListQuery
     }>
 
+export const savedViewOfPin = (pin: SidebarPin) =>
+  SidebarPin.isAnyOf(["view"])(pin)
+    ? ({ kind: "shared", ref: pin.ref, view: pin.view } satisfies SavedView)
+    : SidebarPin.isAnyOf(["personalView"])(pin)
+      ? ({
+          kind: "personal",
+          ref: pin.ref,
+          view: pin.view
+        } satisfies SavedView)
+      : null
+
+const definitionOf = (view: SharedView) =>
+  Struct.omit(view, ["key", "orderKey"])
+
+export const savedOfShared = (view: SharedView) =>
+  ({
+    kind: "shared",
+    ref: view.key,
+    view: definitionOf(view)
+  }) satisfies SavedView
+
+// Pinned shared views read the project's views list, so edits show at once.
+export const withSharedViews = (
+  pins: ReadonlyArray<SidebarPin>,
+  shared: ReadonlyArray<SharedView> | null
+) =>
+  shared === null
+    ? pins
+    : pins.flatMap<SidebarPin>((pin) => {
+        if (!SidebarPin.isAnyOf(["view"])(pin)) return [pin]
+        const view = shared.find((each) => each.key === pin.ref)
+        return view === undefined ? [] : [{ ...pin, view: definitionOf(view) }]
+      })
+
 export const findSavedView = (
   ref: string,
   shared: ReadonlyArray<SharedView>,
@@ -43,19 +77,18 @@ export const findSavedView = (
   projectSlug: string
 ) => {
   const sharedView = shared.find((view) => view.key === ref)
-  if (sharedView !== undefined)
-    return {
-      kind: "shared",
-      ref: sharedView.key,
-      view: Struct.omit(sharedView, ["key", "orderKey"])
-    } satisfies SavedView
+  if (sharedView !== undefined) return savedOfShared(sharedView)
   const pin = pins
     .filter(SidebarPin.isAnyOf(["personalView"]))
     .find((each) => each.projectSlug === projectSlug && each.ref === ref)
-  return pin === undefined
-    ? null
-    : ({ kind: "personal", ref: pin.ref, view: pin.view } satisfies SavedView)
+  return pin === undefined ? null : savedViewOfPin(pin)
 }
+
+export const pinOfSavedView = (saved: SavedView) =>
+  ({
+    _tag: saved.kind === "shared" ? "view" : "personalView",
+    ref: saved.ref
+  }) as const
 
 export const settingsOf = (live: LiveView) => {
   const { sort, q } = live.query
