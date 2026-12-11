@@ -126,29 +126,17 @@ export function HistoryDock({
 
 function RestoreButton({ restore }: Readonly<{ restore: DockRestore }>) {
   return (
-    <ConfirmButton.Root>
-      <ConfirmButton.Trigger
-        type="button"
-        variant="secondary"
-        size="sm"
-        leadingIcon={RotateCcw}
-        disabled={!restore.enabled}
-      >
-        {m.tickets_history_restore()}
-      </ConfirmButton.Trigger>
-      {restore.enabled && (
-        <ConfirmButton.Confirm>
-          <ConfirmButton.Action
-            tone="neutral"
-            prompt={m.tickets_history_restore_prompt()}
-            label={m.tickets_history_restore_confirm()}
-            busyLabel={m.tickets_history_restoring()}
-            cancelLabel={m.common_cancel_button()}
-            describeError={describeCause}
-            onConfirm={restore.onRestore}
-          />
-        </ConfirmButton.Confirm>
-      )}
-    </ConfirmButton.Root>
+    <ConfirmButton.InPlace
+      tone="neutral"
+      variant="secondary"
+      size="sm"
+      disabled={!restore.enabled}
+      icon={<RotateCcw className="size-3.5" strokeWidth={1.75} />}
+      label={m.tickets_history_restore()}
+      confirmLabel={m.tickets_history_restore_prompt()}
+      busyLabel={m.tickets_history_restoring()}
+      describeError={describeCause}
+      onConfirm={restore.enabled ? restore.onRestore : () => false}
+    />
   )
 }

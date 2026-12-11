@@ -102,9 +102,9 @@ A failed `onConfirm` rolls the prompt into the error through TextSwap, and the c
 
 The prompt is a question that names what goes ("Delete this comment?", "Delete for everyone?"). The confirm repeats the verb ("Delete", "Delete project", "Disconnect"), never "OK" or "Yes".
 
-### Long prompts and narrow places use `flow`
+### Long prompts, floating bars and narrow places
 
-When the prompt names something long or the row is narrow (library entries, bulk delete, the organization's typed delete), `Root flow` keeps the older in-place step, which may wrap onto a second line. Menus don't use Confirm button: their items confirm in place (Dropdown menu, `DropdownMenuConfirmItem`), with the same countdown.
+When the prompt names something long or the row is narrow (library entries, bulk delete, the organization's typed delete), `Root flow` keeps the older in-place step, which may wrap onto a second line. Inside a floating toolbar pill (such as the description history dock) where a second capsule over the pill would double up borders, `ConfirmButton.InPlace` confirms inside the button itself like `DropdownMenuConfirmItem`: first click rolls the label through `TextSwap` and starts Button's countdown fill, second click runs `onConfirm` with the logo loader, Escape or timeout disarms, and failures roll into the button for retry. Menus don't use Confirm button: their items confirm in place (Dropdown menu, `DropdownMenuConfirmItem`), with the same countdown.
 
 ## Examples
 
