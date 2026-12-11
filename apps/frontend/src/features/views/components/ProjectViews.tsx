@@ -16,8 +16,7 @@ import {
   createSharedView,
   reorderSharedView,
   viewsFor,
-  viewsRequest,
-  type ViewsRequest
+  viewsRequest
 } from "@/features/views/atoms/views"
 import { ViewFailureNote, ViewRow } from "@/features/views/components/ViewRow"
 import { savedOfShared } from "@/features/views/lib/savedViews"
@@ -33,9 +32,15 @@ export function ProjectViews({
   activeKey
 }: Readonly<{ activeKey: SharedView["key"] | null }>) {
   const { orgSlug, slug } = useProjectRoute()
+  const registry = useContext(RegistryContext)
+  const canReorder = useProjectActor().call("views", "reorder")
   const req = viewsRequest(orgSlug, slug)
   const result = useAtomValue(viewsFor(req))
   const refresh = useAtomRefresh(viewsFor(req))
+  const createFailure = mutationErrorText(useAtomValue(createSharedView(req)))
+  const createNote = createFailure !== null && (
+    <SidebarNote tone="error">{createFailure}</SidebarNote>
+  )
   return (
     <AsyncView
       result={result}
@@ -43,54 +48,38 @@ export function ProjectViews({
       onFailure={(failure) => (
         <SidebarSection label={m.chrome_sidebar_views()}>
           <ReadFailure failure={failure} onRetry={refresh} className="px-2.5" />
+          {createNote}
         </SidebarSection>
       )}
-      onSuccess={({ value }) => (
-        <ViewList req={req} views={value} activeKey={activeKey} />
-      )}
+      onSuccess={({ value: views }) => {
+        if (views.length === 0 && createFailure === null) return null
+        const reorder = (order: ReadonlyArray<string>) => {
+          const move = movedItem(views, keyOf, order)
+          if (move === null) return
+          void fireMutation(
+            registry,
+            reorderSharedView({ req, key: move.item.key }),
+            { orderKey: decodeOrderKey(move.orderKey) }
+          )
+        }
+        return (
+          <SidebarSection label={m.chrome_sidebar_views()}>
+            <SidebarRowGroup onReorder={canReorder ? reorder : undefined}>
+              {views.map((view) => (
+                <ViewRow
+                  key={view.key}
+                  saved={savedOfShared(view)}
+                  active={view.key === activeKey}
+                />
+              ))}
+            </SidebarRowGroup>
+            {views.map((view) => (
+              <ViewFailureNote key={view.key} saved={savedOfShared(view)} />
+            ))}
+            {createNote}
+          </SidebarSection>
+        )
+      }}
     />
-  )
-}
-
-function ViewList({
-  req,
-  views,
-  activeKey
-}: Readonly<{
-  req: ViewsRequest
-  views: ReadonlyArray<SharedView>
-  activeKey: SharedView["key"] | null
-}>) {
-  const registry = useContext(RegistryContext)
-  const canReorder = useProjectActor().call("views", "reorder")
-  const createFailure = mutationErrorText(useAtomValue(createSharedView(req)))
-  if (views.length === 0 && createFailure === null) return null
-  const reorder = (order: ReadonlyArray<string>) => {
-    const move = movedItem(views, keyOf, order)
-    if (move === null) return
-    void fireMutation(
-      registry,
-      reorderSharedView({ req, key: move.item.key }),
-      { orderKey: decodeOrderKey(move.orderKey) }
-    )
-  }
-  return (
-    <SidebarSection label={m.chrome_sidebar_views()}>
-      <SidebarRowGroup onReorder={canReorder ? reorder : undefined}>
-        {views.map((view) => (
-          <ViewRow
-            key={view.key}
-            saved={savedOfShared(view)}
-            active={view.key === activeKey}
-          />
-        ))}
-      </SidebarRowGroup>
-      {views.map((view) => (
-        <ViewFailureNote key={view.key} saved={savedOfShared(view)} />
-      ))}
-      {createFailure !== null && (
-        <SidebarNote tone="error">{createFailure}</SidebarNote>
-      )}
-    </SidebarSection>
   )
 }

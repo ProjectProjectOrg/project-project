@@ -5,9 +5,9 @@ import {
   type TicketListQuery,
   TicketListSource
 } from "@pp/shared"
-import { useSearch } from "@tanstack/react-router"
 import * as Match from "effect/Match"
 import * as Result from "effect/reactivity/AsyncResult"
+import { useContext } from "react"
 
 import { ErrorPage } from "@/components/shell/ErrorPage"
 import { NotFoundPage } from "@/components/shell/NotFoundPage"
@@ -19,6 +19,7 @@ import {
   sprintDetail,
   sprintRequest
 } from "@/features/sprints/atoms/sprintDetail"
+import { ListSavedViewContext } from "@/features/tickets/hooks/listSavedView"
 import { TicketViewSourceContext } from "@/features/tickets/hooks/ticketViewSource"
 import { ticketSearchFromSource } from "@/features/tickets/lib/ticketSearch"
 import { useProjectActor } from "@/hooks/useActor"
@@ -51,10 +52,7 @@ export function SprintDetail({
 
   const isBoard = view === "board"
   const isDescription = view === "description"
-  const savedView = useSearch({
-    strict: false,
-    select: (search) => search.savedView
-  })
+  const savedView = useContext(ListSavedViewContext)
 
   return Result.matchWithError(sprint, {
     onInitial: () => <SprintDetailSkeleton />,

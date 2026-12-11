@@ -12,7 +12,7 @@ import { Button } from "@pp/ui/button"
 import { Composer } from "@pp/ui/composer"
 import { Input } from "@pp/ui/input"
 import { Popover, PopoverClose } from "@pp/ui/popover"
-import { useRouter } from "@tanstack/react-router"
+import { useNavigate, useRouter } from "@tanstack/react-router"
 import * as Exit from "effect/Exit"
 import * as Result from "effect/reactivity/AsyncResult"
 import { generateKeyBetween } from "fractional-indexing"
@@ -185,6 +185,7 @@ export function CreateViewForm({
     mode: "promiseExit"
   })
   const router = useRouter()
+  const navigate = useNavigate()
   const createPersonal = useAtomSet(
     createPersonalView({ req: pinsRequest(orgSlug), slug })
   )
@@ -210,9 +211,16 @@ export function CreateViewForm({
     void openView(settings, key)
     void createShared({ payload, prediction: { key, orderKey } }).then(
       (exit) => {
-        const stillOpen = router.state.location.search.savedView === key
-        if (Exit.isSuccess(exit) && exit.value.key !== key && stillOpen)
-          void openView(settings, exit.value.key, { replace: true })
+        if (Exit.isSuccess(exit) && exit.value.key !== key)
+          void navigate({
+            to: router.state.location.pathname,
+            search: (previous) =>
+              previous.savedView === key
+                ? { ...previous, savedView: exit.value.key }
+                : previous,
+            replace: true,
+            resetScroll: false
+          })
       }
     )
   }

@@ -7,24 +7,18 @@ import { viewTarget } from "@/features/views/lib/savedViews"
 export function useOpenView() {
   const { orgSlug, slug } = useProjectRoute()
   const navigate = useNavigate()
-  return (
-    settings: ViewSettings,
-    ref: string,
-    { replace = false }: Readonly<{ replace?: boolean }> = {}
-  ) => {
+  return (settings: ViewSettings, ref: string) => {
     const target = viewTarget(settings, ref)
     return target.page === "backlog"
       ? navigate({
           to: "/orgs/$orgSlug/projects/$slug/backlog",
           params: { orgSlug, slug },
-          search: target.search,
-          replace
+          search: target.search
         })
       : navigate({
           to: "/orgs/$orgSlug/projects/$slug/sprints/current",
           params: { orgSlug, slug },
-          search: target.search,
-          replace
+          search: target.search
         })
   }
 }
