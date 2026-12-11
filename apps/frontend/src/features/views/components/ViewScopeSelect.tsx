@@ -64,7 +64,6 @@ export function ViewScopeSelect({
               value: scope,
               textValue: option.label(),
               closeOnClick: true,
-              className: "items-start",
               label: (
                 <span className="flex min-w-0 items-start gap-2">
                   <span className="flex h-lh shrink-0 items-center">
