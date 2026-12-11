@@ -72,7 +72,7 @@ export function VersionRail({
   return (
     <nav
       aria-label={m.tickets_history_list_label()}
-      className="flex max-h-56 min-h-0 flex-col gap-3 overflow-y-auto border-t border-border bg-background/40 p-2 md:max-h-none md:border-t-0 md:border-l"
+      className="flex max-h-56 min-h-0 flex-col gap-3 overflow-y-auto border-t border-border p-2 lg:max-h-none lg:border-t-0 lg:border-l lg:pl-3"
     >
       {groups.map((group) => (
         <section key={group.key} className="flex flex-col gap-0.5">

@@ -227,15 +227,17 @@ function PaneShell({
         ref={scrollRef}
         className="min-h-0 flex-1 overflow-y-auto pt-5 pr-7 pb-24 pl-12"
       >
-        <span className="inline-flex h-6 items-center rounded-full border border-border px-2.5 text-caption text-muted-foreground tabular-nums">
-          <TextSwap speed="fast">
-            {m.tickets_history_version_time({
-              date: formatVersionDate(version.occurredAt),
-              time: formatVersionTime(version.occurredAt)
-            })}
-          </TextSwap>
-        </span>
-        <div className="mt-5 [--block-icon-left:-28px]">{children}</div>
+        <div className="mx-auto max-w-3xl">
+          <span className="inline-flex h-6 items-center rounded-full border border-border px-2.5 text-caption text-muted-foreground tabular-nums">
+            <TextSwap speed="fast">
+              {m.tickets_history_version_time({
+                date: formatVersionDate(version.occurredAt),
+                time: formatVersionTime(version.occurredAt)
+              })}
+            </TextSwap>
+          </span>
+          <div className="mt-5 [--block-icon-left:-28px]">{children}</div>
+        </div>
       </div>
       {dock}
     </div>

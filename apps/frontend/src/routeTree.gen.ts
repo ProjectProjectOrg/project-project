@@ -87,6 +87,7 @@ import { Route as AuthedOrgsOrgSlugProjectsSlugProjectHeaderSprintsIndexRouteImp
 import { Route as AuthedSettingsOrgsOrgSlugProjectsSlugTypesNewRouteImport } from './routes/_authed/settings/orgs/$orgSlug/projects/$slug/types/new'
 import { Route as AuthedSettingsOrgsOrgSlugProjectsSlugTypesTypeKeyRouteImport } from './routes/_authed/settings/orgs/$orgSlug/projects/$slug/types/$typeKey'
 import { Route as AuthedOrgsOrgSlugProjectsSlugTicketsIdSplitRouteImport } from './routes/_authed/orgs/$orgSlug/projects/$slug/tickets/$id_.split'
+import { Route as AuthedOrgsOrgSlugProjectsSlugTicketsIdHistoryRouteImport } from './routes/_authed/orgs/$orgSlug/projects/$slug/tickets/$id_.history'
 import { Route as AuthedOrgsOrgSlugProjectsSlugProjectHeaderSprintsCurrentRouteImport } from './routes/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/sprints/current'
 import { Route as AuthedOrgsOrgSlugProjectsSlugProjectHeaderSprintsGroupIdRouteImport } from './routes/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/sprints/$groupId'
 import { Route as AuthedSettingsOrgsOrgSlugProjectsSlugTypesSectionsRouteRouteImport } from './routes/_authed/settings/orgs/$orgSlug/projects/$slug/types/sections/route'
@@ -546,6 +547,12 @@ const AuthedOrgsOrgSlugProjectsSlugTicketsIdSplitRoute =
     path: '/tickets/$id/split',
     getParentRoute: () => AuthedOrgsOrgSlugProjectsSlugRouteRoute,
   } as any)
+const AuthedOrgsOrgSlugProjectsSlugTicketsIdHistoryRoute =
+  AuthedOrgsOrgSlugProjectsSlugTicketsIdHistoryRouteImport.update({
+    id: '/tickets/$id_/history',
+    path: '/tickets/$id/history',
+    getParentRoute: () => AuthedOrgsOrgSlugProjectsSlugRouteRoute,
+  } as any)
 const AuthedOrgsOrgSlugProjectsSlugProjectHeaderSprintsCurrentRoute =
   AuthedOrgsOrgSlugProjectsSlugProjectHeaderSprintsCurrentRouteImport.update({
     id: '/current',
@@ -665,6 +672,7 @@ export interface FileRoutesByFullPath {
   '/settings/orgs/$orgSlug/projects/$slug/types/sections': typeof AuthedSettingsOrgsOrgSlugProjectsSlugTypesSectionsRouteRouteWithChildren
   '/orgs/$orgSlug/projects/$slug/sprints/$groupId': typeof AuthedOrgsOrgSlugProjectsSlugProjectHeaderSprintsGroupIdRoute
   '/orgs/$orgSlug/projects/$slug/sprints/current': typeof AuthedOrgsOrgSlugProjectsSlugProjectHeaderSprintsCurrentRoute
+  '/orgs/$orgSlug/projects/$slug/tickets/$id/history': typeof AuthedOrgsOrgSlugProjectsSlugTicketsIdHistoryRoute
   '/orgs/$orgSlug/projects/$slug/tickets/$id/split': typeof AuthedOrgsOrgSlugProjectsSlugTicketsIdSplitRoute
   '/settings/orgs/$orgSlug/projects/$slug/types/$typeKey': typeof AuthedSettingsOrgsOrgSlugProjectsSlugTypesTypeKeyRoute
   '/settings/orgs/$orgSlug/projects/$slug/types/new': typeof AuthedSettingsOrgsOrgSlugProjectsSlugTypesNewRoute
@@ -735,6 +743,7 @@ export interface FileRoutesByTo {
   '/settings/orgs/$orgSlug/types/sections': typeof AuthedSettingsOrgsOrgSlugTypesSectionsIndexRoute
   '/orgs/$orgSlug/projects/$slug/sprints/$groupId': typeof AuthedOrgsOrgSlugProjectsSlugProjectHeaderSprintsGroupIdRoute
   '/orgs/$orgSlug/projects/$slug/sprints/current': typeof AuthedOrgsOrgSlugProjectsSlugProjectHeaderSprintsCurrentRoute
+  '/orgs/$orgSlug/projects/$slug/tickets/$id/history': typeof AuthedOrgsOrgSlugProjectsSlugTicketsIdHistoryRoute
   '/orgs/$orgSlug/projects/$slug/tickets/$id/split': typeof AuthedOrgsOrgSlugProjectsSlugTicketsIdSplitRoute
   '/settings/orgs/$orgSlug/projects/$slug/types/$typeKey': typeof AuthedSettingsOrgsOrgSlugProjectsSlugTypesTypeKeyRoute
   '/settings/orgs/$orgSlug/projects/$slug/types/new': typeof AuthedSettingsOrgsOrgSlugProjectsSlugTypesNewRoute
@@ -822,6 +831,7 @@ export interface FileRoutesById {
   '/_authed/settings/orgs/$orgSlug/projects/$slug/types/sections': typeof AuthedSettingsOrgsOrgSlugProjectsSlugTypesSectionsRouteRouteWithChildren
   '/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/sprints/$groupId': typeof AuthedOrgsOrgSlugProjectsSlugProjectHeaderSprintsGroupIdRoute
   '/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/sprints/current': typeof AuthedOrgsOrgSlugProjectsSlugProjectHeaderSprintsCurrentRoute
+  '/_authed/orgs/$orgSlug/projects/$slug/tickets/$id_/history': typeof AuthedOrgsOrgSlugProjectsSlugTicketsIdHistoryRoute
   '/_authed/orgs/$orgSlug/projects/$slug/tickets/$id_/split': typeof AuthedOrgsOrgSlugProjectsSlugTicketsIdSplitRoute
   '/_authed/settings/orgs/$orgSlug/projects/$slug/types/$typeKey': typeof AuthedSettingsOrgsOrgSlugProjectsSlugTypesTypeKeyRoute
   '/_authed/settings/orgs/$orgSlug/projects/$slug/types/new': typeof AuthedSettingsOrgsOrgSlugProjectsSlugTypesNewRoute
@@ -908,6 +918,7 @@ export interface FileRouteTypes {
     | '/settings/orgs/$orgSlug/projects/$slug/types/sections'
     | '/orgs/$orgSlug/projects/$slug/sprints/$groupId'
     | '/orgs/$orgSlug/projects/$slug/sprints/current'
+    | '/orgs/$orgSlug/projects/$slug/tickets/$id/history'
     | '/orgs/$orgSlug/projects/$slug/tickets/$id/split'
     | '/settings/orgs/$orgSlug/projects/$slug/types/$typeKey'
     | '/settings/orgs/$orgSlug/projects/$slug/types/new'
@@ -978,6 +989,7 @@ export interface FileRouteTypes {
     | '/settings/orgs/$orgSlug/types/sections'
     | '/orgs/$orgSlug/projects/$slug/sprints/$groupId'
     | '/orgs/$orgSlug/projects/$slug/sprints/current'
+    | '/orgs/$orgSlug/projects/$slug/tickets/$id/history'
     | '/orgs/$orgSlug/projects/$slug/tickets/$id/split'
     | '/settings/orgs/$orgSlug/projects/$slug/types/$typeKey'
     | '/settings/orgs/$orgSlug/projects/$slug/types/new'
@@ -1064,6 +1076,7 @@ export interface FileRouteTypes {
     | '/_authed/settings/orgs/$orgSlug/projects/$slug/types/sections'
     | '/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/sprints/$groupId'
     | '/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/sprints/current'
+    | '/_authed/orgs/$orgSlug/projects/$slug/tickets/$id_/history'
     | '/_authed/orgs/$orgSlug/projects/$slug/tickets/$id_/split'
     | '/_authed/settings/orgs/$orgSlug/projects/$slug/types/$typeKey'
     | '/_authed/settings/orgs/$orgSlug/projects/$slug/types/new'
@@ -1633,6 +1646,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedOrgsOrgSlugProjectsSlugTicketsIdSplitRouteImport
       parentRoute: typeof AuthedOrgsOrgSlugProjectsSlugRouteRoute
     }
+    '/_authed/orgs/$orgSlug/projects/$slug/tickets/$id_/history': {
+      id: '/_authed/orgs/$orgSlug/projects/$slug/tickets/$id_/history'
+      path: '/tickets/$id/history'
+      fullPath: '/orgs/$orgSlug/projects/$slug/tickets/$id/history'
+      preLoaderRoute: typeof AuthedOrgsOrgSlugProjectsSlugTicketsIdHistoryRouteImport
+      parentRoute: typeof AuthedOrgsOrgSlugProjectsSlugRouteRoute
+    }
     '/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/sprints/current': {
       id: '/_authed/orgs/$orgSlug/projects/$slug/_projectHeader/sprints/current'
       path: '/current'
@@ -1995,6 +2015,7 @@ interface AuthedOrgsOrgSlugProjectsSlugRouteRouteChildren {
   AuthedOrgsOrgSlugProjectsSlugAboutRoute: typeof AuthedOrgsOrgSlugProjectsSlugAboutRoute
   AuthedOrgsOrgSlugProjectsSlugReferencesRoute: typeof AuthedOrgsOrgSlugProjectsSlugReferencesRoute
   AuthedOrgsOrgSlugProjectsSlugTicketsIdRoute: typeof AuthedOrgsOrgSlugProjectsSlugTicketsIdRoute
+  AuthedOrgsOrgSlugProjectsSlugTicketsIdHistoryRoute: typeof AuthedOrgsOrgSlugProjectsSlugTicketsIdHistoryRoute
   AuthedOrgsOrgSlugProjectsSlugTicketsIdSplitRoute: typeof AuthedOrgsOrgSlugProjectsSlugTicketsIdSplitRoute
 }
 
@@ -2008,6 +2029,8 @@ const AuthedOrgsOrgSlugProjectsSlugRouteRouteChildren: AuthedOrgsOrgSlugProjects
       AuthedOrgsOrgSlugProjectsSlugReferencesRoute,
     AuthedOrgsOrgSlugProjectsSlugTicketsIdRoute:
       AuthedOrgsOrgSlugProjectsSlugTicketsIdRoute,
+    AuthedOrgsOrgSlugProjectsSlugTicketsIdHistoryRoute:
+      AuthedOrgsOrgSlugProjectsSlugTicketsIdHistoryRoute,
     AuthedOrgsOrgSlugProjectsSlugTicketsIdSplitRoute:
       AuthedOrgsOrgSlugProjectsSlugTicketsIdSplitRoute,
   }

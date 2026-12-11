@@ -52,7 +52,6 @@ import { SubscribeMenuItem } from "@/features/subscriptions/components/Subscribe
 import { useCanSubscribe } from "@/features/subscriptions/hooks/useCanSubscribe"
 import { useT3CodeConnected } from "@/features/t3code/components/T3CodeStartWarmer"
 import type { RelatedKind } from "@/features/tickets/atoms/createTicket"
-import { descriptionHistoryTarget } from "@/features/tickets/atoms/descriptionHistoryTarget"
 import type { MarkRowRelation } from "@/features/tickets/atoms/markRowRelation"
 import type { RemoveTickets } from "@/features/tickets/atoms/removeTickets"
 import { runTicketRemoval } from "@/features/tickets/atoms/runTicketRemoval"
@@ -423,11 +422,15 @@ function DescriptionHistoryItem({
   ticketId
 }: Readonly<{ ticketId: TicketId }>) {
   const { orgSlug, slug } = useProjectRoute()
-  const setTarget = useAtomSet(descriptionHistoryTarget)
   return (
     <DropdownMenuItem
-      onClick={() => setTarget({ orgSlug, slug, ticketId })}
-      className="cursor-pointer"
+      render={
+        <Link
+          to="/orgs/$orgSlug/projects/$slug/tickets/$id/history"
+          params={{ orgSlug, slug, id: ticketId }}
+          className="cursor-pointer"
+        />
+      }
     >
       <History className="size-4" strokeWidth={1.75} />
       {m.tickets_menu_description_history()}

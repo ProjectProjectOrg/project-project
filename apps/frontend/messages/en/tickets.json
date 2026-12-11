@@ -278,9 +278,11 @@
   "tickets_header_in_epic": "In epic",
   "tickets_header_sub_ticket_of": "Sub-ticket of",
   "tickets_history_change_counter": "{current} of {total}",
+  "tickets_history_crumb": "History",
   "tickets_history_current": "Current",
   "tickets_history_empty_body": "Each edit to the description shows up here, with what it changed.",
   "tickets_history_empty_title": "No description edits yet",
+  "tickets_history_eyebrow": "Description history",
   "tickets_history_group_days": "{count} days ago",
   "tickets_history_group_last_week": "Last week",
   "tickets_history_group_months": [
