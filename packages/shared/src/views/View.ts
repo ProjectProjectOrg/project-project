@@ -3,7 +3,6 @@ import * as Schema from "effect/Schema"
 import * as Struct from "effect/Struct"
 
 import { BacklogGrouping, TicketFilter, TicketSort } from "../filters/Ticket"
-import { FALLBACK_BLOCK_ICON } from "../library/icons"
 import {
   BlockIcon,
   LIBRARY_KEY_MAX_LENGTH,
@@ -88,7 +87,9 @@ const withDefault = <S extends Schema.Top>(schema: S, value: S["Type"]) =>
 
 const detailFields = {
   name: LibraryName,
-  icon: withDefault(BlockIcon, FALLBACK_BLOCK_ICON),
+  icon: withDefault(Schema.NullOr(BlockIcon), null).annotate({
+    description: "Shown beside the view's name; null shows its layout."
+  }),
   color: withDefault(LibraryColor, null),
   description: withDefault(LibraryDescription, "")
 }
@@ -109,7 +110,7 @@ export type ViewDefinition = typeof ViewDefinition.Type
 
 export const UpdateViewInput = Schema.Struct({
   name: Schema.optional(LibraryName),
-  icon: Schema.optional(BlockIcon),
+  icon: Schema.optional(Schema.NullOr(BlockIcon)),
   color: Schema.optional(LibraryColor),
   description: Schema.optional(LibraryDescription),
   settings: Schema.optional(ViewSettings)
@@ -123,7 +124,7 @@ export const withViewUpdate = <V extends ViewDefinition>(
   ({
     ...view,
     name: input.name ?? view.name,
-    icon: input.icon ?? view.icon,
+    icon: input.icon === undefined ? view.icon : input.icon,
     color: input.color === undefined ? view.color : input.color,
     description: input.description ?? view.description,
     settings: input.settings ?? view.settings

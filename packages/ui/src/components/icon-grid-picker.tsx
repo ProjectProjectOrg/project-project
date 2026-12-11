@@ -4,7 +4,7 @@ import { Button } from "./button"
 import { Popover, PopoverContent, PopoverTrigger } from "./popover"
 
 type IconGridPickerProps<K extends string> = Readonly<{
-  value: K
+  value: K | null
   options: ReadonlyArray<K>
   onChange: (value: K) => void
   renderIcon: (name: K) => ReactNode

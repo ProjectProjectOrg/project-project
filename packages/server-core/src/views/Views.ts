@@ -2,7 +2,6 @@ import { Db } from "@pp/db"
 import {
   BlockIcon,
   type ViewDefinition,
-  FALLBACK_BLOCK_ICON,
   LibraryColor,
   LibraryDescription,
   LibraryName,
@@ -69,7 +68,7 @@ const withDefault = <S extends Schema.Top>(schema: S, value: S["Type"]) =>
 
 const ViewFrontmatter = Schema.Struct({
   name: LibraryName,
-  icon: withDefault(BlockIcon, FALLBACK_BLOCK_ICON),
+  icon: withDefault(Schema.NullOr(BlockIcon), null),
   color: withDefault(LibraryColor, null),
   order: ViewOrderKey
 })

@@ -1,5 +1,4 @@
 import { Button } from "@pp/ui/button"
-import { BlockIconGlyph } from "@pp/ui/editor/blocks/block-icon-glyph"
 import { MoreHorizontal, RotateCcw } from "@pp/ui/icons"
 
 import { FailureMarker } from "@/features/tickets/components/ticket-list/UpdateFailureMarker"
@@ -7,6 +6,7 @@ import {
   WithViewActions,
   type ViewActions
 } from "@/features/views/components/ViewActions"
+import { ViewIcon } from "@/features/views/components/ViewIcon"
 import { ViewMenu } from "@/features/views/components/ViewMenu"
 import { useOpenView } from "@/features/views/hooks/useOpenView"
 import type { SavedView } from "@/features/views/lib/savedViews"
@@ -34,10 +34,10 @@ function ViewHeader({
   const { view } = saved
   return (
     <div className="flex min-h-9 items-center gap-2 px-1">
-      <BlockIconGlyph
+      <ViewIcon
         icon={view.icon}
         color={view.color}
-        className="size-4 shrink-0"
+        layout={view.settings.layout}
       />
       <div className="flex min-w-0 flex-1 items-baseline gap-2">
         <h2 className="truncate text-body font-semibold">{view.name}</h2>

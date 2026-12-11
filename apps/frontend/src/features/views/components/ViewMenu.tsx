@@ -61,6 +61,7 @@ export function ViewMenu({
                 setComposer({
                   kind: "edit",
                   initial: detailsOf(view),
+                  layout: view.settings.layout,
                   save: (details) => void actions.update(details)
                 })
               }

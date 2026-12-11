@@ -1,10 +1,10 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import {
-  FALLBACK_BLOCK_ICON,
   freeViewKey,
   PersonalViewId,
   ViewOrderKey,
   type ViewDefinition,
+  type ViewLayout,
   type ViewSettings
 } from "@pp/shared"
 import { Button } from "@pp/ui/button"
@@ -30,6 +30,7 @@ import {
   viewsFor,
   viewsRequest
 } from "@/features/views/atoms/views"
+import { ViewIcon } from "@/features/views/components/ViewIcon"
 import { useOpenView } from "@/features/views/hooks/useOpenView"
 import { useProjectActor } from "@/hooks/useActor"
 import { m } from "@/paraglide/messages"
@@ -40,19 +41,21 @@ type Scope = "shared" | "personal"
 
 export const blankViewDetails = {
   name: "",
-  icon: FALLBACK_BLOCK_ICON,
+  icon: null,
   color: null,
   description: ""
 } satisfies ViewDetails
 
 function ViewForm({
   initial,
+  layout,
   scopes,
   submitLabel,
   onSubmit,
   onDone
 }: Readonly<{
   initial: ViewDetails
+  layout: ViewLayout
   scopes: ReadonlyArray<Scope>
   submitLabel: string
   // Saves show at once; a failure shows in the sidebar once the form is gone.
@@ -112,6 +115,13 @@ function ViewForm({
         <Composer.Footer>
           <IconAndColorField
             icon={details.icon}
+            triggerIcon={
+              <ViewIcon
+                icon={details.icon}
+                color={details.color}
+                layout={layout}
+              />
+            }
             color={details.color}
             onIcon={(icon) => patch({ icon })}
             onColor={(color) => patch({ color })}
@@ -185,6 +195,7 @@ export function CreateViewForm({
   return (
     <ViewForm
       initial={initial}
+      layout={settings.layout}
       scopes={
         actor.call("views", "create") ? ["shared", "personal"] : ["personal"]
       }
@@ -200,6 +211,7 @@ export type ComposerMode =
   | Readonly<{
       kind: "edit"
       initial: ViewDetails
+      layout: ViewLayout
       save: (details: ViewDetails) => void
     }>
 
@@ -239,6 +251,7 @@ export function ViewComposer({
         ) : (
           <ViewForm
             initial={mode.initial}
+            layout={mode.layout}
             scopes={[]}
             submitLabel={m.common_save_button()}
             onSubmit={mode.save}

@@ -97,12 +97,14 @@ export function BlockIconPicker({
   value,
   color,
   onChange,
-  disabled = false
+  disabled = false,
+  triggerIcon
 }: Readonly<{
-  value: BlockIconName
+  value: BlockIconName | null
   color: LibraryColor
   onChange: (icon: BlockIconName) => void
   disabled?: boolean
+  triggerIcon?: ReactNode
 }>) {
   return (
     <IconGridPicker
@@ -111,7 +113,10 @@ export function BlockIconPicker({
       onChange={onChange}
       disabled={disabled}
       triggerLabel={m.templates_editor_icon_aria()}
-      triggerIcon={<BlockIconGlyph icon={value} color={color} />}
+      triggerIcon={
+        triggerIcon ??
+        (value !== null && <BlockIconGlyph icon={value} color={color} />)
+      }
       optionLabel={(name) => m.templates_editor_icon_option_aria({ name })}
       renderIcon={(name) => (
         <BlockIconGlyph icon={name} color={color} className="size-3.5" />
@@ -125,13 +130,15 @@ export function IconAndColorField({
   color,
   onIcon,
   onColor,
-  disabled = false
+  disabled = false,
+  triggerIcon
 }: Readonly<{
-  icon: BlockIconName
+  icon: BlockIconName | null
   color: LibraryColor
   onIcon: (icon: BlockIconName) => void
   onColor: (color: LibraryColor) => void
   disabled?: boolean
+  triggerIcon?: ReactNode
 }>) {
   return (
     <div className="flex items-center gap-2">
@@ -140,6 +147,7 @@ export function IconAndColorField({
         color={color}
         onChange={onIcon}
         disabled={disabled}
+        triggerIcon={triggerIcon}
       />
       {disabled ? null : (
         <ColorPicker

@@ -1,9 +1,9 @@
-import { BlockIconGlyph } from "@pp/ui/editor/blocks/block-icon-glyph"
 import { MoreHorizontal } from "@pp/ui/icons"
 import { SidebarNote, SidebarRow, SidebarRowAction } from "@pp/ui/sidebar"
 
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
 import { WithViewActions } from "@/features/views/components/ViewActions"
+import { ViewIcon } from "@/features/views/components/ViewIcon"
 import { viewLink } from "@/features/views/components/ViewLink"
 import { ViewMenu } from "@/features/views/components/ViewMenu"
 import type { SavedView } from "@/features/views/lib/savedViews"
@@ -20,7 +20,13 @@ export function ViewRow({
     <SidebarRow
       active={active}
       highlight={highlight}
-      icon={<BlockIconGlyph icon={view.icon} color={view.color} />}
+      icon={
+        <ViewIcon
+          icon={view.icon}
+          color={view.color}
+          layout={view.settings.layout}
+        />
+      }
       label={view.name}
       action={
         <WithViewActions saved={saved}>
