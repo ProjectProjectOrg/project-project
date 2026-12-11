@@ -41,7 +41,8 @@ export function ViewOptions({ showSort }: Readonly<{ showSort: boolean }>) {
     viewControls,
     boardScope,
     searchActive: compact,
-    saveActions = []
+    saveActions = [],
+    discardViewChanges
   } = useTicketToolbar()
   const { changedCount, reset } = useViewDefaults(showSort)
   const changed = changedCount > 0
@@ -115,15 +116,30 @@ export function ViewOptions({ showSort }: Readonly<{ showSort: boolean }>) {
           <DisplayProperties />
         </div>
         <PopoverFooter show={changed || saveActions.length > 0}>
-          {changed && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={reset}
-              className="mr-auto"
+          {discardViewChanges !== undefined ? (
+            <PopoverClose
+              render={
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={discardViewChanges.run}
+                  className="mr-auto"
+                />
+              }
             >
-              {m.tickets_view_options_reset()}
-            </Button>
+              {discardViewChanges.label}
+            </PopoverClose>
+          ) : (
+            changed && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={reset}
+                className="mr-auto"
+              >
+                {m.tickets_view_options_reset()}
+              </Button>
+            )
           )}
           {saveActions.map(({ label, run }, index) => (
             <PopoverClose

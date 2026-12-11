@@ -28,7 +28,6 @@ import {
   DEFAULT_GROUPING,
   backlogGroupingKey
 } from "@/features/tickets/lib/backlogGrouping"
-import { SavedViewHeader } from "@/features/views/components/SavedViewHeader"
 import { SaveViewCommandScope } from "@/features/views/components/ViewCommandScopes"
 import { useSavedViewState } from "@/features/views/hooks/useSavedViewState"
 import { useSaveViewActions } from "@/features/views/hooks/useSaveViewActions"
@@ -128,7 +127,7 @@ export function ProjectTicketLayout({
   } as const
   const { counts, refreshCounts, countError } = useToolbarCounts(countsSource)
   const savedView = useSavedViewState({ groupId, view, grouping, query })
-  const saveActions = useSaveViewActions(savedView)
+  const { saveActions, discard } = useSaveViewActions(savedView)
   return (
     <>
       {savedView.savable && savedView.settings !== null && (
@@ -147,12 +146,6 @@ export function ProjectTicketLayout({
           </Activity>
           <Activity mode={visible}>
             <div className="flex flex-col gap-2">
-              {savedView.saved !== null && (
-                <SavedViewHeader
-                  saved={savedView.saved}
-                  dirty={savedView.dirty}
-                />
-              )}
               <TicketToolbar
                 scopeKey={scope}
                 query={query}
@@ -171,6 +164,7 @@ export function ProjectTicketLayout({
                     : undefined
                 }
                 saveActions={saveActions}
+                discardViewChanges={discard}
                 viewControls={
                   <>
                     <ViewSwitcher />

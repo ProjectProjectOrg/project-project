@@ -31,6 +31,7 @@ export type TicketToolbarProps = Readonly<{
   showSort?: boolean
   boardScope?: BoardScope
   saveActions?: ReadonlyArray<ToolbarSaveAction>
+  discardViewChanges?: ToolbarSaveAction
 }>
 
 type TicketToolbarContextValue = Omit<TicketToolbarProps, "showSort"> &

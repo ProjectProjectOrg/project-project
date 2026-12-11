@@ -5,8 +5,11 @@ import { Command } from "@/features/command-menu/lib/commands"
 import type { ProjectView } from "@/hooks/useViewPreference"
 import { m } from "@/paraglide/messages"
 
-export const sprintPath = (orgSlug: string, slug: string, sprint: Group) =>
-  `/orgs/${orgSlug}/projects/${slug}/sprints/${sprint.id}`
+export const sprintPath = (
+  orgSlug: string,
+  slug: string,
+  sprint: Pick<Group, "id">
+) => `/orgs/${orgSlug}/projects/${slug}/sprints/${sprint.id}`
 
 export const goTo = (
   id: string,

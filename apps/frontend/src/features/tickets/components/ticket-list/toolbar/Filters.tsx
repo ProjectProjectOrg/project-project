@@ -635,8 +635,13 @@ function FilterChoices({
     members,
     estimation,
     boardScope,
-    saveActions = []
+    saveActions = [],
+    discardViewChanges
   } = useTicketToolbar()
+  const viewActions =
+    discardViewChanges === undefined
+      ? saveActions
+      : [discardViewChanges, ...saveActions]
   const showStatus = !boardScope
   const hasToggles = filters.some((dimension) => TOGGLES.has(dimension))
   const hasSubmenus =
@@ -728,8 +733,8 @@ function FilterChoices({
           </DropdownMenuItem>
         </>
       )}
-      {saveActions.length > 0 && <DropdownMenuSeparator />}
-      {saveActions.map(({ label, icon: Icon, run }) => (
+      {viewActions.length > 0 && <DropdownMenuSeparator />}
+      {viewActions.map(({ label, icon: Icon, run }) => (
         <DropdownMenuItem key={label} onClick={run} className="cursor-pointer">
           <Icon className="size-4" strokeWidth={1.75} />
           {label}

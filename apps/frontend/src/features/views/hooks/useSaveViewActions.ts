@@ -1,6 +1,6 @@
 import { RegistryContext } from "@effect/atom-react"
 import type { ViewSettings } from "@pp/shared"
-import { Bookmark, Check, Copy } from "@pp/ui/icons"
+import { Bookmark, Check, Copy, RotateCcw } from "@pp/ui/icons"
 import { use } from "react"
 
 import { fireMutation } from "@/api/viewMutation"
@@ -11,6 +11,7 @@ import { updateSharedView, viewsRequest } from "@/features/views/atoms/views"
 import { blankViewDetails } from "@/features/views/components/ViewComposer"
 import { copyOf } from "@/features/views/components/ViewMenu"
 import { useOpenSaveView } from "@/features/views/hooks/useOpenSaveView"
+import { useOpenView } from "@/features/views/hooks/useOpenView"
 import type { SavedViewState } from "@/features/views/hooks/useSavedViewState"
 import type { SavedView } from "@/features/views/lib/savedViews"
 import { useProjectActor } from "@/hooks/useActor"
@@ -20,8 +21,17 @@ import { m } from "@/paraglide/messages"
 // where the list was changed.
 export function useSaveViewActions(state: SavedViewState) {
   const openSaveView = useOpenSaveView()
+  const openView = useOpenView()
   const update = useUpdateSettings(state.saved)
   const { saved, settings } = state
+  const discard: ToolbarSaveAction | undefined =
+    saved !== null && state.dirty
+      ? {
+          label: m.project_views_reset(),
+          icon: RotateCcw,
+          run: () => void openView(saved.view.settings, saved.ref)
+        }
+      : undefined
   const actions: ReadonlyArray<ToolbarSaveAction> =
     settings === null
       ? []
@@ -54,7 +64,7 @@ export function useSaveViewActions(state: SavedViewState) {
                   ])
             ]
           : []
-  return actions
+  return { saveActions: actions, discard }
 }
 
 function useUpdateSettings(saved: SavedView | null) {
