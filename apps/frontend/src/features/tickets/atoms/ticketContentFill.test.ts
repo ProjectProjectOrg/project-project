@@ -2,7 +2,8 @@ import {
   TicketContent,
   TicketContentLine,
   TicketDetail,
-  TicketId
+  TicketId,
+  TicketListPage
 } from "@pp/shared"
 import { makeTicketDetail } from "@pp/shared/tickets/testing"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -28,6 +29,7 @@ import { ticketDetail, ticketRequest } from "./ticketDetail"
 const ticket = makeTicketDetail()
 const encodeLines = Schema.encodeSync(Schema.Array(TicketContentLine))
 const encodeDetail = Schema.encodeSync(TicketDetail)
+const encodePage = Schema.encodeSync(TicketListPage)
 const fetchStub = stubFetch()
 
 beforeAll(() => {
@@ -396,5 +398,47 @@ it("keeps sub-tickets whose parent changed while they loaded, but refetches them
   const view = childTickets(childTicketsRequest("acme", "raced", parent))
   registry.mount(view)
   await vi.waitFor(() => expect(fills).toHaveLength(2))
+  registry.dispose()
+})
+
+it("loads a parent's later sub-ticket pages before its batch settles", async () => {
+  const requests: Array<string> = []
+  fetchStub.set((input, init) => {
+    const req = new Request(input, init)
+    const cursor = new URL(req.url).searchParams.get("cursor")
+    requests.push(cursor === null ? req.method : `${req.method} ${cursor}`)
+    return Promise.resolve(
+      Response.json(
+        req.method === "POST"
+          ? encodeLines([
+              TicketContentLine.cases.Found.make({
+                id: TicketId.make("T-70"),
+                content: TicketContent.cases.Children.make({
+                  value: { items: [sub("T-701")], nextCursor: "c1" }
+                })
+              })
+            ])
+          : encodePage({ items: [sub("T-702")], nextCursor: null })
+      )
+    )
+  })
+  const registry = AtomRegistry.make()
+  const params = { orgSlug: "acme", slug: "paged" }
+  const parent = TicketId.make("T-70")
+  await fillTicketChildren(registry, params, [parent])
+  expect(requests).toEqual(["POST", "GET c1"])
+  const view = childTickets(childTicketsRequest("acme", "paged", parent))
+  registry.mount(view)
+  expect(registry.get(view)).toMatchObject({
+    _tag: "Success",
+    value: [
+      expect.objectContaining({
+        ticket: expect.objectContaining({ id: "T-701" })
+      }),
+      expect.objectContaining({
+        ticket: expect.objectContaining({ id: "T-702" })
+      })
+    ]
+  })
   registry.dispose()
 })

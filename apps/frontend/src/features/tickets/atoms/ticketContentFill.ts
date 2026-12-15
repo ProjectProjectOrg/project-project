@@ -26,7 +26,11 @@ import {
 } from "@/features/subscriptions/atoms/ticketSubscribers"
 
 import { rememberPreloaded, ticketContentKey } from "../lib/ticketContent"
-import { childTicketsPage, childTicketsRequest } from "./childTickets"
+import {
+  childTickets,
+  childTicketsPage,
+  childTicketsRequest
+} from "./childTickets"
 import {
   ticketActivityFirstPage,
   ticketActivityRequest
@@ -144,6 +148,7 @@ const preloadWatch = Atom.family(
               Keys.comments(scope, id),
               Keys.ticketSubscribers(scope, id),
               Keys.projectResync(scope),
+              Keys.orgMembers(params.orgSlug),
               Keys.orgLibrary(params.orgSlug),
               Keys.projectLibrary(scope)
             ],
@@ -214,7 +219,11 @@ const childrenFill = Atom.family((req: FillRequest) =>
       const changed = new Set<TicketId>()
       const stops = req.ids.map((id) =>
         reactivity.registerUnsafe(
-          [Keys.ticket(scope, id), Keys.projectResync(scope)],
+          [
+            Keys.ticket(scope, id),
+            Keys.projectResync(scope),
+            Keys.orgMembers(req.params.orgSlug)
+          ],
           () => changed.add(id)
         )
       )
@@ -231,6 +240,7 @@ const childrenFill = Atom.family((req: FillRequest) =>
         )
       )
       const { preloaded } = stateOf(get.registry)
+      const paged: Array<TicketId> = []
       for (const line of lines) {
         if (
           !TicketContentLine.guards.Found(line) ||
@@ -252,6 +262,7 @@ const childrenFill = Atom.family((req: FillRequest) =>
           { fresh: !changed.has(line.id) }
         )
         if (key === null) continue
+        if (line.content.value.nextCursor !== null) paged.push(line.id)
         const existing = preloaded.get(contentKey)
         const unregister =
           existing?.unregister ??
@@ -272,6 +283,17 @@ const childrenFill = Atom.family((req: FillRequest) =>
         for (const stale of evicted.flatMap((entry) => entry.keys))
           get.registry.preloadedSerializable.delete(stale)
       }
+      yield* Effect.forEach(
+        paged,
+        (id) =>
+          AtomRegistry.getResult(
+            get.registry,
+            childTickets(
+              childTicketsRequest(req.params.orgSlug, req.params.slug, id)
+            )
+          ).pipe(Effect.ignore),
+        { concurrency: "unbounded", discard: true }
+      )
     })
   )
 )
@@ -281,11 +303,9 @@ const childrenInMemory = (
   { orgSlug, slug }: ProjectParams,
   id: TicketId
 ) => {
-  const key = querySerializationKey(
-    "tickets",
-    "list",
-    ticketContentKey({ orgSlug, slug, id })
-  )
+  const contentKey = ticketContentKey({ orgSlug, slug, id })
+  if (stateOf(registry).pendingChildren.has(contentKey)) return false
+  const key = querySerializationKey("tickets", "list", contentKey)
   const node = registry.getNodes().get(key)
   if (node !== undefined)
     return Option.exists(
