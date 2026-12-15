@@ -77,6 +77,7 @@ function Shell({ user }: { user: Me }) {
               <ScrollArea
                 className="min-w-0 flex-1"
                 insetScrollbar
+                opaque
                 viewportRender={<motion.div layoutScroll />}
                 viewportProps={{ ref: trackScrolling, "data-scroll-root": "" }}
                 viewportClassName="relative isolate overscroll-y-none"
