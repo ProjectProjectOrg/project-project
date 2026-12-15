@@ -34,6 +34,7 @@ export function useBoardCardScroll(isTouch: boolean) {
     let lastTopVisible = false
     let lastBottomVisible = false
     let lastHidden = true
+    let lastScrollable: boolean | undefined
     let lastThumbHeight = -1
     let lastThumbOffset = -1
 
@@ -49,6 +50,11 @@ export function useBoardCardScroll(isTouch: boolean) {
       if (bottomFade && bottomVisible !== lastBottomVisible) {
         lastBottomVisible = bottomVisible
         bottomFade.style.opacity = bottomVisible ? "1" : "0"
+      }
+      const scrollable = isTouch || maxScroll > 1
+      if (scrollable !== lastScrollable) {
+        lastScrollable = scrollable
+        viewport.tabIndex = scrollable ? 0 : -1
       }
       if (!track || !thumb) return
       if (scrolling && !scrollActive) {
