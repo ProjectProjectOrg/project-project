@@ -29,7 +29,7 @@ export function useBoardCardScroll(isTouch: boolean) {
     let dragStartY = 0
     let dragStartScroll = 0
     let clientHeight = viewport.clientHeight
-    let scrollHeight = viewport.scrollHeight
+    let contentHeight = viewport.scrollHeight - 8
     let scrollTop = viewport.scrollTop
     let lastTopVisible = false
     let lastBottomVisible = false
@@ -38,8 +38,11 @@ export function useBoardCardScroll(isTouch: boolean) {
     let lastThumbHeight = -1
     let lastThumbOffset = -1
 
+    const extent = () => Math.max(clientHeight, contentHeight + 8)
+
     const sync = () => {
       frame = 0
+      const scrollHeight = extent()
       const maxScroll = scrollHeight - clientHeight
       const topVisible = scrollTop > 2
       const bottomVisible = maxScroll - scrollTop > 2
@@ -120,6 +123,7 @@ export function useBoardCardScroll(isTouch: boolean) {
 
     const onThumbMove = (event: globalThis.PointerEvent) => {
       if (!dragging) return
+      const scrollHeight = extent()
       const maxScroll = scrollHeight - clientHeight
       const trackHeight = Math.max(0, clientHeight - SCROLLBAR_TRACK_INSET)
       const thumbHeight = Math.max(
@@ -148,8 +152,7 @@ export function useBoardCardScroll(isTouch: boolean) {
         const block =
           entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height
         if (entry.target === viewport) clientHeight = block
-        else if (entry.target === content)
-          scrollHeight = Math.max(clientHeight, block + 8)
+        else if (entry.target === content) contentHeight = block
       }
       schedule()
     })

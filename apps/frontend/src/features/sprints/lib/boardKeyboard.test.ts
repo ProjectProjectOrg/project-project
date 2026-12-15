@@ -238,3 +238,13 @@ it("releases focus without pulling it back and keeps the card as the tab stop", 
   expect(document.activeElement).toBe(document.body)
   expect(tabStops(board)).toEqual([second.link])
 })
+
+it("keeps a card's controls reachable after it moves while focus is elsewhere", async () => {
+  const { before, first, second, todo } = setup()
+  before.focus()
+  todo.viewport.insertBefore(second.element, first.element)
+  await Promise.resolve()
+  second.link.focus()
+  press("F2")
+  expect(document.activeElement).toBe(second.assignee)
+})

@@ -290,7 +290,7 @@ export function createBoardKeyboardNavigation(
       }
       if (record.type !== "childList") continue
       for (const node of record.removedNodes) {
-        if (node instanceof HTMLElement)
+        if (node instanceof HTMLElement && !board.contains(node))
           dropSubtreeTabIndex(node, originalTabIndexes)
       }
       for (const node of record.addedNodes) {
