@@ -1,24 +1,35 @@
 import {
   startTransition,
   useLayoutEffect,
+  useRef,
   useState,
   type RefObject
 } from "react"
+import { flushSync } from "react-dom"
 
-import { noRows, visibleRows, type RowRange } from "../lib/visibleRows"
+import { covers, noRows, visibleRows, type RowRange } from "../lib/visibleRows"
 
-const MAX_OVERSCAN = 480
+const FIRST_PAINT = 600
+const AHEAD = 2800
+const BEHIND = 1600
+const KEEP_AHEAD = 1400
+const KEEP_BEHIND = 480
+const EXPAND_DELAY_MS = 120
 
 const same = (a: RowRange, b: RowRange) =>
   a.start === b.start && a.end === b.end
 
 export function useVisibleRows(
-  listRef: RefObject<HTMLDivElement | null>,
+  listRef: RefObject<HTMLElement | null>,
   count: number,
   stride: number
 ) {
-  const [visible, setVisible] = useState(noRows)
-  const [ahead, setAhead] = useState(noRows)
+  const [range, setRange] = useState(noRows)
+  const requested = useRef(noRows)
+  const expanded = useRef(false)
+  useLayoutEffect(() => {
+    requested.current = range
+  }, [range])
   useLayoutEffect(() => {
     const list = listRef.current
     const root = list?.closest<HTMLElement>("[data-scroll-root]")
@@ -27,53 +38,65 @@ export function useVisibleRows(
     let offset = 0
     let height = 0
     let hidden = false
-    const rows = (overscan: number) =>
-      hidden
+    let lastTop = root.scrollTop
+    let direction = 1
+    const rows = (ahead: number, behind: number) =>
+      visibleRows({
+        top: root.scrollTop - offset,
+        height,
+        before: direction < 0 ? ahead : behind,
+        after: direction > 0 ? ahead : behind,
+        stride,
+        count
+      })
+    const commit = (sync: boolean) => {
+      const next = hidden
         ? noRows
-        : visibleRows({
-            top: root.scrollTop - offset,
-            height,
-            overscan,
-            stride,
-            count
-          })
-    let frame = 0
-    const update = () => {
-      frame = 0
-      const next = rows(0)
-      setVisible((current) => (same(current, next) ? current : next))
-      const wide = rows(Math.min(height / 2, MAX_OVERSCAN))
-      startTransition(() =>
-        setAhead((current) => (same(current, wide) ? current : wide))
-      )
+        : expanded.current
+          ? rows(AHEAD, BEHIND)
+          : rows(FIRST_PAINT, FIRST_PAINT)
+      if (same(requested.current, next)) return
+      if (sync) {
+        requested.current = next
+        flushSync(() => setRange(next))
+      } else setRange(next)
     }
     const onScroll = () => {
-      if (hidden || frame !== 0) return
-      frame = requestAnimationFrame(update)
+      if (hidden) return
+      const top = root.scrollTop
+      if (top !== lastTop) direction = top > lastTop ? 1 : -1
+      lastTop = top
+      expanded.current = true
+      if (!covers(requested.current, rows(KEEP_AHEAD, KEEP_BEHIND))) {
+        commit(true)
+      }
     }
     const measure = () => {
-      cancelAnimationFrame(frame)
       hidden = list.getClientRects().length === 0
       offset =
         list.getBoundingClientRect().top -
         root.getBoundingClientRect().top +
         root.scrollTop
       height = root.clientHeight
-      update()
+      commit(false)
     }
     measure()
+    const expand = expanded.current
+      ? undefined
+      : window.setTimeout(() => {
+          expanded.current = true
+          startTransition(() => commit(false))
+        }, EXPAND_DELAY_MS)
     const observer = new ResizeObserver(measure)
     observer.observe(list)
     observer.observe(content)
     observer.observe(root)
     root.addEventListener("scroll", onScroll, { passive: true })
     return () => {
+      window.clearTimeout(expand)
       observer.disconnect()
       root.removeEventListener("scroll", onScroll)
-      cancelAnimationFrame(frame)
     }
   }, [listRef, count, stride])
-  return ahead.start <= visible.start && ahead.end >= visible.end
-    ? ahead
-    : visible
+  return range
 }

@@ -4,16 +4,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import { useVisibleRows } from "./useVisibleRows"
 
-let frames: Array<FrameRequestCallback> = []
 let resized: () => void = () => {}
 
 beforeEach(() => {
-  frames = []
-  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
-    frames.push(callback)
-    return frames.length
-  })
-  vi.stubGlobal("cancelAnimationFrame", () => {})
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -55,10 +48,11 @@ const mountList = () => {
         [Symbol.iterator]: () => [].values()
       }) satisfies DOMRectList
   )
-  const scrollTo = (top: number) => {
-    root.scrollTop = top
-    root.dispatchEvent(new Event("scroll"))
-  }
+  const scrollTo = (top: number) =>
+    act(() => {
+      root.scrollTop = top
+      root.dispatchEvent(new Event("scroll"))
+    })
   const setShown = (next: boolean) => {
     shown = next
     act(resized)
@@ -66,25 +60,23 @@ const mountList = () => {
   return { listRef: { current: list }, scrollTo, setShown }
 }
 
-const flushFrames = () =>
-  act(() => {
-    const pending = frames
-    frames = []
-    for (const frame of pending) frame(0)
-  })
-
-it("measures scrolling once per frame", () => {
+it("renders further ahead than behind as soon as a scroll leaves the rendered rows", () => {
   const { listRef, scrollTo } = mountList()
   const { result } = renderHook(() => useVisibleRows(listRef, 1000, 44))
-  expect(result.current).toEqual({ start: 0, end: 16 })
+  expect(result.current).toEqual({ start: 0, end: 24 })
 
-  scrollTo(2000)
   scrollTo(4180)
-  expect(frames).toHaveLength(1)
-  expect(result.current).toEqual({ start: 0, end: 16 })
+  expect(result.current).toEqual({ start: 56, end: 176 })
+})
 
-  flushFrames()
-  expect(result.current).toEqual({ start: 88, end: 112 })
+it("keeps the rendered rows when the scroll turns back", () => {
+  const { listRef, scrollTo } = mountList()
+  const { result } = renderHook(() => useVisibleRows(listRef, 1000, 44))
+  scrollTo(4180)
+  const rendered = result.current
+
+  scrollTo(3940)
+  expect(result.current).toBe(rendered)
 })
 
 it("ignores scrolling while collapsed and catches up when shown", () => {
@@ -93,9 +85,8 @@ it("ignores scrolling while collapsed and catches up when shown", () => {
 
   setShown(false)
   scrollTo(4180)
-  expect(frames).toHaveLength(0)
   expect(result.current).toEqual({ start: 0, end: 0 })
 
   setShown(true)
-  expect(result.current).toEqual({ start: 88, end: 112 })
+  expect(result.current).toEqual({ start: 80, end: 120 })
 })

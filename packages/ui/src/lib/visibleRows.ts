@@ -7,19 +7,24 @@ const BATCH = 8
 export function visibleRows({
   top,
   height,
-  overscan,
+  before,
+  after,
   stride,
   count
 }: Readonly<{
   top: number
   height: number
-  overscan: number
+  before: number
+  after: number
   stride: number
   count: number
 }>) {
-  const from = Math.floor((top - overscan) / stride / BATCH) * BATCH
-  const to = Math.ceil((top + height + overscan) / stride / BATCH) * BATCH
+  const from = Math.floor((top - before) / stride / BATCH) * BATCH
+  const to = Math.ceil((top + height + after) / stride / BATCH) * BATCH
   const start = Math.max(0, Math.min(from, count))
   const end = Math.max(start, Math.min(to, count))
   return start === end ? noRows : ({ start, end } satisfies RowRange)
 }
+
+export const covers = (outer: RowRange, inner: RowRange) =>
+  outer.start <= inner.start && outer.end >= inner.end
