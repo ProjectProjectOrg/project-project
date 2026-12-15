@@ -18,14 +18,10 @@ import {
   useBoardAutoScroll,
   useBoardCardDrop
 } from "@pp/ui/board-drag"
-import { Button } from "@pp/ui/button"
 import { DitherShell } from "@pp/ui/dither-shell"
-import { cn } from "@pp/ui/lib/utils"
 import { HotkeysProvider } from "@tanstack/react-hotkeys"
-import * as DateTime from "effect/DateTime"
-import * as Result from "effect/reactivity/AsyncResult"
 import { m as motion } from "motion/react"
-import { useContext, useEffect, useMemo, useRef } from "react"
+import { useContext, useMemo, useRef } from "react"
 
 import { AsyncView } from "@/components/shell/AsyncView"
 import {
@@ -33,8 +29,8 @@ import {
   statusesRequest
 } from "@/features/projects/atoms/projectStatuses"
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
+import { BoardCardSettings } from "@/features/sprints/components/BoardCardSettings"
 import { HiddenColumnsEmpty } from "@/features/sprints/components/HiddenColumnsEmpty"
-import { SprintBoardColumn } from "@/features/sprints/components/SprintBoardColumn"
 import { useBoardColumns } from "@/features/sprints/hooks/useBoardColumns"
 import { useBoardDraft } from "@/features/sprints/hooks/useBoardDraft"
 import {
@@ -42,7 +38,6 @@ import {
   useBoardKeyboardNavigation
 } from "@/features/sprints/hooks/useBoardKeyboardNavigation"
 import { useBoardViewport } from "@/features/sprints/hooks/useBoardViewport"
-import { columnReorder } from "@/features/sprints/hooks/useStatusReorder"
 import type { StatusReorder } from "@/features/sprints/hooks/useStatusReorder"
 import { visibleColumns } from "@/features/sprints/lib/boardColumns"
 import {
@@ -54,16 +49,9 @@ import {
   isDropData
 } from "@/features/sprints/lib/boardUtils"
 import {
-  createdRowInPlace,
-  onlySprint,
-  placesInManualOrder
-} from "@/features/sprints/lib/inlineCreate"
-import {
   backlogRequest,
-  loadMoreBacklog,
   updateBacklogTicket,
   type BacklogRequest,
-  backlogTicketUpdates,
   quickCreateBacklogTicket,
   encodeTicketListQuery,
   type BacklogValue
@@ -72,6 +60,7 @@ import type { TicketRow } from "@/features/tickets/lib/ticketRows"
 import { useProjectActor } from "@/hooks/useActor"
 import { m } from "@/paraglide/messages"
 
+import { BacklogColumn } from "./BacklogColumn"
 import { useExpandSubTicketsCommand } from "./useExpandSubTicketsCommand"
 
 type BacklogBoardProps = Readonly<{
@@ -124,20 +113,7 @@ function BacklogBoardContent({
   const createTicket = useAtomSet(quickCreateBacklogTicket(req), {
     mode: "promiseExit"
   })
-  const columnCreate = (status: ProjectStatus["slug"]) =>
-    canCreate && (status === "todo" || canMove)
-      ? draft.forColumn(status, {
-          submit: createTicket,
-          insertable: placesInManualOrder(req.query),
-          sprint: onlySprint(req.query),
-          showsInPlace: (input) =>
-            createdRowInPlace(
-              req.query,
-              input,
-              DateTime.toDate(DateTime.nowUnsafe())
-            )
-        })
-      : undefined
+  const filterKey = encodeTicketListQuery(query)
   const reorderMode = reorder?.reorderMode ?? false
   const dragOrder = reorder?.dragOrder ?? null
   const { height, hasRightOverflow } = useBoardViewport(ref)
@@ -165,15 +141,18 @@ function BacklogBoardContent({
     [snapshot, order]
   )
 
-  const inertTicketIds = useMemo(
-    () =>
-      new Set<TicketId>(
-        columns.flatMap((column) =>
-          column.rows.filter((row) => row.pending).map((row) => row.ticket.id)
-        )
-      ),
-    [columns]
-  )
+  const inertTicketIds = useMemo(() => {
+    let pending: Set<TicketId> | null = null
+    for (const column of columns) {
+      for (const row of column.rows) {
+        if (row.pending) {
+          if (pending === null) pending = new Set()
+          pending.add(row.ticket.id)
+        }
+      }
+    }
+    return pending ?? EMPTY_TICKET_IDS
+  }, [columns])
 
   useBacklogCardDrop(req, columns, !reorderMode && canDrag, canMove, manual)
 
@@ -185,77 +164,79 @@ function BacklogBoardContent({
   return (
     <HotkeysProvider scope="board">
       <BoardKeyboardContext value={keyboard.context}>
-        <motion.div
-          ref={ref}
-          role={keyboard.context ? "grid" : undefined}
-          aria-label={m.tickets_board_aria_label()}
-          aria-colcount={keyboard.context ? order.length : undefined}
-          aria-rowcount={keyboard.context ? 1 : undefined}
-          onKeyDown={keyboard.onKeyDown}
-          layoutScroll
-          style={{ height: height ?? 240 }}
-          className={cn(
-            "overflow-x-auto overscroll-x-contain",
-            hasRightOverflow &&
-              "[mask-image:linear-gradient(to_right,black_calc(100%-16px),transparent)]"
+        <div className="relative" style={{ height: height ?? 240 }}>
+          <motion.div
+            ref={ref}
+            role={keyboard.context ? "grid" : undefined}
+            aria-label={m.tickets_board_aria_label()}
+            aria-colcount={keyboard.context ? order.length : undefined}
+            aria-rowcount={keyboard.context ? 1 : undefined}
+            onKeyDown={keyboard.onKeyDown}
+            layoutScroll={reorderMode}
+            className="h-full overflow-x-auto overscroll-x-contain"
+          >
+            {order.length === 0 && layout.hidden.length > 0 ? (
+              <HiddenColumnsEmpty onShowAll={layout.showAll} />
+            ) : (
+              <BoardCardSettings>
+                <BoardColumns
+                  role={keyboard.context ? "row" : undefined}
+                  values={order}
+                  reordering={reorderMode}
+                  onReorder={(next) => reorder?.setDragOrder(next)}
+                  className="flex h-full gap-3"
+                >
+                  {columns.map((column, columnIndex) => (
+                    <BacklogColumn
+                      key={column.status}
+                      columnIndex={columnIndex}
+                      req={req}
+                      status={column.status}
+                      statuses={statuses}
+                      order={order}
+                      tickets={column.tickets}
+                      keyOf={column.keyOf}
+                      count={column.count}
+                      loadedCount={column.rows.length}
+                      nextCursor={column.nextCursor}
+                      filterKey={filterKey}
+                      members={members}
+                      canDrag={canDrag}
+                      canCreate={
+                        canCreate && (column.status === "todo" || canMove)
+                      }
+                      manual={manual}
+                      inertTicketIds={inertTicketIds}
+                      reorderMode={reorderMode}
+                      reorder={reorder}
+                      collapsed={collapsed.has(column.status)}
+                      toggleCollapsed={layout.toggleCollapsed}
+                      columnDraft={
+                        draft.draft?.status === column.status
+                          ? draft.draft
+                          : null
+                      }
+                      draftActions={draft.actions}
+                      createTicket={createTicket}
+                    />
+                  ))}
+                </BoardColumns>
+              </BoardCardSettings>
+            )}
+          </motion.div>
+          {hasRightOverflow && (
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-y-0 right-0 z-20 w-4 bg-linear-to-l from-page to-transparent"
+            />
           )}
-        >
-          {order.length === 0 && layout.hidden.length > 0 ? (
-            <HiddenColumnsEmpty onShowAll={layout.showAll} />
-          ) : (
-            <BoardColumns
-              role={keyboard.context ? "row" : undefined}
-              values={order}
-              reordering={reorderMode}
-              onReorder={(next) => reorder?.setDragOrder(next)}
-              className="flex h-full gap-3"
-            >
-              {columns.map((column, columnIndex) => {
-                const { status } = column
-                return (
-                  <SprintBoardColumn
-                    key={status}
-                    columnIndex={columnIndex}
-                    update={backlogTicketUpdates(req)}
-                    status={status}
-                    statuses={statuses}
-                    tickets={column.tickets}
-                    filterKey={encodeTicketListQuery(query)}
-                    count={column.count}
-                    members={members}
-                    isDraggable={canDrag}
-                    ordered={manual}
-                    inertTicketIds={inertTicketIds}
-                    lastFlash={null}
-                    reorderMode={reorderMode}
-                    reorder={columnReorder(reorder, order, status)}
-                    collapsed={collapsed.has(status)}
-                    onToggleCollapsed={() => layout.toggleCollapsed(status)}
-                    create={columnCreate(status)}
-                    keyOf={column.keyOf}
-                    footer={(nearEnd) =>
-                      column.nextCursor !== null ? (
-                        <ColumnLoadMore
-                          req={req}
-                          status={status}
-                          nearEnd={nearEnd}
-                          remaining={Math.max(
-                            0,
-                            column.count - column.rows.length
-                          )}
-                        />
-                      ) : null
-                    }
-                  />
-                )
-              })}
-            </BoardColumns>
-          )}
-        </motion.div>
+        </div>
       </BoardKeyboardContext>
     </HotkeysProvider>
   )
 }
+
+const EMPTY_TICKET_IDS: ReadonlySet<TicketId> = new Set()
 
 type BoardColumn = Readonly<{
   status: string
@@ -266,19 +247,44 @@ type BoardColumn = Readonly<{
   nextCursor: string | null
 }>
 
+const EMPTY_ROWS: ReadonlyArray<TicketRow> = []
+const EMPTY_TICKETS: ReadonlyArray<Ticket> = []
+const defaultKeyOf = (ticket: Ticket) => ticket.id
+
+const columnCache = new WeakMap<
+  ReadonlyArray<TicketRow>,
+  Readonly<{
+    tickets: ReadonlyArray<Ticket>
+    keyOf: (ticket: Ticket) => string
+  }>
+>()
+
+function cachedColumnData(rows: ReadonlyArray<TicketRow>) {
+  if (rows.length === 0) return { tickets: EMPTY_TICKETS, keyOf: defaultKeyOf }
+  const cached = columnCache.get(rows)
+  if (cached !== undefined) return cached
+  const keys = new Map(rows.map((row) => [row.ticket.id, row.key]))
+  const value = {
+    tickets: rows.map((row) => row.ticket),
+    keyOf: (ticket: Ticket) => keys.get(ticket.id) ?? ticket.id
+  }
+  columnCache.set(rows, value)
+  return value
+}
+
 function buildColumns(
   snapshot: BacklogValue,
   statusSlugs: ReadonlyArray<TicketStatus>
 ) {
   return statusSlugs.map((status) => {
     const page = snapshot.sections[status]
-    const rows = page?.items ?? []
-    const keys = new Map(rows.map((row) => [row.ticket.id, row.key]))
+    const rows = page?.items ?? EMPTY_ROWS
+    const { tickets, keyOf } = cachedColumnData(rows)
     return {
       status,
       rows,
-      tickets: rows.map((row) => row.ticket),
-      keyOf: (ticket: Ticket) => keys.get(ticket.id) ?? ticket.id,
+      tickets,
+      keyOf,
       count: snapshot.counts.byStatus[status] ?? 0,
       nextCursor: page?.nextCursor ?? null
     } satisfies BoardColumn
@@ -298,49 +304,6 @@ function useBoardPermissions(query: BacklogBoardProps["query"]) {
     canDrag,
     canCreate: actor.call("tickets", "quickCreate")
   }
-}
-
-function ColumnLoadMore({
-  req,
-  status,
-  nearEnd,
-  remaining
-}: Readonly<{
-  req: BacklogRequest
-  status: TicketStatus
-  nearEnd: boolean
-  remaining: number
-}>) {
-  const loadMore = useAtomSet(loadMoreBacklog({ req, status }))
-  const loadMoreState = useAtomValue(loadMoreBacklog({ req, status }))
-  const failed = Result.isFailure(loadMoreState)
-  const idle = !loadMoreState.waiting && !failed
-
-  useEffect(() => {
-    if (nearEnd && idle) loadMore()
-  }, [nearEnd, idle, loadMore])
-
-  return (
-    <>
-      <AsyncView
-        result={loadMoreState}
-        contained
-        reset={() => loadMore()}
-        onInitial={() => null}
-        onSuccess={() => null}
-      />
-      {failed && (
-        <Button
-          type="button"
-          variant="tertiary"
-          size="sm"
-          onClick={() => loadMore()}
-        >
-          {m.tickets_section_load_more_button({ remaining })}
-        </Button>
-      )}
-    </>
-  )
 }
 
 function useBacklogCardDrop(

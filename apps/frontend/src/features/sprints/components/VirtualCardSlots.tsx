@@ -2,11 +2,11 @@ import type { Ticket } from "@pp/shared"
 import { boardCardSlotClass, BoardInsertGap } from "@pp/ui/board-column"
 import { BoardCardMotion, boardSlotAttribute } from "@pp/ui/board-drag"
 import { cn } from "@pp/ui/lib/utils"
-import type { ReactNode } from "react"
+import { memo, type ReactNode } from "react"
 
 import { m } from "@/paraglide/messages"
 
-import { ESTIMATED_CARD_HEIGHT, type Row } from "../lib/draftSlots"
+import type { Row } from "../lib/draftSlots"
 
 export function InsertGaps({
   rows,
@@ -19,7 +19,6 @@ export function InsertGaps({
 }>) {
   return (
     <>
-      {" "}
       {rows.map((row) =>
         row.index > 0 && row.index < loaded ? (
           <BoardInsertGap
@@ -29,7 +28,7 @@ export function InsertGaps({
             onInsert={() => onInsertAt(row.index)}
           />
         ) : null
-      )}{" "}
+      )}
     </>
   )
 }
@@ -53,7 +52,7 @@ export function DraftSlot({
     <li
       ref={measure}
       data-index={row.index}
-      className="absolute top-0 left-0 z-20 w-full"
+      className="absolute top-0 left-0 z-20 w-full [contain:layout_style]"
       style={{ transform: `translateY(${row.start}px)` }}
     >
       <BoardCardMotion
@@ -70,24 +69,32 @@ export function DraftSlot({
   )
 }
 
-export function PlaceholderSlot({ row }: Readonly<{ row: Row }>) {
+export const PlaceholderSlot = memo(function PlaceholderSlot({
+  index,
+  start,
+  size
+}: Readonly<{ index: number; start: number; size: number }>) {
   return (
     <li
-      data-index={row.index}
+      data-index={index}
       aria-hidden
-      className={cn(boardCardSlotClass, "absolute top-0 left-0 w-full")}
+      className={cn(
+        boardCardSlotClass,
+        "absolute top-0 left-0 w-full [contain:layout_style]"
+      )}
       style={{
-        height: ESTIMATED_CARD_HEIGHT,
-        transform: `translateY(${row.start}px)`
+        height: size,
+        transform: `translateY(${start}px)`
       }}
     >
       <div className="size-full animate-pulse rounded-lg bg-surface-3/60 motion-reduce:animate-none" />
     </li>
   )
-}
+})
 
-export function TicketSlot({
-  row,
+export const TicketSlot = memo(function TicketSlot({
+  index,
+  start,
   ticket,
   position,
   size,
@@ -99,7 +106,8 @@ export function TicketSlot({
   onFocus,
   children
 }: Readonly<{
-  row: Row
+  index: number
+  start: number
   ticket: Ticket
   position: number
   size: number
@@ -116,16 +124,16 @@ export function TicketSlot({
       ref={measure}
       aria-setsize={size}
       aria-posinset={position}
-      data-index={row.index}
+      data-index={index}
       data-ticket-id={ticket.id}
       {...{ [boardSlotAttribute]: "" }}
-      className="absolute top-0 left-0 w-full"
-      style={{ transform: `translateY(${row.start}px)` }}
+      className="absolute top-0 left-0 w-full [contain:layout_style]"
+      style={{ transform: `translateY(${start}px)` }}
       onFocusCapture={() => onFocus(ticket.id)}
     >
       <BoardCardMotion
-        index={row.index}
-        start={row.start}
+        index={index}
+        start={start}
         offset={offset}
         hidden={hidden}
         reducedMotion={reducedMotion}
@@ -135,4 +143,4 @@ export function TicketSlot({
       </BoardCardMotion>
     </li>
   )
-}
+})

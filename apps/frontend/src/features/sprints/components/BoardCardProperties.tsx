@@ -14,7 +14,12 @@ import { cn } from "@pp/ui/lib/utils"
 import { MiddleTruncate } from "@pp/ui/middle-truncate"
 import { TextLink } from "@pp/ui/text-link"
 import { Link } from "@tanstack/react-router"
-import type { ComponentProps, ReactElement, ReactNode } from "react"
+import {
+  use,
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode
+} from "react"
 
 import { richChipColors } from "@/features/auth/atoms/auth"
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
@@ -22,9 +27,10 @@ import { tagColorsFor, tagsRequest } from "@/features/tags/atoms/tags"
 import { TagChip } from "@/features/tags/components/TagChip"
 import { TagMenuBody } from "@/features/tags/components/TagMenuBody"
 import { RowEstimate } from "@/features/tickets/components/ticket-list/EstimateField"
+import { InListRow } from "@/features/tickets/components/ticket-list/inListRow"
 import {
   FlagChip,
-  RelationChips,
+  RelationChipList,
   SubTicketsChip
 } from "@/features/tickets/components/ticket-preview/PreviewChips"
 import { TicketPreviewTrigger } from "@/features/tickets/components/ticket-preview/TicketPreview"
@@ -35,34 +41,111 @@ import {
   PRIORITY_LABELS,
   PRIORITY_META
 } from "@/features/tickets/lib/priorityMeta"
+import { ticketHref } from "@/features/tickets/lib/ticketHref"
 import type { TicketEdit } from "@/features/tickets/lib/ticketPatch"
 import { TicketPreview } from "@/features/tickets/lib/ticketPreview"
 import { hotkeyKeys } from "@/lib/appHotkeys"
 import { m } from "@/paraglide/messages"
+import { getLocale, type Locale } from "@/paraglide/runtime"
 
 import { BoardCardGit } from "./BoardCardGit"
+import {
+  useOptionalBoardCardSettings,
+  type BoardCardSettingsValue
+} from "./BoardCardSettings"
 
-export function BoardCardProperties({
+const priorityAriaCache = new Map<string, string>()
+const priorityLabelCache = new Map<string, string>()
+const tagsMoreCache = new Map<string, string>()
+const tagsMoreAriaCache = new Map<string, string>()
+const tagsCountAriaCache = new Map<string, string>()
+
+const cachedText = (
+  cache: Map<string, string>,
+  key: string,
+  build: () => string
+) => {
+  let value = cache.get(key)
+  if (value === undefined) {
+    value = build()
+    cache.set(key, value)
+  }
+  return value
+}
+
+export function BoardCardProperties(
+  props: Readonly<{
+    ticket: Ticket
+    editable: boolean
+    onPatch: (patch: TicketEdit) => void
+    failure: ReactNode
+  }>
+) {
+  const settings = useOptionalBoardCardSettings()
+  return settings === null ? (
+    <StandaloneBoardCardProperties {...props} />
+  ) : (
+    <BoardCardPropertiesView
+      {...props}
+      estimation={settings.estimation}
+      unit={settings.unit}
+      shows={settings.shows}
+      locale={settings.locale}
+    />
+  )
+}
+
+function StandaloneBoardCardProperties(
+  props: Readonly<{
+    ticket: Ticket
+    editable: boolean
+    onPatch: (patch: TicketEdit) => void
+    failure: ReactNode
+  }>
+) {
+  const estimation = useEstimationMode()
+  const unit = estimationUnit(estimation)
+  const { shows } = useDisplayProperties()
+  return (
+    <BoardCardPropertiesView
+      {...props}
+      estimation={estimation}
+      unit={unit}
+      shows={shows}
+    />
+  )
+}
+
+function BoardCardPropertiesView({
   ticket,
   editable,
   onPatch,
-  failure
+  failure,
+  estimation,
+  unit,
+  shows,
+  locale
 }: Readonly<{
   ticket: Ticket
   editable: boolean
   onPatch: (patch: TicketEdit) => void
   failure: ReactNode
+  estimation: BoardCardSettingsValue["estimation"]
+  unit: BoardCardSettingsValue["unit"]
+  shows: BoardCardSettingsValue["shows"]
+  locale?: Locale
 }>) {
-  const estimation = useEstimationMode()
-  const unit = estimationUnit(estimation)
-  const { shows } = useDisplayProperties()
   // One order on every card: the fixed-width chips first, so they stand at
   // the same spot on every card, then the ones as long as their text (epic,
   // tags), which wrap last. Tags past two fold into "+N", previewed on hover.
   return (
     <>
-      <PriorityChip priority={ticket.priority} editable={editable} />
-      <FlagChip ticket={ticket} className="w-5.5" />
+      <PriorityChip
+        priority={ticket.priority}
+        editable={editable}
+        locale={locale}
+      />
+      <FlagChip ticket={ticket} locale={locale} className="w-5.5" />
       <ChipSeparator />
       {ticket.estimate !== null && unit !== null && shows("estimate") && (
         <fieldset disabled={!editable} className="contents">
@@ -79,8 +162,8 @@ export function BoardCardProperties({
           />
         </fieldset>
       )}
-      <SubTicketsChip ticket={ticket} />
-      <RelationChips ticket={ticket} />
+      <SubTicketsChip ticket={ticket} locale={locale} />
+      <RelationChipList ticket={ticket} shows={shows} />
       {shows("git") && <BoardCardGit ticket={ticket} />}
       {isEpic(ticket.parent) && shows("epic") && (
         <EpicChip epic={ticket.parent} />
@@ -102,11 +185,19 @@ const timeChipWidth = "min-w-[calc(1.75rem+4ch)]"
 
 function PriorityChip({
   priority,
-  editable
-}: Readonly<{ priority: TicketPriority; editable: boolean }>) {
+  editable,
+  locale
+}: Readonly<{ priority: TicketPriority; editable: boolean; locale?: Locale }>) {
+  const activeLocale = locale ?? getLocale()
   const meta = PRIORITY_META[priority]
   const Icon = meta.icon
-  const label = PRIORITY_LABELS[priority]()
+  const cacheKey = `${activeLocale}:${priority}`
+  const label = cachedText(priorityLabelCache, cacheKey, () =>
+    PRIORITY_LABELS[priority]()
+  )
+  const ariaLabel = cachedText(priorityAriaCache, cacheKey, () =>
+    m.tickets_priority_aria_label({ label }, { locale: activeLocale })
+  )
   return (
     <Chip
       interaction="press"
@@ -114,7 +205,7 @@ function PriorityChip({
       disabled={!editable}
       onClick={(event) => event.stopPropagation()}
       aria-haspopup="menu"
-      aria-label={m.tickets_priority_aria_label({ label })}
+      aria-label={ariaLabel}
       data-row-menu="priority"
       data-tooltip={label}
       data-tooltip-keys={hotkeyKeys("tickets.priority")}
@@ -129,6 +220,7 @@ function PriorityChip({
 
 function EpicChip({ epic }: Readonly<{ epic: TicketParent }>) {
   const { orgSlug, slug } = useProjectRoute()
+  const inListRow = use(InListRow)
   return (
     <TicketPreviewTrigger
       preview={TicketPreview.ticket({ id: epic.id })}
@@ -137,12 +229,20 @@ function EpicChip({ epic }: Readonly<{ epic: TicketParent }>) {
           kind="label"
           interaction="press"
           render={
-            <Link
-              to="/orgs/$orgSlug/projects/$slug/tickets/$id"
-              params={{ orgSlug, slug, id: epic.id }}
-              preload="intent"
-              draggable={false}
-            />
+            inListRow ? (
+              <a
+                href={ticketHref(orgSlug, slug, epic.id, undefined)}
+                aria-label={epic.title}
+                draggable={false}
+              />
+            ) : (
+              <Link
+                to="/orgs/$orgSlug/projects/$slug/tickets/$id"
+                params={{ orgSlug, slug, id: epic.id }}
+                preload="intent"
+                draggable={false}
+              />
+            )
           }
         />
       }
@@ -157,6 +257,7 @@ export function ParentTicketCrumb({
   parent
 }: Readonly<{ parent: TicketParent }>) {
   const { orgSlug, slug } = useProjectRoute()
+  const inListRow = use(InListRow)
   return (
     <>
       <ChevronRight
@@ -170,12 +271,20 @@ export function ParentTicketCrumb({
           <TextLink
             className="relative z-20 flex min-w-0"
             render={
-              <Link
-                to="/orgs/$orgSlug/projects/$slug/tickets/$id"
-                params={{ orgSlug, slug, id: parent.id }}
-                preload="intent"
-                draggable={false}
-              />
+              inListRow ? (
+                <a
+                  href={ticketHref(orgSlug, slug, parent.id, undefined)}
+                  aria-label={parent.title}
+                  draggable={false}
+                />
+              ) : (
+                <Link
+                  to="/orgs/$orgSlug/projects/$slug/tickets/$id"
+                  params={{ orgSlug, slug, id: parent.id }}
+                  preload="intent"
+                  draggable={false}
+                />
+              )
             }
           />
         }
@@ -194,33 +303,72 @@ const labelChip = (show: ComponentProps<typeof Chip>["show"]) => (
 // A ticket's tags: the first `max` as chips, the rest behind "+N". With
 // `collapse` (list rows), a narrow list folds them all into one chip of
 // dots and a count.
-export function TagChips({
+export function TagChips(
+  props: Readonly<{
+    names: Ticket["tags"]
+    onPatch?: (patch: TicketEdit) => void
+    max?: number
+    collapse?: boolean
+    // With no labels, an empty chip that adds one ("Label"): a selected row
+    // shows every field, so you can see where each goes.
+    placeholder?: string
+  }>
+) {
+  const settings = useOptionalBoardCardSettings()
+  if (props.names.length === 0) {
+    if (props.placeholder === undefined || !props.onPatch) return null
+    return (
+      <Chip interaction="press" aria-haspopup="menu" data-row-menu="tags">
+        <Tag className="size-3 shrink-0" strokeWidth={1.75} />
+        {props.placeholder}
+      </Chip>
+    )
+  }
+  return settings === null ? (
+    <StandaloneTagChips {...props} />
+  ) : (
+    <TagChipsView
+      {...props}
+      colors={settings.tagColors}
+      rich={settings.rich}
+      locale={settings.locale}
+    />
+  )
+}
+
+function StandaloneTagChips(
+  props: Readonly<{
+    names: Ticket["tags"]
+    onPatch?: (patch: TicketEdit) => void
+    max?: number
+    collapse?: boolean
+    placeholder?: string
+  }>
+) {
+  const { orgSlug, slug } = useProjectRoute()
+  const colors = useAtomValue(tagColorsFor(tagsRequest(orgSlug, slug)))
+  const rich = useAtomValue(richChipColors)
+  return <TagChipsView {...props} colors={colors} rich={rich} />
+}
+
+function TagChipsView({
   names,
   onPatch,
   max,
   collapse = false,
-  placeholder
+  colors,
+  rich,
+  locale
 }: Readonly<{
   names: Ticket["tags"]
   onPatch?: (patch: TicketEdit) => void
   max?: number
   collapse?: boolean
-  // With no labels, an empty chip that adds one ("Label"): a selected row
-  // shows every field, so you can see where each goes.
-  placeholder?: string
+  colors: ReadonlyMap<string, string | null>
+  rich: boolean
+  locale?: Locale
 }>) {
-  const { orgSlug, slug } = useProjectRoute()
-  const colors = useAtomValue(tagColorsFor(tagsRequest(orgSlug, slug)))
-  const rich = useAtomValue(richChipColors)
-  if (names.length === 0) {
-    if (placeholder === undefined || !onPatch) return null
-    return (
-      <Chip interaction="press" aria-haspopup="menu" data-row-menu="tags">
-        <Tag className="size-3 shrink-0" strokeWidth={1.75} />
-        {placeholder}
-      </Chip>
-    )
-  }
+  const activeLocale = locale ?? getLocale()
   const shown = max === undefined ? names : names.slice(0, max)
   const hidden = names.slice(shown.length)
   const chip = (
@@ -284,9 +432,19 @@ export function TagChips({
           "more",
           TicketPreview.tags({ names: hidden }),
           <span className="tabular-nums">
-            {m.tags_more({ count: hidden.length })}
+            {cachedText(tagsMoreCache, `${activeLocale}:${hidden.length}`, () =>
+              m.tags_more({ count: hidden.length }, { locale: activeLocale })
+            )}
           </span>,
-          m.tags_more_aria_label({ count: hidden.length }),
+          cachedText(
+            tagsMoreAriaCache,
+            `${activeLocale}:${hidden.length}`,
+            () =>
+              m.tags_more_aria_label(
+                { count: hidden.length },
+                { locale: activeLocale }
+              )
+          ),
           labelChip(collapse ? "wide" : "always")
         )}
       {collapse &&
@@ -297,7 +455,15 @@ export function TagChips({
             <ChipDots colors={names.map((name) => colors.get(name))} />
             <span className="tabular-nums">{names.length}</span>
           </>,
-          m.tags_count_aria_label({ count: names.length }),
+          cachedText(
+            tagsCountAriaCache,
+            `${activeLocale}:${names.length}`,
+            () =>
+              m.tags_count_aria_label(
+                { count: names.length },
+                { locale: activeLocale }
+              )
+          ),
           labelChip("narrow")
         )}
     </>

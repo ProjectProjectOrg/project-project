@@ -18,7 +18,6 @@ import {
   useBoardCardDrop
 } from "@pp/ui/board-drag"
 import { DitherShell } from "@pp/ui/dither-shell"
-import { cn } from "@pp/ui/lib/utils"
 import { HotkeysProvider } from "@tanstack/react-hotkeys"
 import * as DateTime from "effect/DateTime"
 import * as Result from "effect/reactivity/AsyncResult"
@@ -69,6 +68,7 @@ import {
   isDropData
 } from "../lib/boardUtils"
 import { createdTicketShows } from "../lib/inlineCreate"
+import { BoardCardSettings } from "./BoardCardSettings"
 import { HiddenColumnsEmpty } from "./HiddenColumnsEmpty"
 import { SprintBoardColumn } from "./SprintBoardColumn"
 
@@ -273,58 +273,63 @@ function SprintBoardContent({
   return (
     <HotkeysProvider scope="board">
       <BoardKeyboardContext value={keyboard.context}>
-        <motion.div
-          ref={ref}
-          role={keyboard.context ? "grid" : undefined}
-          aria-label={m.tickets_board_aria_label()}
-          aria-colcount={keyboard.context ? order.length : undefined}
-          aria-rowcount={keyboard.context ? 1 : undefined}
-          onKeyDown={keyboard.onKeyDown}
-          layoutScroll
-          aria-busy={waiting}
-          style={{ height: height ?? 240 }}
-          className={cn(
-            "overflow-x-auto overscroll-x-contain",
-            hasRightOverflow &&
-              "[mask-image:linear-gradient(to_right,black_calc(100%-16px),transparent)]"
+        <div className="relative" style={{ height: height ?? 240 }}>
+          <motion.div
+            ref={ref}
+            role={keyboard.context ? "grid" : undefined}
+            aria-label={m.tickets_board_aria_label()}
+            aria-colcount={keyboard.context ? order.length : undefined}
+            aria-rowcount={keyboard.context ? 1 : undefined}
+            onKeyDown={keyboard.onKeyDown}
+            layoutScroll={reorderMode}
+            aria-busy={waiting}
+            className="h-full overflow-x-auto overscroll-x-contain"
+          >
+            {order.length === 0 && layout.hidden.length > 0 ? (
+              <HiddenColumnsEmpty onShowAll={layout.showAll} />
+            ) : (
+              <BoardCardSettings>
+                <BoardColumns
+                  role={keyboard.context ? "row" : undefined}
+                  values={order}
+                  reordering={reorderMode}
+                  onReorder={(next) => reorder?.setDragOrder(next)}
+                  className="flex h-full gap-3"
+                >
+                  {order.map((status, columnIndex) => (
+                    <SprintBoardColumn
+                      key={status}
+                      columnIndex={columnIndex}
+                      update={boardTicketUpdates(req)}
+                      status={status}
+                      statuses={statuses}
+                      tickets={grouped[status] ?? []}
+                      filterKey={encodeTicketListQuery(query)}
+                      members={members}
+                      isDraggable={canDrag}
+                      lastFlash={lastFlash}
+                      reorderMode={reorderMode}
+                      reorder={columnReorder(reorder, order, status)}
+                      collapsed={collapsed.has(status)}
+                      onToggleCollapsed={() => layout.toggleCollapsed(status)}
+                      create={columnCreate(status)}
+                      inertTicketIds={pendingIds}
+                      keyOf={(ticket: BoardValue["tickets"][number]) =>
+                        ticket.creationKey ?? keys.get(ticket.id) ?? ticket.id
+                      }
+                    />
+                  ))}
+                </BoardColumns>
+              </BoardCardSettings>
+            )}
+          </motion.div>
+          {hasRightOverflow && (
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-y-0 right-0 z-20 w-4 bg-linear-to-l from-page to-transparent"
+            />
           )}
-        >
-          {order.length === 0 && layout.hidden.length > 0 ? (
-            <HiddenColumnsEmpty onShowAll={layout.showAll} />
-          ) : (
-            <BoardColumns
-              role={keyboard.context ? "row" : undefined}
-              values={order}
-              reordering={reorderMode}
-              onReorder={(next) => reorder?.setDragOrder(next)}
-              className="flex h-full gap-3"
-            >
-              {order.map((status, columnIndex) => (
-                <SprintBoardColumn
-                  key={status}
-                  columnIndex={columnIndex}
-                  update={boardTicketUpdates(req)}
-                  status={status}
-                  statuses={statuses}
-                  tickets={grouped[status] ?? []}
-                  filterKey={encodeTicketListQuery(query)}
-                  members={members}
-                  isDraggable={canDrag}
-                  lastFlash={lastFlash}
-                  reorderMode={reorderMode}
-                  reorder={columnReorder(reorder, order, status)}
-                  collapsed={collapsed.has(status)}
-                  onToggleCollapsed={() => layout.toggleCollapsed(status)}
-                  create={columnCreate(status)}
-                  inertTicketIds={pendingIds}
-                  keyOf={(ticket: BoardValue["tickets"][number]) =>
-                    ticket.creationKey ?? keys.get(ticket.id) ?? ticket.id
-                  }
-                />
-              ))}
-            </BoardColumns>
-          )}
-        </motion.div>
+        </div>
       </BoardKeyboardContext>
     </HotkeysProvider>
   )

@@ -1,4 +1,4 @@
-import { RegistryContext, useAtomValue } from "@effect/atom-react"
+import { useAtomValue } from "@effect/atom-react"
 import { hasSubTickets, type Ticket, type TicketId } from "@pp/shared"
 import {
   BoardCardSubTicket,
@@ -8,10 +8,8 @@ import {
   subTicketsShown
 } from "@pp/ui/board-card"
 import { transitions } from "@pp/ui/lib/springs"
-import { Link } from "@tanstack/react-router"
-import * as Effect from "effect/Effect"
+import { Link, useRouter } from "@tanstack/react-router"
 import * as Result from "effect/reactivity/AsyncResult"
-import * as Registry from "effect/reactivity/AtomRegistry"
 import { AnimatePresence, m as motion } from "motion/react"
 import { useContext, useState } from "react"
 
@@ -20,10 +18,30 @@ import {
   childTickets,
   childTicketsRequest
 } from "@/features/tickets/atoms/childTickets"
-import { TicketStatusIcon } from "@/features/tickets/components/ticket-marks/TicketStatusIcon"
+import { InListRow } from "@/features/tickets/components/ticket-list/inListRow"
+import {
+  StatusIcon,
+  TicketStatusIcon
+} from "@/features/tickets/components/ticket-marks/TicketStatusIcon"
 import { useSubTicketsExpanded } from "@/features/tickets/hooks/useSubTicketsExpanded"
+import { ticketHref } from "@/features/tickets/lib/ticketHref"
 import type { TicketRow } from "@/features/tickets/lib/ticketRows"
 import { m } from "@/paraglide/messages"
+import { getLocale, type Locale } from "@/paraglide/runtime"
+
+import { useOptionalBoardCardSettings } from "./BoardCardSettings"
+
+const showMoreCache = new Map<string, string>()
+
+const showMoreLabel = (count: number, locale = getLocale()) => {
+  const key = `${locale}:${count}`
+  let value = showMoreCache.get(key)
+  if (value === undefined) {
+    value = m.tickets_sub_tickets_show_more({ count }, { locale })
+    showMoreCache.set(key, value)
+  }
+  return value
+}
 
 type Parent = Pick<Ticket, "id" | "subTicketCount" | "subTicketDoneCount">
 
@@ -40,24 +58,37 @@ function useHeightReveal() {
   }
 }
 
-export function useChildTicketsPreload(parent: Parent) {
-  const registry = useContext(RegistryContext)
-  const { orgSlug, slug } = useProjectRoute()
-  return () => {
-    if (!hasSubTickets(parent)) return
-    void Effect.runPromise(
-      Registry.getResult(
-        registry,
-        childTickets(childTicketsRequest(orgSlug, slug, parent.id))
-      ).pipe(Effect.ignore)
-    )
-  }
+export function BoardCardChildren({ parent }: Readonly<{ parent: Parent }>) {
+  if (!hasSubTickets(parent)) return null
+  return <ParentBoardCardChildren parent={parent} />
 }
 
-export function BoardCardChildren({ parent }: Readonly<{ parent: Parent }>) {
+function ParentBoardCardChildren({ parent }: Readonly<{ parent: Parent }>) {
+  const settings = useOptionalBoardCardSettings()
+  return settings === null ? (
+    <StandaloneParentBoardCardChildren parent={parent} />
+  ) : (
+    <BoardCardChildrenReveal
+      parent={parent}
+      expanded={settings.expandedSubTickets}
+    />
+  )
+}
+
+function StandaloneParentBoardCardChildren({
+  parent
+}: Readonly<{ parent: Parent }>) {
   const [expandedByDefault] = useSubTicketsExpanded()
+  return (
+    <BoardCardChildrenReveal parent={parent} expanded={expandedByDefault} />
+  )
+}
+
+function BoardCardChildrenReveal({
+  parent,
+  expanded
+}: Readonly<{ parent: Parent; expanded: boolean }>) {
   const heightReveal = useHeightReveal()
-  const expanded = hasSubTickets(parent) && expandedByDefault
   return (
     <AnimatePresence initial={false}>
       {expanded && (
@@ -99,33 +130,70 @@ function ChildLines({
   rows: ReadonlyArray<TicketRow>
 }>) {
   const [showAll, setShowAll] = useState(false)
-  const heightReveal = useHeightReveal()
+  const settings = useOptionalBoardCardSettings()
   const shown = subTicketsShown(rows.length)
   const hidden = rows.length - shown
   const idWidth = `${Math.max(...rows.map((row) => row.ticket.id.length))}ch`
-  const line = (row: TicketRow) => (
-    <ChildLine key={row.key} ticket={row.ticket} idWidth={idWidth} />
-  )
   return (
     <>
-      {rows.slice(0, shown).map(line)}
+      {rows.slice(0, shown).map((row) => (
+        <ChildLine key={row.key} ticket={row.ticket} idWidth={idWidth} />
+      ))}
+      {hidden > 0 && (
+        <OverflowChildLines
+          rows={rows.slice(shown)}
+          idWidth={idWidth}
+          showAll={showAll}
+          hidden={hidden}
+          locale={settings?.locale}
+          onToggle={() => setShowAll((all) => !all)}
+        />
+      )}
+    </>
+  )
+}
+
+function OverflowChildLines({
+  rows,
+  idWidth,
+  showAll,
+  hidden,
+  locale,
+  onToggle
+}: Readonly<{
+  rows: ReadonlyArray<TicketRow>
+  idWidth: string
+  showAll: boolean
+  hidden: number
+  locale?: Locale
+  onToggle: () => void
+}>) {
+  const heightReveal = useHeightReveal()
+  return (
+    <>
       <AnimatePresence initial={false}>
-        {showAll && hidden > 0 && (
+        {showAll && (
           <motion.li
             {...heightReveal}
             className="col-span-full grid grid-cols-subgrid overflow-y-clip"
           >
-            <ul className="contents">{rows.slice(shown).map(line)}</ul>
+            <ul className="contents">
+              {rows.map((row) => (
+                <ChildLine
+                  key={row.key}
+                  ticket={row.ticket}
+                  idWidth={idWidth}
+                />
+              ))}
+            </ul>
           </motion.li>
         )}
       </AnimatePresence>
-      {hidden > 0 && (
-        <BoardCardSubTicketsMore onClick={() => setShowAll((all) => !all)}>
-          {showAll
-            ? m.tickets_sub_tickets_show_less()
-            : m.tickets_sub_tickets_show_more({ count: hidden })}
-        </BoardCardSubTicketsMore>
-      )}
+      <BoardCardSubTicketsMore onClick={onToggle}>
+        {showAll
+          ? m.tickets_sub_tickets_show_less({}, { locale })
+          : showMoreLabel(hidden, locale)}
+      </BoardCardSubTicketsMore>
     </>
   )
 }
@@ -135,24 +203,47 @@ function ChildLine({
   idWidth
 }: Readonly<{ ticket: Ticket; idWidth: string }>) {
   const { orgSlug, slug } = useProjectRoute()
+  const settings = useOptionalBoardCardSettings()
+  const inListRow = useContext(InListRow)
+  const router = useRouter()
+  const preload = () =>
+    void router
+      .preloadRoute({
+        to: "/orgs/$orgSlug/projects/$slug/tickets/$id",
+        params: { orgSlug, slug, id: ticket.id }
+      })
+      .catch(() => undefined)
   return (
     <BoardCardSubTicket
       status={
-        <TicketStatusIcon
-          status={ticket.status}
-          orgSlug={orgSlug}
-          slug={slug}
-        />
+        settings === null ? (
+          <TicketStatusIcon
+            status={ticket.status}
+            orgSlug={orgSlug}
+            slug={slug}
+          />
+        ) : (
+          <StatusIcon status={ticket.status} statuses={settings.statuses} />
+        )
       }
       ticketKey={ticket.id}
       keyWidth={idWidth}
       title={ticket.title}
       render={
-        <Link
-          to="/orgs/$orgSlug/projects/$slug/tickets/$id"
-          params={{ orgSlug, slug, id: ticket.id }}
-          preload="intent"
-        />
+        inListRow ? (
+          <a
+            href={ticketHref(orgSlug, slug, ticket.id, undefined)}
+            aria-label={`${ticket.id} ${ticket.title}`}
+            onPointerEnter={preload}
+            onFocus={preload}
+          />
+        ) : (
+          <Link
+            to="/orgs/$orgSlug/projects/$slug/tickets/$id"
+            params={{ orgSlug, slug, id: ticket.id }}
+            preload="intent"
+          />
+        )
       }
     />
   )

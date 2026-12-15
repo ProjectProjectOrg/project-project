@@ -26,6 +26,7 @@ import { TicketPreviewTrigger } from "@/features/tickets/components/ticket-previ
 import { TicketPreview } from "@/features/tickets/lib/ticketPreview"
 import { m } from "@/paraglide/messages"
 
+import { useOptionalBoardCardSettings } from "./BoardCardSettings"
 import { GitChipMenu } from "./GitChipMenu"
 import {
   needsAttention,
@@ -37,20 +38,35 @@ import {
 } from "./gitLooks"
 import { ChecksDot, StackChip } from "./GitStackChip"
 
+type BoardCardGitTicket = Pick<
+  Ticket,
+  | "id"
+  | "gitState"
+  | "type"
+  | "title"
+  | "status"
+  | "lastTransitionedPr"
+  | "repoId"
+>
+
 export function BoardCardGit({
   ticket
 }: Readonly<{
-  ticket: Pick<
-    Ticket,
-    | "id"
-    | "gitState"
-    | "type"
-    | "title"
-    | "status"
-    | "lastTransitionedPr"
-    | "repoId"
-  >
+  ticket: BoardCardGitTicket
 }>) {
+  const settings = useOptionalBoardCardSettings()
+  if (settings === null) return <StandaloneBoardCardGit ticket={ticket} />
+  const projectValue = settings.project
+  const github = projectValue ? ticketRepo(projectValue, ticket.repoId) : null
+  if (!github || !projectValue) return null
+  const repoLabel =
+    connectedRepos(projectValue).length > 1 ? github.repoName : null
+  return <ConnectedGit ticket={ticket} github={github} repoLabel={repoLabel} />
+}
+
+function StandaloneBoardCardGit({
+  ticket
+}: Readonly<{ ticket: BoardCardGitTicket }>) {
   const { orgSlug, slug } = useProjectRoute()
   const projectResult = useAtomValue(project(projectRequest(orgSlug, slug)))
   const github = Result.isSuccess(projectResult)

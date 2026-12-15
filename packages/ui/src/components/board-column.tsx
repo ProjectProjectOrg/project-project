@@ -4,13 +4,16 @@ import {
   type ComponentProps,
   type CSSProperties,
   type PointerEvent,
-  type ReactNode
+  type ReactNode,
+  type Ref
 } from "react"
 
+import { useBoardCardScroll } from "../hooks/useBoardCardScroll"
+import { useTouchPrimary } from "../hooks/useTouchPrimary"
 import { cn } from "../lib/utils"
 import { Button } from "./button"
 import { FoldHorizontal, GripVertical, Plus } from "./icons"
-import { ScrollArea, type ScrollAreaProps } from "./scroll-area"
+import type { ScrollAreaProps } from "./scroll-area"
 
 /*
  * A board column: a status's tickets, top to bottom, as cards, in a well
@@ -90,6 +93,11 @@ export function BoardColumnCount({ value }: Readonly<{ value: number }>) {
   )
 }
 
+const assignRef = <T,>(ref: Ref<T> | undefined, node: T | null) => {
+  if (ref && "current" in ref) ref.current = node
+  else ref?.(node)
+}
+
 // The column's scrolling card list, with a short fade at its edges.
 export function BoardCardList({
   scrollLabel,
@@ -101,15 +109,76 @@ export function BoardCardList({
   viewportProps?: ScrollAreaProps["viewportProps"]
   children: ReactNode
 }>) {
+  const isTouch = useTouchPrimary()
+  const {
+    viewportRef,
+    contentRef,
+    trackRef,
+    thumbRef,
+    topFadeRef,
+    bottomFadeRef
+  } = useBoardCardScroll(isTouch)
+  const {
+    ref: forwardedRef,
+    className: viewportExtraClass,
+    ...restViewportProps
+  } = viewportProps ?? {}
+
   return (
-    <ScrollArea
-      roleDescription={scrollLabel}
-      className="relative z-10 flex min-h-0 flex-1 flex-col [&>[data-slot=scroll-area-scrollbar]]:pb-2"
-      viewportClassName="min-h-0 flex-1 pb-2 outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset [&>div[style]]:!block [&>div[style]]:!min-w-0 ![--scroll-fade-size:6px] scroll-fade"
-      viewportProps={viewportProps}
+    <div
+      role="group"
+      data-slot="scroll-area"
+      aria-roledescription={scrollLabel}
+      className="group/board-scroll relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden"
     >
-      {children}
-    </ScrollArea>
+      <div
+        ref={(node) => {
+          viewportRef.current = node
+          assignRef(forwardedRef, node)
+        }}
+        {...restViewportProps}
+        data-slot="scroll-area-viewport"
+        className={cn(
+          "scrollbar-hide size-full min-h-0 flex-1 overflow-y-auto rounded-[inherit] pb-2 [contain:layout_style_paint] outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset",
+          viewportExtraClass
+        )}
+      >
+        <div
+          ref={contentRef}
+          data-slot="scroll-area-content"
+          className="min-w-0"
+        >
+          {children}
+        </div>
+      </div>
+      <div
+        ref={topFadeRef}
+        aria-hidden
+        style={{ opacity: 0 }}
+        className="pointer-events-none absolute inset-x-0 top-0 z-10 h-1.5 bg-linear-to-b from-surface-1 to-transparent transition-opacity duration-150"
+      />
+      <div
+        ref={bottomFadeRef}
+        aria-hidden
+        style={{ opacity: 0 }}
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-1.5 bg-linear-to-t from-surface-1 to-transparent transition-opacity duration-150"
+      />
+      {!isTouch && (
+        <div
+          ref={trackRef}
+          hidden
+          data-slot="scroll-area-scrollbar"
+          data-orientation="vertical"
+          className="group/scrollbar absolute top-0 right-0 z-20 flex h-full w-2.5 touch-none pb-2 opacity-0 transition-opacity delay-160 duration-120 ease-out select-none group-hover/board-scroll:opacity-100 group-hover/board-scroll:delay-0 group-hover/board-scroll:duration-160 data-[scrolling]:opacity-100 data-[scrolling]:delay-0 data-[scrolling]:duration-160"
+        >
+          <div
+            ref={thumbRef}
+            data-slot="scroll-area-thumb"
+            className="relative mx-auto my-1 w-1 -translate-x-0.5 rounded-[20px] bg-foreground/15 transition-[background-color,width] duration-160 ease-in-out group-hover/scrollbar:w-1.5 group-hover/scrollbar:bg-foreground/25 active:!bg-foreground/35"
+          />
+        </div>
+      )}
+    </div>
   )
 }
 

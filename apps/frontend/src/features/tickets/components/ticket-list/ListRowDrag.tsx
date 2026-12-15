@@ -1,5 +1,4 @@
 import { autoScrollForElements } from "@atlaskit/pragmatic-drag-and-drop-auto-scroll/element"
-import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine"
 import {
   draggable,
   dropTargetForElements,
@@ -25,6 +24,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
   type RefObject
 } from "react"
@@ -65,6 +65,41 @@ const draggedRows = (data: DragPayload) =>
     : null
 
 const notDragging: ReadonlySet<TicketId> = new Set()
+
+let activeRowDrag = false
+const rowDragListeners = new Set<() => void>()
+let stopRowDragMonitor: (() => void) | null = null
+
+const setActiveRowDrag = (next: boolean) => {
+  if (activeRowDrag === next) return
+  activeRowDrag = next
+  for (const listener of rowDragListeners) listener()
+}
+
+const subscribeRowDrag = (listener: () => void) => {
+  if (rowDragListeners.size === 0) {
+    stopRowDragMonitor = monitorForElements({
+      canMonitor: ({ source }) => isRowDragData(source.data),
+      onGenerateDragPreview: () => setActiveRowDrag(true),
+      onDragStart: () => setActiveRowDrag(true),
+      onDrop: () => setActiveRowDrag(false)
+    })
+  }
+  rowDragListeners.add(listener)
+  return () => {
+    rowDragListeners.delete(listener)
+    if (rowDragListeners.size === 0) {
+      stopRowDragMonitor?.()
+      stopRowDragMonitor = null
+      activeRowDrag = false
+    }
+  }
+}
+
+const getRowDragSnapshot = () => activeRowDrag
+const getServerRowDragSnapshot = () => false
+
+const RowDragActiveContext = createContext(false)
 
 const draggingRows = Atom.make((get) => {
   get.addFinalizer(
@@ -234,7 +269,47 @@ export function SectionDropProvider({
   drop,
   children
 }: Readonly<{ drop: SectionDrop | null; children: ReactNode }>) {
-  return <SectionDropContext value={drop}>{children}</SectionDropContext>
+  const rowDragActive = useSyncExternalStore(
+    subscribeRowDrag,
+    getRowDragSnapshot,
+    getServerRowDragSnapshot
+  )
+  return (
+    <RowDragActiveContext value={rowDragActive}>
+      <SectionDropContext value={drop}>{children}</SectionDropContext>
+    </RowDragActiveContext>
+  )
+}
+
+function ActiveRowDropIndicators({
+  id,
+  nextId,
+  drop,
+  onDraggingChange
+}: Readonly<{
+  id: TicketId
+  nextId: TicketId | null
+  drop: SectionDrop | null
+  onDraggingChange: (dragging: boolean) => void
+}>) {
+  const dragging = useAtomValue(draggingRows, (ids) => ids.has(id))
+  const edge = useAtomValue(drop?.gap ?? noGap, (gap) =>
+    gap === id ? "top" : gap === "end" && nextId === null ? "bottom" : null
+  )
+  useLayoutEffect(() => {
+    onDraggingChange(dragging)
+    return () => onDraggingChange(false)
+  }, [dragging, onDraggingChange])
+  if (edge === null) return null
+  return (
+    <div
+      aria-hidden
+      className={cn(
+        "pointer-events-none absolute inset-x-2 h-0.5 rounded-full bg-foreground/60",
+        edge === "top" ? "-top-0.75" : "-bottom-0.75"
+      )}
+    />
+  )
 }
 
 export function DraggableRow({
@@ -255,37 +330,54 @@ export function DraggableRow({
   children: ReactNode
 }>) {
   const drop = use(SectionDropContext)
+  const rowDragActive = use(RowDragActiveContext)
   const { slug } = useProjectRoute()
   const selection = useSelectionActions(selectionKey(slug, ticket.id))
   const ref = useRef<HTMLDivElement>(null)
-  const dragging = useAtomValue(draggingRows, (ids) => ids.has(ticket.id))
-  const latest = useRef({ drop, selected: selection.selectedTickets })
+  const [dragging, setDragging] = useState(false)
+  const latest = useRef({
+    drop,
+    selected: selection.selectedTickets,
+    ticket,
+    nextId
+  })
   useLayoutEffect(() => {
-    latest.current = { drop, selected: selection.selectedTickets }
+    latest.current = {
+      drop,
+      selected: selection.selectedTickets,
+      ticket,
+      nextId
+    }
   })
   const section = drop?.section
   const ordered = drop?.ordered ?? false
-  const { id, type, title, priority, rank } = ticket
-  const subTicketCount = ticket.subTicketCount ?? 0
+  const { id } = ticket
 
   useEffect(() => {
     const element = ref.current
     if (!element || section === undefined || pending) return undefined
-    const gapAt = (clientY: number) => {
-      const rect = element.getBoundingClientRect()
-      return clientY < rect.top + rect.height / 2 ? id : (nextId ?? "end")
-    }
-    return combine(
-      draggable({
+    let stopDrag: (() => void) | null = null
+    const arm = () => {
+      if (stopDrag !== null) return
+      element.removeEventListener("pointerenter", arm)
+      element.removeEventListener("pointerdown", arm)
+      stopDrag = draggable({
         element,
-        getInitialData: () =>
-          RowDragData.make({
-            title,
-            priority,
+        getInitialData: () => {
+          const { ticket: current, selected } = latest.current
+          return RowDragData.make({
+            title: current.title,
+            priority: current.priority,
             rows: [
-              { id, ticketType: type, subTicketCount, rank, section },
-              ...latest.current.selected.flatMap((other) =>
-                other.id === id
+              {
+                id: current.id,
+                ticketType: current.type,
+                subTicketCount: current.subTicketCount ?? 0,
+                rank: current.rank,
+                section
+              },
+              ...selected.flatMap((other) =>
+                other.id === current.id
                   ? []
                   : [
                       {
@@ -298,34 +390,46 @@ export function DraggableRow({
                     ]
               )
             ]
-          }),
+          })
+        },
         onGenerateDragPreview: ({ nativeSetDragImage }) =>
           disableNativeDragPreview({ nativeSetDragImage })
-      }),
-      dropTargetForElements({
-        element,
-        canDrop: ({ source }) =>
-          ordered && (latest.current.drop?.accepts(source.data) ?? false),
-        getData: ({ input }) => RowDropData.make({ gap: gapAt(input.clientY) })
       })
+    }
+    element.addEventListener("pointerenter", arm, { once: true })
+    element.addEventListener("pointerdown", arm, { once: true })
+    return () => {
+      element.removeEventListener("pointerenter", arm)
+      element.removeEventListener("pointerdown", arm)
+      stopDrag?.()
+    }
+  }, [section, pending])
+
+  useEffect(() => {
+    const element = ref.current
+    if (
+      !element ||
+      !rowDragActive ||
+      section === undefined ||
+      pending ||
+      !ordered
     )
-  }, [
-    id,
-    nextId,
-    type,
-    title,
-    priority,
-    rank,
-    subTicketCount,
-    section,
-    ordered,
-    pending
-  ])
+      return undefined
+    const gapAt = (clientY: number) => {
+      const rect = element.getBoundingClientRect()
+      return clientY < rect.top + rect.height / 2
+        ? latest.current.ticket.id
+        : (latest.current.nextId ?? "end")
+    }
+    return dropTargetForElements({
+      element,
+      canDrop: ({ source }) =>
+        latest.current.drop?.accepts(source.data) ?? false,
+      getData: ({ input }) => RowDropData.make({ gap: gapAt(input.clientY) })
+    })
+  }, [rowDragActive, section, pending, ordered])
 
   const landed = drop?.landed?.ids.includes(id) ? drop.landed : null
-  const edge = useAtomValue(drop?.gap ?? noGap, (gap) =>
-    gap === id ? "top" : gap === "end" && nextId === null ? "bottom" : null
-  )
 
   return (
     <RowEnter
@@ -345,13 +449,12 @@ export function DraggableRow({
       {landed !== null && drop !== null && (
         <LandingFlash at={landed.at} onDone={drop.settle} />
       )}
-      {edge !== null && (
-        <div
-          aria-hidden
-          className={cn(
-            "pointer-events-none absolute inset-x-2 h-0.5 rounded-full bg-foreground/60",
-            edge === "top" ? "-top-0.75" : "-bottom-0.75"
-          )}
+      {rowDragActive && (
+        <ActiveRowDropIndicators
+          id={id}
+          nextId={nextId}
+          drop={drop}
+          onDraggingChange={setDragging}
         />
       )}
     </RowEnter>

@@ -40,17 +40,38 @@ import type { TicketEdit } from "@/features/tickets/lib/ticketPatch"
 import { appHotkeys, hotkeyKeys } from "@/lib/appHotkeys"
 import { keyLabels } from "@/lib/keyLabels"
 import { m } from "@/paraglide/messages"
+import { getLocale, type Locale } from "@/paraglide/runtime"
 
 type AssigneeVariant = "row" | "card" | "chip"
 
-export function rowLabel(resolved: ReadonlyArray<Assignee>) {
+const NAME_PLACEHOLDER = "\0"
+const rowLabelTemplates = new Map<string, string>()
+const unassignedRowLabels = new Map<Locale, string>()
+const unassignedNames = new Map<Locale, string>()
+
+export function rowLabel(resolved: ReadonlyArray<Assignee>, locale?: Locale) {
+  const activeLocale = locale ?? getLocale()
   if (resolved.length === 0) {
-    return m.tickets_assignees_row_unassigned_aria_label()
+    let label = unassignedRowLabels.get(activeLocale)
+    if (label === undefined) {
+      label = m.tickets_assignees_row_unassigned_aria_label(
+        {},
+        { locale: activeLocale }
+      )
+      unassignedRowLabels.set(activeLocale, label)
+    }
+    return label
   }
-  return m.tickets_assignees_row_aria_label({
-    count: resolved.length,
-    name: resolved[0].name
-  })
+  const key = `${activeLocale}:${resolved.length}`
+  let template = rowLabelTemplates.get(key)
+  if (template === undefined) {
+    template = m.tickets_assignees_row_aria_label(
+      { count: resolved.length, name: NAME_PLACEHOLDER },
+      { locale: activeLocale }
+    )
+    rowLabelTemplates.set(key, template)
+  }
+  return template.replace(NAME_PLACEHOLDER, () => resolved[0].name)
 }
 
 function chipLabel(resolved: ReadonlyArray<Assignee>) {
@@ -189,18 +210,31 @@ const filledRowButtonClass = buttonClassName({
   className: rowButtonClass
 })
 
-export const assigneeNames = (resolved: ReadonlyArray<Assignee>) =>
-  resolved.length === 0
-    ? m.tickets_assignee_unassigned()
-    : resolved.map((member) => member.name).join(", ")
+export const assigneeNames = (
+  resolved: ReadonlyArray<Assignee>,
+  locale?: Locale
+) => {
+  if (resolved.length === 0) {
+    const activeLocale = locale ?? getLocale()
+    let label = unassignedNames.get(activeLocale)
+    if (label === undefined) {
+      label = m.tickets_assignee_unassigned({}, { locale: activeLocale })
+      unassignedNames.set(activeLocale, label)
+    }
+    return label
+  }
+  return resolved.map((member) => member.name).join(", ")
+}
 
 export function AssigneeRowButton({
   assignees,
   members,
+  locale,
   ...props
 }: Readonly<{
   assignees: ReadonlyArray<string>
   members: ReadonlyArray<Member>
+  locale?: Locale
 }> &
   Omit<ComponentProps<"button">, "children">) {
   const resolved = resolveAssignees(assignees, members)
@@ -209,8 +243,8 @@ export function AssigneeRowButton({
     <button
       type="button"
       aria-haspopup="menu"
-      aria-label={rowLabel(resolved)}
-      data-tooltip={assigneeNames(resolved)}
+      aria-label={rowLabel(resolved, locale)}
+      data-tooltip={assigneeNames(resolved, locale)}
       data-tooltip-keys={hotkeyKeys("tickets.assign")}
       className={empty ? emptyRowButtonClass : filledRowButtonClass}
       {...props}

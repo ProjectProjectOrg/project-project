@@ -6,6 +6,7 @@ import {
   useBoardDropGap,
   useBoardEdgeScroll
 } from "@pp/ui/board-drag"
+import { trackScrolling } from "@pp/ui/lib/scrolling"
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual"
 import { useReducedMotion } from "motion/react"
 import {
@@ -19,7 +20,7 @@ import {
 
 import {
   dropGapTop,
-  ESTIMATED_CARD_HEIGHT
+  estimateCardHeight
 } from "@/features/sprints/lib/draftSlots"
 import { m } from "@/paraglide/messages"
 
@@ -38,7 +39,8 @@ import {
   TicketSlot
 } from "./VirtualCardSlots"
 
-const LOAD_AHEAD = 10
+const LOAD_AHEAD_IDLE = 15
+const LOAD_AHEAD_SCROLLED = 45
 const DRAFT_TRANSITION_MS = 180
 
 const ticketId = (ticket: Ticket) => ticket.id
@@ -117,6 +119,7 @@ export function VirtualSprintCards({
   isDraggable,
   status,
   showDropGap = true,
+  expandedSubTickets = false,
   filterKey,
   footer,
   draft = null,
@@ -130,6 +133,7 @@ export function VirtualSprintCards({
   isDraggable: boolean
   status: string
   showDropGap?: boolean
+  expandedSubTickets?: boolean
   filterKey: string
   footer?: (nearEnd: boolean) => ReactNode
   draft?: CardsDraft | null
@@ -141,9 +145,10 @@ export function VirtualSprintCards({
   "use no memo"
 
   const reducedMotion = useReducedMotion()
+  const scrollLabel = useMemo(() => m.common_scroll_area_label(), [])
   const scrollRef = useRef<HTMLDivElement>(null)
   const getScrollElement = useCallback(() => scrollRef.current, [])
-  const overscan = useDeferredOverscan(getScrollElement, 4)
+  const overscan = useDeferredOverscan(getScrollElement, 12, 4)
   const [focusedId, setFocusedId] = useState<string | null>(null)
   const {
     draftIndex,
@@ -155,13 +160,31 @@ export function VirtualSprintCards({
     count
   } = useCardSlots(tickets, total, draft, focusedId, keyOf)
   const animateDraftExit = useDraftExit(draft !== null)
+  const estimateSize = useCallback(
+    (index: number) => {
+      if (index === draftIndex) return estimateCardHeight(undefined, false)
+      const ticket = tickets[draftSlots(draftIndex).ticketIndexOf(index)]
+      return estimateCardHeight(ticket, expandedSubTickets)
+    },
+    [tickets, draftIndex, expandedSubTickets]
+  )
   // oxlint-disable-next-line react/incompatible-library -- This component opts out of React Compiler.
   const virtualizer = useVirtualizer<HTMLDivElement, HTMLLIElement>({
     count,
     getScrollElement,
     getItemKey,
-    estimateSize: () => ESTIMATED_CARD_HEIGHT,
+    estimateSize,
+    measureElement: (element, entry, instance) => {
+      const box = entry?.borderBoxSize?.[0]
+      if (box) return Math.round(box.blockSize)
+      const index = instance.indexFromElement(element)
+      const key = instance.options.getItemKey(index)
+      return (
+        instance.itemSizeCache.get(key) ?? instance.options.estimateSize(index)
+      )
+    },
     overscan,
+    useFlushSync: false,
     rangeExtractor: useCallback(
       (range) =>
         withKeptIndexes(defaultRangeExtractor(range), [
@@ -171,6 +194,8 @@ export function VirtualSprintCards({
       [focusedIndex, draftIndex]
     )
   })
+
+  useEffect(() => trackScrolling(scrollRef.current), [])
 
   const ticketIds = useMemo(() => tickets.map((ticket) => ticket.id), [tickets])
   const reveal = useCallback(
@@ -200,10 +225,15 @@ export function VirtualSprintCards({
     ? tickets.findIndex((ticket) => ticket.id === drag.id)
     : -1
   const rows = virtualizer.getVirtualItems()
+  const loadAhead =
+    (virtualizer.scrollOffset ?? 0) > 0 ? LOAD_AHEAD_SCROLLED : LOAD_AHEAD_IDLE
   const nearEnd =
     tickets.length < total &&
-    ticketIndexOf(rows.at(-1)?.index ?? 0) >= tickets.length - LOAD_AHEAD
-  const insert = draftIndex < 0 && drag === null ? onInsertAt : undefined
+    ticketIndexOf(rows.at(-1)?.index ?? 0) >= tickets.length - loadAhead
+  const insert =
+    draftIndex < 0 && drag === null && !virtualizer.isScrolling
+      ? onInsertAt
+      : undefined
   const visibleDrag = showDropGap ? drag : null
   const gapStart = dropGapTop(
     rows,
@@ -214,7 +244,9 @@ export function VirtualSprintCards({
   )
   const offset = (index: number) =>
     boardDropOffset(visibleDrag, index, sourceIndex)
-  const stopMotion = Boolean(reducedMotion) || virtualizer.isScrolling
+  const stopMotion =
+    Boolean(reducedMotion) ||
+    ((visibleDrag !== null || draft !== null) && virtualizer.isScrolling)
   const listStyle = virtualListStyle(
     virtualizer.getTotalSize(),
     visibleDrag,
@@ -223,7 +255,7 @@ export function VirtualSprintCards({
   )
   return (
     <BoardCardList
-      scrollLabel={m.common_scroll_area_label()}
+      scrollLabel={scrollLabel}
       viewportProps={{
         ref: scrollRef,
         "data-virtual-sprint-column": status,
@@ -236,7 +268,10 @@ export function VirtualSprintCards({
         }
       }}
     >
-      <ul className="relative w-full overflow-clip" style={listStyle}>
+      <ul
+        className="relative w-full overflow-clip [contain:size_layout_style]"
+        style={listStyle}
+      >
         {gapStart !== null && drag && (
           <BoardDropGap top={gapStart} height={drag.height} />
         )}
@@ -256,11 +291,17 @@ export function VirtualSprintCards({
               {draft.node}
             </DraftSlot>
           ) : ticketIndexOf(row.index) >= tickets.length ? (
-            <PlaceholderSlot key={row.key} row={row} />
+            <PlaceholderSlot
+              key={row.key}
+              index={row.index}
+              start={row.start}
+              size={row.size}
+            />
           ) : (
             <TicketSlot
               key={row.key}
-              row={row}
+              index={row.index}
+              start={row.start}
               ticket={tickets[ticketIndexOf(row.index)]}
               position={ticketIndexOf(row.index) + 1}
               size={Math.max(total, tickets.length)}

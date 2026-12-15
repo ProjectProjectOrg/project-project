@@ -1,9 +1,35 @@
+import { hasSubTickets, type Ticket } from "@pp/shared"
+import { subTicketsShown } from "@pp/ui/board-card"
 import type { BoardDrag } from "@pp/ui/board-drag"
 import type { Key } from "react"
 
-export const ESTIMATED_CARD_HEIGHT = 104
+export const ESTIMATED_CARD_HEIGHT = 129
 
-export type Row = Readonly<{ index: number; start: number; key: Key }>
+const SUB_TICKET_HEADER_HEIGHT = 15
+const SUB_TICKET_LINE_HEIGHT = 36
+
+export const estimateCardHeight = (
+  ticket: Ticket | undefined,
+  expandedSubTickets: boolean
+) => {
+  if (ticket === undefined || !expandedSubTickets || !hasSubTickets(ticket))
+    return ESTIMATED_CARD_HEIGHT
+  const total = ticket.subTicketCount ?? 0
+  const shown = subTicketsShown(total)
+  const more = total > shown ? 1 : 0
+  return (
+    ESTIMATED_CARD_HEIGHT +
+    SUB_TICKET_HEADER_HEIGHT +
+    (shown + more) * SUB_TICKET_LINE_HEIGHT
+  )
+}
+
+export type Row = Readonly<{
+  index: number
+  start: number
+  size: number
+  key: Key
+}>
 
 export const draftSlots = (draftIndex: number) => ({
   ticketIndexOf: (slot: number) =>
