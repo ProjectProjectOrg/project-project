@@ -27,6 +27,10 @@ type ScrollAreaProps = ComponentProps<"div"> &
     viewportRender?: ReactElement<object>
     contentClassName?: string
     insetScrollbar?: boolean
+    // Paints the surface it sits on. At 1x Chrome only scrolls an opaque
+    // scroller on the compositor; a see-through one repaints every frame on
+    // the main thread, and its sticky children tear from the content.
+    opaque?: boolean
     orientation?: Orientation
     roleDescription?: string
   }>
@@ -39,6 +43,7 @@ function ScrollArea({
   viewportRender,
   contentClassName,
   insetScrollbar = false,
+  opaque = false,
   orientation = "vertical",
   roleDescription,
   ref,
@@ -59,6 +64,7 @@ function ScrollArea({
         orientation === "vertical" && "overflow-y-auto",
         orientation === "horizontal" && "overflow-x-auto",
         orientation === "both" && "overflow-auto",
+        opaque && "bg-(--surface)",
         viewportClassName
       ),
       tabIndex: 0,
@@ -97,6 +103,7 @@ function ScrollArea({
             className={cn(
               "size-full rounded-[inherit]",
               VIEWPORT_FOCUS,
+              opaque && "bg-(--surface)",
               viewportClassName
             )}
           >
