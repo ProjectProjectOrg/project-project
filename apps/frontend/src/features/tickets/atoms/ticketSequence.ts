@@ -71,6 +71,21 @@ export const knownViewSequence = (
     : null
 }
 
+const searchKeys = new WeakMap<TicketNavigationSearch, string>()
+
+const searchKeyOf = (
+  orgSlug: string,
+  slug: string,
+  from: TicketNavigationSearch
+) => {
+  let serialized = searchKeys.get(from)
+  if (serialized === undefined) {
+    serialized = JSON.stringify(from)
+    searchKeys.set(from, serialized)
+  }
+  return `${orgSlug}/${slug}:${serialized}`
+}
+
 export const warmViewSequence = (
   registry: AtomRegistry.AtomRegistry,
   { orgSlug, slug }: Readonly<{ orgSlug: string; slug: string }>,
@@ -78,7 +93,7 @@ export const warmViewSequence = (
   id: TicketId
 ) => {
   const { warmed } = viewSequencesIn(registry)
-  const searchKey = JSON.stringify([orgSlug, slug, from])
+  const searchKey = searchKeyOf(orgSlug, slug, from)
   if (from.from === "parent" || warmed.has(searchKey)) return
   warmed.add(searchKey)
   const source = ticketSourceFromSearch(from)

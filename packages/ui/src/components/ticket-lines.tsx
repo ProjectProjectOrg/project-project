@@ -1,10 +1,5 @@
 import { useRender } from "@base-ui/react/use-render"
-import {
-  useState,
-  type ComponentProps,
-  type FocusEvent,
-  type ReactNode
-} from "react"
+import type { ComponentProps, FocusEvent, PointerEvent, ReactNode } from "react"
 
 import { cn } from "../lib/utils"
 import { MenuHighlight } from "./menu-highlight"
@@ -38,17 +33,28 @@ import {
 // A line is a menu row: it marks itself highlighted while the pointer is on
 // it or it has keyboard focus, as Base UI does for menu items, so the menu's
 // row styles and MenuHighlight apply as-is.
-export function useRowHighlight() {
-  const [highlighted, setHighlighted] = useState(false)
-  return {
-    "data-highlighted": highlighted ? "" : undefined,
-    onPointerEnter: () => setHighlighted(true),
-    onPointerLeave: () => setHighlighted(false),
-    onFocus: (event: FocusEvent<HTMLElement>) => {
-      if (event.target.matches(":focus-visible")) setHighlighted(true)
-    },
-    onBlur: () => setHighlighted(false)
+const rowHighlightHandlers = {
+  onPointerEnter: (event: PointerEvent<HTMLElement>) => {
+    event.currentTarget.setAttribute("data-highlighted", "")
+  },
+  onPointerLeave: (event: PointerEvent<HTMLElement>) => {
+    event.currentTarget.removeAttribute("data-highlighted")
+  },
+  onFocus: (event: FocusEvent<HTMLElement>) => {
+    if (event.target.matches(":focus-visible"))
+      event.currentTarget.setAttribute("data-highlighted", "")
+  },
+  onBlur: (event: FocusEvent<HTMLElement>) => {
+    event.currentTarget.removeAttribute("data-highlighted")
   }
+}
+
+const dropHighlight = (element: HTMLElement | null) => {
+  element?.removeAttribute("data-highlighted")
+}
+
+export function useRowHighlight() {
+  return rowHighlightHandlers
 }
 
 export function TicketLines({
@@ -132,9 +138,9 @@ export function TicketLine({
   })
   return (
     <li
-      {...highlight}
-      // The current ticket is picked, not hovered.
-      data-highlighted={current ? undefined : highlight["data-highlighted"]}
+      {...(current ? undefined : highlight)}
+      // The current ticket is picked, not hovered: drop a hover it had.
+      ref={current ? dropHighlight : undefined}
       data-selected={current || undefined}
       aria-current={current ? "page" : undefined}
       className={cn(

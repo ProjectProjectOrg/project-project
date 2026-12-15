@@ -55,19 +55,35 @@ export function statusLabelFor(
   return status
 }
 
+const statusMetaCache = new WeakMap<
+  ReadonlyArray<ProjectStatus>,
+  ReadonlyMap<string, StatusMeta>
+>()
+
+const statusMetaMapOf = (statuses: ReadonlyArray<ProjectStatus>) => {
+  let map = statusMetaCache.get(statuses)
+  if (map === undefined) {
+    const built = new Map<string, StatusMeta>()
+    for (const row of statuses) {
+      built.set(row.slug, {
+        label: row.label,
+        icon: getStatusIcon(row.icon),
+        className: "",
+        color: row.color
+      })
+    }
+    statusMetaCache.set(statuses, built)
+    map = built
+  }
+  return map
+}
+
 export function statusMetaFor(
   status: string,
   statuses: ReadonlyArray<ProjectStatus>
 ) {
-  const row = statuses.find((s) => s.slug === status)
-  if (row) {
-    return {
-      label: row.label,
-      icon: getStatusIcon(row.icon),
-      className: "",
-      color: row.color
-    }
-  }
+  const cached = statusMetaMapOf(statuses).get(status)
+  if (cached !== undefined) return cached
   const baseline = BASELINE_META[status]
   if (baseline) {
     const labeled = BASELINE_LABELS[status]

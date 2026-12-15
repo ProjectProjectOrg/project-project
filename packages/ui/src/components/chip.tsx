@@ -129,6 +129,32 @@ type ChipProps = ComponentProps<"button"> &
 // and opens its preview from the keyboard too. `render` swaps the element
 // (a link, a span inside another trigger); classes on it are appended
 // unmerged, so extra classes go in `className`.
+const chipBaseCache = new Map<string, string>()
+
+const chipBaseClass = (
+  kind: ChipKind,
+  interaction: ChipInteraction,
+  shape: ChipShape,
+  show: ChipShow,
+  tone: ChipTone
+) => {
+  const key = `${kind}:${interaction}:${shape}:${show}:${tone}`
+  let cached = chipBaseCache.get(key)
+  if (cached === undefined) {
+    cached = cn(
+      base,
+      interactionClass[interaction],
+      shapeClass[shape],
+      kindClass[kind],
+      kind === "label" && interaction !== "none" && labelHover,
+      showClass[show],
+      toneClass[tone]
+    )
+    chipBaseCache.set(key, cached)
+  }
+  return cached
+}
+
 export function Chip({
   kind = "data",
   interaction = "none",
@@ -140,6 +166,7 @@ export function Chip({
   ...props
 }: ChipProps) {
   const button = interaction !== "none"
+  const resolved = chipBaseClass(kind, interaction, shape, show, tone)
   return useRender({
     defaultTagName: button ? "button" : "span",
     render,
@@ -147,16 +174,7 @@ export function Chip({
       "data-slot": "chip",
       type: button && render === undefined ? "button" : undefined,
       ...props,
-      className: cn(
-        base,
-        interactionClass[interaction],
-        shapeClass[shape],
-        kindClass[kind],
-        kind === "label" && interaction !== "none" && labelHover,
-        showClass[show],
-        toneClass[tone],
-        className
-      )
+      className: className === undefined ? resolved : cn(resolved, className)
     }
   })
 }

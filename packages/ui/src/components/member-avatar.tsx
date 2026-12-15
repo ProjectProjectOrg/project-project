@@ -7,8 +7,7 @@ import {
 } from "motion/react"
 import { useMemo } from "react"
 
-import { avatarInitials, orbAvatar } from "../lib/orbAvatar"
-import { orbAvatarUrl } from "../lib/orbAvatar"
+import { avatarInitials, orbAvatarInk, orbAvatarUrl } from "../lib/orbAvatar"
 import { transitions } from "../lib/springs"
 import { cn } from "../lib/utils"
 import {
@@ -60,10 +59,7 @@ export function MemberAvatar({
     size >= INITIALS_MIN_SIZE
       ? avatarInitials(member.name, member.email, size)
       : ""
-  const ink = useMemo(
-    () => (member.image ? undefined : orbAvatar(member.id).ink),
-    [member.id, member.image]
-  )
+  const ink = member.image ? undefined : orbAvatarInk(member.id)
   const generated = useMemo(
     () => (member.image ? undefined : orbAvatarUrl(member.id, size)),
     [member.id, member.image, size]
@@ -143,7 +139,6 @@ export function AvatarStack({
 }) {
   const visible = subjects.slice(0, max)
   const overflow = subjects.length - visible.length
-  const scale = (useReducedMotion() ?? false) ? 1 : 0.6
   const style: React.CSSProperties = { "--avatar-size": `${size}px` }
   if (overlap !== undefined) style["--avatar-overlap"] = `${overlap}px`
   return (
@@ -153,17 +148,11 @@ export function AvatarStack({
       data-animated={animated || undefined}
     >
       {animated ? (
-        <AnimatePresence initial={false}>
-          {visible.map((subject, index) => (
-            <StackedAvatar
-              key={subject.id}
-              subject={subject}
-              size={size}
-              offset={index === 0 ? 0 : -(overlap ?? 8)}
-              scale={scale}
-            />
-          ))}
-        </AnimatePresence>
+        <AnimatedStackedAvatars
+          visible={visible}
+          size={size}
+          overlap={overlap}
+        />
       ) : (
         visible.map((subject) => (
           <MemberAvatar key={subject.id} member={subject} size={size} />
@@ -213,9 +202,31 @@ export function AvatarStack({
   )
 }
 
-// One avatar of an animated stack: it grows in and shrinks out, and while it
-// leaves it says so (data-leaving), so the avatar before it lets go of the
-// cutout it kept for it (theme.css).
+function AnimatedStackedAvatars({
+  visible,
+  size,
+  overlap
+}: Readonly<{
+  visible: ReadonlyArray<AvatarSubject>
+  size: number
+  overlap?: number
+}>) {
+  const scale = (useReducedMotion() ?? false) ? 1 : 0.6
+  return (
+    <AnimatePresence initial={false}>
+      {visible.map((subject, index) => (
+        <StackedAvatar
+          key={subject.id}
+          subject={subject}
+          size={size}
+          offset={index === 0 ? 0 : -(overlap ?? 8)}
+          scale={scale}
+        />
+      ))}
+    </AnimatePresence>
+  )
+}
+
 function StackedAvatar({
   subject,
   size,
