@@ -253,8 +253,6 @@ export function MenuHighlight({
     const engage = () => setEngaged(true)
     container.addEventListener("pointerenter", engage, { passive: true })
     container.addEventListener("focusin", engage, { passive: true })
-    // Menus driven from outside, like mentions from the editor, highlight a
-    // row without the pointer or focus ever entering.
     const highlighted = new MutationObserver(() => {
       if (container.querySelector(selector) !== null) engage()
     })

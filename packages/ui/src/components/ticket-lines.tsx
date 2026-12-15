@@ -139,7 +139,7 @@ export function TicketLine({
   return (
     <li
       {...(current ? undefined : highlight)}
-      // The current ticket is picked, not hovered: drop a hover it had.
+      // The current ticket is picked, not hovered.
       ref={current ? dropHighlight : undefined}
       data-selected={current || undefined}
       aria-current={current ? "page" : undefined}
