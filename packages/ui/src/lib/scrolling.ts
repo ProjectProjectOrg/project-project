@@ -4,14 +4,23 @@ export const trackScrolling = (element: HTMLElement | null) => {
   if (!element) return undefined
   let settle: number | undefined
   let dragging = false
+  let active = false
   const onScrollEnd = () => {
     window.clearTimeout(settle)
+    settle = undefined
+    if (!active) return
+    active = false
     element.removeAttribute("data-scroll-active")
   }
   const onScroll = () => {
     // Drop targets must stay hit-testable during any drag, files included.
     if (dragging) return
-    element.toggleAttribute("data-scroll-active", true)
+    if (!active) {
+      active = true
+      queueMicrotask(() => {
+        if (active) element.setAttribute("data-scroll-active", "")
+      })
+    }
     window.clearTimeout(settle)
     settle = window.setTimeout(onScrollEnd, SETTLE)
   }

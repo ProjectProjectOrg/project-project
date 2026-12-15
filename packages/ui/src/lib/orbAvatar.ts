@@ -189,6 +189,16 @@ export const orbAvatar = (userId: string) => {
   return { ...orbColors(userId), field: scene, traits }
 }
 
+const orbInkCache = new Map<string, OrbAvatar["ink"]>()
+
+export const orbAvatarInk = (userId: string) => {
+  const cached = orbInkCache.get(userId)
+  if (cached !== undefined) return cached
+  const { ink } = orbColors(userId)
+  orbInkCache.set(userId, ink)
+  return ink
+}
+
 // The painted orb as a data URL, cached per user, size and density.
 export const orbAvatarUrl = (userId: string, size: number) =>
   ditheredUrl(`orb:${userId}`, () => orbAvatar(userId), size)

@@ -23,16 +23,37 @@ const t3CodeOf = (owner: Person) =>
     image: owner.image
   }) satisfies Assignee
 
+const peopleIndex = new WeakMap<
+  ReadonlyArray<Person>,
+  ReadonlyMap<string, Person>
+>()
+
+const peopleMapOf = (people: ReadonlyArray<Person>) => {
+  let map = peopleIndex.get(people)
+  if (map === undefined) {
+    map = new Map(people.map((person) => [person.id, person]))
+    peopleIndex.set(people, map)
+  }
+  return map
+}
+
+const EMPTY_ASSIGNEES: ReadonlyArray<Assignee> = []
+
 export const resolveAssignees = (
   assignees: ReadonlyArray<string>,
   people: ReadonlyArray<Person>
-) =>
-  assignees.flatMap<Assignee>((id) => {
+) => {
+  if (assignees.length === 0) return EMPTY_ASSIGNEES
+  const byId = peopleMapOf(people)
+  const resolved: Array<Assignee> = []
+  for (const id of assignees) {
     const agent = agentAssignee(id)
-    const member = people.find((each) => each.id === (agent?.owner ?? id))
-    if (member === undefined) return []
-    return [agent === null ? member : t3CodeOf(member)]
-  })
+    const member = byId.get(agent?.owner ?? id)
+    if (member !== undefined)
+      resolved.push(agent === null ? member : t3CodeOf(member))
+  }
+  return resolved
+}
 
 export const assigneeOptions = (
   members: ReadonlyArray<Member>,

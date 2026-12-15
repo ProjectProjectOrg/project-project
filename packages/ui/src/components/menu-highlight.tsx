@@ -240,6 +240,61 @@ export function MenuHighlight({
   className
 }: Readonly<{ selector?: string; restOnFirst?: boolean; className?: string }>) {
   const anchorRef = useRef<HTMLSpanElement>(null)
+  const [engaged, setEngaged] = useState(restOnFirst)
+
+  useLayoutEffect(() => {
+    if (engaged) return undefined
+    const container = anchorRef.current?.parentElement
+    if (!container) return undefined
+    if (container.querySelector(selector) !== null) {
+      setEngaged(true)
+      return undefined
+    }
+    const engage = () => setEngaged(true)
+    container.addEventListener("pointerenter", engage, { passive: true })
+    container.addEventListener("focusin", engage, { passive: true })
+    const highlighted = new MutationObserver(() => {
+      if (container.querySelector(selector) !== null) engage()
+    })
+    highlighted.observe(container, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ["data-highlighted"]
+    })
+    return () => {
+      container.removeEventListener("pointerenter", engage)
+      container.removeEventListener("focusin", engage)
+      highlighted.disconnect()
+    }
+  }, [engaged, selector])
+
+  if (!engaged) {
+    return (
+      <span ref={anchorRef} aria-hidden data-menu-chrome className="contents" />
+    )
+  }
+
+  return (
+    <ActiveMenuHighlight
+      anchorRef={anchorRef}
+      selector={selector}
+      restOnFirst={restOnFirst}
+      className={className}
+    />
+  )
+}
+
+function ActiveMenuHighlight({
+  anchorRef,
+  selector,
+  restOnFirst,
+  className
+}: Readonly<{
+  anchorRef: RefObject<HTMLSpanElement | null>
+  selector: string
+  restOnFirst: boolean
+  className?: string
+}>) {
   const placeRef = useRef<Place | null>(null)
   const { rect, session } = useHighlightRect(
     anchorRef,

@@ -7,22 +7,13 @@ import { isFresh } from "@/features/tickets/lib/createdRow"
 
 const LANDING_MS = 900
 
-// A row that mounts as a new ticket fades and drops into place; rows that
-// mount because the list scrolled show at once.
-export function RowEnter({
-  enter: initialEnter,
-  className,
-  ...props
-}: Omit<
+type RowEnterProps = Omit<
   ComponentProps<"div">,
   "onAnimationStart" | "onDrag" | "onDragStart" | "onDragEnd"
-> &
-  Readonly<{ enter: boolean }>) {
-  const reduceMotion = useReducedMotion() ?? false
+>
 
-  const [animateOnMount] = useState(() => initialEnter)
-  if (!animateOnMount)
-    return <div className={cn("relative isolate", className)} {...props} />
+function AnimatedRowEnter({ className, ...props }: RowEnterProps) {
+  const reduceMotion = useReducedMotion() ?? false
   return (
     <motion.div
       initial={{ opacity: 0, y: reduceMotion ? 0 : -6 }}
@@ -32,6 +23,17 @@ export function RowEnter({
       {...props}
     />
   )
+}
+
+export function RowEnter({
+  enter: initialEnter,
+  className,
+  ...props
+}: RowEnterProps & Readonly<{ enter: boolean }>) {
+  const [animateOnMount] = useState(() => initialEnter)
+  if (!animateOnMount)
+    return <div className={cn("relative isolate", className)} {...props} />
+  return <AnimatedRowEnter className={className} {...props} />
 }
 
 // The landing flash of a dropped row, played once on a just-created one.

@@ -200,20 +200,23 @@ function TicketBoard({
   const ref = useRef<HTMLDivElement>(null)
   const { height, hasRightOverflow } = useBoardViewport(ref)
   return (
-    <div
-      ref={ref}
-      style={{ height: height ?? 240 }}
-      className={cn(
-        "-mx-4 overflow-x-auto overscroll-x-contain px-4",
-        hasRightOverflow &&
-          "[mask-image:linear-gradient(to_right,black_calc(100%-16px),transparent)]"
-      )}
-    >
-      <div className="flex h-full gap-3">
-        {columns.map((column) => (
-          <TicketColumn key={column.key} req={req} column={column} />
-        ))}
+    <div className="relative -mx-4" style={{ height: height ?? 240 }}>
+      <div
+        ref={ref}
+        className="h-full overflow-x-auto overscroll-x-contain px-4"
+      >
+        <div className="flex h-full gap-3">
+          {columns.map((column) => (
+            <TicketColumn key={column.key} req={req} column={column} />
+          ))}
+        </div>
       </div>
+      {hasRightOverflow && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 right-0 z-20 w-4 bg-linear-to-l from-page to-transparent"
+        />
+      )}
     </div>
   )
 }
