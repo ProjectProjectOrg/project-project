@@ -1,11 +1,11 @@
-import { useAtomSet } from "@effect/atom-react"
+import { RegistryContext } from "@effect/atom-react"
 import { TicketPolicy } from "@pp/access/policies"
 import { isEpic } from "@pp/shared"
 import type { Member, Project, Ticket } from "@pp/shared"
 import { BoardCard } from "@pp/ui/board-card"
 import { ItemLink } from "@pp/ui/item-link"
 import { TicketKey } from "@pp/ui/ticket-key"
-import { Link } from "@tanstack/react-router"
+import type * as Atom from "effect/reactivity/Atom"
 import { memo, use } from "react"
 
 import { usePointedTicket } from "@/features/command-menu/hooks/usePointedTicket"
@@ -20,11 +20,25 @@ import { UpdateFailureMarker } from "@/features/tickets/components/ticket-list/U
 import { TicketViewSourceContext } from "@/features/tickets/hooks/ticketViewSource"
 import { useDisplayProperties } from "@/features/tickets/hooks/useDisplayProperties"
 import { useShownTicket } from "@/features/tickets/hooks/useShownTicket"
+import { ticketHref } from "@/features/tickets/lib/ticketHref"
+import type { TicketEdit } from "@/features/tickets/lib/ticketPatch"
 import { selectionKey } from "@/features/tickets/lib/ticketSelection"
 import { useProjectActor } from "@/hooks/useActor"
+import type { Locale } from "@/paraglide/runtime"
 
-import { BoardCardChildren, useChildTicketsPreload } from "./BoardCardChildren"
+import { BoardCardChildren } from "./BoardCardChildren"
 import { BoardCardProperties, ParentTicketCrumb } from "./BoardCardProperties"
+import { useOptionalBoardCardSettings } from "./BoardCardSettings"
+
+function useFallbackCardAccess() {
+  const actor = useProjectActor()
+  const { shows } = useDisplayProperties()
+  return {
+    editable: TicketPolicy.canChange(actor, { content: true }),
+    canAssign: TicketPolicy.canChange(actor, { assignees: true }),
+    shows
+  }
+}
 
 function SprintBoardCardImpl({
   update,
@@ -39,17 +53,76 @@ function SprintBoardCardImpl({
   members: ReadonlyArray<Member>
   project?: Project
 }>) {
+  const settings = useOptionalBoardCardSettings()
+  return settings === null ? (
+    <StandaloneBoardCard
+      update={update}
+      pendingKey={pendingKey}
+      ticket={ticket}
+      members={members}
+      project={project}
+    />
+  ) : (
+    <BoardCardView
+      update={update}
+      pendingKey={pendingKey}
+      ticket={ticket}
+      members={members}
+      project={project}
+      editable={settings.editable}
+      canAssign={settings.canAssign}
+      shows={settings.shows}
+      failedUpdates={settings.failedUpdates}
+      locale={settings.locale}
+    />
+  )
+}
+
+function StandaloneBoardCard(
+  props: Readonly<{
+    update: TicketUpdates
+    pendingKey: boolean
+    ticket: Ticket
+    members: ReadonlyArray<Member>
+    project?: Project
+  }>
+) {
+  const access = useFallbackCardAccess()
+  return <BoardCardView {...props} {...access} />
+}
+
+function BoardCardView({
+  update,
+  pendingKey,
+  ticket,
+  members,
+  project,
+  editable,
+  canAssign,
+  shows,
+  failedUpdates,
+  locale
+}: Readonly<{
+  update: TicketUpdates
+  pendingKey: boolean
+  ticket: Ticket
+  members: ReadonlyArray<Member>
+  project?: Project
+  editable: boolean
+  canAssign: boolean
+  shows: ReturnType<typeof useDisplayProperties>["shows"]
+  failedUpdates?: ReadonlySet<Atom.Atom<unknown>>
+  locale?: Locale
+}>) {
   const { orgSlug, slug, projectReq } = useProjectRoute()
+  const registry = use(RegistryContext)
   const from = use(TicketViewSourceContext)
   const sources = use(RowSources)
-  const onPatch = useAtomSet(update.patch(ticket.id))
+  const onPatch = (edit: TicketEdit) =>
+    registry.set(update.patch(ticket.id), edit)
   useShownTicket(orgSlug, slug, pendingKey ? null : ticket.id, from)
   const pointAt = usePointedTicket(orgSlug, slug, ticket, onPatch, update)
-  const preloadChildren = useChildTicketsPreload(ticket)
-  const actor = useProjectActor()
-  const editable = TicketPolicy.canChange(actor, { content: true })
-  const canAssign = TicketPolicy.canChange(actor, { assignees: true })
-  const { shows } = useDisplayProperties()
+  const href = ticketHref(orgSlug, slug, ticket.id, from)
   return (
     <InListRow value>
       <BoardCard
@@ -69,20 +142,9 @@ function SprintBoardCardImpl({
         {...pointAt}
         data-board-card={ticket.id}
         flagged={ticket.flag !== null}
-        onPointerEnter={(event) => {
-          pointAt.onPointerEnter(event)
-          preloadChildren()
-        }}
         link={
           <ItemLink
-            render={
-              <Link
-                to="/orgs/$orgSlug/projects/$slug/tickets/$id"
-                params={{ orgSlug, slug, id: ticket.id }}
-                search={from ?? {}}
-                preload="intent"
-              />
-            }
+            href={href}
             aria-label={
               pendingKey ? ticket.title : `${ticket.id} ${ticket.title}`
             }
@@ -107,6 +169,7 @@ function SprintBoardCardImpl({
               <AssigneeRowButton
                 assignees={ticket.assignees}
                 members={members}
+                locale={locale}
                 data-row-menu="assignee"
               />
             </fieldset>
@@ -118,7 +181,13 @@ function SprintBoardCardImpl({
             ticket={ticket}
             editable={editable}
             onPatch={onPatch}
-            failure={<UpdateFailureMarker update={update.patch(ticket.id)} />}
+            failure={
+              <UpdateFailureMarker
+                update={update}
+                ticketId={ticket.id}
+                failedUpdates={failedUpdates}
+              />
+            }
           />
         }
       >

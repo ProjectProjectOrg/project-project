@@ -123,6 +123,63 @@ export type CoalescingMutation<V, Patch, A, E> = Readonly<{
   publish?: (confirmed: A, payload: Patch) => ReadonlyArray<ReactivityKey>
 }>
 
+const EMPTY_FAILED_MUTATIONS: ReadonlySet<Atom.Atom<unknown>> = new Set()
+
+type FailureTracker = Readonly<{
+  failed: Set<Atom.Atom<unknown>>
+  snapshot: ReadonlySet<Atom.Atom<unknown>>
+  listeners: Set<() => void>
+}>
+
+const failureTrackers = new WeakMap<Registry.AtomRegistry, FailureTracker>()
+
+const failureTrackerOf = (registry: Registry.AtomRegistry) => {
+  let tracker = failureTrackers.get(registry)
+  if (tracker === undefined) {
+    tracker = {
+      failed: new Set(),
+      snapshot: EMPTY_FAILED_MUTATIONS,
+      listeners: new Set()
+    }
+    failureTrackers.set(registry, tracker)
+  }
+  return tracker
+}
+
+const setCoalescingFailure = (
+  registry: Registry.AtomRegistry,
+  atom: Atom.Atom<unknown>,
+  failed: boolean
+) => {
+  const tracker = failureTrackerOf(registry)
+  const had = tracker.failed.has(atom)
+  if (had === failed) return
+  if (failed) tracker.failed.add(atom)
+  else tracker.failed.delete(atom)
+  const next: ReadonlySet<Atom.Atom<unknown>> =
+    tracker.failed.size === 0 ? EMPTY_FAILED_MUTATIONS : new Set(tracker.failed)
+  failureTrackers.set(registry, {
+    failed: tracker.failed,
+    snapshot: next,
+    listeners: tracker.listeners
+  })
+  for (const listener of tracker.listeners) listener()
+}
+
+export const subscribeCoalescingFailures = (
+  registry: Registry.AtomRegistry,
+  listener: () => void
+) => {
+  const tracker = failureTrackerOf(registry)
+  tracker.listeners.add(listener)
+  return () => {
+    tracker.listeners.delete(listener)
+  }
+}
+
+export const getCoalescingFailures = (registry: Registry.AtomRegistry) =>
+  failureTrackers.get(registry)?.snapshot ?? EMPTY_FAILED_MUTATIONS
+
 export const coalescingMutation = <V, VE, Patch extends object, A, E>(
   view: OptimisticView<V, VE>,
   mutation: CoalescingMutation<V, Patch, A, E>
@@ -200,20 +257,26 @@ export const coalescingMutation = <V, VE, Patch extends object, A, E>(
         })
       )
   })
-  return Atom.writable(
+  const writable = Atom.writable(
     (get) => get(result),
     (ctx, input: Patch | Atom.Reset | Atom.Interrupt) => {
       const registry = ctx.get(gate).registry
+      setCoalescingFailure(registry, writable, false)
       const unmountView = registry.mount(view)
       const unmountPending = registry.mount(pending)
       const unmountGate = registry.mount(gate)
-      void fireMutation(registry, result, input).finally(() => {
-        unmountView()
-        unmountPending()
-        unmountGate()
-      })
+      void fireMutation(registry, result, input)
+        .then((res) => {
+          setCoalescingFailure(registry, writable, AsyncResult.isFailure(res))
+        })
+        .finally(() => {
+          unmountView()
+          unmountPending()
+          unmountGate()
+        })
     }
   )
+  return writable
 }
 
 export const replaceWith = <V>(_current: V, confirmed: V) => confirmed

@@ -43,6 +43,7 @@ import type { ColumnCreate } from "../hooks/useBoardDraft"
 import { BoardKeyboardContext } from "../hooks/useBoardKeyboardNavigation"
 import type { ColumnReorder } from "../hooks/useStatusReorder"
 import { BoardCardControls } from "./BoardCardControls"
+import { useOptionalBoardCardSettings } from "./BoardCardSettings"
 import { BoardTicketDraft } from "./BoardTicketDraft"
 import { SprintBoardCard } from "./SprintBoardCard"
 import { VirtualSprintCards } from "./VirtualSprintCards"
@@ -53,7 +54,7 @@ function MetaGlyph({
   return <StatusGlyph icon={meta.icon} color={meta.color} />
 }
 
-export function SprintBoardColumn({
+export const SprintBoardColumn = memo(function SprintBoardColumn({
   update,
   columnIndex,
   status,
@@ -100,6 +101,7 @@ export function SprintBoardColumn({
   footer?: (nearEnd: boolean) => ReactNode
 }) {
   const keyboard = useContext(BoardKeyboardContext)
+  const settings = useOptionalBoardCardSettings()
   const meta = statusMetaFor(status, statuses)
   const [columnEl, setColumnEl] = useState<HTMLElement | null>(null)
   const dragOver = useBoardColumnDrop(
@@ -123,6 +125,37 @@ export function SprintBoardColumn({
   const [overflowing, setOverflowing] = useState(false)
   const count = countOverride ?? tickets.length
   const glyph = <MetaGlyph meta={meta} />
+  const cardDraggable = isDraggable && !reorderMode
+  const renderCard = useCallback(
+    (ticket: Ticket) => (
+      <CardSlot
+        update={update}
+        ordered={ordered}
+        ticket={ticket}
+        status={status}
+        members={members}
+        isDraggable={cardDraggable}
+        inert={inertTicketIds?.has(ticket.id) ?? false}
+        pending={ticket.id === pendingId || (overlay?.has(ticket.id) ?? false)}
+        flashKey={lastFlash?.id === ticket.id ? lastFlash.tick : undefined}
+        created={created?.id === ticket.id ? created : null}
+        onCreatedShown={clearCreated}
+      />
+    ),
+    [
+      update,
+      ordered,
+      status,
+      members,
+      cardDraggable,
+      inertTicketIds,
+      pendingId,
+      overlay,
+      lastFlash,
+      created,
+      clearCreated
+    ]
+  )
 
   return (
     <BoardColumnFrame
@@ -170,8 +203,9 @@ export function SprintBoardColumn({
                 <VirtualSprintCards
                   tickets={tickets}
                   total={count}
-                  isDraggable={isDraggable && !reorderMode}
+                  isDraggable={cardDraggable}
                   showDropGap={ordered}
+                  expandedSubTickets={settings?.expandedSubTickets ?? false}
                   filterKey={filterKey}
                   status={status}
                   footer={footer}
@@ -197,26 +231,7 @@ export function SprintBoardColumn({
                   onOverflowChange={setOverflowing}
                   keyOf={keyOf}
                 >
-                  {(ticket) => (
-                    <CardSlot
-                      update={update}
-                      ordered={ordered}
-                      ticket={ticket}
-                      status={status}
-                      members={members}
-                      isDraggable={isDraggable && !reorderMode}
-                      inert={inertTicketIds?.has(ticket.id) ?? false}
-                      pending={
-                        ticket.id === pendingId ||
-                        (overlay?.has(ticket.id) ?? false)
-                      }
-                      flashKey={
-                        lastFlash?.id === ticket.id ? lastFlash.tick : undefined
-                      }
-                      created={created?.id === ticket.id ? created : null}
-                      onCreatedShown={clearCreated}
-                    />
-                  )}
+                  {renderCard}
                 </VirtualSprintCards>
               </BoardCardControls>
             </div>
@@ -233,7 +248,7 @@ export function SprintBoardColumn({
       }
     </BoardColumnFrame>
   )
-}
+})
 
 const CardSlot = memo(function CardSlot({
   update,
@@ -271,6 +286,15 @@ const CardSlot = memo(function CardSlot({
     ordered
   })
 
+  const card = (
+    <SprintBoardCard
+      pendingKey={inert}
+      update={update}
+      ticket={ticket}
+      members={members}
+    />
+  )
+
   return (
     <div
       ref={ref}
@@ -294,22 +318,19 @@ const CardSlot = memo(function CardSlot({
               onDone={onCreatedShown}
             />
           )}
-          <motion.div
-            key={flashKey ?? 0}
-            initial={
-              flashKey ? { boxShadow: "0 0 0 3px var(--foreground)" } : false
-            }
-            animate={{ boxShadow: "0 0 0 0px transparent" }}
-            transition={{ duration: 0.6, ease: "easeOut" }}
-            className="rounded-lg"
-          >
-            <SprintBoardCard
-              pendingKey={inert}
-              update={update}
-              ticket={ticket}
-              members={members}
-            />
-          </motion.div>
+          {flashKey !== undefined ? (
+            <motion.div
+              key={flashKey}
+              initial={{ boxShadow: "0 0 0 3px var(--foreground)" }}
+              animate={{ boxShadow: "0 0 0 0px transparent" }}
+              transition={{ duration: 0.6, ease: "easeOut" }}
+              className="rounded-lg"
+            >
+              {card}
+            </motion.div>
+          ) : (
+            card
+          )}
         </div>
       </RowEnter>
     </div>

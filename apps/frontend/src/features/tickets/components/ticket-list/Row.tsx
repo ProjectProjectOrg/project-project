@@ -1,4 +1,4 @@
-import { useAtomSet } from "@effect/atom-react"
+import { RegistryContext } from "@effect/atom-react"
 import {
   estimationUnit,
   type Member,
@@ -37,6 +37,7 @@ import {
   statusLabelFor,
   statusMetaFor
 } from "@/features/tickets/lib/ticketMeta"
+import type { TicketEdit } from "@/features/tickets/lib/ticketPatch"
 import { selectionKey } from "@/features/tickets/lib/ticketSelection"
 import { hotkeyKeys } from "@/lib/appHotkeys"
 import { m } from "@/paraglide/messages"
@@ -85,11 +86,14 @@ function RowImpl({
   editable = true
 }: RowProps) {
   const { orgSlug, slug, projectReq } = useProjectRoute()
-  const { shows, estimation, statuses, membership } = useRowSettings()
+  const { shows, estimation, statuses, membership, failedUpdates, locale } =
+    useRowSettings()
+  const registry = use(RegistryContext)
   const search = use(TicketViewSourceContext)
   const sources = use(RowSources)
   useShownTicket(orgSlug, slug, pending ? null : ticket.id, search)
-  const patchRow = useAtomSet(update.patch(ticket.id))
+  const patchRow = (edit: TicketEdit) =>
+    registry.set(update.patch(ticket.id), edit)
   const pointAt = usePointedTicket(orgSlug, slug, ticket, patchRow, update)
   const estimateUnit = estimationUnit(estimation)
   const key = selectionKey(slug, ticket.id)
@@ -154,7 +158,7 @@ function RowImpl({
             )
           }
           status={<RowStatus status={ticket.status} statuses={statuses} />}
-          priority={<RowPriority priority={ticket.priority} />}
+          priority={<RowPriority priority={ticket.priority} locale={locale} />}
           ticketKey={
             <TicketKey
               value={ticket.id}
@@ -180,13 +184,21 @@ function RowImpl({
                   {ticket.title}
                 </ListRowTitle>
               </a>
-              <FlagChip ticket={ticket} className="ml-1" />
-              <SubTicketsChip ticket={ticket} className="ml-1" />
+              <FlagChip ticket={ticket} locale={locale} className="ml-1" />
+              <SubTicketsChip
+                ticket={ticket}
+                locale={locale}
+                className="ml-1"
+              />
             </>
           }
           trailing={
             <>
-              <UpdateFailureMarker update={update.patch(ticket.id)} />
+              <UpdateFailureMarker
+                update={update}
+                ticketId={ticket.id}
+                failedUpdates={failedUpdates}
+              />
               {shows("tags") && (
                 <span
                   data-row-field="labels"
@@ -240,6 +252,7 @@ function RowImpl({
               <AssigneeRowButton
                 assignees={ticket.assignees}
                 members={members}
+                locale={locale}
                 data-row-field="assignee"
                 data-row-menu="assignee"
               />
@@ -275,17 +288,36 @@ function RowStatus({
   )
 }
 
-function RowPriority({ priority }: Readonly<{ priority: Ticket["priority"] }>) {
+const rowPriorityLabelCache = new Map<string, string>()
+const rowPriorityAriaCache = new Map<string, string>()
+
+function RowPriority({
+  priority,
+  locale
+}: Readonly<{
+  priority: Ticket["priority"]
+  locale: ReturnType<typeof useRowSettings>["locale"]
+}>) {
   const meta = PRIORITY_META[priority]
   const Icon = meta.icon
-  const label = PRIORITY_LABELS[priority]()
+  const cacheKey = `${locale}:${priority}`
+  let label = rowPriorityLabelCache.get(cacheKey)
+  if (label === undefined) {
+    label = PRIORITY_LABELS[priority]()
+    rowPriorityLabelCache.set(cacheKey, label)
+  }
+  let ariaLabel = rowPriorityAriaCache.get(cacheKey)
+  if (ariaLabel === undefined) {
+    ariaLabel = m.tickets_priority_aria_label({ label }, { locale })
+    rowPriorityAriaCache.set(cacheKey, ariaLabel)
+  }
   return (
     <button
       type="button"
       data-row-field="priority"
       data-row-menu="priority"
       aria-haspopup="menu"
-      aria-label={m.tickets_priority_aria_label({ label })}
+      aria-label={ariaLabel}
       data-tooltip={label}
       data-tooltip-keys={hotkeyKeys("tickets.priority")}
       className={fieldButtonClass}

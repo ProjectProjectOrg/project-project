@@ -13,6 +13,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type Ref,
@@ -60,11 +61,45 @@ const COLUMN_WIDTH = 288
 const COLLAPSED_WIDTH = 40
 const reorderFade = { duration: 0.2, ease: [0.32, 0.72, 0, 1] } as const
 
+let activeCardDrag = false
+const dragListeners = new Set<() => void>()
+let stopCardDragMonitor: (() => void) | null = null
+
+const setActiveCardDrag = (next: boolean) => {
+  if (activeCardDrag === next) return
+  activeCardDrag = next
+  for (const listener of dragListeners) listener()
+}
+
+const subscribeCardDrag = (listener: () => void) => {
+  if (dragListeners.size === 0) {
+    stopCardDragMonitor = monitorForElements({
+      canMonitor: ({ source }) => isBoardCardDrag(source.data),
+      onGenerateDragPreview: () => setActiveCardDrag(true),
+      onDragStart: () => setActiveCardDrag(true),
+      onDrop: () => setActiveCardDrag(false)
+    })
+  }
+  dragListeners.add(listener)
+  return () => {
+    dragListeners.delete(listener)
+    if (dragListeners.size === 0) {
+      stopCardDragMonitor?.()
+      stopCardDragMonitor = null
+      activeCardDrag = false
+    }
+  }
+}
+
+const getCardDragSnapshot = () => activeCardDrag
+const getServerCardDragSnapshot = () => false
+
 type CardLanding = Readonly<{ id: string; x: number; y: number }>
 const BoardLanding = createContext<CardLanding | null>(null)
 const SetBoardLanding = createContext<((landing: CardLanding) => void) | null>(
   null
 )
+const BoardCardDragActive = createContext<boolean | null>(null)
 const assigneeReveal = '[data-slot="board-assignee"] [data-slot="reveal"]'
 
 // The board's row of columns. While a column is dragged (reordering) the
@@ -86,8 +121,13 @@ export function BoardColumns<T extends string>({
   }>) {
   const row = useRef<HTMLDivElement>(null)
   const [landing, setLanding] = useState<CardLanding | null>(null)
+  const cardDragActive = useSyncExternalStore(
+    subscribeCardDrag,
+    getCardDragSnapshot,
+    getServerCardDragSnapshot
+  )
   useLayoutEffect(() => {
-    if (!landing) return
+    if (!landing) return undefined
     const clear = () => setLanding(null)
     window.addEventListener("pointermove", clear, true)
     window.addEventListener("scroll", clear, true)
@@ -117,9 +157,11 @@ export function BoardColumns<T extends string>({
       className={className}
       {...props}
     >
-      <SetBoardLanding value={setLanding}>
-        <BoardLanding value={landing}>{children}</BoardLanding>
-      </SetBoardLanding>
+      <BoardCardDragActive value={cardDragActive}>
+        <SetBoardLanding value={setLanding}>
+          <BoardLanding value={landing}>{children}</BoardLanding>
+        </SetBoardLanding>
+      </BoardCardDragActive>
     </Reorder.Group>
   )
 }
@@ -161,6 +203,12 @@ export function BoardColumnFrame({
   }>) {
   const controls = useDragControls()
   const [lifted, setLifted] = useState(false)
+  const [filtering, setFiltering] = useState(false)
+  useEffect(() => {
+    if (lifted || !filtering) return undefined
+    const timer = window.setTimeout(() => setFiltering(false), 220)
+    return () => window.clearTimeout(timer)
+  }, [lifted, filtering])
   const startReorder = (event: ReactPointerEvent) => {
     onReorderStart?.()
     controls.start(event)
@@ -183,14 +231,19 @@ export function BoardColumnFrame({
       dragListener={false}
       dragControls={controls}
       dragElastic={0.05}
-      onDragStart={() => setLifted(true)}
+      onDragStart={() => {
+        setFiltering(true)
+        setLifted(true)
+      }}
       onDragEnd={() => setLifted(false)}
       data-over={over || undefined}
       style={boardColumnTone(tone)}
       animate={{
         filter: lifted
           ? "drop-shadow(0 10px 24px rgb(0 0 0 / 0.12))"
-          : "drop-shadow(0 0 0 transparent)",
+          : filtering
+            ? "drop-shadow(0 0 0 transparent)"
+            : "none",
         zIndex: lifted ? 20 : 0,
         width: collapsed ? COLLAPSED_WIDTH : COLUMN_WIDTH
       }}
@@ -222,6 +275,8 @@ export function BoardColumnFrame({
 // link inside a draggable card, so the link carries the same drag (and
 // stays a real link: hover, ⌘-click, right-click). The card itself still
 // drags from its chips and avatar, which sit above the link.
+const noopSubscribe = () => () => {}
+
 export function useBoardCardDrag({
   slot,
   card,
@@ -238,67 +293,94 @@ export function useBoardCardDrag({
   ordered?: boolean
 }>) {
   const [dragging, setDragging] = useState(false)
+  const boardDragActive = useContext(BoardCardDragActive)
+  const localDragActive = useSyncExternalStore(
+    boardDragActive === null && enabled && ordered
+      ? subscribeCardDrag
+      : noopSubscribe,
+    getCardDragSnapshot,
+    getServerCardDragSnapshot
+  )
+  const dropActive = boardDragActive ?? localDragActive
   const landing = useContext(BoardLanding)
   const setLanding = useContext(SetBoardLanding)
   useLayoutEffect(() => {
     const element = card.current
-    if (landing?.id !== id || !element) return
+    if (landing?.id !== id || !element) return undefined
     const { x, y } = landing
-    if (!element.contains(document.elementFromPoint(x, y))) return
+    if (!element.contains(document.elementFromPoint(x, y))) return undefined
     element.setAttribute("data-board-assignee-visible", "")
     return () => element.removeAttribute("data-board-assignee-visible")
   }, [card, id, landing])
   useEffect(() => {
-    const element = slot.current
     const handle = card.current
-    if (!enabled || !element || !handle) return undefined
-    let showAssignee = false
-    const source = (element: HTMLElement) =>
-      draggable({
-        element,
-        getInitialData: () => BoardCardDragData.make({ id, status }),
-        onGenerateDragPreview: ({ location, nativeSetDragImage }) => {
-          const reveal = handle.querySelector(assigneeReveal)
-          showAssignee =
-            reveal !== null && Number(getComputedStyle(reveal).opacity) > 0
-          setCustomNativeDragPreview({
-            nativeSetDragImage,
-            getOffset: preserveOffsetOnSource({
-              element: handle,
-              input: location.current.input
-            }),
-            render: ({ container }) => {
-              const rect = handle.getBoundingClientRect()
-              const clone = handle.cloneNode(true)
-              if (!(clone instanceof HTMLElement)) return
-              clone.style.width = `${rect.width}px`
-              clone.style.height = `${rect.height}px`
-              clone.toggleAttribute("data-board-assignee-visible", showAssignee)
-              container.appendChild(clone)
+    if (!enabled || !handle) return undefined
+    let stopDrag: (() => void) | null = null
+    const arm = () => {
+      if (stopDrag !== null) return
+      handle.removeEventListener("pointerenter", arm)
+      handle.removeEventListener("pointerdown", arm)
+      let showAssignee = false
+      const source = (target: HTMLElement) =>
+        draggable({
+          element: target,
+          getInitialData: () => BoardCardDragData.make({ id, status }),
+          onGenerateDragPreview: ({ location, nativeSetDragImage }) => {
+            const reveal = handle.querySelector(assigneeReveal)
+            showAssignee =
+              reveal !== null && Number(getComputedStyle(reveal).opacity) > 0
+            setCustomNativeDragPreview({
+              nativeSetDragImage,
+              getOffset: preserveOffsetOnSource({
+                element: handle,
+                input: location.current.input
+              }),
+              render: ({ container }) => {
+                const rect = handle.getBoundingClientRect()
+                const clone = handle.cloneNode(true)
+                if (!(clone instanceof HTMLElement)) return
+                clone.style.width = `${rect.width}px`
+                clone.style.height = `${rect.height}px`
+                clone.toggleAttribute(
+                  "data-board-assignee-visible",
+                  showAssignee
+                )
+                container.appendChild(clone)
+              }
+            })
+          },
+          onDragStart: () => setDragging(true),
+          onDrop: ({ location }) => {
+            setDragging(false)
+            if (
+              showAssignee &&
+              location.current.dropTargets.some(({ data }) => isBoardDrop(data))
+            ) {
+              const { clientX: x, clientY: y } = location.current.input
+              setLanding?.({ id, x, y })
             }
-          })
-        },
-        onDragStart: () => setDragging(true),
-        onDrop: ({ location }) => {
-          setDragging(false)
-          if (
-            showAssignee &&
-            location.current.dropTargets.some(({ data }) => isBoardDrop(data))
-          ) {
-            const { clientX: x, clientY: y } = location.current.input
-            setLanding?.({ id, x, y })
           }
-        }
-      })
-    const link = handle.querySelector<HTMLElement>("[data-item-link]")
-    const stops = [source(handle), ...(link ? [source(link)] : [])]
-    const stopDrag = () => {
-      for (const stop of stops) stop()
-      // Unregistering drops the attribute, and a bare link drags its URL.
-      link?.setAttribute("draggable", "false")
+        })
+      const link = handle.querySelector<HTMLElement>("[data-item-link]")
+      const stops = [source(handle), ...(link ? [source(link)] : [])]
+      stopDrag = () => {
+        for (const stop of stops) stop()
+        // Unregistering drops the attribute, and a bare link drags its URL.
+        link?.setAttribute("draggable", "false")
+      }
     }
-    if (!ordered) return stopDrag
-    const stopDrop = dropTargetForElements({
+    handle.addEventListener("pointerenter", arm, { passive: true })
+    handle.addEventListener("pointerdown", arm, { passive: true })
+    return () => {
+      handle.removeEventListener("pointerenter", arm)
+      handle.removeEventListener("pointerdown", arm)
+      stopDrag?.()
+    }
+  }, [card, id, status, enabled, setLanding])
+  useEffect(() => {
+    const element = slot.current
+    if (!enabled || !ordered || !dropActive || !element) return undefined
+    return dropTargetForElements({
       element:
         element.closest<HTMLElement>(`[${boardSlotAttribute}]`) ?? element,
       getData: ({ input, element: target }) => {
@@ -308,11 +390,7 @@ export function useBoardCardDrag({
         return BoardCardDropData.make({ id, status, edge })
       }
     })
-    return () => {
-      stopDrag()
-      stopDrop()
-    }
-  }, [slot, card, id, status, enabled, ordered, setLanding])
+  }, [slot, id, status, enabled, ordered, dropActive])
   return dragging
 }
 

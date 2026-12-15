@@ -12,6 +12,7 @@ import { RELATION_PREVIEW_LABELS } from "@/features/tickets/lib/relationGroups"
 import { TicketPreview } from "@/features/tickets/lib/ticketPreview"
 import type { TicketDetailSearch } from "@/features/tickets/lib/ticketSearch"
 import { m } from "@/paraglide/messages"
+import type { Locale } from "@/paraglide/runtime"
 
 import { TicketPreviewTrigger } from "./TicketPreview"
 
@@ -92,17 +93,19 @@ export function SubTicketsChip({
   ticket,
   current,
   search,
+  locale,
   className
 }: Readonly<{
   ticket: Pick<Ticket, "id" | "subTicketCount" | "subTicketDoneCount">
   current?: Ticket["id"]
   search?: TicketDetailSearch
+  locale?: Locale
   className?: string
 }>) {
   if (!hasSubTickets(ticket)) return null
   const done = ticket.subTicketDoneCount ?? 0
   const total = ticket.subTicketCount ?? 0
-  const label = m.tickets_sub_tickets_progress({ done, total })
+  const label = m.tickets_sub_tickets_progress({ done, total }, { locale })
   return (
     <TicketPreviewTrigger
       preview={TicketPreview.subTickets({
@@ -127,13 +130,18 @@ export function SubTicketsChip({
 
 export function FlagChip({
   ticket,
+  locale,
   className
-}: Readonly<{ ticket: Pick<Ticket, "id" | "flag">; className?: string }>) {
+}: Readonly<{
+  ticket: Pick<Ticket, "id" | "flag">
+  locale?: Locale
+  className?: string
+}>) {
   if (ticket.flag === null) return null
   return (
     <TicketPreviewTrigger
       preview={TicketPreview.flag({ id: ticket.id, flag: ticket.flag })}
-      aria-label={m.tickets_flag_indicator_aria_label()}
+      aria-label={m.tickets_flag_indicator_aria_label({}, { locale })}
       render={
         <Chip
           interaction="hover"

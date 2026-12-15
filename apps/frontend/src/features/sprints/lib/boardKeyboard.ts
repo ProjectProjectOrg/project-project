@@ -52,9 +52,14 @@ const columnElements = (board: HTMLElement) =>
 const statusesOf = (board: HTMLElement) =>
   columnElements(board).flatMap((element) => element.dataset.boardColumn ?? [])
 
+const escapeAttr = (value: string) =>
+  globalThis.CSS?.escape
+    ? globalThis.CSS.escape(value)
+    : value.replace(/["\\]/g, "\\$&")
+
 const columnElement = (board: HTMLElement, status: string) =>
-  columnElements(board).find(
-    (element) => element.dataset.boardColumn === status
+  board.querySelector<HTMLElement>(
+    `[data-board-column="${escapeAttr(status)}"]`
   )
 
 const primary = (board: HTMLElement, position: Position) => {
@@ -65,11 +70,8 @@ const primary = (board: HTMLElement, position: Position) => {
       "button[data-column-header], [data-column-header] button"
     )
   }
-  return (
-    Array.from(column.querySelectorAll<HTMLElement>(primarySelector)).find(
-      (element) =>
-        element.parentElement?.dataset.boardCard === position.ticketId
-    ) ?? null
+  return column.querySelector<HTMLElement>(
+    `[data-board-card="${escapeAttr(position.ticketId)}"] > [data-item-link]`
   )
 }
 
@@ -124,13 +126,16 @@ function nextPosition(
 }
 
 const firstPosition = (board: HTMLElement) => {
-  const status = columnElements(board)[0]?.dataset.boardColumn
-  if (status === undefined) return null
-  const firstCard = Array.from(
-    columnElement(board, status)?.querySelectorAll<HTMLElement>(
-      primarySelector
-    ) ?? []
-  ).find(available)
+  const column = board.querySelector<HTMLElement>("[data-board-column]")
+  const status = column?.dataset.boardColumn
+  if (!column || status === undefined) return null
+  const candidate = column.querySelector<HTMLElement>(primarySelector)
+  const firstCard =
+    candidate && available(candidate)
+      ? candidate
+      : Array.from(column.querySelectorAll<HTMLElement>(primarySelector)).find(
+          available
+        )
   return {
     status,
     ticketId: firstCard?.parentElement?.dataset.boardCard ?? null
@@ -146,6 +151,32 @@ export const ticketPosition = (
   )?.[0]
   return status === undefined ? null : { status, ticketId }
 }
+
+const syncSubtreeTabIndex = (
+  node: HTMLElement,
+  apply: (element: HTMLElement) => void
+) => {
+  if (node.matches(focusableSelector)) apply(node)
+  for (const element of node.querySelectorAll<HTMLElement>(focusableSelector))
+    apply(element)
+}
+
+const dropSubtreeTabIndex = (
+  node: HTMLElement,
+  originalTabIndexes: Map<HTMLElement, string | null>
+) => {
+  originalTabIndexes.delete(node)
+  if (node.childElementCount === 0) return
+  for (const element of node.querySelectorAll<HTMLElement>(focusableSelector))
+    originalTabIndexes.delete(element)
+}
+
+const hasVisibilityMutation = (records: ReadonlyArray<MutationRecord>) =>
+  records.some(
+    (record) =>
+      record.type === "attributes" &&
+      (record.attributeName === "inert" || record.attributeName === "hidden")
+  )
 
 export function createBoardKeyboardNavigation(
   board: HTMLElement,
@@ -191,24 +222,31 @@ export function createBoardKeyboardNavigation(
     !element.matches('[data-slot="scroll-area-viewport"]') &&
     (!controls.matches("[data-board-column]") || !element.closest(cardSelector))
 
+  let currentEntry: HTMLElement | null = null
+
+  const applyTabIndex = (element: HTMLElement, entry: HTMLElement | null) => {
+    if (!originalTabIndexes.has(element)) {
+      originalTabIndexes.set(element, element.getAttribute("tabindex"))
+    }
+    const enabled =
+      (controls === null ? element === entry : isControl(element, entry)) &&
+      available(element)
+    const next = enabled ? "0" : "-1"
+    if (element.getAttribute("tabindex") !== next)
+      element.setAttribute("tabindex", next)
+  }
+
   const sync = () => {
     if (disposed) return
     reconcile()
     const entry = active === null ? null : primary(board, active)
-    for (const element of focusables(board)) {
-      if (!originalTabIndexes.has(element)) {
-        originalTabIndexes.set(element, element.getAttribute("tabindex"))
-      }
-      const enabled =
-        available(element) &&
-        (controls === null ? element === entry : isControl(element, entry))
-      const next = enabled ? "0" : "-1"
-      if (element.getAttribute("tabindex") !== next)
-        element.setAttribute("tabindex", next)
-    }
+    currentEntry = entry
+    for (const element of focusables(board)) applyTabIndex(element, entry)
     for (const element of originalTabIndexes.keys()) {
-      if (!board.contains(element)) originalTabIndexes.delete(element)
+      if (!element.isConnected || !board.contains(element))
+        originalTabIndexes.delete(element)
     }
+    observer.takeRecords()
     if (pendingFocus && entry && available(entry)) {
       pendingFocus = false
       entry.focus({ preventScroll: true })
@@ -221,6 +259,45 @@ export function createBoardKeyboardNavigation(
     ) {
       entry.focus({ preventScroll: true })
     }
+  }
+
+  const onMutations = (records: ReadonlyArray<MutationRecord>) => {
+    if (disposed) return
+    if (
+      pendingFocus ||
+      hadFocus ||
+      controls !== null ||
+      hasVisibilityMutation(records)
+    ) {
+      sync()
+      return
+    }
+    if (currentEntry === null || !currentEntry.isConnected) {
+      reconcile()
+      currentEntry = active === null ? null : primary(board, active)
+      if (currentEntry !== null) applyTabIndex(currentEntry, currentEntry)
+    }
+    const entry = currentEntry
+    const apply = (element: HTMLElement) => applyTabIndex(element, entry)
+    for (const record of records) {
+      if (
+        record.type === "attributes" &&
+        record.target instanceof HTMLElement &&
+        record.target.matches(focusableSelector)
+      ) {
+        apply(record.target)
+        continue
+      }
+      if (record.type !== "childList") continue
+      for (const node of record.removedNodes) {
+        if (node instanceof HTMLElement)
+          dropSubtreeTabIndex(node, originalTabIndexes)
+      }
+      for (const node of record.addedNodes) {
+        if (node instanceof HTMLElement) syncSubtreeTabIndex(node, apply)
+      }
+    }
+    observer.takeRecords()
   }
 
   const focusPosition = (position: Position, moveFocus = true) => {
@@ -317,14 +394,27 @@ export function createBoardKeyboardNavigation(
     if (next) focusPosition(next)
   }
 
-  const observer = new MutationObserver(sync)
+  const observer = new MutationObserver(onMutations)
   observer.observe(board, observedChanges)
   board.addEventListener("focusin", onFocus)
   board.addEventListener("focusout", onBlur)
   sync()
 
   return {
-    refresh: sync,
+    refresh: () => {
+      if (
+        !hadFocus &&
+        !pendingFocus &&
+        controls === null &&
+        currentEntry !== null &&
+        currentEntry.isConnected &&
+        (active === null ||
+          active.ticketId === null ||
+          ids(active.status).includes(active.ticketId))
+      )
+        return
+      sync()
+    },
     onKeyDown,
     enter: (key: string) => {
       reconcile()

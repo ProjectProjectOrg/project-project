@@ -17,7 +17,7 @@ import {
 // The gap a dragged card opens in a column, and the cards sliding around
 // it. Part of the board's drag (board-drag.tsx), exported from there.
 
-const ESTIMATED_CARD_HEIGHT = 104
+const ESTIMATED_CARD_HEIGHT = 129
 
 export type BoardDrag = Readonly<{
   id: string
@@ -129,6 +129,8 @@ const slideOffset = ({ animation, from, to }: Slide) =>
 // gap offset changes it eases there over 180ms from wherever it was,
 // mid-slide included. The dragged card itself (`hidden`) stays in place,
 // invisible. A new filter (`resetKey`) or reduced motion moves it at once.
+const HIDDEN_STYLE = { opacity: 0, pointerEvents: "none" } as const
+
 export function BoardCardMotion({
   index,
   start,
@@ -157,9 +159,13 @@ export function BoardCardMotion({
   const slide = useRef<Slide | null>(null)
 
   useLayoutEffect(() => {
+    const before = previous.current
+    if (before === null && offset === 0) {
+      previous.current = { index, start, offset, hidden, resetKey }
+      return
+    }
     const node = element.current
     if (!node) return
-    const before = previous.current
     if (
       before &&
       before.start === start &&
@@ -175,8 +181,10 @@ export function BoardCardMotion({
     const currentOffset =
       running && sliding ? slideOffset(running) : (before?.offset ?? offset)
     const from = before ? before.start + currentOffset - start : offset
-    running?.animation.cancel()
-    node.style.transform = `translateY(${offset}px)`
+    if (sliding) running.animation.cancel()
+    if (offset !== 0 || (before !== null && before.offset !== 0) || sliding) {
+      node.style.transform = offset === 0 ? "" : `translateY(${offset}px)`
+    }
     previous.current = { index, start, offset, hidden, resetKey }
     if (
       !before ||
@@ -204,16 +212,18 @@ export function BoardCardMotion({
     }
   }, [index, start, offset, hidden, reducedMotion, resetKey])
 
-  useLayoutEffect(() => () => slide.current?.animation.cancel(), [])
+  useLayoutEffect(
+    () => () => {
+      slide.current?.animation.cancel()
+    },
+    []
+  )
 
   return (
     <div
       ref={element}
       data-board-card-motion
-      style={{
-        opacity: hidden ? 0 : 1,
-        pointerEvents: hidden ? "none" : undefined
-      }}
+      style={hidden ? HIDDEN_STYLE : undefined}
     >
       {children}
     </div>
