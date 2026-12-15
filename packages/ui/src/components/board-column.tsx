@@ -126,6 +126,7 @@ export function BoardCardList({
 
   return (
     <div
+      role="group"
       data-slot="scroll-area"
       aria-roledescription={scrollLabel}
       className="group/board-scroll relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden"

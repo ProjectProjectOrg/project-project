@@ -8,7 +8,7 @@ import {
   subTicketsShown
 } from "@pp/ui/board-card"
 import { transitions } from "@pp/ui/lib/springs"
-import { Link } from "@tanstack/react-router"
+import { Link, useRouter } from "@tanstack/react-router"
 import * as Result from "effect/reactivity/AsyncResult"
 import { AnimatePresence, m as motion } from "motion/react"
 import { useContext, useState } from "react"
@@ -205,6 +205,14 @@ function ChildLine({
   const { orgSlug, slug } = useProjectRoute()
   const settings = useOptionalBoardCardSettings()
   const inListRow = useContext(InListRow)
+  const router = useRouter()
+  const preload = () =>
+    void router
+      .preloadRoute({
+        to: "/orgs/$orgSlug/projects/$slug/tickets/$id",
+        params: { orgSlug, slug, id: ticket.id }
+      })
+      .catch(() => undefined)
   return (
     <BoardCardSubTicket
       status={
@@ -226,6 +234,8 @@ function ChildLine({
           <a
             href={ticketHref(orgSlug, slug, ticket.id, undefined)}
             aria-label={`${ticket.id} ${ticket.title}`}
+            onPointerEnter={preload}
+            onFocus={preload}
           />
         ) : (
           <Link

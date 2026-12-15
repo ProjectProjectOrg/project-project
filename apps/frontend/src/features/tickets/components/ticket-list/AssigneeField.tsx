@@ -71,7 +71,7 @@ export function rowLabel(resolved: ReadonlyArray<Assignee>, locale?: Locale) {
     )
     rowLabelTemplates.set(key, template)
   }
-  return template.replace(NAME_PLACEHOLDER, resolved[0].name)
+  return template.replace(NAME_PLACEHOLDER, () => resolved[0].name)
 }
 
 function chipLabel(resolved: ReadonlyArray<Assignee>) {
