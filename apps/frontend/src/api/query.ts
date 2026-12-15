@@ -1,4 +1,5 @@
 import * as Cause from "effect/Cause"
+import * as DateTime from "effect/DateTime"
 import type * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as HttpClientError from "effect/http/HttpClientError"
@@ -8,6 +9,7 @@ import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as Reactivity from "effect/reactivity/Reactivity"
 import * as Result from "effect/Result"
+import type * as Schema from "effect/Schema"
 
 import { Api } from "./Api"
 
@@ -53,7 +55,13 @@ type QueryOptions = Readonly<{
   reactivityKeys?: ReactivityKeys
   timeToLive?: Duration.Input
   serializationKey?: string
+  responseMode?: string
 }>
+
+type SerializableEntry = Atom.Serializable<
+  typeof Schema.Unknown
+>[typeof Atom.SerializableTypeId]
+type EndpointCodec = Pick<SerializableEntry, "encode" | "decode">
 
 const reactivityKeysOf = ({ reactivityKeys }: QueryOptions) => {
   const keys: ReadonlyArray<unknown> = Array.isArray(reactivityKeys)
@@ -135,21 +143,55 @@ const retain = <A, E>(
 
 const sources = new WeakMap<object, Atom.Atom<unknown>>()
 const retainedSources = new WeakMap<object, Atom.Atom<unknown>>()
+const endpointCodecs = new Map<string, EndpointCodec>()
+
+export const querySerializationKey = (
+  group: string,
+  endpoint: string,
+  serializationKey: string
+) => `AtomHttpApi:${group}:${endpoint}:${serializationKey}`
 
 const build = Atom.family((args: Parameters<typeof Api.query>) => {
   const [group, endpoint, request] = args
   const options: QueryOptions = request
-  const source = Api.query(
+  const serializationKey = Object.hasOwn(options, "serializationKey")
+    ? options.serializationKey
+    : JSON.stringify(options)
+  const responseMode = options.responseMode ?? "decoded-only"
+  const endpointName = String(endpoint)
+  const endpointKey = `${group}:${endpointName}`
+  const cachedCodec =
+    serializationKey !== undefined && responseMode === "decoded-only"
+      ? endpointCodecs.get(endpointKey)
+      : undefined
+  const rawSource = Api.query(
     group,
     endpoint,
     Object.assign({}, request, {
       reactivityKeys: undefined,
       timeToLive: undefined,
-      serializationKey: Object.hasOwn(options, "serializationKey")
-        ? options.serializationKey
-        : JSON.stringify(options)
+      serializationKey: cachedCodec !== undefined ? undefined : serializationKey
     })
   )
+  let source = rawSource
+  if (cachedCodec !== undefined && serializationKey !== undefined) {
+    source = Object.assign(Object.create(Object.getPrototypeOf(rawSource)), {
+      ...rawSource,
+      [Atom.SerializableTypeId]: {
+        key: querySerializationKey(group, endpointName, serializationKey),
+        encode: cachedCodec.encode,
+        decode: cachedCodec.decode
+      }
+    })
+  } else if (
+    cachedCodec === undefined &&
+    serializationKey !== undefined &&
+    responseMode === "decoded-only" &&
+    Atom.isSerializable(rawSource)
+  ) {
+    const { encode, decode } = rawSource[Atom.SerializableTypeId]
+    endpointCodecs.set(endpointKey, { encode, decode })
+  }
   const retained = retain(
     source,
     options.reactivityKeys,
@@ -176,10 +218,14 @@ export const preloadKey = (atom: Atom.Atom<unknown>) => {
     : null
 }
 
+const preloadTimestamp = (options?: Readonly<{ fresh?: boolean }>) =>
+  options?.fresh ? DateTime.toEpochMillis(DateTime.nowUnsafe()) : STALE
+
 export const preloadQuery = <A, E>(
   registry: AtomRegistry.AtomRegistry,
   atom: Atom.Atom<AsyncResult.AsyncResult<A, E>>,
-  value: A
+  value: A,
+  options?: Readonly<{ fresh?: boolean }>
 ) => {
   const source = sources.get(atom)
   if (source === undefined || !Atom.isSerializable(source)) return null
@@ -187,7 +233,37 @@ export const preloadQuery = <A, E>(
   if (registry.getNodes().has(key)) return null
   registry.setSerializable(
     key,
-    encode(AsyncResult.success(value, { timestamp: STALE }))
+    encode(
+      AsyncResult.success(value, {
+        timestamp: preloadTimestamp(options)
+      })
+    )
   )
   return key
+}
+
+export const preloadQueryByKey = <A, E>(
+  registry: AtomRegistry.AtomRegistry,
+  group: string,
+  endpoint: string,
+  serializationKey: string,
+  value: A,
+  fallbackAtom: () => Atom.Atom<AsyncResult.AsyncResult<A, E>>,
+  options?: Readonly<{ fresh?: boolean }>
+) => {
+  const key = querySerializationKey(group, endpoint, serializationKey)
+  if (registry.getNodes().has(key)) return null
+  const cached = endpointCodecs.get(`${group}:${endpoint}`)
+  if (cached !== undefined) {
+    registry.setSerializable(
+      key,
+      cached.encode(
+        AsyncResult.success(value, {
+          timestamp: preloadTimestamp(options)
+        })
+      )
+    )
+    return key
+  }
+  return preloadQuery(registry, fallbackAtom(), value, options)
 }

@@ -6,13 +6,15 @@ import {
   type TicketId
 } from "@pp/shared"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as Reactivity from "effect/reactivity/Reactivity"
 
 import { Api } from "@/api/Api"
 import { Keys, projectScope } from "@/api/keys"
-import { preloadKey, preloadQuery } from "@/api/query"
+import { preloadQueryByKey, querySerializationKey } from "@/api/query"
 import { fireMutation } from "@/api/viewMutation"
 import {
   commentsQuery,
@@ -51,6 +53,7 @@ type FillState = Readonly<{
   queued: Map<string, Set<TicketId>>
   dirty: Set<string>
   pending: Set<string>
+  pendingChildren: Map<string, Promise<unknown>>
   kept: Map<string, Readonly<{ params: ProjectParams; ids: Set<TicketId> }>>
 }>
 
@@ -64,6 +67,7 @@ const stateOf = (registry: AtomRegistry.AtomRegistry) => {
     queued: new Map(),
     dirty: new Set(),
     pending: new Set(),
+    pendingChildren: new Map(),
     kept: new Map()
   }
   states.set(registry, state)
@@ -85,39 +89,46 @@ const preloadContent = (
   { orgSlug, slug }: ProjectParams,
   id: TicketId,
   content: TicketContent
-) =>
-  TicketContent.match(content, {
+) => {
+  const contentKey = ticketContentKey({ orgSlug, slug, id })
+  return TicketContent.match(content, {
     Detail: ({ value }) =>
-      preloadQuery(
-        registry,
-        ticketQuery(ticketRequest(orgSlug, slug, id)),
-        value
+      preloadQueryByKey(registry, "tickets", "get", contentKey, value, () =>
+        ticketQuery(ticketRequest(orgSlug, slug, id))
       ),
     Comments: ({ value }) =>
-      preloadQuery(
+      preloadQueryByKey(
         registry,
-        commentsQuery(commentsRequest(orgSlug, slug, id)),
-        value
+        "ticketComments",
+        "list",
+        contentKey,
+        value,
+        () => commentsQuery(commentsRequest(orgSlug, slug, id))
       ),
     Activity: ({ value }) =>
-      preloadQuery(
+      preloadQueryByKey(
         registry,
-        ticketActivityFirstPage(ticketActivityRequest(orgSlug, slug, id)),
-        value
+        "ticketActivity",
+        "list",
+        contentKey,
+        value,
+        () => ticketActivityFirstPage(ticketActivityRequest(orgSlug, slug, id))
       ),
     Subscribers: ({ value }) =>
-      preloadQuery(
+      preloadQueryByKey(
         registry,
-        subscribersQuery(ticketSubscribersRequest(orgSlug, slug, id)),
-        value
+        "ticketSubscriptions",
+        "list",
+        contentKey,
+        value,
+        () => subscribersQuery(ticketSubscribersRequest(orgSlug, slug, id))
       ),
     Children: ({ value }) =>
-      preloadQuery(
-        registry,
-        childTicketsPage(childTicketsRequest(orgSlug, slug, id), undefined),
-        value
+      preloadQueryByKey(registry, "tickets", "list", contentKey, value, () =>
+        childTicketsPage(childTicketsRequest(orgSlug, slug, id), undefined)
       )
   })
+}
 
 const preloadWatch = Atom.family(
   ({ params, id }: Readonly<{ params: ProjectParams; id: TicketId }>) =>
@@ -195,19 +206,145 @@ const contentFill = Atom.family((req: FillRequest) =>
   )
 )
 
+const childrenFill = Atom.family((req: FillRequest) =>
+  Api.runtime.fn(
+    Effect.fnUntraced(function* (_: void, get: Atom.FnContext) {
+      const lines = yield* Api.use((client) =>
+        client.tickets.content({
+          params: req.params,
+          payload: { ids: req.ids, kinds: ["Children"] }
+        })
+      )
+      const { preloaded } = stateOf(get.registry)
+      for (const line of lines) {
+        if (
+          !TicketContentLine.guards.Found(line) ||
+          !TicketContent.guards.Children(line.content)
+        )
+          continue
+        const contentKey = ticketContentKey({ ...req.params, id: line.id })
+        const key = preloadQueryByKey(
+          get.registry,
+          "tickets",
+          "list",
+          contentKey,
+          line.content.value,
+          () =>
+            childTicketsPage(
+              childTicketsRequest(req.params.orgSlug, req.params.slug, line.id),
+              undefined
+            ),
+          { fresh: true }
+        )
+        if (key === null) continue
+        const existing = preloaded.get(contentKey)
+        const unregister =
+          existing?.unregister ??
+          get.registry.mount(preloadWatch({ params: req.params, id: line.id }))
+        const keys =
+          existing === undefined
+            ? [key]
+            : existing.keys.includes(key)
+              ? existing.keys
+              : [...existing.keys, key]
+        const evicted = rememberPreloaded(
+          preloaded,
+          contentKey,
+          { keys, unregister },
+          PRELOADED_TICKET_LIMIT
+        )
+        for (const entry of evicted) entry.unregister()
+        for (const stale of evicted.flatMap((entry) => entry.keys))
+          get.registry.preloadedSerializable.delete(stale)
+      }
+    })
+  )
+)
+
+const childrenInMemory = (
+  registry: AtomRegistry.AtomRegistry,
+  { orgSlug, slug }: ProjectParams,
+  id: TicketId
+) => {
+  const key = querySerializationKey(
+    "tickets",
+    "list",
+    ticketContentKey({ orgSlug, slug, id })
+  )
+  const node = registry.getNodes().get(key)
+  // A card's own query may still be on its first request.
+  if (node !== undefined)
+    return Option.exists(
+      node.valueOption(),
+      (value) =>
+        !AsyncResult.isAsyncResult(value) || !AsyncResult.isInitial(value)
+    )
+  return registry.preloadedSerializable.has(key)
+}
+
+export const hasAllChildrenInMemory = (
+  registry: AtomRegistry.AtomRegistry,
+  params: ProjectParams,
+  ids: ReadonlyArray<TicketId>
+) => ids.every((id) => childrenInMemory(registry, params, id))
+
+export const fillTicketChildren = (
+  registry: AtomRegistry.AtomRegistry,
+  params: ProjectParams,
+  ids: Iterable<TicketId>
+) => {
+  const { pendingChildren } = stateOf(registry)
+  const missing: Array<TicketId> = []
+  const waits: Array<Promise<unknown>> = []
+  for (const id of new Set(ids)) {
+    if (childrenInMemory(registry, params, id)) continue
+    const key = ticketContentKey({ ...params, id })
+    const inFlight = pendingChildren.get(key)
+    if (inFlight !== undefined) {
+      waits.push(inFlight)
+      continue
+    }
+    missing.push(id)
+  }
+  for (
+    let start = 0;
+    start < missing.length;
+    start += TICKET_CONTENT_BATCH_LIMIT
+  ) {
+    const batch = missing.slice(start, start + TICKET_CONTENT_BATCH_LIMIT)
+    const keys = batch.map((id) => ticketContentKey({ ...params, id }))
+    const run = fireMutation(
+      registry,
+      childrenFill({ params, ids: batch }),
+      undefined
+    ).finally(() => {
+      for (const key of keys) pendingChildren.delete(key)
+    })
+    for (const key of keys) pendingChildren.set(key, run)
+    waits.push(run)
+  }
+  return waits.length === 0 ? null : Promise.all(waits).then(() => undefined)
+}
+
 const inMemory = (
   registry: AtomRegistry.AtomRegistry,
   { orgSlug, slug }: ProjectParams,
   id: TicketId
-) =>
-  [
-    preloadKey(ticketQuery(ticketRequest(orgSlug, slug, id))),
-    preloadKey(commentsQuery(commentsRequest(orgSlug, slug, id)))
-  ].every(
-    (key) =>
-      key !== null &&
-      (registry.getNodes().has(key) || registry.preloadedSerializable.has(key))
+) => {
+  const contentKey = ticketContentKey({ orgSlug, slug, id })
+  const detailKey = querySerializationKey("tickets", "get", contentKey)
+  const commentsKey = querySerializationKey(
+    "ticketComments",
+    "list",
+    contentKey
   )
+  return (
+    (registry.getNodes().has(detailKey) ||
+      registry.preloadedSerializable.has(detailKey)) &&
+    (registry.getNodes().has(commentsKey) ||
+      registry.preloadedSerializable.has(commentsKey))
+  )
+}
 
 const requestFill = (
   registry: AtomRegistry.AtomRegistry,
@@ -308,9 +445,22 @@ export const fillTicketWindow = (
   }
 }
 
-const rowFills = new WeakMap<AtomRegistry.AtomRegistry, number>()
+const rowFills = new WeakMap<
+  AtomRegistry.AtomRegistry,
+  { timer: number; version: number }
+>()
 
-const fillKept = (registry: AtomRegistry.AtomRegistry) => {
+const fillKept = (
+  registry: AtomRegistry.AtomRegistry,
+  expectedVersion: number
+) => {
+  const entry = rowFills.get(registry)
+  if (entry === undefined) return
+  if (entry.version !== expectedVersion) {
+    const nextVersion = entry.version
+    entry.timer = window.setTimeout(() => fillKept(registry, nextVersion), 300)
+    return
+  }
   rowFills.delete(registry)
   for (const { params, ids } of stateOf(registry).kept.values())
     fillTicketContent(registry, params, ids)
@@ -323,11 +473,16 @@ export const showTicketRow = (
 ) => {
   const kept = keptIn(registry, params)
   kept.add(id)
-  window.clearTimeout(rowFills.get(registry))
-  rowFills.set(
-    registry,
-    window.setTimeout(() => fillKept(registry), 300)
-  )
+  const existing = rowFills.get(registry)
+  if (existing !== undefined) {
+    existing.version += 1
+  } else {
+    const version = 1
+    rowFills.set(registry, {
+      version,
+      timer: window.setTimeout(() => fillKept(registry, version), 300)
+    })
+  }
   return () => {
     kept.delete(id)
   }
