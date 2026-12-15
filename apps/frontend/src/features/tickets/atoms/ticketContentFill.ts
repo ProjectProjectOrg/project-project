@@ -272,7 +272,6 @@ const childrenInMemory = (
     ticketContentKey({ orgSlug, slug, id })
   )
   const node = registry.getNodes().get(key)
-  // A card's own query may still be on its first request.
   if (node !== undefined)
     return Option.exists(
       node.valueOption(),
