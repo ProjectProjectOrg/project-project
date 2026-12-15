@@ -234,8 +234,7 @@ const childrenFill = Atom.family((req: FillRequest) =>
       for (const line of lines) {
         if (
           !TicketContentLine.guards.Found(line) ||
-          !TicketContent.guards.Children(line.content) ||
-          changed.has(line.id)
+          !TicketContent.guards.Children(line.content)
         )
           continue
         const contentKey = ticketContentKey({ ...req.params, id: line.id })
@@ -250,7 +249,7 @@ const childrenFill = Atom.family((req: FillRequest) =>
               childTicketsRequest(req.params.orgSlug, req.params.slug, line.id),
               undefined
             ),
-          { fresh: true }
+          { fresh: !changed.has(line.id) }
         )
         if (key === null) continue
         const existing = preloaded.get(contentKey)
@@ -460,20 +459,15 @@ export const fillTicketWindow = (
   }
 }
 
-const rowFills = new WeakMap<
-  AtomRegistry.AtomRegistry,
-  { timer: number; version: number }
->()
+const ROW_FILL_DELAY = 300
+const rowFills = new WeakMap<AtomRegistry.AtomRegistry, { last: number }>()
 
-const fillKept = (
-  registry: AtomRegistry.AtomRegistry,
-  expectedVersion: number
-) => {
+const fillKept = (registry: AtomRegistry.AtomRegistry) => {
   const entry = rowFills.get(registry)
   if (entry === undefined) return
-  if (entry.version !== expectedVersion) {
-    const nextVersion = entry.version
-    entry.timer = window.setTimeout(() => fillKept(registry, nextVersion), 300)
+  const wait = entry.last + ROW_FILL_DELAY - performance.now()
+  if (wait > 0) {
+    window.setTimeout(() => fillKept(registry), wait)
     return
   }
   rowFills.delete(registry)
@@ -489,14 +483,10 @@ export const showTicketRow = (
   const kept = keptIn(registry, params)
   kept.add(id)
   const existing = rowFills.get(registry)
-  if (existing !== undefined) {
-    existing.version += 1
-  } else {
-    const version = 1
-    rowFills.set(registry, {
-      version,
-      timer: window.setTimeout(() => fillKept(registry, version), 300)
-    })
+  if (existing !== undefined) existing.last = performance.now()
+  else {
+    rowFills.set(registry, { last: performance.now() })
+    window.setTimeout(() => fillKept(registry), ROW_FILL_DELAY)
   }
   return () => {
     kept.delete(id)

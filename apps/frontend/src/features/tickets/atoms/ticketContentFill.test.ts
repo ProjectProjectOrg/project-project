@@ -363,7 +363,7 @@ it("does not count sub-tickets as loaded while a card's own request is out", () 
   registry.dispose()
 })
 
-it("doesn't keep sub-tickets whose parent changed while they loaded", async () => {
+it("keeps sub-tickets whose parent changed while they loaded, but refetches them on read", async () => {
   const fills: Array<(response: Response) => void> = []
   fetchStub.set(() => new Promise<Response>((resolve) => fills.push(resolve)))
   const registry = AtomRegistry.make()
@@ -388,6 +388,13 @@ it("doesn't keep sub-tickets whose parent changed while they loaded", async () =
     )
   )
   await loaded
-  expect(registry.preloadedSerializable.size).toBe(0)
+  expect(
+    hasAllChildrenInMemory(registry, { orgSlug: "acme", slug: "raced" }, [
+      parent
+    ])
+  ).toBe(true)
+  const view = childTickets(childTicketsRequest("acme", "raced", parent))
+  registry.mount(view)
+  await vi.waitFor(() => expect(fills).toHaveLength(2))
   registry.dispose()
 })
