@@ -362,3 +362,32 @@ it("does not count sub-tickets as loaded while a card's own request is out", () 
   ).toBe(false)
   registry.dispose()
 })
+
+it("doesn't keep sub-tickets whose parent changed while they loaded", async () => {
+  const fills: Array<(response: Response) => void> = []
+  fetchStub.set(() => new Promise<Response>((resolve) => fills.push(resolve)))
+  const registry = AtomRegistry.make()
+  const parent = TicketId.make("T-60")
+  const loaded = fillTicketChildren(
+    registry,
+    { orgSlug: "acme", slug: "raced" },
+    [parent]
+  )
+  await vi.waitFor(() => expect(fills).toHaveLength(1))
+  await invalidate(registry, Keys.ticket(projectScope("acme", "raced"), parent))
+  fills[0]?.(
+    Response.json(
+      encodeLines([
+        TicketContentLine.cases.Found.make({
+          id: parent,
+          content: TicketContent.cases.Children.make({
+            value: { items: [], nextCursor: null }
+          })
+        })
+      ])
+    )
+  )
+  await loaded
+  expect(registry.preloadedSerializable.size).toBe(0)
+  registry.dispose()
+})

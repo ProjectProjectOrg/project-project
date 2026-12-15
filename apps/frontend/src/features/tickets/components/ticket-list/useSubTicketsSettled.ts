@@ -26,18 +26,22 @@ const parentIdsOf = (tickets: ReadonlyArray<Ticket>) => {
 function useSettledParents(
   enabled: boolean,
   hasSnapshot: boolean,
-  parents: ReadonlyArray<TicketId>
+  parents: ReadonlyArray<TicketId>,
+  settles: "per-project" | "per-parents"
 ) {
   const registry = use(RegistryContext)
   const { orgSlug, slug } = useProjectRoute()
-  const scopeKey = `${orgSlug}/${slug}`
-  const [settledScope, setSettledScope] = useState<string | null>(null)
+  const settleKey =
+    settles === "per-project"
+      ? `${orgSlug}/${slug}`
+      : `${orgSlug}/${slug}:${parents.join(",")}`
+  const [settledKey, setSettledKey] = useState<string | null>(null)
   const readyInMemory =
     enabled &&
     hasSnapshot &&
     (parents.length === 0 ||
       hasAllChildrenInMemory(registry, { orgSlug, slug }, parents))
-  if (readyInMemory && settledScope !== scopeKey) setSettledScope(scopeKey)
+  if (readyInMemory && settledKey !== settleKey) setSettledKey(settleKey)
 
   useEffect(() => {
     if (!enabled || !hasSnapshot || parents.length === 0) return undefined
@@ -45,14 +49,14 @@ function useSettledParents(
     const pending = fillTicketChildren(registry, { orgSlug, slug }, parents)
     if (pending === null) return undefined
     void pending.then(() => {
-      if (active) setSettledScope(scopeKey)
+      if (active) setSettledKey(settleKey)
     })
     return () => {
       active = false
     }
-  }, [enabled, hasSnapshot, parents, registry, orgSlug, slug, scopeKey])
+  }, [enabled, hasSnapshot, parents, registry, orgSlug, slug, settleKey])
 
-  return !enabled || settledScope === scopeKey || readyInMemory
+  return !enabled || settledKey === settleKey || readyInMemory
 }
 
 export function useSubTicketsSettled(
@@ -72,7 +76,7 @@ export function useSubTicketsSettled(
     )
     return parentIdsOf(tickets)
   }, [enabled, snapshot, statuses])
-  return useSettledParents(enabled, snapshot !== null, parents)
+  return useSettledParents(enabled, snapshot !== null, parents, "per-parents")
 }
 
 export function useBoardSubTicketsSettled(
@@ -83,5 +87,10 @@ export function useBoardSubTicketsSettled(
     () => (expandedByDefault && tickets !== null ? parentIdsOf(tickets) : []),
     [expandedByDefault, tickets]
   )
-  return useSettledParents(expandedByDefault, tickets !== null, parents)
+  return useSettledParents(
+    expandedByDefault,
+    tickets !== null,
+    parents,
+    "per-project"
+  )
 }

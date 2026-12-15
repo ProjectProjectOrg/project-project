@@ -209,17 +209,33 @@ const contentFill = Atom.family((req: FillRequest) =>
 const childrenFill = Atom.family((req: FillRequest) =>
   Api.runtime.fn(
     Effect.fnUntraced(function* (_: void, get: Atom.FnContext) {
+      const reactivity = yield* Reactivity.Reactivity
+      const scope = projectScope(req.params.orgSlug, req.params.slug)
+      const changed = new Set<TicketId>()
+      const stops = req.ids.map((id) =>
+        reactivity.registerUnsafe(
+          [Keys.ticket(scope, id), Keys.projectResync(scope)],
+          () => changed.add(id)
+        )
+      )
       const lines = yield* Api.use((client) =>
         client.tickets.content({
           params: req.params,
           payload: { ids: req.ids, kinds: ["Children"] }
         })
+      ).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            for (const stop of stops) stop()
+          })
+        )
       )
       const { preloaded } = stateOf(get.registry)
       for (const line of lines) {
         if (
           !TicketContentLine.guards.Found(line) ||
-          !TicketContent.guards.Children(line.content)
+          !TicketContent.guards.Children(line.content) ||
+          changed.has(line.id)
         )
           continue
         const contentKey = ticketContentKey({ ...req.params, id: line.id })
