@@ -2,7 +2,8 @@ import {
   TicketContent,
   TicketContentLine,
   TicketDetail,
-  TicketId
+  TicketId,
+  TicketListPage
 } from "@pp/shared"
 import { makeTicketDetail } from "@pp/shared/tickets/testing"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -16,12 +17,19 @@ import { Keys, projectScope, type ReactivityKey } from "@/api/keys"
 import { stubFetch } from "@/api/testFetch"
 import { fireMutation } from "@/api/viewMutation"
 
-import { fillTicketContent, fillTicketWindow } from "./ticketContentFill"
+import { childTickets, childTicketsRequest } from "./childTickets"
+import {
+  fillTicketChildren,
+  fillTicketContent,
+  fillTicketWindow,
+  hasAllChildrenInMemory
+} from "./ticketContentFill"
 import { ticketDetail, ticketRequest } from "./ticketDetail"
 
 const ticket = makeTicketDetail()
 const encodeLines = Schema.encodeSync(Schema.Array(TicketContentLine))
 const encodeDetail = Schema.encodeSync(TicketDetail)
+const encodePage = Schema.encodeSync(TicketListPage)
 const fetchStub = stubFetch()
 
 beforeAll(() => {
@@ -235,5 +243,202 @@ it("never shows a preloaded body from before an org library change", async () =>
   )
   await vi.waitFor(() => expect(titles).toContain("after"))
   expect(titles).not.toContain("before")
+  registry.dispose()
+})
+
+it("batches expanded board sub-tickets into one request without revalidating on mount", async () => {
+  const requests: Array<{ method: string; url: string; body: string }> = []
+  const child = makeTicketDetail({
+    id: TicketId.make("T-201"),
+    title: "Sub-ticket"
+  })
+  fetchStub.set(async (input, init) => {
+    const req = new Request(input, init)
+    const body = req.method === "POST" ? await req.text() : ""
+    requests.push({ method: req.method, url: req.url, body })
+    return Response.json(
+      encodeLines([
+        TicketContentLine.cases.Found.make({
+          id: TicketId.make("T-10"),
+          content: TicketContent.cases.Children.make({
+            value: {
+              items: [{ ticket: child, orderKey: "a0" }],
+              nextCursor: null
+            }
+          })
+        }),
+        TicketContentLine.cases.Found.make({
+          id: TicketId.make("T-11"),
+          content: TicketContent.cases.Children.make({
+            value: { items: [], nextCursor: null }
+          })
+        })
+      ])
+    )
+  })
+  const registry = AtomRegistry.make()
+  const params = { orgSlug: "acme", slug: "children" }
+  await fillTicketChildren(registry, params, [
+    TicketId.make("T-10"),
+    TicketId.make("T-11")
+  ])
+  expect(requests).toHaveLength(1)
+  expect(JSON.parse(requests[0].body)).toEqual({
+    ids: ["T-10", "T-11"],
+    kinds: ["Children"]
+  })
+  const view = childTickets(
+    childTicketsRequest("acme", "children", TicketId.make("T-10"))
+  )
+  registry.mount(view)
+  expect(registry.get(view)).toMatchObject({
+    _tag: "Success",
+    waiting: false,
+    value: [
+      expect.objectContaining({
+        ticket: expect.objectContaining({ id: "T-201" })
+      })
+    ]
+  })
+  expect(requests).toHaveLength(1)
+  registry.dispose()
+})
+
+const sub = (id: string) => ({
+  ticket: makeTicketDetail({ id: TicketId.make(id), title: id }),
+  orderKey: id
+})
+
+it("lets a newer fill replace preloaded sub-tickets nobody has read yet", async () => {
+  const responses = [[sub("T-301")], [sub("T-301"), sub("T-302")]]
+  let requests = 0
+  fetchStub.set(async () => {
+    const items = responses[Math.min(requests, 1)]
+    requests++
+    return Response.json(
+      encodeLines([
+        TicketContentLine.cases.Found.make({
+          id: TicketId.make("T-30"),
+          content: TicketContent.cases.Children.make({
+            value: { items, nextCursor: null }
+          })
+        })
+      ])
+    )
+  })
+  const registry = AtomRegistry.make()
+  const params = { orgSlug: "acme", slug: "fresh" }
+  await fillTicketChildren(registry, params, [TicketId.make("T-30")])
+  const first = [...registry.preloadedSerializable.values()]
+  fillTicketContent(registry, params, [TicketId.make("T-30")])
+  await vi.waitFor(() =>
+    expect([...registry.preloadedSerializable.values()]).not.toEqual(first)
+  )
+  const view = childTickets(
+    childTicketsRequest("acme", "fresh", TicketId.make("T-30"))
+  )
+  registry.mount(view)
+  await vi.waitFor(() =>
+    expect(registry.get(view)).toMatchObject({
+      _tag: "Success",
+      value: [
+        expect.objectContaining({
+          ticket: expect.objectContaining({ id: "T-301" })
+        }),
+        expect.objectContaining({
+          ticket: expect.objectContaining({ id: "T-302" })
+        })
+      ]
+    })
+  )
+  registry.dispose()
+})
+
+it("does not count sub-tickets as loaded while a card's own request is out", () => {
+  fetchStub.set(() => new Promise<Response>(() => {}))
+  const registry = AtomRegistry.make()
+  const id = TicketId.make("T-40")
+  registry.mount(childTickets(childTicketsRequest("acme", "waiting", id)))
+  expect(
+    hasAllChildrenInMemory(registry, { orgSlug: "acme", slug: "waiting" }, [id])
+  ).toBe(false)
+  registry.dispose()
+})
+
+it("keeps sub-tickets whose parent changed while they loaded, but refetches them on read", async () => {
+  const fills: Array<(response: Response) => void> = []
+  fetchStub.set(() => new Promise<Response>((resolve) => fills.push(resolve)))
+  const registry = AtomRegistry.make()
+  const parent = TicketId.make("T-60")
+  const loaded = fillTicketChildren(
+    registry,
+    { orgSlug: "acme", slug: "raced" },
+    [parent]
+  )
+  await vi.waitFor(() => expect(fills).toHaveLength(1))
+  await invalidate(registry, Keys.ticket(projectScope("acme", "raced"), parent))
+  fills[0]?.(
+    Response.json(
+      encodeLines([
+        TicketContentLine.cases.Found.make({
+          id: parent,
+          content: TicketContent.cases.Children.make({
+            value: { items: [], nextCursor: null }
+          })
+        })
+      ])
+    )
+  )
+  await loaded
+  expect(
+    hasAllChildrenInMemory(registry, { orgSlug: "acme", slug: "raced" }, [
+      parent
+    ])
+  ).toBe(true)
+  const view = childTickets(childTicketsRequest("acme", "raced", parent))
+  registry.mount(view)
+  await vi.waitFor(() => expect(fills).toHaveLength(2))
+  registry.dispose()
+})
+
+it("loads a parent's later sub-ticket pages before its batch settles", async () => {
+  const requests: Array<string> = []
+  fetchStub.set((input, init) => {
+    const req = new Request(input, init)
+    const cursor = new URL(req.url).searchParams.get("cursor")
+    requests.push(cursor === null ? req.method : `${req.method} ${cursor}`)
+    return Promise.resolve(
+      Response.json(
+        req.method === "POST"
+          ? encodeLines([
+              TicketContentLine.cases.Found.make({
+                id: TicketId.make("T-70"),
+                content: TicketContent.cases.Children.make({
+                  value: { items: [sub("T-701")], nextCursor: "c1" }
+                })
+              })
+            ])
+          : encodePage({ items: [sub("T-702")], nextCursor: null })
+      )
+    )
+  })
+  const registry = AtomRegistry.make()
+  const params = { orgSlug: "acme", slug: "paged" }
+  const parent = TicketId.make("T-70")
+  await fillTicketChildren(registry, params, [parent])
+  expect(requests).toEqual(["POST", "GET c1"])
+  const view = childTickets(childTicketsRequest("acme", "paged", parent))
+  registry.mount(view)
+  expect(registry.get(view)).toMatchObject({
+    _tag: "Success",
+    value: [
+      expect.objectContaining({
+        ticket: expect.objectContaining({ id: "T-701" })
+      }),
+      expect.objectContaining({
+        ticket: expect.objectContaining({ id: "T-702" })
+      })
+    ]
+  })
   registry.dispose()
 })
