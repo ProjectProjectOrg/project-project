@@ -56,8 +56,6 @@ export function useVisibleRows(
           ? rows(AHEAD, BEHIND)
           : rows(FIRST_PAINT, FIRST_PAINT)
       if (same(requested.current, next)) return
-      // A synchronous commit is on screen at once; any other is noted as
-      // rendered by the effect above.
       if (sync) {
         requested.current = next
         flushSync(() => setRange(next))
