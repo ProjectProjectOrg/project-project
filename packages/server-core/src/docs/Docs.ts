@@ -29,7 +29,11 @@ import * as Random from "effect/Random"
 import * as Schema from "effect/Schema"
 
 import * as KeyedLock from "../locks/KeyedLock"
-import { markdownFileContent, parseMarkdownFile } from "../markdown/fileContent"
+import {
+  descriptionContent,
+  markdownFileContent,
+  parseMarkdownFile
+} from "../markdown/fileContent"
 import * as Markdown from "../markdown/Markdown"
 import type { TicketProject } from "../tickets/ticketProject"
 import { docTitleFromName, parentPath, renamedUnder } from "./docPaths"
@@ -328,7 +332,10 @@ const make = Effect.gen(function* () {
   ) {
     const file = docFile(project, row.path)
     const parsed = yield* parse(file, yield* readFile(file))
-    return { ...summary(row), content: parsed.content } satisfies Doc
+    return {
+      ...summary(row),
+      content: descriptionContent(parsed.content)
+    } satisfies Doc
   })
 
   const list = Effect.fn("Docs.list")(function* () {
@@ -451,7 +458,7 @@ const make = Effect.gen(function* () {
         return {
           ...summary(row),
           title: input.title,
-          content: parsed.content
+          content: descriptionContent(parsed.content)
         } satisfies Doc
       })
     )

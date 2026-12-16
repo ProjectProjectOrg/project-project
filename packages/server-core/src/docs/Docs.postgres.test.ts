@@ -212,6 +212,7 @@ describe.skipIf(!databaseUrl)("Docs", () => {
           title: "Moving",
           content: "moved"
         })
+        yield* fs.makeDirectory(join(docsDir, "target"))
         yield* fs.writeFileString(join(docsDir, "target", "moving.md"), "hand")
         yield* docs.move(moving.id, { parentId: target.id })
         expect(
@@ -275,7 +276,7 @@ describe.skipIf(!databaseUrl)("Docs", () => {
           const dropped = tree.find((doc) => doc.title === "Dropped in")!
           const copy = tree.find((doc) => doc.title === "Aa copy")!
           expect(dropped.parentId).toBe(folder.id)
-          expect((yield* docs.get(dropped.id)).content).toBe("# Dropped in\n")
+          expect((yield* docs.get(dropped.id)).content).toBe("# Dropped in")
           expect(tree.find((doc) => doc.title === "Original")?.id).toBe(
             original.id
           )
