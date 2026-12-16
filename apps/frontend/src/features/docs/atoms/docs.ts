@@ -2,10 +2,12 @@ import type {
   CreateDocInput,
   DocId,
   DocSummary,
+  DocTextHit,
   DocTree,
   MoveDocInput,
   RenameDocInput
 } from "@pp/shared"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
 import { Keys, projectScope } from "@/api/keys"
@@ -30,6 +32,22 @@ const docsQuery = (req: DocsRequest) =>
 export const docsFor = Atom.family((req: DocsRequest) =>
   Atom.optimistic(docsQuery(req))
 )
+
+export const docTextSearch = Atom.family(
+  (req: Readonly<{ params: DocsRequest["params"]; q: string }>) =>
+    query("docs", "textSearch", {
+      params: req.params,
+      query: { q: req.q },
+      reactivityKeys: [Keys.docs(docsScope(req))],
+      timeToLive: 0
+    })
+)
+
+export const idleDocTextSearch: ReturnType<typeof docTextSearch> = Atom.make(
+  AsyncResult.success<ReadonlyArray<DocTextHit>>([])
+)
+
+export const idleDocs = Atom.make(AsyncResult.success<DocTree>({ docs: [] }))
 
 export type DocRequest = ReturnType<typeof docRequest>
 

@@ -24,6 +24,7 @@ export const guideText = [
     agentGuide.statuses,
     agentGuide.findingTickets,
     agentGuide.workingOnTicket,
+    agentGuide.docs,
     agentGuide.inbox,
     agentGuide.refining,
     agentGuide.writing,

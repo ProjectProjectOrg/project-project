@@ -14,6 +14,7 @@ import {
   ResolveCommentInput
 } from "../comments/Comment"
 import { CommentId } from "../comments/CommentId"
+import { Doc, DocId, DocTextHit, DocTitle, DocTree } from "../docs/Doc"
 import {
   AttachmentTooLarge,
   AttachmentTypeRejected,
@@ -36,6 +37,7 @@ import {
   BranchLinkConflict,
   CommentBodyInvalid,
   CommentThreadResolved,
+  DocConflict,
   EstimateUnitMismatch,
   EstimationOff,
   GitHubConnectionConflict,
@@ -88,7 +90,12 @@ import { Member, Project, ProjectDetail, Slug } from "../projects/Project"
 import { ProjectStatus } from "../statuses/Status"
 import { TicketSubscribers } from "../subscriptions/TicketSubscribers"
 import { Tag, TagName } from "../tags/Tag"
-import { TicketBodyEdits } from "../tickets/bodyEdits"
+import {
+  AppendEdit,
+  ReplaceTextEdit,
+  TICKET_BODY_EDITS_MAX,
+  TicketBodyEdits
+} from "../tickets/bodyEdits"
 import { MoveTicketInput, MoveTicketResult } from "../tickets/move"
 import {
   ArchiveTicketInput,
@@ -160,6 +167,23 @@ const projectSlug = Slug.annotate({
 const ticketId = TicketId.annotate({
   description: "A ticket id such as `T-12`."
 })
+const docId = DocId.annotate({
+  description: "A doc id such as `k3v9x2ab`, from `list_docs`."
+})
+const docParentId = Schema.NullOr(DocId).annotate({
+  description:
+    "The doc to put this one under, from `list_docs`, or null for a " +
+    "top-level doc."
+})
+const docContent = Schema.String.annotate({
+  description: "The doc's body as markdown, without frontmatter."
+})
+const DocBodyEdits = Schema.Array(
+  Schema.Union([ReplaceTextEdit, AppendEdit])
+).pipe(
+  Schema.check(Schema.isMinLength(1)),
+  Schema.check(Schema.isMaxLength(TICKET_BODY_EDITS_MAX))
+)
 const groupId = GroupId.annotate({ description: "A group id such as `G-3`." })
 const inboxEntryId = InboxEntryId.annotate({
   description: "An inbox entry id, from `list_inbox`."
@@ -211,6 +235,7 @@ export const ToolErrors = [
   BranchLinkConflict,
   CommentBodyInvalid,
   CommentThreadResolved,
+  DocConflict,
   EstimateUnitMismatch,
   EstimationOff,
   GitHubConnectionConflict,
@@ -753,6 +778,146 @@ export const Tools = Toolkit.make(
     },
     parameters: Schema.Struct({ orgSlug, projectSlug, id: ticketId }),
     success: DocFile
+  }),
+  defineTool("list_docs", {
+    title: "List docs",
+    hints: reads,
+    description:
+      "List the project's docs: its written pages, separate from tickets. " +
+      "Returns every doc's `id`, `title` and `parentId` (null at the top " +
+      "level), so the tree can be rebuilt from it. Read one with `get_doc`.",
+    cli: {
+      command: ["docs", "list"],
+      summary: "List a project's docs."
+    },
+    parameters: Schema.Struct({ orgSlug, projectSlug }),
+    success: DocTree
+  }),
+  defineTool("search_docs", {
+    title: "Search docs",
+    hints: reads,
+    description:
+      "Search the project's docs by title and content. Returns ranked " +
+      "matches with the doc's id and title; content matches include a " +
+      "snippet with highlight ranges. Returns up to `limit` results " +
+      "(default 20, maximum 50). Read a doc with `get_doc`.",
+    cli: {
+      command: ["docs", "search"],
+      args: ["q"],
+      summary: "Search doc titles and content."
+    },
+    parameters: TicketTextSearchQuery.pipe(
+      Schema.fieldsAssign({ orgSlug, projectSlug }),
+      Schema.toType
+    ),
+    success: Schema.Array(DocTextHit)
+  }),
+  defineTool("get_doc", {
+    title: "Get doc",
+    hints: reads,
+    description:
+      "Read a doc: its title, its `parentId` and its markdown `content`. " +
+      "Find doc ids with `list_docs` or `search_docs`.",
+    cli: {
+      command: ["docs", "get"],
+      args: ["id"],
+      summary: "Read a doc."
+    },
+    parameters: Schema.Struct({ orgSlug, projectSlug, id: docId }),
+    success: Doc
+  }),
+  defineTool("create_doc", {
+    title: "Create doc",
+    hints: {
+      readOnly: false,
+      destructive: false,
+      idempotent: false,
+      openWorld: false
+    },
+    description:
+      "Create a doc with a title and markdown content, at the top level or " +
+      "under another doc (`parentId`). Returns the new doc with its `id`. " +
+      "A parent too many levels deep fails with `DocConflict`.",
+    cli: {
+      command: ["docs", "create"],
+      summary: "Create a doc."
+    },
+    parameters: Schema.Struct({
+      orgSlug,
+      projectSlug,
+      title: DocTitle,
+      content: Schema.optional(docContent),
+      parentId: Schema.optional(docParentId)
+    }),
+    success: Doc
+  }),
+  defineTool("update_doc", {
+    title: "Update doc",
+    hints: {
+      readOnly: false,
+      destructive: true,
+      idempotent: false,
+      openWorld: false
+    },
+    description:
+      "Rename a doc, change its content, or both. Read it with `get_doc` " +
+      "first.\n\n" +
+      "`edits` changes part of the content and is the safe way to edit a " +
+      "doc people may be writing in. Each entry runs in order against the " +
+      "doc's latest text, including what others wrote after you read it: " +
+      '`{ kind: "replace", oldText, newText, replaceAll? }` replaces exact ' +
+      "text (it must match once, or set `replaceAll`); " +
+      '`{ kind: "append", text }` adds markdown at the end. If any edit ' +
+      "fails, nothing is saved and `BodyEditFailed` names the edit's " +
+      "index.\n\n" +
+      "`content` replaces the whole doc, for a rewrite. Anything others " +
+      "changed since you read the doc is replaced too, so read it right " +
+      "before. Typing that arrives while your write lands is kept. " +
+      "`edits` can't be combined with `content`. Returns the updated doc.",
+    cli: {
+      command: ["docs", "update"],
+      args: ["id"],
+      summary: "Rename a doc or replace its content."
+    },
+    parameters: Schema.Struct({
+      orgSlug,
+      projectSlug,
+      id: docId,
+      title: Schema.optional(DocTitle),
+      content: Schema.optional(docContent),
+      edits: Schema.optional(DocBodyEdits).annotate({
+        description:
+          'Edits to the content, run in order: `{ kind: "replace", ' +
+          'oldText, newText, replaceAll? }` or `{ kind: "append", text }`. ' +
+          "Can't be combined with `content`."
+      })
+    }),
+    success: Doc
+  }),
+  defineTool("move_doc", {
+    title: "Move doc",
+    hints: {
+      readOnly: false,
+      destructive: false,
+      idempotent: true,
+      openWorld: false
+    },
+    description:
+      "Move a doc, with the docs under it, under another doc or to the top " +
+      "level (`parentId` null). Moving a doc under itself or one of its own " +
+      "docs fails with `DocConflict`. Returns the moved doc.",
+    cli: {
+      command: ["docs", "move"],
+      args: ["id"],
+      summary: "Move a doc under another doc or to the top level."
+    },
+    parameters: Schema.Struct({
+      orgSlug,
+      projectSlug,
+      id: docId,
+      parentId: docParentId
+    }),
+    success: Doc
   }),
   defineTool("list_blocks", {
     title: "List blocks",

@@ -3,6 +3,8 @@ import * as TicketDescriptionHistory from "@pp/server-core/activity/TicketDescri
 import * as AttachmentUploads from "@pp/server-core/attachments/AttachmentUploads"
 import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
 import * as Comments from "@pp/server-core/comments/Comments"
+import * as Docs from "@pp/server-core/docs/Docs"
+import * as DocRooms from "@pp/server-core/docs/rooms/DocRooms"
 import * as ProjectGitAutomation from "@pp/server-core/git/ProjectGitAutomation"
 import * as TicketGit from "@pp/server-core/git/TicketGit"
 import * as GroupDocs from "@pp/server-core/groups/GroupDocs"
@@ -22,6 +24,7 @@ import * as TicketIndex from "@pp/server-core/tickets/TicketIndex"
 import * as TicketIndexMaintenance from "@pp/server-core/tickets/TicketIndexMaintenance"
 import * as TicketQueries from "@pp/server-core/tickets/TicketQueries"
 import {
+  ActivityActor,
   blockLookupFor,
   expandTypeKeepingHints,
   applyTicketBodyEdits,
@@ -64,6 +67,7 @@ import {
 import type { Tool } from "effect/ai"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Match from "effect/Match"
 import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 
@@ -332,6 +336,82 @@ const get_ticket_doc = (input: {
     const docs = yield* TicketDocs.TicketDocs
     return yield* docs.readRaw(input.orgSlug, input.projectSlug, input.id)
   })
+
+const list_docs = (_input: { orgSlug: string; projectSlug: string }) =>
+  Effect.flatMap(Docs.Docs, (docs) => docs.list())
+
+const search_docs = (
+  input: typeof Tools.tools.search_docs.parametersSchema.Type
+) => Effect.flatMap(Docs.Docs, (docs) => docs.search(input))
+
+const get_doc = (input: typeof Tools.tools.get_doc.parametersSchema.Type) =>
+  Effect.flatMap(Docs.Docs, (docs) => docs.get(input.id))
+
+const create_doc = (
+  input: typeof Tools.tools.create_doc.parametersSchema.Type
+) =>
+  Effect.flatMap(Docs.Docs, (docs) =>
+    docs.create({
+      parentId: input.parentId ?? null,
+      title: input.title,
+      content: input.content ?? ""
+    })
+  )
+
+const writerName = Match.type<ActivityActor["Service"]>().pipe(
+  Match.discriminatorsExhaustive("kind")({
+    agent: (actor) => `agent:${actor.userId}:${actor.clientId}`,
+    user: (actor) => `user:${actor.userId}`,
+    system: (actor) => `system:${actor.source}`
+  })
+)
+
+const contentChange = (
+  input: typeof Tools.tools.update_doc.parametersSchema.Type
+) => {
+  const { content, edits } = input
+  if (edits !== undefined)
+    return Effect.flatMap((saved: string) => {
+      const result = applyTicketBodyEdits(saved, edits)
+      return Result.isFailure(result)
+        ? Effect.fail(new BodyEditFailed(result.failure))
+        : Effect.succeed(result.success)
+    })
+  if (content !== undefined) return () => Effect.succeed(content)
+  return undefined
+}
+
+const update_doc = (
+  input: typeof Tools.tools.update_doc.parametersSchema.Type
+) =>
+  Effect.gen(function* () {
+    if (input.content !== undefined && input.edits !== undefined)
+      return yield* new Validation({ reason: "edits_with_content" })
+    const docs = yield* Docs.Docs
+    if (input.title !== undefined)
+      yield* docs.rename(input.id, { title: input.title })
+    const change = contentChange(input)
+    if (change !== undefined) {
+      const rooms = yield* DocRooms.DocRooms
+      const scope = yield* ProjectScope
+      yield* rooms.edit(
+        {
+          orgSlug: scope.orgSlug,
+          slug: scope.slug,
+          projectId: scope.projectId
+        },
+        input.id,
+        change,
+        writerName(yield* ActivityActor)
+      )
+    }
+    return yield* docs.get(input.id)
+  })
+
+const move_doc = (input: typeof Tools.tools.move_doc.parametersSchema.Type) =>
+  Effect.flatMap(Docs.Docs, (docs) =>
+    docs.move(input.id, { parentId: input.parentId })
+  )
 
 const list_blocks = (_input: { orgSlug: string; projectSlug: string }) =>
   Effect.gen(function* () {
@@ -797,6 +877,12 @@ export const ToolHandlersLive = Tools.toLayer(
         { ticket: ["read"], github: ["read"] },
         get_ticket_doc
       ),
+      list_docs: run.project({ docs: ["read"] }, list_docs),
+      search_docs: run.project({ docs: ["read"] }, search_docs),
+      get_doc: run.project({ docs: ["read"] }, get_doc),
+      create_doc: run.project({ docs: ["write"] }, create_doc),
+      update_doc: run.project({ docs: ["write"] }, update_doc),
+      move_doc: run.project({ docs: ["write"] }, move_doc),
       list_blocks: run.project({ ticket: ["read"] }, list_blocks),
       list_types: run.project({ ticket: ["read"] }, list_types),
       create_ticket: run.project({ ticket: ["create"] }, create_ticket),

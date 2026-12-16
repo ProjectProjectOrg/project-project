@@ -498,6 +498,7 @@
   "project_detail_tab_sprints_current": "Current",
   "project_docs_collapse": "Hide subpages of {title}",
   "project_docs_command_create": "New page",
+  "project_docs_command_open": "Open doc",
   "project_docs_delete": "Delete",
   "project_docs_delete_doc_confirm": "Delete {title} and its subpages?",
   "project_docs_deleting": "Deleting…",

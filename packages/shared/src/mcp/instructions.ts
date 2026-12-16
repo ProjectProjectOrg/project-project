@@ -48,6 +48,17 @@ export const agentGuide = {
     "Move the status yourself with `update_ticket` only for steps that " +
     "no status's `setBy` covers. Never set a status by hand that " +
     "automation sets, such as the one set by `pr_merged`.",
+  docs:
+    "Docs are the project's written pages, separate from tickets: specs, " +
+    "decisions, how-tos. Each has a title and markdown content and can " +
+    "sit under another doc. Find them with `list_docs` (the whole tree) " +
+    "or `search_docs` (titles and content), and read one with `get_doc`. " +
+    "Write with `create_doc`, `update_doc` and `move_doc`. To change a " +
+    "doc, read it, then pass `update_doc` `edits` that replace the exact " +
+    "text you're changing: they apply to the doc's latest text, so what " +
+    "people wrote in the meantime is kept. Send the whole `content` only " +
+    "for a rewrite. Keep the docs a ticket relies on current as part of " +
+    "the work.",
   inbox:
     "Your inbox: when asked what needs attention, call `list_inbox` " +
     "for the org. Each entry is one thing to clear: an assignment, a " +
@@ -108,6 +119,7 @@ export const MCP_INSTRUCTIONS = [
   agentGuide.statuses,
   agentGuide.findingTickets,
   agentGuide.workingOnTicket,
+  agentGuide.docs,
   agentGuide.inbox,
   agentGuide.refining,
   agentGuide.writing,

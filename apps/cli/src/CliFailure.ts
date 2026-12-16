@@ -49,6 +49,7 @@ const exitCodeByError: Readonly<
   InvalidBlocks: ExitCode.invalidInput,
   BodyEditFailed: ExitCode.invalidInput,
   TicketMoveRejected: ExitCode.invalidInput,
+  DocConflict: ExitCode.invalidInput,
   SprintInvalid: ExitCode.invalidInput,
   CommentBodyInvalid: ExitCode.invalidInput,
   UploadFailed: ExitCode.invalidInput,

@@ -1,5 +1,7 @@
 import * as Schema from "effect/Schema"
 
+import { TicketTextSnippet } from "../tickets/TicketTextSearch"
+
 const FORBIDDEN_CHARACTER = /[\\/:*?"<>|\p{Cc}]/u
 const NAME_MAX_BYTES = 200
 const SLUG_MAX_LENGTH = 60
@@ -79,3 +81,16 @@ export type RenameDocInput = typeof RenameDocInput.Type
 
 export const MoveDocInput = Schema.Struct({ parentId: ParentId })
 export type MoveDocInput = typeof MoveDocInput.Type
+
+export const DocTextHit = Schema.Struct({
+  id: DocId,
+  title: DocTitle,
+  match: Schema.Union([
+    Schema.Struct({ where: Schema.Literal("title") }),
+    Schema.Struct({
+      where: Schema.Literal("content"),
+      snippet: TicketTextSnippet
+    })
+  ])
+})
+export type DocTextHit = typeof DocTextHit.Type

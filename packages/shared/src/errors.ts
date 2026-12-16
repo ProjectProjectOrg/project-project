@@ -30,6 +30,7 @@ export const ValidationReason = Schema.Literals([
   "position_is_self",
   "split_needs_two_results",
   "edits_with_body",
+  "edits_with_content",
   "invalid_cursor",
   "remove_self",
   "role_not_found",
