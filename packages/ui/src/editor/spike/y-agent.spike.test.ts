@@ -2,7 +2,7 @@
 import { createYDoc, createYWriter, editYState } from "@lexical/y/headless"
 import { describe, expect, it } from "vitest"
 
-import { $replaceAll, $replaceChangedBlocks } from "./agent-write"
+import { $applyMarkdown, $replaceAll, $replaceChangedBlocks } from "./agent-write"
 import {
   Y,
   clientMarkdown,
@@ -79,6 +79,50 @@ describe("an agent rewrites the doc's markdown while someone types elsewhere", (
       () => $replaceChangedBlocks(fixture),
       { writer: createYWriter("agent:claude") }
     )
+    expect(result.update).toBeNull()
+  })
+})
+
+describe("an agent's markdown applied in place, rebuilding only the text of changed lines", () => {
+  it("keeps typing in another item of a list the agent changed where it was typed", async () => {
+    const { client, agentWrites, sync } = room()
+    typeAt(client.editor, "Should a doc's history show agent edits", " TYPEDBYCLIENT")
+    agentWrites(() => $applyMarkdown(agentFixture))
+    const out = await sync()
+    expect(out).toContain("The agent thinks")
+    expect(out).toContain("2. Should a doc's history show agent edits TYPEDBYCLIENT apart from people's?")
+    expect(out).toContain("1. Do docs get named blocks")
+  })
+
+  it("keeps typing in the same paragraph as the agent's change where it was typed", async () => {
+    const { client, agentWrites, sync } = room()
+    typeAt(client.editor, "nobody should have to ask twice", " TYPEDBYCLIENT")
+    agentWrites(() =>
+      $applyMarkdown(fixture.replace("the long-lived writing", "the lasting writing"))
+    )
+    const out = await sync()
+    expect(out).toContain(
+      "Docs are the lasting writing of a project: scope, decisions, onboarding and the things nobody should have to ask twice TYPEDBYCLIENT. Tickets say"
+    )
+  })
+
+  it("keeps typing in a table cell while the agent changes another row", async () => {
+    const { client, agentWrites, sync } = room()
+    typeAt(client.editor, "Tester", " TYPEDBYCLIENT")
+    agentWrites(() =>
+      $applyMarkdown(
+        fixture.replace("| Client          |  yes |  no  |", "| Client          |  no  |  no  |")
+      )
+    )
+    const out = await sync()
+    expect(out).toMatch(/\| Tester TYPEDBYCLIENT +\| +yes \| +yes \| +no +\| +no \|/)
+    expect(out).toMatch(/\| Client +\| +no +\| +no +\| +no +\| +no \|/)
+  })
+
+  it("an unchanged rewrite writes nothing", () => {
+    const result = editYState(seed(fixture), config, () => $applyMarkdown(fixture), {
+      writer: createYWriter("agent:claude")
+    })
     expect(result.update).toBeNull()
   })
 })
