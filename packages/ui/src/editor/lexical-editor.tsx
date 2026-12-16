@@ -15,11 +15,11 @@ import {
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
 import { ContentEditable } from "@lexical/react/LexicalContentEditable"
 import { EditorRefPlugin } from "@lexical/react/LexicalEditorRefPlugin"
-import { LexicalExtensionComposer } from "@lexical/react/LexicalExtensionComposer"
 import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin"
 import { RichTextExtension } from "@lexical/rich-text"
 import { TableExtension } from "@lexical/table"
 import { mergeRegister } from "@lexical/utils"
+import { yCollab } from "@lexical/y"
 import { EMPTY_LAYER, resolveLibrary } from "@pp/shared"
 import { useDebouncer } from "@tanstack/react-pacer"
 import * as Effect from "effect/Effect"
@@ -38,7 +38,7 @@ import {
   useMemo,
   useRef,
   useState,
-  type RefObject
+  type ComponentProps
 } from "react"
 import { flushSync } from "react-dom"
 
@@ -72,6 +72,7 @@ import {
   AUTO_LINK_MATCHERS,
   type AttachmentsTarget
 } from "./editor-transformers"
+import { ExtensionComposer } from "./extension-composer"
 import { FigmaExtension } from "./figma/figma-extension"
 import { FigmaPlugin } from "./figma/figma-plugin"
 import { formattingToolbarLabels } from "./formatting-toolbar-labels"
@@ -121,8 +122,9 @@ export interface LexicalEditorProps {
   size?: MarkdownSize
   attachments?: AttachmentsTarget
   blocks?: EditorBlocks
-  editorRef?: RefObject<LexicalEditorType | null>
+  editorRef?: ComponentProps<typeof EditorRefPlugin>["editorRef"]
   editable?: boolean
+  collab?: Parameters<typeof yCollab>[0]
 }
 
 function LinkBlurActivationPlugin() {
@@ -202,10 +204,12 @@ export function LexicalEditor({
   attachments,
   blocks,
   editorRef,
-  editable = true
+  editable = true,
+  collab
 }: LexicalEditorProps) {
   const [extension] = useState(() => {
     const initialMarkdown = markdown
+    const initialCollab = collab
     const initialAutoFocus = autoFocus
     const mode = blocks?.mode
     return defineExtension({
@@ -216,14 +220,16 @@ export function LexicalEditor({
       onError: (error) => {
         Effect.runFork(Effect.logError("[Lexical]", error))
       },
-      $initialEditorState: () => {
-        $convertFromMarkdownString(initialMarkdown)
-        const root = $getRoot()
-        const last = root.getLastChild()
-        if (!last || last.getType() !== "paragraph") {
-          root.append($createParagraphNode())
-        }
-      },
+      $initialEditorState: initialCollab
+        ? null
+        : () => {
+            $convertFromMarkdownString(initialMarkdown)
+            const root = $getRoot()
+            const last = root.getLastChild()
+            if (!last || last.getType() !== "paragraph") {
+              root.append($createParagraphNode())
+            }
+          },
       dependencies: [
         MarkdownExtension,
         RichTextExtension,
@@ -232,7 +238,7 @@ export function LexicalEditor({
           hasCellBackgroundColor: false,
           hasHorizontalScroll: true
         }),
-        HistoryExtension,
+        initialCollab ? yCollab(initialCollab) : HistoryExtension,
         ListExtension,
         CheckListExtension,
         ChecklistClickExtension,
@@ -262,7 +268,10 @@ export function LexicalEditor({
           : configExtension(TicketBlockMarkdownExtension, {
               emptyAsReference: mode === "template"
             }),
-        ...(attachments === undefined ? [] : [AttachmentExtension]),
+        // A room refuses clients missing any of its nodes, so attachments register even without uploads.
+        ...(attachments === undefined && initialCollab === undefined
+          ? []
+          : [AttachmentExtension]),
         configExtension(AutoFocusExtension, {
           defaultSelection:
             initialAutoFocus === "start" ? "rootStart" : "rootEnd",
@@ -422,7 +431,7 @@ export function LexicalEditor({
       )}
     >
       <EditorBlocksProvider blocks={blocks}>
-        <LexicalExtensionComposer extension={extension} contentEditable={null}>
+        <ExtensionComposer extension={extension}>
           <div className="relative">
             <ContentEditable
               className={cn(
@@ -488,20 +497,22 @@ export function LexicalEditor({
               mode="basic"
             />
           )}
-          <OnChangePlugin
-            onChange={(editorState, editor) => {
-              editorInstanceRef.current = editor
-              exportPendingRef.current = true
-              const blank = editorState.read(() => !$hasText(), { editor })
-              if (blank || !HAS_TEXT.test(liveRef.current)) exportDraft()
-              else if (onDraftChangeRef.current !== undefined)
-                exportDebouncer.maybeExecute()
-              showStatus()
-              scheduleRef.current()
-            }}
-            ignoreSelectionChange
-          />
-        </LexicalExtensionComposer>
+          {collab === undefined ? (
+            <OnChangePlugin
+              onChange={(editorState, editor) => {
+                editorInstanceRef.current = editor
+                exportPendingRef.current = true
+                const blank = editorState.read(() => !$hasText(), { editor })
+                if (blank || !HAS_TEXT.test(liveRef.current)) exportDraft()
+                else if (onDraftChangeRef.current !== undefined)
+                  exportDebouncer.maybeExecute()
+                showStatus()
+                scheduleRef.current()
+              }}
+              ignoreSelectionChange
+            />
+          ) : null}
+        </ExtensionComposer>
       </EditorBlocksProvider>
     </div>
   )

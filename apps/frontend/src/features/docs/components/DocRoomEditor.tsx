@@ -1,0 +1,169 @@
+import { getExtensionDependencyFromEditor } from "@lexical/extension"
+import { createYDoc, YCollabExtension } from "@lexical/y"
+import { DOC_SCHEMA_VERSION } from "@pp/ui/editor/doc-nodes"
+import { LexicalEditor } from "@pp/ui/editor/lexical-editor"
+import { $getRoot, type LexicalEditor as LexicalEditorType } from "lexical"
+import { useEffect, useEffectEvent, useMemo, useState } from "react"
+
+import { DocPresence } from "@/features/docs/components/DocPresence"
+import {
+  connectDocRoom,
+  type DocRoomStatus
+} from "@/features/docs/lib/docRoomConnection"
+import { m } from "@/paraglide/messages"
+
+type Member = Parameters<typeof DocPresence>[0]["members"][number]
+
+export function DocRoomEditor({
+  url,
+  userId,
+  members,
+  canEdit
+}: Readonly<{
+  url: string
+  userId: string
+  members: ReadonlyArray<Member>
+  canEdit: boolean
+}>) {
+  const [mount, setMount] = useState(0)
+  const [unsent, setUnsent] = useState<string | null>(null)
+  return (
+    <>
+      {unsent === null ? null : (
+        <UnsentEdits text={unsent} onDismiss={() => setUnsent(null)} />
+      )}
+      <RoomEditor
+        key={mount}
+        url={url}
+        userId={userId}
+        members={members}
+        canEdit={canEdit}
+        onReload={(text) => {
+          if (text !== null) setUnsent(text)
+          setMount((count) => count + 1)
+        }}
+        onSynced={(text) =>
+          setUnsent((current) => (current === text ? null : current))
+        }
+      />
+    </>
+  )
+}
+
+function RoomEditor({
+  url,
+  userId,
+  members,
+  canEdit,
+  onReload,
+  onSynced
+}: Readonly<{
+  url: string
+  userId: string
+  members: ReadonlyArray<Member>
+  canEdit: boolean
+  onReload: (unsent: string | null) => void
+  onSynced: (text: string) => void
+}>) {
+  const [doc] = useState(() => createYDoc())
+  const [editor, setEditor] = useState<LexicalEditorType | null>(null)
+  const collab = useMemo(
+    () =>
+      editor === null
+        ? null
+        : getExtensionDependencyFromEditor(editor, YCollabExtension).output
+            .collab,
+    [editor]
+  )
+  const [status, setStatus] = useState<DocRoomStatus>({ kind: "connecting" })
+  const [canWrite, setCanWrite] = useState(false)
+  const reload = useEffectEvent(onReload)
+  const synced = useEffectEvent(onSynced)
+
+  useEffect(() => {
+    if (collab === null) return undefined
+    return connectDocRoom({
+      url,
+      doc,
+      collab,
+      presence: { userId },
+      onStatus: (next) => {
+        setStatus(next)
+        if (next.kind !== "synced") return
+        setCanWrite(next.canWrite)
+        synced(
+          editor?.getEditorState().read(() => $getRoot().getTextContent()) ?? ""
+        )
+      },
+      onReload: reload
+    })
+  }, [collab, doc, editor, url, userId])
+
+  if (status.kind === "deleted")
+    return (
+      <p className="px-3 py-2 text-muted-foreground">
+        {m.project_docs_room_deleted()}
+      </p>
+    )
+  if (status.kind === "refused")
+    return (
+      <p className="px-3 py-2 text-muted-foreground">
+        {m.project_docs_room_refused()}
+      </p>
+    )
+  return (
+    <div className="relative min-w-0 px-3 py-2">
+      {status.kind === "offline" ? (
+        <p className="mb-2 text-caption text-muted-foreground">
+          {m.project_docs_room_offline()}
+        </p>
+      ) : null}
+      {editor !== null && collab !== null && status.kind === "synced" ? (
+        <DocPresence
+          editor={editor}
+          collab={collab}
+          awareness={status.awareness}
+          members={members}
+        />
+      ) : null}
+      <LexicalEditor
+        markdown=""
+        editorRef={setEditor}
+        editable={canWrite && canEdit}
+        placeholder={m.project_docs_placeholder()}
+        collab={{
+          doc,
+          schemaVersion: DOC_SCHEMA_VERSION,
+          synced: false,
+          onStatus: () => {}
+        }}
+      />
+    </div>
+  )
+}
+
+function UnsentEdits({
+  text,
+  onDismiss
+}: Readonly<{ text: string; onDismiss: () => void }>) {
+  return (
+    <div className="mb-3 rounded-lg border p-3 text-caption">
+      <p className="mb-2">{m.project_docs_room_unsent()}</p>
+      <pre className="max-h-48 overflow-auto whitespace-pre-wrap text-muted-foreground">
+        {text}
+      </pre>
+      <div className="mt-2 flex gap-2">
+        <button
+          type="button"
+          className="underline"
+          onClick={() => void navigator.clipboard.writeText(text)}
+        >
+          {m.project_docs_room_unsent_copy()}
+        </button>
+        <button type="button" className="underline" onClick={onDismiss}>
+          {m.project_docs_room_unsent_dismiss()}
+        </button>
+      </div>
+    </div>
+  )
+}

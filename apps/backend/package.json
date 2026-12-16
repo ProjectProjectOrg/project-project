@@ -38,6 +38,7 @@
     "@pp/integration-t3code": "workspace:*",
     "@pp/server-core": "workspace:*",
     "@pp/shared": "workspace:*",
+    "@pp/ui": "workspace:*",
     "better-auth": "1.7.17",
     "better-call": "1.4.5",
     "drizzle-orm": "1.0.0-rc.5",
@@ -48,10 +49,14 @@
   },
   "devDependencies": {
     "@effect/vitest": "npm:@voila.dev/effect-bun-test@4.0.4",
+    "@lexical/y": "0.54.0",
     "@modelcontextprotocol/sdk": "^1.30.0",
     "@types/bun": "latest",
     "@types/pg": "^8.20.0",
+    "@y/protocols": "1.0.6-rc.1",
+    "@y/y": "14.0.0-rc.29",
     "ajv": "^8.20.0",
+    "lib0": "1.0.0-rc.37",
     "zod": "4.6.5"
   }
 }

@@ -104,6 +104,7 @@ import { ChangelogMediaRouteLive } from "./changelog/mediaRoute"
 import { ChangelogHandlerLive } from "./changelog/readChangelog"
 import { CliInstallRouteLive } from "./cli/InstallRoutes"
 import { CommentsHandlerLive } from "./comments/Handlers"
+import { DOC_ROOM_PATH, docRoomRoute } from "./docs/DocRoomRoute"
 import { DocsHandlerLive } from "./docs/DocsHandlers"
 import { EverhourHandlerLive } from "./everhour/Handlers"
 import { everhourWebhookRoutes } from "./everhour/WebhookRoutes"
@@ -560,6 +561,7 @@ export const RouteLive = Layer.mergeAll(
     attachmentRoutes
   ),
   HttpRouter.add("POST", "/api/attachment-uploads", attachmentUploadRoute),
+  HttpRouter.add("GET", DOC_ROOM_PATH, docRoomRoute),
   ChangelogMediaRouteLive,
   McpLive,
   ToolsRouteLive,

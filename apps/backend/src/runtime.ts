@@ -26,6 +26,7 @@ import * as AttachmentUploads from "@pp/server-core/attachments/AttachmentUpload
 import * as Bots from "@pp/server-core/bots/Bots"
 import * as Comments from "@pp/server-core/comments/Comments"
 import * as Docs from "@pp/server-core/docs/Docs"
+import * as DocRooms from "@pp/server-core/docs/rooms/DocRooms"
 import { OrgEmail } from "@pp/server-core/email/OrgEmail"
 import { Smtp } from "@pp/server-core/email/Smtp"
 import { FeedbackAttachments } from "@pp/server-core/feedback/FeedbackAttachments"
@@ -93,6 +94,7 @@ import * as AgentStarts from "./agents/AgentStarts"
 import { AuthenticationLive } from "./auth/Authentication"
 import { BetterAuthLive } from "./auth/BetterAuth"
 import { AuthInstanceLive } from "./auth/config"
+import { DocRoomEditorLive } from "./docs/DocRoomEditor"
 import { EverhourHostLive } from "./everhour/HostLive"
 import { FeedbackIntakeGuardLive } from "./feedback/FeedbackIntakeGuard"
 import { GitHubLive } from "./github/GitHubLive"
@@ -215,6 +217,9 @@ export const makeBackendServicesLive = <TE, TR, EE, ER, CE, CR>(
       Layer.provideMerge(
         ProjectImports.ProjectImportWorkflowLive.pipe(
           Layer.provideMerge(ProjectImports.layer),
+          Layer.provideMerge(
+            DocRooms.layer.pipe(Layer.provide(DocRoomEditorLive))
+          ),
           Layer.provideMerge(Docs.layer)
         )
       )

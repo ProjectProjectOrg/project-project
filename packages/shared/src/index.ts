@@ -116,3 +116,4 @@ export * from "./tickets/move"
 export * from "./tickets/references"
 
 export * from "./views/View"
+export * from "./docs/DocRoom"

@@ -4,14 +4,13 @@ import type {
   DocSummary,
   DocTree,
   MoveDocInput,
-  RenameDocInput,
-  UpdateDocInput
+  RenameDocInput
 } from "@pp/shared"
 import * as Atom from "effect/reactivity/Atom"
 
 import { Keys, projectScope } from "@/api/keys"
 import { query } from "@/api/query"
-import { replaceWith, viewMutation } from "@/api/viewMutation"
+import { viewMutation } from "@/api/viewMutation"
 import { withDoc, withoutDoc } from "@/features/docs/lib/docTree"
 
 export type DocsRequest = ReturnType<typeof docsRequest>
@@ -45,19 +44,6 @@ const docQuery = (req: DocRequest) =>
 
 export const docFor = Atom.family((req: DocRequest) =>
   Atom.optimistic(docQuery(req))
-)
-
-export const updateDoc = Atom.family((req: DocRequest) =>
-  viewMutation(docFor(req), {
-    name: "updateDoc",
-    predict: (doc, input: UpdateDocInput) => ({
-      ...doc,
-      content: input.content
-    }),
-    call: (client, payload) =>
-      client.docs.update({ params: req.params, payload }),
-    confirm: replaceWith
-  })
 )
 
 export type CreateDocCommand = Readonly<{
