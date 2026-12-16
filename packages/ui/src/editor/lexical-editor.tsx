@@ -19,6 +19,7 @@ import { LexicalExtensionComposer } from "@lexical/react/LexicalExtensionCompose
 import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin"
 import { RichTextExtension } from "@lexical/rich-text"
 import { TableExtension } from "@lexical/table"
+import { mergeRegister } from "@lexical/utils"
 import { EMPTY_LAYER, resolveLibrary } from "@pp/shared"
 import { useDebouncer } from "@tanstack/react-pacer"
 import * as Effect from "effect/Effect"
@@ -92,6 +93,12 @@ import { SlashMenuPlugin } from "./slash-menu/slash-menu-plugin"
 const DRAFT_EXPORT_MS = 200
 const HAS_TEXT = /\S/
 
+function $hasText() {
+  return $getRoot()
+    .getChildren()
+    .some((child) => HAS_TEXT.test(child.getTextContent()))
+}
+
 const NO_LIBRARY = resolveLibrary(
   { org: EMPTY_LAYER, project: null },
   false,
@@ -140,6 +147,31 @@ function LinkBlurActivationPlugin() {
       }),
     [editor]
   )
+
+  return null
+}
+
+const LONG_DOC_BLOCKS = 200
+
+function LongDocPlugin() {
+  const [editor] = useLexicalComposerContext()
+
+  useEffect(() => {
+    const mark = () => {
+      const root = editor.getRootElement()
+      if (root === null) return
+      const long = editor
+        .getEditorState()
+        .read(() => $getRoot().getChildrenSize() > LONG_DOC_BLOCKS)
+      if (long !== root.hasAttribute("data-long-doc"))
+        root.toggleAttribute("data-long-doc", long)
+    }
+    mark()
+    return mergeRegister(
+      editor.registerRootListener(mark),
+      editor.registerUpdateListener(mark)
+    )
+  }, [editor])
 
   return null
 }
@@ -441,6 +473,7 @@ export function LexicalEditor({
           )}
           <LinkBlurActivationPlugin />
           <CaretRevealPlugin />
+          <LongDocPlugin />
           <CodeLanguagePlugin />
           <LinkFaviconsPlugin />
           {compact ? null : (
@@ -459,12 +492,10 @@ export function LexicalEditor({
             onChange={(editorState, editor) => {
               editorInstanceRef.current = editor
               exportPendingRef.current = true
-              const blank = editorState.read(
-                () => !HAS_TEXT.test($getRoot().getTextContent()),
-                { editor }
-              )
+              const blank = editorState.read(() => !$hasText(), { editor })
               if (blank || !HAS_TEXT.test(liveRef.current)) exportDraft()
-              else exportDebouncer.maybeExecute()
+              else if (onDraftChangeRef.current !== undefined)
+                exportDebouncer.maybeExecute()
               showStatus()
               scheduleRef.current()
             }}

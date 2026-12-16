@@ -197,6 +197,7 @@ export function AttachmentSelectable({
                 data-attachment-content="true"
                 key={compact ? "compact" : "expanded"}
                 layoutId={morphId}
+                layoutDependency={compact}
                 transition={CONTENT_MORPH}
                 style={
                   clipRadius === undefined
@@ -212,6 +213,7 @@ export function AttachmentSelectable({
           {deletable && !image ? (
             <NodeOverlayAction
               morphId={`${morphId}-remove`}
+              layoutDependency={compact}
               slot={cn(overlaySlot, compact ? "right-full mr-1" : "left-1")}
               label={m.editor_attachment_remove()}
               variant="overlay-destructive"
@@ -223,6 +225,7 @@ export function AttachmentSelectable({
           {onToggleDensity === undefined || image ? null : (
             <NodeOverlayAction
               morphId={`${morphId}-density`}
+              layoutDependency={compact}
               slot={cn(overlaySlot, compact ? "left-full ml-1" : "right-1")}
               label={
                 compact

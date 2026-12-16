@@ -290,6 +290,15 @@ html.dark .prose-md {
 .prose-md .lexical-content {
   caret-color: var(--foreground);
 }
+/* In a long doc the browser skips the layout and paint of blocks that are
+   off screen, and so does Chrome's selection sync on every keystroke. Paint
+   containment clips at the block's edge, so leave room for the ticket-block
+   icon and hover shadow. A block's last measured height is remembered. */
+.lexical-content[data-long-doc] > :not(.lexical-hr) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 48px;
+  overflow-clip-margin: 32px;
+}
 /* Room around the caret when starting to edit scrolls it into view. */
 .lexical-content * {
   scroll-margin-block: 25vh;

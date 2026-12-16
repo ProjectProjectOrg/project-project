@@ -65,10 +65,11 @@ export function LinkFaviconsPlugin() {
   }, [editor])
 
   useLayoutEffect(() => {
-    const paint = () => {
-      for (const [key, url] of links) {
-        const element = editor.getElementByKey(key)
-        if (element !== null) {
+    const paint = (keys: Iterable<NodeKey>) => {
+      for (const key of keys) {
+        const url = links.get(key)
+        const element = url === undefined ? null : editor.getElementByKey(key)
+        if (url !== undefined && element !== null) {
           paintLinkFavicon(
             element,
             favicons.get(url) ?? PENDING,
@@ -77,8 +78,10 @@ export function LinkFaviconsPlugin() {
         }
       }
     }
-    paint()
-    return editor.registerUpdateListener(paint)
+    paint(links.keys())
+    return editor.registerUpdateListener(({ dirtyElements }) =>
+      paint(dirtyElements.keys())
+    )
   }, [editor, links, favicons, initialLinks])
 
   const report = useCallback((url: string, favicon: LinkFavicon) => {

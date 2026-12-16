@@ -181,6 +181,20 @@ const $highlightText = (state: Highlighting, node: TextNode) => {
     node.replace($createTextNode(node.__text))
 }
 
+// Lexical keeps a big update's writes in a side map and copies that map on
+// every later update until it outgrows the rest. Highlighting a large doc
+// leaves thousands of nodes there, so fold them in once.
+const compactNodeMap = (editor: LexicalEditor) => {
+  const map: unknown = editor.getEditorState()._nodeMap
+  if (
+    typeof map === "object" &&
+    map !== null &&
+    "compact" in map &&
+    typeof map.compact === "function"
+  )
+    map.compact(true)
+}
+
 export const registerCodeHighlighting = (editor: LexicalEditor) => {
   const waiting = new Set<NodeKey>()
   const state: Highlighting = {
@@ -207,7 +221,7 @@ export const registerCodeHighlighting = (editor: LexicalEditor) => {
                 if ($isCodeNode(node) && node.isAttached()) node.markDirty()
               }
             },
-            { tag }
+            { tag, onUpdate: () => compactNodeMap(editor) }
           )
         },
         () => waiting.clear()

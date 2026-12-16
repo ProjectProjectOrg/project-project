@@ -23,21 +23,25 @@ export type LinkPreviewView = Readonly<{
   favicon: LinkFavicon
 }>
 
+const setData = (element: HTMLElement, key: string, value: string) => {
+  if (element.dataset[key] !== value) element.dataset[key] = value
+}
+
 export const paintLinkFavicon = (
   element: HTMLElement,
   favicon: LinkFavicon,
   animate = favicon.kind !== "pending" && !favicon.cached
 ) => {
-  element.dataset["linkFavicon"] = favicon.kind
-  element.dataset["linkFaviconRendering"] =
+  setData(element, "linkFavicon", favicon.kind)
+  setData(
+    element,
+    "linkFaviconRendering",
     favicon.kind === "image" ? favicon.rendering : "original"
-  element.dataset["linkFaviconAnimate"] = String(animate)
-  if (favicon.kind === "image") {
-    element.style.setProperty(
-      "--link-favicon",
-      `url(${JSON.stringify(favicon.src)})`
-    )
-  } else {
-    element.style.removeProperty("--link-favicon")
-  }
+  )
+  setData(element, "linkFaviconAnimate", String(animate))
+  const image =
+    favicon.kind === "image" ? `url(${JSON.stringify(favicon.src)})` : ""
+  if (element.style.getPropertyValue("--link-favicon") === image) return
+  if (image === "") element.style.removeProperty("--link-favicon")
+  else element.style.setProperty("--link-favicon", image)
 }
