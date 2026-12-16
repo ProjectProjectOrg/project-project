@@ -3,8 +3,6 @@ import { useEffect } from "react"
 
 // Chrome centres an off-screen caret on each keystroke; reveal only as far as needed.
 const ROOM = 32
-// Chrome also scrolls a typed caret to a quarter of the view from the edge; stay clear of that, or each key scrolls twice.
-const caretRoom = (view: DOMRect) => view.height / 4 + ROOM
 
 const scrollables = new WeakMap<HTMLElement, readonly HTMLElement[]>()
 
@@ -46,13 +44,11 @@ const caretRect = () => {
 const revealFrom = (root: HTMLElement, scroller: HTMLElement, from: number) => {
   const view = scroller.getBoundingClientRect()
   const editor = root.getBoundingClientRect()
-  const fits = editor.height + ROOM * 2 <= view.height
-  const shown = fits ? editor : caretRect()
+  const shown = editor.height + ROOM * 2 <= view.height ? editor : caretRect()
   if (shown === null) return from
-  const room = fits ? ROOM : caretRoom(view)
   const moved = scroller.scrollTop - from
-  const below = shown.bottom + moved + room - view.bottom
-  const above = view.top - (shown.top + moved - room)
+  const below = shown.bottom + moved + ROOM - view.bottom
+  const above = view.top - (shown.top + moved - ROOM)
   return below > 0 ? from + below : above > 0 ? from - above : from
 }
 

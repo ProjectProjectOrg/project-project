@@ -18,7 +18,6 @@ export function NodeOverlayAction({
   children
 }: Readonly<{
   morphId?: string
-  // Moves only when this changes, so it isn't measured on every render.
   layoutDependency?: unknown
   slot: string
   label: string

@@ -26,8 +26,6 @@ type PointerSelectEvent = Readonly<{
   preventDefault: () => void
 }>
 
-// One update listener per editor tells every decorator whether it is
-// selected, instead of one listener per decorator reading the selection.
 const createSelectionStore = (editor: LexicalEditor) => {
   const listeners = new Map<NodeKey, Set<() => void>>()
   let selected = new Set<NodeKey>()
