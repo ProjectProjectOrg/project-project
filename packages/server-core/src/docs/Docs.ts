@@ -167,6 +167,14 @@ const make = Effect.gen(function* () {
 
   const exists = (file: string) => fs.exists(file).pipe(Effect.orDie)
 
+  const listDir = (dir: string) =>
+    fs.readDirectory(dir).pipe(
+      Effect.catchReason("PlatformError", "NotFound", () =>
+        Effect.succeed<ReadonlyArray<string>>([])
+      ),
+      Effect.orDie
+    )
+
   const newId = Effect.gen(function* () {
     let id = ""
     for (let i = 0; i < 8; i++)
@@ -248,10 +256,11 @@ const make = Effect.gen(function* () {
         )
       )
       .pipe(Effect.orDie)
-    return (
-      row !== undefined ||
-      (yield* exists(docFile(project, candidate))) ||
-      (yield* exists(childrenDir(project, candidate)))
+    if (row !== undefined) return true
+    const name = candidate.slice(candidate.lastIndexOf("/") + 1).toLowerCase()
+    const siblings = yield* listDir(path.dirname(docFile(project, candidate)))
+    return siblings.some((each) =>
+      [name, `${name}.md`].includes(each.toLowerCase())
     )
   })
 
@@ -273,7 +282,7 @@ const make = Effect.gen(function* () {
     project: DocProject,
     row: IndexRow,
     to: string,
-    changes: Partial<Pick<IndexRow, "parentId" | "title">>
+    changes: Partial<Pick<IndexRow, "parentId">>
   ) {
     const below = yield* descendants(project.projectId, row.path)
     const moved = below.map((each) => ({
@@ -289,10 +298,15 @@ const make = Effect.gen(function* () {
         })
         yield* fs.rename(docFile(project, from), docFile(project, target))
         if (hasChildren)
-          yield* fs.rename(
-            childrenDir(project, from),
-            childrenDir(project, target)
-          )
+          yield* fs
+            .rename(childrenDir(project, from), childrenDir(project, target))
+            .pipe(
+              Effect.onError(() =>
+                fs
+                  .rename(docFile(project, target), docFile(project, from))
+                  .pipe(Effect.ignore)
+              )
+            )
       }).pipe(Effect.mapError(failed(`move failed: ${from}`)))
     yield* rename(row.path, to)
     yield* db
@@ -437,8 +451,7 @@ const make = Effect.gen(function* () {
           ? row.path
           : yield* freePath(project, parentPath(row.path), slug)
         const file = docFile(project, to)
-        if (to !== row.path)
-          yield* relocate(project, row, to, { title: input.title })
+        if (to !== row.path) yield* relocate(project, row, to, {})
         const parsed = yield* parse(file, yield* readFile(file))
         yield* writeFile(
           file,
@@ -447,17 +460,16 @@ const make = Effect.gen(function* () {
             parsed.content
           )
         )
-        if (to === row.path)
-          yield* db
-            .update(docIndex)
-            .set({ title: input.title })
-            .where(
-              and(
-                eq(docIndex.projectId, project.projectId),
-                eq(docIndex.docId, id)
-              )
+        yield* db
+          .update(docIndex)
+          .set({ title: input.title })
+          .where(
+            and(
+              eq(docIndex.projectId, project.projectId),
+              eq(docIndex.docId, id)
             )
-            .pipe(Effect.orDie)
+          )
+          .pipe(Effect.orDie)
         return {
           ...summary(row),
           title: input.title,
@@ -500,12 +512,19 @@ const make = Effect.gen(function* () {
     return yield* locked((project) =>
       Effect.gen(function* () {
         const row = yield* indexed(project.projectId, id)
+        const paths = [
+          row.path,
+          ...(yield* descendants(project.projectId, row.path)).map(
+            (each) => each.path
+          )
+        ].toSorted((a, b) => b.split("/").length - a.split("/").length)
         yield* Effect.gen(function* () {
-          yield* fs.remove(docFile(project, row.path), { force: true })
-          yield* fs.remove(childrenDir(project, row.path), {
-            recursive: true,
-            force: true
-          })
+          for (const docPath of paths) {
+            yield* fs.remove(docFile(project, docPath), { force: true })
+            const dir = childrenDir(project, docPath)
+            if ((yield* exists(dir)) && (yield* listDir(dir)).length === 0)
+              yield* fs.remove(dir, { recursive: true })
+          }
         }).pipe(Effect.mapError(failed(`remove failed: ${row.path}`)))
         yield* db
           .delete(docIndex)

@@ -246,6 +246,56 @@ describe.skipIf(!databaseUrl)("Docs", () => {
   )
 
   it.effect(
+    "never names a doc after a file that differs only by case and isn't in the index",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const fs = yield* FileSystem.FileSystem
+          yield* fs.writeFileString(join(docsDir, "Casing.md"), "hand")
+          const created = yield* docs.create({
+            parentId: null,
+            title: "Casing",
+            content: "made"
+          })
+          yield* docs.rebuildIndex(scope)
+          expect((yield* docs.get(created.id)).content).toBe("made")
+        })
+      )
+  )
+
+  it.effect("deleting a doc keeps files in its folder that aren't docs", () =>
+    run(
+      Effect.gen(function* () {
+        const docs = yield* Docs.Docs
+        const fs = yield* FileSystem.FileSystem
+        const parent = yield* docs.create({
+          parentId: null,
+          title: "Pictures",
+          content: ""
+        })
+        yield* docs.create({
+          parentId: parent.id,
+          title: "Pictures child",
+          content: ""
+        })
+        yield* fs.writeFileString(
+          join(docsDir, "pictures", "diagram.png"),
+          "png"
+        )
+        yield* docs.remove(parent.id)
+        expect(
+          yield* fs.readFileString(join(docsDir, "pictures", "diagram.png"))
+        ).toBe("png")
+        expect(yield* fs.exists(join(docsDir, "pictures.md"))).toBe(false)
+        expect(
+          yield* fs.exists(join(docsDir, "pictures", "pictures-child.md"))
+        ).toBe(false)
+      })
+    )
+  )
+
+  it.effect(
     "rebuilding gives hand-added files and folders an id and a title, and keeps a copied id with its original",
     () =>
       run(
