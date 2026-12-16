@@ -5,6 +5,8 @@ import * as TicketDescriptionHistory from "@pp/server-core/activity/TicketDescri
 import * as AttachmentUploads from "@pp/server-core/attachments/AttachmentUploads"
 import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
 import * as Comments from "@pp/server-core/comments/Comments"
+import * as Docs from "@pp/server-core/docs/Docs"
+import * as DocRooms from "@pp/server-core/docs/rooms/DocRooms"
 import * as ProjectGitAutomation from "@pp/server-core/git/ProjectGitAutomation"
 import * as TicketGit from "@pp/server-core/git/TicketGit"
 import * as GroupDocs from "@pp/server-core/groups/GroupDocs"
@@ -96,6 +98,8 @@ const unused = Layer.mergeAll(
     Layer.mock(TicketQueries.TicketQueries, {})
   ),
   Layer.mock(Comments.Comments, {}),
+  Layer.mock(Docs.Docs, {}),
+  Layer.mock(DocRooms.DocRooms, {}),
   Layer.mock(TicketSubscriptions.TicketSubscriptions, {}),
   Layer.mock(Inbox.Inbox, {}),
   Layer.mock(Groups.Groups, {}),

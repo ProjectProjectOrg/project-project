@@ -21,7 +21,9 @@ const NOT_IN_COMMAND_MENU: Readonly<Partial<Record<ToolName, string>>> = {
   read_inbox_entry: "Inbox entries are worked from the inbox's keys and menu",
   unread_inbox_entry: "Inbox entries are worked from the inbox's keys and menu",
   delete_inbox_entry: "Inbox entries are worked from the inbox's keys and menu",
-  read_all_inbox: "Mark all read is in the inbox header"
+  read_all_inbox: "Mark all read is in the inbox header",
+  update_doc: "Docs are written and renamed on the doc page",
+  move_doc: "Docs are moved by dragging them in the tree"
 }
 
 const writeTools = Object.entries(Tools.tools)

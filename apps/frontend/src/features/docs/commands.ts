@@ -11,6 +11,7 @@ export const docCommands: ReadonlyArray<Command> = [
     group: "create",
     label: m.project_docs_command_create,
     icon: FilePlus2,
+    tool: "create_doc",
     keywords: ["new", "add", "page", "documentation", "wiki"],
     when: ({ projectSlug, projectActor }) =>
       projectSlug !== null &&

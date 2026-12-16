@@ -15,6 +15,7 @@ export const DocsHandlerLive = HttpApiBuilder.group(
       const rooms = yield* DocRooms.DocRooms
       return handlers
         .handle("list", () => docs.list())
+        .handle("textSearch", ({ query }) => docs.search(query))
         .handle("get", ({ params }) => docs.get(params.id).pipe(dieOnMarkdown))
         .handle("create", ({ payload }) =>
           docs.create(payload).pipe(dieOnMarkdown)

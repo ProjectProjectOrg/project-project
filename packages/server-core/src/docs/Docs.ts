@@ -6,9 +6,11 @@ import { publishedProject } from "@pp/db/projectVisibility"
 import { docIndex, organization, projectIndex } from "@pp/db/schema"
 import {
   type CreateDocInput,
+  type DocTextHit,
   type DocTree,
   type MoveDocInput,
   type RenameDocInput,
+  type TicketTextSearchQuery,
   Doc,
   DocConflict,
   DocId,
@@ -38,6 +40,11 @@ import {
 } from "../markdown/fileContent"
 import * as Markdown from "../markdown/Markdown"
 import type { TicketProject } from "../tickets/ticketProject"
+import {
+  matchTicketText,
+  rawTextFilter,
+  searchWords
+} from "../tickets/ticketTextSearch"
 import { docTitleFromName, parentPath, renamedUnder } from "./docPaths"
 
 export type DocProject = Pick<TicketProject, "orgSlug" | "slug" | "projectId">
@@ -51,6 +58,8 @@ type IndexRow = typeof docIndex.$inferSelect
 const ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
 const INSERT_BATCH = 500
 const MAX_PATH_LENGTH = 512
+const SEARCH_DEFAULT_LIMIT = 20
+const SEARCH_CONCURRENCY = 16
 
 const failed = (message: string) => (cause: unknown) =>
   new Markdown.MarkdownError({ cause, message })
@@ -96,6 +105,9 @@ export class Docs extends Context.Service<
   Docs,
   Readonly<{
     list: () => Effect.Effect<DocTree, never, ProjectScope>
+    search: (
+      query: TicketTextSearchQuery
+    ) => Effect.Effect<ReadonlyArray<DocTextHit>, never, ProjectScope>
     get: (
       id: DocId
     ) => Effect.Effect<Doc, NotFound | Markdown.MarkdownError, ProjectScope>
@@ -372,6 +384,54 @@ const make = Effect.gen(function* () {
       .orderBy(docIndex.title)
       .pipe(Effect.orDie)
     return { docs: rows.map(summary) } satisfies DocTree
+  })
+
+  const search = Effect.fn("Docs.search")(function* (
+    query: TicketTextSearchQuery
+  ) {
+    const scope = yield* ProjectScope
+    const project = fromScope(scope)
+    const words = searchWords(query.q)
+    const mayMatch = rawTextFilter(words)
+    const rows = yield* db
+      .select()
+      .from(docIndex)
+      .where(eq(docIndex.projectId, scope.projectId))
+      .pipe(Effect.orDie)
+    const hits = yield* Effect.forEach(
+      rows,
+      (row) =>
+        Effect.gen(function* () {
+          const file = docFile(project, row.path)
+          const raw = yield* readFile(file)
+          if (!mayMatch(raw)) return []
+          const { content } = yield* parse(file, raw)
+          const match = matchTicketText(
+            { title: row.title, body: content },
+            words
+          )
+          return match === null ? [] : [{ row, match }]
+        }).pipe(Effect.orElseSucceed(() => [])),
+      { concurrency: SEARCH_CONCURRENCY }
+    )
+    return hits
+      .flat()
+      .toSorted(
+        (a, b) =>
+          b.match.score - a.match.score ||
+          a.row.title.localeCompare(b.row.title)
+      )
+      .slice(0, query.limit ?? SEARCH_DEFAULT_LIMIT)
+      .map(({ row, match }) => {
+        const { id, title } = summary(row)
+        return match.where === "title"
+          ? ({ id, title, match: { where: "title" } } satisfies DocTextHit)
+          : ({
+              id,
+              title,
+              match: { where: "content", snippet: match.snippet }
+            } satisfies DocTextHit)
+      })
   })
 
   const get = Effect.fn("Docs.get")(function* (id: DocId) {
@@ -737,6 +797,7 @@ const make = Effect.gen(function* () {
 
   return Docs.of({
     list,
+    search,
     get,
     create,
     readBody,

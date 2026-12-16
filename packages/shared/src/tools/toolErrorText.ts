@@ -78,6 +78,10 @@ const messages: Messages<ToolError> = {
     "update_ticket descriptions for the format.",
   BodyEditFailed: ({ index, failure }) =>
     `edits[${index}] failed: ${editFailureMessage(failure)} Nothing was saved.`,
+  DocConflict: ({ kind }) =>
+    kind === "into_itself"
+      ? "A doc can't be moved under itself or one of its own docs."
+      : "That would nest the doc too deep; put it higher in the tree.",
   TicketMoveRejected: ({ kind }) => `The ticket can't be moved (${kind}).`,
   SprintInvalid: ({ kind }) => `Invalid sprint (${kind}).`,
   TicketChanged: ({ kind }) =>

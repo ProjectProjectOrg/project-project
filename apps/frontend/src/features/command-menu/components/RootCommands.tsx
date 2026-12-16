@@ -7,6 +7,7 @@ import * as Schema from "effect/Schema"
 import { useState } from "react"
 
 import { commandItem } from "@/features/command-menu/lib/commandItem"
+import { useDocCommandItems } from "@/features/docs/hooks/useDocCommandItems"
 import {
   projectsFor,
   projectsRequest
@@ -92,6 +93,7 @@ export function RootCommands({
   const [recentIds, rememberCommand] = useRecentCommands()
   const { recent, found } = useTicketCommandSearch(context, search, prewarm)
   const projects = useProjectSearchTargets(context.orgSlug, context.projectSlug)
+  const docs = useDocCommandItems(context, search)
   const self = context.ticket
   const onOwnPage = useIsOnTicketPage(self)
   const createIn = useSprintToCreateIn(context.sprint)
@@ -115,7 +117,8 @@ export function RootCommands({
           `${PROJECT_VALUE}${project.slug}`,
           `/orgs/${context.orgSlug}/projects/${project.slug}`
         ] as const
-    )
+    ),
+    ...docs.map(({ item, to }) => [item.value, to] as const)
   ])
   const visible = visibleCommands(commands, context).filter(
     (command) => command.listed !== "never"
@@ -158,7 +161,8 @@ export function RootCommands({
       ) : undefined,
       actionable: !isContextTicket(self, target),
       enterLabel: m.chrome_command_menu_open_ticket()
-    }))
+    })),
+    ...docs.map(({ item }) => item)
   ]
   return (
     <CommandFrame

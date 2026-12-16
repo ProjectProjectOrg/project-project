@@ -6,10 +6,12 @@ import { Authentication } from "../auth/Authentication"
 import { DocConflict, NotFound } from "../errors"
 import { ProjectPath } from "../http/paths"
 import { Slug } from "../projects/Project"
+import { TicketTextSearchQuery } from "../tickets/TicketTextSearch"
 import {
   CreateDocInput,
   Doc,
   DocId,
+  DocTextHit,
   DocTree,
   MoveDocInput,
   RenameDocInput,
@@ -24,6 +26,19 @@ export const DocsGroup = HttpApiGroup.make("docs")
       params: ProjectPath,
       success: DocTree
     })
+      .annotate(RequiresProject, { docs: ["read"] })
+      .middleware(ProjectAccess)
+  )
+  .add(
+    HttpApiEndpoint.get(
+      "textSearch",
+      "/orgs/:orgSlug/projects/:slug/docs/text-search",
+      {
+        params: ProjectPath,
+        query: TicketTextSearchQuery,
+        success: Schema.Array(DocTextHit)
+      }
+    )
       .annotate(RequiresProject, { docs: ["read"] })
       .middleware(ProjectAccess)
   )

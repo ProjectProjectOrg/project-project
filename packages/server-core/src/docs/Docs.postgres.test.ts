@@ -133,6 +133,44 @@ describe.skipIf(!databaseUrl)("Docs", () => {
   )
 
   it.effect(
+    "finds docs by title and content, title matches first, with a snippet",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const inContent = yield* docs.create({
+            parentId: null,
+            title: "Release checklist",
+            content: "Ship it after the **zebrafish** review.\n"
+          })
+          const inTitle = yield* docs.create({
+            parentId: null,
+            title: "Zebrafish notes",
+            content: ""
+          })
+          expect(yield* docs.search({ q: "zebrafish" })).toEqual([
+            {
+              id: inTitle.id,
+              title: "Zebrafish notes",
+              match: { where: "title" }
+            },
+            {
+              id: inContent.id,
+              title: "Release checklist",
+              match: {
+                where: "content",
+                snippet: {
+                  text: "Ship it after the zebrafish review.",
+                  ranges: [[18, 27]]
+                }
+              }
+            }
+          ])
+        })
+      )
+  )
+
+  it.effect(
     "gives siblings whose titles name the same file their own file",
     () =>
       run(
