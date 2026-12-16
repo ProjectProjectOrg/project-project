@@ -18,12 +18,5 @@ export const placeCaret = (editor: LexicalEditor, range: Range | null) => {
     },
     { discrete: true }
   )
-  editor.focus(() => {
-    const caret = window.getSelection()?.focusNode
-    const around = caret instanceof Element ? caret : caret?.parentElement
-    if (!(around instanceof HTMLElement)) return
-    around.style.scrollMarginBlock = "25vh"
-    around.scrollIntoView({ block: "nearest" })
-    around.style.scrollMarginBlock = ""
-  })
+  editor.focus()
 }
