@@ -6,10 +6,13 @@ import {
 } from "@pp/shared"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
 import * as Schema from "effect/Schema"
+
+const REQUEST_TIMEOUT = "15 seconds"
 
 const decodeUnknownBotsInfoResponse = Schema.decodeUnknownEffect(
   Schema.Struct({
@@ -139,7 +142,7 @@ export class SlackClient extends Context.Service<
   static readonly layer = Layer.effect(
     SlackClient,
     Effect.gen(function* () {
-      const fetch = yield* FetchHttpClient.Fetch
+      const http = yield* HttpClient.HttpClient
       const request = Effect.fn("Slack.request")(
         function* <A>(
           token: string,
@@ -164,37 +167,41 @@ export class SlackClient extends Context.Service<
                   () => new SlackError({ reason: "invalid_request" })
                 )
               )
-          const response = yield* Effect.tryPromise({
-            try: (signal) =>
-              fetch(`https://slack.com/api/${method}`, {
-                method: "POST",
-                signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
-                headers: {
-                  ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                  "Content-Type": form
+          const response = yield* http
+            .execute(
+              HttpClientRequest.post(`https://slack.com/api/${method}`, {
+                headers: token ? { Authorization: `Bearer ${token}` } : {}
+              }).pipe(
+                HttpClientRequest.bodyText(
+                  encodedBody,
+                  form
                     ? "application/x-www-form-urlencoded"
                     : "application/json; charset=utf-8"
-                },
-                body: encodedBody
-              }),
-            catch: () => new SlackError({ reason: "connection" })
-          })
+                )
+              )
+            )
+            .pipe(
+              Effect.timeout(REQUEST_TIMEOUT),
+              Effect.mapError(() => new SlackError({ reason: "connection" }))
+            )
           if (response.status === 429) {
-            const seconds = Number(response.headers.get("retry-after"))
+            const seconds = Number(response.headers["retry-after"])
             return yield* new SlackRateLimited({
               retryAfterSeconds:
                 Number.isFinite(seconds) && seconds > 0 ? seconds : 60
             })
           }
-          if (!response.ok)
+          if (response.status < 200 || response.status >= 300)
             return yield* new SlackError({
               reason:
                 response.status >= 500 ? "unavailable" : "request_rejected"
             })
-          const json: unknown = yield* Effect.tryPromise({
-            try: () => response.json(),
-            catch: () => new SlackError({ reason: "invalid_response" })
-          })
+          const json = yield* response.json.pipe(
+            Effect.timeout(REQUEST_TIMEOUT),
+            Effect.mapError(
+              () => new SlackError({ reason: "invalid_response" })
+            )
+          )
           const envelope = yield* decodeUnknownEnvelope(json).pipe(
             Effect.mapError(
               () => new SlackError({ reason: "invalid_response" })

@@ -170,7 +170,6 @@ export const BackendInfrastructureLive = Layer.mergeAll(
   BetterAuthLive.pipe(Layer.provideMerge(AuthInstanceLive)),
   DbLive.pipe(Layer.provideMerge(PgLive)),
   FetchHttpClient.layer,
-  Layer.succeed(FetchHttpClient.Fetch, globalThis.fetch),
   BunFileSystem.layer,
   BunPath.layer,
   BunCrypto.layer

@@ -1,9 +1,8 @@
 import { it } from "@effect/vitest"
 import { OrgScope, type OrgRole } from "@pp/shared"
+import { testHttpClient } from "@pp/shared/http/testing"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
-import * as HttpClient from "effect/http/HttpClient"
 import * as Layer from "effect/Layer"
 import { describe, expect } from "vitest"
 
@@ -53,10 +52,9 @@ const storageLayer = OrgStorage.layer.pipe(
           ]
         ])
       ),
-      Layer.succeed(
-        HttpClient.HttpClient,
-        HttpClient.make(() => Effect.die(new Error("Unexpected HTTP request")))
-      ),
+      testHttpClient(() => {
+        throw new Error("unexpected HTTP request")
+      }),
       Layer.mock(S3Storage.S3Storage, {}),
       Layer.mock(SecretCrypto.SecretCrypto, {})
     )
@@ -158,6 +156,7 @@ describe("OrgStorage.requireConnection", () => {
                 }),
               deleteObject: () => Effect.void
             }),
+            testHttpClient(() => new Response(null, { status: 200 })),
             Layer.mock(SecretCrypto.SecretCrypto, {
               seal: (plaintext) =>
                 Effect.sync(() => {
@@ -198,16 +197,7 @@ describe("OrgStorage.requireConnection", () => {
         yield* storage.disconnect().pipe(as("admin"))
         const error = yield* Effect.flip(storage.requireConnection("acme"))
         expect(error._tag).toBe("StorageNotConnected")
-      }).pipe(
-        Effect.provide(layer),
-        Effect.provideService(
-          FetchHttpClient.Fetch,
-          Object.assign(
-            () => Promise.resolve(new Response(null, { status: 200 })),
-            { preconnect: () => undefined }
-          )
-        )
-      )
+      }).pipe(Effect.provide(layer))
     }
   )
 })

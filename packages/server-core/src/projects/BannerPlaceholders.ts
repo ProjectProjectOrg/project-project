@@ -5,7 +5,7 @@ import { and, eq, sql as sqlFragment } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FiberMap from "effect/FiberMap"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as HttpClient from "effect/http/HttpClient"
 import * as Layer from "effect/Layer"
 import * as Semaphore from "effect/Semaphore"
 
@@ -32,11 +32,6 @@ export class BannerPlaceholders extends Context.Service<
   }>
 >()("@pp/server-core/projects/BannerPlaceholders") {}
 
-const Fetch = FetchHttpClient.Fetch as Context.Key<
-  never,
-  typeof globalThis.fetch
->
-
 const PRESIGN_TTL_SECONDS = 60
 
 const GENERATE_TIMEOUT = "10 seconds"
@@ -45,7 +40,7 @@ const HEAL_CONCURRENCY = 2
 
 const make = Effect.gen(function* () {
   const db = yield* Db
-  const fetch = yield* Effect.service(Fetch)
+  const http = yield* HttpClient.HttpClient
   const orgStorage = yield* OrgStorage.OrgStorage
   const s3 = yield* S3Storage.S3Storage
   const unencodable = new Set<string>()
@@ -79,9 +74,9 @@ const make = Effect.gen(function* () {
         true,
         PRESIGN_TTL_SECONDS
       )
-      const response = yield* Effect.promise(() => fetch(signed))
-      if (!response.ok) return null
-      const buffer = yield* Effect.promise(() => response.arrayBuffer())
+      const response = yield* http.get(signed)
+      if (response.status < 200 || response.status >= 300) return null
+      const buffer = yield* response.arrayBuffer
       return yield* Effect.promise(() =>
         encodeBannerPlaceholder(new Uint8Array(buffer))
       )

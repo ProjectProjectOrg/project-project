@@ -4,10 +4,11 @@ import { randomUUID } from "node:crypto"
 import { PgClient } from "@effect/sql-pg"
 import { it } from "@effect/vitest"
 import { DbLive, migrationsFolder } from "@pp/db"
+import { testHttpClient } from "@pp/shared/http/testing"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import * as Effect from "effect/Effect"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import type * as HttpClient from "effect/http/HttpClient"
 import * as Layer from "effect/Layer"
 import * as Redacted from "effect/Redacted"
 import { Pool } from "pg"
@@ -19,14 +20,13 @@ const databaseUrl = process.env.PROJECTPROJECT_TEST_DATABASE_URL
 
 type Route = (url: string) => Response
 
-const fakeFetch = (route: Route) => {
+const fakeNetwork = (route: Route) => {
   const requested: Array<string> = []
-  const fetch = (input: string | URL | Request) => {
-    const url = input instanceof Request ? input.url : String(input)
+  const http = testHttpClient(({ url }) => {
     requested.push(url)
-    return Promise.resolve(route(url))
-  }
-  return { requested, fetch: Object.assign(fetch, { preconnect: () => {} }) }
+    return route(url)
+  })
+  return { requested, http }
 }
 
 const html = (body: string) =>
@@ -43,15 +43,16 @@ const icon = () =>
 describe.skipIf(!databaseUrl)("LinkPreviews", () => {
   const origin = "http://93.184.216.34"
   let pool: Pool
-  let layer: Layer.Layer<LinkPreviews.LinkPreviews>
+  let layer: Layer.Layer<
+    LinkPreviews.LinkPreviews,
+    never,
+    HttpClient.HttpClient
+  >
 
-  const preview = (url: string, fetch: ReturnType<typeof fakeFetch>["fetch"]) =>
+  const preview = (url: string, http: ReturnType<typeof fakeNetwork>["http"]) =>
     Effect.flatMap(LinkPreviews.LinkPreviews, (linkPreviews) =>
       linkPreviews.get(url)
-    ).pipe(
-      Effect.provide(layer),
-      Effect.provideService(FetchHttpClient.Fetch, fetch)
-    )
+    ).pipe(Effect.provide(layer.pipe(Layer.provide(http))))
 
   beforeAll(async () => {
     if (!databaseUrl) throw new Error("Test database URL is required")
@@ -82,7 +83,7 @@ describe.skipIf(!databaseUrl)("LinkPreviews", () => {
     () =>
       Effect.gen(function* () {
         const page = `${origin}/${randomUUID()}`
-        const network = fakeFetch((url) =>
+        const network = fakeNetwork((url) =>
           url === page
             ? new Response(null, {
                 status: 302,
@@ -91,7 +92,7 @@ describe.skipIf(!databaseUrl)("LinkPreviews", () => {
             : html("<title>Secret</title>")
         )
 
-        const result = yield* preview(page, network.fetch)
+        const result = yield* preview(page, network.http)
 
         expect(network.requested).toEqual([page])
         expect(result).toEqual({
@@ -106,7 +107,7 @@ describe.skipIf(!databaseUrl)("LinkPreviews", () => {
   it.effect("serves a cached preview without fetching the page again", () =>
     Effect.gen(function* () {
       const page = `${origin}/${randomUUID()}`
-      const network = fakeFetch((url) =>
+      const network = fakeNetwork((url) =>
         url === page
           ? html(
               `<head><title>Example</title><link rel="icon" href="/icon.svg"></head>`
@@ -114,8 +115,8 @@ describe.skipIf(!databaseUrl)("LinkPreviews", () => {
           : icon()
       )
 
-      const first = yield* preview(page, network.fetch)
-      const second = yield* preview(`${page}#section`, network.fetch)
+      const first = yield* preview(page, network.http)
+      const second = yield* preview(`${page}#section`, network.http)
 
       expect(first).toEqual({
         url: page,
@@ -131,7 +132,7 @@ describe.skipIf(!databaseUrl)("LinkPreviews", () => {
     Effect.gen(function* () {
       const page = `${origin}/${randomUUID()}`
       const favicon = `${origin}/${randomUUID()}.svg`
-      const network = fakeFetch((url) =>
+      const network = fakeNetwork((url) =>
         url === page
           ? html(`<title>Example</title><link rel="icon" href="${favicon}">`)
           : new Response(null, {
@@ -139,7 +140,7 @@ describe.skipIf(!databaseUrl)("LinkPreviews", () => {
               headers: { location: "http://169.254.169.254/icon.svg" }
             })
       )
-      const result = yield* preview(page, network.fetch)
+      const result = yield* preview(page, network.http)
       expect(result).toEqual({
         url: page,
         title: "Example",
@@ -154,7 +155,7 @@ describe.skipIf(!databaseUrl)("LinkPreviews", () => {
     Effect.gen(function* () {
       const page = `${origin}/${randomUUID()}`
       let cancelled = false
-      const network = fakeFetch((url) =>
+      const network = fakeNetwork((url) =>
         url === page
           ? html('<title>Example</title><link rel="icon" href="/large.svg">')
           : new Response(
@@ -167,7 +168,7 @@ describe.skipIf(!databaseUrl)("LinkPreviews", () => {
               })
             )
       )
-      const result = yield* preview(page, network.fetch)
+      const result = yield* preview(page, network.http)
       expect(result).toEqual({
         url: page,
         title: "Example",
@@ -190,9 +191,9 @@ describe.skipIf(!databaseUrl)("LinkPreviews", () => {
             [page, "Cached", favicon]
           )
         )
-        const network = fakeFetch(() => icon())
-        const first = yield* preview(page, network.fetch)
-        const second = yield* preview(page, network.fetch)
+        const network = fakeNetwork(() => icon())
+        const first = yield* preview(page, network.http)
+        const second = yield* preview(page, network.http)
         expect(first).toEqual({
           url: page,
           title: "Cached",
@@ -216,7 +217,7 @@ describe.skipIf(!databaseUrl)("LinkPreviews", () => {
             [page, "Cached", favicon]
           )
         )
-        const network = fakeFetch(
+        const network = fakeNetwork(
           () =>
             new Response(
               new ReadableStream({
@@ -231,8 +232,8 @@ describe.skipIf(!databaseUrl)("LinkPreviews", () => {
               })
             )
         )
-        yield* preview(page, network.fetch)
-        const current = yield* preview(page, network.fetch)
+        yield* preview(page, network.http)
+        const current = yield* preview(page, network.http)
         expect(current).toMatchObject({
           title: "Refreshed",
           faviconUrl: `${origin}/new.svg`,

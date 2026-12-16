@@ -44,6 +44,7 @@ import {
   NotFound,
   OrgScope
 } from "@pp/shared"
+import { testHttpClient } from "@pp/shared/http/testing"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import * as Context from "effect/Context"
@@ -474,6 +475,11 @@ describe.skipIf(!databaseUrl)("published project visibility", () => {
             ),
             Effect.provide(
               FigmaLinks.layer.pipe(
+                Layer.provide(
+                  testHttpClient(() => {
+                    throw new Error("unexpected HTTP request")
+                  })
+                ),
                 Layer.provide(dbLayer()),
                 Layer.provide(access()),
                 Layer.provide(storage),

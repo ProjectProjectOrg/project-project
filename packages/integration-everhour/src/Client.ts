@@ -8,7 +8,9 @@ import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Function from "effect/Function"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
+import type { HttpMethod } from "effect/http/HttpMethod"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Schedule from "effect/Schedule"
@@ -179,11 +181,6 @@ export class Everhour extends Context.Service<
 >()("@pp/integration-everhour/Client/Everhour") {}
 
 const baseUrl = "https://api.everhour.com"
-
-const Fetch = FetchHttpClient.Fetch as Context.Key<
-  never,
-  typeof globalThis.fetch
->
 
 const ExternalId = Schema.Union([Schema.String, Schema.Finite])
 const NullableString = Schema.NullOr(Schema.String).pipe(
@@ -403,32 +400,32 @@ const rateLimitBackoff = Schedule.exponential("1 second").pipe(
 
 const send = (
   apiKey: string,
-  method: string,
+  method: HttpMethod,
   path: string,
   body: Schema.Json | undefined,
   treatNotFound: boolean
 ) =>
   Effect.gen(function* () {
-    const fetch = yield* Effect.service(Fetch)
+    const http = yield* HttpClient.HttpClient
     const { response, payload } = yield* Effect.gen(function* () {
-      const response = yield* Effect.tryPromise({
-        try: (signal) =>
-          fetch(`${baseUrl}${path}`, {
-            method,
-            headers: {
-              "Content-Type": "application/json",
-              "X-Api-Key": apiKey,
-              "X-Accept-Version": "1.2"
-            },
-            body: body === undefined ? undefined : Response.json(body).body,
-            signal
-          }),
-        catch: (cause) => new EverhourError({ message: String(cause) })
+      const base = HttpClientRequest.make(method)(`${baseUrl}${path}`, {
+        headers: { "X-Api-Key": apiKey, "X-Accept-Version": "1.2" }
       })
+      const response = yield* http
+        .execute(
+          body === undefined
+            ? base
+            : HttpClientRequest.bodyJsonUnsafe(base, body)
+        )
+        .pipe(
+          Effect.mapError(
+            (cause) => new EverhourError({ message: String(cause) })
+          )
+        )
       const payload =
         response.status === 204
           ? null
-          : yield* Effect.promise(() => response.json().catch(() => null)).pipe(
+          : yield* response.json.pipe(
               Effect.flatMap(decodeJson),
               Effect.orElseSucceed(() => null)
             )
@@ -442,7 +439,8 @@ const send = (
           )
       })
     )
-    if (response.ok || (treatNotFound && response.status === 404)) {
+    const ok = response.status >= 200 && response.status < 300
+    if (ok || (treatNotFound && response.status === 404)) {
       return { payload, status: response.status }
     }
     const failure = Option.getOrUndefined(decodeErrorResponse(payload))
@@ -465,7 +463,7 @@ const send = (
     if (failure?.errorType === "task_provider_no_task_access")
       return yield* new EverhourProjectAccessDenied()
     if (response.status === 429) {
-      const retryAfter = Number(response.headers.get("Retry-After") ?? "1")
+      const retryAfter = Number(response.headers["retry-after"] ?? "1")
       return yield* new EverhourRateLimited({
         retryAfterSeconds: Number.isFinite(retryAfter) ? retryAfter : 1
       })
@@ -483,7 +481,7 @@ const send = (
 
 const request = <A>(
   apiKey: string,
-  method: string,
+  method: HttpMethod,
   path: string,
   body: Schema.Json | undefined,
   decode: ReturnType<typeof Schema.decodeUnknownEffect<Schema.Decoder<A>>>
@@ -500,7 +498,7 @@ const request = <A>(
 
 const requestNullable = <A>(
   apiKey: string,
-  method: string,
+  method: HttpMethod,
   path: string,
   body: Schema.Json | undefined,
   decode: ReturnType<typeof Schema.decodeUnknownEffect<Schema.Decoder<A>>>
@@ -567,10 +565,13 @@ const ensureTimeHistory = Effect.fn("Everhour.ensureTimeHistory")(function* (
 })
 
 const make = Effect.gen(function* () {
-  const fetch = yield* Effect.service(Fetch)
-  const tracking = <A>(effect: Effect.Effect<A, EverhourTrackingError>) =>
-    effect.pipe(Effect.provideService(FetchHttpClient.Fetch, fetch))
-  const withFetch = <A>(effect: Effect.Effect<A, EverhourTrackingError>) =>
+  const http = yield* HttpClient.HttpClient
+  const tracking = <A>(
+    effect: Effect.Effect<A, EverhourTrackingError, HttpClient.HttpClient>
+  ) => effect.pipe(Effect.provideService(HttpClient.HttpClient, http))
+  const withHttp = <A>(
+    effect: Effect.Effect<A, EverhourTrackingError, HttpClient.HttpClient>
+  ) =>
     tracking(effect).pipe(
       Effect.catchTag("EverhourProjectAccessDenied", () =>
         Effect.fail(
@@ -584,7 +585,7 @@ const make = Effect.gen(function* () {
   const getCurrentUser = Effect.fn("Everhour.getCurrentUser")(function* (
     apiKey: string
   ) {
-    return yield* withFetch(
+    return yield* withHttp(
       request(apiKey, "GET", "/users/me", undefined, decodeUser)
     )
   })
@@ -593,7 +594,7 @@ const make = Effect.gen(function* () {
     apiKey: string,
     projectId: string
   ) {
-    return yield* withFetch(
+    return yield* withHttp(
       request(
         apiKey,
         "GET",
@@ -608,7 +609,7 @@ const make = Effect.gen(function* () {
     apiKey: string,
     input: CreateProjectInput
   ) {
-    return yield* withFetch(
+    return yield* withHttp(
       request(apiKey, "POST", "/projects", input, decodeProject)
     )
   })
@@ -618,7 +619,7 @@ const make = Effect.gen(function* () {
     projectId: string,
     input: Readonly<{ name: string }>
   ) {
-    return yield* withFetch(
+    return yield* withHttp(
       request(
         apiKey,
         "PUT",
@@ -632,7 +633,7 @@ const make = Effect.gen(function* () {
   const teamUserIds = Effect.fn("Everhour.teamUserIds")(function* (
     apiKey: string
   ) {
-    return yield* withFetch(
+    return yield* withHttp(
       request(apiKey, "GET", "/team/users", undefined, decodeTeam)
     )
   })
@@ -643,7 +644,7 @@ const make = Effect.gen(function* () {
       projectId: string,
       users: ReadonlyArray<string>
     ) {
-      return yield* withFetch(
+      return yield* withHttp(
         request(
           apiKey,
           "PUT",
@@ -660,7 +661,7 @@ const make = Effect.gen(function* () {
     projectId: string,
     input: SectionInput
   ) {
-    return yield* withFetch(
+    return yield* withHttp(
       request(
         apiKey,
         "POST",
@@ -676,7 +677,7 @@ const make = Effect.gen(function* () {
     sectionId: string,
     input: SectionInput
   ) {
-    return yield* withFetch(
+    return yield* withHttp(
       request(
         apiKey,
         "PUT",
@@ -691,7 +692,7 @@ const make = Effect.gen(function* () {
     apiKey: string,
     taskId: string
   ) {
-    return yield* withFetch(
+    return yield* withHttp(
       request(
         apiKey,
         "GET",
@@ -707,7 +708,7 @@ const make = Effect.gen(function* () {
     projectId: string,
     payload: EverhourTaskPayload
   ) {
-    return yield* withFetch(
+    return yield* withHttp(
       request(
         apiKey,
         "POST",
@@ -723,7 +724,7 @@ const make = Effect.gen(function* () {
     taskId: string,
     payload: EverhourTaskPayload
   ) {
-    return yield* withFetch(
+    return yield* withHttp(
       request(
         apiKey,
         "PUT",
@@ -746,14 +747,14 @@ const make = Effect.gen(function* () {
   const getCurrentTimer = Effect.fn("Everhour.getCurrentTimer")(function* (
     apiKey: string
   ) {
-    const timer = yield* withFetch(
+    const timer = yield* withHttp(
       requestNullable(apiKey, "GET", "/timers/current", undefined, decodeTimer)
     )
     return timer && timer.status === "active" && timer.taskId ? timer : null
   })
 
   const stopTimer = Effect.fn("Everhour.stopTimer")(function* (apiKey: string) {
-    return yield* withFetch(
+    return yield* withHttp(
       requestNullable(
         apiKey,
         "DELETE",
@@ -787,7 +788,7 @@ const make = Effect.gen(function* () {
     apiKey: string,
     input: Readonly<{ targetUrl: string; project: string }>
   ) {
-    return yield* withFetch(
+    return yield* withHttp(
       request(
         apiKey,
         "POST",
@@ -806,7 +807,7 @@ const make = Effect.gen(function* () {
     apiKey: string,
     webhookId: string
   ) {
-    return yield* withFetch(
+    return yield* withHttp(
       request(
         apiKey,
         "DELETE",

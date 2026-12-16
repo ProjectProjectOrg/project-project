@@ -32,6 +32,7 @@ import {
   type User,
   JiraMigrationChanged
 } from "@pp/shared"
+import { testHttpClient } from "@pp/shared/http/testing"
 import {
   DateTime,
   Effect,
@@ -42,7 +43,7 @@ import {
   Schema,
   Stream
 } from "effect"
-import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http"
+import { HttpRouter, HttpServer } from "effect/http"
 import { HttpApiTest } from "effect/http-api"
 import { expect } from "vitest"
 
@@ -551,34 +552,28 @@ for (const kind of ["body reset", "malformed JSON"] as const) {
     () =>
       Effect.gen(function* () {
         let requests = 0
-        const fetch = Layer.succeed(
-          FetchHttpClient.Fetch,
-          Object.assign(
-            async () => {
-              requests += 1
-              const body =
-                kind === "body reset"
-                  ? new ReadableStream<Uint8Array>({
-                      start(controller) {
-                        controller.enqueue(new TextEncoder().encode("["))
-                        controller.error(
-                          new TypeError("socket reset during body read")
-                        )
-                      }
-                    })
-                  : "{"
-              return new Response(body, {
-                status: 200,
-                headers: { "content-type": "application/json" }
-              })
-            },
-            { preconnect: () => undefined }
-          )
-        )
+        const jiraApi = testHttpClient(() => {
+          requests += 1
+          const body =
+            kind === "body reset"
+              ? new ReadableStream<Uint8Array>({
+                  start(controller) {
+                    controller.enqueue(new TextEncoder().encode("["))
+                    controller.error(
+                      new TypeError("socket reset during body read")
+                    )
+                  }
+                })
+              : "{"
+          return new Response(body, {
+            status: 200,
+            headers: { "content-type": "application/json" }
+          })
+        })
         const jira = Client.layer.pipe(
           Layer.provide(
             Layer.mergeAll(
-              Transport.layer.pipe(Layer.provide(FetchHttpClient.layer)),
+              Transport.layer.pipe(Layer.provide(jiraApi)),
               Layer.succeed(Credentials.JiraCredentials)({
                 status: unused,
                 beginConnect: unused,
@@ -591,12 +586,10 @@ for (const kind of ["body reset", "malformed JSON"] as const) {
                 markReconnectRequired: unused
               })
             )
-          ),
-          Layer.provideMerge(fetch)
+          )
         )
         const dependencies = Layer.mergeAll(
           dependenciesFor(undefined, "sites", jira),
-          fetch,
           Layer.succeed(Migrations.JiraMigrations)({
             list: unused,
             get: unused,

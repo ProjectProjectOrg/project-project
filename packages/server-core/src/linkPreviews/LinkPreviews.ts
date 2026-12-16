@@ -6,7 +6,11 @@ import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
+import type * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as Layer from "effect/Layer"
+import * as Stream from "effect/Stream"
 
 import { faviconRendering } from "./faviconRendering"
 import {
@@ -22,11 +26,6 @@ export class LinkPreviews extends Context.Service<
     get: (url: string) => Effect.Effect<LinkPreview>
   }>
 >()("@pp/server-core/linkPreviews/LinkPreviews") {}
-
-const Fetch = FetchHttpClient.Fetch as Context.Key<
-  never,
-  typeof globalThis.fetch
->
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const FRESH_MS = 7 * DAY_MS
@@ -66,56 +65,63 @@ const decoderFor = (contentType: string) => {
 const HEAD_END = /<\/head\s*>|<body\b/i
 const HEAD_END_OVERLAP = 16
 
-const readHtmlHead = (response: Response) =>
-  Effect.tryPromise(async () => {
-    const reader = response.body?.getReader()
-    if (reader === undefined) return ""
-    const decoder = decoderFor(response.headers.get("content-type") ?? "")
-    let html = ""
-    let size = 0
-    try {
-      while (size < MAX_HTML_BYTES) {
-        const { done, value } = await reader.read()
-        if (done) break
-        const chunk = value.subarray(0, MAX_HTML_BYTES - size)
+const readHtmlHead = Effect.fnUntraced(function* (
+  response: HttpClientResponse.HttpClientResponse
+) {
+  const decoder = decoderFor(response.headers["content-type"] ?? "")
+  let html = ""
+  let size = 0
+  yield* response.stream.pipe(
+    Stream.runForEachWhile((bytes) =>
+      Effect.sync(() => {
+        const chunk = bytes.subarray(0, MAX_HTML_BYTES - size)
         size += chunk.byteLength
         const scanFrom = Math.max(0, html.length - HEAD_END_OVERLAP)
         html += decoder.decode(chunk, { stream: true })
-        if (HEAD_END.test(html.slice(scanFrom))) break
-      }
-    } finally {
-      await reader.cancel().catch(() => undefined)
-    }
-    return html
-  })
-
-const discardBody = (response: Response) =>
-  Effect.promise(
-    () => response.body?.cancel().catch(() => undefined) ?? Promise.resolve()
+        return size < MAX_HTML_BYTES && !HEAD_END.test(html.slice(scanFrom))
+      })
+    )
   )
+  return html
+})
 
-const isHtml = (response: Response) =>
+const discardBody = (response: HttpClientResponse.HttpClientResponse) =>
+  Effect.scoped(Stream.toPull(response.stream)).pipe(Effect.asVoid)
+
+const isOk = (response: HttpClientResponse.HttpClientResponse) =>
+  response.status >= 200 && response.status < 300
+
+const isHtml = (response: HttpClientResponse.HttpClientResponse) =>
   /\b(text\/html|application\/xhtml\+xml)\b/i.test(
-    response.headers.get("content-type") ?? ""
+    response.headers["content-type"] ?? ""
   )
 
 const fetchPublicResponse = Effect.fnUntraced(function* (
+  http: HttpClient.HttpClient,
   start: URL,
   accept: string
 ) {
-  const fetch = yield* Effect.service(Fetch)
   let url = start
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     if (!(yield* isPublicHost(url))) return null
-    const response = yield* Effect.tryPromise((signal) =>
-      fetch(url.href, {
-        redirect: "manual",
-        signal,
-        headers: { "user-agent": USER_AGENT, accept }
-      })
-    )
-    const location = response.headers.get("location")
-    if (response.status >= 300 && response.status < 400 && location !== null) {
+    const response = yield* http
+      .execute(
+        HttpClientRequest.get(url.href, {
+          headers: { "user-agent": USER_AGENT, accept }
+        })
+      )
+      .pipe(
+        Effect.provideService(FetchHttpClient.RequestInit, {
+          redirect: "manual"
+        }),
+        Effect.provideService(HttpClient.TracerPropagationEnabled, false)
+      )
+    const location = response.headers["location"]
+    if (
+      response.status >= 300 &&
+      response.status < 400 &&
+      location !== undefined
+    ) {
       yield* discardBody(response)
       const next = previewTarget(location, url)
       if (next === null) return null
@@ -127,14 +133,18 @@ const fetchPublicResponse = Effect.fnUntraced(function* (
   return null
 })
 
-const fetchPageMetadata = Effect.fnUntraced(function* (start: URL) {
+const fetchPageMetadata = Effect.fnUntraced(function* (
+  http: HttpClient.HttpClient,
+  start: URL
+) {
   const result = yield* fetchPublicResponse(
+    http,
     start,
     "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1"
   )
   if (result === null) return UNAVAILABLE
   const { response, url } = result
-  if (!response.ok || !isHtml(response)) {
+  if (!isOk(response) || !isHtml(response)) {
     yield* discardBody(response)
     return { title: null, faviconUrl: defaultFaviconUrl(url) }
   }
@@ -142,44 +152,38 @@ const fetchPageMetadata = Effect.fnUntraced(function* (start: URL) {
   return parsePageMetadata(html, url)
 })
 
-const readIcon = (response: Response) =>
-  Effect.tryPromise(async (signal) => {
-    const reader = response.body?.getReader()
-    if (reader === undefined) return null
-    const cancel = () => {
-      void reader.cancel().catch(() => undefined)
-    }
-    signal.addEventListener("abort", cancel, { once: true })
-    const chunks: Uint8Array[] = []
-    let size = 0
-    try {
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-        size += value.byteLength
-        if (size > MAX_ICON_BYTES) return null
-        chunks.push(value)
-      }
-    } finally {
-      signal.removeEventListener("abort", cancel)
-      await reader.cancel().catch(() => undefined)
-    }
-    const bytes = new Uint8Array(size)
-    let offset = 0
-    for (const chunk of chunks) {
-      bytes.set(chunk, offset)
-      offset += chunk.byteLength
-    }
-    return bytes
-  })
+const readIcon = Effect.fnUntraced(function* (
+  response: HttpClientResponse.HttpClientResponse
+) {
+  const chunks: Array<Uint8Array> = []
+  let size = 0
+  yield* response.stream.pipe(
+    Stream.runForEachWhile((chunk) =>
+      Effect.sync(() => {
+        size += chunk.byteLength
+        if (size > MAX_ICON_BYTES) return false
+        chunks.push(chunk)
+        return true
+      })
+    )
+  )
+  if (size > MAX_ICON_BYTES) return null
+  const bytes = new Uint8Array(size)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return bytes
+})
 
 const resolveFaviconRendering = Effect.fnUntraced(
-  function* (src: string | null) {
+  function* (http: HttpClient.HttpClient, src: string | null) {
     const target = src === null ? null : previewTarget(src)
     if (target === null) return "original"
-    const result = yield* fetchPublicResponse(target, "image/*")
+    const result = yield* fetchPublicResponse(http, target, "image/*")
     if (result === null) return "original"
-    if (!result.response.ok) {
+    if (!isOk(result.response)) {
       yield* discardBody(result.response)
       return "original"
     }
@@ -192,8 +196,8 @@ const resolveFaviconRendering = Effect.fnUntraced(
   Effect.orElseSucceed(() => "original" as const)
 )
 
-const resolvePageMetadata = (target: URL) =>
-  fetchPageMetadata(target).pipe(
+const resolvePageMetadata = (http: HttpClient.HttpClient, target: URL) =>
+  fetchPageMetadata(http, target).pipe(
     Effect.timeout(FETCH_TIMEOUT),
     Effect.orElseSucceed(() => ({
       title: null,
@@ -203,6 +207,7 @@ const resolvePageMetadata = (target: URL) =>
 
 const make = Effect.gen(function* () {
   const db = yield* Db
+  const http = yield* HttpClient.HttpClient
 
   const cached = (url: string) =>
     db
@@ -246,7 +251,7 @@ const make = Effect.gen(function* () {
       if (now.getTime() - row.fetchedAt.getTime() < maxAge) {
         const rendering =
           row.faviconRendering ??
-          (yield* resolveFaviconRendering(row.faviconUrl))
+          (yield* resolveFaviconRendering(http, row.faviconUrl))
         if (row.faviconRendering === null)
           yield* db
             .update(linkPreview)
@@ -269,8 +274,8 @@ const make = Effect.gen(function* () {
         } satisfies LinkPreview
       }
     }
-    const metadata = yield* resolvePageMetadata(target)
-    const rendering = yield* resolveFaviconRendering(metadata.faviconUrl)
+    const metadata = yield* resolvePageMetadata(http, target)
+    const rendering = yield* resolveFaviconRendering(http, metadata.faviconUrl)
     yield* store({
       url,
       ...metadata,

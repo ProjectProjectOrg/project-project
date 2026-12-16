@@ -1,13 +1,10 @@
 import { it } from "@effect/vitest"
 import * as Attachments from "@pp/server-core/attachments/Attachments"
 import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
+import { testHttpClient } from "@pp/shared/http/testing"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import {
-  FetchHttpClient,
-  HttpServerRequest,
-  HttpServerResponse
-} from "effect/http"
+import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import * as Layer from "effect/Layer"
 import sharp from "sharp"
 import { describe, expect } from "vitest"
@@ -25,15 +22,10 @@ const servedImage = (fetched: Array<string>) =>
         .png()
         .toBuffer()
     )
-    const fetch = Object.assign(
-      (input: string | URL | Request) => {
-        fetched.push(input instanceof Request ? input.url : input.toString())
-        return Promise.resolve(
-          new Response(new Uint8Array(png), { headers: { etag: '"abc"' } })
-        )
-      },
-      { preconnect: () => undefined }
-    )
+    const storage = testHttpClient(({ url }) => {
+      fetched.push(url)
+      return new Response(new Uint8Array(png), { headers: { etag: '"abc"' } })
+    })
     return (path: string, headers: Record<string, string> = {}) =>
       attachmentRoutes.pipe(
         Effect.provideService(
@@ -42,9 +34,9 @@ const servedImage = (fetched: Array<string>) =>
             new Request(`http://localhost${path}`, { headers })
           )
         ),
-        Effect.provideService(FetchHttpClient.Fetch, fetch),
         Effect.provide(
           Layer.mergeAll(
+            storage,
             Layer.mock(BetterAuth.BetterAuth, {
               getSession: () =>
                 Effect.succeed({

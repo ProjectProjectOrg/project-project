@@ -30,7 +30,8 @@ import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FiberSet from "effect/FiberSet"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
 import { ulid } from "ulid"
@@ -121,10 +122,7 @@ export class FigmaLinks extends Context.Service<
   }>
 >()("@pp/server-core/figma/FigmaLinks") {}
 
-const Fetch = FetchHttpClient.Fetch as Context.Key<
-  never,
-  typeof globalThis.fetch
->
+const THUMBNAIL_UPLOAD_TIMEOUT = "30 seconds"
 
 class ThumbnailUploadFailed extends Data.TaggedError("ThumbnailUploadFailed")<{
   readonly reason: string
@@ -209,7 +207,7 @@ export const figmaLinkMetadata = (input: {
 })
 
 const make = Effect.gen(function* () {
-  const fetch = yield* Effect.service(Fetch)
+  const http = yield* HttpClient.HttpClient
   const access = yield* Access.Access
   const db = yield* Db
   const figma = yield* Figma.Figma
@@ -230,17 +228,20 @@ const make = Effect.gen(function* () {
         "image/png",
         THUMBNAIL_UPLOAD_TTL_SECONDS
       )
-      const response = yield* Effect.tryPromise({
-        try: () =>
-          fetch(url, {
-            method: "PUT",
-            headers: { "Content-Type": "image/png" },
-            body: bytes
-          }),
-        catch: () =>
-          new ThumbnailUploadFailed({ reason: "thumbnail_upload_failed" })
-      })
-      if (!response.ok) {
+      const response = yield* http
+        .execute(
+          HttpClientRequest.put(url).pipe(
+            HttpClientRequest.bodyUint8Array(bytes, "image/png")
+          )
+        )
+        .pipe(
+          Effect.timeout(THUMBNAIL_UPLOAD_TIMEOUT),
+          Effect.mapError(
+            () =>
+              new ThumbnailUploadFailed({ reason: "thumbnail_upload_failed" })
+          )
+        )
+      if (!Figma.isOk(response)) {
         return yield* new ThumbnailUploadFailed({
           reason: "thumbnail_upload_rejected"
         })

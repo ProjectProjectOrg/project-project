@@ -29,7 +29,9 @@ import * as Crypto from "effect/Crypto"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Base64Url from "effect/encoding/Base64Url"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
+import type * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as Layer from "effect/Layer"
 import * as Redacted from "effect/Redacted"
 import * as Schema from "effect/Schema"
@@ -122,10 +124,7 @@ export const FIGMA_OAUTH_CALLBACK_PATH =
 
 const FIGMA_API_BASE = "https://api.figma.com"
 
-const Fetch = FetchHttpClient.Fetch as Context.Key<
-  never,
-  typeof globalThis.fetch
->
+const TOKEN_TIMEOUT = "30 seconds"
 
 const FIGMA_AUTHORIZE_URL = "https://www.figma.com/oauth"
 
@@ -197,30 +196,23 @@ const postForm = <E>(
   onError: () => E
 ) =>
   Effect.gen(function* () {
-    const fetch = yield* Effect.service(Fetch)
-    return yield* Effect.tryPromise({
-      try: () =>
-        fetch(url, {
-          method: "POST",
-          headers: {
-            Authorization: basicAuthorization(client),
-            "Content-Type": "application/x-www-form-urlencoded"
-          },
-          body: new URLSearchParams(form).toString()
-        }),
-      catch: onError
-    })
+    const http = yield* HttpClient.HttpClient
+    return yield* http
+      .execute(
+        HttpClientRequest.post(url, {
+          headers: { Authorization: basicAuthorization(client) }
+        }).pipe(HttpClientRequest.bodyUrlParams(form))
+      )
+      .pipe(Effect.mapError(onError))
   })
 
 const readTokenResponse = <E>(
-  response: Response,
+  response: HttpClientResponse.HttpClientResponse,
   onError: () => E,
   onInvalid: () => E
 ) =>
-  Effect.tryPromise({
-    try: () => response.json(),
-    catch: onError
-  }).pipe(
+  response.json.pipe(
+    Effect.mapError(onError),
     Effect.flatMap((payload) =>
       decodeFigmaTokenResponse(payload).pipe(Effect.mapError(onInvalid))
     )
@@ -260,11 +252,8 @@ export const exchangeAuthorizationCode = (input: {
       },
       () => new FigmaError({ reason: "figma_token_exchange_unreachable" })
     )
-    if (!response.ok) {
-      const detail = yield* Effect.tryPromise({
-        try: () => response.text(),
-        catch: () => new FigmaError({ reason: "figma_token_error_unreadable" })
-      }).pipe(Effect.orElseSucceed(() => ""))
+    if (!Figma.isOk(response)) {
+      const detail = yield* response.text.pipe(Effect.orElseSucceed(() => ""))
       yield* Effect.logWarning("figma token exchange rejected").pipe(
         Effect.annotateLogs({
           status: response.status,
@@ -286,7 +275,15 @@ export const exchangeAuthorizationCode = (input: {
       return yield* new FigmaError({ reason: "figma_token_response_invalid" })
     }
     return grant
-  })
+  }).pipe(
+    Effect.timeoutOrElse({
+      duration: TOKEN_TIMEOUT,
+      orElse: () =>
+        Effect.fail(
+          new FigmaError({ reason: "figma_token_exchange_unreachable" })
+        )
+    })
+  )
 
 export const isGrantRejection = (status: number) =>
   status === 400 || status === 401
@@ -304,7 +301,7 @@ export const refreshAccessToken = (input: {
       () => new FigmaError({ reason: "figma_refresh_unreachable" })
     )
     if (isGrantRejection(response.status)) return yield* new FigmaAuthInvalid()
-    if (!response.ok) {
+    if (!Figma.isOk(response)) {
       return yield* new FigmaError({ reason: "figma_refresh_unavailable" })
     }
     const payload = yield* readTokenResponse(
@@ -317,7 +314,13 @@ export const refreshAccessToken = (input: {
       return yield* new FigmaError({ reason: "figma_refresh_response_invalid" })
     }
     return grant
-  })
+  }).pipe(
+    Effect.timeoutOrElse({
+      duration: TOKEN_TIMEOUT,
+      orElse: () =>
+        Effect.fail(new FigmaError({ reason: "figma_refresh_unreachable" }))
+    })
+  )
 
 export interface PersonalCredential {
   readonly accessToken: string
@@ -412,7 +415,7 @@ const notConnectedStatus = (storageConnected: boolean) => ({
 })
 
 const make = Effect.gen(function* () {
-  const fetch = yield* Effect.service(Fetch)
+  const http = yield* HttpClient.HttpClient
   const db = yield* Db
   const crypto = yield* Crypto.Crypto
   const sql = yield* SqlClient.SqlClient
@@ -553,7 +556,7 @@ const make = Effect.gen(function* () {
       redirectUri: uri,
       code,
       now
-    }).pipe(Effect.provideService(Fetch, fetch))
+    }).pipe(Effect.provideService(HttpClient.HttpClient, http))
     const identity = yield* figma
       .getMe(Figma.FigmaCredential.Bearer({ token: grant.accessToken }))
       .pipe(
@@ -934,7 +937,7 @@ const make = Effect.gen(function* () {
       refresh: (refreshToken) =>
         Effect.flatMap(client, (oauth) =>
           refreshAccessToken({ client: oauth, refreshToken, now }).pipe(
-            Effect.provideService(Fetch, fetch)
+            Effect.provideService(HttpClient.HttpClient, http)
           )
         ),
       persist: (grant) =>

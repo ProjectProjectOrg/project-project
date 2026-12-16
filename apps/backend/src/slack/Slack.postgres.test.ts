@@ -32,12 +32,12 @@ import {
   ProjectScope,
   TicketStatus
 } from "@pp/shared"
+import { testHttpClient } from "@pp/shared/http/testing"
 import { ClusterWorkflowEngine, SingleRunner } from "effect/cluster"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as Layer from "effect/Layer"
 import * as Redacted from "effect/Redacted"
 import * as Schema from "effect/Schema"
@@ -150,75 +150,65 @@ describe.skipIf(!databaseUrl)("Slack integration", () => {
       sendMode: "ok",
       socketUrl: "wss://slack.example.test/socket?app_id=APPBOT"
     }
-    const fetch: typeof globalThis.fetch = Object.assign(
-      async (
-        input: Parameters<typeof globalThis.fetch>[0],
-        init?: Parameters<typeof globalThis.fetch>[1]
-      ) => {
-        const url = new URL(
-          input instanceof Request ? input.url : String(input)
+    const slackApi = testHttpClient(async (request) => {
+      const method = new URL(request.url).pathname.split("/").at(-1) ?? ""
+      const encoded = (await request.text()) || "{}"
+      const body =
+        request.headers.get("content-type") ===
+        "application/x-www-form-urlencoded"
+          ? Object.fromEntries(new URLSearchParams(encoded))
+          : decodeBody(encoded)
+      calls.push({ method, body })
+      const channel = {
+        id: "CNOTIFY",
+        name: "project",
+        is_member: true,
+        is_archived: false
+      }
+      if (method === "auth.test")
+        return Response.json({
+          ok: true,
+          team_id: response.teamId,
+          team: "Workspace",
+          user_id: "UBOT",
+          bot_id: "BBOT"
+        })
+      if (method === "bots.info")
+        return Response.json({ ok: true, bot: { app_id: "APPBOT" } })
+      if (method === "apps.connections.open")
+        return Response.json({ ok: true, url: response.socketUrl })
+      if (method === "conversations.info")
+        return Response.json({ ok: true, channel })
+      if (method === "conversations.list")
+        return Response.json({
+          ok: true,
+          channels: [
+            channel,
+            { ...channel, id: "COTHER", name: "not-joined", is_member: false }
+          ],
+          response_metadata: { next_cursor: "" }
+        })
+      if (method === "openid.connect.token")
+        return Response.json({ ok: true, access_token: "identity-token" })
+      if (method === "openid.connect.userInfo")
+        return Response.json({
+          ok: true,
+          sub: response.slackUserId,
+          "https://slack.com/user_id": response.slackUserId,
+          "https://slack.com/team_id": response.teamId,
+          name: "Sharer"
+        })
+      if (method === "chat.postMessage" && response.sendMode === "limited")
+        return Response.json(
+          { ok: false },
+          { status: 429, headers: { "retry-after": "2" } }
         )
-        const method = url.pathname.split("/").at(-1) ?? ""
-        const encoded = typeof init?.body === "string" ? init.body : "{}"
-        const body =
-          init?.headers &&
-          new Headers(init.headers).get("content-type") ===
-            "application/x-www-form-urlencoded"
-            ? Object.fromEntries(new URLSearchParams(encoded))
-            : decodeBody(encoded)
-        calls.push({ method, body })
-        const channel = {
-          id: "CNOTIFY",
-          name: "project",
-          is_member: true,
-          is_archived: false
-        }
-        if (method === "auth.test")
-          return Response.json({
-            ok: true,
-            team_id: response.teamId,
-            team: "Workspace",
-            user_id: "UBOT",
-            bot_id: "BBOT"
-          })
-        if (method === "bots.info")
-          return Response.json({ ok: true, bot: { app_id: "APPBOT" } })
-        if (method === "apps.connections.open")
-          return Response.json({ ok: true, url: response.socketUrl })
-        if (method === "conversations.info")
-          return Response.json({ ok: true, channel })
-        if (method === "conversations.list")
-          return Response.json({
-            ok: true,
-            channels: [
-              channel,
-              { ...channel, id: "COTHER", name: "not-joined", is_member: false }
-            ],
-            response_metadata: { next_cursor: "" }
-          })
-        if (method === "openid.connect.token")
-          return Response.json({ ok: true, access_token: "identity-token" })
-        if (method === "openid.connect.userInfo")
-          return Response.json({
-            ok: true,
-            sub: response.slackUserId,
-            "https://slack.com/user_id": response.slackUserId,
-            "https://slack.com/team_id": response.teamId,
-            name: "Sharer"
-          })
-        if (method === "chat.postMessage" && response.sendMode === "limited")
-          return Response.json(
-            { ok: false },
-            { status: 429, headers: { "retry-after": "2" } }
-          )
-        if (method === "chat.postMessage" && response.sendMode === "offline")
-          throw new Error("network unavailable")
-        if (["chat.postMessage", "chat.unfurl"].includes(method))
-          return Response.json({ ok: true })
-        return Response.json({ ok: false, error: "unexpected_method" })
-      },
-      { preconnect: () => {} }
-    )
+      if (method === "chat.postMessage" && response.sendMode === "offline")
+        throw new Error("network unavailable")
+      if (["chat.postMessage", "chat.unfurl"].includes(method))
+        return Response.json({ ok: true })
+      return Response.json({ ok: false, error: "unexpected_method" })
+    })
     const engine = ClusterWorkflowEngine.layer.pipe(
       Layer.provide(SingleRunner.layer({ runnerStorage: "sql" }))
     )
@@ -245,7 +235,7 @@ describe.skipIf(!databaseUrl)("Slack integration", () => {
         )
       ),
       BunServices.layer,
-      Layer.succeed(FetchHttpClient.Fetch, fetch),
+      slackApi,
       ConfigProvider.layer(
         ConfigProvider.fromUnknown({
           PROJECTS_DIR: root,
