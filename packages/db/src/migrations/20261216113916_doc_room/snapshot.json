@@ -1,0 +1,506 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "5716611d-fa0f-400d-be58-0ebf7e1093a0",
+  "prevIds": [
+    "a4a6d4a0-ae72-40c9-8b94-f7f36c69e861"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "doc_room"
+      ],
+      "writes": [
+        "s|tbl|public.doc_room",
+        "n|tbl|public.doc_room",
+        "e|tbl|public.doc_room",
+        "n|rel|public.doc_room",
+        "n|type|public.doc_room",
+        "n|rel|public.doc_room_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "doc_room_record"
+      ],
+      "writes": [
+        "s|tbl|public.doc_room_record",
+        "n|tbl|public.doc_room_record",
+        "e|tbl|public.doc_room_record",
+        "n|rel|public.doc_room_record",
+        "n|type|public.doc_room_record",
+        "n|rel|public.doc_room_record_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "doc_room_record",
+        "doc_room_record_doc_idx"
+      ],
+      "writes": [
+        "s|idx|public.doc_room_record_doc_idx",
+        "n|idx|public.doc_room_record_doc_idx",
+        "e|idx|public.doc_room_record_doc_idx",
+        "n|rel|public.doc_room_record_doc_idx"
+      ],
+      "reads": [
+        "n|tbl|public.doc_room_record",
+        "n|sch|public",
+        "n|col|public.doc_room_record.project_id",
+        "n|col|public.doc_room_record.doc_id",
+        "n|col|public.doc_room_record.user_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "doc_room"
+      ],
+      "writes": [
+        "s|fk|public.doc_room.doc_room_doc_fkey",
+        "n|fk|public.doc_room.doc_room_doc_fkey",
+        "e|fk|public.doc_room.doc_room_doc_fkey",
+        "n|con|public.doc_room.doc_room_doc_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.doc_room",
+        "n|sch|public",
+        "n|tbl|public.doc_index",
+        "n|sch|public",
+        "n|col|public.doc_room.project_id",
+        "n|col|public.doc_room.doc_id",
+        "n|col|public.doc_index.project_id",
+        "n|col|public.doc_index.doc_id",
+        "e|uniqueness|public.doc_index.doc_id.project_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "doc_room_record"
+      ],
+      "writes": [
+        "s|fk|public.doc_room_record.doc_room_record_doc_fkey",
+        "n|fk|public.doc_room_record.doc_room_record_doc_fkey",
+        "e|fk|public.doc_room_record.doc_room_record_doc_fkey",
+        "n|con|public.doc_room_record.doc_room_record_doc_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.doc_room_record",
+        "n|sch|public",
+        "n|tbl|public.doc_index",
+        "n|sch|public",
+        "n|col|public.doc_room_record.project_id",
+        "n|col|public.doc_room_record.doc_id",
+        "n|col|public.doc_index.project_id",
+        "n|col|public.doc_index.doc_id",
+        "e|uniqueness|public.doc_index.doc_id.project_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "doc_room",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "doc_room_record",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_room",
+        "name": "project_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_room",
+        "name": "doc_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_room",
+        "name": "state",
+        "type": "bytea",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_room",
+        "name": "incarnation",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_room",
+        "name": "seed_contract",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_room",
+        "name": "version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_room",
+        "name": "file_hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_room",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_room_record",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_room_record",
+        "name": "project_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_room_record",
+        "name": "doc_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_room_record",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_room_record",
+        "name": "generation",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_room_record",
+        "name": "text",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_room_record",
+        "name": "state",
+        "type": "bytea",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_room_record",
+        "name": "received_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_room_record",
+        "name": "doc_room_record_doc_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "doc_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_room",
+        "name": "doc_room_doc_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "project_id",
+          "doc_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "doc_index",
+        "columnsTo": [
+          "project_id",
+          "doc_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_room_record",
+        "name": "doc_room_record_doc_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "project_id",
+          "doc_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "doc_index",
+        "columnsTo": [
+          "project_id",
+          "doc_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_room",
+        "name": "doc_room_pkey",
+        "columns": [
+          "project_id",
+          "doc_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_room_record",
+        "name": "doc_room_record_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

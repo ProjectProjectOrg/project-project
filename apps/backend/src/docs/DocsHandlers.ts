@@ -1,5 +1,6 @@
 import * as Docs from "@pp/server-core/docs/Docs"
-import { AppApi } from "@pp/shared"
+import * as DocRooms from "@pp/server-core/docs/rooms/DocRooms"
+import { AppApi, CurrentUser, ProjectScope } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import { HttpApiBuilder } from "effect/http-api"
 
@@ -11,6 +12,7 @@ export const DocsHandlerLive = HttpApiBuilder.group(
   (handlers) =>
     Effect.gen(function* () {
       const docs = yield* Docs.Docs
+      const rooms = yield* DocRooms.DocRooms
       return handlers
         .handle("list", () => docs.list())
         .handle("get", ({ params }) => docs.get(params.id).pipe(dieOnMarkdown))
@@ -18,7 +20,21 @@ export const DocsHandlerLive = HttpApiBuilder.group(
           docs.create(payload).pipe(dieOnMarkdown)
         )
         .handle("update", ({ params, payload }) =>
-          docs.update(params.id, payload).pipe(dieOnMarkdown)
+          Effect.gen(function* () {
+            const scope = yield* ProjectScope
+            const user = yield* CurrentUser
+            yield* rooms.edit(
+              {
+                orgSlug: scope.orgSlug,
+                slug: scope.slug,
+                projectId: scope.projectId
+              },
+              params.id,
+              payload.content,
+              `user:${user.id}`
+            )
+            return yield* docs.get(params.id)
+          }).pipe(dieOnMarkdown)
         )
         .handle("rename", ({ params, payload }) =>
           docs.rename(params.id, payload).pipe(dieOnMarkdown)

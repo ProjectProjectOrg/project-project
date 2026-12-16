@@ -221,7 +221,8 @@ export default defineConfig(({ mode }) => ({
           process.env.AGENT_API_TARGET ??
           process.env.JIRA_BROWSER_API_TARGET ??
           "http://localhost:3000",
-        changeOrigin: true
+        changeOrigin: true,
+        ws: true
       },
       "/mcp": {
         target:

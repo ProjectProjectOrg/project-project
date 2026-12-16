@@ -1,0 +1,718 @@
+// @effect-diagnostics-next-line nodeBuiltinImport:off
+import { randomUUID } from "node:crypto"
+// @effect-diagnostics-next-line nodeBuiltinImport:off
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+// @effect-diagnostics-next-line nodeBuiltinImport:off
+import { join } from "node:path"
+
+import * as BunCrypto from "@effect/platform-bun/BunCrypto"
+import * as BunServices from "@effect/platform-bun/BunServices"
+import { PgClient } from "@effect/sql-pg"
+import { it } from "@effect/vitest"
+import {
+  createYHandshake,
+  parseYGeneration,
+  type YGeneration
+} from "@lexical/y"
+import { DbLive, migrationsFolder } from "@pp/db"
+import { projectScope } from "@pp/server-core/access/testing"
+import * as Docs from "@pp/server-core/docs/Docs"
+import * as DocRooms from "@pp/server-core/docs/rooms/DocRooms"
+import * as KeyedLock from "@pp/server-core/locks/KeyedLock"
+import * as Markdown from "@pp/server-core/markdown/Markdown"
+import {
+  DocRoomClientControl,
+  DocRoomFrame,
+  DocRoomServerControl,
+  ProjectScope,
+  type DocId
+} from "@pp/shared"
+import * as awarenessProtocol from "@y/protocols/awareness"
+import * as syncProtocol from "@y/protocols/sync"
+import * as Y from "@y/y"
+import { drizzle } from "drizzle-orm/node-postgres"
+import { migrate } from "drizzle-orm/node-postgres/migrator"
+import * as ConfigProvider from "effect/ConfigProvider"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
+import * as Redacted from "effect/Redacted"
+import * as Schedule from "effect/Schedule"
+import * as Schema from "effect/Schema"
+import * as decoding from "lib0/decoding"
+import * as encoding from "lib0/encoding"
+import { Pool } from "pg"
+import { afterAll, beforeAll, describe, expect } from "vitest"
+
+import { DocRoomEditorLive } from "./DocRoomEditor"
+
+const databaseUrl = process.env.PROJECTPROJECT_TEST_DATABASE_URL
+
+const decodeControl = Schema.decodeUnknownSync(DocRoomServerControl)
+const encodeControl = Schema.encodeSync(DocRoomClientControl)
+
+const frame = (kind: number, write: (encoder: encoding.Encoder) => void) => {
+  const encoder = encoding.createEncoder()
+  encoding.writeVarUint(encoder, kind)
+  write(encoder)
+  return encoding.toUint8Array(encoder)
+}
+
+describe.skipIf(!databaseUrl)("DocRooms", () => {
+  const id = randomUUID()
+  const scope = projectScope("member", "pm", {
+    userId: id,
+    organizationId: id,
+    projectId: id,
+    orgSlug: id,
+    slug: "project"
+  })
+  const project = { orgSlug: id, slug: "project", projectId: id }
+  const root = mkdtempSync(join(tmpdir(), "projectproject-rooms-"))
+  const docsDir = join(root, "orgs", id, "projects", "project", "docs")
+  let pool: Pool
+  let layer: Layer.Layer<
+    | DocRooms.DocRooms
+    | DocRooms.DocRoomEditor
+    | Docs.Docs
+    | FileSystem.FileSystem
+  >
+
+  beforeAll(async () => {
+    if (!databaseUrl) throw new Error("Test database URL is required")
+    const url = new URL(databaseUrl)
+    if (
+      !["127.0.0.1", "localhost"].includes(url.hostname) ||
+      !url.pathname.startsWith("/projectproject_effect_v4_")
+    ) {
+      throw new Error("Test requires an isolated local database")
+    }
+    pool = new Pool({ connectionString: databaseUrl })
+    await migrate(drizzle({ client: pool }), { migrationsFolder })
+    await pool.query(
+      'INSERT INTO "user" (id,name,email,created_at,updated_at) VALUES ($1,$1,$2,now(),now())',
+      [id, `${id}@example.test`]
+    )
+    await pool.query(
+      "INSERT INTO organization (id,name,slug,created_at) VALUES ($1,$1,$1,now())",
+      [id]
+    )
+    await pool.query(
+      "INSERT INTO project_index (id,organization_id,slug,key,name,icon,color,created_by) VALUES ($1,$2,'project','T','Project','folder','#3b82f6',$3)",
+      [id, id, id]
+    )
+    layer = DocRooms.layer.pipe(
+      Layer.provideMerge(DocRoomEditorLive),
+      Layer.provideMerge(Docs.layer),
+      Layer.provide(KeyedLock.layer),
+      Layer.provide(
+        DbLive.pipe(
+          Layer.provide(PgClient.layer({ url: Redacted.make(databaseUrl) }))
+        )
+      ),
+      Layer.provide(Markdown.layer),
+      Layer.provide(BunCrypto.layer),
+      Layer.provide(
+        ConfigProvider.layer(ConfigProvider.fromUnknown({ PROJECTS_DIR: root }))
+      ),
+      Layer.provideMerge(BunServices.layer),
+      Layer.orDie
+    )
+  })
+
+  afterAll(async () => {
+    rmSync(root, { recursive: true, force: true })
+    if (!pool) return
+    try {
+      await pool.query("DELETE FROM organization WHERE id = $1", [id])
+      await pool.query('DELETE FROM "user" WHERE id = $1', [id])
+    } finally {
+      await pool.end()
+    }
+  })
+
+  const run = <A, E>(
+    effect: Effect.Effect<
+      A,
+      E,
+      | DocRooms.DocRooms
+      | DocRooms.DocRoomEditor
+      | Docs.Docs
+      | FileSystem.FileSystem
+      | ProjectScope
+    >
+  ) =>
+    effect.pipe(
+      Effect.provideService(ProjectScope, scope),
+      Effect.provide(layer)
+    )
+
+  const joinAs = Effect.fn("joinAs")(function* (
+    docId: DocId,
+    options: Readonly<{
+      canWrite?: boolean
+      doc?: Y.Doc
+      generation?: YGeneration | null
+    }> = {}
+  ) {
+    const rooms = yield* DocRooms.DocRooms
+    const editor = yield* DocRooms.DocRoomEditor
+    const doc = options.doc ?? new Y.Doc()
+    const controls: Array<typeof DocRoomServerControl.Type> = []
+    const replies: Array<Uint8Array> = []
+    const presence: Array<Uint8Array> = []
+    const closed: Array<number> = []
+    const session = yield* rooms.join(
+      project,
+      docId,
+      { userId: id, canWrite: options.canWrite ?? true },
+      {
+        send: (bytes) => {
+          const decoder = decoding.createDecoder(bytes)
+          const kind = decoding.readVarUint(decoder)
+          if (kind === DocRoomFrame.control)
+            controls.push(decodeControl(decoding.readVarString(decoder)))
+          if (kind === DocRoomFrame.awareness) presence.push(bytes)
+          if (kind !== DocRoomFrame.sync) return
+          const reply = encoding.createEncoder()
+          encoding.writeVarUint(reply, DocRoomFrame.sync)
+          syncProtocol.readSyncMessage(decoder, reply, doc, "room")
+          if (encoding.length(reply) > 1)
+            replies.push(encoding.toUint8Array(reply))
+        },
+        close: (code) => {
+          closed.push(code)
+        }
+      }
+    )
+    const send = (bytes: Uint8Array) =>
+      Effect.gen(function* () {
+        yield* session.receive(bytes)
+        for (let next = replies.shift(); next; next = replies.shift())
+          yield* session.receive(next)
+      })
+    const sendControl = (message: typeof DocRoomClientControl.Type) =>
+      send(
+        frame(DocRoomFrame.control, (encoder) =>
+          encoding.writeVarString(encoder, encodeControl(message))
+        )
+      )
+    const generation = options.generation ?? null
+    yield* sendControl({
+      type: "handshake",
+      handshake: createYHandshake({
+        generation,
+        hasLocalEdits: generation !== null
+      })
+    })
+    yield* send(
+      frame(DocRoomFrame.sync, (encoder) =>
+        syncProtocol.writeSyncStep1(encoder, doc)
+      )
+    )
+    const verdict = controls.find((control) => control.type === "verdict")
+    if (verdict?.type === "verdict" && verdict.verdict === "bootstrap") {
+      yield* sendControl({
+        type: "handshake",
+        handshake: createYHandshake({
+          generation: parseYGeneration(verdict.generation),
+          hasLocalEdits: false
+        })
+      })
+      yield* send(
+        frame(DocRoomFrame.sync, (encoder) =>
+          syncProtocol.writeSyncStep1(encoder, doc)
+        )
+      )
+    }
+    const change = (markdown: string) =>
+      Effect.gen(function* () {
+        const update = yield* editor.edit(
+          Y.encodeStateAsUpdate(doc),
+          markdown,
+          `user:${id}`
+        )
+        if (update !== null) Y.applyUpdate(doc, update)
+        return update
+      })
+    return {
+      ...session,
+      doc,
+      controls,
+      presence,
+      closed,
+      send,
+      sendControl,
+      change,
+      markdown: Effect.suspend(() => editor.read(Y.encodeStateAsUpdate(doc))),
+      type: (markdown: string) =>
+        Effect.gen(function* () {
+          const update = yield* change(markdown)
+          if (update === null) return
+          yield* send(
+            frame(DocRoomFrame.sync, (encoder) =>
+              syncProtocol.writeUpdate(encoder, update)
+            )
+          )
+        })
+    }
+  })
+
+  const verdictOf = (
+    controls: ReadonlyArray<typeof DocRoomServerControl.Type>
+  ) => controls.find((control) => control.type === "verdict")
+
+  const generationOf = (
+    controls: ReadonlyArray<typeof DocRoomServerControl.Type>
+  ) => {
+    const verdict = verdictOf(controls)
+    return verdict?.type === "verdict"
+      ? parseYGeneration(verdict.generation)
+      : null
+  }
+
+  const waitForFile = (docId: DocId, content: string) =>
+    Effect.gen(function* () {
+      const docs = yield* Docs.Docs
+      for (let i = 0; i < 50; i++) {
+        if ((yield* docs.get(docId)).content === content) return
+        yield* Effect.sleep(100)
+      }
+      expect((yield* docs.get(docId)).content).toBe(content)
+    })
+
+  it.effect(
+    "sends an edit made through the API to everyone in the room and writes the file",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const rooms = yield* DocRooms.DocRooms
+          const created = yield* docs.create({
+            parentId: null,
+            title: "Api edit",
+            content: "First paragraph.\n\nSecond paragraph."
+          })
+          const editor = yield* joinAs(created.id)
+          expect(yield* editor.markdown).toBe(
+            "First paragraph.\n\nSecond paragraph."
+          )
+
+          yield* rooms.edit(
+            project,
+            created.id,
+            "First paragraph.\n\nSecond paragraph, edited.",
+            "agent:test"
+          )
+
+          const seen = yield* joinAs(created.id)
+          expect(yield* seen.markdown).toBe(
+            "First paragraph.\n\nSecond paragraph, edited."
+          )
+          expect((yield* docs.get(created.id)).content).toBe(
+            "First paragraph.\n\nSecond paragraph, edited."
+          )
+          yield* editor.leave
+          yield* seen.leave
+        })
+      )
+  )
+
+  it.live("writes what someone types in the room back to the doc's file", () =>
+    run(
+      Effect.gen(function* () {
+        const docs = yield* Docs.Docs
+        const created = yield* docs.create({
+          parentId: null,
+          title: "Typed",
+          content: "Hello."
+        })
+        const editor = yield* joinAs(created.id)
+        yield* editor.type("Hello, room.")
+        yield* waitForFile(created.id, "Hello, room.")
+        yield* editor.leave
+      })
+    )
+  )
+
+  it.effect(
+    "takes in a change made to the doc's file while its room was closed",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const created = yield* docs.create({
+            parentId: null,
+            title: "Changed on disk",
+            content: "Before."
+          })
+          const first = yield* joinAs(created.id)
+          yield* first.leave
+
+          yield* docs.writeBody(project, created.id, "After.")
+
+          const editor = yield* joinAs(created.id)
+          expect(yield* editor.markdown).toBe("After.")
+          yield* editor.leave
+        })
+      )
+  )
+
+  it.effect(
+    "keeps typing the file doesn't hold yet when an edit comes in through the API",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const rooms = yield* DocRooms.DocRooms
+          const created = yield* docs.create({
+            parentId: null,
+            title: "Typing and api",
+            content: "First paragraph.\n\nSecond paragraph."
+          })
+          const editor = yield* joinAs(created.id)
+          yield* editor.type("First paragraph, typed.\n\nSecond paragraph.")
+
+          yield* rooms.edit(
+            project,
+            created.id,
+            "First paragraph.\n\nSecond paragraph, from the API.",
+            "agent:test"
+          )
+
+          expect((yield* docs.get(created.id)).content).toBe(
+            "First paragraph, typed.\n\nSecond paragraph, from the API."
+          )
+          yield* editor.leave
+        })
+      )
+  )
+
+  it.live(
+    "shows a change made to the doc's file while its room is open, without anyone typing",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const created = yield* docs.create({
+            parentId: null,
+            title: "Changed while open",
+            content: "Before."
+          })
+          const editor = yield* joinAs(created.id)
+
+          yield* docs.writeBody(project, created.id, "After.")
+
+          const seen = yield* editor.markdown.pipe(
+            Effect.repeat({
+              while: (markdown) => markdown !== "After.",
+              schedule: Schedule.spaced("100 millis")
+            }),
+            Effect.timeout("5 seconds")
+          )
+          expect(seen).toBe("After.")
+          yield* editor.leave
+        })
+      )
+  )
+
+  it.effect(
+    "leaves a doc's file byte for byte unchanged when someone opens it and leaves",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const fs = yield* FileSystem.FileSystem
+          const created = yield* docs.create({
+            parentId: null,
+            title: "Untouched",
+            content: "* A star bullet\n* Another\n\n__Bold__ and _emphasis_  \n"
+          })
+          const file = join(docsDir, "untouched.md")
+          const before = yield* fs.readFileString(file)
+
+          const editor = yield* joinAs(created.id)
+          yield* editor.leave
+
+          expect(yield* fs.readFileString(file)).toBe(before)
+        })
+      )
+  )
+
+  it.effect("ignores edits from members who can only read docs", () =>
+    run(
+      Effect.gen(function* () {
+        const docs = yield* Docs.Docs
+        const created = yield* docs.create({
+          parentId: null,
+          title: "Read only",
+          content: "Original."
+        })
+        const reader = yield* joinAs(created.id, { canWrite: false })
+        yield* reader.type("Changed by a reader.")
+
+        const writer = yield* joinAs(created.id)
+        expect(yield* writer.markdown).toBe("Original.")
+        yield* reader.leave
+        yield* writer.leave
+      })
+    )
+  )
+
+  it.effect("shares presence only under the member's own user id", () =>
+    run(
+      Effect.gen(function* () {
+        const docs = yield* Docs.Docs
+        const created = yield* docs.create({
+          parentId: null,
+          title: "Presence",
+          content: "Original."
+        })
+        const watcher = yield* joinAs(created.id)
+        const sender = yield* joinAs(created.id)
+        const awareness = new awarenessProtocol.Awareness(sender.doc)
+        const share = (userId: string) => {
+          awareness.setLocalState({ userId, cursor: null })
+          return sender.send(
+            frame(DocRoomFrame.awareness, (encoder) =>
+              encoding.writeVarUint8Array(
+                encoder,
+                awarenessProtocol.encodeAwarenessUpdate(awareness, [
+                  awareness.clientID
+                ])
+              )
+            )
+          )
+        }
+        const before = watcher.presence.length
+
+        yield* share(randomUUID())
+        expect(watcher.presence.length).toBe(before)
+        yield* share(id)
+        expect(watcher.presence.length).toBe(before + 1)
+        yield* sender.leave
+        yield* watcher.leave
+      })
+    )
+  )
+
+  it.effect("ignores a handoff from a client the room didn't find stale", () =>
+    run(
+      Effect.gen(function* () {
+        const docs = yield* Docs.Docs
+        const created = yield* docs.create({
+          parentId: null,
+          title: "Handoff",
+          content: "Original."
+        })
+        const editor = yield* joinAs(created.id)
+        yield* editor.sendControl({
+          type: "handoff",
+          text: "Not stale.",
+          state: Y.encodeStateAsUpdate(editor.doc)
+        })
+
+        expect(editor.controls).not.toContainEqual({ type: "handoff-stored" })
+        const stored = yield* Effect.promise(() =>
+          pool.query("SELECT 1 FROM doc_room_record WHERE doc_id = $1", [
+            created.id
+          ])
+        )
+        expect(stored.rows).toEqual([])
+        yield* editor.leave
+      })
+    )
+  )
+
+  it.effect(
+    "reloads a client that sends a broken update, and the room carries on",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const created = yield* docs.create({
+            parentId: null,
+            title: "Broken update",
+            content: "Original."
+          })
+          const broken = yield* joinAs(created.id)
+          const other = yield* joinAs(created.id)
+
+          yield* broken.send(
+            frame(DocRoomFrame.sync, (encoder) =>
+              syncProtocol.writeUpdate(encoder, new Uint8Array([1, 2, 3, 4, 5]))
+            )
+          )
+          expect(broken.controls).toContainEqual({ type: "reload" })
+          expect(broken.closed).toEqual([4002])
+          yield* broken.leave
+
+          yield* other.type("Still editing.")
+          yield* other.leave
+          expect((yield* docs.get(created.id)).content).toBe("Still editing.")
+        })
+      )
+  )
+
+  it.effect(
+    "never merges a client from an older room, and stores its unsent edits",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const created = yield* docs.create({
+            parentId: null,
+            title: "Stale",
+            content: "Original."
+          })
+          const first = yield* joinAs(created.id)
+          const generation = generationOf(first.controls)
+          yield* first.leave
+          yield* Effect.promise(() =>
+            pool.query("DELETE FROM doc_room WHERE doc_id = $1", [created.id])
+          )
+          yield* first.change("Typed while the room was reset.")
+
+          const stale = yield* joinAs(created.id, {
+            doc: first.doc,
+            generation
+          })
+          expect(verdictOf(stale.controls)).toMatchObject({ verdict: "stale" })
+          yield* stale.sendControl({
+            type: "handoff",
+            text: "Typed while the room was reset.",
+            state: Y.encodeStateAsUpdate(first.doc)
+          })
+
+          expect(stale.controls).toContainEqual({ type: "handoff-stored" })
+          const stored = yield* Effect.promise(() =>
+            pool.query("SELECT text FROM doc_room_record WHERE doc_id = $1", [
+              created.id
+            ])
+          )
+          expect(stored.rows).toEqual([
+            { text: "Typed while the room was reset." }
+          ])
+          expect((yield* docs.get(created.id)).content).toBe("Original.")
+        })
+      )
+  )
+
+  it.effect(
+    "lets a client carry on after a server restart with the edits it made meanwhile",
+    () =>
+      Effect.gen(function* () {
+        const before = yield* run(
+          Effect.gen(function* () {
+            const docs = yield* Docs.Docs
+            const created = yield* docs.create({
+              parentId: null,
+              title: "Restart",
+              content: "Original."
+            })
+            const editor = yield* joinAs(created.id)
+            yield* editor.leave
+            yield* editor.change("Edited while the server restarted.")
+            return {
+              id: created.id,
+              doc: editor.doc,
+              generation: generationOf(editor.controls)
+            }
+          })
+        )
+
+        yield* run(
+          Effect.gen(function* () {
+            const docs = yield* Docs.Docs
+            const editor = yield* joinAs(before.id, {
+              doc: before.doc,
+              generation: before.generation
+            })
+            expect(verdictOf(editor.controls)).toMatchObject({
+              verdict: "admit"
+            })
+            yield* editor.leave
+            expect((yield* docs.get(before.id)).content).toBe(
+              "Edited while the server restarted."
+            )
+          })
+        )
+      })
+  )
+
+  it.effect("keeps a doc's room when the doc index is rebuilt", () =>
+    run(
+      Effect.gen(function* () {
+        const docs = yield* Docs.Docs
+        const created = yield* docs.create({
+          parentId: null,
+          title: "Rebuilt",
+          content: "Original."
+        })
+        const first = yield* joinAs(created.id)
+        const generation = generationOf(first.controls)
+        yield* first.leave
+        yield* first.change("Edited while the index was rebuilt.")
+
+        yield* docs.rebuildIndex(project)
+
+        const back = yield* joinAs(created.id, { doc: first.doc, generation })
+        expect(verdictOf(back.controls)).toMatchObject({ verdict: "admit" })
+        yield* back.leave
+        expect((yield* docs.get(created.id)).content).toBe(
+          "Edited while the index was rebuilt."
+        )
+      })
+    )
+  )
+
+  it.live(
+    "takes a file change in once, even when the server restarts right after",
+    () =>
+      Effect.gen(function* () {
+        const before = yield* run(
+          Effect.gen(function* () {
+            const docs = yield* Docs.Docs
+            const created = yield* docs.create({
+              parentId: null,
+              title: "Changed then restarted",
+              content: "Before."
+            })
+            const editor = yield* joinAs(created.id)
+            yield* docs.writeBody(
+              project,
+              created.id,
+              "Before. Changed on disk."
+            )
+            yield* editor.markdown.pipe(
+              Effect.repeat({
+                while: (markdown) => markdown !== "Before. Changed on disk.",
+                schedule: Schedule.spaced("100 millis")
+              }),
+              Effect.timeout("4 seconds")
+            )
+            return {
+              id: created.id,
+              doc: editor.doc,
+              generation: generationOf(editor.controls)
+            }
+          })
+        )
+
+        yield* run(
+          Effect.gen(function* () {
+            const docs = yield* Docs.Docs
+            const editor = yield* joinAs(before.id, {
+              doc: before.doc,
+              generation: before.generation
+            })
+            yield* editor.leave
+            expect((yield* docs.get(before.id)).content).toBe(
+              "Before. Changed on disk."
+            )
+          })
+        )
+      })
+  )
+})

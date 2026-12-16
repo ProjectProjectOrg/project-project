@@ -1,0 +1,656 @@
+import {
+  checkYSession,
+  createYDoc,
+  describeYRoom,
+  getYGeneration,
+  prepareYRoom,
+  SEED_LAYOUT
+} from "@lexical/y/server"
+import { Db } from "@pp/db"
+import { docRoom, docRoomRecord } from "@pp/db/schema"
+import {
+  DocRoomClientControl,
+  DocRoomFrame,
+  DocRoomHandshake,
+  DocRoomServerControl,
+  type DocId,
+  type NotFound
+} from "@pp/shared"
+import * as awarenessProtocol from "@y/protocols/awareness"
+import * as syncProtocol from "@y/protocols/sync"
+import * as Y from "@y/y"
+import { and, eq, sql } from "drizzle-orm"
+import * as Cause from "effect/Cause"
+import * as Context from "effect/Context"
+import * as Crypto from "effect/Crypto"
+import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
+import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
+import * as Schema from "effect/Schema"
+import * as Semaphore from "effect/Semaphore"
+import * as decoding from "lib0/decoding"
+import * as encoding from "lib0/encoding"
+
+import type * as Markdown from "../../markdown/Markdown"
+import { Docs, type DocProject } from "../Docs"
+
+const FLUSH_MS = 1000
+const FILE_CHECK_MS = 2000
+
+export class DocRoomEditor extends Context.Service<
+  DocRoomEditor,
+  Readonly<{
+    seed: (markdown: string) => Effect.Effect<Uint8Array>
+    read: (state: Uint8Array) => Effect.Effect<string>
+    edit: (
+      state: Uint8Array,
+      markdown: string,
+      author: string
+    ) => Effect.Effect<Uint8Array | null>
+  }>
+>()("@pp/server-core/docs/rooms/DocRooms/DocRoomEditor") {}
+
+const decodeClientControl = Schema.decodeUnknownOption(DocRoomClientControl)
+const decodeHandshake = Schema.decodeUnknownOption(DocRoomHandshake)
+const encodeServerControl = Schema.encodeSync(DocRoomServerControl)
+
+type ServerControl = typeof DocRoomServerControl.Type
+
+export type RoomConnection = Readonly<{
+  send: (frame: Uint8Array) => void
+  close: (code: number, reason: string) => void
+}>
+
+export type RoomMember = Readonly<{
+  userId: string
+  canWrite: boolean
+}>
+
+const decodePresence = Schema.decodeUnknownOption(
+  Schema.NullOr(Schema.Struct({ userId: Schema.String }))
+)
+
+type Session = {
+  readonly member: RoomMember
+  readonly connection: RoomConnection
+  phase: "waiting" | "bootstrapping" | "stale" | "admitted"
+  readonly awarenessClients: Set<number>
+}
+
+type Room = {
+  readonly key: string
+  readonly project: DocProject
+  readonly id: DocId
+  readonly doc: Y.Doc
+  readonly awareness: awarenessProtocol.Awareness
+  readonly incarnation: string
+  readonly seedContract: number
+  readonly sessions: Set<Session>
+  readonly lock: Semaphore.Semaphore
+  version: number
+  fileHash: string
+  base: Uint8Array
+  holds: number
+  unpersisted: boolean
+  unwritten: boolean
+  flush: Fiber.Fiber<void> | null
+  closed: boolean
+}
+
+const frame = (kind: number, write: (encoder: encoding.Encoder) => void) => {
+  const encoder = encoding.createEncoder()
+  encoding.writeVarUint(encoder, kind)
+  write(encoder)
+  return encoding.toUint8Array(encoder)
+}
+
+const controlFrame = (message: ServerControl) =>
+  frame(DocRoomFrame.control, (encoder) =>
+    encoding.writeVarString(encoder, encodeServerControl(message))
+  )
+
+const roomKey = (project: DocProject, id: DocId) => `${project.projectId}/${id}`
+
+export class DocRooms extends Context.Service<
+  DocRooms,
+  Readonly<{
+    join: (
+      project: DocProject,
+      id: DocId,
+      member: RoomMember,
+      connection: RoomConnection
+    ) => Effect.Effect<
+      Readonly<{
+        receive: (frame: Uint8Array) => Effect.Effect<void>
+        leave: Effect.Effect<void>
+      }>,
+      NotFound | Markdown.MarkdownError
+    >
+    edit: (
+      project: DocProject,
+      id: DocId,
+      markdown: string,
+      author: string
+    ) => Effect.Effect<void, NotFound | Markdown.MarkdownError>
+  }>
+>()("@pp/server-core/docs/rooms/DocRooms") {}
+
+const make = Effect.gen(function* () {
+  const db = yield* Db
+  const docs = yield* Docs
+  const crypto = yield* Crypto.Crypto
+  const editor = yield* DocRoomEditor
+  const services = yield* Effect.context<never>()
+  const fork = Effect.runForkWith(services)
+  const rooms = new Map<string, Room>()
+  const opening = yield* Semaphore.make(1)
+
+  const applyMarkdown = Effect.fn("DocRooms.applyMarkdown")(function* (
+    room: Room,
+    markdown: string,
+    author: string
+  ) {
+    const update = yield* editor.edit(room.base, markdown, author)
+    if (update === null || room.closed) return
+    room.base = Y.mergeUpdates([
+      new Uint8Array(room.base),
+      new Uint8Array(update)
+    ])
+    Y.applyUpdate(room.doc, update, author)
+  })
+
+  const broadcast = (room: Room, data: Uint8Array, except: unknown) => {
+    for (const session of room.sessions)
+      if (session.phase === "admitted" && session !== except)
+        session.connection.send(data)
+  }
+
+  const evict = (room: Room, message: ServerControl, reason: string) => {
+    room.closed = true
+    rooms.delete(room.key)
+    for (const session of room.sessions) {
+      session.connection.send(controlFrame(message))
+      session.connection.close(4000, reason)
+    }
+    room.sessions.clear()
+    room.awareness.destroy()
+    room.doc.destroy()
+  }
+
+  const persist = Effect.fn("DocRooms.persist")(function* (room: Room) {
+    const [row] = yield* db
+      .update(docRoom)
+      .set({
+        state: Y.encodeStateAsUpdate(room.doc),
+        version: room.version + 1,
+        fileHash: room.fileHash,
+        updatedAt: sql`now()`
+      })
+      .where(
+        and(
+          eq(docRoom.projectId, room.project.projectId),
+          eq(docRoom.docId, room.id),
+          eq(docRoom.version, room.version)
+        )
+      )
+      .returning({ version: docRoom.version })
+      .pipe(Effect.orDie)
+    if (row === undefined) return false
+    room.version = row.version
+    return true
+  })
+
+  const takeInFile = Effect.fn("DocRooms.takeInFile")(function* (room: Room) {
+    const body = yield* docs.readBody(room.project, room.id)
+    if (body.fileHash !== room.fileHash) {
+      yield* applyMarkdown(room, body.content, "file")
+      room.fileHash = body.fileHash
+    }
+    return body
+  })
+
+  const watchFile = (room: Room) =>
+    fork(
+      room.lock
+        .withPermits(1)(
+          Effect.gen(function* () {
+            if (room.closed) return
+            const known = room.fileHash
+            yield* takeInFile(room)
+            if (room.fileHash !== known) yield* flushLocked(room)
+          })
+        )
+        .pipe(
+          Effect.catchTag("NotFound", () =>
+            Effect.sync(() => {
+              if (!room.closed) evict(room, { type: "deleted" }, "deleted")
+            })
+          ),
+          Effect.catchCause((cause) =>
+            Cause.hasInterruptsOnly(cause)
+              ? Effect.interrupt
+              : Effect.logError("[DocRooms] file check failed", room.key, cause)
+          ),
+          Effect.delay(FILE_CHECK_MS),
+          Effect.repeat({ while: () => !room.closed })
+        )
+    )
+
+  const writeBack = Effect.fn("DocRooms.writeBack")(function* (room: Room) {
+    const body = yield* takeInFile(room)
+    const state = Y.encodeStateAsUpdate(room.doc)
+    const markdown = yield* editor.read(state)
+    if (markdown !== body.content)
+      room.fileHash = (yield* docs.writeBody(
+        room.project,
+        room.id,
+        markdown
+      )).fileHash
+    room.base = state
+  })
+
+  const flushLocked = (room: Room) =>
+    Effect.gen(function* () {
+      if (room.closed) return
+      if (room.unwritten) {
+        room.unwritten = false
+        const deleted = yield* writeBack(room).pipe(
+          Effect.as(false),
+          Effect.catchTag("NotFound", () => Effect.succeed(true))
+        )
+        if (deleted) {
+          evict(room, { type: "deleted" }, "deleted")
+          return
+        }
+        room.unpersisted = true
+      }
+      if (!room.unpersisted) return
+      room.unpersisted = false
+      if (!(yield* persist(room))) evict(room, { type: "reload" }, "room-reset")
+    })
+
+  const flushNow = (room: Room) => room.lock.withPermits(1)(flushLocked(room))
+
+  const flushLogged = (room: Room) =>
+    flushNow(room).pipe(
+      Effect.catchCause((cause) =>
+        Effect.logError("[DocRooms] flush failed", room.key, cause)
+      )
+    )
+
+  const scheduleFlush = (room: Room) => {
+    if (room.flush !== null) return
+    room.flush = fork(
+      Effect.sleep(FLUSH_MS).pipe(
+        Effect.andThen(
+          Effect.sync(() => {
+            room.flush = null
+          })
+        ),
+        Effect.andThen(flushLogged(room))
+      )
+    )
+  }
+
+  const load = Effect.fn("DocRooms.load")(function* (
+    project: DocProject,
+    id: DocId
+  ) {
+    const body = yield* docs.readBody(project, id)
+    const [row] = yield* db
+      .select()
+      .from(docRoom)
+      .where(
+        and(eq(docRoom.projectId, project.projectId), eq(docRoom.docId, id))
+      )
+      .pipe(Effect.orDie)
+    if (row === undefined) {
+      const state = yield* editor.seed(body.content)
+      const incarnation = yield* crypto.randomUUIDv4().pipe(Effect.orDie)
+      yield* db
+        .insert(docRoom)
+        .values({
+          projectId: project.projectId,
+          docId: id,
+          state,
+          incarnation,
+          seedContract: SEED_LAYOUT,
+          version: 1,
+          fileHash: body.fileHash
+        })
+        .pipe(Effect.orDie)
+      return {
+        state,
+        incarnation,
+        seedContract: SEED_LAYOUT,
+        version: 1,
+        fileHash: body.fileHash,
+        changedOnDisk: null
+      }
+    }
+    const prepared = prepareYRoom(row.state, { incarnation: row.incarnation })
+    return {
+      state: prepared.changed ? prepared.write.state : row.state,
+      incarnation: row.incarnation,
+      seedContract: row.seedContract,
+      version: row.version,
+      fileHash: row.fileHash,
+      changedOnDisk: body.fileHash === row.fileHash ? null : body
+    }
+  })
+
+  const open = (project: DocProject, id: DocId) =>
+    opening.withPermits(1)(
+      Effect.gen(function* () {
+        const key = roomKey(project, id)
+        const existing = rooms.get(key)
+        if (existing !== undefined) {
+          existing.holds++
+          return existing
+        }
+        const loaded = yield* load(project, id)
+        const doc = createYDoc(loaded.state)
+        const room: Room = {
+          key,
+          project,
+          id,
+          doc,
+          awareness: new awarenessProtocol.Awareness(doc),
+          incarnation: loaded.incarnation,
+          seedContract: loaded.seedContract,
+          sessions: new Set(),
+          lock: yield* Semaphore.make(1),
+          version: loaded.version,
+          fileHash: loaded.fileHash,
+          base: loaded.state,
+          holds: 1,
+          unpersisted: false,
+          unwritten: false,
+          flush: null,
+          closed: false
+        }
+        room.awareness.setLocalState(null)
+        doc.on("update", (update: Uint8Array, origin: unknown) => {
+          broadcast(
+            room,
+            frame(DocRoomFrame.sync, (encoder) =>
+              syncProtocol.writeUpdate(encoder, update)
+            ),
+            origin
+          )
+          room.unpersisted = true
+          room.unwritten = true
+          scheduleFlush(room)
+        })
+        room.awareness.on(
+          "update",
+          (
+            changes: Readonly<{
+              added: number[]
+              updated: number[]
+              removed: number[]
+            }>,
+            origin: unknown
+          ) => {
+            const clients = [
+              ...changes.added,
+              ...changes.updated,
+              ...changes.removed
+            ]
+            broadcast(
+              room,
+              frame(DocRoomFrame.awareness, (encoder) =>
+                encoding.writeVarUint8Array(
+                  encoder,
+                  awarenessProtocol.encodeAwarenessUpdate(
+                    room.awareness,
+                    clients
+                  )
+                )
+              ),
+              origin
+            )
+          }
+        )
+        if (loaded.changedOnDisk !== null) {
+          yield* applyMarkdown(room, loaded.changedOnDisk.content, "file")
+          room.fileHash = loaded.changedOnDisk.fileHash
+          room.unwritten = false
+        }
+        rooms.set(key, room)
+        watchFile(room)
+        return room
+      })
+    )
+
+  const release = (room: Room) =>
+    Effect.gen(function* () {
+      room.holds--
+      if (room.holds > 0 || room.closed) return
+      if (room.flush !== null) {
+        yield* Fiber.interrupt(room.flush)
+        room.flush = null
+      }
+      yield* flushLogged(room)
+      yield* opening.withPermits(1)(
+        Effect.sync(() => {
+          if (room.holds > 0 || room.closed) return
+          room.closed = true
+          rooms.delete(room.key)
+          room.awareness.destroy()
+          room.doc.destroy()
+        })
+      )
+    })
+
+  const admit = (room: Room, session: Session) => {
+    session.phase = "admitted"
+    session.connection.send(
+      frame(DocRoomFrame.sync, (encoder) =>
+        syncProtocol.writeSyncStep1(encoder, room.doc)
+      )
+    )
+    const others = [...room.awareness.getStates().keys()]
+    if (others.length > 0)
+      session.connection.send(
+        frame(DocRoomFrame.awareness, (encoder) =>
+          encoding.writeVarUint8Array(
+            encoder,
+            awarenessProtocol.encodeAwarenessUpdate(room.awareness, others)
+          )
+        )
+      )
+  }
+
+  const handshake = (room: Room, session: Session, handshake: unknown) => {
+    const decoded =
+      handshake === null ? Option.some(null) : decodeHandshake(handshake)
+    const verdict = Option.match(decoded, {
+      onNone: () => "refuse-layout" as const,
+      onSome: (client) =>
+        checkYSession(
+          describeYRoom(room.doc, {
+            incarnation: room.incarnation,
+            inherited: false,
+            seedContract: room.seedContract
+          }),
+          client
+        ).verdict
+    })
+    session.connection.send(
+      controlFrame({
+        type: "verdict",
+        verdict,
+        generation: getYGeneration(room.doc, room.incarnation),
+        canWrite: session.member.canWrite
+      })
+    )
+    if (verdict === "admit") admit(room, session)
+    else if (verdict === "bootstrap") session.phase = "bootstrapping"
+    else if (verdict === "stale") session.phase = "stale"
+    else session.connection.close(4001, verdict)
+  }
+
+  const storeHandoff = Effect.fn("DocRooms.storeHandoff")(function* (
+    room: Room,
+    session: Session,
+    text: string,
+    state: Uint8Array
+  ) {
+    yield* db
+      .insert(docRoomRecord)
+      .values({
+        projectId: room.project.projectId,
+        docId: room.id,
+        userId: session.member.userId,
+        generation: null,
+        text,
+        state
+      })
+      .pipe(Effect.orDie)
+    session.connection.send(controlFrame({ type: "handoff-stored" }))
+  })
+
+  const receiveSync = (
+    room: Room,
+    session: Session,
+    decoder: decoding.Decoder
+  ) => {
+    const kind = decoding.readVarUint(decoder)
+    if (kind === syncProtocol.messageYjsSyncStep1) {
+      session.connection.send(
+        frame(DocRoomFrame.sync, (encoder) =>
+          syncProtocol.writeSyncStep2(
+            encoder,
+            room.doc,
+            decoding.readVarUint8Array(decoder)
+          )
+        )
+      )
+      return
+    }
+    if (session.phase !== "admitted" || !session.member.canWrite) return
+    const update = decoding.readVarUint8Array(decoder)
+    try {
+      Y.applyUpdate(room.doc, update, session)
+    } catch {
+      session.connection.send(controlFrame({ type: "reload" }))
+      session.connection.close(4002, "unreadable-update")
+    }
+  }
+
+  const receive = (room: Room, session: Session, data: Uint8Array) =>
+    Effect.suspend(() => {
+      if (room.closed) return Effect.void
+      const decoder = decoding.createDecoder(data)
+      const kind = decoding.readVarUint(decoder)
+      if (kind === DocRoomFrame.control) {
+        const message = decodeClientControl(decoding.readVarString(decoder))
+        if (Option.isNone(message)) return Effect.void
+        if (message.value.type === "handshake") {
+          if (session.phase !== "admitted")
+            handshake(room, session, message.value.handshake)
+          return Effect.void
+        }
+        if (session.phase !== "stale" || !session.member.canWrite)
+          return Effect.void
+        session.phase = "waiting"
+        return storeHandoff(
+          room,
+          session,
+          message.value.text,
+          message.value.state
+        )
+      }
+      if (session.phase === "waiting" || session.phase === "stale")
+        return Effect.void
+      if (kind === DocRoomFrame.sync) receiveSync(room, session, decoder)
+      if (kind === DocRoomFrame.awareness && session.phase === "admitted") {
+        const update = decoding.readVarUint8Array(decoder)
+        const changes = new decoding.Decoder(update)
+        const clients = Array.from(
+          { length: decoding.readVarUint(changes) },
+          () => {
+            const client = decoding.readVarUint(changes)
+            decoding.readVarUint(changes)
+            const state = decodePresence(
+              JSON.parse(decoding.readVarString(changes))
+            )
+            return { client, state }
+          }
+        )
+        const owned = clients.every(
+          ({ client, state }) =>
+            Option.isSome(state) &&
+            (state.value === null ||
+              state.value.userId === session.member.userId) &&
+            ![...room.sessions].some(
+              (other) => other !== session && other.awarenessClients.has(client)
+            )
+        )
+        if (!owned) return Effect.void
+        for (const { client } of clients) session.awarenessClients.add(client)
+        awarenessProtocol.applyAwarenessUpdate(room.awareness, update, session)
+      }
+      return Effect.void
+    }).pipe(
+      Effect.catchDefect(() =>
+        Effect.sync(() => session.connection.close(4003, "malformed-frame"))
+      )
+    )
+
+  const join = Effect.fn("DocRooms.join")(function* (
+    project: DocProject,
+    id: DocId,
+    member: RoomMember,
+    connection: RoomConnection
+  ) {
+    const room = yield* open(project, id)
+    const session: Session = {
+      member,
+      connection,
+      phase: "waiting",
+      awarenessClients: new Set()
+    }
+    room.sessions.add(session)
+    return {
+      receive: (data: Uint8Array) => receive(room, session, data),
+      leave: Effect.suspend(() => {
+        room.sessions.delete(session)
+        if (!room.closed)
+          awarenessProtocol.removeAwarenessStates(
+            room.awareness,
+            [...session.awarenessClients],
+            null
+          )
+        return release(room)
+      })
+    }
+  })
+
+  const edit = Effect.fn("DocRooms.edit")(function* (
+    project: DocProject,
+    id: DocId,
+    markdown: string,
+    author: string
+  ) {
+    const room = yield* open(project, id)
+    yield* Effect.gen(function* () {
+      yield* room.lock.withPermits(1)(applyMarkdown(room, markdown, author))
+      if (room.flush !== null) {
+        yield* Fiber.interrupt(room.flush)
+        room.flush = null
+      }
+      yield* flushNow(room)
+    }).pipe(Effect.ensuring(release(room)))
+  })
+
+  yield* Effect.addFinalizer(() =>
+    Effect.forEach([...rooms.values()], flushLogged, { discard: true })
+  )
+
+  return DocRooms.of({ join, edit })
+})
+
+export const layer = Layer.effect(DocRooms, make)

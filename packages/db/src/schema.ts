@@ -72,6 +72,7 @@ import {
   bigint,
   boolean,
   check,
+  customType,
   foreignKey,
   index,
   jsonb,
@@ -1117,6 +1118,60 @@ export const docIndex = pgTable(
   (t) => [
     primaryKey({ columns: [t.projectId, t.docId] }),
     uniqueIndex("doc_index_path_uidx").on(t.projectId, sql`lower(${t.path})`)
+  ]
+)
+
+const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
+  dataType: () => "bytea",
+  toDriver: (value) => Buffer.from(value),
+  fromDriver: (value) => new Uint8Array(value)
+})
+
+export const docRoom = pgTable(
+  "doc_room",
+  {
+    projectId: uuid("project_id").notNull(),
+    docId: text("doc_id").notNull(),
+    state: bytea("state").notNull(),
+    incarnation: text("incarnation").notNull(),
+    seedContract: integer("seed_contract").notNull(),
+    version: integer("version").notNull(),
+    fileHash: text("file_hash").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+  },
+  (t) => [
+    primaryKey({ columns: [t.projectId, t.docId] }),
+    foreignKey({
+      name: "doc_room_doc_fkey",
+      columns: [t.projectId, t.docId],
+      foreignColumns: [docIndex.projectId, docIndex.docId]
+    }).onDelete("cascade")
+  ]
+)
+
+export const docRoomRecord = pgTable(
+  "doc_room_record",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id").notNull(),
+    docId: text("doc_id").notNull(),
+    userId: text("user_id").notNull(),
+    generation: text("generation"),
+    text: text("text").notNull(),
+    state: bytea("state").notNull(),
+    receivedAt: timestamp("received_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+  },
+  (t) => [
+    index("doc_room_record_doc_idx").on(t.projectId, t.docId, t.userId),
+    foreignKey({
+      name: "doc_room_record_doc_fkey",
+      columns: [t.projectId, t.docId],
+      foreignColumns: [docIndex.projectId, docIndex.docId]
+    }).onDelete("cascade")
   ]
 )
 

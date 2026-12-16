@@ -1,3 +1,6 @@
+// @effect-diagnostics-next-line nodeBuiltinImport:off
+import { createHash } from "node:crypto"
+
 import { Db } from "@pp/db"
 import { publishedProject } from "@pp/db/projectVisibility"
 import { docIndex, organization, projectIndex } from "@pp/db/schema"
@@ -6,7 +9,6 @@ import {
   type DocTree,
   type MoveDocInput,
   type RenameDocInput,
-  type UpdateDocInput,
   Doc,
   DocConflict,
   DocId,
@@ -16,7 +18,7 @@ import {
   docSlug,
   isDocPath
 } from "@pp/shared"
-import { and, eq, or, sql } from "drizzle-orm"
+import { and, eq, notInArray, or, sql } from "drizzle-orm"
 import * as Arr from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -38,7 +40,11 @@ import * as Markdown from "../markdown/Markdown"
 import type { TicketProject } from "../tickets/ticketProject"
 import { docTitleFromName, parentPath, renamedUnder } from "./docPaths"
 
-type DocProject = Pick<TicketProject, "orgSlug" | "slug" | "projectId">
+export type DocProject = Pick<TicketProject, "orgSlug" | "slug" | "projectId">
+
+export type DocBody = Readonly<{ content: string; fileHash: string }>
+
+const fileHash = (raw: string) => createHash("sha256").update(raw).digest("hex")
 
 type IndexRow = typeof docIndex.$inferSelect
 
@@ -100,10 +106,15 @@ export class Docs extends Context.Service<
       NotFound | DocConflict | Markdown.MarkdownError,
       ProjectScope
     >
-    update: (
+    readBody: (
+      project: DocProject,
+      id: DocId
+    ) => Effect.Effect<DocBody, NotFound | Markdown.MarkdownError>
+    writeBody: (
+      project: DocProject,
       id: DocId,
-      input: UpdateDocInput
-    ) => Effect.Effect<Doc, NotFound | Markdown.MarkdownError, ProjectScope>
+      content: string
+    ) => Effect.Effect<DocBody, NotFound | Markdown.MarkdownError>
     rename: (
       id: DocId,
       input: RenameDocInput
@@ -412,26 +423,54 @@ const make = Effect.gen(function* () {
     )
   })
 
-  const update = Effect.fn("Docs.update")(function* (
-    id: DocId,
-    input: UpdateDocInput
+  const lockedFor = <A, E, R>(
+    project: DocProject,
+    effect: Effect.Effect<A, E, R>
+  ) =>
+    locks.withLock(
+      KeyedLock.LockKey.docFiles(project.orgSlug, project.slug),
+      effect
+    )
+
+  const readBody = Effect.fn("Docs.readBody")(function* (
+    project: DocProject,
+    id: DocId
   ) {
-    return yield* locked((project) =>
+    return yield* lockedFor(
+      project,
+      Effect.gen(function* () {
+        const row = yield* indexed(project.projectId, id)
+        const file = docFile(project, row.path)
+        const raw = yield* readFile(file)
+        const parsed = yield* parse(file, raw)
+        return {
+          content: descriptionContent(parsed.content),
+          fileHash: fileHash(raw)
+        } satisfies DocBody
+      })
+    )
+  })
+
+  const writeBody = Effect.fn("Docs.writeBody")(function* (
+    project: DocProject,
+    id: DocId,
+    content: string
+  ) {
+    return yield* lockedFor(
+      project,
       Effect.gen(function* () {
         const row = yield* indexed(project.projectId, id)
         const file = docFile(project, row.path)
         const parsed = yield* parse(file, yield* readFile(file))
-        yield* writeFile(
-          file,
-          markdownFileContent(
-            { ...parsed.data, id, title: row.title },
-            input.content
-          )
+        const raw = markdownFileContent(
+          { ...parsed.data, id, title: row.title },
+          content
         )
+        yield* writeFile(file, raw)
         return {
-          ...summary(row),
-          content: descriptionContent(input.content)
-        } satisfies Doc
+          content: descriptionContent(content),
+          fileHash: fileHash(raw)
+        } satisfies DocBody
       })
     )
   })
@@ -660,11 +699,34 @@ const make = Effect.gen(function* () {
         yield* db
           .transaction((tx) =>
             Effect.gen(function* () {
+              const ids = rows.map((row) => row.docId)
               yield* tx
                 .delete(docIndex)
+                .where(
+                  and(
+                    eq(docIndex.projectId, project.projectId),
+                    ids.length === 0
+                      ? undefined
+                      : notInArray(docIndex.docId, ids)
+                  )
+                )
+              // Parked first, so docs that swap paths don't trip the unique path index.
+              yield* tx
+                .update(docIndex)
+                .set({ path: sql`'#rebuild/' || ${docIndex.docId}` })
                 .where(eq(docIndex.projectId, project.projectId))
               for (const batch of Arr.chunksOf(rows, INSERT_BATCH))
-                yield* tx.insert(docIndex).values(batch)
+                yield* tx
+                  .insert(docIndex)
+                  .values(batch)
+                  .onConflictDoUpdate({
+                    target: [docIndex.projectId, docIndex.docId],
+                    set: {
+                      parentId: sql`excluded.parent_id`,
+                      title: sql`excluded.title`,
+                      path: sql`excluded.path`
+                    }
+                  })
             })
           )
           .pipe(Effect.orDie)
@@ -677,7 +739,8 @@ const make = Effect.gen(function* () {
     list,
     get,
     create,
-    update,
+    readBody,
+    writeBody,
     rename,
     move,
     remove,

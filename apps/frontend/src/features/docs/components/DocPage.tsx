@@ -1,10 +1,8 @@
-import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import { ProjectPolicy } from "@pp/access/policies"
 import { DocId, type Doc } from "@pp/shared"
 import { MentionScopeProvider } from "@pp/ui/editor/mentions/scope"
 import { getRouteApi } from "@tanstack/react-router"
-import * as Cause from "effect/Cause"
-import * as Exit from "effect/Exit"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
 import * as Result from "effect/reactivity/AsyncResult"
@@ -13,10 +11,11 @@ import * as Schema from "effect/Schema"
 import { ErrorPage } from "@/components/shell/ErrorPage"
 import { NotFoundPage } from "@/components/shell/NotFoundPage"
 import { PageContainer, PageHeader } from "@/components/shell/Page"
-import { docFor, docRequest, updateDoc } from "@/features/docs/atoms/docs"
+import { currentUserId } from "@/features/auth/atoms/auth"
+import { docFor, docRequest } from "@/features/docs/atoms/docs"
+import { DocRoomEditor } from "@/features/docs/components/DeferredDocRoomEditor"
 import { DocPinButton } from "@/features/docs/components/DocPinButton"
 import { DocTitle } from "@/features/docs/components/DocTitle"
-import { EditableMarkdown } from "@/features/editor/components/DeferredEditableMarkdown"
 import {
   useProject,
   useProjectRoute
@@ -74,10 +73,9 @@ function LoadedDoc({ id }: Readonly<{ id: DocId }>) {
 function DocView({ doc }: Readonly<{ doc: Doc }>) {
   const { orgSlug, slug } = useProjectRoute()
   const project = useProject()
+  const userId = useAtomValue(currentUserId)
   const canEdit = ProjectPolicy.canWriteDocs(useProjectActor())
-  const update = useAtomSet(updateDoc(docRequest(orgSlug, slug, doc.id)), {
-    mode: "promiseExit"
-  })
+  const scheme = window.location.protocol === "https:" ? "wss" : "ws"
   return (
     <PageContainer width="focused">
       <PageHeader className="flex-row items-center justify-between gap-3">
@@ -85,17 +83,14 @@ function DocView({ doc }: Readonly<{ doc: Doc }>) {
         <DocPinButton id={doc.id} title={doc.title} />
       </PageHeader>
       <MentionScopeProvider scope={{ orgSlug, slug, members: project.members }}>
-        <EditableMarkdown
-          markdown={doc.content}
-          editorKey={`doc:${doc.id}`}
-          canEdit={canEdit}
-          blank={doc.content.trim().length === 0}
-          placeholder={m.project_docs_placeholder()}
-          onSave={async (content) => {
-            const exit = await update({ content })
-            if (Exit.isFailure(exit)) throw Cause.squash(exit.cause)
-          }}
-        />
+        {userId === undefined ? null : (
+          <DocRoomEditor
+            url={`${scheme}://${window.location.host}/api/orgs/${orgSlug}/projects/${slug}/docs/${doc.id}/room`}
+            userId={userId}
+            members={project.members}
+            canEdit={canEdit}
+          />
+        )}
       </MentionScopeProvider>
     </PageContainer>
   )
