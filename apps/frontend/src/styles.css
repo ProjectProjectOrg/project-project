@@ -6,12 +6,6 @@
   @apply absolute inset-0 z-50;
 }
 
-[data-virtual-sprint-column][data-scroll-active]
-  > [data-slot="scroll-area-content"]
-  > ul {
-  pointer-events: none;
-}
-
 [data-page-banner] [data-page-header] {
   text-shadow:
     0 0 8px var(--page),

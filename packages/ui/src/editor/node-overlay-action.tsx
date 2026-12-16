@@ -9,6 +9,7 @@ const OVERLAY_REVEAL =
 
 export function NodeOverlayAction({
   morphId,
+  layoutDependency,
   slot,
   label,
   variant,
@@ -17,6 +18,7 @@ export function NodeOverlayAction({
   children
 }: Readonly<{
   morphId?: string
+  layoutDependency?: unknown
   slot: string
   label: string
   variant: "overlay" | "overlay-destructive"
@@ -44,6 +46,7 @@ export function NodeOverlayAction({
     <motion.span
       layoutId={morphId}
       layout="position"
+      layoutDependency={layoutDependency}
       transition={transitions.morph}
       className={slot}
     >

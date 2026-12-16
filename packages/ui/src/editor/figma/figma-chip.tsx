@@ -128,6 +128,7 @@ function FigmaChipContent({
     url === undefined ? null : (
       <MorphIconLink
         layoutId={`${morphId}-open`}
+        layoutDependency={showThumbnail}
         href={url}
         target="_blank"
         rel="noreferrer noopener"

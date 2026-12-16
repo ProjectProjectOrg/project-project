@@ -181,6 +181,17 @@ const $highlightText = (state: Highlighting, node: TextNode) => {
     node.replace($createTextNode(node.__text))
 }
 
+const compactNodeMap = (editor: LexicalEditor) => {
+  const map: unknown = editor.getEditorState()._nodeMap
+  if (
+    typeof map === "object" &&
+    map !== null &&
+    "compact" in map &&
+    typeof map.compact === "function"
+  )
+    map.compact(true)
+}
+
 export const registerCodeHighlighting = (editor: LexicalEditor) => {
   const waiting = new Set<NodeKey>()
   const state: Highlighting = {
@@ -207,7 +218,7 @@ export const registerCodeHighlighting = (editor: LexicalEditor) => {
                 if ($isCodeNode(node) && node.isAttached()) node.markDirty()
               }
             },
-            { tag }
+            { tag, onUpdate: () => compactNodeMap(editor) }
           )
         },
         () => waiting.clear()

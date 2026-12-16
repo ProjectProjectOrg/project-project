@@ -4,19 +4,31 @@ import { useEffect } from "react"
 // Chrome centres an off-screen caret on each keystroke; reveal only as far as needed.
 const ROOM = 32
 
-const scrollerOf = (element: HTMLElement) => {
-  let canScroll: HTMLElement | null = null
+const scrollables = new WeakMap<HTMLElement, readonly HTMLElement[]>()
+
+const scrollablesOf = (element: HTMLElement) => {
+  const cached = scrollables.get(element)
+  if (cached !== undefined) return cached
+  const found: HTMLElement[] = []
   for (
     let node = element.parentElement;
     node !== null;
     node = node.parentElement
   ) {
     const { overflowY } = getComputedStyle(node)
-    if (overflowY !== "auto" && overflowY !== "scroll") continue
-    if (node.scrollHeight > node.clientHeight) return node
-    canScroll ??= node
+    if (overflowY === "auto" || overflowY === "scroll") found.push(node)
   }
-  return canScroll
+  scrollables.set(element, found)
+  return found
+}
+
+const scrollerOf = (element: HTMLElement) => {
+  const candidates = scrollablesOf(element)
+  return (
+    candidates.find((node) => node.scrollHeight > node.clientHeight) ??
+    candidates[0] ??
+    null
+  )
 }
 
 const caretRect = () => {

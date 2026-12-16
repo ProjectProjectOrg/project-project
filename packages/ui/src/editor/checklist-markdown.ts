@@ -58,9 +58,9 @@ export function $convertToChecklistItem(item: ListItemNode, checked: boolean) {
   if (list.isEmpty()) list.remove()
 }
 
-function $applyTypedTaskMarker(key: string, offset: number) {
+function $typedTaskMarker(key: string, offset: number) {
   const text = $getNodeByKey(key)
-  if (!$isTextNode(text) || text.hasFormat("code")) return false
+  if (!$isTextNode(text) || text.hasFormat("code")) return null
   const item = text.getParent()
   const list = item?.getParent()
   if (
@@ -69,11 +69,18 @@ function $applyTypedTaskMarker(key: string, offset: number) {
     list.getListType() !== "bullet" ||
     item.getFirstChild() !== text
   )
-    return false
+    return null
   const match = TYPED_TASK_MARKER.exec(text.getTextContent().slice(0, offset))
-  if (match === null) return false
+  if (match === null) return null
+  return { text, item, checked: match[1] === "x" || match[1] === "X" }
+}
+
+function $applyTypedTaskMarker(key: string, offset: number) {
+  const marker = $typedTaskMarker(key, offset)
+  if (marker === null) return
+  const { text, item, checked } = marker
   const rest = text.getTextContent().slice(offset)
-  $convertToChecklistItem(item, match[1] === "x" || match[1] === "X")
+  $convertToChecklistItem(item, checked)
   if (rest === "") {
     text.remove()
     item.select(0, 0)
@@ -81,7 +88,6 @@ function $applyTypedTaskMarker(key: string, offset: number) {
     text.setTextContent(rest)
     text.select(0, 0)
   }
-  return true
 }
 
 export function registerChecklistShortcut(editor: LexicalEditor) {
@@ -102,6 +108,7 @@ export function registerChecklistShortcut(editor: LexicalEditor) {
       if (!dirtyLeaves.has(key)) return
       if (previous.anchor.key === key && previous.anchor.offset !== offset - 1)
         return
+      if (editorState.read(() => $typedTaskMarker(key, offset)) === null) return
       editor.update(() => {
         $applyTypedTaskMarker(key, offset)
       })
