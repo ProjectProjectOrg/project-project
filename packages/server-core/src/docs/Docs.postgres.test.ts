@@ -10,7 +10,7 @@ import * as BunServices from "@effect/platform-bun/BunServices"
 import { PgClient } from "@effect/sql-pg"
 import { it } from "@effect/vitest"
 import { DbLive, migrationsFolder } from "@pp/db"
-import { DocConflict, DocPath, ProjectScope } from "@pp/shared"
+import { DocConflict, ProjectScope } from "@pp/shared"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -18,7 +18,6 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Redacted from "effect/Redacted"
-import * as Schema from "effect/Schema"
 import { Pool } from "pg"
 import { afterAll, beforeAll, describe, expect } from "vitest"
 
@@ -28,7 +27,6 @@ import * as Markdown from "../markdown/Markdown"
 import * as Docs from "./Docs"
 
 const databaseUrl = process.env.PROJECTPROJECT_TEST_DATABASE_URL
-const docPath = Schema.decodeUnknownSync(DocPath)
 
 describe.skipIf(!databaseUrl)("Docs", () => {
   const id = randomUUID()
@@ -86,9 +84,12 @@ describe.skipIf(!databaseUrl)("Docs", () => {
   afterAll(async () => {
     rmSync(root, { recursive: true, force: true })
     if (!pool) return
-    await pool.query("DELETE FROM organization WHERE id = $1", [id])
-    await pool.query('DELETE FROM "user" WHERE id = $1', [id])
-    await pool.end()
+    try {
+      await pool.query("DELETE FROM organization WHERE id = $1", [id])
+      await pool.query('DELETE FROM "user" WHERE id = $1', [id])
+    } finally {
+      await pool.end()
+    }
   })
 
   const run = <A, E>(
@@ -103,169 +104,183 @@ describe.skipIf(!databaseUrl)("Docs", () => {
       Effect.provide(layer)
     )
 
-  it.effect("stores a new doc as a file whose frontmatter is only its id", () =>
-    run(
-      Effect.gen(function* () {
-        const docs = yield* Docs.Docs
-        const fs = yield* FileSystem.FileSystem
-        const created = yield* docs.create({
-          path: docPath("Guides/Getting started"),
-          content: "# Hello\n"
-        })
-        const file = yield* fs.readFileString(
-          join(docsDir, "Guides", "Getting started.md")
-        )
-        expect(file).toBe(`---\nid: ${created.id}\n---\n# Hello\n`)
-        expect(yield* docs.get(created.id)).toEqual(created)
-      })
-    )
-  )
-
-  it.effect("rejects a save made from an older revision", () =>
-    run(
-      Effect.gen(function* () {
-        const docs = yield* Docs.Docs
-        const created = yield* docs.create({
-          path: docPath("stale"),
-          content: "one"
-        })
-        const saved = yield* docs.update(created.id, {
-          content: "two",
-          revision: created.revision
-        })
-        const rejected = yield* Effect.flip(
-          docs.update(created.id, {
-            content: "three",
-            revision: created.revision
+  it.effect(
+    "stores a doc in a file named after its title, inside its parent's directory",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const fs = yield* FileSystem.FileSystem
+          const guides = yield* docs.create({
+            parentId: null,
+            title: "Guides",
+            content: ""
           })
-        )
-        expect(rejected).toEqual(new DocConflict({ kind: "stale" }))
-        expect((yield* docs.get(created.id)).content).toBe(saved.content)
-      })
-    )
-  )
-
-  it.effect("rejects a name taken by a doc or folder in any letter case", () =>
-    run(
-      Effect.gen(function* () {
-        const docs = yield* Docs.Docs
-        yield* docs.create({ path: docPath("Taken/Name"), content: "" })
-        const taken = new DocConflict({ kind: "path_taken" })
-        expect(
-          yield* Effect.flip(
-            docs.create({ path: docPath("taken/name"), content: "" })
+          const created = yield* docs.create({
+            parentId: guides.id,
+            title: "Getting started",
+            content: "# Hello\n"
+          })
+          const file = yield* fs.readFileString(
+            join(docsDir, "guides", "getting-started.md")
           )
-        ).toEqual(taken)
-        expect(
-          yield* Effect.flip(
-            docs.create({ path: docPath("Taken"), content: "" })
+          expect(file).toBe(
+            `---\nid: ${created.id}\ntitle: Getting started\n---\n# Hello\n`
           )
-        ).toEqual(taken)
-        expect(
-          yield* Effect.flip(docs.createFolder({ path: docPath("Taken/Name") }))
-        ).toEqual(taken)
-      })
-    )
-  )
-
-  it.effect("keeps a doc's id when it is renamed or its folder moves", () =>
-    run(
-      Effect.gen(function* () {
-        const docs = yield* Docs.Docs
-        const fs = yield* FileSystem.FileSystem
-        const created = yield* docs.create({
-          path: docPath("Old/note"),
-          content: "body"
+          expect(yield* docs.get(created.id)).toEqual(created)
         })
-        yield* docs.move(created.id, { path: docPath("Old/renamed") })
-        yield* docs.moveFolder({ from: docPath("Old"), to: docPath("New") })
-        const moved = yield* docs.get(created.id)
-        expect(moved.path).toBe("New/renamed")
-        expect(moved.content).toBe(created.content)
-        expect(yield* fs.exists(join(docsDir, "Old"))).toBe(false)
-        const tree = yield* docs.list()
-        expect(tree.folders).toContain("New")
-        expect(tree.folders).not.toContain("Old")
-      })
-    )
+      )
   )
 
-  it.effect("refuses to move a folder into itself", () =>
+  it.effect(
+    "gives siblings whose titles name the same file their own file",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const fs = yield* FileSystem.FileSystem
+          yield* docs.create({ parentId: null, title: "Same", content: "one" })
+          yield* docs.create({ parentId: null, title: "same!", content: "two" })
+          expect(
+            yield* fs.readFileString(join(docsDir, "same-2.md"))
+          ).toContain("two")
+        })
+      )
+  )
+
+  it.effect(
+    "renaming a doc renames its file and its children's directory, and every id still resolves",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const fs = yield* FileSystem.FileSystem
+          const parent = yield* docs.create({
+            parentId: null,
+            title: "Old name",
+            content: "parent"
+          })
+          const child = yield* docs.create({
+            parentId: parent.id,
+            title: "Child",
+            content: "child"
+          })
+          const renamed = yield* docs.rename(parent.id, { title: "New name" })
+          expect(renamed.title).toBe("New name")
+          expect(yield* fs.exists(join(docsDir, "new-name.md"))).toBe(true)
+          expect(yield* fs.exists(join(docsDir, "old-name"))).toBe(false)
+          expect((yield* docs.get(child.id)).content).toBe("child")
+          expect((yield* docs.get(parent.id)).content).toBe("parent")
+        })
+      )
+  )
+
+  it.effect("refuses to move a doc under itself or one of its children", () =>
     run(
       Effect.gen(function* () {
         const docs = yield* Docs.Docs
-        yield* docs.createFolder({ path: docPath("Parent/Child") })
-        expect(
-          yield* Effect.flip(
-            docs.moveFolder({
-              from: docPath("Parent"),
-              to: docPath("Parent/Child/Parent")
-            })
-          )
-        ).toEqual(new DocConflict({ kind: "into_itself" }))
-      })
-    )
-  )
-
-  it.effect("deletes a folder with everything in it", () =>
-    run(
-      Effect.gen(function* () {
-        const docs = yield* Docs.Docs
-        const fs = yield* FileSystem.FileSystem
-        const created = yield* docs.create({
-          path: docPath("Doomed/Inner/doc"),
+        const outer = yield* docs.create({
+          parentId: null,
+          title: "Outer",
           content: ""
         })
-        yield* docs.deleteFolder({ path: docPath("Doomed") })
-        expect(yield* fs.exists(join(docsDir, "Doomed"))).toBe(false)
-        const tree = yield* docs.list()
-        expect(tree.docs.map((doc) => doc.id)).not.toContain(created.id)
+        const inner = yield* docs.create({
+          parentId: outer.id,
+          title: "Inner",
+          content: ""
+        })
+        const error = yield* Effect.flip(
+          docs.move(outer.id, { parentId: inner.id })
+        )
+        expect(error).toEqual(new DocConflict({ kind: "into_itself" }))
+      })
+    )
+  )
+
+  it.effect("never overwrites a file that isn't in the index when moving", () =>
+    run(
+      Effect.gen(function* () {
+        const docs = yield* Docs.Docs
+        const fs = yield* FileSystem.FileSystem
+        const target = yield* docs.create({
+          parentId: null,
+          title: "Target",
+          content: ""
+        })
+        const moving = yield* docs.create({
+          parentId: null,
+          title: "Moving",
+          content: "moved"
+        })
+        yield* fs.writeFileString(join(docsDir, "target", "moving.md"), "hand")
+        yield* docs.move(moving.id, { parentId: target.id })
         expect(
-          tree.folders.filter((folder) => folder.startsWith("Doomed"))
-        ).toEqual([])
+          yield* fs.readFileString(join(docsDir, "target", "moving.md"))
+        ).toBe("hand")
+        expect((yield* docs.get(moving.id)).content).toBe("moved")
+      })
+    )
+  )
+
+  it.effect("deleting a doc deletes its children", () =>
+    run(
+      Effect.gen(function* () {
+        const docs = yield* Docs.Docs
+        const parent = yield* docs.create({
+          parentId: null,
+          title: "Doomed",
+          content: ""
+        })
+        const child = yield* docs.create({
+          parentId: parent.id,
+          title: "Doomed child",
+          content: ""
+        })
+        yield* docs.remove(parent.id)
+        const ids = (yield* docs.list()).docs.map((doc) => doc.id)
+        expect(ids).not.toContain(parent.id)
+        expect(ids).not.toContain(child.id)
       })
     )
   )
 
   it.effect(
-    "rebuilds the index from disk, giving ids to docs without one or with a copied one",
+    "rebuilding gives hand-added files and folders an id and a title, and keeps a copied id with its original",
     () =>
       run(
         Effect.gen(function* () {
           const docs = yield* Docs.Docs
           const fs = yield* FileSystem.FileSystem
           const original = yield* docs.create({
-            path: docPath("Hand/original"),
+            parentId: null,
+            title: "Original",
             content: ""
           })
-          const handDir = join(docsDir, "Hand")
-          yield* fs.writeFileString(join(handDir, "no id.md"), "# Dropped in\n")
+          yield* fs.makeDirectory(join(docsDir, "hand-made"))
           yield* fs.writeFileString(
-            join(handDir, "zz copy.md"),
+            join(docsDir, "hand-made", "dropped_in.md"),
+            "# Dropped in\n"
+          )
+          yield* fs.writeFileString(
+            join(docsDir, "aa-copy.md"),
             `---\nid: ${original.id}\n---\ncopied\n`
           )
-          yield* fs.writeFileString(join(handDir, "image.png"), "")
           yield* fs.makeDirectory(join(docsDir, ".git"))
           yield* fs.writeFileString(join(docsDir, ".git", "HEAD.md"), "")
 
           yield* docs.rebuildIndex(scope)
 
-          const tree = yield* docs.list()
-          const hand = tree.docs.filter((doc) => doc.path.startsWith("Hand/"))
-          expect(hand.map((doc) => doc.path)).toEqual([
-            "Hand/no id",
-            "Hand/original",
-            "Hand/zz copy"
-          ])
-          expect(new Set(hand.map((doc) => doc.id)).size).toBe(3)
-          expect(hand.find((doc) => doc.path === "Hand/original")?.id).toBe(
+          const tree = (yield* docs.list()).docs
+          const folder = tree.find((doc) => doc.title === "Hand made")!
+          const dropped = tree.find((doc) => doc.title === "Dropped in")!
+          const copy = tree.find((doc) => doc.title === "Aa copy")!
+          expect(dropped.parentId).toBe(folder.id)
+          expect((yield* docs.get(dropped.id)).content).toBe("# Dropped in\n")
+          expect(tree.find((doc) => doc.title === "Original")?.id).toBe(
             original.id
           )
-          const dropped = hand.find((doc) => doc.path === "Hand/no id")!
-          expect((yield* docs.get(dropped.id)).content).toBe("# Dropped in\n")
-          expect(tree.folders.some((folder) => folder.startsWith("."))).toBe(
-            false
-          )
+          expect(copy.id).not.toBe(original.id)
+          expect(tree.some((doc) => doc.title === "HEAD")).toBe(false)
         })
       )
   )

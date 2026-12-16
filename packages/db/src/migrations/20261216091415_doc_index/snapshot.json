@@ -2,10 +2,10 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "e257a9a0-39af-44b3-9030-89d9aabba810",
+  "id": "a4a6d4a0-ae72-40c9-8b94-f7f36c69e861",
   "prevIds": [
-    "f76fd792-438b-4038-b263-06cdb34602eb",
-    "4c505b29-e58e-4294-b58d-51546de8c0a7"
+    "26bebea4-0e3b-4656-9d41-6d7cea585834",
+    "da6b04da-5ccb-4cad-8138-96581f24a97c"
   ],
   "footprints": [
     {
@@ -33,19 +33,18 @@
         "index",
         "public",
         "doc_index",
-        "doc_index_doc_id_uidx"
+        "doc_index_path_uidx"
       ],
       "writes": [
-        "s|idx|public.doc_index_doc_id_uidx",
-        "n|idx|public.doc_index_doc_id_uidx",
-        "e|idx|public.doc_index_doc_id_uidx",
-        "n|rel|public.doc_index_doc_id_uidx"
+        "s|idx|public.doc_index_path_uidx",
+        "n|idx|public.doc_index_path_uidx",
+        "e|idx|public.doc_index_path_uidx",
+        "n|rel|public.doc_index_path_uidx"
       ],
       "reads": [
         "n|tbl|public.doc_index",
         "n|sch|public",
-        "n|col|public.doc_index.project_id",
-        "n|col|public.doc_index.doc_id"
+        "n|col|public.doc_index.project_id"
       ]
     },
     {
@@ -103,7 +102,39 @@
       "row": {
         "schema": "public",
         "table": "doc_index",
-        "name": "kind",
+        "name": "doc_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_index",
+        "name": "parent_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_index",
+        "name": "title",
         "type": "text",
         "typeSchema": null,
         "notNull": true,
@@ -135,23 +166,7 @@
       "row": {
         "schema": "public",
         "table": "doc_index",
-        "name": "doc_id",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": false,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "doc_index",
-        "name": "doc_index_doc_id_uidx",
+        "name": "doc_index_path_uidx",
         "nameExplicit": true,
         "columns": [
           {
@@ -162,8 +177,8 @@
             "opclass": null
           },
           {
-            "value": "doc_id",
-            "isExpression": false,
+            "value": "lower(\"path\")",
+            "isExpression": true,
             "asc": true,
             "nullsFirst": false,
             "opclass": null
@@ -205,8 +220,7 @@
         "name": "doc_index_pkey",
         "columns": [
           "project_id",
-          "kind",
-          "path"
+          "doc_id"
         ],
         "nameExplicit": false,
         "entityType": "pks"

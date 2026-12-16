@@ -1,13 +1,14 @@
-export const parentFolder = (path: string) => {
-  const slash = path.lastIndexOf("/")
-  return slash === -1 ? null : path.slice(0, slash)
+export const parentPath = (docPath: string) => {
+  const slash = docPath.lastIndexOf("/")
+  return slash === -1 ? null : docPath.slice(0, slash)
 }
 
-export const ancestorFolders = (path: string) =>
-  path
-    .split("/")
-    .slice(0, -1)
-    .map((_, index, names) => names.slice(0, index + 1).join("/"))
+export const renamedUnder = (docPath: string, from: string, to: string) =>
+  `${to}${docPath.slice(from.length)}`
 
-export const isWithin = (path: string, folder: string) =>
-  path.toLowerCase().startsWith(`${folder.toLowerCase()}/`)
+export const docTitleFromName = (name: string) => {
+  const words = name.replace(/[-_]+/g, " ").trim().slice(0, 200).trim()
+  return words === ""
+    ? "Untitled"
+    : `${words[0].toUpperCase()}${words.slice(1)}`
+}

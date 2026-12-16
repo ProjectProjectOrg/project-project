@@ -1109,13 +1109,14 @@ export const docIndex = pgTable(
     projectId: uuid("project_id")
       .notNull()
       .references(() => projectIndex.id, { onDelete: "cascade" }),
-    kind: text("kind", { enum: ["doc", "folder"] }).notNull(),
-    path: text("path").notNull(),
-    docId: text("doc_id")
+    docId: text("doc_id").notNull(),
+    parentId: text("parent_id"),
+    title: text("title").notNull(),
+    path: text("path").notNull()
   },
   (t) => [
-    primaryKey({ columns: [t.projectId, t.kind, t.path] }),
-    uniqueIndex("doc_index_doc_id_uidx").on(t.projectId, t.docId)
+    primaryKey({ columns: [t.projectId, t.docId] }),
+    uniqueIndex("doc_index_path_uidx").on(t.projectId, sql`lower(${t.path})`)
   ]
 )
 

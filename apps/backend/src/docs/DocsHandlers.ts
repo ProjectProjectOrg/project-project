@@ -20,20 +20,14 @@ export const DocsHandlerLive = HttpApiBuilder.group(
         .handle("update", ({ params, payload }) =>
           docs.update(params.id, payload).pipe(dieOnMarkdown)
         )
+        .handle("rename", ({ params, payload }) =>
+          docs.rename(params.id, payload).pipe(dieOnMarkdown)
+        )
         .handle("move", ({ params, payload }) =>
           docs.move(params.id, payload).pipe(dieOnMarkdown)
         )
         .handle("delete", ({ params }) =>
           docs.remove(params.id).pipe(dieOnMarkdown)
-        )
-        .handle("createFolder", ({ payload }) =>
-          docs.createFolder(payload).pipe(dieOnMarkdown)
-        )
-        .handle("moveFolder", ({ payload }) =>
-          docs.moveFolder(payload).pipe(dieOnMarkdown)
-        )
-        .handle("deleteFolder", ({ query }) =>
-          docs.deleteFolder(query).pipe(dieOnMarkdown)
         )
     })
 )

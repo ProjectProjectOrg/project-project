@@ -3,17 +3,18 @@ import { publishedProject } from "@pp/db/projectVisibility"
 import { docIndex, organization, projectIndex } from "@pp/db/schema"
 import {
   type CreateDocInput,
-  type DocFolderInput,
   type DocTree,
-  type MoveDocFolderInput,
   type MoveDocInput,
+  type RenameDocInput,
   type UpdateDocInput,
   Doc,
   DocConflict,
   DocId,
-  DocPath,
+  DocTitle,
   NotFound,
-  ProjectScope
+  ProjectScope,
+  docSlug,
+  isDocPath
 } from "@pp/shared"
 import { and, eq, or, sql } from "drizzle-orm"
 import * as Arr from "effect/Array"
@@ -28,22 +29,18 @@ import * as Random from "effect/Random"
 import * as Schema from "effect/Schema"
 
 import * as KeyedLock from "../locks/KeyedLock"
-import {
-  contentHash,
-  markdownFileContent,
-  parseMarkdownFile
-} from "../markdown/fileContent"
+import { markdownFileContent, parseMarkdownFile } from "../markdown/fileContent"
 import * as Markdown from "../markdown/Markdown"
 import type { TicketProject } from "../tickets/ticketProject"
-import { ancestorFolders, isWithin, parentFolder } from "./docPaths"
+import { docTitleFromName, parentPath, renamedUnder } from "./docPaths"
 
 type DocProject = Pick<TicketProject, "orgSlug" | "slug" | "projectId">
 
-type IndexRow = typeof docIndex.$inferInsert
+type IndexRow = typeof docIndex.$inferSelect
 
-const KEEP_FILE = ".keep"
 const ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
 const INSERT_BATCH = 500
+const MAX_PATH_LENGTH = 512
 
 const failed = (message: string) => (cause: unknown) =>
   new Markdown.MarkdownError({ cause, message })
@@ -54,15 +51,6 @@ const fromScope = (scope: ProjectScope["Service"]) => ({
   projectId: scope.projectId
 })
 
-const inFolder = (projectId: string, folder: string) =>
-  and(
-    eq(docIndex.projectId, projectId),
-    or(
-      and(eq(docIndex.kind, "folder"), eq(docIndex.path, folder)),
-      sql`starts_with(${docIndex.path}, ${`${folder}/`})`
-    )
-  )
-
 const parse = (file: string, raw: string) =>
   Effect.try({
     try: () => parseMarkdownFile(raw),
@@ -70,9 +58,29 @@ const parse = (file: string, raw: string) =>
   })
 
 const isDocId = Schema.is(DocId)
-const isDocPath = Schema.is(DocPath)
+const isDocTitle = Schema.is(DocTitle)
 const makeDocId = Schema.decodeUnknownSync(DocId)
-const makeDocPath = Schema.decodeUnknownSync(DocPath)
+const makeDocTitle = Schema.decodeUnknownSync(DocTitle)
+
+const summary = (row: IndexRow) => ({
+  id: makeDocId(row.docId),
+  parentId: row.parentId === null ? null : makeDocId(row.parentId),
+  title: makeDocTitle(row.title)
+})
+
+const underPath = (projectId: string, docPath: string) =>
+  and(
+    eq(docIndex.projectId, projectId),
+    or(
+      eq(docIndex.path, docPath),
+      sql`starts_with(${docIndex.path}, ${`${docPath}/`})`
+    )
+  )
+
+const fits = (docPath: string, below: ReadonlyArray<{ path: string }>) =>
+  [docPath, ...below.map((row) => row.path)].every(
+    (each) => each.length <= MAX_PATH_LENGTH && isDocPath(each)
+  )
 
 export class Docs extends Context.Service<
   Docs,
@@ -83,10 +91,18 @@ export class Docs extends Context.Service<
     ) => Effect.Effect<Doc, NotFound | Markdown.MarkdownError, ProjectScope>
     create: (
       input: CreateDocInput
-    ) => Effect.Effect<Doc, DocConflict | Markdown.MarkdownError, ProjectScope>
+    ) => Effect.Effect<
+      Doc,
+      NotFound | DocConflict | Markdown.MarkdownError,
+      ProjectScope
+    >
     update: (
       id: DocId,
       input: UpdateDocInput
+    ) => Effect.Effect<Doc, NotFound | Markdown.MarkdownError, ProjectScope>
+    rename: (
+      id: DocId,
+      input: RenameDocInput
     ) => Effect.Effect<
       Doc,
       NotFound | DocConflict | Markdown.MarkdownError,
@@ -103,25 +119,9 @@ export class Docs extends Context.Service<
     remove: (
       id: DocId
     ) => Effect.Effect<void, NotFound | Markdown.MarkdownError, ProjectScope>
-    createFolder: (
-      input: DocFolderInput
-    ) => Effect.Effect<void, DocConflict | Markdown.MarkdownError, ProjectScope>
-    moveFolder: (
-      input: MoveDocFolderInput
-    ) => Effect.Effect<
-      void,
-      NotFound | DocConflict | Markdown.MarkdownError,
-      ProjectScope
-    >
-    deleteFolder: (
-      input: DocFolderInput
-    ) => Effect.Effect<void, NotFound | Markdown.MarkdownError, ProjectScope>
     rebuildIndex: (
       project: DocProject
-    ) => Effect.Effect<
-      Readonly<{ docs: number; folders: number }>,
-      Markdown.MarkdownError
-    >
+    ) => Effect.Effect<Readonly<{ docs: number }>, Markdown.MarkdownError>
   }>
 >()("@pp/server-core/docs/Docs") {}
 
@@ -134,10 +134,12 @@ const make = Effect.gen(function* () {
 
   const docsDir = (project: DocProject) =>
     path.join(markdown.projectDir(project.orgSlug, project.slug), "docs")
-  const folderDir = (project: DocProject, folder: string) =>
-    path.join(docsDir(project), ...folder.split("/"))
+  const childrenDir = (project: DocProject, docPath: string | null) =>
+    docPath === null
+      ? docsDir(project)
+      : path.join(docsDir(project), ...docPath.split("/"))
   const docFile = (project: DocProject, docPath: string) =>
-    `${folderDir(project, docPath)}.md`
+    `${childrenDir(project, docPath)}.md`
 
   const locked = <A, E, R>(
     effect: (project: DocProject) => Effect.Effect<A, E, R>
@@ -159,37 +161,7 @@ const make = Effect.gen(function* () {
       )
     )
 
-  const writeFile = Effect.fn("Docs.writeFile")(function* (
-    file: string,
-    content: string
-  ) {
-    const temporary = path.join(
-      path.dirname(file),
-      `.${path.basename(file)}.${yield* newId}.tmp`
-    )
-    yield* Effect.gen(function* () {
-      yield* fs.writeFileString(temporary, content, { flag: "wx" })
-      yield* fs.rename(temporary, file)
-    }).pipe(
-      Effect.mapError(failed(`write failed: ${file}`)),
-      Effect.ensuring(fs.remove(temporary, { force: true }).pipe(Effect.ignore))
-    )
-  })
-
-  const toDoc = Effect.fn("Docs.toDoc")(function* (
-    id: DocId,
-    docPath: DocPath,
-    file: string,
-    raw: string
-  ) {
-    const parsed = yield* parse(file, raw)
-    return {
-      id,
-      path: docPath,
-      content: parsed.content,
-      revision: contentHash(raw)
-    } satisfies Doc
-  })
+  const exists = (file: string) => fs.exists(file).pipe(Effect.orDie)
 
   const newId = Effect.gen(function* () {
     let id = ""
@@ -201,6 +173,24 @@ const make = Effect.gen(function* () {
           })
         ]
     return makeDocId(id)
+  })
+
+  const writeFile = Effect.fn("Docs.writeFile")(function* (
+    file: string,
+    content: string
+  ) {
+    const temporary = path.join(
+      path.dirname(file),
+      `.${path.basename(file)}.${yield* newId}.tmp`
+    )
+    yield* Effect.gen(function* () {
+      yield* fs.makeDirectory(path.dirname(file), { recursive: true })
+      yield* fs.writeFileString(temporary, content, { flag: "wx" })
+      yield* fs.rename(temporary, file)
+    }).pipe(
+      Effect.mapError(failed(`write failed: ${file}`)),
+      Effect.ensuring(fs.remove(temporary, { force: true }).pipe(Effect.ignore))
+    )
   })
 
   const unusedId = (projectId: string) =>
@@ -216,96 +206,129 @@ const make = Effect.gen(function* () {
       }
     })
 
-  const indexedDoc = (projectId: string, id: DocId) =>
+  const indexed = (projectId: string, id: DocId) =>
     db
-      .select({ path: docIndex.path })
+      .select()
       .from(docIndex)
       .where(and(eq(docIndex.projectId, projectId), eq(docIndex.docId, id)))
       .pipe(
         Effect.orDie,
         Effect.flatMap(([row]) =>
-          row === undefined
-            ? Effect.fail(new NotFound())
-            : Effect.succeed(makeDocPath(row.path))
+          row === undefined ? Effect.fail(new NotFound()) : Effect.succeed(row)
         )
       )
 
-  const indexedFolder = (projectId: string, folder: string) =>
+  const descendants = (projectId: string, docPath: string) =>
     db
-      .select({ path: docIndex.path })
+      .select({ docId: docIndex.docId, path: docIndex.path })
       .from(docIndex)
       .where(
         and(
           eq(docIndex.projectId, projectId),
-          eq(docIndex.kind, "folder"),
-          eq(docIndex.path, folder)
+          sql`starts_with(${docIndex.path}, ${`${docPath}/`})`
         )
+      )
+      .pipe(Effect.orDie)
+
+  const isTaken = Effect.fn("Docs.isTaken")(function* (
+    project: DocProject,
+    candidate: string
+  ) {
+    const [row] = yield* db
+      .select({ docId: docIndex.docId })
+      .from(docIndex)
+      .where(
+        and(
+          eq(docIndex.projectId, project.projectId),
+          sql`lower(${docIndex.path}) = ${candidate.toLowerCase()}`
+        )
+      )
+      .pipe(Effect.orDie)
+    return (
+      row !== undefined ||
+      (yield* exists(docFile(project, candidate))) ||
+      (yield* exists(childrenDir(project, candidate)))
+    )
+  })
+
+  const freePath = Effect.fn("Docs.freePath")(function* (
+    project: DocProject,
+    parent: string | null,
+    base: string
+  ) {
+    const at = (n: number) => {
+      const name = n === 1 ? base : `${base}-${n}`
+      return parent === null ? name : `${parent}/${name}`
+    }
+    let n = 1
+    while (yield* isTaken(project, at(n))) n++
+    return at(n)
+  })
+
+  const relocate = Effect.fn("Docs.relocate")(function* (
+    project: DocProject,
+    row: IndexRow,
+    to: string,
+    changes: Partial<Pick<IndexRow, "parentId" | "title">>
+  ) {
+    const below = yield* descendants(project.projectId, row.path)
+    const moved = below.map((each) => ({
+      docId: each.docId,
+      path: renamedUnder(each.path, row.path, to)
+    }))
+    if (!fits(to, moved)) return yield* new DocConflict({ kind: "too_deep" })
+    const hasChildren = yield* exists(childrenDir(project, row.path))
+    const rename = (from: string, target: string) =>
+      Effect.gen(function* () {
+        yield* fs.makeDirectory(path.dirname(docFile(project, target)), {
+          recursive: true
+        })
+        yield* fs.rename(docFile(project, from), docFile(project, target))
+        if (hasChildren)
+          yield* fs.rename(
+            childrenDir(project, from),
+            childrenDir(project, target)
+          )
+      }).pipe(Effect.mapError(failed(`move failed: ${from}`)))
+    yield* rename(row.path, to)
+    yield* db
+      .transaction((tx) =>
+        Effect.gen(function* () {
+          yield* tx
+            .update(docIndex)
+            .set({ path: to, ...changes })
+            .where(
+              and(
+                eq(docIndex.projectId, project.projectId),
+                eq(docIndex.docId, row.docId)
+              )
+            )
+          for (const each of moved)
+            yield* tx
+              .update(docIndex)
+              .set({ path: each.path })
+              .where(
+                and(
+                  eq(docIndex.projectId, project.projectId),
+                  eq(docIndex.docId, each.docId)
+                )
+              )
+        })
       )
       .pipe(
         Effect.orDie,
-        Effect.flatMap(([row]) =>
-          row === undefined ? Effect.fail(new NotFound()) : Effect.void
-        )
+        Effect.onError(() => rename(to, row.path).pipe(Effect.ignore))
       )
-
-  const ensureFree = Effect.fn("Docs.ensureFree")(function* (
-    projectId: string,
-    target: string,
-    current: string | null
-  ) {
-    const ancestors = ancestorFolders(target)
-    const rows = yield* db
-      .select({ kind: docIndex.kind, path: docIndex.path })
-      .from(docIndex)
-      .where(
-        and(
-          eq(docIndex.projectId, projectId),
-          sql`lower(${docIndex.path}) in (${sql.join(
-            [target, ...ancestors].map((p) => sql`${p.toLowerCase()}`),
-            sql`, `
-          )})`
-        )
-      )
-      .pipe(Effect.orDie)
-    const clash = rows.some((row) =>
-      row.path.toLowerCase() === target.toLowerCase()
-        ? row.path !== current
-        : row.kind === "doc" || !ancestors.includes(row.path)
-    )
-    if (clash) return yield* new DocConflict({ kind: "path_taken" })
+    return to
   })
 
-  const ensureFolders = Effect.fn("Docs.ensureFolders")(function* (
+  const readDoc = Effect.fn("Docs.readDoc")(function* (
     project: DocProject,
-    folder: string | null
+    row: IndexRow
   ) {
-    if (folder === null) return
-    const folders = [...ancestorFolders(folder), folder]
-    yield* fs
-      .makeDirectory(folderDir(project, folder), { recursive: true })
-      .pipe(Effect.mapError(failed(`write failed: ${folder}`)))
-    yield* Effect.forEach(
-      folders,
-      (each) =>
-        fs
-          .writeFileString(path.join(folderDir(project, each), KEEP_FILE), "", {
-            flag: "a"
-          })
-          .pipe(Effect.mapError(failed(`write failed: ${each}`))),
-      { discard: true }
-    )
-    yield* db
-      .insert(docIndex)
-      .values(
-        folders.map((each) => ({
-          projectId: project.projectId,
-          kind: "folder" as const,
-          path: each,
-          docId: null
-        }))
-      )
-      .onConflictDoNothing()
-      .pipe(Effect.orDie)
+    const file = docFile(project, row.path)
+    const parsed = yield* parse(file, yield* readFile(file))
+    return { ...summary(row), content: parsed.content } satisfies Doc
   })
 
   const list = Effect.fn("Docs.list")(function* () {
@@ -314,54 +337,56 @@ const make = Effect.gen(function* () {
       .select()
       .from(docIndex)
       .where(eq(docIndex.projectId, scope.projectId))
-      .orderBy(docIndex.path)
+      .orderBy(docIndex.title)
       .pipe(Effect.orDie)
-    return {
-      docs: rows.flatMap((row) =>
-        row.kind === "doc" && row.docId !== null
-          ? [
-              {
-                id: makeDocId(row.docId),
-                path: makeDocPath(row.path)
-              }
-            ]
-          : []
-      ),
-      folders: rows.flatMap((row) =>
-        row.kind === "folder" ? [makeDocPath(row.path)] : []
-      )
-    } satisfies DocTree
+    return { docs: rows.map(summary) } satisfies DocTree
   })
 
   const get = Effect.fn("Docs.get")(function* (id: DocId) {
-    const scope = yield* ProjectScope
-    const project = fromScope(scope)
-    const docPath = yield* indexedDoc(project.projectId, id)
-    const file = docFile(project, docPath)
-    return yield* toDoc(id, docPath, file, yield* readFile(file))
+    return yield* locked((project) =>
+      Effect.flatMap(indexed(project.projectId, id), (row) =>
+        readDoc(project, row)
+      )
+    )
   })
 
   const create = Effect.fn("Docs.create")(function* (input: CreateDocInput) {
     return yield* locked((project) =>
       Effect.gen(function* () {
-        yield* ensureFree(project.projectId, input.path, null)
-        const file = docFile(project, input.path)
-        if (yield* fs.exists(file).pipe(Effect.orDie))
-          return yield* new DocConflict({ kind: "path_taken" })
+        const parent =
+          input.parentId === null
+            ? null
+            : (yield* indexed(project.projectId, input.parentId)).path
+        const docPath = yield* freePath(project, parent, docSlug(input.title))
+        if (!fits(docPath, []))
+          return yield* new DocConflict({ kind: "too_deep" })
         const id = yield* unusedId(project.projectId)
-        yield* ensureFolders(project, parentFolder(input.path))
-        const raw = markdownFileContent({ id }, input.content)
-        yield* writeFile(file, raw)
+        const file = docFile(project, docPath)
+        yield* writeFile(
+          file,
+          markdownFileContent({ id, title: input.title }, input.content)
+        )
         yield* db
           .insert(docIndex)
           .values({
             projectId: project.projectId,
-            kind: "doc",
-            path: input.path,
-            docId: id
+            docId: id,
+            parentId: input.parentId,
+            title: input.title,
+            path: docPath
           })
-          .pipe(Effect.orDie)
-        return yield* toDoc(id, input.path, file, raw)
+          .pipe(
+            Effect.orDie,
+            Effect.onError(() =>
+              fs.remove(file, { force: true }).pipe(Effect.ignore)
+            )
+          )
+        return {
+          id,
+          parentId: input.parentId,
+          title: input.title,
+          content: input.content
+        } satisfies Doc
       })
     )
   })
@@ -372,15 +397,62 @@ const make = Effect.gen(function* () {
   ) {
     return yield* locked((project) =>
       Effect.gen(function* () {
-        const docPath = yield* indexedDoc(project.projectId, id)
-        const file = docFile(project, docPath)
-        const current = yield* readFile(file)
-        if (contentHash(current) !== input.revision)
-          return yield* new DocConflict({ kind: "stale" })
-        const parsed = yield* parse(file, current)
-        const raw = markdownFileContent({ ...parsed.data, id }, input.content)
-        yield* writeFile(file, raw)
-        return yield* toDoc(id, docPath, file, raw)
+        const row = yield* indexed(project.projectId, id)
+        const file = docFile(project, row.path)
+        const parsed = yield* parse(file, yield* readFile(file))
+        yield* writeFile(
+          file,
+          markdownFileContent(
+            { ...parsed.data, id, title: row.title },
+            input.content
+          )
+        )
+        return { ...summary(row), content: input.content } satisfies Doc
+      })
+    )
+  })
+
+  const rename = Effect.fn("Docs.rename")(function* (
+    id: DocId,
+    input: RenameDocInput
+  ) {
+    return yield* locked((project) =>
+      Effect.gen(function* () {
+        const row = yield* indexed(project.projectId, id)
+        if (row.title === input.title) return yield* readDoc(project, row)
+        const slug = docSlug(input.title)
+        const name = row.path.slice(row.path.lastIndexOf("/") + 1)
+        const keepsName = new RegExp(`^${slug}(-\\d+)?$`).test(name)
+        const to = keepsName
+          ? row.path
+          : yield* freePath(project, parentPath(row.path), slug)
+        const file = docFile(project, to)
+        if (to !== row.path)
+          yield* relocate(project, row, to, { title: input.title })
+        const parsed = yield* parse(file, yield* readFile(file))
+        yield* writeFile(
+          file,
+          markdownFileContent(
+            { ...parsed.data, id, title: input.title },
+            parsed.content
+          )
+        )
+        if (to === row.path)
+          yield* db
+            .update(docIndex)
+            .set({ title: input.title })
+            .where(
+              and(
+                eq(docIndex.projectId, project.projectId),
+                eq(docIndex.docId, id)
+              )
+            )
+            .pipe(Effect.orDie)
+        return {
+          ...summary(row),
+          title: input.title,
+          content: parsed.content
+        } satisfies Doc
       })
     )
   })
@@ -391,26 +463,25 @@ const make = Effect.gen(function* () {
   ) {
     return yield* locked((project) =>
       Effect.gen(function* () {
-        const from = yield* indexedDoc(project.projectId, id)
-        if (from !== input.path) {
-          yield* ensureFree(project.projectId, input.path, from)
-          yield* ensureFolders(project, parentFolder(input.path))
-          yield* fs
-            .rename(docFile(project, from), docFile(project, input.path))
-            .pipe(Effect.mapError(failed(`move failed: ${from}`)))
-          yield* db
-            .update(docIndex)
-            .set({ path: input.path })
-            .where(
-              and(
-                eq(docIndex.projectId, project.projectId),
-                eq(docIndex.docId, id)
-              )
-            )
-            .pipe(Effect.orDie)
-        }
-        const file = docFile(project, input.path)
-        return yield* toDoc(id, input.path, file, yield* readFile(file))
+        const row = yield* indexed(project.projectId, id)
+        if (input.parentId === row.parentId) return yield* readDoc(project, row)
+        const parent =
+          input.parentId === null
+            ? null
+            : (yield* indexed(project.projectId, input.parentId)).path
+        if (
+          parent !== null &&
+          (parent === row.path || parent.startsWith(`${row.path}/`))
+        )
+          return yield* new DocConflict({ kind: "into_itself" })
+        const name = row.path.slice(row.path.lastIndexOf("/") + 1)
+        const to = yield* freePath(project, parent, name)
+        yield* relocate(project, row, to, { parentId: input.parentId })
+        return yield* readDoc(project, {
+          ...row,
+          path: to,
+          parentId: input.parentId
+        })
       })
     )
   })
@@ -418,74 +489,17 @@ const make = Effect.gen(function* () {
   const remove = Effect.fn("Docs.remove")(function* (id: DocId) {
     return yield* locked((project) =>
       Effect.gen(function* () {
-        const docPath = yield* indexedDoc(project.projectId, id)
-        yield* fs
-          .remove(docFile(project, docPath), { force: true })
-          .pipe(Effect.mapError(failed(`remove failed: ${docPath}`)))
-        yield* db
-          .delete(docIndex)
-          .where(
-            and(
-              eq(docIndex.projectId, project.projectId),
-              eq(docIndex.docId, id)
-            )
-          )
-          .pipe(Effect.orDie)
-      })
-    )
-  })
-
-  const createFolder = Effect.fn("Docs.createFolder")(function* (
-    input: DocFolderInput
-  ) {
-    return yield* locked((project) =>
-      Effect.gen(function* () {
-        yield* ensureFree(project.projectId, input.path, null)
-        yield* ensureFolders(project, input.path)
-      })
-    )
-  })
-
-  const moveFolder = Effect.fn("Docs.moveFolder")(function* (
-    input: MoveDocFolderInput
-  ) {
-    return yield* locked((project) =>
-      Effect.gen(function* () {
-        yield* indexedFolder(project.projectId, input.from)
-        if (input.from === input.to) return
-        if (isWithin(input.to, input.from))
-          return yield* new DocConflict({ kind: "into_itself" })
-        yield* ensureFree(project.projectId, input.to, input.from)
-        yield* ensureFolders(project, parentFolder(input.to))
-        yield* fs
-          .rename(folderDir(project, input.from), folderDir(project, input.to))
-          .pipe(Effect.mapError(failed(`move failed: ${input.from}`)))
-        yield* db
-          .update(docIndex)
-          .set({
-            path: sql`${input.to} || substr(${docIndex.path}, ${input.from.length + 1})`
-          })
-          .where(inFolder(project.projectId, input.from))
-          .pipe(Effect.orDie)
-      })
-    )
-  })
-
-  const deleteFolder = Effect.fn("Docs.deleteFolder")(function* (
-    input: DocFolderInput
-  ) {
-    return yield* locked((project) =>
-      Effect.gen(function* () {
-        yield* indexedFolder(project.projectId, input.path)
-        yield* fs
-          .remove(folderDir(project, input.path), {
+        const row = yield* indexed(project.projectId, id)
+        yield* Effect.gen(function* () {
+          yield* fs.remove(docFile(project, row.path), { force: true })
+          yield* fs.remove(childrenDir(project, row.path), {
             recursive: true,
             force: true
           })
-          .pipe(Effect.mapError(failed(`remove failed: ${input.path}`)))
+        }).pipe(Effect.mapError(failed(`remove failed: ${row.path}`)))
         yield* db
           .delete(docIndex)
-          .where(inFolder(project.projectId, input.path))
+          .where(underPath(project.projectId, row.path))
           .pipe(Effect.orDie)
       })
     )
@@ -499,64 +513,113 @@ const make = Effect.gen(function* () {
       ),
       Effect.mapError(failed(`read failed: ${dir}`))
     )
-    const rows: Array<IndexRow> = []
-    const seen = new Set<string>()
-    for (const name of names.toSorted((a, b) => a.localeCompare(b))) {
+    const files = new Set<string>()
+    const folders: Array<string> = []
+    for (const name of names) {
       const relative = name.split(path.sep).join("/")
-      const full = path.join(dir, name)
       const info = yield* fs
-        .stat(full)
-        .pipe(Effect.mapError(failed(`read failed: ${full}`)))
-      if (info.type === "Directory" && isDocPath(relative)) {
-        rows.push({
-          projectId: project.projectId,
-          kind: "folder",
-          path: relative,
-          docId: null
-        })
+        .stat(path.join(dir, name))
+        .pipe(Effect.mapError(failed(`read failed: ${name}`)))
+      if (info.type === "Directory" && isDocPath(relative))
+        folders.push(relative)
+      else if (
+        info.type === "File" &&
+        relative.endsWith(".md") &&
+        isDocPath(relative.slice(0, -".md".length))
+      )
+        files.add(relative.slice(0, -".md".length))
+    }
+    for (const folder of folders)
+      if (!files.has(folder)) {
+        const name = folder.slice(folder.lastIndexOf("/") + 1)
+        yield* writeFile(
+          docFile(project, folder),
+          markdownFileContent(
+            { id: yield* newId, title: docTitleFromName(name) },
+            ""
+          )
+        )
+        files.add(folder)
+      }
+
+    const previous = new Map(
+      (yield* db
+        .select({ docId: docIndex.docId, path: docIndex.path })
+        .from(docIndex)
+        .where(eq(docIndex.projectId, project.projectId))
+        .pipe(Effect.orDie)).map((row) => [row.docId, row.path])
+    )
+    const entries: Array<
+      { path: string } & ReturnType<typeof parseMarkdownFile>
+    > = []
+    const included = new Set<string>()
+    const lowerPaths = new Set<string>()
+    for (const docPath of [...files].toSorted()) {
+      const parent = parentPath(docPath)
+      if (parent !== null && !included.has(parent)) continue
+      if (lowerPaths.has(docPath.toLowerCase())) {
+        yield* Effect.logWarning(
+          "skipped doc whose name differs only by case",
+          {
+            path: docPath
+          }
+        )
         continue
       }
-      const docPath = relative.slice(0, -".md".length)
-      if (
-        info.type !== "File" ||
-        !relative.endsWith(".md") ||
-        !isDocPath(docPath)
-      )
-        continue
-      const raw = yield* readFile(full).pipe(
+      const file = docFile(project, docPath)
+      const raw = yield* readFile(file).pipe(
         Effect.catchTag("NotFound", () => Effect.succeed(null))
       )
       if (raw === null) continue
-      const parsed = yield* parse(full, raw).pipe(
+      const parsed = yield* parse(file, raw).pipe(
         Effect.tapError((error) =>
-          Effect.logWarning("skipped unreadable doc", { file: full, error })
+          Effect.logWarning("skipped unreadable doc", { file, error })
         ),
         Effect.option
       )
       if (Option.isNone(parsed)) continue
-      const { data, content } = parsed.value
-      const existing = isDocId(data.id) && !seen.has(data.id) ? data.id : null
-      const id = existing ?? (yield* newIdNotIn(seen))
-      if (existing === null)
-        yield* writeFile(full, markdownFileContent({ ...data, id }, content))
-      seen.add(id)
+      included.add(docPath)
+      lowerPaths.add(docPath.toLowerCase())
+      entries.push({ path: docPath, ...parsed.value })
+    }
+
+    const owners = new Map<string, string>()
+    for (const entry of entries)
+      if (isDocId(entry.data.id) && previous.get(entry.data.id) === entry.path)
+        owners.set(entry.data.id, entry.path)
+    for (const entry of entries)
+      if (isDocId(entry.data.id) && !owners.has(entry.data.id))
+        owners.set(entry.data.id, entry.path)
+
+    const ids = new Map<string, DocId>()
+    const rows: Array<typeof docIndex.$inferInsert> = []
+    for (const entry of entries) {
+      const owned =
+        isDocId(entry.data.id) && owners.get(entry.data.id) === entry.path
+      let id = owned ? makeDocId(entry.data.id) : yield* newId
+      if (!owned) while (owners.has(id) || ids.has(id)) id = yield* newId
+      const name = entry.path.slice(entry.path.lastIndexOf("/") + 1)
+      const title = isDocTitle(entry.data.title)
+        ? entry.data.title
+        : docTitleFromName(name)
+      if (!owned || title !== entry.data.title)
+        yield* writeFile(
+          docFile(project, entry.path),
+          markdownFileContent({ ...entry.data, id, title }, entry.content)
+        )
+      ids.set(entry.path, id)
+      owners.set(id, entry.path)
+      const parent = parentPath(entry.path)
       rows.push({
         projectId: project.projectId,
-        kind: "doc",
-        path: docPath,
-        docId: id
+        docId: id,
+        parentId: parent === null ? null : (ids.get(parent) ?? null),
+        title,
+        path: entry.path
       })
     }
     return rows
   })
-
-  const newIdNotIn = (seen: ReadonlySet<string>) =>
-    Effect.gen(function* () {
-      while (true) {
-        const id = yield* newId
-        if (!seen.has(id)) return id
-      }
-    })
 
   const rebuildIndex = Effect.fn("Docs.rebuildIndex")(function* (
     project: DocProject
@@ -576,10 +639,7 @@ const make = Effect.gen(function* () {
             })
           )
           .pipe(Effect.orDie)
-        return {
-          docs: rows.filter((row) => row.kind === "doc").length,
-          folders: rows.filter((row) => row.kind === "folder").length
-        }
+        return { docs: rows.length }
       })
     )
   })
@@ -589,11 +649,9 @@ const make = Effect.gen(function* () {
     get,
     create,
     update,
+    rename,
     move,
     remove,
-    createFolder,
-    moveFolder,
-    deleteFolder,
     rebuildIndex
   })
 })
@@ -623,7 +681,7 @@ export const rebuildAllDocIndexes = Effect.gen(function* () {
               orgSlug: project.orgSlug,
               slug: project.slug
             }),
-            Effect.as({ docs: 0, folders: 0 })
+            Effect.as({ docs: 0 })
           )
         )
       ),

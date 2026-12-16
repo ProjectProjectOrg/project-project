@@ -9,11 +9,10 @@ import { Slug } from "../projects/Project"
 import {
   CreateDocInput,
   Doc,
-  DocFolderInput,
   DocId,
   DocTree,
-  MoveDocFolderInput,
   MoveDocInput,
+  RenameDocInput,
   UpdateDocInput
 } from "./Doc"
 
@@ -42,7 +41,7 @@ export const DocsGroup = HttpApiGroup.make("docs")
       params: ProjectPath,
       payload: CreateDocInput,
       success: Doc,
-      error: DocConflict
+      error: [NotFound, DocConflict]
     })
       .annotate(RequiresProject, { docs: ["write"] })
       .middleware(ProjectAccess)
@@ -52,8 +51,22 @@ export const DocsGroup = HttpApiGroup.make("docs")
       params: DocPathParams,
       payload: UpdateDocInput,
       success: Doc,
-      error: [NotFound, DocConflict]
+      error: NotFound
     })
+      .annotate(RequiresProject, { docs: ["write"] })
+      .middleware(ProjectAccess)
+  )
+  .add(
+    HttpApiEndpoint.post(
+      "rename",
+      "/orgs/:orgSlug/projects/:slug/docs/:id/rename",
+      {
+        params: DocPathParams,
+        payload: RenameDocInput,
+        success: Doc,
+        error: [NotFound, DocConflict]
+      }
+    )
       .annotate(RequiresProject, { docs: ["write"] })
       .middleware(ProjectAccess)
   )
@@ -77,48 +90,6 @@ export const DocsGroup = HttpApiGroup.make("docs")
       success: HttpApiSchema.NoContent,
       error: NotFound
     })
-      .annotate(RequiresProject, { docs: ["write"] })
-      .middleware(ProjectAccess)
-  )
-  .add(
-    HttpApiEndpoint.post(
-      "createFolder",
-      "/orgs/:orgSlug/projects/:slug/docs/folders",
-      {
-        params: ProjectPath,
-        payload: DocFolderInput,
-        success: HttpApiSchema.NoContent,
-        error: DocConflict
-      }
-    )
-      .annotate(RequiresProject, { docs: ["write"] })
-      .middleware(ProjectAccess)
-  )
-  .add(
-    HttpApiEndpoint.post(
-      "moveFolder",
-      "/orgs/:orgSlug/projects/:slug/docs/folders/move",
-      {
-        params: ProjectPath,
-        payload: MoveDocFolderInput,
-        success: HttpApiSchema.NoContent,
-        error: [NotFound, DocConflict]
-      }
-    )
-      .annotate(RequiresProject, { docs: ["write"] })
-      .middleware(ProjectAccess)
-  )
-  .add(
-    HttpApiEndpoint.delete(
-      "deleteFolder",
-      "/orgs/:orgSlug/projects/:slug/docs/folders",
-      {
-        params: ProjectPath,
-        query: DocFolderInput,
-        success: HttpApiSchema.NoContent,
-        error: NotFound
-      }
-    )
       .annotate(RequiresProject, { docs: ["write"] })
       .middleware(ProjectAccess)
   )

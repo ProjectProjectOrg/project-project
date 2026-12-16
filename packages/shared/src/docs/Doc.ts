@@ -1,10 +1,13 @@
 import * as Schema from "effect/Schema"
 
 const FORBIDDEN_CHARACTER = /[\\/:*?"<>|\p{Cc}]/u
+const NAME_MAX_BYTES = 200
+const SLUG_MAX_LENGTH = 60
+const encoder = new TextEncoder()
 
 export const isDocName = (name: string) =>
   name.length > 0 &&
-  name.length <= 120 &&
+  encoder.encode(name).length <= NAME_MAX_BYTES &&
   !name.startsWith(".") &&
   !name.startsWith(" ") &&
   !name.endsWith(" ") &&
@@ -14,60 +17,65 @@ export const isDocName = (name: string) =>
 export const isDocPath = (path: string) =>
   path.length <= 512 && path.split("/").every(isDocName)
 
+export const docSlug = (title: string) =>
+  title
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .slice(0, SLUG_MAX_LENGTH)
+    .replace(/^-+|-+$/g, "") || "untitled"
+
 export const DocId = Schema.String.pipe(
   Schema.check(Schema.isPattern(/^[a-z0-9]{8}$/u)),
   Schema.brand("DocId")
 )
 export type DocId = typeof DocId.Type
 
-export const DocPath = Schema.String.pipe(
-  Schema.check(Schema.makeFilter(isDocPath)),
-  Schema.brand("DocPath")
+export const DocTitle = Schema.String.pipe(
+  Schema.check(
+    Schema.isTrimmed(),
+    Schema.isMinLength(1),
+    Schema.isMaxLength(200),
+    Schema.isPattern(/^[^\p{Cc}]*$/u)
+  )
 ).annotate({
-  description:
-    "A doc or folder path inside the project's docs, folders separated by `/`, without the `.md` extension. Names can't start with a dot or a space, end with a dot or a space, or contain `\\ : * ? \" < > |`."
+  description: "The doc's title, as people see it. It names the doc's file."
 })
-export type DocPath = typeof DocPath.Type
+export type DocTitle = typeof DocTitle.Type
+
+const ParentId = Schema.NullOr(DocId).annotate({
+  description: "The doc this one sits under, or null for a top-level doc."
+})
 
 export const DocSummary = Schema.Struct({
   id: DocId,
-  path: DocPath
+  parentId: ParentId,
+  title: DocTitle
 })
 export type DocSummary = typeof DocSummary.Type
 
-export const DocTree = Schema.Struct({
-  docs: Schema.Array(DocSummary),
-  folders: Schema.Array(DocPath)
-})
+export const DocTree = Schema.Struct({ docs: Schema.Array(DocSummary) })
 export type DocTree = typeof DocTree.Type
 
 export const Doc = Schema.Struct({
   ...DocSummary.fields,
-  content: Schema.String,
-  revision: Schema.String.annotate({
-    description:
-      "The version of the doc that was read. Send it back with an update so a newer version is never overwritten."
-  })
+  content: Schema.String
 })
 export type Doc = typeof Doc.Type
 
 export const CreateDocInput = Schema.Struct({
-  path: DocPath,
+  parentId: ParentId,
+  title: DocTitle,
   content: Schema.String
 })
 export type CreateDocInput = typeof CreateDocInput.Type
 
-export const UpdateDocInput = Schema.Struct({
-  content: Schema.String,
-  revision: Schema.String
-})
+export const UpdateDocInput = Schema.Struct({ content: Schema.String })
 export type UpdateDocInput = typeof UpdateDocInput.Type
 
-export const MoveDocInput = Schema.Struct({ path: DocPath })
+export const RenameDocInput = Schema.Struct({ title: DocTitle })
+export type RenameDocInput = typeof RenameDocInput.Type
+
+export const MoveDocInput = Schema.Struct({ parentId: ParentId })
 export type MoveDocInput = typeof MoveDocInput.Type
-
-export const DocFolderInput = Schema.Struct({ path: DocPath })
-export type DocFolderInput = typeof DocFolderInput.Type
-
-export const MoveDocFolderInput = Schema.Struct({ from: DocPath, to: DocPath })
-export type MoveDocFolderInput = typeof MoveDocFolderInput.Type

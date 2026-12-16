@@ -701,7 +701,7 @@ export class TagExists extends Schema.TaggedError<TagExists>()(
 
 export class DocConflict extends Schema.TaggedError<DocConflict>()(
   "DocConflict",
-  { kind: Schema.Literals(["stale", "path_taken", "into_itself"]) },
+  { kind: Schema.Literals(["into_itself", "too_deep"]) },
   { httpApiStatus: 409 }
 ) {}
 
