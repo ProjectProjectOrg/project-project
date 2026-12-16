@@ -64,7 +64,8 @@ export const pinItem = Atom.family(
             sprint: (target) =>
               client.sidebarPins.pin({ params, payload: target }),
             view: (target) =>
-              client.sidebarPins.pin({ params, payload: target })
+              client.sidebarPins.pin({ params, payload: target }),
+            doc: (target) => client.sidebarPins.pin({ params, payload: target })
           })
         )
       },

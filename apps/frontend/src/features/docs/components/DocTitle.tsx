@@ -1,0 +1,103 @@
+import { RegistryContext, useAtomSet, useAtomValue } from "@effect/atom-react"
+import { DocTitle as Title, type Doc } from "@pp/shared"
+import * as Exit from "effect/Exit"
+import * as Schema from "effect/Schema"
+import { useContext, useEffect, useRef, useState } from "react"
+
+import { docsRequest, renameDoc } from "@/features/docs/atoms/docs"
+import { focusDocTitle } from "@/features/docs/atoms/focusDocTitle"
+import { useProjectRoute } from "@/features/projects/hooks/useProject"
+import { describeCause } from "@/lib/errorMessage"
+import { m } from "@/paraglide/messages"
+
+const isDocTitle = Schema.is(Title)
+
+export function DocTitle({
+  doc,
+  canEdit
+}: Readonly<{ doc: Doc; canEdit: boolean }>) {
+  return canEdit ? (
+    <EditableTitle key={doc.title} doc={doc} />
+  ) : (
+    <h1 className="min-w-0 truncate">{doc.title}</h1>
+  )
+}
+
+function EditableTitle({ doc }: Readonly<{ doc: Doc }>) {
+  const { orgSlug, slug } = useProjectRoute()
+  const registry = useContext(RegistryContext)
+  const rename = useAtomSet(
+    renameDoc({ req: docsRequest(orgSlug, slug), id: doc.id }),
+    { mode: "promiseExit" }
+  )
+  const focusId = useAtomValue(focusDocTitle)
+  const input = useRef<HTMLInputElement>(null)
+  const cancelled = useRef(false)
+  const [draft, setDraft] = useState(doc.title)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (focusId !== doc.id) return
+    input.current?.focus()
+    input.current?.select()
+    registry.set(focusDocTitle, null)
+  }, [focusId, doc.id, registry])
+
+  const commit = () => {
+    if (cancelled.current) {
+      cancelled.current = false
+      setDraft(doc.title)
+      setError(null)
+      return
+    }
+    const typed = draft.trim()
+    if (typed === "" || typed === doc.title) {
+      setDraft(doc.title)
+      return
+    }
+    if (!isDocTitle(typed)) {
+      setError(m.project_docs_title_invalid())
+      return
+    }
+    setError(null)
+    void rename({ title: typed }).then((exit) => {
+      if (Exit.isSuccess(exit)) return
+      setError(describeCause(exit.cause))
+      setDraft(doc.title)
+    })
+  }
+
+  return (
+    <div className="flex min-w-0 flex-1 flex-col">
+      <h1 className="min-w-0">
+        <input
+          ref={input}
+          aria-label={m.project_docs_rename()}
+          value={draft}
+          onChange={(event) => {
+            setDraft(event.currentTarget.value)
+            setError(null)
+          }}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault()
+              event.currentTarget.blur()
+            }
+            if (event.key === "Escape") {
+              event.preventDefault()
+              cancelled.current = true
+              event.currentTarget.blur()
+            }
+          }}
+          className="w-full min-w-0 truncate bg-transparent outline-none"
+        />
+      </h1>
+      {error === null ? null : (
+        <p role="alert" className="text-caption text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}

@@ -1389,7 +1389,7 @@ export const sidebarPin = pgTable(
     organizationId: text("organization_id").notNull(),
     projectId: uuid("project_id").notNull(),
     kind: text("kind", {
-      enum: ["ticket", "sprint", "view", "personalView"]
+      enum: ["ticket", "sprint", "view", "personalView", "doc"]
     }).notNull(),
     ref: text("ref").notNull(),
     orderKey: text("order_key").notNull(),

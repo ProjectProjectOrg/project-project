@@ -14,6 +14,11 @@ import * as Atom from "effect/reactivity/Atom"
 import type { ReactElement } from "react"
 
 import {
+  DocAncestorCrumb,
+  DocCrumb,
+  useDocAncestors
+} from "@/features/docs/components/DocCrumbs"
+import {
   libraryView,
   orgScope,
   projectScope
@@ -75,6 +80,8 @@ export function Breadcrumbs({ className }: { className?: string }) {
     last !== undefined && Crumb.$is("ticket")(last) ? last : null
   const parent = useTrailParent(lastTicket)
   const list = useListWithSavedView()
+  const lastDoc = last !== undefined && Crumb.$is("doc")(last) ? last : null
+  const ancestors = useDocAncestors(lastDoc)
   if (crumbs.length === 0) return null
   return (
     <Trail label={m.nav_breadcrumb_label()} className={className}>
@@ -89,6 +96,17 @@ export function Breadcrumbs({ className }: { className?: string }) {
           parent={parent}
         />
       )}
+      {lastDoc === null
+        ? null
+        : ancestors.map((ancestor, depth) => (
+            <DocAncestorCrumb
+              // oxlint-disable-next-line react/no-array-index-key -- a parent page's crumb is its depth, so moving between sibling pages rolls the name in place
+              key={`doc-parent-${depth}`}
+              orgSlug={lastDoc.orgSlug}
+              slug={lastDoc.slug}
+              doc={ancestor}
+            />
+          ))}
       {last === undefined ? null : list === null ? (
         <CrumbItem key={keys.at(-1)} crumb={last} />
       ) : (
@@ -163,6 +181,9 @@ function CrumbItem({ crumb }: Readonly<{ crumb: Crumb }>) {
     ),
     ticket: ({ orgSlug, slug, id }) => (
       <TicketCrumb orgSlug={orgSlug} slug={slug} id={id} />
+    ),
+    doc: ({ orgSlug, slug, id }) => (
+      <DocCrumb orgSlug={orgSlug} slug={slug} id={id} />
     ),
     sprint: ({ orgSlug, slug, groupId }) => (
       <SprintCrumb orgSlug={orgSlug} slug={slug} groupId={groupId} />

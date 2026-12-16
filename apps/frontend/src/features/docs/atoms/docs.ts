@@ -1,0 +1,144 @@
+import type {
+  CreateDocInput,
+  DocId,
+  DocSummary,
+  DocTree,
+  MoveDocInput,
+  RenameDocInput,
+  UpdateDocInput
+} from "@pp/shared"
+import * as Atom from "effect/reactivity/Atom"
+
+import { Keys, projectScope } from "@/api/keys"
+import { query } from "@/api/query"
+import { replaceWith, viewMutation } from "@/api/viewMutation"
+import { withDoc, withoutDoc } from "@/features/docs/lib/docTree"
+
+export type DocsRequest = ReturnType<typeof docsRequest>
+
+export const docsRequest = (orgSlug: string, slug: string) =>
+  ({ _view: "docs", params: { orgSlug, slug } }) as const
+
+const docsScope = (req: Readonly<{ params: DocsRequest["params"] }>) =>
+  projectScope(req.params.orgSlug, req.params.slug)
+
+const docsQuery = (req: DocsRequest) =>
+  query("docs", "list", {
+    params: req.params,
+    reactivityKeys: [Keys.docs(docsScope(req))]
+  })
+
+export const docsFor = Atom.family((req: DocsRequest) =>
+  Atom.optimistic(docsQuery(req))
+)
+
+export type DocRequest = ReturnType<typeof docRequest>
+
+export const docRequest = (orgSlug: string, slug: string, id: DocId) =>
+  ({ _view: "doc", params: { orgSlug, slug, id } }) as const
+
+const docQuery = (req: DocRequest) =>
+  query("docs", "get", {
+    params: req.params,
+    reactivityKeys: [Keys.doc(docsScope(req), req.params.id)]
+  })
+
+export const docFor = Atom.family((req: DocRequest) =>
+  Atom.optimistic(docQuery(req))
+)
+
+export const updateDoc = Atom.family((req: DocRequest) =>
+  viewMutation(docFor(req), {
+    name: "updateDoc",
+    predict: (doc, input: UpdateDocInput) => ({
+      ...doc,
+      content: input.content
+    }),
+    call: (client, payload) =>
+      client.docs.update({ params: req.params, payload }),
+    confirm: replaceWith
+  })
+)
+
+export type CreateDocCommand = Readonly<{
+  payload: CreateDocInput
+  prediction: Readonly<{ id: DocId }>
+}>
+
+const summaryOf = ({ id, parentId, title }: DocSummary) =>
+  ({ id, parentId, title }) satisfies DocSummary
+
+export const createDoc = Atom.family((req: DocsRequest) =>
+  viewMutation(docsFor(req), {
+    name: "createDoc",
+    predict: (tree, { payload, prediction }: CreateDocCommand) =>
+      withDoc(tree, {
+        id: prediction.id,
+        parentId: payload.parentId,
+        title: payload.title
+      }),
+    call: (client, input) =>
+      client.docs.create({ params: req.params, payload: input.payload }),
+    confirm: (tree, created, input) =>
+      withDoc(withoutDoc(tree, input.prediction.id), summaryOf(created))
+  })
+)
+
+type DocKey = Readonly<{ req: DocsRequest; id: DocId }>
+
+const docAndPins = (req: DocsRequest, id: DocId) => [
+  Keys.doc(docsScope(req), id),
+  Keys.pins(req.params.orgSlug)
+]
+
+const placed = (tree: DocTree, id: DocId) =>
+  tree.docs.find((doc) => doc.id === id)
+
+export const renameDoc = Atom.family(({ req, id }: DocKey) =>
+  viewMutation(docsFor(req), {
+    name: "renameDoc",
+    predict: (tree, input: RenameDocInput) => {
+      const doc = placed(tree, id)
+      return doc === undefined
+        ? tree
+        : withDoc(tree, { ...doc, title: input.title })
+    },
+    call: (client, payload) =>
+      client.docs.rename({ params: { ...req.params, id }, payload }),
+    confirm: (tree, renamed) => withDoc(tree, summaryOf(renamed)),
+    publish: () => docAndPins(req, id)
+  })
+)
+
+export const moveDoc = Atom.family(({ req, id }: DocKey) =>
+  viewMutation(docsFor(req), {
+    name: "moveDoc",
+    predict: (tree, input: MoveDocInput) => {
+      const doc = placed(tree, id)
+      return doc === undefined
+        ? tree
+        : withDoc(tree, { ...doc, parentId: input.parentId })
+    },
+    call: (client, payload) =>
+      client.docs.move({ params: { ...req.params, id }, payload }),
+    confirm: (tree, moved) => withDoc(tree, summaryOf(moved)),
+    publish: () => docAndPins(req, id)
+  })
+)
+
+export type DeleteDocCommand = Readonly<{
+  subpages: ReadonlyArray<DocId>
+}>
+
+export const deleteDoc = Atom.family(({ req, id }: DocKey) =>
+  viewMutation(docsFor(req), {
+    name: "deleteDoc",
+    predict: (tree, _input: DeleteDocCommand) => withoutDoc(tree, id),
+    call: (client) => client.docs.delete({ params: { ...req.params, id } }),
+    confirm: (tree) => withoutDoc(tree, id),
+    publish: (_deleted, { subpages }) => [
+      ...docAndPins(req, id),
+      ...subpages.map((subpage) => Keys.doc(docsScope(req), subpage))
+    ]
+  })
+)

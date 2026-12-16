@@ -6,7 +6,7 @@ import {
   ContextMenuTrigger
 } from "@pp/ui/context-menu"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@pp/ui/dropdown-menu"
-import { Hash, Link2, Pin, PinOff } from "@pp/ui/icons"
+import { FileText, Hash, Link2, Pin, PinOff } from "@pp/ui/icons"
 import { SidebarRow, SidebarRowAction } from "@pp/ui/sidebar"
 import { Link } from "@tanstack/react-router"
 import * as Schema from "effect/Schema"
@@ -71,6 +71,7 @@ export function PinRow(props: PinRowProps & Readonly<{ pinned: boolean }>) {
 function PinRowView({
   orgSlug,
   slug,
+  target,
   display,
   active,
   highlight = false,
@@ -132,6 +133,24 @@ function PinRowView({
       </PinContextMenu>
     )
   }
+  if ("doc" in display)
+    return (
+      <SidebarRow
+        live={live}
+        active={active}
+        highlight={highlight}
+        icon={<FileText />}
+        label={display.doc.title}
+        action={action}
+        render={
+          <Link
+            activeOptions={{ exact: true, includeSearch: false }}
+            to="/orgs/$orgSlug/projects/$slug/docs/$id"
+            params={{ orgSlug, slug, id: target.ref }}
+          />
+        }
+      />
+    )
   const { sprint } = display
   return (
     <PinContextMenu

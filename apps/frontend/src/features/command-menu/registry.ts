@@ -1,4 +1,5 @@
 import { agentsCommands } from "@/features/agents/commands"
+import { docCommands } from "@/features/docs/commands"
 import { feedbackCommands } from "@/features/feedback/commands"
 import { gitCommands } from "@/features/github/commands"
 import { organizationCommands } from "@/features/organizations/commands"
@@ -19,6 +20,7 @@ export const commandRegistry: ReadonlyArray<Command> = [
   ...agentsCommands,
   ...sprintCommands,
   ...projectCommands,
+  ...docCommands,
   ...organizationCommands,
   ...settingsCommands,
   ...profileCommands,

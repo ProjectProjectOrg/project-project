@@ -1,11 +1,12 @@
 import { Db } from "@pp/db"
-import { sidebarPin, ticketIndex } from "@pp/db/schema"
+import { docIndex, sidebarPin, ticketIndex } from "@pp/db/schema"
 import {
   NotFound,
   OrgScope,
   type PersonalViewId,
   type PersonalViewPin,
   type PinKind,
+  type PinnedDoc,
   type PinnedSprint,
   type PinOrderKey,
   type PinTarget,
@@ -76,7 +77,10 @@ type PinnedTicket = Readonly<{
 }>
 
 type Display = Readonly<
-  { ticket: PinnedTicket } | { sprint: PinnedSprint } | { view: ViewDefinition }
+  | { ticket: PinnedTicket }
+  | { sprint: PinnedSprint }
+  | { view: ViewDefinition }
+  | { doc: PinnedDoc }
 >
 
 type PinRow = Readonly<{
@@ -89,6 +93,7 @@ type PinRow = Readonly<{
   status: string | null
   archivedAt: Date | null
   parent: string | null
+  docTitle: string | null
 }>
 
 type SharedViewOf = (
@@ -204,6 +209,23 @@ const make = Effect.gen(function* () {
         )
       )
 
+  const docOf = (scope: PinScope, id: string) =>
+    db
+      .select({ title: docIndex.title })
+      .from(docIndex)
+      .where(
+        and(eq(docIndex.projectId, scope.projectId), eq(docIndex.docId, id))
+      )
+      .limit(1)
+      .pipe(
+        Effect.orDie,
+        Effect.flatMap(([row]) =>
+          row === undefined
+            ? Effect.fail(new NotFound())
+            : Effect.succeed({ doc: row })
+        )
+      )
+
   const sharedViewsIn = (scope: PinScope) =>
     views.list().pipe(Effect.provideService(ProjectScope, scope))
 
@@ -215,7 +237,8 @@ const make = Effect.gen(function* () {
       Match.tagsExhaustive({
         ticket: ({ ref }) => ticketOf(scope, ref),
         sprint: ({ ref }) => sprintOf(scope, ref),
-        view: ({ ref }) => sharedViewOf(scope)(ref)
+        view: ({ ref }) => sharedViewOf(scope)(ref),
+        doc: ({ ref }) => docOf(scope, ref)
       })
     )
 
@@ -230,7 +253,8 @@ const make = Effect.gen(function* () {
         title: ticketIndex.title,
         status: ticketIndex.status,
         archivedAt: ticketIndex.archivedAt,
-        parent: ticketIndex.parent
+        parent: ticketIndex.parent,
+        docTitle: docIndex.title
       })
       .from(sidebarPin)
       .leftJoin(
@@ -239,6 +263,14 @@ const make = Effect.gen(function* () {
           eq(sidebarPin.kind, "ticket"),
           eq(ticketIndex.projectId, sidebarPin.projectId),
           eq(ticketIndex.ticketId, sidebarPin.ref)
+        )
+      )
+      .leftJoin(
+        docIndex,
+        and(
+          eq(sidebarPin.kind, "doc"),
+          eq(docIndex.projectId, sidebarPin.projectId),
+          eq(docIndex.docId, sidebarPin.ref)
         )
       )
       .where(where)
@@ -282,6 +314,12 @@ const make = Effect.gen(function* () {
         ),
       sprint: () => sprintOf(scope, row.ref),
       view: () => sharedView(row.ref),
+      doc: () =>
+        orNotFound(
+          Option.fromNullishOr(row.docTitle).pipe(
+            Option.map((title) => ({ doc: { title } }))
+          )
+        ),
       personalView: () =>
         orNotFound(
           decodeDefinition(row.definition).pipe(

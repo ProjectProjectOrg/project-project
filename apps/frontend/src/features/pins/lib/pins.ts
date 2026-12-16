@@ -1,6 +1,7 @@
 import {
   PinOrderKey,
   type PinKind,
+  type PinnedDoc,
   type PinnedTicket,
   type PinnedSprint,
   PinTarget,
@@ -22,6 +23,7 @@ export type PinRef = Readonly<{
 export type RowPrediction =
   | Readonly<{ ticket: PinnedTicket }>
   | Readonly<{ sprint: PinnedSprint }>
+  | Readonly<{ doc: PinnedDoc }>
 
 export type PinPrediction = RowPrediction | Readonly<{ view: ViewDefinition }>
 
@@ -82,6 +84,13 @@ export const predictPin = (
       ref: payload.ref,
       orderKey,
       view: prediction.view
+    })
+  if (PinTarget.isAnyOf(["doc"])(payload) && "doc" in prediction)
+    return SidebarPin.cases.doc.make({
+      projectSlug,
+      ref: payload.ref,
+      orderKey,
+      doc: prediction.doc
     })
   return null
 }
@@ -173,7 +182,8 @@ export const predictionOf = (pin: SidebarPin) =>
       ticket: ({ ticket }) => ({ ticket }) satisfies PinPrediction,
       sprint: ({ sprint }) => ({ sprint }) satisfies PinPrediction,
       view: ({ view }) => ({ view }) satisfies PinPrediction,
-      personalView: ({ view }) => ({ view }) satisfies PinPrediction
+      personalView: ({ view }) => ({ view }) satisfies PinPrediction,
+      doc: ({ doc }) => ({ doc }) satisfies PinPrediction
     })
   )
 
