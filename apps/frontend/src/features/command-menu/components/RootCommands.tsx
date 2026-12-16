@@ -145,7 +145,7 @@ export function RootCommands({
       enterLabel: m.chrome_command_menu_open_project()
     })),
     ...tickets.map((target) => ({
-      ...ticketItem(target, m.tickets_command_group_results(), {
+      ...ticketItem(target, m.chrome_command_menu_group_results(), {
         inSearch: true
       }),
       leading: (

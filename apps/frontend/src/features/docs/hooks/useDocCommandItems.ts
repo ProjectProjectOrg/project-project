@@ -28,6 +28,7 @@ type ShownText = Readonly<{ query: string; hits: ReadonlyArray<DocTextHit> }>
 
 const NO_TEXT: ShownText = { query: "", hits: [] }
 const TITLE_LIMIT = 10
+const PROJECT_BONUS = 20
 const TEXT_SEARCH_MIN = 3
 const TEXT_SEARCH_WAIT_MS = 150
 const TITLE_RANK = 55
@@ -70,7 +71,9 @@ function useDocCommandSearch(
   const titles = (Result.isSuccess(treeResult) ? treeResult.value.docs : [])
     .flatMap((doc) => {
       const score = scoreSearch({ label: doc.title }, query)
-      return score === null ? [] : [{ id: doc.id, title: doc.title, score }]
+      return score === null
+        ? []
+        : [{ id: doc.id, title: doc.title, score: score + PROJECT_BONUS }]
     })
     .toSorted((a, b) => b.score - a.score)
     .slice(0, TITLE_LIMIT)
@@ -101,7 +104,7 @@ const docItem = (target: DocTarget) =>
     rank:
       target.score ??
       (target.match?.where === "content" ? CONTENT_RANK : TITLE_RANK),
-    group: m.project_docs_command_group_results(),
+    group: m.chrome_command_menu_group_results(),
     searchOnly: true,
     prefiltered: true,
     enterLabel: m.project_docs_command_open()

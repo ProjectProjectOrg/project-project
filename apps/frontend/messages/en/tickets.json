@@ -709,7 +709,6 @@
   "tickets_view_options_set_descending": "Sort descending",
   "tickets_view_options_updated": "Updated",
   "tickets_view_tabs_aria_label": "Switch view",
-  "tickets_command_group_results": "Tickets",
   "tickets_command_create": "Create ticket…",
   "tickets_create_dialog_title": "New ticket",
   "tickets_create_epic_for": "New epic for {id}",
