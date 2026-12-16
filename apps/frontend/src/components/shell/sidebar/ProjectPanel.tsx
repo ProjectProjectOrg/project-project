@@ -1,6 +1,12 @@
 import { useAtomValue } from "@effect/atom-react"
 import type { PinTarget, Project } from "@pp/shared"
-import { CalendarRange, Info, ListChecks, Settings } from "@pp/ui/icons"
+import {
+  CalendarRange,
+  FileText,
+  Info,
+  ListChecks,
+  Settings
+} from "@pp/ui/icons"
 import { SidebarPanelBody, SidebarRow, SidebarSubRows } from "@pp/ui/sidebar"
 import { Link } from "@tanstack/react-router"
 import * as Result from "effect/reactivity/AsyncResult"
@@ -105,6 +111,18 @@ export function ProjectPanel({
             <Link
               activeOptions={{ exact: true }}
               to="/orgs/$orgSlug/projects/$slug/backlog"
+              params={params}
+            />
+          }
+        />
+        <SidebarRow
+          icon={<FileText />}
+          label={m.project_docs_title()}
+          submenu
+          render={
+            <Link
+              activeOptions={{ exact: true, includeSearch: false }}
+              to="/orgs/$orgSlug/projects/$slug/docs"
               params={params}
             />
           }

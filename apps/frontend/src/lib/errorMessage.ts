@@ -97,6 +97,7 @@ import {
   JiraMigrationRejected,
   TicketChanged,
   ProjectIdentifierTaken,
+  DocConflict,
   LibraryConflict,
   SlackConnectionConflict,
   TicketArchiveConflict,
@@ -136,6 +137,7 @@ export type AppError =
   | InvalidBlocks
   | JiraMigrationChanged
   | JiraMigrationRejected
+  | DocConflict
   | LibraryConflict
   | LibraryContentRejected
   | NonMemberAssignees
@@ -367,6 +369,11 @@ const messages: Messages = {
     kind === "attachments_not_allowed"
       ? m.templates_error_attachments_not_allowed()
       : m.templates_error_blocks_not_allowed(),
+  DocConflict: ({ kind }) =>
+    ({
+      into_itself: m.project_docs_error_into_itself,
+      too_deep: m.project_docs_error_too_deep
+    })[kind](),
   LibraryConflict: ({ kind }) =>
     kind === "key_taken" ? m.templates_error_key_taken() : m.error_unknown(),
   StatusChangeRejected: () => m.error_unknown(),

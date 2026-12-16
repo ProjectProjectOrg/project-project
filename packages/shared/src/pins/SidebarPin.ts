@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema"
 
+import { DocId, DocTitle } from "../docs/Doc"
 import { Group, GroupId } from "../groups/Group"
 import { Slug } from "../projects/Project"
 import { LinkedTicket, TicketId } from "../tickets/Ticket"
@@ -9,7 +10,8 @@ export const PinKind = Schema.Literals([
   "ticket",
   "sprint",
   "view",
-  "personalView"
+  "personalView",
+  "doc"
 ])
 export type PinKind = typeof PinKind.Type
 
@@ -26,7 +28,8 @@ export type PinOrderKey = typeof PinOrderKey.Type
 export const PinTarget = Schema.TaggedUnion({
   ticket: { ref: TicketId },
   sprint: { ref: GroupId },
-  view: { ref: ViewKey }
+  view: { ref: ViewKey },
+  doc: { ref: DocId }
 })
 export type PinTarget = typeof PinTarget.Type
 
@@ -38,6 +41,9 @@ export const PinnedSprint = Schema.Struct({
   completedAt: Group.fields.completedAt
 })
 export type PinnedSprint = typeof PinnedSprint.Type
+
+export const PinnedDoc = Schema.Struct({ title: DocTitle })
+export type PinnedDoc = typeof PinnedDoc.Type
 
 // A pinned ticket: its link, plus the ticket or epic it sits under, so the
 // sidebar can show sub-tickets under their parent.
@@ -73,6 +79,12 @@ export const SidebarPin = Schema.TaggedUnion({
     ref: PersonalViewId,
     orderKey: PinOrderKey,
     view: ViewDefinition
+  },
+  doc: {
+    projectSlug: Slug,
+    ref: DocId,
+    orderKey: PinOrderKey,
+    doc: PinnedDoc
   }
 })
 export type SidebarPin = typeof SidebarPin.Type
