@@ -11,6 +11,7 @@ import {
   unpinItem
 } from "@/features/pins/atoms/pins"
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
+import { mutationErrorText } from "@/lib/mutationError"
 import { m } from "@/paraglide/messages"
 
 export function DocPinButton({
@@ -20,8 +21,13 @@ export function DocPinButton({
   const { orgSlug, slug } = useProjectRoute()
   const req = pinsRequest(orgSlug)
   const pins = useAtomValue(pinsFor(req))
-  const pin = useAtomSet(pinItem({ req, slug }))
-  const unpin = useAtomSet(unpinItem({ req, slug, kind: "doc", ref: id }))
+  const pinAtom = pinItem({ req, slug })
+  const unpinAtom = unpinItem({ req, slug, kind: "doc", ref: id })
+  const pin = useAtomSet(pinAtom)
+  const unpin = useAtomSet(unpinAtom)
+  const pinState = useAtomValue(pinAtom)
+  const unpinState = useAtomValue(unpinAtom)
+  const failure = mutationErrorText(pinState) ?? mutationErrorText(unpinState)
   const pinned =
     Result.isSuccess(pins) &&
     pins.value.some(
@@ -32,21 +38,28 @@ export function DocPinButton({
     )
   const label = pinned ? m.chrome_sidebar_unpin() : m.chrome_sidebar_pin()
   return (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      aria-label={label}
-      aria-pressed={pinned}
-      onClick={() =>
-        pinned
-          ? unpin()
-          : pin({
-              payload: PinTarget.cases.doc.make({ ref: id }),
-              prediction: { doc: { title } }
-            })
-      }
-    >
-      {pinned ? <PinOff /> : <Pin />}
-    </Button>
+    <div className="flex flex-col items-end gap-1">
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={label}
+        aria-pressed={pinned}
+        onClick={() =>
+          pinned
+            ? unpin()
+            : pin({
+                payload: PinTarget.cases.doc.make({ ref: id }),
+                prediction: { doc: { title } }
+              })
+        }
+      >
+        {pinned ? <PinOff /> : <Pin />}
+      </Button>
+      {failure && (
+        <p role="alert" className="text-body text-destructive">
+          {failure}
+        </p>
+      )}
+    </div>
   )
 }

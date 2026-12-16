@@ -3,6 +3,7 @@ import { ProjectPolicy } from "@pp/access/policies"
 import { Button } from "@pp/ui/button"
 import { FilePlus2 } from "@pp/ui/icons"
 import * as Result from "effect/reactivity/AsyncResult"
+import { useState } from "react"
 
 import { PageContainer, PageHeader } from "@/components/shell/Page"
 import { docsFor, docsRequest } from "@/features/docs/atoms/docs"
@@ -16,6 +17,7 @@ export function DocsHome() {
   const result = useAtomValue(docsFor(docsRequest(orgSlug, slug)))
   const canWrite = ProjectPolicy.canWriteDocs(useProjectActor())
   const createDoc = useCreateDoc()
+  const [failure, setFailure] = useState<string | null>(null)
   const empty = Result.isSuccess(result) && result.value.docs.length === 0
   return (
     <PageContainer width="focused">
@@ -26,14 +28,22 @@ export function DocsHome() {
         </p>
       </PageHeader>
       {canWrite ? (
-        <div>
+        <div className="flex flex-col items-start gap-2">
           <Button
             variant="secondary"
-            onClick={() => void createDoc({ orgSlug, slug, parentId: null })}
+            onClick={() => {
+              setFailure(null)
+              void createDoc({ orgSlug, slug, parentId: null }).then(setFailure)
+            }}
           >
             <FilePlus2 />
             {m.project_docs_new_doc()}
           </Button>
+          {failure && (
+            <p role="alert" className="text-body text-destructive">
+              {failure}
+            </p>
+          )}
         </div>
       ) : null}
     </PageContainer>
