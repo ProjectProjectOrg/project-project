@@ -64,6 +64,7 @@ import {
   TicketId,
   User
 } from "@pp/shared"
+import { testHttpClient } from "@pp/shared/http/testing"
 import { eq } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
@@ -72,6 +73,7 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as HttpClient from "effect/http/HttpClient"
 import * as Layer from "effect/Layer"
 import * as Redacted from "effect/Redacted"
 import * as Schema from "effect/Schema"
@@ -450,7 +452,12 @@ describe.skipIf(!databaseUrl)("MCP attachment upload with Postgres", () => {
         }).pipe(
           Effect.provide(
             OrgStorage.layer.pipe(
-              Layer.provide(Layer.mock(SecretCrypto.SecretCrypto, { open }))
+              Layer.provide(Layer.mock(SecretCrypto.SecretCrypto, { open })),
+              Layer.provide(
+                testHttpClient(() => {
+                  throw new Error("unexpected HTTP request")
+                })
+              )
             )
           ),
           Effect.provide(f.context)
@@ -800,16 +807,13 @@ describe.skipIf(!databaseUrl)("MCP attachment upload with Postgres", () => {
           false,
           60
         )
-        const fetch = yield* FetchHttpClient.Fetch
-        const downloaded = yield* Effect.promise(
-          async () => new Uint8Array(await (await fetch(url)).arrayBuffer())
-        )
-        expect(downloaded).toEqual(bytes)
+        const http = yield* HttpClient.HttpClient
+        const response = yield* http.get(url)
+        expect(new Uint8Array(yield* response.arrayBuffer)).toEqual(bytes)
         return undefined
       }).pipe(
         Effect.scoped,
-        Effect.provide(dbLayer),
-        Effect.provideService(FetchHttpClient.Fetch, globalThis.fetch)
+        Effect.provide(Layer.mergeAll(dbLayer, FetchHttpClient.layer))
       )
   )
 })

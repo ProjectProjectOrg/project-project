@@ -4,14 +4,14 @@ import { createHash } from "node:crypto"
 import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import { it } from "@effect/vitest"
 import { FigmaAuthInvalid, FigmaError, FigmaNotConnected } from "@pp/shared"
+import { testHttpClient } from "@pp/shared/http/testing"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Crypto from "effect/Crypto"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as Redacted from "effect/Redacted"
 import * as Schema from "effect/Schema"
-import { afterEach, describe, expect, vi } from "vitest"
+import { describe, expect, vi } from "vitest"
 
 import { makeDatabase } from "../../test/database"
 import * as FigmaIntegrations from "./FigmaIntegrations"
@@ -38,11 +38,16 @@ const jsonResponse = (status: number, body: Schema.Json) =>
     headers: { "Content-Type": "application/json" }
   })
 
-const harness = (personal: {
-  readonly accessToken: string
-  readonly refreshToken: string
-  readonly expiresAt: Date
-}) => {
+type FigmaApi = Parameters<typeof testHttpClient>[0]
+
+const harness = (
+  personal: {
+    readonly accessToken: string
+    readonly refreshToken: string
+    readonly expiresAt: Date
+  },
+  figmaApi: FigmaApi
+) => {
   const persisted: Array<FigmaIntegrations.FigmaTokenGrant> = []
   const rejections: Array<string> = []
   return {
@@ -58,9 +63,7 @@ const harness = (personal: {
             client,
             refreshToken,
             now
-          }).pipe(
-            Effect.provideService(FetchHttpClient.Fetch, globalThis.fetch)
-          ),
+          }).pipe(Effect.provide(testHttpClient(figmaApi))),
         persist: (grant) =>
           Effect.sync(() => {
             persisted.push(grant)
@@ -73,26 +76,24 @@ const harness = (personal: {
 }
 
 describe("credentialFor refresh on expiry", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals()
-  })
-
   it.effect(
     "refreshes a personal token inside the skew window, persists it and uses it",
     () =>
       Effect.gen(function* () {
-        const fetchMock = vi.fn(async (_input: string | URL) =>
+        const figmaApi = vi.fn(async (_request: Request) =>
           jsonResponse(200, {
             access_token: "refreshed-token",
             expires_in: 7776000
           })
         )
-        vi.stubGlobal("fetch", fetchMock)
-        const test = harness({
-          accessToken: "stale-token",
-          refreshToken: "refresh-token",
-          expiresAt: at("2026-09-04T12:04:00Z")
-        })
+        const test = harness(
+          {
+            accessToken: "stale-token",
+            refreshToken: "refresh-token",
+            expiresAt: at("2026-09-04T12:04:00Z")
+          },
+          figmaApi
+        )
 
         const credential = yield* test.run("project-token")
 
@@ -100,8 +101,8 @@ describe("credentialFor refresh on expiry", () => {
           _tag: "Bearer",
           token: "refreshed-token"
         })
-        expect(fetchMock).toHaveBeenCalledTimes(1)
-        expect(String(fetchMock.mock.calls[0]?.[0])).toBe(
+        expect(figmaApi).toHaveBeenCalledTimes(1)
+        expect(figmaApi.mock.calls[0]?.[0].url).toBe(
           "https://api.figma.com/v1/oauth/refresh"
         )
         expect(test.persisted).toHaveLength(1)
@@ -116,15 +117,14 @@ describe("credentialFor refresh on expiry", () => {
 
   it.effect("marks the connection broken when figma rejects the grant", () =>
     Effect.gen(function* () {
-      vi.stubGlobal(
-        "fetch",
-        vi.fn(async () => jsonResponse(400, { error: "invalid_grant" }))
+      const test = harness(
+        {
+          accessToken: "stale-token",
+          refreshToken: "refresh-token",
+          expiresAt: at("2026-09-04T12:04:00Z")
+        },
+        async () => jsonResponse(400, { error: "invalid_grant" })
       )
-      const test = harness({
-        accessToken: "stale-token",
-        refreshToken: "refresh-token",
-        expiresAt: at("2026-09-04T12:04:00Z")
-      })
 
       const error = yield* Effect.flip(test.run("project-token"))
 
@@ -138,17 +138,16 @@ describe("credentialFor refresh on expiry", () => {
     "leaves the connection untouched when the refresh cannot reach figma",
     () =>
       Effect.gen(function* () {
-        vi.stubGlobal(
-          "fetch",
-          vi.fn(async () => {
+        const test = harness(
+          {
+            accessToken: "stale-token",
+            refreshToken: "refresh-token",
+            expiresAt: at("2026-09-04T12:04:00Z")
+          },
+          async () => {
             throw new TypeError("fetch failed")
-          })
+          }
         )
-        const test = harness({
-          accessToken: "stale-token",
-          refreshToken: "refresh-token",
-          expiresAt: at("2026-09-04T12:04:00Z")
-        })
 
         const error = yield* Effect.flip(test.run("project-token"))
 
@@ -163,15 +162,14 @@ describe("credentialFor refresh on expiry", () => {
     "leaves the connection untouched when figma answers the refresh with a 5xx",
     () =>
       Effect.gen(function* () {
-        vi.stubGlobal(
-          "fetch",
-          vi.fn(async () => jsonResponse(503, { message: "unavailable" }))
+        const test = harness(
+          {
+            accessToken: "stale-token",
+            refreshToken: "refresh-token",
+            expiresAt: at("2026-09-04T12:04:00Z")
+          },
+          async () => jsonResponse(503, { message: "unavailable" })
         )
-        const test = harness({
-          accessToken: "stale-token",
-          refreshToken: "refresh-token",
-          expiresAt: at("2026-09-04T12:04:00Z")
-        })
 
         const error = yield* Effect.flip(test.run("project-token"))
 
@@ -184,18 +182,20 @@ describe("credentialFor refresh on expiry", () => {
 
   it.effect("does not refresh a personal token comfortably in the future", () =>
     Effect.gen(function* () {
-      const fetchMock = vi.fn(async () => jsonResponse(200, {}))
-      vi.stubGlobal("fetch", fetchMock)
-      const test = harness({
-        accessToken: "fresh-token",
-        refreshToken: "refresh-token",
-        expiresAt: at("2026-10-04T12:00:00Z")
-      })
+      const figmaApi = vi.fn(async () => jsonResponse(200, {}))
+      const test = harness(
+        {
+          accessToken: "fresh-token",
+          refreshToken: "refresh-token",
+          expiresAt: at("2026-10-04T12:00:00Z")
+        },
+        figmaApi
+      )
 
       const credential = yield* test.run("project-token")
 
       expect(credential).toEqual({ _tag: "Bearer", token: "fresh-token" })
-      expect(fetchMock).not.toHaveBeenCalled()
+      expect(figmaApi).not.toHaveBeenCalled()
       expect(test.persisted).toEqual([])
     })
   )
@@ -263,27 +263,24 @@ describe("figmaOAuthClient", () => {
 
 const emptyConfig = ConfigProvider.fromUnknown({})
 
-describe("credentialFor without oauth configuration", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals()
-  })
+const unexpectedRequest = () => {
+  throw new Error("unexpected Figma request")
+}
 
+describe("credentialFor without oauth configuration", () => {
   const lazyRefresh = (refreshToken: string) =>
     Effect.flatMap(FigmaIntegrations.figmaOAuthClient, (oauth) =>
       FigmaIntegrations.refreshAccessToken({
         client: oauth,
         refreshToken,
         now
-      }).pipe(Effect.provideService(FetchHttpClient.Fetch, globalThis.fetch))
+      }).pipe(Effect.provide(testHttpClient(unexpectedRequest)))
     )
 
   it.effect(
     "resolves the project pat for a background caller on a pat-only deploy",
     () =>
       Effect.gen(function* () {
-        const fetchMock = vi.fn(async () => jsonResponse(200, {}))
-        vi.stubGlobal("fetch", fetchMock)
-
         const credential = yield* FigmaIntegrations.resolveCredential({
           personal: null,
           projectToken: "project-pat",
@@ -297,7 +294,6 @@ describe("credentialFor without oauth configuration", () => {
           _tag: "FigmaToken",
           token: "project-pat"
         })
-        expect(fetchMock).not.toHaveBeenCalled()
       }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, emptyConfig))
   )
 
@@ -482,38 +478,30 @@ describe("startOauthFlow", () => {
 })
 
 describe("exchangeAuthorizationCode", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals()
-  })
-
-  const exchange = () =>
+  const exchange = (figmaApi: FigmaApi) =>
     FigmaIntegrations.exchangeAuthorizationCode({
       client,
       redirectUri: "https://example.test/callback",
       code: "auth-code",
       now
-    }).pipe(Effect.provideService(FetchHttpClient.Fetch, globalThis.fetch))
+    }).pipe(Effect.provide(testHttpClient(figmaApi)))
 
   it.effect("fails FigmaAuthInvalid when figma rejects the code", () =>
     Effect.gen(function* () {
-      vi.stubGlobal(
-        "fetch",
-        vi.fn(async () => jsonResponse(400, { error: "invalid_grant" }))
+      const error = yield* Effect.flip(
+        exchange(async () => jsonResponse(400, { error: "invalid_grant" }))
       )
-      const error = yield* Effect.flip(exchange())
       expect(isFigmaAuthInvalid(error)).toBe(true)
     })
   )
 
   it.effect("fails FigmaError when the token endpoint is unreachable", () =>
     Effect.gen(function* () {
-      vi.stubGlobal(
-        "fetch",
-        vi.fn(async () => {
+      const error = yield* Effect.flip(
+        exchange(async () => {
           throw new TypeError("fetch failed")
         })
       )
-      const error = yield* Effect.flip(exchange())
       if (!isFigmaError(error)) throw error
       expect(error.reason).toBe("figma_token_exchange_unreachable")
     })
@@ -521,13 +509,11 @@ describe("exchangeAuthorizationCode", () => {
 
   it.effect("fails FigmaError when the grant carries no refresh token", () =>
     Effect.gen(function* () {
-      vi.stubGlobal(
-        "fetch",
-        vi.fn(async () =>
+      const error = yield* Effect.flip(
+        exchange(async () =>
           jsonResponse(200, { access_token: "access", expires_in: 7776000 })
         )
       )
-      const error = yield* Effect.flip(exchange())
       if (!isFigmaError(error)) throw error
       expect(error.reason).toBe("figma_token_response_invalid")
     })
@@ -535,22 +521,21 @@ describe("exchangeAuthorizationCode", () => {
 
   it.effect("posts the code once and returns the grant", () =>
     Effect.gen(function* () {
-      const fetchMock = vi.fn(async (_input: string | URL) =>
+      const figmaApi = vi.fn(async (_request: Request) =>
         jsonResponse(200, {
           access_token: "access",
           refresh_token: "refresh",
           expires_in: 7776000
         })
       )
-      vi.stubGlobal("fetch", fetchMock)
 
-      const grant = yield* exchange()
+      const grant = yield* exchange(figmaApi)
 
       expect(grant.accessToken).toBe("access")
       expect(grant.refreshToken).toBe("refresh")
       expect(grant.expiresAt.toISOString()).toBe("2026-12-03T12:00:00.000Z")
-      expect(fetchMock).toHaveBeenCalledTimes(1)
-      expect(String(fetchMock.mock.calls[0]?.[0])).toBe(
+      expect(figmaApi).toHaveBeenCalledTimes(1)
+      expect(figmaApi.mock.calls[0]?.[0].url).toBe(
         "https://api.figma.com/v1/oauth/token"
       )
     })

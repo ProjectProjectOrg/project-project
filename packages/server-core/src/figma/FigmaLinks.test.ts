@@ -11,6 +11,7 @@ import {
   type Role,
   StorageNotConnected
 } from "@pp/shared"
+import { testHttpClient } from "@pp/shared/http/testing"
 import * as DateTime from "effect/DateTime"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
@@ -221,10 +222,14 @@ type HarnessInput = Readonly<{
     slug: string,
     reason: string
   ) => Effect.Effect<void>
+  http?: (request: Request) => Promise<Response>
 }>
+
+const noRequests = () => Promise.reject(new Error("unexpected HTTP request"))
 
 const harness = (input: HarnessInput) =>
   FigmaLinks.layer.pipe(
+    Layer.provide(testHttpClient(input.http ?? noRequests)),
     Layer.provide(Layer.succeed(Db, input.db)),
     Layer.provide(
       accessLayer({
@@ -384,8 +389,7 @@ describe("reconcileTicket resolves references it did not just add", () => {
     "never re-fetches an existing reference whose metadata is fresh",
     () =>
       Effect.gen(function* () {
-        const fetchSpy = vi.fn(() => Promise.reject(new Error("no network")))
-        vi.stubGlobal("fetch", fetchSpy)
+        const http = vi.fn(noRequests)
         const getFile = vi.fn(() => Effect.fail(new FigmaAuthInvalid()))
         const fresh = DateTime.formatIso(
           DateTime.subtract(yield* DateTime.now, { minutes: 1 })
@@ -396,13 +400,15 @@ describe("reconcileTicket resolves references it did not just add", () => {
             : []
         )
 
-        const exit = yield* reconcile(harness({ db, figma: { getFile } }), BODY)
+        const exit = yield* reconcile(
+          harness({ db, figma: { getFile }, http }),
+          BODY
+        )
         yield* Effect.sleep("100 millis")
-        vi.unstubAllGlobals()
 
         expect(exit._tag).toBe("Success")
         expect(getFile).not.toHaveBeenCalled()
-        expect(fetchSpy).not.toHaveBeenCalled()
+        expect(http).not.toHaveBeenCalled()
         expect(
           calls.filter((sql) => sql.startsWith('update "figma_link_index"'))
         ).toEqual([])

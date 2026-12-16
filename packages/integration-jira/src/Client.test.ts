@@ -1,10 +1,10 @@
 import { it } from "@effect/vitest"
 import { assertFailure } from "@effect/vitest/utils"
 import { JiraError } from "@pp/shared"
+import { testHttpClient } from "@pp/shared/http/testing"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
-import { FetchHttpClient } from "effect/http"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
 import * as Redacted from "effect/Redacted"
@@ -1094,49 +1094,37 @@ describe("Jira live JSON response transport", () => {
     it.effect(`classifies ${kind} after successful response headers`, () =>
       Effect.gen(function* () {
         let requests = 0
-        const fetch = Layer.succeed(
-          FetchHttpClient.Fetch,
-          Object.assign(
-            async (
-              _input: Parameters<typeof globalThis.fetch>[0],
-              init?: Parameters<typeof globalThis.fetch>[1]
-            ) => {
-              requests += 1
-              expect(new Headers(init?.headers).get("authorization")).toBe(
-                "Bearer token"
-              )
-              const body = Match.value(kind).pipe(
-                Match.when(
-                  "body reset",
-                  () =>
-                    new ReadableStream<Uint8Array>({
-                      start(controller) {
-                        controller.enqueue(new TextEncoder().encode("["))
-                        controller.error(
-                          new TypeError("socket reset during body read")
-                        )
-                      }
-                    })
-                ),
-                Match.when("malformed JSON", () => "{"),
-                Match.orElse(() => "{}")
-              )
-              return new Response(body, {
-                status: 200,
-                headers: { "content-type": "application/json" }
-              })
-            },
-            { preconnect: () => undefined }
+        const jiraApi = testHttpClient((request) => {
+          requests += 1
+          expect(request.headers.get("authorization")).toBe("Bearer token")
+          const body = Match.value(kind).pipe(
+            Match.when(
+              "body reset",
+              () =>
+                new ReadableStream<Uint8Array>({
+                  start(controller) {
+                    controller.enqueue(new TextEncoder().encode("["))
+                    controller.error(
+                      new TypeError("socket reset during body read")
+                    )
+                  }
+                })
+            ),
+            Match.when("malformed JSON", () => "{"),
+            Match.orElse(() => "{}")
           )
-        )
+          return new Response(body, {
+            status: 200,
+            headers: { "content-type": "application/json" }
+          })
+        })
         const live = Client.layer.pipe(
           Layer.provide(
             Layer.mergeAll(
-              Transport.layer.pipe(Layer.provide(FetchHttpClient.layer)),
+              Transport.layer.pipe(Layer.provide(jiraApi)),
               Layer.succeed(Credentials.JiraCredentials, stubCredentials)
             )
-          ),
-          Layer.provideMerge(fetch)
+          )
         )
         const result = yield* Effect.gen(function* () {
           const client = yield* Client.JiraClient

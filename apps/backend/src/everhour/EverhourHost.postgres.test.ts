@@ -21,10 +21,10 @@ import * as TicketIndexServices from "@pp/server-core/tickets/indexLayer"
 import * as TicketDocs from "@pp/server-core/tickets/TicketDocs"
 import * as TicketIndex from "@pp/server-core/tickets/TicketIndex"
 import { CurrentUser, OrgScope, ProjectScope } from "@pp/shared"
+import { testHttpClient } from "@pp/shared/http/testing"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as Layer from "effect/Layer"
 import * as Redacted from "effect/Redacted"
 import { Pool } from "pg"
@@ -34,10 +34,9 @@ import { EverhourHostLive } from "./HostLive"
 
 const databaseUrl = process.env.PROJECTPROJECT_TEST_DATABASE_URL
 
-const noProviderRequests: typeof globalThis.fetch = Object.assign(
-  () => Promise.reject(new Error("Unexpected Everhour request")),
-  { preconnect: () => undefined }
-)
+const noProviderRequests = testHttpClient(() => {
+  throw new Error("Unexpected Everhour request")
+})
 
 describe.skipIf(!databaseUrl)("Everhour backend composition", () => {
   let pool: Pool
@@ -126,7 +125,7 @@ describe.skipIf(!databaseUrl)("Everhour backend composition", () => {
             )
           ),
           BunServices.layer,
-          Layer.succeed(FetchHttpClient.Fetch, noProviderRequests),
+          noProviderRequests,
           ConfigProvider.layer(
             ConfigProvider.fromUnknown({
               PROJECTS_DIR: root,

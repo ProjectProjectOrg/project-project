@@ -9,7 +9,8 @@ import {
 } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import {
-  FetchHttpClient,
+  HttpClient,
+  type HttpClientResponse,
   HttpServerRequest,
   HttpServerResponse
 } from "effect/http"
@@ -44,8 +45,7 @@ const attempt = <A>(run: () => Promise<A>) =>
     Effect.orElseSucceed(() => null)
   )
 
-const readBytes = (response: Response) => attempt(() => response.arrayBuffer())
-
+const UPSTREAM_TIMEOUT = "30 seconds"
 const RESIZE_MAX_PIXELS = 40_000_000
 const RESIZE_TIMEOUT_SECONDS = 10
 const RESIZE_PERMITS = 4
@@ -120,21 +120,15 @@ const resizeTo = (bytes: Uint8Array, width: number, animated: boolean) =>
   )
 
 const streamOriginal = (
-  body: ReadableStream<Uint8Array>,
+  response: HttpClientResponse.HttpClientResponse,
   contentType: string,
   upstreamEtag: string | null
 ) => {
   const etag = Attachments.deriveAttachmentEtag(upstreamEtag, null)
-  return HttpServerResponse.stream(
-    Stream.fromReadableStream({
-      evaluate: () => body,
-      onError: (cause) => cause
-    }),
-    {
-      contentType,
-      headers: immutableHeaders(etag)
-    }
-  )
+  return HttpServerResponse.stream(response.stream, {
+    contentType,
+    headers: immutableHeaders(etag)
+  })
 }
 
 type ProxyInput = Readonly<{
@@ -155,28 +149,32 @@ const proxyAttachment = Effect.fn("attachmentRoutes.proxyAttachment")(
     if (cached !== undefined)
       return serveBytes(cached, contentType, ifNoneMatch)
 
-    const fetch = yield* FetchHttpClient.Fetch
-    const response = yield* attempt(() => fetch(signed))
-    if (response === null || !response.ok || response.body === null) {
+    const http = yield* HttpClient.HttpClient
+    const response = yield* http.get(signed).pipe(
+      Effect.timeout(UPSTREAM_TIMEOUT),
+      Effect.orElseSucceed(() => null)
+    )
+    if (response === null || response.status < 200 || response.status >= 300) {
       return notFound
     }
-    const body = response.body
 
-    const upstreamEtag = response.headers.get("etag")
+    const upstreamEtag = response.headers["etag"] ?? null
     const servedEtag = [
       Attachments.deriveAttachmentEtag(upstreamEtag, rung),
       Attachments.deriveAttachmentEtag(upstreamEtag, null)
     ].find((etag) => matchesEtag(ifNoneMatch, etag))
     if (servedEtag !== undefined) {
-      yield* attempt(() => body.cancel())
+      yield* Effect.scoped(Stream.toPull(response.stream)).pipe(Effect.asVoid)
       return notModified(servedEtag)
     }
 
     if (rung === null) {
-      return streamOriginal(body, contentType, upstreamEtag)
+      return streamOriginal(response, contentType, upstreamEtag)
     }
 
-    const buffer = yield* readBytes(response)
+    const buffer = yield* response.arrayBuffer.pipe(
+      Effect.orElseSucceed(() => null)
+    )
     if (buffer === null) return notFound
 
     const original = new Uint8Array(buffer)

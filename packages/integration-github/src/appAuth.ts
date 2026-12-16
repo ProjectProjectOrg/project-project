@@ -1,6 +1,5 @@
 import { createAppAuth } from "@octokit/auth-app"
 import { GitHubError } from "@pp/shared"
-import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
@@ -9,11 +8,6 @@ import { Octokit } from "octokit"
 import { GITHUB_REQUEST_TIMEOUT } from "./request"
 
 export type GitHubAppAuth = ReturnType<typeof createAppAuth>
-
-const Fetch = FetchHttpClient.Fetch as Context.Key<
-  never,
-  typeof globalThis.fetch
->
 
 export const fetchWithTimeout = (
   fetch: typeof globalThis.fetch,
@@ -44,7 +38,7 @@ export type GitHubAppCredentials = Readonly<{
 
 export const appAuth = (credentials: GitHubAppCredentials) =>
   Effect.gen(function* () {
-    const fetch = yield* Effect.service(Fetch)
+    const fetch = yield* FetchHttpClient.Fetch
     const githubAuthRequest = new Octokit({
       retry: { enabled: false }
     }).request.defaults({

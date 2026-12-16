@@ -7,7 +7,10 @@ import {
 import * as Context from "effect/Context"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
+import type * as HttpClientResponse from "effect/http/HttpClientResponse"
+import type { HttpMethod } from "effect/http/HttpMethod"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
@@ -91,10 +94,7 @@ const decodeJson = Schema.decodeUnknownEffect(Schema.Json)
 
 const baseUrl = "https://api.figma.com"
 
-const Fetch = FetchHttpClient.Fetch as Context.Key<
-  never,
-  typeof globalThis.fetch
->
+const REQUEST_TIMEOUT = "30 seconds"
 
 const ExternalId = Schema.Union([Schema.String, Schema.Finite])
 const NullableString = Schema.NullOr(Schema.String).pipe(
@@ -166,14 +166,19 @@ const decodeUnknownDevResourceMutationResponse = Schema.decodeUnknownEffect(
 const errorMessage = (payload: typeof ErrorPayload.Type) =>
   payload.message ?? payload.err ?? payload.error ?? "Figma error"
 
-const parseRetryAfterSeconds = (response: Response) => {
-  const header = response.headers.get("Retry-After")
-  const parsed = header === null ? Number.NaN : Number(header)
+export const isOk = (response: HttpClientResponse.HttpClientResponse) =>
+  response.status >= 200 && response.status < 300
+
+const parseRetryAfterSeconds = (
+  response: HttpClientResponse.HttpClientResponse
+) => {
+  const header = response.headers["retry-after"]
+  const parsed = header === undefined ? Number.NaN : Number(header)
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : 60
 }
 
 const errorForStatus = (
-  response: Response,
+  response: HttpClientResponse.HttpClientResponse,
   fileKey: string | null,
   message: string
 ) => {
@@ -191,47 +196,52 @@ const errorForStatus = (
   return new FigmaError({ reason: message })
 }
 
+const withTimeout = <A, E>(effect: Effect.Effect<A, E>) =>
+  effect.pipe(
+    Effect.timeoutOrElse({
+      duration: REQUEST_TIMEOUT,
+      orElse: () => Effect.fail(new FigmaError({ reason: "timeout" }))
+    })
+  )
+
 const send = (
+  client: HttpClient.HttpClient,
   credential: FigmaCredential,
-  method: string,
+  method: HttpMethod,
   path: string,
   body: Schema.Json | undefined
 ) =>
   Effect.gen(function* () {
-    const fetch = yield* Effect.service(Fetch)
-    const response = yield* Effect.tryPromise({
-      try: () =>
-        fetch(`${baseUrl}${path}`, {
-          method,
-          headers: {
-            "Content-Type": "application/json",
-            ...figmaAuthHeader(credential)
-          },
-          body: body === undefined ? undefined : Response.json(body).body
-        }),
-      catch: (cause) => new FigmaError({ reason: String(cause) })
+    const base = HttpClientRequest.make(method)(`${baseUrl}${path}`, {
+      headers: figmaAuthHeader(credential)
     })
+    const response = yield* client
+      .execute(
+        body === undefined ? base : HttpClientRequest.bodyJsonUnsafe(base, body)
+      )
+      .pipe(Effect.mapError(() => new FigmaError({ reason: "network" })))
     const payload =
       response.status === 204
         ? null
-        : yield* Effect.promise(() => response.json().catch(() => null)).pipe(
+        : yield* response.json.pipe(
             Effect.flatMap(decodeJson),
             Effect.orElseSucceed(() => null)
           )
     return { response, payload }
-  })
+  }).pipe(withTimeout)
 
 const request = <A>(
+  client: HttpClient.HttpClient,
   credential: FigmaCredential,
-  method: string,
+  method: HttpMethod,
   path: string,
   body: Schema.Json | undefined,
   fileKey: string | null,
   decode: ReturnType<typeof Schema.decodeUnknownEffect<Schema.Decoder<A>>>
 ) =>
-  send(credential, method, path, body).pipe(
+  send(client, credential, method, path, body).pipe(
     Effect.flatMap(({ response, payload }) =>
-      response.ok
+      isOk(response)
         ? decode(payload).pipe(
             Effect.mapError(
               (cause) => new FigmaError({ reason: String(cause) })
@@ -250,27 +260,29 @@ const request = <A>(
     )
   )
 
-const fetchBytes = (url: string) =>
+const fetchBytes = (client: HttpClient.HttpClient, url: string) =>
   Effect.gen(function* () {
-    const fetch = yield* Effect.service(Fetch)
-    const response = yield* Effect.tryPromise({
-      try: () => fetch(url),
-      catch: (cause) => new FigmaError({ reason: String(cause) })
-    })
-    if (!response.ok) {
+    const response = yield* client
+      .get(url)
+      .pipe(Effect.mapError(() => new FigmaError({ reason: "network" })))
+    if (!isOk(response)) {
       return yield* new FigmaError({
         reason: `unexpected status ${response.status}`
       })
     }
-    const buffer = yield* Effect.tryPromise({
-      try: () => response.arrayBuffer(),
-      catch: (cause) => new FigmaError({ reason: String(cause) })
-    })
+    const buffer = yield* response.arrayBuffer.pipe(
+      Effect.mapError(() => new FigmaError({ reason: "network" }))
+    )
     return new Uint8Array(buffer)
-  })
+  }).pipe(withTimeout)
 
-const fetchFile = (credential: FigmaCredential, fileKey: string) =>
+const fetchFile = (
+  client: HttpClient.HttpClient,
+  credential: FigmaCredential,
+  fileKey: string
+) =>
   request(
+    client,
     credential,
     "GET",
     `/v1/files/${encodeURIComponent(fileKey)}?depth=1`,
@@ -280,12 +292,14 @@ const fetchFile = (credential: FigmaCredential, fileKey: string) =>
   )
 
 const findExistingDevResourceId = (
+  client: HttpClient.HttpClient,
   credential: FigmaCredential,
   fileKey: string,
   nodeId: string,
   url: string
 ) =>
   request(
+    client,
     credential,
     "GET",
     `/v1/files/${encodeURIComponent(fileKey)}/dev_resources?node_ids=${encodeURIComponent(nodeId)}`,
@@ -303,28 +317,25 @@ const findExistingDevResourceId = (
   )
 
 const make = Effect.gen(function* () {
-  const fetch = yield* Effect.service(Fetch)
-  const withFetch = <A, E>(effect: Effect.Effect<A, E>) =>
-    effect.pipe(Effect.provideService(Fetch, fetch))
+  const client = yield* HttpClient.HttpClient
 
   const getMe = Effect.fn("Figma.getMe")(function* (
     credential: FigmaCredential
   ) {
-    return yield* withFetch(
-      request(
-        credential,
-        "GET",
-        "/v1/me",
-        undefined,
-        null,
-        decodeUnknownUserResponse
-      ).pipe(
-        Effect.map((user) => ({
-          id: String(user.id),
-          handle: user.handle,
-          email: user.email
-        }))
-      )
+    return yield* request(
+      client,
+      credential,
+      "GET",
+      "/v1/me",
+      undefined,
+      null,
+      decodeUnknownUserResponse
+    ).pipe(
+      Effect.map((user) => ({
+        id: String(user.id),
+        handle: user.handle,
+        email: user.email
+      }))
     )
   })
 
@@ -332,7 +343,7 @@ const make = Effect.gen(function* () {
     credential: FigmaCredential,
     fileKey: string
   ) {
-    return yield* withFetch(fetchFile(credential, fileKey))
+    return yield* fetchFile(client, credential, fileKey)
   })
 
   const getNodeName = Effect.fn("Figma.getNodeName")(function* (
@@ -340,22 +351,21 @@ const make = Effect.gen(function* () {
     fileKey: string,
     nodeId: string
   ) {
-    return yield* withFetch(
-      request(
-        credential,
-        "GET",
-        `/v1/files/${encodeURIComponent(fileKey)}/nodes?ids=${encodeURIComponent(nodeId)}`,
-        undefined,
-        fileKey,
-        decodeUnknownNodesResponse
-      ).pipe(
-        Effect.flatMap((payload) => {
-          const node = payload.nodes[nodeId]
-          return node == null
-            ? Effect.fail(new FigmaFileNotFound({ fileKey }))
-            : Effect.succeed({ name: node.document.name })
-        })
-      )
+    return yield* request(
+      client,
+      credential,
+      "GET",
+      `/v1/files/${encodeURIComponent(fileKey)}/nodes?ids=${encodeURIComponent(nodeId)}`,
+      undefined,
+      fileKey,
+      decodeUnknownNodesResponse
+    ).pipe(
+      Effect.flatMap((payload) => {
+        const node = payload.nodes[nodeId]
+        return node == null
+          ? Effect.fail(new FigmaFileNotFound({ fileKey }))
+          : Effect.succeed({ name: node.document.name })
+      })
     )
   })
 
@@ -365,31 +375,28 @@ const make = Effect.gen(function* () {
     nodeId: string | null,
     scale: number
   ) {
-    return yield* withFetch(
-      Effect.gen(function* () {
-        if (nodeId === null) {
-          const file = yield* fetchFile(credential, fileKey)
-          if (file.thumbnailUrl === null) {
-            return yield* new FigmaError({ reason: "node_not_renderable" })
-          }
-          return yield* fetchBytes(file.thumbnailUrl)
-        }
-        const clampedScale = figmaImageScale(scale)
-        const payload = yield* request(
-          credential,
-          "GET",
-          `/v1/images/${encodeURIComponent(fileKey)}?ids=${encodeURIComponent(nodeId)}&format=png&scale=${clampedScale}`,
-          undefined,
-          fileKey,
-          decodeUnknownImagesResponse
-        )
-        const imageUrl = payload.images[nodeId]
-        if (imageUrl == null) {
-          return yield* new FigmaError({ reason: "node_not_renderable" })
-        }
-        return yield* fetchBytes(imageUrl)
-      })
+    if (nodeId === null) {
+      const file = yield* fetchFile(client, credential, fileKey)
+      if (file.thumbnailUrl === null) {
+        return yield* new FigmaError({ reason: "node_not_renderable" })
+      }
+      return yield* fetchBytes(client, file.thumbnailUrl)
+    }
+    const clampedScale = figmaImageScale(scale)
+    const payload = yield* request(
+      client,
+      credential,
+      "GET",
+      `/v1/images/${encodeURIComponent(fileKey)}?ids=${encodeURIComponent(nodeId)}&format=png&scale=${clampedScale}`,
+      undefined,
+      fileKey,
+      decodeUnknownImagesResponse
     )
+    const imageUrl = payload.images[nodeId]
+    if (imageUrl == null) {
+      return yield* new FigmaError({ reason: "node_not_renderable" })
+    }
+    return yield* fetchBytes(client, imageUrl)
   })
 
   const createDevResource = Effect.fn("Figma.createDevResource")(function* (
@@ -401,20 +408,79 @@ const make = Effect.gen(function* () {
       url: string
     }>
   ) {
-    return yield* withFetch(
-      send(credential, "POST", "/v1/dev_resources", {
-        dev_resources: [
-          {
-            name: input.name,
-            url: input.url,
-            file_key: input.fileKey,
-            node_id: input.nodeId
-          }
-        ]
-      }).pipe(
-        Effect.flatMap(({ response, payload }) => {
-          if (!response.ok) {
-            return Effect.fail(
+    return yield* send(client, credential, "POST", "/v1/dev_resources", {
+      dev_resources: [
+        {
+          name: input.name,
+          url: input.url,
+          file_key: input.fileKey,
+          node_id: input.nodeId
+        }
+      ]
+    }).pipe(
+      Effect.flatMap(({ response, payload }) => {
+        if (!isOk(response)) {
+          return Effect.fail(
+            errorForStatus(
+              response,
+              null,
+              decodeUnknownErrorPayloadOption(payload).pipe(
+                Option.map(errorMessage),
+                Option.getOrElse(() => "Figma error")
+              )
+            )
+          )
+        }
+        return decodeUnknownDevResourceMutationResponse(payload).pipe(
+          Effect.mapError((cause) => new FigmaError({ reason: String(cause) })),
+          Effect.flatMap((decoded) => {
+            const firstError = decoded.errors[0]
+            if (firstError !== undefined) {
+              return findExistingDevResourceId(
+                client,
+                credential,
+                input.fileKey,
+                input.nodeId,
+                input.url
+              ).pipe(
+                Effect.flatMap((existingId) =>
+                  existingId !== null
+                    ? Effect.succeed(existingId)
+                    : Effect.logDebug(
+                        "Figma dev resource create skipped by the API"
+                      ).pipe(
+                        Effect.annotateLogs({ reason: firstError.error }),
+                        Effect.as(null)
+                      )
+                )
+              )
+            }
+            const created = decoded.links_created[0]
+            return Effect.succeed(
+              created === undefined ? null : String(created.id)
+            )
+          })
+        )
+      })
+    )
+  })
+
+  const deleteDevResource = Effect.fn("Figma.deleteDevResource")(function* (
+    credential: FigmaCredential,
+    fileKey: string,
+    devResourceId: string
+  ) {
+    return yield* send(
+      client,
+      credential,
+      "DELETE",
+      `/v1/files/${encodeURIComponent(fileKey)}/dev_resources/${encodeURIComponent(devResourceId)}`,
+      undefined
+    ).pipe(
+      Effect.flatMap(({ response, payload }) =>
+        isOk(response) || response.status === 404
+          ? Effect.void
+          : Effect.fail(
               errorForStatus(
                 response,
                 null,
@@ -424,69 +490,6 @@ const make = Effect.gen(function* () {
                 )
               )
             )
-          }
-          return decodeUnknownDevResourceMutationResponse(payload).pipe(
-            Effect.mapError(
-              (cause) => new FigmaError({ reason: String(cause) })
-            ),
-            Effect.flatMap((decoded) => {
-              const firstError = decoded.errors[0]
-              if (firstError !== undefined) {
-                return findExistingDevResourceId(
-                  credential,
-                  input.fileKey,
-                  input.nodeId,
-                  input.url
-                ).pipe(
-                  Effect.flatMap((existingId) =>
-                    existingId !== null
-                      ? Effect.succeed(existingId)
-                      : Effect.logDebug(
-                          "Figma dev resource create skipped by the API"
-                        ).pipe(
-                          Effect.annotateLogs({ reason: firstError.error }),
-                          Effect.as(null)
-                        )
-                  )
-                )
-              }
-              const created = decoded.links_created[0]
-              return Effect.succeed(
-                created === undefined ? null : String(created.id)
-              )
-            })
-          )
-        })
-      )
-    )
-  })
-
-  const deleteDevResource = Effect.fn("Figma.deleteDevResource")(function* (
-    credential: FigmaCredential,
-    fileKey: string,
-    devResourceId: string
-  ) {
-    return yield* withFetch(
-      send(
-        credential,
-        "DELETE",
-        `/v1/files/${encodeURIComponent(fileKey)}/dev_resources/${encodeURIComponent(devResourceId)}`,
-        undefined
-      ).pipe(
-        Effect.flatMap(({ response, payload }) =>
-          response.ok || response.status === 404
-            ? Effect.void
-            : Effect.fail(
-                errorForStatus(
-                  response,
-                  null,
-                  decodeUnknownErrorPayloadOption(payload).pipe(
-                    Option.map(errorMessage),
-                    Option.getOrElse(() => "Figma error")
-                  )
-                )
-              )
-        )
       )
     )
   })
