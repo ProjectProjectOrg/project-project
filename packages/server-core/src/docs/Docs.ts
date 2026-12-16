@@ -392,7 +392,7 @@ const make = Effect.gen(function* () {
           id,
           parentId: input.parentId,
           title: input.title,
-          content: input.content
+          content: descriptionContent(input.content)
         } satisfies Doc
       })
     )
@@ -414,7 +414,10 @@ const make = Effect.gen(function* () {
             input.content
           )
         )
-        return { ...summary(row), content: input.content } satisfies Doc
+        return {
+          ...summary(row),
+          content: descriptionContent(input.content)
+        } satisfies Doc
       })
     )
   })
