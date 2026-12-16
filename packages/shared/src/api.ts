@@ -16,6 +16,7 @@ import {
 } from "./auth/AuthApi"
 import { Changelog } from "./changelog/Changelog"
 import { TicketCommentsGroup } from "./comments/CommentsApi"
+import { DocsGroup } from "./docs/DocsApi"
 import { EverhourGroup } from "./everhour/EverhourApi"
 import { FeedbackGroup, FeedbackIntakeGroup } from "./feedback/FeedbackApi"
 import { FigmaGroup } from "./figma/FigmaApi"
@@ -87,6 +88,7 @@ export const AppApi = HttpApi.make("projectproject")
   .add(ProjectsGroup)
   .add(ProjectImportsGroup)
   .add(ProjectReferencesGroup)
+  .add(DocsGroup)
   .add(EverhourGroup)
   .add(FigmaGroup)
   .add(T3CodeGroup)

@@ -25,6 +25,7 @@ import * as Attachments from "@pp/server-core/attachments/Attachments"
 import * as AttachmentUploads from "@pp/server-core/attachments/AttachmentUploads"
 import * as Bots from "@pp/server-core/bots/Bots"
 import * as Comments from "@pp/server-core/comments/Comments"
+import * as Docs from "@pp/server-core/docs/Docs"
 import { OrgEmail } from "@pp/server-core/email/OrgEmail"
 import { Smtp } from "@pp/server-core/email/Smtp"
 import { FeedbackAttachments } from "@pp/server-core/feedback/FeedbackAttachments"
@@ -213,7 +214,8 @@ export const makeBackendServicesLive = <TE, TR, EE, ER, CE, CR>(
       Layer.provideMerge(ProjectExport.layer),
       Layer.provideMerge(
         ProjectImports.ProjectImportWorkflowLive.pipe(
-          Layer.provideMerge(ProjectImports.layer)
+          Layer.provideMerge(ProjectImports.layer),
+          Layer.provideMerge(Docs.layer)
         )
       )
     )
