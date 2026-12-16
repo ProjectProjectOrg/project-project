@@ -269,7 +269,7 @@ export function VirtualSprintCards({
       }}
     >
       <ul
-        className="relative w-full overflow-clip [contain:size_layout_style]"
+        className="relative w-full overflow-clip [contain:size_layout_style] in-data-scroll-active:pointer-events-none"
         style={listStyle}
       >
         {gapStart !== null && drag && (
