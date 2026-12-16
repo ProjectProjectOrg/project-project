@@ -54,10 +54,11 @@ export const agentGuide = {
     "sit under another doc. Find them with `list_docs` (the whole tree) " +
     "or `search_docs` (titles and content), and read one with `get_doc`. " +
     "Write with `create_doc`, `update_doc` and `move_doc`. To change a " +
-    "doc, read it first and send its whole new content to `update_doc`: " +
-    "if people are editing it at the same time, only what you changed is " +
-    "written, so their typing is kept. Keep the docs a ticket relies on " +
-    "current as part of the work.",
+    "doc, read it, then pass `update_doc` `edits` that replace the exact " +
+    "text you're changing: they apply to the doc's latest text, so what " +
+    "people wrote in the meantime is kept. Send the whole `content` only " +
+    "for a rewrite. Keep the docs a ticket relies on current as part of " +
+    "the work.",
   inbox:
     "Your inbox: when asked what needs attention, call `list_inbox` " +
     "for the org. Each entry is one thing to clear: an assignment, a " +

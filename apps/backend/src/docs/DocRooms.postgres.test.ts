@@ -302,7 +302,8 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
           yield* rooms.edit(
             project,
             created.id,
-            "First paragraph.\n\nSecond paragraph, edited.",
+            () =>
+              Effect.succeed("First paragraph.\n\nSecond paragraph, edited."),
             "agent:test"
           )
 
@@ -315,6 +316,42 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
           )
           yield* editor.leave
           yield* seen.leave
+        })
+      )
+  )
+
+  it.effect(
+    "applies an edit to the doc's latest saved text, keeping changes saved after the writer read it",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const rooms = yield* DocRooms.DocRooms
+          const created = yield* docs.create({
+            parentId: null,
+            title: "Read then edit",
+            content: "First paragraph.\n\nSecond paragraph."
+          })
+          yield* rooms.edit(
+            project,
+            created.id,
+            () =>
+              Effect.succeed("First paragraph.\n\nSecond paragraph, edited."),
+            "user:test"
+          )
+
+          yield* rooms.edit(
+            project,
+            created.id,
+            Effect.map((saved) =>
+              saved.replace("First paragraph.", "First paragraph, agent.")
+            ),
+            "agent:test"
+          )
+
+          expect((yield* docs.get(created.id)).content).toBe(
+            "First paragraph, agent.\n\nSecond paragraph, edited."
+          )
         })
       )
   )
@@ -377,7 +414,10 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
           yield* rooms.edit(
             project,
             created.id,
-            "First paragraph.\n\nSecond paragraph, from the API.",
+            () =>
+              Effect.succeed(
+                "First paragraph.\n\nSecond paragraph, from the API."
+              ),
             "agent:test"
           )
 

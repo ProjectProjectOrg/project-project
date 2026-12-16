@@ -405,7 +405,8 @@ const make = Effect.gen(function* () {
           const file = docFile(project, row.path)
           const raw = yield* readFile(file)
           if (!mayMatch(raw)) return []
-          const { content } = yield* parse(file, raw)
+          const { data, content } = yield* parse(file, raw)
+          if (data.id !== row.docId) return []
           const match = matchTicketText(
             { title: row.title, body: content },
             words

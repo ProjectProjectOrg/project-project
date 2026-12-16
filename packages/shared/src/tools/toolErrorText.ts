@@ -18,7 +18,7 @@ const asSentence = (text: string) => {
 
 const editFailureMessage = TicketBodyEditFailure.match({
   NoMatch: () =>
-    "oldText doesn't appear in the current description; read it again with get_ticket and copy the text exactly.",
+    "oldText doesn't appear in the current text; read it again with get_ticket or get_doc and copy the text exactly.",
   MultipleMatches: ({ count }) =>
     `oldText appears ${count} times; include more surrounding text so it matches once, or set replaceAll.`,
   BlockNotFound: () =>
@@ -53,7 +53,9 @@ const messages: Messages<ToolError> = {
   Validation: ({ reason }) =>
     reason === "edits_with_body"
       ? "Pass edits on its own: it can't be combined with body in one update_ticket call."
-      : `Validation error (${reason}).`,
+      : reason === "edits_with_content"
+        ? "Pass edits on its own: it can't be combined with content in one update_doc call."
+        : `Validation error (${reason}).`,
   UnknownType: ({ key }) =>
     `Unknown type "${key}". Discover the project's type keys via list_types, or pass null for no type.`,
   UnknownStatus: ({ status }) =>

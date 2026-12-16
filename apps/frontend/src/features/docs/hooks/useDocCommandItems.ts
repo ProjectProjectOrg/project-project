@@ -24,9 +24,13 @@ type DocTarget = Readonly<{
   score?: number
 }>
 
-type ShownText = Readonly<{ query: string; hits: ReadonlyArray<DocTextHit> }>
+type ShownText = Readonly<{
+  scope: string
+  query: string
+  hits: ReadonlyArray<DocTextHit>
+}>
 
-const NO_TEXT: ShownText = { query: "", hits: [] }
+const NO_TEXT: ShownText = { scope: "", query: "", hits: [] }
 const TITLE_LIMIT = 10
 const PROJECT_BONUS = 20
 const TEXT_SEARCH_MIN = 3
@@ -36,11 +40,16 @@ const CONTENT_RANK = 32
 
 const related = (a: string, b: string) => a.startsWith(b) || b.startsWith(a)
 
+const rankOf = (target: DocTarget) =>
+  target.score ??
+  (target.match?.where === "content" ? CONTENT_RANK : TITLE_RANK)
+
 function useDocCommandSearch(
   { orgSlug, projectSlug }: CommandContext,
   search: string
 ) {
   const query = search.trim()
+  const scope = `${orgSlug}/${projectSlug}`
   const inProject = projectSlug !== null && query !== ""
   const [debounced] = useDebouncedValue(query, { wait: TEXT_SEARCH_WAIT_MS })
   const textSearch =
@@ -64,7 +73,7 @@ function useDocCommandSearch(
     Result.isSuccess(textResult) &&
     shownText.hits !== textResult.value
   ) {
-    setShownText({ query: debounced, hits: textResult.value })
+    setShownText({ scope, query: debounced, hits: textResult.value })
   }
   if (!inProject) return []
 
@@ -78,15 +87,18 @@ function useDocCommandSearch(
     .toSorted((a, b) => b.score - a.score)
     .slice(0, TITLE_LIMIT)
   const text =
-    query.length >= TEXT_SEARCH_MIN && related(query, shownText.query)
+    query.length >= TEXT_SEARCH_MIN &&
+    shownText.scope === scope &&
+    related(query, shownText.query)
       ? shownText.hits
       : []
-  const seen = new Set<string>()
-  return [...titles, ...text].filter((target: DocTarget) => {
-    if (seen.has(target.id)) return false
-    seen.add(target.id)
-    return true
-  })
+  const best = new Map<string, DocTarget>()
+  for (const target of [...titles, ...text]) {
+    const held = best.get(target.id)
+    if (held === undefined || rankOf(target) > rankOf(held))
+      best.set(target.id, target)
+  }
+  return [...best.values()]
 }
 
 const docItem = (target: DocTarget) =>
@@ -101,9 +113,7 @@ const docItem = (target: DocTarget) =>
             ranges: target.match.snippet.ranges
           }
         : undefined,
-    rank:
-      target.score ??
-      (target.match?.where === "content" ? CONTENT_RANK : TITLE_RANK),
+    rank: rankOf(target),
     group: m.chrome_command_menu_group_results(),
     searchOnly: true,
     prefiltered: true,

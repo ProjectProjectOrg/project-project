@@ -67,6 +67,7 @@ import {
 import type { Tool } from "effect/ai"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Match from "effect/Match"
 import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 
@@ -357,21 +358,40 @@ const create_doc = (
     })
   )
 
-const writerName = (actor: ActivityActor["Service"]) =>
-  actor.kind === "agent"
-    ? `agent:${actor.userId}:${actor.clientId}`
-    : actor.kind === "user"
-      ? `user:${actor.userId}`
-      : `system:${actor.source}`
+const writerName = Match.type<ActivityActor["Service"]>().pipe(
+  Match.discriminatorsExhaustive("kind")({
+    agent: (actor) => `agent:${actor.userId}:${actor.clientId}`,
+    user: (actor) => `user:${actor.userId}`,
+    system: (actor) => `system:${actor.source}`
+  })
+)
+
+const contentChange = (
+  input: typeof Tools.tools.update_doc.parametersSchema.Type
+) => {
+  const { content, edits } = input
+  if (edits !== undefined)
+    return Effect.flatMap((saved: string) => {
+      const result = applyTicketBodyEdits(saved, edits)
+      return Result.isFailure(result)
+        ? Effect.fail(new BodyEditFailed(result.failure))
+        : Effect.succeed(result.success)
+    })
+  if (content !== undefined) return () => Effect.succeed(content)
+  return undefined
+}
 
 const update_doc = (
   input: typeof Tools.tools.update_doc.parametersSchema.Type
 ) =>
   Effect.gen(function* () {
+    if (input.content !== undefined && input.edits !== undefined)
+      return yield* new Validation({ reason: "edits_with_content" })
     const docs = yield* Docs.Docs
     if (input.title !== undefined)
       yield* docs.rename(input.id, { title: input.title })
-    if (input.content !== undefined) {
+    const change = contentChange(input)
+    if (change !== undefined) {
       const rooms = yield* DocRooms.DocRooms
       const scope = yield* ProjectScope
       yield* rooms.edit(
@@ -381,7 +401,7 @@ const update_doc = (
           projectId: scope.projectId
         },
         input.id,
-        input.content,
+        change,
         writerName(yield* ActivityActor)
       )
     }

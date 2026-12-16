@@ -127,12 +127,12 @@ export class DocRooms extends Context.Service<
       }>,
       NotFound | Markdown.MarkdownError
     >
-    edit: (
+    edit: <E>(
       project: DocProject,
       id: DocId,
-      markdown: string,
+      change: (saved: Effect.Effect<string>) => Effect.Effect<string, E>,
       author: string
-    ) => Effect.Effect<void, NotFound | Markdown.MarkdownError>
+    ) => Effect.Effect<void, NotFound | Markdown.MarkdownError | E>
   }>
 >()("@pp/server-core/docs/rooms/DocRooms") {}
 
@@ -629,22 +629,28 @@ const make = Effect.gen(function* () {
     }
   })
 
-  const edit = Effect.fn("DocRooms.edit")(function* (
+  const edit = <E>(
     project: DocProject,
     id: DocId,
-    markdown: string,
+    change: (saved: Effect.Effect<string>) => Effect.Effect<string, E>,
     author: string
-  ) {
-    const room = yield* open(project, id)
-    yield* Effect.gen(function* () {
-      yield* room.lock.withPermits(1)(applyMarkdown(room, markdown, author))
-      if (room.flush !== null) {
-        yield* Fiber.interrupt(room.flush)
-        room.flush = null
-      }
-      yield* flushNow(room)
-    }).pipe(Effect.ensuring(release(room)))
-  })
+  ) =>
+    Effect.gen(function* () {
+      const room = yield* open(project, id)
+      yield* Effect.gen(function* () {
+        yield* room.lock.withPermits(1)(
+          Effect.flatMap(
+            change(Effect.suspend(() => editor.read(room.base))),
+            (markdown) => applyMarkdown(room, markdown, author)
+          )
+        )
+        if (room.flush !== null) {
+          yield* Fiber.interrupt(room.flush)
+          room.flush = null
+        }
+        yield* flushNow(room)
+      }).pipe(Effect.ensuring(release(room)))
+    }).pipe(Effect.withSpan("DocRooms.edit"))
 
   yield* Effect.addFinalizer(() =>
     Effect.forEach([...rooms.values()], flushLogged, { discard: true })

@@ -90,7 +90,12 @@ import { Member, Project, ProjectDetail, Slug } from "../projects/Project"
 import { ProjectStatus } from "../statuses/Status"
 import { TicketSubscribers } from "../subscriptions/TicketSubscribers"
 import { Tag, TagName } from "../tags/Tag"
-import { TicketBodyEdits } from "../tickets/bodyEdits"
+import {
+  AppendEdit,
+  ReplaceTextEdit,
+  TICKET_BODY_EDITS_MAX,
+  TicketBodyEdits
+} from "../tickets/bodyEdits"
 import { MoveTicketInput, MoveTicketResult } from "../tickets/move"
 import {
   ArchiveTicketInput,
@@ -173,6 +178,12 @@ const docParentId = Schema.NullOr(DocId).annotate({
 const docContent = Schema.String.annotate({
   description: "The doc's body as markdown, without frontmatter."
 })
+const DocBodyEdits = Schema.Array(
+  Schema.Union([ReplaceTextEdit, AppendEdit])
+).pipe(
+  Schema.check(Schema.isMinLength(1)),
+  Schema.check(Schema.isMaxLength(TICKET_BODY_EDITS_MAX))
+)
 const groupId = GroupId.annotate({ description: "A group id such as `G-3`." })
 const inboxEntryId = InboxEntryId.annotate({
   description: "An inbox entry id, from `list_inbox`."
@@ -849,11 +860,20 @@ export const Tools = Toolkit.make(
       openWorld: false
     },
     description:
-      "Rename a doc, replace its content, or both. Read it with `get_doc` " +
-      "first and send the whole new markdown as `content`. When people are " +
-      "editing the doc at the same time, your content is merged into " +
-      "theirs as your change: only what you changed is rewritten, so their " +
-      "typing is kept, even in the same paragraph. Returns the updated doc.",
+      "Rename a doc, change its content, or both. Read it with `get_doc` " +
+      "first.\n\n" +
+      "`edits` changes part of the content and is the safe way to edit a " +
+      "doc people may be writing in. Each entry runs in order against the " +
+      "doc's latest text, including what others wrote after you read it: " +
+      '`{ kind: "replace", oldText, newText, replaceAll? }` replaces exact ' +
+      "text (it must match once, or set `replaceAll`); " +
+      '`{ kind: "append", text }` adds markdown at the end. If any edit ' +
+      "fails, nothing is saved and `BodyEditFailed` names the edit's " +
+      "index.\n\n" +
+      "`content` replaces the whole doc, for a rewrite. Anything others " +
+      "changed since you read the doc is replaced too, so read it right " +
+      "before. Typing that arrives while your write lands is kept. " +
+      "`edits` can't be combined with `content`. Returns the updated doc.",
     cli: {
       command: ["docs", "update"],
       args: ["id"],
@@ -864,7 +884,13 @@ export const Tools = Toolkit.make(
       projectSlug,
       id: docId,
       title: Schema.optional(DocTitle),
-      content: Schema.optional(docContent)
+      content: Schema.optional(docContent),
+      edits: Schema.optional(DocBodyEdits).annotate({
+        description:
+          'Edits to the content, run in order: `{ kind: "replace", ' +
+          'oldText, newText, replaceAll? }` or `{ kind: "append", text }`. ' +
+          "Can't be combined with `content`."
+      })
     }),
     success: Doc
   }),

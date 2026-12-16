@@ -31,7 +31,7 @@ export const DocsHandlerLive = HttpApiBuilder.group(
                 projectId: scope.projectId
               },
               params.id,
-              payload.content,
+              () => Effect.succeed(payload.content),
               `user:${user.id}`
             )
             return yield* docs.get(params.id)
