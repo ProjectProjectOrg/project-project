@@ -117,6 +117,7 @@ import { figmaOauthRoutes } from "./figma/OAuthRoutes"
 import { figmaThumbnailRoutes } from "./figma/ThumbnailRoutes"
 import { GitAutomationHandlerLive } from "./git/Handlers"
 import { GroupsHandlerLive } from "./groups/Handlers"
+import { FrontendRouteLive } from "./http/frontendRoute"
 import { InboxHandlerLive } from "./inbox/Handlers"
 import { InstanceHandlerLive } from "./instance/Handlers"
 import { JiraHandlerLive } from "./jira/Handlers"
@@ -565,6 +566,7 @@ export const RouteLive = Layer.mergeAll(
   McpLive,
   ToolsRouteLive,
   CliInstallRouteLive,
+  FrontendRouteLive,
   Layer.mergeAll(ApiLive, SwaggerLive).pipe(Layer.provide(ApiRouterLive))
 )
 

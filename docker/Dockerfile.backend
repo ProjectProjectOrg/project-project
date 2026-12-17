@@ -30,6 +30,12 @@ COPY --from=prune /app/out/json/ ./
 # drifts from package.jsons.
 RUN bun install --frozen-lockfile --production --omit=peer --filter @pp/backend
 
+FROM bun AS frontend
+WORKDIR /app
+COPY apps/frontend/dist ./public
+COPY docker/precompress.ts ./
+RUN bun precompress.ts public
+
 FROM oven/bun:1.4.4-alpine AS runtime
 WORKDIR /app
 
@@ -39,6 +45,7 @@ COPY --from=prune /app/out/full/ ./
 COPY tsconfig.base.json ./
 RUN mv apps/backend packages/backend
 COPY docker/entrypoint.backend.sh /usr/local/bin/entrypoint.backend.sh
+COPY --from=frontend /app/public ./public
 
 # Markdown data root is bind-mounted at runtime; org-scoped projects live
 # at <PROJECTS_DIR>/orgs/<orgSlug>/projects/<projectSlug>/. We still create
@@ -46,6 +53,7 @@ COPY docker/entrypoint.backend.sh /usr/local/bin/entrypoint.backend.sh
 RUN mkdir -p /data
 RUN chmod +x /usr/local/bin/entrypoint.backend.sh
 ENV PROJECTS_DIR=/data
+ENV FRONTEND_DIR=/app/public
 ENV NODE_ENV=production
 ARG APP_VERSION=""
 ENV APP_VERSION=$APP_VERSION
