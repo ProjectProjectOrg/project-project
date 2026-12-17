@@ -536,6 +536,7 @@
   "project_docs_load_error_title": "Couldn't load documents",
   "project_docs_new_doc": "New page",
   "project_docs_new_doc_here": "New subpage",
+  "project_docs_subpages": "Subpages",
   "project_docs_not_found_body": "It may have been deleted or moved to another project.",
   "project_docs_not_found_title": "Page not found",
   "project_docs_placeholder": "Write something…",

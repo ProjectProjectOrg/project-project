@@ -19,6 +19,7 @@ import { DocRoomEditor } from "@/features/docs/components/DeferredDocRoomEditor"
 import { DocContextMenu } from "@/features/docs/components/DocContextMenu"
 import { DocPinItems } from "@/features/docs/components/DocPinItems"
 import { DocProperties } from "@/features/docs/components/DocProperties"
+import { DocSubpages } from "@/features/docs/components/DocSubpages"
 import { DocTitle } from "@/features/docs/components/DocTitle"
 import {
   useProject,
@@ -120,6 +121,7 @@ function DocView({ doc }: Readonly<{ doc: Doc }>) {
           }
         >
           <main className="flex min-w-0 flex-col">
+            <DocSubpages id={doc.id} canEdit={canEdit} />
             <MentionScopeProvider
               scope={{ orgSlug, slug, members: project.members }}
             >

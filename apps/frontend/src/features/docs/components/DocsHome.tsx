@@ -3,22 +3,16 @@ import { ProjectPolicy } from "@pp/access/policies"
 import type { DocSummary, DocTree } from "@pp/shared"
 import { BoardCard } from "@pp/ui/board-card"
 import { Button } from "@pp/ui/button"
-import { Clock, FileText, Plus, Search, X } from "@pp/ui/icons"
+import { FileText, Plus, Search, X } from "@pp/ui/icons"
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput
 } from "@pp/ui/input-group"
 import { ItemLink } from "@pp/ui/item-link"
-import {
-  ListHoverScope,
-  ListRow,
-  ListRowTitle,
-  listGridClassName
-} from "@pp/ui/list-row"
-import { ListRowCrumbs } from "@pp/ui/list-row-crumbs"
+import { cn } from "@pp/ui/lib/utils"
+import { ListHoverScope, listGridClassName } from "@pp/ui/list-row"
 import { ListSectionBody, ListSectionHeader } from "@pp/ui/list-section"
-import { TextLink } from "@pp/ui/text-link"
 import { Link } from "@tanstack/react-router"
 import * as DateTime from "effect/DateTime"
 import * as Result from "effect/reactivity/AsyncResult"
@@ -33,6 +27,7 @@ import {
 } from "@/features/docs/atoms/docs"
 import { DocContextMenu } from "@/features/docs/components/DocContextMenu"
 import { DocPinItems } from "@/features/docs/components/DocPinItems"
+import { DocRow } from "@/features/docs/components/DocRow"
 import { useCreateDoc } from "@/features/docs/hooks/useCreateDoc"
 import { ancestorsOf, childrenOf } from "@/features/docs/lib/docTree"
 import { Markdown } from "@/features/editor/components/Markdown"
@@ -264,11 +259,11 @@ function DocSection({
   const [collapsed, setCollapsed] = useState(false)
   if (docs.length === 0) return null
   return (
-    <section className="flex flex-col">
+    // No selection column: the header's chevron sits where the rows' icons
+    // are, and its label where their titles start.
+    <section className="flex flex-col [--list-icon:0px] [--list-lead-gap:0px] [--list-pad-start:calc(5px+0.5rem)]">
       <ListSectionHeader
-        icon={
-          <Clock className="size-4 text-muted-foreground" strokeWidth={1.75} />
-        }
+        icon={null}
         label={label}
         count={docs.length}
         countLabel={m.project_docs_home_pages({ count: docs.length })}
@@ -277,97 +272,22 @@ function DocSection({
         collapseLabel={m.project_docs_home_collapse({ label })}
       />
       <ListSectionBody collapsed={collapsed}>
-        <div className={listGridClassName}>
+        <div
+          className={cn(
+            listGridClassName,
+            "[--list-icon:1.5rem] [--list-lead-gap:0.5rem] [--list-lead:0px] [--list-pad-start:5px]"
+          )}
+        >
           {docs.map((doc) => (
-            <DocRow key={doc.id} doc={doc} tree={tree} now={now} />
+            <DocRow
+              key={doc.id}
+              doc={doc}
+              parents={ancestorsOf(tree, doc.id)}
+              now={now}
+            />
           ))}
         </div>
       </ListSectionBody>
     </section>
-  )
-}
-
-function DocRow({
-  doc,
-  tree,
-  now
-}: Readonly<{ doc: DocSummary; tree: DocTree; now: number }>) {
-  const { orgSlug, slug } = useProjectRoute()
-  const parents = ancestorsOf(tree, doc.id)
-  return (
-    <DocContextMenu
-      items={
-        <DocPinItems
-          req={docsRequest(orgSlug, slug)}
-          id={doc.id}
-          title={doc.title}
-        />
-      }
-    >
-      <ListRow
-        link={
-          <ItemLink
-            aria-label={doc.title}
-            render={
-              <Link
-                to="/orgs/$orgSlug/projects/$slug/docs/$id"
-                params={{ orgSlug, slug, id: doc.id }}
-              />
-            }
-          />
-        }
-        status={
-          <FileText
-            className="size-4 text-muted-foreground"
-            strokeWidth={1.75}
-          />
-        }
-        title={
-          <>
-            <ListRowCrumbs
-              crumbs={parents.map((parent) => {
-                const to = (
-                  <Link
-                    to="/orgs/$orgSlug/projects/$slug/docs/$id"
-                    params={{ orgSlug, slug, id: parent.id }}
-                    draggable={false}
-                  />
-                )
-                return {
-                  id: parent.id,
-                  full: (
-                    <TextLink
-                      render={to}
-                      className="max-w-[24ch] shrink-0 truncate"
-                    >
-                      {parent.title}
-                    </TextLink>
-                  ),
-                  short: (
-                    <TextLink
-                      render={to}
-                      aria-label={parent.title}
-                      className="flex shrink-0"
-                    >
-                      {m.project_docs_home_folded_parent()}
-                    </TextLink>
-                  )
-                }
-              })}
-            />
-            <ListRowTitle>{doc.title}</ListRowTitle>
-          </>
-        }
-        trailing={
-          doc.updatedAt === null ? null : (
-            <span className="text-caption text-muted-foreground">
-              {m.project_docs_home_edited({
-                when: formatRelative(doc.updatedAt, now)
-              })}
-            </span>
-          )
-        }
-      />
-    </DocContextMenu>
   )
 }

@@ -1,0 +1,64 @@
+export const meta = {
+  title: "Disclosure",
+  group: "Primitives",
+  description:
+    "A heading that folds the list under it: sub-tickets on a ticket and subpages on a document.",
+  sources: [
+    {
+      kind: "base-ui",
+      name: "Collapsible",
+      href: "https://base-ui.com/react/components/collapsible"
+    }
+  ]
+}
+
+## Overview
+
+<Demo name="overview" title="Open and closed" />
+
+## Usage
+
+```tsx
+import {
+  Disclosure,
+  DisclosurePanel,
+  DisclosureTrigger
+} from "@pp/ui/disclosure"
+
+<Disclosure open={open} onOpenChange={setOpen}>
+  <h2>
+    <DisclosureTrigger label={m.project_docs_subpages()} count={pages.length} />
+  </h2>
+  <DisclosurePanel>{rows}</DisclosurePanel>
+</Disclosure>
+```
+
+| Part                     | Prop                     | Type                                       |
+| ------------------------ | ------------------------ | ------------------------------------------ |
+| `Disclosure`             | `open`, `onOpenChange`   | Base UI Collapsible.Root; `render` to make it a `section` |
+| `DisclosureTrigger`      | `label`                  | `string`                                   |
+|                          | `count`                  | `number`, shown while closed               |
+| `DisclosurePanel`        |                          | Base UI Collapsible.Panel                  |
+| `disclosureTriggerClass` |                          | the trigger's look, for a heading that adds instead of folding |
+
+## Rules
+
+### The count shows what's folded away
+
+Open, the heading reads "Pages ⌄": the rows are right there, so a number would repeat them. Closed, it reads "Pages 3 ›". The count folds out from zero width and the heading's width follows it, over 120ms on `ease-standard`, so half the move lands in the first frame. The digit itself doesn't fade or slide: it's gone the moment the heading opens, and back in one step 30ms into closing, once there's room for it. The chevron turns in 100ms. The heading has answered before the list has moved.
+
+### Content below slides, nothing scales
+
+The panel animates its height from 0 to the measured height of its content (Base UI's `--collapsible-panel-height`) and fades, so whatever sits below moves smoothly with it. The height takes 150ms on `ease-standard`, so most of the move lands in the first frames; the content fades faster (100ms in, 60ms out), so a closing list is gone before the page slides up under it. Once open the height is `auto`, so content added later (the sub-ticket composer) grows normally. With reduced motion only the fade plays.
+
+### It settles where it lands
+
+The panel clips with a 4px `overflow-clip-margin`, so a focus ring just outside its edge isn't cut off. The content inside clips flat, so something poking past it (a row's 32px trailing chip) isn't counted in the measured height, and opening doesn't end with a 2px jump. Rows draw their focus ring inset, so the flat clip hides nothing.
+
+### A heading, not a button
+
+The trigger is text in the title's type with the ghost button's hover. An empty list's "Add sub-tickets" heading uses `disclosureTriggerClass` so the two look the same.
+
+### The text lines up, the fill hangs
+
+The trigger pulls itself left by its padding, so its label starts at the edge it's placed at and the hover fill sticks out past it. Place the heading so the label sits over the list's first column (the rows' checkboxes or page icons): the eye follows the glyphs down the column, and a heading whose box lines up with the rows but whose text doesn't reads as a near-miss.

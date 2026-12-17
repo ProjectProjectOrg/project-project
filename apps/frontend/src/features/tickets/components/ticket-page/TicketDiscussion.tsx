@@ -1,12 +1,15 @@
 import { isEpic, type Member, type Ticket, type TicketDetail } from "@pp/shared"
+import {
+  Disclosure,
+  DisclosurePanel,
+  DisclosureTrigger,
+  disclosureTriggerClass
+} from "@pp/ui/disclosure"
 import { AttachmentAvailabilityProvider } from "@pp/ui/editor/attachments/availability"
-import { ChevronRight, Plus } from "@pp/ui/icons"
-import { transitions } from "@pp/ui/lib/springs"
-import { cn } from "@pp/ui/lib/utils"
+import { Plus } from "@pp/ui/icons"
 import { ShortcutTooltip } from "@pp/ui/tooltip"
 import { useHotkey } from "@tanstack/react-hotkeys"
-import { AnimatePresence, m as motion, useReducedMotion } from "motion/react"
-import { useState, type ReactNode } from "react"
+import { useState } from "react"
 
 import { CommentsSection } from "@/features/comments/components/CommentsSection"
 import { useChildTicketCount } from "@/features/tickets/hooks/useChildTicketCount"
@@ -69,7 +72,6 @@ function ChildrenSection({
 
   const empty = editable && count === 0
   const showAddShortcut = empty && !adding
-  const expanded = empty ? adding : open
   const epic = isEpic(parent)
   const heading = empty
     ? epic
@@ -78,40 +80,36 @@ function ChildrenSection({
     : epic
       ? m.tickets_epic_tickets_heading()
       : m.tickets_sub_tickets_heading()
-  const headingButton = (
+  const headingButton = empty ? (
     <button
       type="button"
-      aria-expanded={expanded}
+      aria-expanded={adding}
       aria-keyshortcuts={
         showAddShortcut
           ? appHotkeys["tickets.add-sub-ticket"].defaultHotkey
           : undefined
       }
-      onClick={() =>
-        empty ? setAdding((current) => !current) : setOpen(!open)
-      }
-      className="group focus-ring inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-title-compact/5 text-muted-foreground transition-colors outline-none [corner-shape:var(--button-corner)] hover:bg-hover hover:text-foreground"
+      onClick={() => setAdding((current) => !current)}
+      className={disclosureTriggerClass}
     >
-      {empty && <Plus className="size-3.5" strokeWidth={1.75} aria-hidden />}
-      <span className={cn(!empty && "text-foreground")}>{heading}</span>
-      {count > 0 && <span className="tabular-nums">{count}</span>}
-      {!empty && (
-        <ChevronRight
-          className="size-3.5 transition-transform group-aria-expanded:rotate-90"
-          strokeWidth={1.75}
-          aria-hidden
-        />
-      )}
+      <Plus className="mr-1.5 size-3.5" strokeWidth={1.75} aria-hidden />
+      {heading}
     </button>
+  ) : (
+    <DisclosureTrigger label={heading} count={count} />
   )
 
   return (
-    <section className="flex flex-col border-b border-border/60 pb-4">
-      {/* oxlint-disable-next-line shadcn/no-arbitrary-values -- lines the heading up with the ticket's boxes */}
-      <div className="flex items-center gap-1 pl-[calc(var(--ticket-box-offset)-0.5rem)]">
+    <Disclosure
+      open={empty || open}
+      onOpenChange={setOpen}
+      render={
+        <section className="flex flex-col border-b border-border/60 pb-4" />
+      }
+    >
+      {/* oxlint-disable-next-line shadcn/no-arbitrary-values -- puts the heading's text over the rows' checkboxes, centred 16px boxes in the lead column */}
+      <div className="flex items-center gap-1 pl-[calc(var(--list-pad-start)+(var(--list-lead)-1rem)/2)]">
         <h2>
-          {/* The section's heading, so a plain button in the title's type
-              with the ghost button's hover, not a restyled Button. */}
           {showAddShortcut ? (
             <ShortcutTooltip
               hotkey={appHotkeys["tickets.add-sub-ticket"]}
@@ -133,48 +131,26 @@ function ChildrenSection({
           />
         )}
       </div>
-      <AnimatePresence initial={false}>
-        <Collapse key="list" open={open}>
-          <div className="flex flex-col pt-2">
-            <ChildTicketList
-              parent={parent}
-              members={members}
-              editable={editable}
-            />
-          </div>
-        </Collapse>
-        {open && adding && (
-          <Collapse key="composer" open>
+      <DisclosurePanel>
+        <div className="flex flex-col pt-2">
+          <ChildTicketList
+            parent={parent}
+            members={members}
+            editable={editable}
+          />
+        </div>
+        <Disclosure open={adding}>
+          {/* Mounts on open: the composer focuses its title when it mounts. */}
+          <DisclosurePanel keepMounted={false}>
             <div className="pt-2">
               <SubTicketComposer
                 parent={parent}
                 onClose={() => setAdding(false)}
               />
             </div>
-          </Collapse>
-        )}
-      </AnimatePresence>
-    </section>
-  )
-}
-
-function Collapse({
-  open,
-  children
-}: Readonly<{ open: boolean; children: ReactNode }>) {
-  const reduce = useReducedMotion() ?? false
-  return (
-    <motion.div
-      layout
-      style={{ height: open ? "auto" : 0, originY: 0 }}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: open ? 1 : 0 }}
-      exit={{ opacity: 0 }}
-      transition={reduce ? { duration: 0 } : transitions.morph}
-      inert={!open}
-      className="overflow-hidden"
-    >
-      {children}
-    </motion.div>
+          </DisclosurePanel>
+        </Disclosure>
+      </DisclosurePanel>
+    </Disclosure>
   )
 }
