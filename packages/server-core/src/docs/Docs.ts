@@ -78,11 +78,14 @@ const DocMeta = Schema.Struct({
   createdBy: Schema.NullOr(Schema.String).pipe(
     Schema.withDecodingDefaultTypeKey(Effect.succeed(null))
   ),
+  createdAt: Schema.NullOr(Schema.DateFromString).pipe(
+    Schema.withDecodingDefaultTypeKey(Effect.succeed(null))
+  ),
   updatedAt: Schema.NullOr(Schema.DateFromString).pipe(
     Schema.withDecodingDefaultTypeKey(Effect.succeed(null))
   )
 })
-const noMeta = { createdBy: null, updatedAt: null }
+const noMeta = { createdBy: null, createdAt: null, updatedAt: null }
 const docMeta = (data: Record<string, unknown>) =>
   Option.getOrElse(Schema.decodeUnknownOption(DocMeta)(data), () => noMeta)
 
@@ -502,6 +505,7 @@ const make = Effect.gen(function* () {
           title: input.title,
           content: descriptionContent(input.content),
           createdBy,
+          createdAt: now,
           updatedAt: now
         } satisfies Doc
       })

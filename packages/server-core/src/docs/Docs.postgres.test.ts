@@ -156,12 +156,16 @@ describe.skipIf(!databaseUrl)("Docs", () => {
             title: "Changelog",
             content: ""
           })
-          expect(created.createdBy).toBe(scope.userId)
-          expect(created.updatedAt).toEqual(new Date(0))
+          expect(created).toMatchObject({
+            createdBy: scope.userId,
+            createdAt: new Date(0),
+            updatedAt: new Date(0)
+          })
           yield* TestClock.adjust("1 hour")
           yield* docs.writeBody(scope, created.id, "Shipped docs\n")
           expect(yield* docs.get(created.id)).toMatchObject({
             createdBy: scope.userId,
+            createdAt: new Date(0),
             updatedAt: new Date(60 * 60 * 1000)
           })
         })

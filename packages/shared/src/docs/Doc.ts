@@ -67,6 +67,9 @@ export const Doc = Schema.Struct({
     description:
       "The user id of whoever created the doc, or null when nobody recorded it."
   }),
+  createdAt: Schema.NullOr(Schema.DateFromString).annotate({
+    description: "When the doc was created, or null when nobody recorded it."
+  }),
   updatedAt: Schema.NullOr(Schema.DateFromString).annotate({
     description:
       "When the doc's content last changed, or null when nobody recorded it."

@@ -154,7 +154,7 @@ function RoomEditor({
       />
       <div
         aria-hidden
-        className="min-h-24 flex-1 cursor-text"
+        className="min-h-96 flex-1 cursor-text"
         onMouseDown={(event) => {
           if (editor === null || !editor.isEditable()) return
           event.preventDefault()
