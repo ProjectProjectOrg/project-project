@@ -291,6 +291,7 @@ describe.skipIf(!databaseUrl)("Docs", () => {
         Effect.gen(function* () {
           const docs = yield* Docs.Docs
           const fs = yield* FileSystem.FileSystem
+          yield* fs.makeDirectory(docsDir, { recursive: true })
           yield* fs.writeFileString(join(docsDir, "Casing.md"), "hand")
           const created = yield* docs.create({
             parentId: null,
