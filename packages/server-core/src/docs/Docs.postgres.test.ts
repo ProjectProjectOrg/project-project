@@ -11,7 +11,7 @@ import * as BunServices from "@effect/platform-bun/BunServices"
 import { PgClient } from "@effect/sql-pg"
 import { it } from "@effect/vitest"
 import { DbLive, migrationsFolder } from "@pp/db"
-import { DocConflict, ProjectScope } from "@pp/shared"
+import { CurrentUser, DocConflict, ProjectScope } from "@pp/shared"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -19,10 +19,11 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Redacted from "effect/Redacted"
+import * as TestClock from "effect/testing/TestClock"
 import { Pool } from "pg"
 import { afterAll, beforeAll, describe, expect } from "vitest"
 
-import { projectScope } from "../access/testing"
+import { projectScope, testUser } from "../access/testing"
 import * as KeyedLock from "../locks/KeyedLock"
 import * as Markdown from "../markdown/Markdown"
 import * as Docs from "./Docs"
@@ -97,11 +98,12 @@ describe.skipIf(!databaseUrl)("Docs", () => {
     effect: Effect.Effect<
       A,
       E,
-      Docs.Docs | FileSystem.FileSystem | ProjectScope
+      Docs.Docs | FileSystem.FileSystem | ProjectScope | CurrentUser
     >
   ) =>
     effect.pipe(
       Effect.provideService(ProjectScope, scope),
+      Effect.provideService(CurrentUser, testUser(scope.userId)),
       Effect.provide(layer)
     )
 
@@ -126,9 +128,42 @@ describe.skipIf(!databaseUrl)("Docs", () => {
             join(docsDir, "guides", "getting-started.md")
           )
           expect(file).toBe(
-            `---\nid: ${created.id}\ntitle: Getting started\n---\n# Hello\n`
+            [
+              "---",
+              `id: ${created.id}`,
+              "title: Getting started",
+              `createdBy: ${scope.userId}`,
+              "createdAt: '1970-01-01T00:00:00.000Z'",
+              "updatedAt: '1970-01-01T00:00:00.000Z'",
+              "---",
+              "# Hello",
+              ""
+            ].join("\n")
           )
           expect(yield* docs.get(created.id)).toEqual(created)
+        })
+      )
+  )
+
+  it.effect(
+    "records who created a doc, and when its content last changed",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const created = yield* docs.create({
+            parentId: null,
+            title: "Changelog",
+            content: ""
+          })
+          expect(created.createdBy).toBe(scope.userId)
+          expect(created.updatedAt).toEqual(new Date(0))
+          yield* TestClock.adjust("1 hour")
+          yield* docs.writeBody(scope, created.id, "Shipped docs\n")
+          expect(yield* docs.get(created.id)).toMatchObject({
+            createdBy: scope.userId,
+            updatedAt: new Date(60 * 60 * 1000)
+          })
         })
       )
   )

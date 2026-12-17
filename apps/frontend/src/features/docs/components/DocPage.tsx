@@ -3,10 +3,12 @@ import { ProjectPolicy } from "@pp/access/policies"
 import { DocId, type Doc } from "@pp/shared"
 import { MentionScopeProvider } from "@pp/ui/editor/mentions/scope"
 import { getRouteApi } from "@tanstack/react-router"
+import * as DateTime from "effect/DateTime"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
 import * as Result from "effect/reactivity/AsyncResult"
 import * as Schema from "effect/Schema"
+import { useState } from "react"
 
 import { ErrorPage } from "@/components/shell/ErrorPage"
 import { NotFoundPage } from "@/components/shell/NotFoundPage"
@@ -14,6 +16,7 @@ import { PageContainer, PageHeader } from "@/components/shell/Page"
 import { currentUserId } from "@/features/auth/atoms/auth"
 import { docFor, docRequest } from "@/features/docs/atoms/docs"
 import { DocRoomEditor } from "@/features/docs/components/DeferredDocRoomEditor"
+import { DocByline } from "@/features/docs/components/DocByline"
 import { DocPinButton } from "@/features/docs/components/DocPinButton"
 import { DocTitle } from "@/features/docs/components/DocTitle"
 import {
@@ -76,11 +79,19 @@ function DocView({ doc }: Readonly<{ doc: Doc }>) {
   const userId = useAtomValue(currentUserId)
   const canEdit = ProjectPolicy.canWriteDocs(useProjectActor())
   const scheme = window.location.protocol === "https:" ? "wss" : "ws"
+  const [editedAt, setEditedAt] = useState<Date | null>(null)
   return (
     <PageContainer data-doc-page width="focused" className="flex-1">
-      <PageHeader className="flex-row items-center justify-between gap-3">
-        <DocTitle doc={doc} canEdit={canEdit} />
-        <DocPinButton id={doc.id} title={doc.title} />
+      <PageHeader>
+        <div className="flex items-center justify-between gap-3">
+          <DocTitle doc={doc} canEdit={canEdit} />
+          <DocPinButton id={doc.id} title={doc.title} />
+        </div>
+        <DocByline
+          createdBy={doc.createdBy}
+          updatedAt={editedAt ?? doc.updatedAt}
+          members={project.members}
+        />
       </PageHeader>
       <MentionScopeProvider scope={{ orgSlug, slug, members: project.members }}>
         {userId === undefined ? null : (
@@ -89,6 +100,7 @@ function DocView({ doc }: Readonly<{ doc: Doc }>) {
             userId={userId}
             members={project.members}
             canEdit={canEdit}
+            onEdit={() => setEditedAt(DateTime.toDateUtc(DateTime.nowUnsafe()))}
           />
         )}
       </MentionScopeProvider>

@@ -62,7 +62,15 @@ export type DocTree = typeof DocTree.Type
 
 export const Doc = Schema.Struct({
   ...DocSummary.fields,
-  content: Schema.String
+  content: Schema.String,
+  createdBy: Schema.NullOr(Schema.String).annotate({
+    description:
+      "The user id of whoever created the doc, or null when nobody recorded it."
+  }),
+  updatedAt: Schema.NullOr(Schema.DateFromString).annotate({
+    description:
+      "When the doc's content last changed, or null when nobody recorded it."
+  })
 })
 export type Doc = typeof Doc.Type
 

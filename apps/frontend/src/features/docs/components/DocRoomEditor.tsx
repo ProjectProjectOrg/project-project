@@ -18,12 +18,14 @@ export function DocRoomEditor({
   url,
   userId,
   members,
-  canEdit
+  canEdit,
+  onEdit
 }: Readonly<{
   url: string
   userId: string
   members: ReadonlyArray<Member>
   canEdit: boolean
+  onEdit: () => void
 }>) {
   const [mount, setMount] = useState(0)
   const [unsent, setUnsent] = useState<string | null>(null)
@@ -38,6 +40,7 @@ export function DocRoomEditor({
         userId={userId}
         members={members}
         canEdit={canEdit}
+        onEdit={onEdit}
         onReload={(text) => {
           if (text !== null) setUnsent(text)
           setMount((count) => count + 1)
@@ -55,6 +58,7 @@ function RoomEditor({
   userId,
   members,
   canEdit,
+  onEdit,
   onReload,
   onSynced
 }: Readonly<{
@@ -62,6 +66,7 @@ function RoomEditor({
   userId: string
   members: ReadonlyArray<Member>
   canEdit: boolean
+  onEdit: () => void
   onReload: (unsent: string | null) => void
   onSynced: (text: string) => void
 }>) {
@@ -98,6 +103,15 @@ function RoomEditor({
       onReload: reload
     })
   }, [collab, doc, editor, url, userId])
+
+  const edited = useEffectEvent(onEdit)
+  const live = status.kind === "synced"
+  useEffect(() => {
+    if (!live) return undefined
+    const changed = () => edited()
+    doc.on("update", changed)
+    return () => doc.off("update", changed)
+  }, [doc, live])
 
   if (status.kind === "deleted")
     return (

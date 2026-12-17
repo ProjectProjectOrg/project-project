@@ -13,6 +13,7 @@ import {
   DocConflict,
   DocId,
   DocTitle,
+  CurrentUser,
   NotFound,
   ProjectScope,
   docSlug,
@@ -21,6 +22,7 @@ import {
 import { and, eq, notInArray, or, sql } from "drizzle-orm"
 import * as Arr from "effect/Array"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
@@ -72,6 +74,18 @@ const parse = (file: string, raw: string) =>
     catch: failed(`parse failed: ${file}`)
   })
 
+const DocMeta = Schema.Struct({
+  createdBy: Schema.NullOr(Schema.String).pipe(
+    Schema.withDecodingDefaultTypeKey(Effect.succeed(null))
+  ),
+  updatedAt: Schema.NullOr(Schema.DateFromString).pipe(
+    Schema.withDecodingDefaultTypeKey(Effect.succeed(null))
+  )
+})
+const noMeta = { createdBy: null, updatedAt: null }
+const docMeta = (data: Record<string, unknown>) =>
+  Option.getOrElse(Schema.decodeUnknownOption(DocMeta)(data), () => noMeta)
+
 const isDocId = Schema.is(DocId)
 const isDocTitle = Schema.is(DocTitle)
 const makeDocId = Schema.decodeUnknownSync(DocId)
@@ -112,7 +126,7 @@ export class Docs extends Context.Service<
     ) => Effect.Effect<
       Doc,
       NotFound | DocConflict | Markdown.MarkdownError,
-      ProjectScope
+      ProjectScope | CurrentUser
     >
     readBody: (
       project: DocProject,
@@ -367,7 +381,8 @@ const make = Effect.gen(function* () {
     const parsed = yield* parse(file, yield* readFile(file))
     return {
       ...summary(row),
-      content: descriptionContent(parsed.content)
+      content: descriptionContent(parsed.content),
+      ...docMeta(parsed.data)
     } satisfies Doc
   })
 
@@ -451,9 +466,20 @@ const make = Effect.gen(function* () {
           return yield* new DocConflict({ kind: "too_deep" })
         const id = yield* unusedId(project.projectId)
         const file = docFile(project, docPath)
+        const createdBy = (yield* CurrentUser).id
+        const now = DateTime.toDateUtc(yield* DateTime.now)
         yield* writeFile(
           file,
-          markdownFileContent({ id, title: input.title }, input.content)
+          markdownFileContent(
+            {
+              id,
+              title: input.title,
+              createdBy,
+              createdAt: now.toISOString(),
+              updatedAt: now.toISOString()
+            },
+            input.content
+          )
         )
         yield* db
           .insert(docIndex)
@@ -474,7 +500,9 @@ const make = Effect.gen(function* () {
           id,
           parentId: input.parentId,
           title: input.title,
-          content: descriptionContent(input.content)
+          content: descriptionContent(input.content),
+          createdBy,
+          updatedAt: now
         } satisfies Doc
       })
     )
@@ -520,7 +548,12 @@ const make = Effect.gen(function* () {
         const file = docFile(project, row.path)
         const parsed = yield* parse(file, yield* readFile(file))
         const raw = markdownFileContent(
-          { ...parsed.data, id, title: row.title },
+          {
+            ...parsed.data,
+            id,
+            title: row.title,
+            updatedAt: DateTime.formatIso(yield* DateTime.now)
+          },
           content
         )
         yield* writeFile(file, raw)
@@ -569,7 +602,8 @@ const make = Effect.gen(function* () {
         return {
           ...summary(row),
           title: input.title,
-          content: descriptionContent(parsed.content)
+          content: descriptionContent(parsed.content),
+          ...docMeta(parsed.data)
         } satisfies Doc
       })
     )

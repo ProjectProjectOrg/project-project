@@ -522,6 +522,8 @@
   "project_docs_room_unsent_copy": "Copy",
   "project_docs_room_unsent_dismiss": "Dismiss",
   "project_docs_rename": "Rename",
+  "project_docs_created_by": "Created by {name}",
+  "project_docs_updated": "Updated {when}",
   "project_docs_title": "Docs",
   "project_docs_title_invalid": "Titles can't be empty, longer than 200 characters or contain control characters",
   "project_docs_untitled": "Untitled",

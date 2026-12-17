@@ -16,7 +16,7 @@ import {
   type YGeneration
 } from "@lexical/y"
 import { DbLive, migrationsFolder } from "@pp/db"
-import { projectScope } from "@pp/server-core/access/testing"
+import { projectScope, testUser } from "@pp/server-core/access/testing"
 import * as Docs from "@pp/server-core/docs/Docs"
 import * as DocRooms from "@pp/server-core/docs/rooms/DocRooms"
 import * as KeyedLock from "@pp/server-core/locks/KeyedLock"
@@ -25,6 +25,7 @@ import {
   DocRoomClientControl,
   DocRoomFrame,
   DocRoomServerControl,
+  CurrentUser,
   ProjectScope,
   type DocId
 } from "@pp/shared"
@@ -141,10 +142,12 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
       | Docs.Docs
       | FileSystem.FileSystem
       | ProjectScope
+      | CurrentUser
     >
   ) =>
     effect.pipe(
       Effect.provideService(ProjectScope, scope),
+      Effect.provideService(CurrentUser, testUser(scope.userId)),
       Effect.provide(layer)
     )
 
