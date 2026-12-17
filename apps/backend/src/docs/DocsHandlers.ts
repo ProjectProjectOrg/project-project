@@ -16,7 +16,21 @@ export const DocsHandlerLive = HttpApiBuilder.group(
       return handlers
         .handle("list", () => docs.list())
         .handle("textSearch", ({ query }) => docs.search(query))
-        .handle("get", ({ params }) => docs.get(params.id).pipe(dieOnMarkdown))
+        .handle("get", ({ params }) =>
+          Effect.gen(function* () {
+            const scope = yield* ProjectScope
+            const doc = yield* docs.get(params.id)
+            const room = yield* rooms.snapshot(
+              {
+                orgSlug: scope.orgSlug,
+                slug: scope.slug,
+                projectId: scope.projectId
+              },
+              params.id
+            )
+            return { ...doc, room }
+          }).pipe(dieOnMarkdown)
+        )
         .handle("create", ({ payload }) =>
           docs.create(payload).pipe(dieOnMarkdown)
         )

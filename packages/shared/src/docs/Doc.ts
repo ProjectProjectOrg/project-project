@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema"
 
 import { TicketTextSnippet } from "../tickets/TicketTextSearch"
+import { DocRoomSnapshot } from "./DocRoom"
 
 const FORBIDDEN_CHARACTER = /[\\/:*?"<>|\p{Cc}]/u
 const NAME_MAX_BYTES = 200
@@ -82,7 +83,8 @@ export const Doc = Schema.Struct({
   createdAt: Schema.NullOr(Schema.DateFromString).annotate({
     description: "When the doc was created, or null when nobody recorded it."
   }),
-  updatedAt: UpdatedAt
+  updatedAt: UpdatedAt,
+  room: Schema.optional(Schema.NullOr(DocRoomSnapshot))
 })
 export type Doc = typeof Doc.Type
 

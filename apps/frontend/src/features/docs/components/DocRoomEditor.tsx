@@ -1,5 +1,6 @@
 import { getExtensionDependencyFromEditor } from "@lexical/extension"
 import { createYDoc, YCollabExtension } from "@lexical/y"
+import type { DocRoomSnapshot } from "@pp/shared"
 import { DOC_SCHEMA_VERSION } from "@pp/ui/editor/doc-nodes"
 import { LexicalEditor } from "@pp/ui/editor/lexical-editor"
 import { $getRoot, type LexicalEditor as LexicalEditorType } from "lexical"
@@ -16,12 +17,14 @@ type Member = Parameters<typeof DocPresence>[0]["members"][number]
 
 export function DocRoomEditor({
   url,
+  initialRoom,
   userId,
   members,
   canEdit,
   onEdit
 }: Readonly<{
   url: string
+  initialRoom: DocRoomSnapshot | null
   userId: string
   members: ReadonlyArray<Member>
   canEdit: boolean
@@ -37,6 +40,7 @@ export function DocRoomEditor({
       <RoomEditor
         key={mount}
         url={url}
+        initialRoom={mount === 0 ? initialRoom : null}
         userId={userId}
         members={members}
         canEdit={canEdit}
@@ -55,6 +59,7 @@ export function DocRoomEditor({
 
 function RoomEditor({
   url,
+  initialRoom,
   userId,
   members,
   canEdit,
@@ -63,6 +68,7 @@ function RoomEditor({
   onSynced
 }: Readonly<{
   url: string
+  initialRoom: DocRoomSnapshot | null
   userId: string
   members: ReadonlyArray<Member>
   canEdit: boolean
@@ -70,7 +76,12 @@ function RoomEditor({
   onReload: (unsent: string | null) => void
   onSynced: (text: string) => void
 }>) {
-  const [doc] = useState(() => createYDoc())
+  const [initial] = useState(() => ({
+    doc: createYDoc(initialRoom?.state),
+    generation: initialRoom?.generation ?? null
+  }))
+  const { doc } = initial
+  const hasInitialRoom = initial.generation !== null
   const [editor, setEditor] = useState<LexicalEditorType | null>(null)
   const collab = useMemo(
     () =>
@@ -81,9 +92,11 @@ function RoomEditor({
     [editor]
   )
   const [status, setStatus] = useState<DocRoomStatus>({ kind: "connecting" })
-  const [canWrite, setCanWrite] = useState(false)
+  const [canWrite, setCanWrite] = useState(hasInitialRoom && canEdit)
+  const [readOnly, setReadOnly] = useState(false)
   const reload = useEffectEvent(onReload)
   const synced = useEffectEvent(onSynced)
+  const edited = useEffectEvent(onEdit)
 
   useEffect(() => {
     if (collab === null) return undefined
@@ -92,6 +105,7 @@ function RoomEditor({
       doc,
       collab,
       presence: { userId },
+      initialGeneration: initial.generation,
       onStatus: (next) => {
         setStatus(next)
         if (next.kind !== "synced") return
@@ -102,16 +116,15 @@ function RoomEditor({
       },
       onReload: reload
     })
-  }, [collab, doc, editor, url, userId])
+  }, [collab, doc, editor, initial.generation, url, userId])
 
-  const edited = useEffectEvent(onEdit)
-  const live = status.kind === "synced"
+  const ready = hasInitialRoom || status.kind === "synced"
   useEffect(() => {
-    if (!live) return undefined
+    if (!ready) return undefined
     const changed = () => edited()
     doc.on("update", changed)
     return () => doc.off("update", changed)
-  }, [doc, live])
+  }, [doc, ready])
 
   if (status.kind === "deleted")
     return (
@@ -137,19 +150,20 @@ function RoomEditor({
           editor={editor}
           collab={collab}
           awareness={status.awareness}
+          userId={userId}
           members={members}
-        />
+          />
       ) : null}
       <LexicalEditor
         markdown=""
         editorRef={setEditor}
-        editable={canWrite && canEdit}
-        placeholder={m.project_docs_placeholder()}
+        editable={canWrite && canEdit && !readOnly}
+        placeholder={ready ? m.project_docs_placeholder() : ""}
         collab={{
           doc,
           schemaVersion: DOC_SCHEMA_VERSION,
-          synced: false,
-          onStatus: () => {}
+          synced: hasInitialRoom,
+          onStatus: (next) => setReadOnly(next.kind === "readonly")
         }}
       />
       <div

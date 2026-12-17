@@ -3,8 +3,10 @@ import {
   createYDoc,
   describeYRoom,
   getYGeneration,
+  MIN_LAYOUT,
   prepareYRoom,
-  SEED_LAYOUT
+  SEED_LAYOUT,
+  UNKNOWN_GENERATION
 } from "@lexical/y/server"
 import { Db } from "@pp/db"
 import { docRoom, docRoomRecord } from "@pp/db/schema"
@@ -14,6 +16,7 @@ import {
   DocRoomHandshake,
   DocRoomServerControl,
   type DocId,
+  type DocRoomSnapshot,
   type NotFound
 } from "@pp/shared"
 import * as awarenessProtocol from "@y/protocols/awareness"
@@ -112,6 +115,44 @@ const controlFrame = (message: ServerControl) =>
 
 const roomKey = (project: DocProject, id: DocId) => `${project.projectId}/${id}`
 
+const snapshotOf = (
+  doc: Y.Doc,
+  incarnation: string,
+  seedContract: number,
+  state: Uint8Array
+) => {
+  const description = describeYRoom(doc, {
+    incarnation,
+    inherited: false,
+    seedContract
+  })
+  if (
+    description.pristine ||
+    description.unreadable.length > 0 ||
+    description.generation === UNKNOWN_GENERATION ||
+    description.layouts === null ||
+    description.layouts[0] < MIN_LAYOUT
+  )
+    return null
+  return {
+    state,
+    generation: description.generation
+  } satisfies DocRoomSnapshot
+}
+
+const storedSnapshot = (
+  state: Uint8Array,
+  incarnation: string,
+  seedContract: number
+) => {
+  const doc = createYDoc(state)
+  try {
+    return snapshotOf(doc, incarnation, seedContract, state)
+  } finally {
+    doc.destroy()
+  }
+}
+
 export class DocRooms extends Context.Service<
   DocRooms,
   Readonly<{
@@ -127,6 +168,10 @@ export class DocRooms extends Context.Service<
       }>,
       NotFound | Markdown.MarkdownError
     >
+    snapshot: (
+      project: DocProject,
+      id: DocId
+    ) => Effect.Effect<DocRoomSnapshot | null, Markdown.MarkdownError>
     edit: <E>(
       project: DocProject,
       id: DocId,
@@ -293,6 +338,35 @@ const make = Effect.gen(function* () {
     )
   }
 
+  const seedRoom = Effect.fn("DocRooms.seedRoom")(function* (
+    project: DocProject,
+    id: DocId,
+    body: Readonly<{ content: string; fileHash: string }>
+  ) {
+    const state = yield* editor.seed(body.content)
+    const incarnation = yield* random.uuidV4()
+    yield* db
+      .insert(docRoom)
+      .values({
+        projectId: project.projectId,
+        docId: id,
+        state,
+        incarnation,
+        seedContract: SEED_LAYOUT,
+        version: 1,
+        fileHash: body.fileHash
+      })
+      .pipe(Effect.orDie)
+    return {
+      state,
+      incarnation,
+      seedContract: SEED_LAYOUT,
+      version: 1,
+      fileHash: body.fileHash,
+      changedOnDisk: null
+    }
+  })
+
   const load = Effect.fn("DocRooms.load")(function* (
     project: DocProject,
     id: DocId
@@ -305,30 +379,7 @@ const make = Effect.gen(function* () {
         and(eq(docRoom.projectId, project.projectId), eq(docRoom.docId, id))
       )
       .pipe(Effect.orDie)
-    if (row === undefined) {
-      const state = yield* editor.seed(body.content)
-      const incarnation = yield* random.uuidV4()
-      yield* db
-        .insert(docRoom)
-        .values({
-          projectId: project.projectId,
-          docId: id,
-          state,
-          incarnation,
-          seedContract: SEED_LAYOUT,
-          version: 1,
-          fileHash: body.fileHash
-        })
-        .pipe(Effect.orDie)
-      return {
-        state,
-        incarnation,
-        seedContract: SEED_LAYOUT,
-        version: 1,
-        fileHash: body.fileHash,
-        changedOnDisk: null
-      }
-    }
+    if (row === undefined) return yield* seedRoom(project, id, body)
     const prepared = prepareYRoom(row.state, { incarnation: row.incarnation })
     return {
       state: prepared.changed ? prepared.write.state : row.state,
@@ -629,6 +680,73 @@ const make = Effect.gen(function* () {
     }
   })
 
+  const storedRow = (project: DocProject, id: DocId) =>
+    db
+      .select({
+        state: docRoom.state,
+        incarnation: docRoom.incarnation,
+        seedContract: docRoom.seedContract,
+        fileHash: docRoom.fileHash
+      })
+      .from(docRoom)
+      .where(
+        and(eq(docRoom.projectId, project.projectId), eq(docRoom.docId, id))
+      )
+      .pipe(Effect.orDie)
+
+  const liveSnapshot = (project: DocProject, id: DocId) => {
+    const live = rooms.get(roomKey(project, id))
+    return live !== undefined && !live.closed
+      ? snapshotOf(
+          live.doc,
+          live.incarnation,
+          live.seedContract,
+          Y.encodeStateAsUpdate(live.doc)
+        )
+      : undefined
+  }
+
+  const snapshot = Effect.fn("DocRooms.snapshot")(function* (
+    project: DocProject,
+    id: DocId
+  ) {
+    const live = liveSnapshot(project, id)
+    if (live !== undefined) return live
+    const [existing] = yield* storedRow(project, id)
+    if (existing !== undefined) {
+      const body = yield* docs
+        .readBody(project, id)
+        .pipe(Effect.catchTag("NotFound", () => Effect.succeed(null)))
+      if (body === null || body.fileHash !== existing.fileHash) return null
+      return storedSnapshot(
+        existing.state,
+        existing.incarnation,
+        existing.seedContract
+      )
+    }
+    return yield* opening.withPermits(1)(
+      Effect.gen(function* () {
+        const reopened = liveSnapshot(project, id)
+        if (reopened !== undefined) return reopened
+        const body = yield* docs
+          .readBody(project, id)
+          .pipe(Effect.catchTag("NotFound", () => Effect.succeed(null)))
+        if (body === null) return null
+        const [row] = yield* storedRow(project, id)
+        if (row !== undefined)
+          return body.fileHash !== row.fileHash
+            ? null
+            : storedSnapshot(row.state, row.incarnation, row.seedContract)
+        const seeded = yield* seedRoom(project, id, body)
+        return storedSnapshot(
+          seeded.state,
+          seeded.incarnation,
+          seeded.seedContract
+        )
+      })
+    )
+  })
+
   const edit = <E>(
     project: DocProject,
     id: DocId,
@@ -656,7 +774,7 @@ const make = Effect.gen(function* () {
     Effect.forEach([...rooms.values()], flushLogged, { discard: true })
   )
 
-  return DocRooms.of({ join, edit })
+  return DocRooms.of({ join, snapshot, edit })
 })
 
 export const layer = Layer.effect(DocRooms, make)

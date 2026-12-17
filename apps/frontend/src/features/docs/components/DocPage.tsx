@@ -126,6 +126,7 @@ function DocView({ doc }: Readonly<{ doc: Doc }>) {
               {userId === undefined ? null : (
                 <DocRoomEditor
                   url={`${scheme}://${window.location.host}/api/orgs/${orgSlug}/projects/${slug}/docs/${doc.id}/room`}
+                  initialRoom={doc.room ?? null}
                   userId={userId}
                   members={project.members}
                   canEdit={canEdit}

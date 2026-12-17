@@ -210,12 +210,14 @@ export function LexicalEditor({
   const [extension] = useState(() => {
     const initialMarkdown = markdown
     const initialCollab = collab
+    const initialEditable = editable
     const initialAutoFocus = autoFocus
     const mode = blocks?.mode
     return defineExtension({
       name: "@pp/body-editor",
       namespace: "ProjectBody",
       theme: editorTheme,
+      editable: initialEditable,
       register: registerMarkdownPaste,
       onError: (error) => {
         Effect.runFork(Effect.logError("[Lexical]", error))

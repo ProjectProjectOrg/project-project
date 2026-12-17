@@ -1,5 +1,6 @@
 import { deferredComponent } from "@/lib/deferredComponent"
 
-export const { Component: DocRoomEditor } = deferredComponent(() =>
-  import("./DocRoomEditor").then((mod) => mod.DocRoomEditor)
-)
+export const { Component: DocRoomEditor, preload: preloadDocRoomEditor } =
+  deferredComponent(() =>
+    import("./DocRoomEditor").then((mod) => mod.DocRoomEditor)
+  )

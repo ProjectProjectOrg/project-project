@@ -45,6 +45,7 @@ export const connectDocRoom = (
     doc: Y.Doc
     collab: YCollabBinding
     presence: Readonly<{ userId: string }>
+    initialGeneration?: string | null
     onStatus: (status: DocRoomStatus) => void
     onReload: (unsent: string | null) => void
   }>
@@ -53,9 +54,13 @@ export const connectDocRoom = (
   const awareness = new awarenessProtocol.Awareness(doc)
   awareness.setLocalState({ ...options.presence, cursor: null })
   let socket: WebSocket | null = null
-  let generation: YGeneration | null = null
+  let generation: YGeneration | null = parseYGeneration(
+    options.initialGeneration ?? null
+  )
   let phase: "waiting" | "bootstrapping" | "admitted" = "waiting"
-  let firstSync = true
+  let firstSync = generation === null
+  let canWrite = false
+  let hasLocalEdits = doc.store.clients.has(doc.clientID)
   let stopped = false
   let delay = 1000
   let retry: number | undefined
@@ -84,7 +89,7 @@ export const connectDocRoom = (
 
   const stop = () => {
     stopped = true
-    window.clearTimeout(retry)
+    if (retry !== undefined) window.clearTimeout(retry)
     socket?.close()
     socket = null
   }
@@ -92,8 +97,8 @@ export const connectDocRoom = (
   let pendingHandoff: string | null = null
   const handoff = () => {
     const edits = collab.freeze()
-    sendControl({ type: "handoff", text: edits.text, state: edits.state })
     pendingHandoff = edits.text
+    sendControl({ type: "handoff", text: edits.text, state: edits.state })
   }
 
   const receiveControl = (raw: string) => {
@@ -110,7 +115,13 @@ export const connectDocRoom = (
           phase = "bootstrapping"
           sendSyncStep1()
         } else if (control.verdict === "admit") {
+          if (!control.canWrite && hasLocalEdits) {
+            stop()
+            options.onReload(null)
+            return
+          }
           generation = parseYGeneration(control.generation)
+          canWrite = control.canWrite
           phase = "admitted"
           sendSyncStep1()
           send(
@@ -128,8 +139,13 @@ export const connectDocRoom = (
             canWrite: control.canWrite,
             awareness
           })
-        } else if (control.verdict === "stale") handoff()
-        else {
+        } else if (control.verdict === "stale") {
+          if (hasLocalEdits && control.canWrite) handoff()
+          else {
+            stop()
+            options.onReload(null)
+          }
+        } else {
           stop()
           options.onStatus({ kind: "refused" })
         }
@@ -152,7 +168,7 @@ export const connectDocRoom = (
   const receiveSync = (decoder: decoding.Decoder) => {
     const kind = decoding.readVarUint(decoder)
     if (kind === syncProtocol.messageYjsSyncStep1) {
-      if (phase !== "admitted") return
+      if (phase !== "admitted" || !canWrite) return
       send(
         frame(DocRoomFrame.sync, (encoder) =>
           syncProtocol.writeSyncStep2(
@@ -217,7 +233,9 @@ export const connectDocRoom = (
   }
 
   const onDocUpdate = (update: Uint8Array, origin: unknown) => {
-    if (phase !== "admitted" || origin === socket) return
+    if (origin === socket) return
+    hasLocalEdits = true
+    if (phase !== "admitted" || !canWrite) return
     send(
       frame(DocRoomFrame.sync, (encoder) =>
         syncProtocol.writeUpdate(encoder, update)
