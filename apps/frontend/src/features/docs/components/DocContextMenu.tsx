@@ -32,7 +32,16 @@ export function DocContextMenu({
     <>
       {cloneElement(children, {
         "data-popup-open": open ? "" : undefined,
-        onContextMenu: openAt,
+        // Text and links marked data-native-menu keep the browser's own
+        // menu (Copy, Open in new tab), editable or not.
+        onContextMenu: (event) => {
+          if (
+            event.target instanceof Element &&
+            event.target.closest("[data-native-menu]") !== null
+          )
+            return
+          openAt(event)
+        },
         onKeyDown: (event) => {
           children.props.onKeyDown?.(event)
           onKeyDown(event)

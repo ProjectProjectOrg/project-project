@@ -26,7 +26,9 @@ export function pastedTicketMention(
   if (!URL.canParse(text)) return null
   const url = new URL(text)
   if (url.origin !== origin) return null
-  const [, org, slug, id] = TICKET_PATH.exec(decodeURI(url.pathname)) ?? []
+  // Slugs and keys are URL-safe, so the path is matched as it is: nothing
+  // to decode, and a malformed escape just doesn't match.
+  const [, org, slug, id] = TICKET_PATH.exec(url.pathname) ?? []
   if (org !== scope.orgSlug || slug === undefined || !isTicketId(id))
     return null
   return formatTicketMentionId({

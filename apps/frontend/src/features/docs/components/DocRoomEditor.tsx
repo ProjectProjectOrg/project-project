@@ -104,13 +104,6 @@ function RoomEditor({
   const hasInitialRoom = initial.generation !== null
   const [editor, setEditor] = useState<LexicalEditorType | null>(null)
   const body = useRef<HTMLDivElement>(null)
-  // The doc's "Make ticket" key, one of the app's hotkeys, while the cursor
-  // is in this doc's body.
-  useHotkey(
-    appHotkeys["docs.make-ticket"],
-    () => editor?.dispatchCommand(MAKE_TICKET_COMMAND, undefined),
-    { target: body, enabled: makeTicket !== undefined && editor !== null }
-  )
   const collab = useMemo(
     () =>
       editor === null
@@ -122,6 +115,17 @@ function RoomEditor({
   const [status, setStatus] = useState<DocRoomStatus>({ kind: "connecting" })
   const [canWrite, setCanWrite] = useState(hasInitialRoom && canEdit)
   const [readOnly, setReadOnly] = useState(false)
+  const writable = canWrite && canEdit && !readOnly
+  // Making a ticket edits the line, so only while the doc can be edited
+  // here: in a read-only doc the chip would never save.
+  const ticketMaking = writable ? makeTicket : undefined
+  // The doc's "Make ticket" key, one of the app's hotkeys, while the cursor
+  // is in this doc's body.
+  useHotkey(
+    appHotkeys["docs.make-ticket"],
+    () => editor?.dispatchCommand(MAKE_TICKET_COMMAND, undefined),
+    { target: body, enabled: ticketMaking !== undefined && editor !== null }
+  )
   const reload = useEffectEvent(onReload)
   const synced = useEffectEvent(onSynced)
   const edited = useEffectEvent(onEdit)
@@ -170,6 +174,7 @@ function RoomEditor({
     <div
       ref={body}
       data-doc-body
+      data-native-menu
       className="relative flex min-w-0 flex-1 flex-col py-2"
     >
       {status.kind === "offline" ? (
@@ -190,9 +195,9 @@ function RoomEditor({
       <LexicalEditor
         markdown=""
         editorRef={setEditor}
-        editable={canWrite && canEdit && !readOnly}
+        editable={writable}
         placeholder={ready ? m.project_docs_placeholder() : ""}
-        makeTicket={makeTicket}
+        makeTicket={ticketMaking}
         collab={{
           doc,
           schemaVersion: DOC_SCHEMA_VERSION,

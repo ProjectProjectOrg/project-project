@@ -113,13 +113,25 @@ const underPath = (projectId: string, docPath: string) =>
     )
   )
 
-const fits = (docPath: string, below: ReadonlyArray<{ path: string }>) =>
-  [docPath, ...below.map((row) => row.path)].every(
+const depthOf = (docPath: string) => docPath.split("/").length
+
+// Whether a doc can live at `docPath` with `below` under it. The depth
+// limit only refuses what would get deeper (`from`, where a moved doc sat
+// before): a rename, or a move that keeps or lowers the depth, still works
+// for a tree that was already deeper than the limit.
+const fits = (
+  docPath: string,
+  below: ReadonlyArray<{ path: string }>,
+  from: string | null = null
+) => {
+  const keepsDepth = from !== null && depthOf(docPath) <= depthOf(from)
+  return [docPath, ...below.map((row) => row.path)].every(
     (each) =>
       each.length <= MAX_PATH_LENGTH &&
-      each.split("/").length <= MAX_DOC_DEPTH &&
+      (keepsDepth || depthOf(each) <= MAX_DOC_DEPTH) &&
       isDocPath(each)
   )
+}
 
 export class Docs extends Context.Service<
   Docs,
@@ -336,7 +348,8 @@ const make = Effect.gen(function* () {
       docId: each.docId,
       path: renamedUnder(each.path, row.path, to)
     }))
-    if (!fits(to, moved)) return yield* new DocConflict({ kind: "too_deep" })
+    if (!fits(to, moved, row.path))
+      return yield* new DocConflict({ kind: "too_deep" })
     const hasChildren = yield* exists(childrenDir(project, row.path))
     const rename = (from: string, target: string) =>
       Effect.gen(function* () {

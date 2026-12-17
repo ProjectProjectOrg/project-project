@@ -13,6 +13,7 @@ import {
   unpinItem
 } from "@/features/pins/atoms/pins"
 import { useProjectActor } from "@/hooks/useActor"
+import { mutationErrorText } from "@/lib/mutationError"
 import { m } from "@/paraglide/messages"
 
 export function DocPinItems({
@@ -48,6 +49,23 @@ export function DocPinItems({
         {mine.pinned ? m.project_docs_unpin_mine() : m.project_docs_pin_mine()}
       </DropdownMenuItem>
     </>
+  )
+}
+
+// Why the last pin or unpin of this doc failed, if it did, for the page to
+// show: the menu that started it is already closed.
+export function useDocPinFailure(req: DocsRequest, id: DocId) {
+  const { orgSlug, slug } = req.params
+  const pins = pinsRequest(orgSlug)
+  const team = useAtomValue(pinDoc({ req, id }))
+  const pin = useAtomValue(pinItem({ req: pins, slug }))
+  const unpin = useAtomValue(
+    unpinItem({ req: pins, slug, kind: "doc", ref: id })
+  )
+  return (
+    mutationErrorText(team) ??
+    mutationErrorText(pin) ??
+    mutationErrorText(unpin)
   )
 }
 

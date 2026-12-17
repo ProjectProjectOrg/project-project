@@ -46,14 +46,20 @@ export function $ticketSource() {
 
 // A checklist item that became a ticket loses its box: the ticket's status
 // is what counts now. It moves into a bullet list of its own between the
-// checklist's items before and after it.
+// checklist's items before and after it. Its sub-items go with it: a
+// nested list is the item right after it, holding only that list.
 function $intoBullet(item: ListItemNode) {
   const list = item.getParent()
   if (!$isListNode(list) || list.getListType() !== "check") return
-  const after = item.getNextSiblings()
+  const following = item.getNextSiblings()
+  const ownEnd = following.findIndex(
+    (next) => !($isListItemNode(next) && $isListNode(next.getFirstChild()))
+  )
+  const own = ownEnd === -1 ? following : following.slice(0, ownEnd)
+  const after = following.slice(own.length)
   const bullets = $createListNode("bullet")
   list.insertAfter(bullets)
-  bullets.append(item)
+  bullets.append(item, ...own)
   item.setChecked(undefined)
   if (after.length > 0)
     bullets.insertAfter($createListNode("check").append(...after))

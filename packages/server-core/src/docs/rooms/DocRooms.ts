@@ -338,6 +338,32 @@ const make = Effect.gen(function* () {
     )
   }
 
+  const storedRoom = (project: DocProject, id: DocId) =>
+    db
+      .select()
+      .from(docRoom)
+      .where(
+        and(eq(docRoom.projectId, project.projectId), eq(docRoom.docId, id))
+      )
+      .pipe(Effect.orDie)
+
+  // A stored room as the server serves it, and whether its file changed on
+  // disk since it was saved.
+  const fromRow = (
+    row: typeof docRoom.$inferSelect,
+    body: Readonly<{ content: string; fileHash: string }>
+  ) => {
+    const prepared = prepareYRoom(row.state, { incarnation: row.incarnation })
+    return {
+      state: prepared.changed ? prepared.write.state : row.state,
+      incarnation: row.incarnation,
+      seedContract: row.seedContract,
+      version: row.version,
+      fileHash: row.fileHash,
+      changedOnDisk: body.fileHash === row.fileHash ? null : body
+    }
+  }
+
   const seedRoom = Effect.fn("DocRooms.seedRoom")(function* (
     project: DocProject,
     id: DocId,
@@ -345,7 +371,7 @@ const make = Effect.gen(function* () {
   ) {
     const state = yield* editor.seed(body.content)
     const incarnation = yield* random.uuidV4()
-    yield* db
+    const inserted = yield* db
       .insert(docRoom)
       .values({
         projectId: project.projectId,
@@ -356,7 +382,14 @@ const make = Effect.gen(function* () {
         version: 1,
         fileHash: body.fileHash
       })
+      .onConflictDoNothing()
+      .returning({ docId: docRoom.docId })
       .pipe(Effect.orDie)
+    // Another server seeded it first: serve theirs, so there's one room.
+    if (inserted.length === 0) {
+      const [row] = yield* storedRoom(project, id)
+      if (row !== undefined) return fromRow(row, body)
+    }
     return {
       state,
       incarnation,
@@ -372,23 +405,9 @@ const make = Effect.gen(function* () {
     id: DocId
   ) {
     const body = yield* docs.readBody(project, id)
-    const [row] = yield* db
-      .select()
-      .from(docRoom)
-      .where(
-        and(eq(docRoom.projectId, project.projectId), eq(docRoom.docId, id))
-      )
-      .pipe(Effect.orDie)
+    const [row] = yield* storedRoom(project, id)
     if (row === undefined) return yield* seedRoom(project, id, body)
-    const prepared = prepareYRoom(row.state, { incarnation: row.incarnation })
-    return {
-      state: prepared.changed ? prepared.write.state : row.state,
-      incarnation: row.incarnation,
-      seedContract: row.seedContract,
-      version: row.version,
-      fileHash: row.fileHash,
-      changedOnDisk: body.fileHash === row.fileHash ? null : body
-    }
+    return fromRow(row, body)
   })
 
   const open = (project: DocProject, id: DocId) =>

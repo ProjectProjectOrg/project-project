@@ -340,6 +340,62 @@ describe.skipIf(!databaseUrl)("Docs", () => {
     )
   )
 
+  it.effect(
+    "renames a doc in a tree already deeper than the limit, but won't move it deeper",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const fs = yield* FileSystem.FileSystem
+          const outer = yield* docs.create({
+            parentId: null,
+            title: "Deep outer",
+            content: ""
+          })
+          const top = yield* docs.create({
+            parentId: null,
+            title: "Deep top",
+            content: ""
+          })
+          const middle = yield* docs.create({
+            parentId: top.id,
+            title: "Deep middle",
+            content: ""
+          })
+          yield* docs.create({
+            parentId: middle.id,
+            title: "Deep bottom",
+            content: ""
+          })
+          // Four deep, as a tree from before the limit (or edited by hand)
+          // can be: outer / top / middle / bottom.
+          yield* fs.makeDirectory(join(docsDir, "deep-outer"), {
+            recursive: true
+          })
+          yield* fs.rename(
+            join(docsDir, "deep-top.md"),
+            join(docsDir, "deep-outer", "deep-top.md")
+          )
+          yield* fs.rename(
+            join(docsDir, "deep-top"),
+            join(docsDir, "deep-outer", "deep-top")
+          )
+          yield* docs.rebuildIndex(scope)
+
+          const renamed = yield* docs.rename(top.id, { title: "Deep renamed" })
+          expect(renamed.title).toBe("Deep renamed")
+          const other = yield* docs.create({
+            parentId: null,
+            title: "Deep other",
+            content: ""
+          })
+          expect(
+            yield* Effect.flip(docs.move(outer.id, { parentId: other.id }))
+          ).toEqual(new DocConflict({ kind: "too_deep" }))
+        })
+      )
+  )
+
   it.effect("never overwrites a file that isn't in the index when moving", () =>
     run(
       Effect.gen(function* () {

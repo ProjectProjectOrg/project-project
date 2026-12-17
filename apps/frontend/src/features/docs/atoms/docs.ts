@@ -9,9 +9,11 @@ import type {
   RenameDocInput
 } from "@pp/shared"
 import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
+import { Api } from "@/api/Api"
 import { Keys, projectScope } from "@/api/keys"
 import { query } from "@/api/query"
 import { viewMutation } from "@/api/viewMutation"
@@ -61,6 +63,20 @@ const docQuery = (req: DocRequest) =>
     params: req.params,
     reactivityKeys: [Keys.doc(docsScope(req), req.params.id)]
   })
+
+// The doc's room as it is right now, for the editor to start from. A new
+// atom on every call, so it's never served from a cache or a saved
+// snapshot: starting from an old state would let someone type into text
+// that's already gone.
+export const roomSnapshot = (orgSlug: string, slug: string, id: DocId) =>
+  Api.runtime.atom(
+    Effect.gen(function* () {
+      const client = yield* Api
+      return yield* client.docs.roomSnapshot({
+        params: { orgSlug, slug, id }
+      })
+    })
+  )
 
 export const docFor = Atom.family((req: DocRequest) =>
   Atom.optimistic(docQuery(req))

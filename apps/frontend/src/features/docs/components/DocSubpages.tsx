@@ -78,7 +78,7 @@ export function DocSubpages({
       )}
       <DisclosurePanel>
         <ListHoverScope className="pt-2 [--list-lead-gap:var(--list-row-gap)] [--list-lead:0px]">
-          <div className={listGridClassName}>
+          <div data-native-menu className={listGridClassName}>
             {subpages.map((doc) => (
               <DocRow key={doc.id} doc={doc} parents={[]} now={now} />
             ))}

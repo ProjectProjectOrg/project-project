@@ -35,6 +35,13 @@ describe("pastedTicketMention", () => {
     ).toBeNull()
     expect(
       pastedTicketMention(
+        `${origin}/orgs/acme/projects/web/tickets/%E0%A4%A`,
+        scope,
+        origin
+      )
+    ).toBeNull()
+    expect(
+      pastedTicketMention(
         "https://elsewhere.dev/orgs/acme/projects/web/tickets/AV-9",
         scope,
         origin

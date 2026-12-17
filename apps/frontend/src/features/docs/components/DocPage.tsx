@@ -19,7 +19,10 @@ import { currentUserId } from "@/features/auth/atoms/auth"
 import { docFor, docRequest, docsRequest } from "@/features/docs/atoms/docs"
 import { DocRoomEditor } from "@/features/docs/components/DeferredDocRoomEditor"
 import { DocContextMenu } from "@/features/docs/components/DocContextMenu"
-import { DocPinItems } from "@/features/docs/components/DocPinItems"
+import {
+  DocPinItems,
+  useDocPinFailure
+} from "@/features/docs/components/DocPinItems"
 import { DocPresenceStack } from "@/features/docs/components/DocPresenceStack"
 import { DocProperties } from "@/features/docs/components/DocProperties"
 import { DocSubpages } from "@/features/docs/components/DocSubpages"
@@ -83,6 +86,7 @@ function LoadedDoc({ id }: Readonly<{ id: DocId }>) {
 }
 
 function DocView({ doc }: Readonly<{ doc: Doc }>) {
+  const { room } = routeApi.useLoaderData()
   const { orgSlug, slug } = useProjectRoute()
   const project = useProject()
   const userId = useAtomValue(currentUserId)
@@ -92,6 +96,7 @@ function DocView({ doc }: Readonly<{ doc: Doc }>) {
     mode: "promiseExit"
   })
   const [ticketFailure, setTicketFailure] = useState<string | null>(null)
+  const pinFailure = useDocPinFailure(docsRequest(orgSlug, slug), doc.id)
   // A line of the doc becomes a ticket that says where it came from.
   const makeTicket =
     canEdit && actor.call("tickets", "create")
@@ -178,10 +183,16 @@ function DocView({ doc }: Readonly<{ doc: Doc }>) {
         >
           <main className="flex min-w-0 flex-col">
             <DocSubpages id={doc.id} canEdit={canEdit} />
-            {ticketFailure === null ? null : (
-              <p role="alert" className="pb-2 text-body text-destructive">
-                {ticketFailure}
-              </p>
+            {[ticketFailure, pinFailure].map((failure) =>
+              failure === null ? null : (
+                <p
+                  key={failure}
+                  role="alert"
+                  className="pb-2 text-body text-destructive"
+                >
+                  {failure}
+                </p>
+              )
             )}
             <MentionScopeProvider
               scope={{
@@ -194,7 +205,7 @@ function DocView({ doc }: Readonly<{ doc: Doc }>) {
               {userId === undefined ? null : (
                 <DocRoomEditor
                   url={`${scheme}://${window.location.host}/api/orgs/${orgSlug}/projects/${slug}/docs/${doc.id}/room`}
-                  initialRoom={doc.room ?? null}
+                  initialRoom={room}
                   userId={userId}
                   members={people}
                   canEdit={canEdit}
