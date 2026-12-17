@@ -19,7 +19,9 @@ export function DocTitle({
   return canEdit ? (
     <EditableTitle key={doc.title} doc={doc} />
   ) : (
-    <h1 className="min-w-0 truncate">{doc.title}</h1>
+    <h1 className="min-w-0 truncate text-display-compact font-semibold">
+      {doc.title}
+    </h1>
   )
 }
 
@@ -69,7 +71,7 @@ function EditableTitle({ doc }: Readonly<{ doc: Doc }>) {
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
-      <h1 className="min-w-0">
+      <h1 className="min-w-0 text-display-compact font-semibold">
         <input
           ref={input}
           aria-label={m.project_docs_rename()}
@@ -83,6 +85,12 @@ function EditableTitle({ doc }: Readonly<{ doc: Doc }>) {
             if (event.key === "Enter") {
               event.preventDefault()
               event.currentTarget.blur()
+              event.currentTarget
+                .closest("[data-doc-page]")
+                ?.querySelector<HTMLElement>(
+                  "[data-doc-body] [contenteditable='true']"
+                )
+                ?.focus()
             }
             if (event.key === "Escape") {
               event.preventDefault()

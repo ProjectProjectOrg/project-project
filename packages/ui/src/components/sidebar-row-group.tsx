@@ -72,7 +72,7 @@ const reorderPast = (
   return moved
 }
 
-const presence = {
+export const rowPresence = {
   initial: "hidden",
   animate: "shown",
   exit: "gone",
@@ -140,7 +140,7 @@ function SidebarRowGroup({
             key={key}
             layout={reduce ? false : "position"}
             transition={transitions.layout}
-            {...presence}
+            {...rowPresence}
           >
             {rows(key)}
           </motion.div>
@@ -193,7 +193,7 @@ function SidebarRowGroup({
             key={key}
             layout={reduce ? false : "position"}
             transition={transitions.layout}
-            {...presence}
+            {...rowPresence}
           >
             {rows(key)}
           </motion.div>
@@ -265,7 +265,7 @@ function SortableRow({
       dragSnapToOrigin
       layout="position"
       transition={reduce ? { duration: 0 } : transitions.layout}
-      {...presence}
+      {...rowPresence}
       // Mouse and pen drag; a finger scrolls the list instead.
       onPointerDown={(event) => {
         if (event.pointerType !== "touch") controls.start(event)

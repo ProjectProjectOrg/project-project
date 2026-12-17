@@ -1,13 +1,13 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react"
 import { ProjectPolicy } from "@pp/access/policies"
 import { DocId, DocTitle, type DocTree, type Project } from "@pp/shared"
-import { FilePlus2 } from "@pp/ui/icons"
+import { Button } from "@pp/ui/button"
+import { Plus } from "@pp/ui/icons"
 import {
   SidebarBack,
   SidebarNote,
   SidebarPanelBody,
-  SidebarPanelHeader,
-  SidebarRowAction
+  SidebarPanelHeader
 } from "@pp/ui/sidebar"
 import { Link, useNavigate, useParams } from "@tanstack/react-router"
 import * as Option from "effect/Option"
@@ -32,6 +32,7 @@ import {
   DocTreeItems,
   useDocDrop
 } from "@/features/docs/components/docs-tree/DocTreeItem"
+import { PinnedDocs } from "@/features/docs/components/docs-tree/PinnedDocs"
 import { useCreateDoc } from "@/features/docs/hooks/useCreateDoc"
 import {
   ancestorsOf,
@@ -80,12 +81,16 @@ function DocsPanel({ req }: Readonly<{ req: DocsRequest }>) {
         title={m.project_docs_title()}
         trailing={
           tree.canWrite ? (
-            <SidebarRowAction
-              label={m.project_docs_new_doc()}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="-my-1"
+              aria-label={m.project_docs_new_doc()}
               onClick={() => tree.createDoc(null)}
             >
-              <FilePlus2 />
-            </SidebarRowAction>
+              <Plus aria-hidden />
+            </Button>
           ) : undefined
         }
       />
@@ -96,6 +101,7 @@ function DocsPanel({ req }: Readonly<{ req: DocsRequest }>) {
               {m.project_docs_load_error_title()}
             </SidebarNote>
           ) : null}
+          <PinnedDocs />
           <DocTreeItems nodes={nodes} />
           {Result.isSuccess(result) && nodes.length === 0 ? (
             <SidebarNote>{m.project_docs_empty()}</SidebarNote>
@@ -131,7 +137,9 @@ function useDocsTreeState(req: DocsRequest, docs: DocTree) {
   const [renaming, setRenaming] = useState<DocsRenaming | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const opened = new Set(
-    activeId === null ? [] : ancestorsOf(docs, activeId).map((doc) => doc.id)
+    activeId === null
+      ? []
+      : [...ancestorsOf(docs, activeId).map((doc) => doc.id), activeId]
   )
   const isOpen = (id: DocId) => toggled.get(id) ?? opened.has(id)
   const open = (id: DocId) =>

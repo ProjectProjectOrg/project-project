@@ -10,6 +10,7 @@ import { AttachmentExtension } from "./attachments/attachment-extension"
 import { SyncedBlockExtension } from "./blocks/synced-block-node"
 import { TicketBlockExtension } from "./blocks/ticket-block-extension"
 import { TicketBlockMarkdownExtension } from "./blocks/ticket-block-markdown"
+import { ChecklistItemNode } from "./checklist-item-node"
 import { FigmaExtension } from "./figma/figma-extension"
 import { MarkdownExtension } from "./markdown-extension"
 import { MentionExtension } from "./mentions/mention-extension"
@@ -24,6 +25,10 @@ export const DocNodesExtension = defineExtension({
   onError: (error) => {
     throw error
   },
+  // The browser's list items are its own checklist node (it draws the
+  // checkbox), so a doc written there holds them: the server has to know
+  // the type to read the doc and save it.
+  nodes: [ChecklistItemNode],
   dependencies: [
     MarkdownExtension,
     RichTextExtension,

@@ -2,6 +2,12 @@ import * as Schema from "effect/Schema"
 
 export const DocRoomFrame = { sync: 0, awareness: 1, control: 2 } as const
 
+export const DocRoomSnapshot = Schema.Struct({
+  state: Schema.Uint8ArrayFromBase64,
+  generation: Schema.String
+})
+export type DocRoomSnapshot = typeof DocRoomSnapshot.Type
+
 export const DocRoomHandshake = Schema.Struct({
   v: Schema.Literal(1),
   generation: Schema.NullOr(Schema.String),

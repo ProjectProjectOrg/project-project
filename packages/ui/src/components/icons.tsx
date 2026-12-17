@@ -208,6 +208,7 @@ import {
   TextBoldIcon,
   TextFontIcon,
   TextIcon,
+  Ticket01Icon,
   TextItalicIcon,
   TextStrikethroughIcon,
   Tick02Icon,
@@ -781,6 +782,7 @@ export const Upload = icon(Upload01Icon, "Upload")
 export const User = icon(UserIcon, "User")
 export const UserCheck = icon(UserCheck01Icon, "UserCheck")
 export const UserMinus = icon(UserMinus01Icon, "UserMinus")
+export const Ticket = icon(Ticket01Icon, "Ticket")
 export const UserPlus = icon(UserAdd01Icon, "UserPlus")
 export const UserRound = icon(UserIcon, "UserRound")
 export const Users = icon(UserMultipleIcon, "Users")

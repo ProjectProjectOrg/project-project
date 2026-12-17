@@ -1,5 +1,5 @@
 import { ProjectPolicy } from "@pp/access/policies"
-import { FilePlus2 } from "@pp/ui/icons"
+import { Plus } from "@pp/ui/icons"
 
 import { Command } from "@/features/command-menu/lib/commands"
 import { createUntitledDoc } from "@/features/docs/lib/createUntitledDoc"
@@ -10,7 +10,7 @@ export const docCommands: ReadonlyArray<Command> = [
     id: "doc.create",
     group: "create",
     label: m.project_docs_command_create,
-    icon: FilePlus2,
+    icon: Plus,
     tool: "create_doc",
     keywords: ["new", "add", "page", "documentation", "wiki"],
     when: ({ projectSlug, projectActor }) =>

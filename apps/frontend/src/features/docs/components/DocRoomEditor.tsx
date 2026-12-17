@@ -1,29 +1,48 @@
 import { getExtensionDependencyFromEditor } from "@lexical/extension"
 import { createYDoc, YCollabExtension } from "@lexical/y"
+import type { DocRoomSnapshot } from "@pp/shared"
 import { DOC_SCHEMA_VERSION } from "@pp/ui/editor/doc-nodes"
 import { LexicalEditor } from "@pp/ui/editor/lexical-editor"
+import { MAKE_TICKET_COMMAND } from "@pp/ui/editor/make-ticket"
+import { useHotkey } from "@tanstack/react-hotkeys"
 import { $getRoot, type LexicalEditor as LexicalEditorType } from "lexical"
-import { useEffect, useEffectEvent, useMemo, useState } from "react"
+import {
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps
+} from "react"
 
 import { DocPresence } from "@/features/docs/components/DocPresence"
 import {
   connectDocRoom,
   type DocRoomStatus
 } from "@/features/docs/lib/docRoomConnection"
+import { appHotkeys } from "@/lib/appHotkeys"
 import { m } from "@/paraglide/messages"
 
 type Member = Parameters<typeof DocPresence>[0]["members"][number]
 
 export function DocRoomEditor({
   url,
+  initialRoom,
   userId,
   members,
-  canEdit
+  canEdit,
+  onEdit,
+  onHere,
+  makeTicket
 }: Readonly<{
   url: string
+  initialRoom: DocRoomSnapshot | null
   userId: string
   members: ReadonlyArray<Member>
   canEdit: boolean
+  onEdit: () => void
+  onHere: (members: ReadonlyArray<Member>) => void
+  makeTicket: ComponentProps<typeof LexicalEditor>["makeTicket"]
 }>) {
   const [mount, setMount] = useState(0)
   const [unsent, setUnsent] = useState<string | null>(null)
@@ -35,9 +54,13 @@ export function DocRoomEditor({
       <RoomEditor
         key={mount}
         url={url}
+        initialRoom={mount === 0 ? initialRoom : null}
         userId={userId}
         members={members}
         canEdit={canEdit}
+        onEdit={onEdit}
+        onHere={onHere}
+        makeTicket={makeTicket}
         onReload={(text) => {
           if (text !== null) setUnsent(text)
           setMount((count) => count + 1)
@@ -52,21 +75,35 @@ export function DocRoomEditor({
 
 function RoomEditor({
   url,
+  initialRoom,
   userId,
   members,
   canEdit,
+  onEdit,
+  onHere,
+  makeTicket,
   onReload,
   onSynced
 }: Readonly<{
   url: string
+  initialRoom: DocRoomSnapshot | null
   userId: string
   members: ReadonlyArray<Member>
   canEdit: boolean
+  onEdit: () => void
+  onHere: (members: ReadonlyArray<Member>) => void
+  makeTicket: ComponentProps<typeof LexicalEditor>["makeTicket"]
   onReload: (unsent: string | null) => void
   onSynced: (text: string) => void
 }>) {
-  const [doc] = useState(() => createYDoc())
+  const [initial] = useState(() => ({
+    doc: createYDoc(initialRoom?.state),
+    generation: initialRoom?.generation ?? null
+  }))
+  const { doc } = initial
+  const hasInitialRoom = initial.generation !== null
   const [editor, setEditor] = useState<LexicalEditorType | null>(null)
+  const body = useRef<HTMLDivElement>(null)
   const collab = useMemo(
     () =>
       editor === null
@@ -76,9 +113,22 @@ function RoomEditor({
     [editor]
   )
   const [status, setStatus] = useState<DocRoomStatus>({ kind: "connecting" })
-  const [canWrite, setCanWrite] = useState(false)
+  const [canWrite, setCanWrite] = useState(hasInitialRoom && canEdit)
+  const [readOnly, setReadOnly] = useState(false)
+  const writable = canWrite && canEdit && !readOnly
+  // Making a ticket edits the line, so only while the doc can be edited
+  // here: in a read-only doc the chip would never save.
+  const ticketMaking = writable ? makeTicket : undefined
+  // The doc's "Make ticket" key, one of the app's hotkeys, while the cursor
+  // is in this doc's body.
+  useHotkey(
+    appHotkeys["docs.make-ticket"],
+    () => editor?.dispatchCommand(MAKE_TICKET_COMMAND, undefined),
+    { target: body, enabled: ticketMaking !== undefined && editor !== null }
+  )
   const reload = useEffectEvent(onReload)
   const synced = useEffectEvent(onSynced)
+  const edited = useEffectEvent(onEdit)
 
   useEffect(() => {
     if (collab === null) return undefined
@@ -87,6 +137,7 @@ function RoomEditor({
       doc,
       collab,
       presence: { userId },
+      initialGeneration: initial.generation,
       onStatus: (next) => {
         setStatus(next)
         if (next.kind !== "synced") return
@@ -97,22 +148,35 @@ function RoomEditor({
       },
       onReload: reload
     })
-  }, [collab, doc, editor, url, userId])
+  }, [collab, doc, editor, initial.generation, url, userId])
+
+  const ready = hasInitialRoom || status.kind === "synced"
+  useEffect(() => {
+    if (!ready) return undefined
+    const changed = () => edited()
+    doc.on("update", changed)
+    return () => doc.off("update", changed)
+  }, [doc, ready])
 
   if (status.kind === "deleted")
     return (
-      <p className="px-3 py-2 text-muted-foreground">
+      <p className="py-2 text-muted-foreground">
         {m.project_docs_room_deleted()}
       </p>
     )
   if (status.kind === "refused")
     return (
-      <p className="px-3 py-2 text-muted-foreground">
+      <p className="py-2 text-muted-foreground">
         {m.project_docs_room_refused()}
       </p>
     )
   return (
-    <div className="relative min-w-0 px-3 py-2">
+    <div
+      ref={body}
+      data-doc-body
+      data-native-menu
+      className="relative flex min-w-0 flex-1 flex-col py-2"
+    >
       {status.kind === "offline" ? (
         <p className="mb-2 text-caption text-muted-foreground">
           {m.project_docs_room_offline()}
@@ -123,19 +187,32 @@ function RoomEditor({
           editor={editor}
           collab={collab}
           awareness={status.awareness}
+          userId={userId}
           members={members}
+          onHere={onHere}
         />
       ) : null}
       <LexicalEditor
         markdown=""
         editorRef={setEditor}
-        editable={canWrite && canEdit}
-        placeholder={m.project_docs_placeholder()}
+        editable={writable}
+        placeholder={ready ? m.project_docs_placeholder() : ""}
+        makeTicket={ticketMaking}
         collab={{
           doc,
           schemaVersion: DOC_SCHEMA_VERSION,
-          synced: false,
-          onStatus: () => {}
+          synced: hasInitialRoom,
+          onStatus: (next) => setReadOnly(next.kind === "readonly")
+        }}
+      />
+      <div
+        aria-hidden
+        className="min-h-96 flex-1 cursor-text"
+        onMouseDown={(event) => {
+          if (editor === null || !editor.isEditable()) return
+          event.preventDefault()
+          editor.update(() => $getRoot().selectEnd())
+          editor.focus()
         }}
       />
     </div>

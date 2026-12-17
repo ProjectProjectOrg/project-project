@@ -1,6 +1,10 @@
+import { $convertFromMarkdownString } from "@lexical/mdast"
+import { seedYState } from "@lexical/y/headless"
 import * as Y from "@y/y"
 import { describe, expect, it } from "vitest"
 
+import { ChecklistItemExtension } from "../checklist-item-node"
+import { DOC_SCHEMA_VERSION, DocNodesExtension } from "../doc-nodes"
 import { editDoc, readDoc, seedDoc } from "./headless"
 
 describe("editDoc", () => {
@@ -40,5 +44,20 @@ describe("editDoc", () => {
     expect(readDoc(Y.encodeStateAsUpdate(merged))).toBe(
       "The quick brown fox jumps over the dog."
     )
+  })
+})
+
+describe("readDoc", () => {
+  it("reads lists written in the browser, whose items are its own checklist node", () => {
+    const markdown = "- [ ] Write the release notes\n- [ ] Ship"
+    const fromBrowser = seedYState(
+      {
+        schemaVersion: DOC_SCHEMA_VERSION,
+        extensions: [DocNodesExtension, ChecklistItemExtension],
+        onWarn: null
+      },
+      () => $convertFromMarkdownString(markdown)
+    )
+    expect(readDoc(fromBrowser)).toBe(readDoc(seedDoc(markdown)))
   })
 })

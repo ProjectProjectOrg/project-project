@@ -18,6 +18,20 @@ import {
   figmaTicketLinksRequest
 } from "@/features/figma/atoms/figma"
 import { useLinkPreview } from "@/features/link-previews/hooks/useLinkPreview"
+import { orgMembers, orgRequest } from "@/features/organizations/atoms/orgs"
+import {
+  statusesFor,
+  statusesRequest
+} from "@/features/projects/atoms/projectStatuses"
+import {
+  ticketSummary,
+  ticketSummaryRequest
+} from "@/features/tickets/atoms/ticketSummary"
+import {
+  PRIORITY_LABELS,
+  PRIORITY_META
+} from "@/features/tickets/lib/priorityMeta"
+import { statusMetaFor } from "@/features/tickets/lib/ticketMeta"
 import { usePagedSearch } from "@/hooks/usePagedSearch"
 import { deferredComponent } from "@/lib/deferredComponent"
 
@@ -109,6 +123,52 @@ const FigmaLinks: EditorServices["FigmaLinks"] = ({ target, children }) => {
   })
 }
 
+// A ticket chip's status (the project's own statuses) and first assignee
+// (anyone in the org), from the ticket's summary.
+const TicketChip: EditorServices["TicketChip"] = ({
+  ticketId,
+  scope,
+  children
+}) => {
+  const summary = useAtomValue(
+    ticketSummary(ticketSummaryRequest(scope.orgSlug, scope.slug, ticketId))
+  )
+  const statuses = useAtomValue(
+    statusesFor(statusesRequest(scope.orgSlug, scope.slug))
+  )
+  const people = useAtomValue(orgMembers(orgRequest(scope.orgSlug)))
+  if (!AsyncResult.isSuccess(summary) || summary.value === null)
+    return children(null)
+  const ticket = summary.value
+  const status = statusMetaFor(
+    ticket.status,
+    AsyncResult.isSuccess(statuses) ? statuses.value : []
+  )
+  const assigneeId = ticket.assignees[0]
+  const person = AsyncResult.isSuccess(people)
+    ? people.value.members.find((member) => member.userId === assigneeId)
+    : undefined
+  return children({
+    title: ticket.title,
+    status: { label: status.label, icon: status.icon, color: status.color },
+    priority: {
+      label: PRIORITY_LABELS[ticket.priority](),
+      icon: PRIORITY_META[ticket.priority].icon,
+      className: PRIORITY_META[ticket.priority].className
+    },
+    assignee:
+      assigneeId === undefined
+        ? null
+        : {
+            id: assigneeId,
+            name: person?.name ?? null,
+            email: person?.email ?? null,
+            image: person?.image ?? null
+          },
+    archived: ticket.archivedAt !== null
+  })
+}
+
 const renderPdf = (url: string) =>
   import("./lexical/pdfSpread").then(({ renderPdfSpread }) =>
     renderPdfSpread(url)
@@ -143,6 +203,7 @@ export function AppEditorServices({
             scope={scope}
           />
         ),
+        TicketChip,
         LinkPreview,
         AttachmentUpload,
         FigmaLinks,

@@ -78,7 +78,13 @@ export function CommentsSection({
 
   return (
     <MentionScopeProvider
-      scope={{ orgSlug, slug, members: project.members, involved }}
+      scope={{
+        orgSlug,
+        slug,
+        members: project.members,
+        involved,
+        projectKey: project.key
+      }}
     >
       <section className="flex flex-col gap-3 [--fs-body:13px] [--lh-body:20px] [--text-body--line-height:20px] [--text-body:13px]">
         <div className="flex items-center gap-1 pl-(--ticket-box-offset)">

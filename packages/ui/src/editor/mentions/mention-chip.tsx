@@ -5,6 +5,7 @@ import {
   type MentionType
 } from "@pp/shared"
 import * as Schema from "effect/Schema"
+import type { ReactElement } from "react"
 
 import { Badge } from "../../components/badge"
 import {
@@ -13,8 +14,17 @@ import {
   HoverCardTrigger
 } from "../../components/hover-card"
 import { MessageSquare } from "../../components/icons"
+import { ItemLink } from "../../components/item-link"
+import {
+  ListRow,
+  ListRowTitle,
+  listGridClassName
+} from "../../components/list-row"
 import { MemberAvatar } from "../../components/member-avatar"
-import { useEditorServices } from "../services"
+import { StatusGlyph } from "../../components/status-glyph"
+import { TicketKey } from "../../components/ticket-key"
+import { cn } from "../../lib/utils"
+import { useEditorServices, type TicketChipView } from "../services"
 import { useInAppLink } from "../use-in-app-link"
 import { useMentionScope } from "./scope"
 
@@ -23,15 +33,18 @@ const isTicketId = Schema.is(TicketId)
 export function MentionChip({
   type,
   id,
-  label
+  label,
+  layout = "inline"
 }: {
   type: MentionType
   id: string
   label: string
+  // "row" for a ticket alone on its line: it shows as the ticket's row.
+  layout?: "inline" | "row"
 }) {
   const scope = useMentionScope()
   const linkRef = useInAppLink()
-  const { mentionHref, renderTicketPreview, renderCommentPreview } =
+  const { mentionHref, renderTicketPreview, renderCommentPreview, TicketChip } =
     useEditorServices()
   if (type === "user") {
     const member = scope?.members?.find((m) => m.id === id)
@@ -86,10 +99,15 @@ export function MentionChip({
       ? scope
       : { orgSlug: scope.orgSlug, slug: target.projectSlug }
 
+  const href =
+    comment === null
+      ? mentionHref.ticket(ticketScope, ticketId)
+      : `${mentionHref.ticket(ticketScope, ticketId)}#${encodeURIComponent(comment.commentId)}`
+
   // The ticket's peek is a hover card, drawn by the tooltip host like every
   // other hover, so it glides in from a tooltip and back. The chip stays a
   // link to the ticket (or the comment).
-  return (
+  const chip = (
     <span className="inline-chip inline-flex">
       <HoverCard>
         <HoverCardTrigger
@@ -100,11 +118,7 @@ export function MentionChip({
               className="tabular-nums"
               render={
                 <a
-                  href={
-                    comment === null
-                      ? mentionHref.ticket(ticketScope, ticketId)
-                      : `${mentionHref.ticket(ticketScope, ticketId)}#${encodeURIComponent(comment.commentId)}`
-                  }
+                  href={href}
                   ref={linkRef}
                   onMouseDown={(e) => e.preventDefault()}
                 />
@@ -113,10 +127,20 @@ export function MentionChip({
           }
           contentEditable={false}
         >
-          {type === "comment" && (
-            <MessageSquare className="size-3" strokeWidth={1.75} aria-hidden />
+          {type === "comment" ? (
+            <>
+              <MessageSquare
+                className="size-3"
+                strokeWidth={1.75}
+                aria-hidden
+              />
+              {ticketId}
+            </>
+          ) : (
+            <TicketChip ticketId={ticketId} scope={ticketScope}>
+              {(view) => <TicketChipBody ticketId={ticketId} view={view} />}
+            </TicketChip>
           )}
-          {ticketId}
         </HoverCardTrigger>
         <HoverCardContent className="w-80 p-3">
           {comment === null
@@ -126,4 +150,126 @@ export function MentionChip({
       </HoverCard>
     </span>
   )
+  if (type !== "ticket" || layout === "inline") return chip
+  // Alone on its line, the ticket shows as its row, like in a ticket list;
+  // the chip stands in while it loads, or when it's gone.
+  return (
+    <TicketChip ticketId={ticketId} scope={ticketScope}>
+      {(view) =>
+        view === null ? (
+          chip
+        ) : (
+          <TicketRow
+            ticketId={ticketId}
+            view={view}
+            link={
+              <a
+                href={href}
+                ref={linkRef}
+                onMouseDown={(e) => e.preventDefault()}
+              />
+            }
+          />
+        )
+      }
+    </TicketChip>
+  )
 }
+
+// The ticket list's row, from the same parts: status, priority, key, title
+// and the first assignee with their name. No selection column, and the
+// status glyph hangs on the text's edge: the row reaches out by its padding,
+// gap and the glyph's inset in its cell, so the text around it lines up.
+function TicketRow({
+  ticketId,
+  view,
+  link
+}: Readonly<{ ticketId: TicketId; view: TicketChipView; link: ReactElement }>) {
+  const Priority = view.priority.icon
+  // An inline-block filling its line, not a block: a list's bullet lines up
+  // with the row's text, and the line around it keeps a text line for the
+  // cursor (prose.css).
+  return (
+    <span data-ticket-row className="inline-block w-full align-middle">
+      <div
+        className={cn(
+          listGridClassName,
+          // oxlint-disable-next-line shadcn/no-arbitrary-values -- the row's edge to its status glyph
+          "-ml-[calc(var(--list-pad-start)+var(--list-row-gap)+(var(--list-icon)-1rem)/2)] [--list-lead-gap:var(--list-row-gap)] [--list-lead:0px]"
+        )}
+        contentEditable={false}
+      >
+        <ListRow
+          link={
+            <ItemLink render={link} aria-label={`${ticketId} ${view.title}`} />
+          }
+          status={
+            <>
+              <StatusGlyph icon={view.status.icon} color={view.status.color} />
+              <span className="sr-only">{view.status.label}</span>
+            </>
+          }
+          priority={
+            <>
+              <Priority
+                aria-hidden
+                className={cn("size-3.5", view.priority.className)}
+                strokeWidth={1.75}
+              />
+              <span className="sr-only">{view.priority.label}</span>
+            </>
+          }
+          ticketKey={<TicketKey value={ticketId} />}
+          title={
+            <ListRowTitle
+              className={view.archived ? "line-through" : undefined}
+            >
+              {view.title}
+            </ListRowTitle>
+          }
+          assignee={
+            view.assignee === null ? undefined : (
+              <span className="flex items-center gap-1.5 text-caption">
+                <MemberAvatar member={view.assignee} size={20} />
+                {firstName(view.assignee)}
+              </span>
+            )
+          }
+        />
+      </div>
+    </span>
+  )
+}
+
+// A ticket chip reads "◔ AV-9 · Mira": its status, key and first assignee,
+// live. Below 24px an avatar needs its name beside it, so the first name
+// goes with it. Until the ticket loads, or when it's gone, the key stands
+// alone; an archived ticket's key is struck through.
+function TicketChipBody({
+  ticketId,
+  view
+}: Readonly<{ ticketId: TicketId; view: TicketChipView | null }>) {
+  if (view === null) return ticketId
+  return (
+    <>
+      <StatusGlyph
+        icon={view.status.icon}
+        color={view.status.color}
+        className="size-3.5"
+      />
+      <span className="sr-only">{view.status.label}</span>
+      <span className={view.archived ? "line-through" : undefined}>
+        {ticketId}
+      </span>
+      {view.assignee !== null && (
+        <>
+          <MemberAvatar member={view.assignee} size={16} />
+          <span>{firstName(view.assignee)}</span>
+        </>
+      )}
+    </>
+  )
+}
+
+const firstName = (member: NonNullable<TicketChipView["assignee"]>) =>
+  (member.name ?? member.email ?? "").split(/[\s@]/)[0]

@@ -1,12 +1,12 @@
 import { createDOMRange, createRectsFromDOMRange } from "@lexical/selection"
 import type { YCollabBinding, YCursor } from "@lexical/y"
 import { avatarColor } from "@pp/ui/lib/avatarColor"
-import { MemberAvatar, type AvatarSubject } from "@pp/ui/member-avatar"
+import type { AvatarSubject } from "@pp/ui/member-avatar"
 import type { Awareness } from "@y/protocols/awareness"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import type { LexicalEditor } from "lexical"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useRef, useState } from "react"
 
 type Peer = Readonly<{
   clientId: number
@@ -58,23 +58,33 @@ const locate = (
     }
   })
 
+// Other people's carets and selections in the text. Who's here goes up to
+// the page through `onHere` (the title row shows them), once per person
+// however many tabs they have open. Your own other tabs aren't "someone
+// here", so they show nowhere.
 export function DocPresence({
   editor,
   collab,
   awareness,
-  members
+  userId,
+  members,
+  onHere
 }: Readonly<{
   editor: LexicalEditor
   collab: YCollabBinding
   awareness: Awareness
+  userId: string
   members: ReadonlyArray<AvatarSubject>
+  onHere: (members: ReadonlyArray<AvatarSubject>) => void
 }>) {
   const [peers, setPeers] = useState<ReadonlyArray<Peer>>([])
   const boxRef = useRef<HTMLDivElement>(null)
+  const reportHere = useEffectEvent(onHere)
 
   useEffect(() => {
     let published = "null"
     let drawn = ""
+    let here = ""
     const publishCursor = () => {
       const cursor = collab.getCursor()
       const next = JSON.stringify(cursor)
@@ -97,8 +107,9 @@ export function DocPresence({
         if (clientId === awareness.clientID) return
         const state = decodePeerState(raw)
         if (Option.isNone(state)) return
-        const { userId, cursor } = state.value
-        const member = members.find((each) => each.id === userId)
+        if (state.value.userId === userId) return
+        const { cursor } = state.value
+        const member = members.find((each) => each.id === state.value.userId)
         if (member === undefined) return
         const located =
           cursor === undefined || cursor === null
@@ -112,6 +123,14 @@ export function DocPresence({
           rects: located?.rects.map(shift) ?? []
         })
       })
+      const people = [
+        ...new Map(next.map((peer) => [peer.member.id, peer.member])).values()
+      ]
+      const hereKey = people.map((member) => member.id).join()
+      if (hereKey !== here) {
+        here = hereKey
+        reportHere(people)
+      }
       // Each React commit walks the doc's text to save the selection, so skip unchanged peers.
       const key = JSON.stringify(next)
       if (key === drawn) return
@@ -127,23 +146,12 @@ export function DocPresence({
     return () => {
       awareness.off("change", draw)
       stopUpdates()
+      reportHere([])
     }
-  }, [editor, collab, awareness, members])
+  }, [editor, collab, awareness, userId, members])
 
   return (
     <div ref={boxRef} className="pointer-events-none absolute inset-0">
-      {peers.length > 0 ? (
-        <div className="absolute -top-8 right-3 flex -space-x-1">
-          {peers.map((peer) => (
-            <MemberAvatar
-              key={peer.clientId}
-              member={peer.member}
-              size={20}
-              label={peer.member.name ?? undefined}
-            />
-          ))}
-        </div>
-      ) : null}
       {peers.map((peer) => (
         <div key={peer.clientId}>
           {peer.rects.map((rect) => (
@@ -161,6 +169,7 @@ export function DocPresence({
           ))}
           {peer.caret === null ? null : (
             <div
+              data-peer-caret={peer.member.id}
               className="absolute w-0.5"
               style={{
                 left: peer.caret.x,

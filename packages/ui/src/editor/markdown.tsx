@@ -62,6 +62,7 @@ import {
   taskLineOf,
   withEmptyTaskItems
 } from "./markdown-text"
+import { markLoneTicketLinks } from "./mentions/lone-ticket-links"
 import { MentionChip } from "./mentions/mention-chip"
 import { m } from "./messages"
 import { PaperChip } from "./paper/paper-chip"
@@ -308,9 +309,17 @@ export function MarkdownSegment({
   return (
     <ReactMarkdown
       remarkPlugins={markdownPlugins}
+      rehypePlugins={[markLoneTicketLinks]}
       urlTransform={allowMentionUrls}
       components={{
         pre: MarkdownCodeBlock,
+        // A paragraph that is only a ticket holds its row, a block.
+        p: ({ node, ...rest }) =>
+          node?.properties.dataTicketRow === true ? (
+            <div {...rest} />
+          ) : (
+            <p {...rest} />
+          ),
         li: ({ node, ...rest }) => {
           // A task's checkbox is named by its item's text.
           const id = `${attachmentId}-task-${node?.position?.start.line}`
@@ -405,7 +414,16 @@ export function MarkdownSegment({
             )
           }
           const label = typeof linkChildren === "string" ? linkChildren : ref.id
-          return <MentionChip type={ref.type} id={ref.id} label={label} />
+          return (
+            <MentionChip
+              type={ref.type}
+              id={ref.id}
+              label={label}
+              layout={
+                node?.properties.dataTicketRow === true ? "row" : "inline"
+              }
+            />
+          )
         },
         img: ({ src: url, alt, node, ...rest }) => {
           if (

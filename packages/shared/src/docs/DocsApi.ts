@@ -14,9 +14,11 @@ import {
   DocTextHit,
   DocTree,
   MoveDocInput,
+  PinDocInput,
   RenameDocInput,
   UpdateDocInput
 } from "./Doc"
+import { DocRoomSnapshot } from "./DocRoom"
 
 const DocPathParams = Schema.Struct({ orgSlug: Slug, slug: Slug, id: DocId })
 
@@ -48,6 +50,22 @@ export const DocsGroup = HttpApiGroup.make("docs")
       success: Doc,
       error: NotFound
     })
+      .annotate(RequiresProject, { docs: ["read"] })
+      .middleware(ProjectAccess)
+  )
+  .add(
+    // The doc's live room as it is now, for the editor to start from before
+    // its connection is up; null when there's none to start from. Separate
+    // from the doc so it's never cached: a stale one would let someone type
+    // into text that's already gone.
+    HttpApiEndpoint.get(
+      "roomSnapshot",
+      "/orgs/:orgSlug/projects/:slug/docs/:id/room-snapshot",
+      {
+        params: DocPathParams,
+        success: Schema.NullOr(DocRoomSnapshot)
+      }
+    )
       .annotate(RequiresProject, { docs: ["read"] })
       .middleware(ProjectAccess)
   )
@@ -96,6 +114,16 @@ export const DocsGroup = HttpApiGroup.make("docs")
         error: [NotFound, DocConflict]
       }
     )
+      .annotate(RequiresProject, { docs: ["write"] })
+      .middleware(ProjectAccess)
+  )
+  .add(
+    HttpApiEndpoint.post("pin", "/orgs/:orgSlug/projects/:slug/docs/:id/pin", {
+      params: DocPathParams,
+      payload: PinDocInput,
+      success: Doc,
+      error: NotFound
+    })
       .annotate(RequiresProject, { docs: ["write"] })
       .middleware(ProjectAccess)
   )

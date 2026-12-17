@@ -193,6 +193,7 @@ export function useFluidHover<T extends HTMLElement>(
   const [isMeasured, setIsMeasured] = useState(false)
   const itemRectsRef = useRef<ReadonlyArray<ItemRect | undefined>>([])
   const sessionRef = useRef(0)
+  const inPopupRef = useRef(false)
   const rafIdRef = useRef<number | null>(null)
   const remeasureRafIdRef = useRef<number | null>(null)
 
@@ -272,6 +273,24 @@ export function useFluidHover<T extends HTMLElement>(
 
       if (rafIdRef.current !== null) {
         cancelAnimationFrame(rafIdRef.current)
+        rafIdRef.current = null
+      }
+
+      // React bubbles events from portaled popups (a row's menu) through the
+      // list without a mouseleave, so a move over the popup counts as leaving
+      // it, and the next move over the list as entering it again.
+      const target = e.target
+      if (
+        !(target instanceof Node) ||
+        !containerRef.current?.contains(target)
+      ) {
+        inPopupRef.current = true
+        setActiveIndex(null)
+        return
+      }
+      if (inPopupRef.current) {
+        inPopupRef.current = false
+        sessionRef.current += 1
       }
 
       rafIdRef.current = requestAnimationFrame(() => {
@@ -303,6 +322,7 @@ export function useFluidHover<T extends HTMLElement>(
   }, [])
 
   const handleMouseLeave = useCallback(() => {
+    inPopupRef.current = false
     if (rafIdRef.current !== null) {
       cancelAnimationFrame(rafIdRef.current)
       rafIdRef.current = null

@@ -50,19 +50,39 @@ const ParentId = Schema.NullOr(DocId).annotate({
   description: "The doc this one sits under, or null for a top-level doc."
 })
 
+const UpdatedAt = Schema.NullOr(Schema.DateFromString).annotate({
+  description:
+    "When the doc's content last changed, or null when nobody recorded it."
+})
+
 export const DocSummary = Schema.Struct({
   id: DocId,
   parentId: ParentId,
-  title: DocTitle
+  title: DocTitle,
+  updatedAt: UpdatedAt,
+  pinned: Schema.Boolean.annotate({
+    description:
+      "Whether the doc is pinned as a card on the project's docs page, for everyone."
+  })
 })
 export type DocSummary = typeof DocSummary.Type
+
+export const MAX_DOC_DEPTH = 3
 
 export const DocTree = Schema.Struct({ docs: Schema.Array(DocSummary) })
 export type DocTree = typeof DocTree.Type
 
 export const Doc = Schema.Struct({
   ...DocSummary.fields,
-  content: Schema.String
+  content: Schema.String,
+  createdBy: Schema.NullOr(Schema.String).annotate({
+    description:
+      "The user id of whoever created the doc, or null when nobody recorded it."
+  }),
+  createdAt: Schema.NullOr(Schema.DateFromString).annotate({
+    description: "When the doc was created, or null when nobody recorded it."
+  }),
+  updatedAt: UpdatedAt
 })
 export type Doc = typeof Doc.Type
 
@@ -78,6 +98,9 @@ export type UpdateDocInput = typeof UpdateDocInput.Type
 
 export const RenameDocInput = Schema.Struct({ title: DocTitle })
 export type RenameDocInput = typeof RenameDocInput.Type
+
+export const PinDocInput = Schema.Struct({ pinned: Schema.Boolean })
+export type PinDocInput = typeof PinDocInput.Type
 
 export const MoveDocInput = Schema.Struct({ parentId: ParentId })
 export type MoveDocInput = typeof MoveDocInput.Type

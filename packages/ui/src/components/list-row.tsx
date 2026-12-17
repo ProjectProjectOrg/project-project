@@ -72,7 +72,10 @@ export const rowLinkReachClass =
   "[&>[data-item-link]]:before:absolute [&>[data-item-link]]:before:inset-x-0 [&>[data-item-link]]:before:-inset-y-0.5 [&>[data-item-link]]:before:content-['']"
 
 // How far past a row the pointer still holds the highlight: the 4px gap
-// between rows, but not a section header.
+// between rows, but not a section header. It only bridges a gap with a row
+// on both sides: above the first row or below the last, a list's padding
+// would light a row the pointer isn't on, and moving along the heading over
+// a list would flip between the heading's hover and the row's.
 const HOVER_REACH = 6
 
 type Hovered = Readonly<{ index: number; rect: ItemRect; instant: boolean }>
@@ -91,13 +94,14 @@ const sameHovered = (a: Hovered | null, b: Hovered | null) =>
 const rowAt = (container: HTMLElement, x: number, y: number) => {
   const under = document.elementFromPoint(x, y)
   if (!under || !container.contains(under)) return null
-  for (const dy of [0, -HOVER_REACH, HOVER_REACH]) {
+  const rowFrom = (dy: number) => {
     const row = document
       .elementFromPoint(x, y + dy)
       ?.closest<HTMLElement>(ROW_SELECTOR)
-    if (row && container.contains(row)) return row
+    return row && container.contains(row) ? row : null
   }
-  return null
+  const above = rowFrom(-HOVER_REACH)
+  return rowFrom(0) ?? (above && rowFrom(HOVER_REACH) ? above : null)
 }
 
 const openPopupRow = (container: HTMLElement) =>

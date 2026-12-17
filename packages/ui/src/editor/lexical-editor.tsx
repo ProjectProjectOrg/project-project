@@ -20,7 +20,7 @@ import { RichTextExtension } from "@lexical/rich-text"
 import { TableExtension } from "@lexical/table"
 import { mergeRegister } from "@lexical/utils"
 import { yCollab } from "@lexical/y"
-import { EMPTY_LAYER, resolveLibrary } from "@pp/shared"
+import { EMPTY_LAYER, resolveLibrary, type TicketId } from "@pp/shared"
 import { useDebouncer } from "@tanstack/react-pacer"
 import * as Effect from "effect/Effect"
 import {
@@ -77,10 +77,12 @@ import { FigmaExtension } from "./figma/figma-extension"
 import { FigmaPlugin } from "./figma/figma-plugin"
 import { formattingToolbarLabels } from "./formatting-toolbar-labels"
 import { LinkFaviconsPlugin } from "./links/link-favicons-plugin"
+import { MakeTicketPlugin } from "./make-ticket-plugin"
 import type { MarkdownSize } from "./markdown"
 import { MarkdownExtension } from "./markdown-extension"
 import { MentionExtension } from "./mentions/mention-extension"
 import { MentionsPlugin } from "./mentions/mentions-plugin"
+import { TicketPastePlugin } from "./mentions/ticket-paste-plugin"
 import { m } from "./messages"
 import { PaperExtension } from "./paper/paper-extension"
 import { PaperPlugin } from "./paper/paper-plugin"
@@ -125,6 +127,13 @@ export interface LexicalEditorProps {
   editorRef?: ComponentProps<typeof EditorRefPlugin>["editorRef"]
   editable?: boolean
   collab?: Parameters<typeof yCollab>[0]
+  // Turns a line into a ticket ("Make ticket" in the toolbar, or the app's
+  // hotkey for it, which `shortcut` names for the tooltip): the app creates
+  // it from the title and gives back its id, or null.
+  makeTicket?: Readonly<{
+    create: (title: string) => Promise<TicketId | null>
+    shortcut: string
+  }>
 }
 
 function LinkBlurActivationPlugin() {
@@ -205,17 +214,20 @@ export function LexicalEditor({
   blocks,
   editorRef,
   editable = true,
-  collab
+  collab,
+  makeTicket
 }: LexicalEditorProps) {
   const [extension] = useState(() => {
     const initialMarkdown = markdown
     const initialCollab = collab
+    const initialEditable = editable
     const initialAutoFocus = autoFocus
     const mode = blocks?.mode
     return defineExtension({
       name: "@pp/body-editor",
       namespace: "ProjectBody",
       theme: editorTheme,
+      editable: initialEditable,
       register: registerMarkdownPaste,
       onError: (error) => {
         Effect.runFork(Effect.logError("[Lexical]", error))
@@ -455,6 +467,10 @@ export function LexicalEditor({
             <EditorRefPlugin editorRef={editorRef} />
           ) : null}
           <MentionsPlugin />
+          <TicketPastePlugin />
+          {makeTicket !== undefined && (
+            <MakeTicketPlugin create={makeTicket.create} />
+          )}
           <FigmaPlugin request={figmaTarget} />
           <PaperPlugin />
           {attachments !== undefined && attachments.uploadsEnabled ? (
@@ -478,7 +494,10 @@ export function LexicalEditor({
           ) : null}
           <EditablePlugin editable={editable} />
           {editable && (
-            <FormattingToolbarPlugin labels={formattingToolbarLabels()} />
+            <FormattingToolbarPlugin
+              labels={formattingToolbarLabels()}
+              makeTicketShortcut={makeTicket?.shortcut ?? null}
+            />
           )}
           <LinkBlurActivationPlugin />
           <CaretRevealPlugin />

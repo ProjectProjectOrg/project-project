@@ -17,7 +17,9 @@ const tree = (docs: ReadonlyArray<readonly [string, string | null, string]>) =>
     docs: docs.map(([docId, parentId, title]) => ({
       id: id(docId),
       parentId: parentId === null ? null : id(parentId),
-      title
+      title,
+      updatedAt: null,
+      pinned: false
     }))
   }) satisfies DocTree
 
@@ -61,6 +63,12 @@ describe("canMoveUnder", () => {
     expect(canMoveUnder(docs, id("deploy00"), id("handbook"))).toBe(false)
     expect(canMoveUnder(docs, id("deploy00"), null)).toBe(true)
     expect(canMoveUnder(docs, id("staging0"), id("about000"))).toBe(true)
+  })
+
+  it("refuses a place that would nest pages more than three levels deep", () => {
+    expect(canMoveUnder(docs, id("about000"), id("staging0"))).toBe(false)
+    expect(canMoveUnder(docs, id("deploy00"), id("about000"))).toBe(true)
+    expect(canMoveUnder(docs, id("handbook"), id("about000"))).toBe(false)
   })
 })
 

@@ -571,3 +571,24 @@ html.dark .prose-md {
     opacity: 1;
   }
 }
+
+/* A chip in the text (a mention, a Figma or Paper link, an inline file,
+   a ticket's row) is a box the browser can't put a cursor inside. With
+   nothing after it on its line, the cursor is drawn from that box: as tall
+   as the chip, flush against its edge. A zero-width character at the end of the chip gives
+   the cursor text to measure instead, so it's drawn at the text's height.
+   It is only drawn: the document and what gets copied stay the same. */
+.lexical-content
+  [data-lexical-decorator]:has(> .inline-chip, > [data-ticket-row])::after {
+  content: "\200B";
+}
+
+/* Tickets alone on their lines, one after another, stack like the rows of
+   a ticket list: 4px apart instead of a paragraph's spacing. */
+.prose-md
+  .lexical-content
+  > p:has([data-ticket-row])
+  + p:has([data-ticket-row]),
+.prose-md > div:has(> [data-ticket-row]) + div:has(> [data-ticket-row]) {
+  margin-top: 4px;
+}

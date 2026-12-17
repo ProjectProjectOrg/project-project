@@ -11,7 +11,7 @@ import * as BunServices from "@effect/platform-bun/BunServices"
 import { PgClient } from "@effect/sql-pg"
 import { it } from "@effect/vitest"
 import { DbLive, migrationsFolder } from "@pp/db"
-import { DocConflict, ProjectScope } from "@pp/shared"
+import { CurrentUser, DocConflict, ProjectScope } from "@pp/shared"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -19,10 +19,11 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Redacted from "effect/Redacted"
+import * as TestClock from "effect/testing/TestClock"
 import { Pool } from "pg"
 import { afterAll, beforeAll, describe, expect } from "vitest"
 
-import { projectScope } from "../access/testing"
+import { projectScope, testUser } from "../access/testing"
 import * as KeyedLock from "../locks/KeyedLock"
 import * as Markdown from "../markdown/Markdown"
 import * as Docs from "./Docs"
@@ -97,11 +98,12 @@ describe.skipIf(!databaseUrl)("Docs", () => {
     effect: Effect.Effect<
       A,
       E,
-      Docs.Docs | FileSystem.FileSystem | ProjectScope
+      Docs.Docs | FileSystem.FileSystem | ProjectScope | CurrentUser
     >
   ) =>
     effect.pipe(
       Effect.provideService(ProjectScope, scope),
+      Effect.provideService(CurrentUser, testUser(scope.userId)),
       Effect.provide(layer)
     )
 
@@ -126,9 +128,74 @@ describe.skipIf(!databaseUrl)("Docs", () => {
             join(docsDir, "guides", "getting-started.md")
           )
           expect(file).toBe(
-            `---\nid: ${created.id}\ntitle: Getting started\n---\n# Hello\n`
+            [
+              "---",
+              `id: ${created.id}`,
+              "title: Getting started",
+              `createdBy: ${scope.userId}`,
+              "createdAt: '1970-01-01T00:00:00.000Z'",
+              "updatedAt: '1970-01-01T00:00:00.000Z'",
+              "---",
+              "# Hello",
+              ""
+            ].join("\n")
           )
           expect(yield* docs.get(created.id)).toEqual(created)
+        })
+      )
+  )
+
+  it.effect(
+    "records who created a doc, and when its content last changed",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const created = yield* docs.create({
+            parentId: null,
+            title: "Changelog",
+            content: ""
+          })
+          const stamps = (doc: typeof created) => ({
+            createdBy: doc.createdBy,
+            createdAt: doc.createdAt?.getTime(),
+            updatedAt: doc.updatedAt?.getTime()
+          })
+          expect(stamps(created)).toEqual({
+            createdBy: scope.userId,
+            createdAt: 0,
+            updatedAt: 0
+          })
+          yield* TestClock.adjust("1 hour")
+          yield* docs.writeBody(scope, created.id, "Shipped docs\n")
+          expect(stamps(yield* docs.get(created.id))).toEqual({
+            createdBy: scope.userId,
+            createdAt: 0,
+            updatedAt: 60 * 60 * 1000
+          })
+        })
+      )
+  )
+
+  it.effect(
+    "a pinned doc is pinned for everyone, in its file, and stays pinned through a rebuild",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const fs = yield* FileSystem.FileSystem
+          const created = yield* docs.create({
+            parentId: null,
+            title: "Handbook",
+            content: ""
+          })
+          yield* docs.pin(created.id, { pinned: true })
+          expect(
+            yield* fs.readFileString(join(docsDir, "handbook.md"))
+          ).toContain("pinned: true")
+          yield* docs.rebuildIndex(scope)
+          const pinned = (yield* docs.list()).docs.filter((doc) => doc.pinned)
+          expect(pinned.map((doc) => doc.id)).toEqual([created.id])
         })
       )
   )
@@ -234,6 +301,99 @@ describe.skipIf(!databaseUrl)("Docs", () => {
         expect(error).toEqual(new DocConflict({ kind: "into_itself" }))
       })
     )
+  )
+
+  it.effect("refuses to nest a doc more than three levels deep", () =>
+    run(
+      Effect.gen(function* () {
+        const docs = yield* Docs.Docs
+        const top = yield* docs.create({
+          parentId: null,
+          title: "Top",
+          content: ""
+        })
+        const middle = yield* docs.create({
+          parentId: top.id,
+          title: "Middle",
+          content: ""
+        })
+        const bottom = yield* docs.create({
+          parentId: middle.id,
+          title: "Bottom",
+          content: ""
+        })
+        const other = yield* docs.create({
+          parentId: null,
+          title: "Other",
+          content: ""
+        })
+        const tooDeep = new DocConflict({ kind: "too_deep" })
+        expect(
+          yield* Effect.flip(
+            docs.create({ parentId: bottom.id, title: "Below", content: "" })
+          )
+        ).toEqual(tooDeep)
+        expect(
+          yield* Effect.flip(docs.move(top.id, { parentId: other.id }))
+        ).toEqual(tooDeep)
+      })
+    )
+  )
+
+  it.effect(
+    "renames a doc in a tree already deeper than the limit, but won't move it deeper",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const fs = yield* FileSystem.FileSystem
+          const outer = yield* docs.create({
+            parentId: null,
+            title: "Deep outer",
+            content: ""
+          })
+          const top = yield* docs.create({
+            parentId: null,
+            title: "Deep top",
+            content: ""
+          })
+          const middle = yield* docs.create({
+            parentId: top.id,
+            title: "Deep middle",
+            content: ""
+          })
+          yield* docs.create({
+            parentId: middle.id,
+            title: "Deep bottom",
+            content: ""
+          })
+          // Four deep, as a tree from before the limit (or edited by hand)
+          // can be: outer / top / middle / bottom.
+          yield* fs.makeDirectory(join(docsDir, "deep-outer"), {
+            recursive: true
+          })
+          yield* fs.rename(
+            join(docsDir, "deep-top.md"),
+            join(docsDir, "deep-outer", "deep-top.md")
+          )
+          yield* fs.rename(
+            join(docsDir, "deep-top"),
+            join(docsDir, "deep-outer", "deep-top")
+          )
+          yield* docs.rebuildIndex(scope)
+
+          const renamed = yield* docs.rename(top.id, { title: "Deep renamed" })
+          expect(renamed.title).toBe("Deep renamed")
+          const other = yield* docs.create({
+            parentId: null,
+            title: "Deep other",
+            content: ""
+          })
+          expect(
+            yield* Effect.flip(docs.move(outer.id, { parentId: other.id }))
+          ).toEqual(new DocConflict({ kind: "too_deep" }))
+        })
+      )
   )
 
   it.effect("never overwrites a file that isn't in the index when moving", () =>

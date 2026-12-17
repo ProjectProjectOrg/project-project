@@ -17,7 +17,7 @@ import { useEffect, useRef, useState, type RefObject } from "react"
 
 import { Button } from "../components/button"
 import { FluidHoverHighlight } from "../components/fluid-hover-highlight"
-import { Link, Unlink } from "../components/icons"
+import { Link, Ticket, Unlink } from "../components/icons"
 import { ToggleGroup, ToggleGroupItem } from "../components/toggle-group"
 import { TooltipGroup } from "../components/tooltip"
 import { useFluidHover } from "../hooks/useFluidHover"
@@ -40,18 +40,25 @@ import {
   type Toolbar,
   withHttps
 } from "./formatting-toolbar-state"
+import { MAKE_TICKET_COMMAND } from "./make-ticket"
 
 /*
  * FormattingToolbarPlugin: a toolbar over a text selection with the inline
  * formats (bold, italic, strikethrough, code), a link, and the block types
- * the selection can turn into. Alt+F10 moves focus into it.
+ * the selection can turn into, and "Make ticket" where the editor can make
+ * one (a doc). Alt+F10 moves focus into it.
  */
 
 const DRAG_DISTANCE = 4
 
 export function FormattingToolbarPlugin({
-  labels
-}: Readonly<{ labels: FormattingToolbarLabels }>) {
+  labels,
+  makeTicketShortcut
+}: Readonly<{
+  labels: FormattingToolbarLabels
+  // Its hotkey, for the tooltip; null where the editor can't make tickets.
+  makeTicketShortcut: string | null
+}>) {
   const [editor] = useLexicalComposerContext()
   const [toolbar, setToolbar] = useState<Toolbar | null>(null)
   const toolbarRef = useRef<HTMLDivElement>(null)
@@ -187,6 +194,7 @@ export function FormattingToolbarPlugin({
             ref={toolbarRef}
             editor={editor}
             toolbar={shown}
+            makeTicketShortcut={makeTicketShortcut}
             onLink={() => startLink(shown)}
           />
         )}
@@ -200,12 +208,14 @@ function ToolbarButtons({
   editor,
   toolbar,
   labels,
+  makeTicketShortcut,
   onLink
 }: Readonly<{
   labels: FormattingToolbarLabels
   ref: RefObject<HTMLDivElement | null>
   editor: LexicalEditor
   toolbar: Toolbar
+  makeTicketShortcut: string | null
   onLink: () => void
 }>) {
   const hover = useFluidHover(ref, { axis: "x" })
@@ -313,6 +323,23 @@ function ToolbarButtons({
                 )
               })}
             </ToggleGroup>
+            {makeTicketShortcut !== null && (
+              <>
+                <ToolbarPrimitive.Separator className="mx-1 h-4 w-px bg-border" />
+                <ToolbarButton
+                  label={labels.makeTicket}
+                  shortcut={makeTicketShortcut}
+                  index={TEXT_FORMATS.length + 1 + BLOCK_KINDS.length}
+                  hover={hover}
+                  render={<Button variant="toolbar" size="square-7" />}
+                  onPress={() =>
+                    editor.dispatchCommand(MAKE_TICKET_COMMAND, undefined)
+                  }
+                >
+                  <Ticket className="size-3.5" />
+                </ToolbarButton>
+              </>
+            )}
           </>
         )}
       </ToolbarPrimitive.Root>

@@ -11,12 +11,13 @@ import * as BunServices from "@effect/platform-bun/BunServices"
 import { PgClient } from "@effect/sql-pg"
 import { it } from "@effect/vitest"
 import {
+  createYDoc,
   createYHandshake,
   parseYGeneration,
   type YGeneration
 } from "@lexical/y"
 import { DbLive, migrationsFolder } from "@pp/db"
-import { projectScope } from "@pp/server-core/access/testing"
+import { projectScope, testUser } from "@pp/server-core/access/testing"
 import * as Docs from "@pp/server-core/docs/Docs"
 import * as DocRooms from "@pp/server-core/docs/rooms/DocRooms"
 import * as KeyedLock from "@pp/server-core/locks/KeyedLock"
@@ -25,6 +26,7 @@ import {
   DocRoomClientControl,
   DocRoomFrame,
   DocRoomServerControl,
+  CurrentUser,
   ProjectScope,
   type DocId
 } from "@pp/shared"
@@ -141,10 +143,12 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
       | Docs.Docs
       | FileSystem.FileSystem
       | ProjectScope
+      | CurrentUser
     >
   ) =>
     effect.pipe(
       Effect.provideService(ProjectScope, scope),
+      Effect.provideService(CurrentUser, testUser(scope.userId)),
       Effect.provide(layer)
     )
 
@@ -754,5 +758,105 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
           })
         )
       })
+  )
+
+  it.effect(
+    "seeds a room snapshot on first open, serves live or stored state, and admits a client seeded from it",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const rooms = yield* DocRooms.DocRooms
+          const editor = yield* DocRooms.DocRoomEditor
+          const created = yield* docs.create({
+            parentId: null,
+            title: "Snapshot",
+            content: "Initial."
+          })
+
+          const firstSnapshot = yield* rooms.snapshot(project, created.id)
+          expect(firstSnapshot).not.toBeNull()
+          if (firstSnapshot === null) return
+          expect(yield* editor.read(firstSnapshot.state)).toBe("Initial.")
+
+          const live = yield* joinAs(created.id)
+          yield* live.type("Live typing.")
+          const liveSnapshot = yield* rooms.snapshot(project, created.id)
+          expect(liveSnapshot).not.toBeNull()
+          if (liveSnapshot === null) return
+          expect(liveSnapshot.generation).toBe(firstSnapshot.generation)
+          expect(yield* editor.read(liveSnapshot.state)).toBe("Live typing.")
+          yield* live.leave
+
+          const storedSnapshot = yield* rooms.snapshot(project, created.id)
+          expect(storedSnapshot).not.toBeNull()
+          if (storedSnapshot === null) return
+          expect(storedSnapshot.generation).toBe(firstSnapshot.generation)
+          expect(yield* editor.read(storedSnapshot.state)).toBe("Live typing.")
+
+          const clientDoc = createYDoc(storedSnapshot.state)
+          const early = yield* editor.edit(
+            storedSnapshot.state,
+            "Live typing. Early edit.",
+            `user:${id}`
+          )
+          if (early !== null) Y.applyUpdate(clientDoc, early)
+
+          const joined = yield* joinAs(created.id, {
+            doc: clientDoc,
+            generation: parseYGeneration(storedSnapshot.generation)
+          })
+          expect(verdictOf(joined.controls)).toMatchObject({ verdict: "admit" })
+          yield* joined.leave
+          expect((yield* docs.get(created.id)).content).toBe(
+            "Live typing. Early edit."
+          )
+        })
+      )
+  )
+
+  it.effect(
+    "returns no snapshot when the doc's file changed on disk while its room was closed",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const rooms = yield* DocRooms.DocRooms
+          const created = yield* docs.create({
+            parentId: null,
+            title: "Stale file snapshot",
+            content: "Before."
+          })
+          const first = yield* joinAs(created.id)
+          yield* first.leave
+
+          yield* docs.writeBody(project, created.id, "Changed on disk.")
+
+          expect(yield* rooms.snapshot(project, created.id)).toBeNull()
+        })
+      )
+  )
+
+  it.effect(
+    "keeps serving a doc's room snapshot after the doc is pinned or renamed",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const rooms = yield* DocRooms.DocRooms
+          const created = yield* docs.create({
+            parentId: null,
+            title: "Pinned snapshot",
+            content: "Body."
+          })
+          const first = yield* joinAs(created.id)
+          yield* first.leave
+
+          yield* docs.pin(created.id, { pinned: true })
+          yield* docs.rename(created.id, { title: "Renamed snapshot" })
+
+          expect(yield* rooms.snapshot(project, created.id)).not.toBeNull()
+        })
+      )
   )
 })

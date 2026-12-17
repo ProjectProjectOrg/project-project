@@ -7,20 +7,24 @@ import {
   type DocTextHit,
   type DocTree,
   type MoveDocInput,
+  type PinDocInput,
   type RenameDocInput,
   type TicketTextSearchQuery,
   Doc,
   DocConflict,
   DocId,
   DocTitle,
+  CurrentUser,
   NotFound,
   ProjectScope,
+  MAX_DOC_DEPTH,
   docSlug,
   isDocPath
 } from "@pp/shared"
 import { and, eq, notInArray, or, sql } from "drizzle-orm"
 import * as Arr from "effect/Array"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
@@ -72,6 +76,21 @@ const parse = (file: string, raw: string) =>
     catch: failed(`parse failed: ${file}`)
   })
 
+const DocMeta = Schema.Struct({
+  createdBy: Schema.NullOr(Schema.String).pipe(
+    Schema.withDecodingDefaultTypeKey(Effect.succeed(null))
+  ),
+  createdAt: Schema.NullOr(Schema.DateFromString).pipe(
+    Schema.withDecodingDefaultTypeKey(Effect.succeed(null))
+  ),
+  updatedAt: Schema.NullOr(Schema.DateFromString).pipe(
+    Schema.withDecodingDefaultTypeKey(Effect.succeed(null))
+  )
+})
+const noMeta = { createdBy: null, createdAt: null, updatedAt: null }
+const docMeta = (data: Record<string, unknown>) =>
+  Option.getOrElse(Schema.decodeUnknownOption(DocMeta)(data), () => noMeta)
+
 const isDocId = Schema.is(DocId)
 const isDocTitle = Schema.is(DocTitle)
 const makeDocId = Schema.decodeUnknownSync(DocId)
@@ -80,7 +99,9 @@ const makeDocTitle = Schema.decodeUnknownSync(DocTitle)
 const summary = (row: IndexRow) => ({
   id: makeDocId(row.docId),
   parentId: row.parentId === null ? null : makeDocId(row.parentId),
-  title: makeDocTitle(row.title)
+  title: makeDocTitle(row.title),
+  updatedAt: row.updatedAt,
+  pinned: row.pinned
 })
 
 const underPath = (projectId: string, docPath: string) =>
@@ -92,10 +113,25 @@ const underPath = (projectId: string, docPath: string) =>
     )
   )
 
-const fits = (docPath: string, below: ReadonlyArray<{ path: string }>) =>
-  [docPath, ...below.map((row) => row.path)].every(
-    (each) => each.length <= MAX_PATH_LENGTH && isDocPath(each)
+const depthOf = (docPath: string) => docPath.split("/").length
+
+// Whether a doc can live at `docPath` with `below` under it. The depth
+// limit only refuses what would get deeper (`from`, where a moved doc sat
+// before): a rename, or a move that keeps or lowers the depth, still works
+// for a tree that was already deeper than the limit.
+const fits = (
+  docPath: string,
+  below: ReadonlyArray<{ path: string }>,
+  from: string | null = null
+) => {
+  const keepsDepth = from !== null && depthOf(docPath) <= depthOf(from)
+  return [docPath, ...below.map((row) => row.path)].every(
+    (each) =>
+      each.length <= MAX_PATH_LENGTH &&
+      (keepsDepth || depthOf(each) <= MAX_DOC_DEPTH) &&
+      isDocPath(each)
   )
+}
 
 export class Docs extends Context.Service<
   Docs,
@@ -112,7 +148,7 @@ export class Docs extends Context.Service<
     ) => Effect.Effect<
       Doc,
       NotFound | DocConflict | Markdown.MarkdownError,
-      ProjectScope
+      ProjectScope | CurrentUser
     >
     readBody: (
       project: DocProject,
@@ -139,6 +175,10 @@ export class Docs extends Context.Service<
       NotFound | DocConflict | Markdown.MarkdownError,
       ProjectScope
     >
+    pin: (
+      id: DocId,
+      input: PinDocInput
+    ) => Effect.Effect<Doc, NotFound | Markdown.MarkdownError, ProjectScope>
     remove: (
       id: DocId
     ) => Effect.Effect<void, NotFound | Markdown.MarkdownError, ProjectScope>
@@ -308,7 +348,8 @@ const make = Effect.gen(function* () {
       docId: each.docId,
       path: renamedUnder(each.path, row.path, to)
     }))
-    if (!fits(to, moved)) return yield* new DocConflict({ kind: "too_deep" })
+    if (!fits(to, moved, row.path))
+      return yield* new DocConflict({ kind: "too_deep" })
     const hasChildren = yield* exists(childrenDir(project, row.path))
     const rename = (from: string, target: string) =>
       Effect.gen(function* () {
@@ -367,7 +408,8 @@ const make = Effect.gen(function* () {
     const parsed = yield* parse(file, yield* readFile(file))
     return {
       ...summary(row),
-      content: descriptionContent(parsed.content)
+      content: descriptionContent(parsed.content),
+      ...docMeta(parsed.data)
     } satisfies Doc
   })
 
@@ -451,9 +493,20 @@ const make = Effect.gen(function* () {
           return yield* new DocConflict({ kind: "too_deep" })
         const id = yield* unusedId(project.projectId)
         const file = docFile(project, docPath)
+        const createdBy = (yield* CurrentUser).id
+        const now = DateTime.toDateUtc(yield* DateTime.now)
         yield* writeFile(
           file,
-          markdownFileContent({ id, title: input.title }, input.content)
+          markdownFileContent(
+            {
+              id,
+              title: input.title,
+              createdBy,
+              createdAt: now.toISOString(),
+              updatedAt: now.toISOString()
+            },
+            input.content
+          )
         )
         yield* db
           .insert(docIndex)
@@ -462,7 +515,8 @@ const make = Effect.gen(function* () {
             docId: id,
             parentId: input.parentId,
             title: input.title,
-            path: docPath
+            path: docPath,
+            updatedAt: now
           })
           .pipe(
             Effect.orDie,
@@ -474,7 +528,11 @@ const make = Effect.gen(function* () {
           id,
           parentId: input.parentId,
           title: input.title,
-          content: descriptionContent(input.content)
+          content: descriptionContent(input.content),
+          pinned: false,
+          createdBy,
+          createdAt: now,
+          updatedAt: now
         } satisfies Doc
       })
     )
@@ -500,10 +558,10 @@ const make = Effect.gen(function* () {
         const file = docFile(project, row.path)
         const raw = yield* readFile(file)
         const parsed = yield* parse(file, raw)
-        return {
-          content: descriptionContent(parsed.content),
-          fileHash: sha256Hex(raw)
-        } satisfies DocBody
+        const content = descriptionContent(parsed.content)
+        // The body's hash, not the file's: a pin or a rename rewrites the
+        // frontmatter, and that mustn't make the doc's room look stale.
+        return { content, fileHash: sha256Hex(content) } satisfies DocBody
       })
     )
   })
@@ -519,15 +577,29 @@ const make = Effect.gen(function* () {
         const row = yield* indexed(project.projectId, id)
         const file = docFile(project, row.path)
         const parsed = yield* parse(file, yield* readFile(file))
+        const now = DateTime.toDateUtc(yield* DateTime.now)
         const raw = markdownFileContent(
-          { ...parsed.data, id, title: row.title },
+          {
+            ...parsed.data,
+            id,
+            title: row.title,
+            updatedAt: now.toISOString()
+          },
           content
         )
         yield* writeFile(file, raw)
-        return {
-          content: descriptionContent(content),
-          fileHash: sha256Hex(raw)
-        } satisfies DocBody
+        yield* db
+          .update(docIndex)
+          .set({ updatedAt: now })
+          .where(
+            and(
+              eq(docIndex.projectId, project.projectId),
+              eq(docIndex.docId, id)
+            )
+          )
+          .pipe(Effect.orDie)
+        const body = descriptionContent(content)
+        return { content: body, fileHash: sha256Hex(body) } satisfies DocBody
       })
     )
   })
@@ -569,7 +641,8 @@ const make = Effect.gen(function* () {
         return {
           ...summary(row),
           title: input.title,
-          content: descriptionContent(parsed.content)
+          content: descriptionContent(parsed.content),
+          ...docMeta(parsed.data)
         } satisfies Doc
       })
     )
@@ -600,6 +673,35 @@ const make = Effect.gen(function* () {
           path: to,
           parentId: input.parentId
         })
+      })
+    )
+  })
+
+  const pin = Effect.fn("Docs.pin")(function* (id: DocId, input: PinDocInput) {
+    return yield* locked((project) =>
+      Effect.gen(function* () {
+        const row = yield* indexed(project.projectId, id)
+        const file = docFile(project, row.path)
+        const parsed = yield* parse(file, yield* readFile(file))
+        const { pinned: _pinned, ...data } = parsed.data
+        yield* writeFile(
+          file,
+          markdownFileContent(
+            input.pinned ? { ...data, pinned: true } : data,
+            parsed.content
+          )
+        )
+        yield* db
+          .update(docIndex)
+          .set({ pinned: input.pinned })
+          .where(
+            and(
+              eq(docIndex.projectId, project.projectId),
+              eq(docIndex.docId, id)
+            )
+          )
+          .pipe(Effect.orDie)
+        return yield* readDoc(project, { ...row, pinned: input.pinned })
       })
     )
   })
@@ -740,7 +842,9 @@ const make = Effect.gen(function* () {
         docId: id,
         parentId: parent === null ? null : (ids.get(parent) ?? null),
         title,
-        path: entry.path
+        path: entry.path,
+        updatedAt: docMeta(entry.data).updatedAt,
+        pinned: entry.data.pinned === true
       })
     }
     return rows
@@ -781,7 +885,9 @@ const make = Effect.gen(function* () {
                     set: {
                       parentId: sql`excluded.parent_id`,
                       title: sql`excluded.title`,
-                      path: sql`excluded.path`
+                      path: sql`excluded.path`,
+                      updatedAt: sql`excluded.updated_at`,
+                      pinned: sql`excluded.pinned`
                     }
                   })
             })
@@ -799,6 +905,7 @@ const make = Effect.gen(function* () {
     create,
     readBody,
     writeBody,
+    pin,
     rename,
     move,
     remove,

@@ -1,4 +1,5 @@
 import { useRender } from "@base-ui/react/use-render"
+import { AnimatePresence, m as motion } from "motion/react"
 import {
   createContext,
   use,
@@ -32,7 +33,11 @@ import {
   type SidebarRailItemProps,
   type SidebarRailProps
 } from "./sidebar-rail"
-import { SidebarRowGroup, type SidebarRowGroupProps } from "./sidebar-row-group"
+import {
+  rowPresence,
+  SidebarRowGroup,
+  type SidebarRowGroupProps
+} from "./sidebar-row-group"
 import { TextSwap } from "./text-swap"
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip"
 
@@ -320,20 +325,32 @@ function SidebarRowAction({
   )
 }
 
+// With `open`, the rows grow in and shrink out as it changes.
 function SidebarSubRows({
   children,
-  className
-}: Readonly<{ children: ReactNode; className?: string }>) {
-  return (
+  className,
+  open
+}: Readonly<{ children: ReactNode; className?: string; open?: boolean }>) {
+  const rows = (
     <div
       data-slot="sidebar-sub-rows"
       className={cn(
-        "relative ml-[18px] flex flex-col pl-2 before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:-translate-x-1/2 before:rounded-full before:bg-border",
+        "relative ml-[18px] flex flex-col pl-1 before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:-translate-x-1/2 before:rounded-full before:bg-border",
         className
       )}
     >
       {children}
     </div>
+  )
+  if (open === undefined) return rows
+  return (
+    <AnimatePresence initial={false}>
+      {open ? (
+        <motion.div key="rows" {...rowPresence}>
+          {rows}
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
   )
 }
 

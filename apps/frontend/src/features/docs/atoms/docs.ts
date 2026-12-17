@@ -5,11 +5,15 @@ import type {
   DocTextHit,
   DocTree,
   MoveDocInput,
+  PinDocInput,
   RenameDocInput
 } from "@pp/shared"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
+import { Api } from "@/api/Api"
 import { Keys, projectScope } from "@/api/keys"
 import { query } from "@/api/query"
 import { viewMutation } from "@/api/viewMutation"
@@ -60,6 +64,20 @@ const docQuery = (req: DocRequest) =>
     reactivityKeys: [Keys.doc(docsScope(req), req.params.id)]
   })
 
+// The doc's room as it is right now, for the editor to start from. A new
+// atom on every call, so it's never served from a cache or a saved
+// snapshot: starting from an old state would let someone type into text
+// that's already gone.
+export const roomSnapshot = (orgSlug: string, slug: string, id: DocId) =>
+  Api.runtime.atom(
+    Effect.gen(function* () {
+      const client = yield* Api
+      return yield* client.docs.roomSnapshot({
+        params: { orgSlug, slug, id }
+      })
+    })
+  )
+
 export const docFor = Atom.family((req: DocRequest) =>
   Atom.optimistic(docQuery(req))
 )
@@ -69,8 +87,8 @@ export type CreateDocCommand = Readonly<{
   prediction: Readonly<{ id: DocId }>
 }>
 
-const summaryOf = ({ id, parentId, title }: DocSummary) =>
-  ({ id, parentId, title }) satisfies DocSummary
+const summaryOf = ({ id, parentId, title, updatedAt, pinned }: DocSummary) =>
+  ({ id, parentId, title, updatedAt, pinned }) satisfies DocSummary
 
 export const createDoc = Atom.family((req: DocsRequest) =>
   viewMutation(docsFor(req), {
@@ -79,7 +97,9 @@ export const createDoc = Atom.family((req: DocsRequest) =>
       withDoc(tree, {
         id: prediction.id,
         parentId: payload.parentId,
-        title: payload.title
+        title: payload.title,
+        updatedAt: DateTime.toDateUtc(DateTime.nowUnsafe()),
+        pinned: false
       }),
     call: (client, input) =>
       client.docs.create({ params: req.params, payload: input.payload }),
@@ -127,6 +147,22 @@ export const moveDoc = Atom.family(({ req, id }: DocKey) =>
       client.docs.move({ params: { ...req.params, id }, payload }),
     confirm: (tree, moved) => withDoc(tree, summaryOf(moved)),
     publish: () => docAndPins(req, id)
+  })
+)
+
+export const pinDoc = Atom.family(({ req, id }: DocKey) =>
+  viewMutation(docsFor(req), {
+    name: "pinDoc",
+    predict: (tree, input: PinDocInput) => {
+      const doc = placed(tree, id)
+      return doc === undefined
+        ? tree
+        : withDoc(tree, { ...doc, pinned: input.pinned })
+    },
+    call: (client, payload) =>
+      client.docs.pin({ params: { ...req.params, id }, payload }),
+    confirm: (tree, pinned) => withDoc(tree, summaryOf(pinned)),
+    publish: () => [Keys.doc(docsScope(req), id)]
   })
 )
 

@@ -83,7 +83,7 @@ const messages: Messages<ToolError> = {
   DocConflict: ({ kind }) =>
     kind === "into_itself"
       ? "A doc can't be moved under itself or one of its own docs."
-      : "That would nest the doc too deep; put it higher in the tree.",
+      : "Docs nest at most three levels deep; put it higher in the tree.",
   TicketMoveRejected: ({ kind }) => `The ticket can't be moved (${kind}).`,
   SprintInvalid: ({ kind }) => `Invalid sprint (${kind}).`,
   TicketChanged: ({ kind }) =>

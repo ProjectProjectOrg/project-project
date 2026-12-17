@@ -7,17 +7,20 @@ import {
   type ReactNode
 } from "react"
 
+import { KbdShortcut } from "../components/kbd"
 import { Popover as PopoverRoot, PopoverContent } from "../components/popover"
 import { TooltipGroupTrigger } from "../components/tooltip"
 import {
   useRegisterFluidHoverItem,
   type UseFluidHoverReturn
 } from "../hooks/useFluidHover"
+import { keyLabelsFrom } from "../lib/keyLabels"
 import {
   type BlockKind,
   type TextFormat,
   type ToolbarAlign
 } from "./formatting-toolbar-state"
+import { m } from "./messages"
 
 // The toolbar's pieces: its labels, a button with its tooltip, the popover it floats in, and the link input.
 
@@ -30,11 +33,15 @@ export type FormattingToolbarLabels = Readonly<{
   link: string
   unlink: string
   linkPlaceholder: string
+  makeTicket: string
   blocks: Readonly<Record<BlockKind, string>>
 }>
 
+// A button with its name in a tooltip, and its shortcut beside the name
+// when it has one ("mod+alt+t": ⌘⌥T on a Mac, Ctrl Alt T elsewhere).
 export function ToolbarButton({
   label,
+  shortcut,
   index,
   hover,
   render,
@@ -42,6 +49,7 @@ export function ToolbarButton({
   children
 }: Readonly<{
   label: string
+  shortcut?: string
   index: number
   hover: UseFluidHoverReturn
   render: ReactElement
@@ -52,12 +60,27 @@ export function ToolbarButton({
   useRegisterFluidHoverItem(hover.registerItem, index, ref)
   return (
     <TooltipGroupTrigger
-      tooltip={label}
+      tooltip={
+        shortcut === undefined ? (
+          label
+        ) : (
+          <span className="flex items-center gap-2">
+            {label}
+            <KbdShortcut
+              keys={shortcut}
+              keyLabels={keyLabelsFrom(m)}
+              size="sm"
+              aria-hidden
+            />
+          </span>
+        )
+      }
       render={
         <ToolbarPrimitive.Button
           ref={ref}
           render={render}
           aria-label={label}
+          aria-keyshortcuts={shortcut}
           onFocus={() => hover.setActiveIndex(index)}
           onMouseDown={(event) => event.preventDefault()}
           onClick={onPress}

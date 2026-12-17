@@ -101,6 +101,7 @@ export const editorMessages = {
   editor_format_text: m.editor_format_text,
   editor_format_toolbar: m.editor_format_toolbar,
   editor_format_unlink: m.editor_format_unlink,
+  editor_make_ticket: m.editor_make_ticket,
   editor_line_placeholder: m.editor_line_placeholder,
   editor_paper_default_name: m.editor_paper_default_name,
   editor_embed_actions: m.editor_embed_actions,

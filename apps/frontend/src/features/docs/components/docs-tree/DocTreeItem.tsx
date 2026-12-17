@@ -5,19 +5,15 @@ import {
 import { useAtomSet } from "@effect/atom-react"
 import type { DocId } from "@pp/shared"
 import {
-  DropdownMenu,
   DropdownMenuConfirmItem,
-  DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger
+  DropdownMenuSeparator
 } from "@pp/ui/dropdown-menu"
 import {
   ChevronDown,
   ChevronRight,
-  FilePlus2,
+  Plus,
   FileText,
-  MoreHorizontal,
   Pencil,
   Trash2
 } from "@pp/ui/icons"
@@ -27,6 +23,8 @@ import { Link } from "@tanstack/react-router"
 import { useEffect, useRef, useState, type RefObject } from "react"
 
 import { deleteDoc } from "@/features/docs/atoms/docs"
+import { DocContextMenu } from "@/features/docs/components/DocContextMenu"
+import { DocPinItems } from "@/features/docs/components/DocPinItems"
 import {
   dragData,
   readDraggedId
@@ -37,6 +35,7 @@ import {
   type DocsTree
 } from "@/features/docs/components/docs-tree/docsTreeContext"
 import {
+  canHaveSubpages,
   canMoveUnder,
   descendantIds,
   type DocNode
@@ -78,8 +77,8 @@ function DocTreeItem({ node }: Readonly<{ node: DocNode }>) {
           onCancel={() => tree.rename(null)}
         />
       )}
-      {node.children.length > 0 && tree.isOpen(node.id) ? (
-        <SidebarSubRows>
+      {node.children.length > 0 ? (
+        <SidebarSubRows open={tree.isOpen(node.id)}>
           <DocTreeItems nodes={node.children} />
         </SidebarSubRows>
       ) : null}
@@ -92,25 +91,20 @@ function DocRow({ node }: Readonly<{ node: DocNode }>) {
   const { orgSlug, slug } = useProjectRoute()
   const hasChildren = node.children.length > 0
   return (
-    <SidebarRow
-      icon={<FileText />}
-      label={node.title}
-      active={tree.activeId === node.id}
-      action={
-        hasChildren || tree.canWrite ? (
-          <span className="flex">
-            {hasChildren ? <ToggleChildren node={node} /> : null}
-            {tree.canWrite ? <DocMenu node={node} /> : null}
-          </span>
-        ) : undefined
-      }
-      render={
-        <Link
-          to="/orgs/$orgSlug/projects/$slug/docs/$id"
-          params={{ orgSlug, slug, id: node.id }}
-        />
-      }
-    />
+    <DocContextMenu items={<DocMenuItems node={node} />}>
+      <SidebarRow
+        icon={<FileText />}
+        label={node.title}
+        active={tree.activeId === node.id}
+        action={hasChildren ? <ToggleChildren node={node} /> : undefined}
+        render={
+          <Link
+            to="/orgs/$orgSlug/projects/$slug/docs/$id"
+            params={{ orgSlug, slug, id: node.id }}
+          />
+        }
+      />
+    </DocContextMenu>
   )
 }
 
@@ -132,36 +126,36 @@ function ToggleChildren({ node }: Readonly<{ node: DocNode }>) {
   )
 }
 
-function DocMenu({ node }: Readonly<{ node: DocNode }>) {
+function DocMenuItems({ node }: Readonly<{ node: DocNode }>) {
   const tree = useDocsTree()
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <SidebarRowAction
-            label={m.project_docs_doc_actions({ title: node.title })}
+    <>
+      {tree.canWrite ? (
+        <>
+          <DropdownMenuItem
+            onClick={() =>
+              tree.rename({ id: node.id, initial: node.title, error: null })
+            }
           >
-            <MoreHorizontal />
-          </SidebarRowAction>
-        }
-      />
-      <DropdownMenuContent align="start">
-        <DropdownMenuItem
-          onClick={() =>
-            tree.rename({ id: node.id, initial: node.title, error: null })
-          }
-        >
-          <Pencil />
-          {m.project_docs_rename()}
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => tree.createDoc(node.id)}>
-          <FilePlus2 />
-          {m.project_docs_new_doc_here()}
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DeleteDocItem node={node} />
-      </DropdownMenuContent>
-    </DropdownMenu>
+            <Pencil />
+            {m.project_docs_rename()}
+          </DropdownMenuItem>
+          {canHaveSubpages(tree.docs, node.id) ? (
+            <DropdownMenuItem onClick={() => tree.createDoc(node.id)}>
+              <Plus />
+              {m.project_docs_new_doc_here()}
+            </DropdownMenuItem>
+          ) : null}
+        </>
+      ) : null}
+      <DocPinItems req={tree.req} id={node.id} title={node.title} />
+      {tree.canWrite ? (
+        <>
+          <DropdownMenuSeparator />
+          <DeleteDocItem node={node} />
+        </>
+      ) : null}
+    </>
   )
 }
 
@@ -174,7 +168,11 @@ function DeleteDocItem({ node }: Readonly<{ node: DocNode }>) {
     <DropdownMenuConfirmItem
       icon={<Trash2 />}
       label={m.project_docs_delete()}
-      confirmLabel={m.project_docs_delete_doc_confirm({ title: node.title })}
+      confirmLabel={
+        node.children.length > 0
+          ? m.project_docs_delete_doc_confirm_subpages()
+          : m.project_docs_delete_doc_confirm()
+      }
       busyLabel={m.project_docs_deleting()}
       describeError={describeCause}
       onConfirm={() => {
