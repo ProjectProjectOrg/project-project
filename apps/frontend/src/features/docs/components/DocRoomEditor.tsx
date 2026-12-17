@@ -101,18 +101,18 @@ function RoomEditor({
 
   if (status.kind === "deleted")
     return (
-      <p className="px-3 py-2 text-muted-foreground">
+      <p className="py-2 text-muted-foreground">
         {m.project_docs_room_deleted()}
       </p>
     )
   if (status.kind === "refused")
     return (
-      <p className="px-3 py-2 text-muted-foreground">
+      <p className="py-2 text-muted-foreground">
         {m.project_docs_room_refused()}
       </p>
     )
   return (
-    <div className="relative min-w-0 px-3 py-2">
+    <div data-doc-body className="relative flex min-w-0 flex-1 flex-col py-2">
       {status.kind === "offline" ? (
         <p className="mb-2 text-caption text-muted-foreground">
           {m.project_docs_room_offline()}
@@ -136,6 +136,16 @@ function RoomEditor({
           schemaVersion: DOC_SCHEMA_VERSION,
           synced: false,
           onStatus: () => {}
+        }}
+      />
+      <div
+        aria-hidden
+        className="min-h-24 flex-1 cursor-text"
+        onMouseDown={(event) => {
+          if (editor === null || !editor.isEditable()) return
+          event.preventDefault()
+          editor.update(() => $getRoot().selectEnd())
+          editor.focus()
         }}
       />
     </div>

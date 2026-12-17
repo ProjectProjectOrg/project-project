@@ -1,13 +1,13 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react"
 import { ProjectPolicy } from "@pp/access/policies"
 import { DocId, DocTitle, type DocTree, type Project } from "@pp/shared"
+import { Button } from "@pp/ui/button"
 import { FilePlus2 } from "@pp/ui/icons"
 import {
   SidebarBack,
   SidebarNote,
   SidebarPanelBody,
-  SidebarPanelHeader,
-  SidebarRowAction
+  SidebarPanelHeader
 } from "@pp/ui/sidebar"
 import { Link, useNavigate, useParams } from "@tanstack/react-router"
 import * as Option from "effect/Option"
@@ -80,12 +80,16 @@ function DocsPanel({ req }: Readonly<{ req: DocsRequest }>) {
         title={m.project_docs_title()}
         trailing={
           tree.canWrite ? (
-            <SidebarRowAction
-              label={m.project_docs_new_doc()}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="-my-1"
+              aria-label={m.project_docs_new_doc()}
               onClick={() => tree.createDoc(null)}
             >
-              <FilePlus2 />
-            </SidebarRowAction>
+              <FilePlus2 aria-hidden />
+            </Button>
           ) : undefined
         }
       />

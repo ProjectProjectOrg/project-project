@@ -77,7 +77,7 @@ function DocView({ doc }: Readonly<{ doc: Doc }>) {
   const canEdit = ProjectPolicy.canWriteDocs(useProjectActor())
   const scheme = window.location.protocol === "https:" ? "wss" : "ws"
   return (
-    <PageContainer width="focused">
+    <PageContainer data-doc-page width="focused" className="flex-1">
       <PageHeader className="flex-row items-center justify-between gap-3">
         <DocTitle doc={doc} canEdit={canEdit} />
         <DocPinButton id={doc.id} title={doc.title} />
