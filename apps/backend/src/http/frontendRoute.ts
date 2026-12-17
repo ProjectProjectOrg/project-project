@@ -63,7 +63,6 @@ export const FrontendRouteLive = Layer.unwrap(
     })
     const pages = yield* HttpStaticServer.make({
       root: root.value,
-      spa: true,
       cacheControl: "no-cache"
     })
     return Layer.mergeAll(
@@ -74,7 +73,15 @@ export const FrontendRouteLive = Layer.unwrap(
         HttpServerRequest.HttpServerRequest.use((request) =>
           request.url.startsWith("/api/")
             ? Effect.fail(notFound(request))
-            : pages
+            : pages.pipe(
+                Effect.catchReason("HttpServerError", "RouteNotFound", () =>
+                  Effect.provideService(
+                    pages,
+                    HttpServerRequest.HttpServerRequest,
+                    request.modify({ url: "/index.html" })
+                  )
+                )
+              )
         )
       )
     )
