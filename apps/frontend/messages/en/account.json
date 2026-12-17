@@ -67,7 +67,7 @@
   "auth_oauth_consent_accept_pending": "Authorizing…",
   "auth_oauth_consent_capabilities_heading": "What it can do on your behalf",
   "auth_oauth_consent_capability_attach_branch": "Attach GitHub branches to tickets",
-  "auth_oauth_consent_capability_read": "Read your projects, tickets, comments, and docs",
+  "auth_oauth_consent_capability_read": "Read your projects, tickets, comments, and documents",
   "auth_oauth_consent_capability_write_comments": "Post comments on tickets",
   "auth_oauth_consent_capability_write_tickets": "Create and update tickets",
   "auth_oauth_consent_client_fallback": "An agent",

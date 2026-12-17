@@ -1,4 +1,9 @@
-import type { DocId, DocSummary, DocTree } from "@pp/shared"
+import {
+  MAX_DOC_DEPTH,
+  type DocId,
+  type DocSummary,
+  type DocTree
+} from "@pp/shared"
 
 export type DocNode = DocSummary &
   Readonly<{ children: ReadonlyArray<DocNode> }>
@@ -48,6 +53,18 @@ export const descendantIds = (tree: DocTree, id: DocId) => {
   return found
 }
 
+const depthOf = (tree: DocTree, id: DocId | null) =>
+  id === null ? 0 : ancestorsOf(tree, id).length + 1
+
+const levelsBelow: (tree: DocTree, id: DocId) => number = (tree, id) =>
+  Math.max(
+    0,
+    ...childrenOf(tree, id).map((child) => 1 + levelsBelow(tree, child.id))
+  )
+
+export const canHaveSubpages = (tree: DocTree, id: DocId) =>
+  depthOf(tree, id) < MAX_DOC_DEPTH
+
 export const canMoveUnder = (
   tree: DocTree,
   id: DocId,
@@ -55,7 +72,8 @@ export const canMoveUnder = (
 ) =>
   tree.docs.some((doc) => doc.id === id && doc.parentId !== parentId) &&
   (parentId === null ||
-    (parentId !== id && !descendantIds(tree, id).includes(parentId)))
+    (parentId !== id && !descendantIds(tree, id).includes(parentId))) &&
+  depthOf(tree, parentId) + 1 + levelsBelow(tree, id) <= MAX_DOC_DEPTH
 
 export const withDoc = (tree: DocTree, doc: DocSummary) =>
   ({

@@ -17,6 +17,7 @@ import {
   CurrentUser,
   NotFound,
   ProjectScope,
+  MAX_DOC_DEPTH,
   docSlug,
   isDocPath
 } from "@pp/shared"
@@ -114,7 +115,10 @@ const underPath = (projectId: string, docPath: string) =>
 
 const fits = (docPath: string, below: ReadonlyArray<{ path: string }>) =>
   [docPath, ...below.map((row) => row.path)].every(
-    (each) => each.length <= MAX_PATH_LENGTH && isDocPath(each)
+    (each) =>
+      each.length <= MAX_PATH_LENGTH &&
+      each.split("/").length <= MAX_DOC_DEPTH &&
+      isDocPath(each)
   )
 
 export class Docs extends Context.Service<

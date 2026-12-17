@@ -67,6 +67,8 @@ export const DocSummary = Schema.Struct({
 })
 export type DocSummary = typeof DocSummary.Type
 
+export const MAX_DOC_DEPTH = 3
+
 export const DocTree = Schema.Struct({ docs: Schema.Array(DocSummary) })
 export type DocTree = typeof DocTree.Type
 

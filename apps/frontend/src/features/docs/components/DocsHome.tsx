@@ -3,7 +3,7 @@ import { ProjectPolicy } from "@pp/access/policies"
 import type { DocSummary, DocTree } from "@pp/shared"
 import { BoardCard } from "@pp/ui/board-card"
 import { Button } from "@pp/ui/button"
-import { FilePlus2, FileText, Search, X } from "@pp/ui/icons"
+import { Clock, FileText, Plus, Search, X } from "@pp/ui/icons"
 import {
   InputGroup,
   InputGroupAddon,
@@ -16,11 +16,13 @@ import {
   ListRowTitle,
   listGridClassName
 } from "@pp/ui/list-row"
+import { ListRowCrumbs } from "@pp/ui/list-row-crumbs"
 import { ListSectionBody, ListSectionHeader } from "@pp/ui/list-section"
+import { TextLink } from "@pp/ui/text-link"
 import { Link } from "@tanstack/react-router"
 import * as DateTime from "effect/DateTime"
 import * as Result from "effect/reactivity/AsyncResult"
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 
 import { PageContainer, PageHeader } from "@/components/shell/Page"
 import {
@@ -29,8 +31,11 @@ import {
   docsFor,
   docsRequest
 } from "@/features/docs/atoms/docs"
+import { DocContextMenu } from "@/features/docs/components/DocContextMenu"
+import { DocPinItems } from "@/features/docs/components/DocPinItems"
 import { useCreateDoc } from "@/features/docs/hooks/useCreateDoc"
 import { ancestorsOf, childrenOf } from "@/features/docs/lib/docTree"
+import { Markdown } from "@/features/editor/components/Markdown"
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
 import { useProjectActor } from "@/hooks/useActor"
 import { formatRelative, useNow } from "@/lib/relativeTime"
@@ -69,14 +74,6 @@ const newestFirst = (a: DocSummary, b: DocSummary) =>
   (b.updatedAt?.getTime() ?? 0) - (a.updatedAt?.getTime() ?? 0) ||
   a.title.localeCompare(b.title)
 
-const excerpt = (content: string) =>
-  content
-    .split("\n")
-    .map((line) => line.replace(/^\s*(#+|[-*>]|\d+\.)\s*/u, "").trim())
-    .filter((line) => line.length > 0)
-    .join(" ")
-    .replace(/[*_`~[\]]/gu, "")
-
 export function DocsHome() {
   const { orgSlug, slug } = useProjectRoute()
   const result = useAtomValue(docsFor(docsRequest(orgSlug, slug)))
@@ -88,29 +85,31 @@ export function DocsHome() {
   const pinned = tree.docs
     .filter((doc) => doc.pinned)
     .toSorted((a, b) => a.title.localeCompare(b.title))
+  const newPage = canWrite ? (
+    <Button
+      variant="secondary"
+      size="sm"
+      leadingIcon={Plus}
+      onClick={() => {
+        setFailure(null)
+        void createDoc({ orgSlug, slug, parentId: null }).then(setFailure)
+      }}
+    >
+      {m.project_docs_new_doc()}
+    </Button>
+  ) : null
   return (
     <PageContainer width="focused">
-      <PageHeader className="flex-row items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
+      <PageHeader>
+        <div className="flex flex-col items-start gap-3">
           <h1 className="text-display font-bold">{m.project_docs_title()}</h1>
           {empty ? (
             <p className="text-body text-muted-foreground">
               {m.project_docs_home_empty()}
             </p>
           ) : null}
+          {empty ? newPage : null}
         </div>
-        {canWrite ? (
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setFailure(null)
-              void createDoc({ orgSlug, slug, parentId: null }).then(setFailure)
-            }}
-          >
-            <FilePlus2 />
-            {m.project_docs_new_doc()}
-          </Button>
-        ) : null}
       </PageHeader>
       {failure && (
         <p role="alert" className="text-body text-destructive">
@@ -122,14 +121,14 @@ export function DocsHome() {
           <h2 className="px-1 text-caption text-muted-foreground">
             {m.project_docs_home_pinned()}
           </h2>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(11rem,13rem))] gap-3">
             {pinned.map((doc) => (
               <PinnedCard key={doc.id} doc={doc} tree={tree} />
             ))}
           </div>
         </section>
       ) : null}
-      {empty ? null : <DocList tree={tree} />}
+      {empty ? null : <DocList tree={tree} action={newPage} />}
     </PageContainer>
   )
 }
@@ -143,53 +142,60 @@ function PinnedCard({
   const detail = useAtomValue(docFor(docRequest(orgSlug, slug, doc.id)))
   const children = childrenOf(tree, doc.id)
   return (
-    <BoardCard
-      link={
-        <ItemLink
-          aria-label={doc.title}
-          render={
-            <Link
-              to="/orgs/$orgSlug/projects/$slug/docs/$id"
-              params={{ orgSlug, slug, id: doc.id }}
-            />
-          }
+    <DocContextMenu
+      items={
+        <DocPinItems
+          req={docsRequest(orgSlug, slug)}
+          id={doc.id}
+          title={doc.title}
         />
       }
-      meta={
-        <>
-          <FileText
-            className="size-4 shrink-0 self-center"
-            strokeWidth={1.75}
-          />
-          {children.length > 0
-            ? m.project_docs_home_pages({ count: children.length })
-            : doc.updatedAt === null
-              ? null
-              : m.project_docs_home_edited({
-                  when: formatRelative(doc.updatedAt, now)
-                })}
-        </>
-      }
-      title={doc.title}
     >
-      {children.length > 0 ? (
-        <ul className="mb-1 flex flex-col gap-0.5 text-caption text-muted-foreground">
-          {children.slice(0, 3).map((child) => (
-            <li key={child.id} className="truncate">
-              {child.title}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="mb-1 line-clamp-3 min-h-[3lh] text-caption text-muted-foreground">
-          {Result.isSuccess(detail) ? excerpt(detail.value.content) : null}
-        </p>
-      )}
-    </BoardCard>
+      <BoardCard
+        link={
+          <ItemLink
+            aria-label={doc.title}
+            render={
+              <Link
+                to="/orgs/$orgSlug/projects/$slug/docs/$id"
+                params={{ orgSlug, slug, id: doc.id }}
+              />
+            }
+          />
+        }
+        meta={
+          <>
+            <FileText
+              className="size-4 shrink-0 self-center"
+              strokeWidth={1.75}
+            />
+            {children.length > 0
+              ? m.project_docs_home_pages({ count: children.length })
+              : doc.updatedAt === null
+                ? null
+                : m.project_docs_home_edited({
+                    when: formatRelative(doc.updatedAt, now)
+                  })}
+          </>
+        }
+        title={<span className="text-title">{doc.title}</span>}
+      >
+        <div inert className="-mx-3 h-44 overflow-hidden mask-b-from-50% px-3">
+          <div className="w-[133.333%] origin-top-left scale-75">
+            {Result.isSuccess(detail) ? (
+              <Markdown blocks="flat">{detail.value.content}</Markdown>
+            ) : null}
+          </div>
+        </div>
+      </BoardCard>
+    </DocContextMenu>
   )
 }
 
-function DocList({ tree }: Readonly<{ tree: DocTree }>) {
+function DocList({
+  tree,
+  action
+}: Readonly<{ tree: DocTree; action: ReactNode }>) {
   const now = useNow()
   const [filter, setFilter] = useState("")
   const needle = filter.trim().toLowerCase()
@@ -198,29 +204,32 @@ function DocList({ tree }: Readonly<{ tree: DocTree }>) {
     .toSorted(newestFirst)
   return (
     <section className="flex flex-col gap-3">
-      <InputGroup className="max-w-sm">
-        <InputGroupAddon>
-          <Search className="size-4" strokeWidth={1.75} />
-        </InputGroupAddon>
-        <InputGroupInput
-          value={filter}
-          onChange={(event) => setFilter(event.target.value)}
-          placeholder={m.project_docs_home_filter()}
-          aria-label={m.project_docs_home_filter()}
-        />
-        {filter ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            onClick={() => setFilter("")}
-            aria-label={m.project_docs_home_clear_filter()}
-            className="shrink-0"
-          >
-            <X strokeWidth={1.75} />
-          </Button>
-        ) : null}
-      </InputGroup>
+      <div className="flex items-center justify-between gap-3">
+        <InputGroup className="max-w-sm">
+          <InputGroupAddon>
+            <Search className="size-4" strokeWidth={1.75} />
+          </InputGroupAddon>
+          <InputGroupInput
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+            placeholder={m.project_docs_home_filter()}
+            aria-label={m.project_docs_home_filter()}
+          />
+          {filter ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              onClick={() => setFilter("")}
+              aria-label={m.project_docs_home_clear_filter()}
+              className="shrink-0"
+            >
+              <X strokeWidth={1.75} />
+            </Button>
+          ) : null}
+        </InputGroup>
+        {action}
+      </div>
       {shown.length === 0 ? (
         <p className="px-1 text-body text-muted-foreground">
           {m.project_docs_home_no_match()}
@@ -257,7 +266,9 @@ function DocSection({
   return (
     <section className="flex flex-col">
       <ListSectionHeader
-        icon={null}
+        icon={
+          <Clock className="size-4 text-muted-foreground" strokeWidth={1.75} />
+        }
         label={label}
         count={docs.length}
         countLabel={m.project_docs_home_pages({ count: docs.length })}
@@ -282,44 +293,81 @@ function DocRow({
   now
 }: Readonly<{ doc: DocSummary; tree: DocTree; now: number }>) {
   const { orgSlug, slug } = useProjectRoute()
-  const path = ancestorsOf(tree, doc.id)
-    .map((each) => each.title)
-    .join(" / ")
+  const parents = ancestorsOf(tree, doc.id)
   return (
-    <ListRow
-      link={
-        <ItemLink
-          aria-label={doc.title}
-          render={
-            <Link
-              to="/orgs/$orgSlug/projects/$slug/docs/$id"
-              params={{ orgSlug, slug, id: doc.id }}
-            />
-          }
+    <DocContextMenu
+      items={
+        <DocPinItems
+          req={docsRequest(orgSlug, slug)}
+          id={doc.id}
+          title={doc.title}
         />
       }
-      status={
-        <FileText className="size-4 text-muted-foreground" strokeWidth={1.75} />
-      }
-      title={
-        <span className="flex min-w-0 items-baseline gap-2">
-          <ListRowTitle>{doc.title}</ListRowTitle>
-          {path === "" ? null : (
-            <span className="hidden truncate text-caption text-muted-foreground @md/list:inline">
-              {path}
+    >
+      <ListRow
+        link={
+          <ItemLink
+            aria-label={doc.title}
+            render={
+              <Link
+                to="/orgs/$orgSlug/projects/$slug/docs/$id"
+                params={{ orgSlug, slug, id: doc.id }}
+              />
+            }
+          />
+        }
+        status={
+          <FileText
+            className="size-4 text-muted-foreground"
+            strokeWidth={1.75}
+          />
+        }
+        title={
+          <>
+            <ListRowCrumbs
+              crumbs={parents.map((parent) => {
+                const to = (
+                  <Link
+                    to="/orgs/$orgSlug/projects/$slug/docs/$id"
+                    params={{ orgSlug, slug, id: parent.id }}
+                    draggable={false}
+                  />
+                )
+                return {
+                  id: parent.id,
+                  full: (
+                    <TextLink
+                      render={to}
+                      className="max-w-[24ch] shrink-0 truncate"
+                    >
+                      {parent.title}
+                    </TextLink>
+                  ),
+                  short: (
+                    <TextLink
+                      render={to}
+                      aria-label={parent.title}
+                      className="flex shrink-0"
+                    >
+                      {m.project_docs_home_folded_parent()}
+                    </TextLink>
+                  )
+                }
+              })}
+            />
+            <ListRowTitle>{doc.title}</ListRowTitle>
+          </>
+        }
+        trailing={
+          doc.updatedAt === null ? null : (
+            <span className="text-caption text-muted-foreground">
+              {m.project_docs_home_edited({
+                when: formatRelative(doc.updatedAt, now)
+              })}
             </span>
-          )}
-        </span>
-      }
-      trailing={
-        doc.updatedAt === null ? null : (
-          <span className="text-caption text-muted-foreground">
-            {m.project_docs_home_edited({
-              when: formatRelative(doc.updatedAt, now)
-            })}
-          </span>
-        )
-      }
-    />
+          )
+        }
+      />
+    </DocContextMenu>
   )
 }

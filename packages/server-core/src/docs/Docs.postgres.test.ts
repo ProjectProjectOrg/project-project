@@ -303,6 +303,43 @@ describe.skipIf(!databaseUrl)("Docs", () => {
     )
   )
 
+  it.effect("refuses to nest a doc more than three levels deep", () =>
+    run(
+      Effect.gen(function* () {
+        const docs = yield* Docs.Docs
+        const top = yield* docs.create({
+          parentId: null,
+          title: "Top",
+          content: ""
+        })
+        const middle = yield* docs.create({
+          parentId: top.id,
+          title: "Middle",
+          content: ""
+        })
+        const bottom = yield* docs.create({
+          parentId: middle.id,
+          title: "Bottom",
+          content: ""
+        })
+        const other = yield* docs.create({
+          parentId: null,
+          title: "Other",
+          content: ""
+        })
+        const tooDeep = new DocConflict({ kind: "too_deep" })
+        expect(
+          yield* Effect.flip(
+            docs.create({ parentId: bottom.id, title: "Below", content: "" })
+          )
+        ).toEqual(tooDeep)
+        expect(
+          yield* Effect.flip(docs.move(top.id, { parentId: other.id }))
+        ).toEqual(tooDeep)
+      })
+    )
+  )
+
   it.effect("never overwrites a file that isn't in the index when moving", () =>
     run(
       Effect.gen(function* () {
