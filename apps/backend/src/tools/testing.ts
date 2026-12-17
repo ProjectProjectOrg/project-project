@@ -11,7 +11,7 @@ const decodeFailure = Schema.decodeUnknownEffect(ToolFailure)
 
 export const callTool = <A, I>(
   name: ToolName,
-  input: Readonly<Record<string, unknown>>,
+  input: Readonly<Record<string, Schema.Json>>,
   caller: User,
   success: Schema.Codec<A, I>
 ) =>

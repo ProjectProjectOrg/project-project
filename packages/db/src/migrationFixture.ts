@@ -1,8 +1,9 @@
+import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import * as Context from "effect/Context"
-import * as Crypto from "effect/Crypto"
+import { SecureRandom } from "effect/crypto"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
@@ -52,8 +53,8 @@ export const migratedDatabase = (
           "Migration tests require an isolated local test database"
         )
       }
-      const crypto = yield* Crypto.Crypto
-      const suffix = yield* crypto.randomUUIDv4().pipe(Effect.orDie)
+      const random = yield* SecureRandom.SecureRandom
+      const suffix = yield* random.uuidV4()
       const name = `${url.pathname.slice(1)}_${suffix.slice(0, 8)}`
       const admin = yield* pool(url.toString())
       yield* Effect.acquireRelease(
@@ -98,4 +99,4 @@ export const migratedDatabase = (
           })
       })
     })
-  ).pipe(Layer.provide(BunServices.layer))
+  ).pipe(Layer.provide(Layer.merge(BunServices.layer, BunCrypto.layer)))

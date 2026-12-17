@@ -1,3 +1,4 @@
+import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { describe, expect, it } from "@effect/vitest"
 import { Tools } from "@pp/shared"
@@ -100,7 +101,10 @@ describe("generated commands", () => {
         ticketId: "T-1",
         body: "From a file"
       })
-    }).pipe(Effect.scoped, Effect.provide(BunServices.layer))
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(Layer.merge(BunServices.layer, BunCrypto.layer))
+    )
   )
 
   it.effect("parse JSON flags and drop empty repeated flags", () =>
@@ -120,7 +124,7 @@ describe("generated commands", () => {
         sort: { key: "updated", dir: "desc" },
         limit: 5
       })
-    }).pipe(Effect.provide(BunServices.layer))
+    }).pipe(Effect.provide(Layer.merge(BunServices.layer, BunCrypto.layer)))
   )
 
   it.effect("turn null into a cleared field and '' into an empty list", () =>
@@ -138,7 +142,7 @@ describe("generated commands", () => {
       )
       expect(input).toMatchObject({ parent: null, type: null, tags: [] })
       expect(input).toMatchObject({ title: "null" })
-    }).pipe(Effect.provide(BunServices.layer))
+    }).pipe(Effect.provide(Layer.merge(BunServices.layer, BunCrypto.layer)))
   )
 })
 
@@ -333,7 +337,9 @@ it.effect.each(
               "more" in fixture && sent.length > 1 ? fixture.more : response
             )
           })
-        ).pipe(Layer.provideMerge(BunServices.layer))
+        ).pipe(
+          Layer.provideMerge(Layer.merge(BunServices.layer, BunCrypto.layer))
+        )
       )
     )
     expect(sent).toEqual(

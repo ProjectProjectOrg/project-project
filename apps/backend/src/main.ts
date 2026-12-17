@@ -1,6 +1,3 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off
-import { createHmac, timingSafeEqual } from "node:crypto"
-
 import { Db } from "@pp/db"
 import { publishedProject } from "@pp/db/projectVisibility"
 import { projectIndex } from "@pp/db/schema"
@@ -78,8 +75,10 @@ import { TicketRankBackfillLive } from "@pp/server-core/tickets/TicketRankBackfi
 import { AppApi, PROJECT_IMPORT_MAX_BYTES } from "@pp/shared"
 import { count } from "drizzle-orm"
 import * as Config from "effect/Config"
+import { Mac } from "effect/crypto"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
+import * as Hex from "effect/encoding/Hex"
 import {
   FetchHttpClient,
   HttpMiddleware,
@@ -91,6 +90,7 @@ import { HttpApiBuilder, HttpApiSwagger } from "effect/http-api"
 import * as Layer from "effect/Layer"
 import { OtlpSerialization, OtlpTracer } from "effect/observability"
 import * as Option from "effect/Option"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 
 import { TicketActivityHandlerLive } from "./activity/Handlers"
@@ -391,20 +391,19 @@ const githubManifestRoute = Effect.gen(function* () {
   )
 )
 
-export const verifyGithubWebhook = (
-  body: string,
-  signature: string | null,
-  secret: string
-) => {
-  if (!signature?.startsWith("sha256=")) return false
-  const expected = `sha256=${createHmac("sha256", secret).update(body).digest("hex")}`
-  const actualBuffer = Buffer.from(signature)
-  const expectedBuffer = Buffer.from(expected)
-  return (
-    actualBuffer.length === expectedBuffer.length &&
-    timingSafeEqual(actualBuffer, expectedBuffer)
-  )
-}
+const encoder = new TextEncoder()
+
+export const verifyGithubWebhook = Effect.fn("verifyGithubWebhook")(
+  function* (body: string, signature: string | null, secret: string) {
+    if (!signature?.startsWith("sha256=")) return false
+    const tag = Hex.decode(signature.slice("sha256=".length))
+    if (Result.isFailure(tag)) return false
+    const mac = yield* Mac.Mac
+    const key = yield* Mac.key(Mac.hmacSha256, encoder.encode(secret))
+    return yield* mac.verify(key, tag.success, encoder.encode(body))
+  },
+  Effect.catchTag("CryptoError", () => Effect.succeed(false))
+)
 
 export const GITHUB_WEBHOOK_MAX_BODY_BYTES = 25 * 1024 * 1024
 
@@ -488,9 +487,9 @@ export const githubWebhookRoute = Effect.gen(function* () {
     webReq.headers.get("x-github-hook-installation-target-id")
   )
   const signature = webReq.headers.get("x-hub-signature-256")
-  const verifiedApps = secrets.flatMap((app) =>
-    verifyGithubWebhook(body, signature, app.secret) ? [app.githubAppId] : []
-  )
+  const verifiedApps = (yield* Effect.filter(secrets, (app) =>
+    verifyGithubWebhook(body, signature, app.secret)
+  )).map((app) => app.githubAppId)
   if (verifiedApps.length === 0) {
     return HttpServerResponse.text("Invalid signature", { status: 401 })
   }

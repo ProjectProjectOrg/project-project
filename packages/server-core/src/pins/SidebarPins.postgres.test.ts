@@ -1,6 +1,7 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off
 import { randomUUID } from "node:crypto"
 
+import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { it } from "@effect/vitest"
 import { DbLive, PgLive } from "@pp/db"
@@ -89,7 +90,7 @@ const TestLayer = Layer.unwrap(
       Layer.provide(DbLive.pipe(Layer.provideMerge(PgLive)))
     )
   })
-).pipe(Layer.provideMerge(BunServices.layer))
+).pipe(Layer.provideMerge(Layer.merge(BunServices.layer, BunCrypto.layer)))
 
 const seed = Effect.gen(function* () {
   const suffix = randomUUID().slice(0, 8)

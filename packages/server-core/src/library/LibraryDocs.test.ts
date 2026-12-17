@@ -1,3 +1,4 @@
+import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { it } from "@effect/vitest"
 import { BlockDraft, TypeDraft } from "@pp/shared"
@@ -31,7 +32,7 @@ const TestLayer = Layer.unwrap(
       )
     )
   })
-).pipe(Layer.provideMerge(BunServices.layer))
+).pipe(Layer.provideMerge(Layer.merge(BunServices.layer, BunCrypto.layer)))
 
 const block = Schema.decodeUnknownSync(BlockDraft)({
   key: "acceptance-criteria",

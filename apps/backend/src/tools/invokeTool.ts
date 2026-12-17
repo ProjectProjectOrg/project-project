@@ -24,12 +24,12 @@ const decodeParams = Record.map(Tools.tools, (tool) =>
 export const invokeTool = (
   toolkit: ToolkitHandlers,
   name: ToolName,
-  body: unknown
+  body: Schema.Json
 ) =>
   Effect.gen(function* () {
-    const params = yield* decodeParams[name](body)
+    yield* decodeParams[name](body)
     const result = yield* toolkit
-      .handle(name, params)
+      .handle(name, body)
       .pipe(Stream.unwrap, Stream.runLast, Effect.flatMap(Effect.fromOption))
     return { isFailure: result.isFailure, encoded: result.encodedResult }
   }).pipe(

@@ -1,8 +1,6 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off
-import { createHash } from "node:crypto"
-
 import type { Db } from "@pp/db"
 import { githubPullRequestReconciliation } from "@pp/db/schema"
+import { sha256Hex } from "@pp/db/sha256"
 import type { GitHubPullRequestWebhookChange } from "@pp/shared"
 import { and, eq, isNull, lt, or, sql } from "drizzle-orm"
 import * as Effect from "effect/Effect"
@@ -25,19 +23,17 @@ export const rememberPullRequest = (
     | "body"
   >
 ) => {
-  const payloadHash = createHash("sha256")
-    .update(
-      JSON.stringify([
-        change.branch,
-        change.baseBranch,
-        change.state,
-        change.draft,
-        change.title,
-        change.body,
-        change.mergedAt ?? null
-      ])
-    )
-    .digest("hex")
+  const payloadHash = sha256Hex(
+    JSON.stringify([
+      change.branch,
+      change.baseBranch,
+      change.state,
+      change.draft,
+      change.title,
+      change.body,
+      change.mergedAt ?? null
+    ])
+  )
   return db
     .insert(githubPullRequestReconciliation)
     .values({

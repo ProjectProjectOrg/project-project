@@ -1,6 +1,3 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off
-import { createHash } from "node:crypto"
-
 import { Db } from "@pp/db"
 import {
   attachmentIndex,
@@ -16,6 +13,7 @@ import {
   type ProjectImportConfiguration,
   type ProjectImportFile
 } from "@pp/db/schema"
+import { sha256Hex } from "@pp/db/sha256"
 import {
   ATTACHMENT_MAX_BYTES,
   resolveLibrary,
@@ -217,11 +215,8 @@ export class ProjectImports extends Context.Service<
 const invalid = (kind: ProjectImportInvalidKind) =>
   new ProjectImportInvalid({ kind })
 
-const sha256 = (bytes: Uint8Array | string) =>
-  createHash("sha256").update(bytes).digest("hex")
-
 const stableUuid = (seed: string) => {
-  const hex = sha256(seed)
+  const hex = sha256Hex(seed)
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`
 }
 
@@ -547,7 +542,7 @@ const make = Effect.gen(function* () {
           objectKey,
           byteSize: bytes.byteLength,
           contentType: planned.contentType,
-          contentHash: sha256(bytes)
+          contentHash: sha256Hex(bytes)
         })
         yield* s3
           .putObject(connection, objectKey, planned.contentType, bytes)
@@ -825,7 +820,7 @@ const make = Effect.gen(function* () {
       people: new Map(manifest.people.map((p) => [p.id, { name: p.name }])),
       attachments: new Map(staged.map((a) => [a.sourceId, a.id])),
       newCommentId: (sourceId) =>
-        `c_${sha256(`${seed}/comment/${sourceId}`).slice(0, 26)}`
+        `c_${sha256Hex(`${seed}/comment/${sourceId}`).slice(0, 26)}`
     }
     const plan = importPlan({
       manifest,
@@ -1235,9 +1230,7 @@ export const importPlan = (
       return [
         {
           ...snapshot.file,
-          sha256: createHash("sha256")
-            .update(snapshot.file.content)
-            .digest("hex")
+          sha256: sha256Hex(snapshot.file.content)
         }
       ]
     }
@@ -1268,7 +1261,7 @@ export const importPlan = (
     return [
       {
         ...transformed,
-        sha256: createHash("sha256").update(transformed.content).digest("hex")
+        sha256: sha256Hex(transformed.content)
       }
     ]
   })

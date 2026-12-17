@@ -10,6 +10,7 @@ import {
 import { arch, cpus, platform, tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 
+import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import {
   asUser,
@@ -364,7 +365,7 @@ const benchmarkProgram = (options: Options, scratchRoot: string) =>
             ConfigProvider.fromUnknown({ PROJECTS_DIR: scratchRoot })
           )
         ),
-        Layer.provideMerge(BunServices.layer)
+        Layer.provideMerge(Layer.merge(BunServices.layer, BunCrypto.layer))
       )
     ),
     Effect.provide(HostEnvironmentLive)

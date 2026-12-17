@@ -1,8 +1,6 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off
-import { createHash } from "node:crypto"
-
 import { Db } from "@pp/db"
 import { userT3codeIntegration, userT3codeOauthState } from "@pp/db/schema"
+import { sha256Hex } from "@pp/db/sha256"
 import {
   T3CodeAddressInvalid,
   T3CodeError,
@@ -12,7 +10,7 @@ import {
 } from "@pp/shared"
 import { and, eq, gt, isNull } from "drizzle-orm"
 import * as Context from "effect/Context"
-import * as Crypto from "effect/Crypto"
+import { SecureRandom } from "effect/crypto"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -36,9 +34,6 @@ import * as OAuth from "./OAuth"
 const STATE_TTL = Duration.minutes(10)
 const NETWORK_TIMEOUT = Duration.seconds(15)
 const REVOKE_TIMEOUT = Duration.seconds(5)
-
-const hashState = (state: string) =>
-  createHash("sha256").update(state).digest("hex")
 
 const EnvironmentIdentity = Schema.Struct({
   environmentId: Schema.String,
@@ -165,7 +160,7 @@ export class T3CodeConnections extends Context.Service<
       args: Readonly<Record<string, Schema.Json>>,
       options?: Readonly<{ timeout?: Duration.Duration }>
     ) => Effect.Effect<
-      Schema.Json | undefined,
+      unknown,
       T3CodeNotConnected | T3CodeReconnectRequired | T3CodeError
     >
   }>
@@ -173,7 +168,7 @@ export class T3CodeConnections extends Context.Service<
 
 const make = Effect.gen(function* () {
   const db = yield* Db
-  const crypto = yield* Crypto.Crypto
+  const random = yield* SecureRandom.SecureRandom
   const host = yield* T3CodeHost
   const http = yield* HttpClient.HttpClient
   const fetchFn = yield* GuardedFetch
@@ -256,9 +251,7 @@ const make = Effect.gen(function* () {
           Effect.fail(new T3CodeAddressInvalid({ reason: "unreachable" }))
       })
     )
-    const state = Base64Url.encode(
-      yield* crypto.randomBytes(32).pipe(Effect.orDie)
-    )
+    const state = Base64Url.encode(yield* random.randomBytes(32))
     const { authorizeUrl, codeVerifier } = yield* OAuth.authorizationUrl(
       server,
       { clientId, redirectUri, state }
@@ -268,7 +261,7 @@ const make = Effect.gen(function* () {
       .insert(userT3codeOauthState)
       .values({
         userId,
-        stateHash: hashState(state),
+        stateHash: sha256Hex(state),
         codeVerifier,
         mcpUrl: parsed.toString(),
         resource: server.resource,
@@ -289,7 +282,7 @@ const make = Effect.gen(function* () {
         .set({ consumedAt: now })
         .where(
           and(
-            eq(userT3codeOauthState.stateHash, hashState(state)),
+            eq(userT3codeOauthState.stateHash, sha256Hex(state)),
             eq(userT3codeOauthState.userId, userId),
             isNull(userT3codeOauthState.consumedAt),
             gt(userT3codeOauthState.expiresAt, now)

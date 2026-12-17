@@ -1,3 +1,4 @@
+import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { it } from "@effect/vitest"
 import { EMPTY_TICKET_RELATIONS } from "@pp/shared"
@@ -325,7 +326,7 @@ const TestLayer = Layer.unwrap(
         )
       )
   })
-).pipe(Layer.provideMerge(BunServices.layer))
+).pipe(Layer.provideMerge(Layer.merge(BunServices.layer, BunCrypto.layer)))
 
 it.effect("deleting a ticket removes its markdown file from disk", () =>
   Effect.gen(function* () {

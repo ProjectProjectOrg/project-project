@@ -1,6 +1,7 @@
 import type { Tool } from "effect/ai"
 import { Tool as ToolModule } from "effect/ai"
 import * as Schema from "effect/Schema"
+import * as SchemaAST from "effect/SchemaAST"
 
 export type FieldKind =
   | "string"
@@ -82,25 +83,32 @@ const descriptionOf: (schema: unknown) => string | undefined = (schema) => {
     .find((found) => found !== undefined)
 }
 
-const allowsNull = (schema: unknown) =>
-  isAlternatives(schema) && schema.anyOf.some((option) => isNull(option))
+const acceptsNull: (ast: SchemaAST.AST) => boolean = (ast) =>
+  SchemaAST.isNull(ast) ||
+  (SchemaAST.isUnion(ast) && ast.types.some(acceptsNull))
 
-const isClearable = (schema: unknown, required: boolean) =>
-  required
-    ? allowsNull(schema)
-    : isAlternatives(schema) &&
-      schema.anyOf.some((option) => !isNull(option) && allowsNull(option))
+const clearableNames = (tool: Tool.Any) => {
+  const ast = SchemaAST.toEncoded(tool.parametersSchema.ast)
+  return new Set(
+    SchemaAST.isObjects(ast)
+      ? ast.propertySignatures
+          .filter((property) => acceptsNull(property.type))
+          .map((property) => String(property.name))
+      : []
+  )
+}
 
 export const fieldsOf = (tool: Tool.Any) => {
   const schema = decodeObject(ToolModule.getJsonSchema(tool))
   const required = new Set(schema.required ?? [])
+  const clearable = clearableNames(tool)
   return Object.entries(schema.properties ?? {})
     .filter(([, property]) => !isRejected(property))
     .map(([name, property]) => ({
       name,
       kind: kindOf(property),
       required: required.has(name),
-      nullable: isClearable(property, required.has(name)),
+      nullable: clearable.has(name),
       choices: choicesOf(property),
       description: descriptionOf(property)
     }))

@@ -1,6 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off
-import { createHash } from "node:crypto"
-
+import { sha256Bytes, sha256Hex } from "@pp/db/sha256"
 import { formatMentionHref } from "@pp/shared"
 import {
   AttachmentId,
@@ -993,16 +991,12 @@ const decodeUnknownJiraAttachmentOutcomeArray = Schema.decodeEffect(
 )
 export type JiraAttachmentOutcome = typeof JiraAttachmentOutcome.Type
 
-const digest = (value: string) =>
-  createHash("sha256").update(value).digest("hex")
 export function jiraAttachmentId(
   migrationId: string,
   sourceAttachmentId: string,
   migrationCreatedAt: string
 ) {
-  const seed = createHash("sha256")
-    .update(JSON.stringify([migrationId, sourceAttachmentId]))
-    .digest()
+  const seed = sha256Bytes(JSON.stringify([migrationId, sourceAttachmentId]))
   let offset = 0
   return decodeUnknownAttachmentIdSync(
     ulid(
@@ -1012,7 +1006,7 @@ export function jiraAttachmentId(
   )
 }
 export const jiraProjectIdFor = (migrationId: string) => {
-  const hex = digest(JSON.stringify(["jira-project-v1", migrationId]))
+  const hex = sha256Hex(JSON.stringify(["jira-project-v1", migrationId]))
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`
 }
 const normalizeConfiguration = (configuration: JiraMigrationConfiguration) => ({
@@ -1467,7 +1461,7 @@ export type JiraPublicationPlanV1 = typeof JiraPublicationPlanV1.Type
 const documentFor = (path: string, content: string) => ({
   path,
   content,
-  sha256: digest(content)
+  sha256: sha256Hex(content)
 })
 const markdownDocument = (
   path: string,
@@ -1793,7 +1787,7 @@ export const finalizeJiraPublication = Effect.fn("finalizeJiraPublication")(
     )
     const comments = draft.plan.comments.map((comment) => ({
       ...comment,
-      id: `c_jira_${digest(JSON.stringify([manifest.migrationId, comment.sourceCommentId])).slice(0, 32)}`
+      id: `c_jira_${sha256Hex(JSON.stringify([manifest.migrationId, comment.sourceCommentId])).slice(0, 32)}`
     }))
     const commentsByTicket = groupBy(comments, (comment) => comment.ticketId)
     const documents = [
@@ -2192,7 +2186,7 @@ export const finalizeJiraPublication = Effect.fn("finalizeJiraPublication")(
     return {
       plan: freezeJiraValue(structuredClone(plan)),
       bytes,
-      publicationRevision: createHash("sha256").update(bytes).digest("hex")
+      publicationRevision: sha256Hex(bytes)
     }
   }
 )

@@ -1,6 +1,3 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off
-import { createHash } from "node:crypto"
-
 import { Db } from "@pp/db"
 import { publishedProject } from "@pp/db/projectVisibility"
 import {
@@ -12,6 +9,7 @@ import {
   projectIndex,
   projectIntegrationLink
 } from "@pp/db/schema"
+import { sha256Hex } from "@pp/db/sha256"
 import {
   Forbidden,
   GitHubError,
@@ -31,7 +29,7 @@ import {
 } from "@pp/shared"
 import { and, asc, eq, gt, inArray, isNull, ne, or } from "drizzle-orm"
 import * as Context from "effect/Context"
-import * as Crypto from "effect/Crypto"
+import { SecureRandom } from "effect/crypto"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Base64Url from "effect/encoding/Base64Url"
@@ -116,9 +114,6 @@ export class GitHubIntegrations extends Context.Service<
   }>
 >()("@pp/integration-github/GitHubIntegrations") {}
 
-const hashState = (state: string) =>
-  createHash("sha256").update(state).digest("hex")
-
 const encodeManifest = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))
 
 type InstallSession = typeof githubAppInstallSession.$inferSelect
@@ -180,7 +175,7 @@ export const appManifest = (
 
 const make = Effect.gen(function* () {
   const db = yield* Db
-  const crypto = yield* Crypto.Crypto
+  const random = yield* SecureRandom.SecureRandom
   const sql = yield* SqlClient.SqlClient
   const github = yield* GitHub.GitHub
   const apps = yield* GitHubApps.GitHubApps
@@ -286,9 +281,7 @@ const make = Effect.gen(function* () {
       if (returnProjectSlug != null && !returnProject) {
         return yield* new NotFound()
       }
-      const state = Base64Url.encode(
-        yield* crypto.randomBytes(32).pipe(Effect.orDie)
-      )
+      const state = Base64Url.encode(yield* random.randomBytes(32))
       const now = yield* DateTime.now
       const expiresAt = DateTime.toDate(DateTime.add(now, { minutes: 10 }))
       yield* db
@@ -299,7 +292,7 @@ const make = Effect.gen(function* () {
           githubAppId: appId,
           returnProjectId: returnProject?.id ?? null,
           returnProjectOrgId: returnProject?.organizationId ?? null,
-          stateHash: hashState(state),
+          stateHash: sha256Hex(state),
           expiresAt
         })
         .pipe(Effect.orDie)
@@ -329,7 +322,7 @@ const make = Effect.gen(function* () {
         .findFirst({
           where: {
             RAW: (table, _operators) =>
-              _operators.eq(table.stateHash, hashState(state))
+              _operators.eq(table.stateHash, sha256Hex(state))
           }
         })
         .pipe(Effect.orDie)

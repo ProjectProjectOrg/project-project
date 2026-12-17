@@ -6,7 +6,7 @@ import {
 } from "@pp/shared"
 import * as Config from "effect/Config"
 import * as Context from "effect/Context"
-import * as Crypto from "effect/Crypto"
+import { SecureRandom } from "effect/crypto"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -282,7 +282,7 @@ function ensureSafeSlug(slug: string) {
 const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const crypto = yield* Crypto.Crypto
+  const random = yield* SecureRandom.SecureRandom
   const root = yield* Config.String("PROJECTS_DIR")
   const absoluteRoot = path.isAbsolute(root)
     ? root
@@ -454,12 +454,13 @@ const make = Effect.gen(function* () {
     path.join(ticketsDir(orgSlug, slug), `${id}.md`)
 
   const ticketTemporaryFile = (file: string) =>
-    crypto.randomUUIDv4().pipe(
-      Effect.map((id) =>
-        path.join(path.dirname(file), `.${path.basename(file)}.${id}.tmp`)
-      ),
-      Effect.orDie
-    )
+    random
+      .uuidV4()
+      .pipe(
+        Effect.map((id) =>
+          path.join(path.dirname(file), `.${path.basename(file)}.${id}.tmp`)
+        )
+      )
 
   const readTicketFile = Effect.fn("Markdown.readTicketFile")(function* (
     orgSlug: string,

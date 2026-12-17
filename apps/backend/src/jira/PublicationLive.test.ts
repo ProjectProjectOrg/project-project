@@ -1,6 +1,7 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off
 import { createHash, randomUUID } from "node:crypto"
 
+import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { PgClient } from "@effect/sql-pg"
 import { it } from "@effect/vitest"
@@ -295,7 +296,14 @@ describe.skipIf(!databaseUrl)("hidden Jira destination", () => {
             )
             expect(unsafe._tag).toBe("Failure")
           })
-        ).pipe(Effect.provide(Layer.mergeAll(layer, BunServices.layer)))
+        ).pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              layer,
+              Layer.merge(BunServices.layer, BunCrypto.layer)
+            )
+          )
+        )
         yield* writeDocuments
         const conflicting = yield* Effect.result(
           ensureHiddenJiraProject({
@@ -557,7 +565,14 @@ describe.skipIf(!databaseUrl)("hidden Jira destination", () => {
             stored.set(objectKey, new TextEncoder().encode("Corrupt blob!!!!"))
             expect((yield* Effect.result(verify))._tag).toBe("Failure")
           })
-        ).pipe(Effect.provide(Layer.mergeAll(dbLayer, BunServices.layer)))
+        ).pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              dbLayer,
+              Layer.merge(BunServices.layer, BunCrypto.layer)
+            )
+          )
+        )
       })
   )
 
@@ -1180,7 +1195,7 @@ describe.skipIf(!databaseUrl)("hidden Jira destination", () => {
           Effect.provide(
             Layer.mergeAll(
               dbLayer,
-              BunServices.layer,
+              Layer.merge(BunServices.layer, BunCrypto.layer),
               MigrationProjection.layer.pipe(Layer.provide(dbLayer))
             )
           )

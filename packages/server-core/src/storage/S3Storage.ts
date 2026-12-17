@@ -1,6 +1,3 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off
-import { createHash } from "node:crypto"
-
 import {
   DeleteObjectCommand,
   GetObjectCommand,
@@ -11,9 +8,11 @@ import {
   S3Client
 } from "@aws-sdk/client-s3"
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner"
+import { sha256Bytes } from "@pp/db/sha256"
 import * as Context from "effect/Context"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
+import * as Base64 from "effect/encoding/Base64"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
@@ -200,8 +199,8 @@ const attempt = <A>(run: () => Promise<A>) =>
 const MAX_POOLED_CLIENTS = 64
 
 const connectionFingerprint = (connection: S3Connection) =>
-  createHash("sha256")
-    .update(
+  Base64.encode(
+    sha256Bytes(
       JSON.stringify([
         connection.endpoint,
         connection.region,
@@ -210,7 +209,7 @@ const connectionFingerprint = (connection: S3Connection) =>
         connection.secretAccessKey
       ])
     )
-    .digest("base64")
+  )
 
 const make = Effect.gen(function* () {
   const pool = new Map<string, S3Client>()

@@ -1,3 +1,4 @@
+import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { it } from "@effect/vitest"
 import {
@@ -87,7 +88,7 @@ const run = <A, E>(
         )
       )
     })
-  ).pipe(Layer.provideMerge(BunServices.layer))
+  ).pipe(Layer.provideMerge(Layer.merge(BunServices.layer, BunCrypto.layer)))
   return test(queries).pipe(
     Effect.provideService(ProjectScope, projectScope("member", "pm")),
     Effect.provide(layer)

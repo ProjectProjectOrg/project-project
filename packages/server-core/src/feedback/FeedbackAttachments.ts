@@ -14,7 +14,7 @@ import {
 } from "@pp/shared"
 import { and, eq, inArray, isNull, lt } from "drizzle-orm"
 import * as Context from "effect/Context"
-import * as Crypto from "effect/Crypto"
+import { SecureRandom } from "effect/crypto"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -48,7 +48,7 @@ const makeFeedbackAttachments = Effect.gen(function* () {
   const orgStorage = yield* OrgStorage.OrgStorage
   const s3 = yield* S3Storage.S3Storage
   const fs = yield* FileSystem.FileSystem
-  const crypto = yield* Crypto.Crypto
+  const random = yield* SecureRandom.SecureRandom
 
   const available = (orgSlug: string) =>
     orgStorage.requireConnection(orgSlug).pipe(
@@ -74,7 +74,7 @@ const makeFeedbackAttachments = Effect.gen(function* () {
       })
     }
     const connection = yield* orgStorage.requireConnection(orgSlug)
-    const id = yield* crypto.randomUUIDv7().pipe(Effect.orDie)
+    const id = yield* random.uuidV7()
     const filename = singleLineFilename(file.name)
     const key = objectKey(connection.keyPrefix, orgSlug, id, filename)
     yield* s3

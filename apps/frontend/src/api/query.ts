@@ -173,25 +173,30 @@ const build = Atom.family((args: Parameters<typeof Api.query>) => {
       serializationKey: cachedCodec !== undefined ? undefined : serializationKey
     })
   )
-  let source = rawSource
-  if (cachedCodec !== undefined && serializationKey !== undefined) {
-    source = Object.assign(Object.create(Object.getPrototypeOf(rawSource)), {
-      ...rawSource,
-      [Atom.SerializableTypeId]: {
-        key: querySerializationKey(group, endpointName, serializationKey),
-        encode: cachedCodec.encode,
-        decode: cachedCodec.decode
-      }
-    })
-  } else if (
-    cachedCodec === undefined &&
-    serializationKey !== undefined &&
+  const codec =
+    cachedCodec ??
+    (serializationKey !== undefined &&
     responseMode === "decoded-only" &&
     Atom.isSerializable(rawSource)
-  ) {
-    const { encode, decode } = rawSource[Atom.SerializableTypeId]
-    endpointCodecs.set(endpointKey, { encode, decode })
-  }
+      ? rawSource[Atom.SerializableTypeId]
+      : undefined)
+  if (cachedCodec === undefined && codec !== undefined)
+    endpointCodecs.set(endpointKey, {
+      encode: codec.encode,
+      decode: codec.decode
+    })
+  const source =
+    codec !== undefined && serializationKey !== undefined
+      ? Object.assign(Object.create(Object.getPrototypeOf(rawSource)), {
+          ...rawSource,
+          [Atom.SerializableTypeId]: {
+            key: querySerializationKey(group, endpointName, serializationKey),
+            encode: codec.encode,
+            decode: codec.decode,
+            skipInitialRun: true
+          } satisfies SerializableEntry
+        })
+      : rawSource
   const retained = retain(
     source,
     options.reactivityKeys,

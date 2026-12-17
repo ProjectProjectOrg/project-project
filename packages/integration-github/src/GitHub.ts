@@ -1,6 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off
-import { createHash } from "node:crypto"
-
+import { sha256Hex } from "@pp/db/sha256"
 import {
   type BranchExists,
   type BranchListResponse,
@@ -418,7 +416,7 @@ const make = Effect.gen(function* () {
       const installations = yield* request(
         {
           tokenSource: "user",
-          scopeKey: `app-user:${createHash("sha256").update(userAccessToken).digest("hex")}`,
+          scopeKey: `app-user:${sha256Hex(userAccessToken)}`,
           operation: "listAppUserInstallations"
         },
         (signal) =>

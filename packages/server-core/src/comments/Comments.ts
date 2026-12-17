@@ -23,7 +23,7 @@ import {
 } from "@pp/shared"
 import { eq, inArray } from "drizzle-orm"
 import * as Context from "effect/Context"
-import * as Crypto from "effect/Crypto"
+import { SecureRandom } from "effect/crypto"
 import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -276,11 +276,10 @@ const make = Effect.gen(function* () {
   const ticketIndex = yield* TicketIndex.TicketIndex
   const ticketDocs = yield* TicketDocs.TicketDocs
   const users = yield* Users.Users
-  const crypto = yield* Crypto.Crypto
+  const random = yield* SecureRandom.SecureRandom
   const attachments = yield* Attachments.Attachments
 
-  const newCommentId: Effect.Effect<CommentId> = crypto.randomULID.pipe(
-    Effect.orDie,
+  const newCommentId: Effect.Effect<CommentId> = random.ulid.pipe(
     Effect.map((id) => decodeCommentId(`c_${id}`))
   )
 

@@ -1,3 +1,4 @@
+import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { describe, expect, it } from "@effect/vitest"
 import { catalogVersion } from "@pp/shared"
@@ -128,7 +129,7 @@ const services = (world: Browsing) => {
     return meResponse()
   })
   const layer = Layer.mergeAll(browser, store, server, Loopback.layer).pipe(
-    Layer.provideMerge(BunServices.layer)
+    Layer.provideMerge(Layer.merge(BunServices.layer, BunCrypto.layer))
   )
   const joinBrowser = Effect.forEach(fibers, Fiber.join, { discard: true })
   return { layer, joinBrowser }
@@ -222,7 +223,7 @@ const deviceServices = (tokenAnswers: Array<Response>) => {
     Browser.of({ open: () => Effect.die("unused") })
   )
   const layer = Layer.mergeAll(store, server, noBrowser, Loopback.layer).pipe(
-    Layer.provideMerge(BunServices.layer)
+    Layer.provideMerge(Layer.merge(BunServices.layer, BunCrypto.layer))
   )
   return { layer, saved, polls }
 }

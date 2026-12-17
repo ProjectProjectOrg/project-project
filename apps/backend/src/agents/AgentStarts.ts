@@ -31,7 +31,7 @@ import {
 } from "@pp/shared"
 import { and, desc, eq } from "drizzle-orm"
 import * as Context from "effect/Context"
-import * as Crypto from "effect/Crypto"
+import { SecureRandom } from "effect/crypto"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -90,7 +90,7 @@ const make = Effect.gen(function* () {
   const launcher = yield* T3CodeLauncher
   const keyedLock = yield* KeyedLock.KeyedLock
   const connections = yield* T3CodeConnections
-  const crypto = yield* Crypto.Crypto
+  const random = yield* SecureRandom.SecureRandom
 
   const findStart = Effect.fn("AgentStarts.findStart")(function* (
     userId: string,
@@ -286,7 +286,7 @@ const make = Effect.gen(function* () {
   const startAssigned = (ticketId: string) =>
     Effect.gen(function* () {
       const scope = yield* ProjectScope
-      const clientRequestId = yield* crypto.randomUUIDv7().pipe(Effect.orDie)
+      const clientRequestId = yield* random.uuidV7()
       yield* start(ticketId, { provider: "t3code", clientRequestId }).pipe(
         Effect.provideService(ActivityActor, ActivityActor.user(scope.userId)),
         Effect.catchTags({

@@ -110,7 +110,7 @@
     "chrono-node": "^2.10.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "effect": "4.0.5",
+    "effect": "4.2.1",
     "frimousse": "^0.3.0",
     "geist": "^1.7.0",
     "input-otp": "^1.5.0",

@@ -14,7 +14,7 @@
     "@pp/shared": "workspace:*",
     "@slack/socket-mode": "3.1.0",
     "drizzle-orm": "1.0.0-rc.5",
-    "effect": "4.0.5"
+    "effect": "4.2.1"
   },
   "devDependencies": {
     "@types/bun": "latest"

@@ -1,6 +1,3 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off
-import { createHash } from "node:crypto"
-
 import { Db } from "@pp/db"
 import {
   organizationIntegration,
@@ -10,6 +7,7 @@ import {
   userFigmaOauthState,
   type relations
 } from "@pp/db/schema"
+import { sha256Hex } from "@pp/db/sha256"
 import {
   FigmaAuthInvalid,
   FigmaError,
@@ -25,7 +23,7 @@ import { and, desc, eq, gt, inArray, isNull } from "drizzle-orm"
 import type { EffectPgDatabase } from "drizzle-orm/effect-postgres"
 import * as Config from "effect/Config"
 import * as Context from "effect/Context"
-import * as Crypto from "effect/Crypto"
+import { SecureRandom } from "effect/crypto"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Base64Url from "effect/encoding/Base64Url"
@@ -149,9 +147,6 @@ const FigmaTokenResponse = Schema.Struct({
   expires_in: Schema.optional(Schema.Finite.check(Schema.isGreaterThan(0)))
 })
 const decodeFigmaTokenResponse = Schema.decodeUnknownEffect(FigmaTokenResponse)
-
-const hashState = (state: string) =>
-  createHash("sha256").update(state).digest("hex")
 
 const publicBaseUrl = Config.String("BETTER_AUTH_URL").pipe(
   Config.withDefault("http://localhost:5173")
@@ -366,7 +361,7 @@ export const consumeOauthStateQuery = (
     .set({ consumedAt: now })
     .where(
       and(
-        eq(userFigmaOauthState.stateHash, hashState(state)),
+        eq(userFigmaOauthState.stateHash, sha256Hex(state)),
         eq(userFigmaOauthState.userId, userId),
         isNull(userFigmaOauthState.consumedAt),
         gt(userFigmaOauthState.expiresAt, now)
@@ -380,7 +375,7 @@ export const requireConsumedState = (
 
 export const startOauthFlow = (input: {
   readonly db: EffectPgDatabase<typeof relations>
-  readonly crypto: Crypto.Crypto
+  readonly random: SecureRandom.SecureRandom["Service"]
   readonly client: Effect.Effect<FigmaOAuthClient, FigmaError>
   readonly redirectUri: Effect.Effect<string>
   readonly userId: string
@@ -388,16 +383,14 @@ export const startOauthFlow = (input: {
   Effect.gen(function* () {
     const { clientId } = yield* input.client
     const uri = yield* input.redirectUri
-    const state = Base64Url.encode(
-      yield* input.crypto.randomBytes(32).pipe(Effect.orDie)
-    )
+    const state = Base64Url.encode(yield* input.random.randomBytes(32))
     const now = yield* DateTime.now
     const expiresAt = DateTime.toDate(
       DateTime.add(now, { minutes: STATE_TTL_MINUTES })
     )
     yield* input.db
       .insert(userFigmaOauthState)
-      .values({ userId: input.userId, stateHash: hashState(state), expiresAt })
+      .values({ userId: input.userId, stateHash: sha256Hex(state), expiresAt })
       .pipe(Effect.orDie)
     return {
       authorizeUrl: figmaAuthorizeUrl({ clientId, redirectUri: uri, state }),
@@ -417,7 +410,7 @@ const notConnectedStatus = (storageConnected: boolean) => ({
 const make = Effect.gen(function* () {
   const http = yield* HttpClient.HttpClient
   const db = yield* Db
-  const crypto = yield* Crypto.Crypto
+  const random = yield* SecureRandom.SecureRandom
   const sql = yield* SqlClient.SqlClient
   const figma = yield* Figma.Figma
   const secrets = yield* SecretCrypto.SecretCrypto
@@ -466,7 +459,7 @@ const make = Effect.gen(function* () {
   const beginProfileConnect = Effect.fn(
     "FigmaIntegrations.beginProfileConnect"
   )(function* (userId: string) {
-    return yield* startOauthFlow({ db, crypto, client, redirectUri, userId })
+    return yield* startOauthFlow({ db, random, client, redirectUri, userId })
   })
 
   const consumeState = (userId: string, state: string) =>

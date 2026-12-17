@@ -6,6 +6,7 @@ import { tmpdir } from "node:os"
 // @effect-diagnostics-next-line nodeBuiltinImport:off
 import { join } from "node:path"
 
+import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { PgClient } from "@effect/sql-pg"
 import { it } from "@effect/vitest"
@@ -76,7 +77,7 @@ describe.skipIf(!databaseUrl)("Docs", () => {
       Layer.provide(
         ConfigProvider.layer(ConfigProvider.fromUnknown({ PROJECTS_DIR: root }))
       ),
-      Layer.provideMerge(BunServices.layer),
+      Layer.provideMerge(Layer.merge(BunServices.layer, BunCrypto.layer)),
       Layer.orDie
     )
   })

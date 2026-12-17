@@ -3,7 +3,7 @@ import { Project } from "@pp/access/roles"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
-import { HttpClientRequest, HttpServer } from "effect/http"
+import { HttpClientRequest, HttpMethod, HttpServer } from "effect/http"
 import {
   HttpApi,
   HttpApiBuilder,
@@ -176,6 +176,14 @@ it.effect("preserves filters and keeps an omitted update sort absent", () =>
   }).pipe(Effect.scoped)
 )
 
+const withoutUrlParams = (request: HttpClientRequest.HttpClientRequest) =>
+  HttpMethod.isHttpMethod(request.method)
+    ? HttpClientRequest.make(request.method)(request.url, {
+        headers: request.headers,
+        body: request.body
+      })
+    : request
+
 it.effect(
   "defaults omitted list sorts and rejects malformed sorts at the HTTP boundary",
   () =>
@@ -191,10 +199,7 @@ it.effect(
           ({ next, request }) =>
             next(
               sort === undefined
-                ? HttpClientRequest.make(request.method)(request.url, {
-                    headers: request.headers,
-                    body: request.body
-                  })
+                ? withoutUrlParams(request)
                 : HttpClientRequest.setUrlParam(request, "sort", sort)
             )
         )

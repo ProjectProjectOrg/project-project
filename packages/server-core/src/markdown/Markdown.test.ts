@@ -1,3 +1,4 @@
+import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { it } from "@effect/vitest"
 import * as Config from "effect/Config"
@@ -25,7 +26,7 @@ const TestLayer = Layer.unwrap(
       )
     )
   })
-).pipe(Layer.provideMerge(BunServices.layer))
+).pipe(Layer.provideMerge(Layer.merge(BunServices.layer, BunCrypto.layer)))
 
 const projectFrontmatter = (slug: string) => ({
   org: "acme",

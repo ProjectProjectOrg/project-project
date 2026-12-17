@@ -1,3 +1,4 @@
+import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { it } from "@effect/vitest"
 import { Db, DbLive, PgLive } from "@pp/db"
@@ -59,7 +60,7 @@ const TestLayer = Layer.unwrap(
     )
   })
 ).pipe(
-  Layer.provideMerge(BunServices.layer),
+  Layer.provideMerge(Layer.merge(BunServices.layer, BunCrypto.layer)),
   Layer.provide(TicketDocumentLock.layer)
 )
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunRuntime from "@effect/platform-bun/BunRuntime"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { CliOutput, Command } from "effect/cli"
@@ -40,7 +41,7 @@ const ServicesLive = Layer.mergeAll(
   Loopback.layer,
   Browser.layer,
   FetchHttpClient.layer
-).pipe(Layer.provideMerge(BunServices.layer))
+).pipe(Layer.provideMerge(Layer.merge(BunServices.layer, BunCrypto.layer)))
 
 const CliLive = updateNoticeLayer(buildVersion).pipe(
   Layer.provideMerge(ServicesLive)

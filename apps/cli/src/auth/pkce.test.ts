@@ -1,4 +1,4 @@
-import * as BunServices from "@effect/platform-bun/BunServices"
+import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 
@@ -10,7 +10,7 @@ describe("PKCE", () => {
       expect(
         yield* challengeFor("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
       ).toBe("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
-    }).pipe(Effect.provide(BunServices.layer))
+    }).pipe(Effect.provide(BunCrypto.layer))
   )
 
   it.effect("makes a fresh verifier and state each time", () =>
@@ -21,6 +21,6 @@ describe("PKCE", () => {
       expect(first.verifier).not.toBe(second.verifier)
       expect(first.state).not.toBe(second.state)
       expect(first.challenge).toBe(yield* challengeFor(first.verifier))
-    }).pipe(Effect.provide(BunServices.layer))
+    }).pipe(Effect.provide(BunCrypto.layer))
   )
 })

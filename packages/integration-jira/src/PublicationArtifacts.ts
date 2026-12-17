@@ -1,6 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off
-import { createHash } from "node:crypto"
-
+import { sha256Hex } from "@pp/db/sha256"
 import { JiraMigrationConfiguration } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import * as Predicate from "effect/Predicate"
@@ -169,9 +167,7 @@ export const persistJiraPreparedPublication = Effect.fn(
   >
 ) {
   const encoded = yield* encodeJiraPreparedPublicationV1(prepared)
-  const identity = createHash("sha256")
-    .update(canonicalJiraJson(encoded))
-    .digest("hex")
+  const identity = sha256Hex(canonicalJiraJson(encoded))
   return yield* artifacts.writeJson(
     prepared.orgSlug,
     {
@@ -254,8 +250,6 @@ export const loadJiraPublicationPlan = Effect.fn(
     decodeUnknownJiraPublicationPlanV1
   )
   const encoded = yield* encodeJiraPublicationPlanV1(plan)
-  const publicationRevision = createHash("sha256")
-    .update(canonicalJiraJson(encoded))
-    .digest("hex")
+  const publicationRevision = sha256Hex(canonicalJiraJson(encoded))
   return { plan, publicationRevision }
 })

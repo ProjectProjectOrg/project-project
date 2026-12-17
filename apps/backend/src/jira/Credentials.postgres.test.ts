@@ -112,7 +112,11 @@ describe.skipIf(!databaseUrl)("JiraCredentials Postgres", () => {
           publicBaseUrl: "https://app.example"
         })
       ),
-      Layer.provide(JiraHostLive.pipe(Layer.provide(SecretCrypto.layer))),
+      Layer.provide(
+        JiraHostLive.pipe(
+          Layer.provide(SecretCrypto.layer.pipe(Layer.provide(BunCrypto.layer)))
+        )
+      ),
       Layer.provide(BunCrypto.layer),
       Layer.provide(database)
     )

@@ -1,3 +1,4 @@
+import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { describe, expect, it } from "@effect/vitest"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -33,7 +34,10 @@ const inTempConfig = <A, E>(
         )
       )
     )
-  }).pipe(Effect.scoped, Effect.provide(BunServices.layer))
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(Layer.merge(BunServices.layer, BunCrypto.layer))
+  )
 
 describe("ServerStore", () => {
   it.effect(

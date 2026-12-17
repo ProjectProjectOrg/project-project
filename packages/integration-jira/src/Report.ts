@@ -1,6 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off
-import { createHash } from "node:crypto"
-
+import { sha256Hex } from "@pp/db/sha256"
 import {
   ATTACHMENT_MAX_BYTES,
   attachmentUploadContentType,
@@ -558,9 +556,7 @@ export function buildJiraArchiveV2(
       sourceId,
       category,
       restrictionSource,
-      contentSha256: createHash("sha256")
-        .update(canonicalJiraJson(content))
-        .digest("hex"),
+      contentSha256: sha256Hex(canonicalJiraJson(content)),
       excludedReason
     }
     exclusions.push(row)

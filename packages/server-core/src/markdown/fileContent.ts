@@ -1,6 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off
-import { createHash } from "node:crypto"
-
+import { sha256Hex } from "@pp/db/sha256"
 import matter from "gray-matter"
 
 export const parseMarkdownFile = (content: string) => {
@@ -39,5 +37,4 @@ export const MAX_DESCRIPTION_SNAPSHOT_BYTES = 512 * 1024
 
 export const DESCRIPTION_HISTORY_FILE = /^history\/([0-9a-f]{64})\.md$/u
 
-export const contentHash = (content: string) =>
-  createHash("sha256").update(content).digest("hex")
+export const contentHash = (content: string) => sha256Hex(content)

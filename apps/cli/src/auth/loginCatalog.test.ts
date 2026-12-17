@@ -1,3 +1,4 @@
+import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
@@ -36,7 +37,7 @@ const services = Layer.mergeAll(
       select: () => Effect.die("unused")
     })
   ),
-  BunServices.layer,
+  Layer.merge(BunServices.layer, BunCrypto.layer),
   fakeHttp((url) =>
     url.pathname.startsWith("/.well-known/oauth-protected-resource")
       ? Response.json({

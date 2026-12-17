@@ -1,9 +1,7 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off
-import { createHash } from "node:crypto"
-
 import { Db } from "@pp/db"
 import { publishedProject } from "@pp/db/projectVisibility"
 import { docIndex, organization, projectIndex } from "@pp/db/schema"
+import { sha256Hex } from "@pp/db/sha256"
 import {
   type CreateDocInput,
   type DocTextHit,
@@ -50,8 +48,6 @@ import { docTitleFromName, parentPath, renamedUnder } from "./docPaths"
 export type DocProject = Pick<TicketProject, "orgSlug" | "slug" | "projectId">
 
 export type DocBody = Readonly<{ content: string; fileHash: string }>
-
-const fileHash = (raw: string) => createHash("sha256").update(raw).digest("hex")
 
 type IndexRow = typeof docIndex.$inferSelect
 
@@ -506,7 +502,7 @@ const make = Effect.gen(function* () {
         const parsed = yield* parse(file, raw)
         return {
           content: descriptionContent(parsed.content),
-          fileHash: fileHash(raw)
+          fileHash: sha256Hex(raw)
         } satisfies DocBody
       })
     )
@@ -530,7 +526,7 @@ const make = Effect.gen(function* () {
         yield* writeFile(file, raw)
         return {
           content: descriptionContent(content),
-          fileHash: fileHash(raw)
+          fileHash: sha256Hex(raw)
         } satisfies DocBody
       })
     )

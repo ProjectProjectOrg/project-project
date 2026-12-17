@@ -1,6 +1,3 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off
-import { createHash } from "node:crypto"
-
 import { Db } from "@pp/db"
 import {
   jiraIdentityClaim,
@@ -12,6 +9,7 @@ import {
   ticketIndex,
   user as userTable
 } from "@pp/db/schema"
+import { sha256Hex } from "@pp/db/sha256"
 import type * as Client from "@pp/integration-jira/Client"
 import {
   canonicalJiraJson,
@@ -326,9 +324,7 @@ export const verifyJiraPermanentArchive = Effect.fn(
         () => new JiraPublicationInvalid({ reasons: ["missing-archive"] })
       )
     )
-  if (
-    createHash("sha256").update(stored).digest("hex") !== verifiedArchive.sha256
-  )
+  if (sha256Hex(stored) !== verifiedArchive.sha256)
     return yield* new JiraPublicationInvalid({
       reasons: ["published-archive-checksum-conflict"]
     })
@@ -747,9 +743,7 @@ export const publishJiraMigrationAtomically = Effect.fn(
   const { fence, plan, verified } = input
   const db = yield* Db
   const encoded = yield* encodeJiraPublicationPlanV1(plan)
-  const checksum = createHash("sha256")
-    .update(canonicalJiraJson(encoded))
-    .digest("hex")
+  const checksum = sha256Hex(canonicalJiraJson(encoded))
   const copied = plan.attachments.filter(
     (attachment) => attachment.kind === "copied"
   )
@@ -1060,7 +1054,7 @@ export const copyJiraPreparedAttachment = Effect.fn(
     return yield* new JiraPublicationInvalid({
       reasons: ["attachment-size-mismatch"]
     })
-  const contentSha256 = createHash("sha256").update(bytes).digest("hex")
+  const contentSha256 = sha256Hex(bytes)
   yield* HiddenProject.recordPendingAttachment(
     {
       id: attachment.id,

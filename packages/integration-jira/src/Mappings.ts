@@ -1,6 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off
-import { createHash } from "node:crypto"
-
+import { sha256Hex } from "@pp/db/sha256"
 import {
   BASELINE_STATUS_COLORS,
   CreatableProjectKey,
@@ -346,10 +344,7 @@ function statusStyle(categoryKey: string | null) {
 }
 
 function hashedStatusSlug(baseSlug: string, sourceStatusId: string) {
-  const hash = createHash("sha256")
-    .update(sourceStatusId)
-    .digest("hex")
-    .slice(0, 8)
+  const hash = sha256Hex(sourceStatusId).slice(0, 8)
   const prefix = baseSlug.slice(0, 31).replace(/_+$/g, "")
   return `${prefix}_${hash}`
 }
