@@ -68,6 +68,10 @@ export const appHotkeys = defineAppHotkeys({
     scope: "ticket",
     meta: { name: m.tickets_command_new_sub_ticket(), group: create }
   },
+  "docs.make-ticket": {
+    hotkey: "Mod+Alt+T",
+    meta: { name: m.editor_make_ticket(), group: create }
+  },
   "projects.create": {
     hotkey: "C",
     scope: "projects",

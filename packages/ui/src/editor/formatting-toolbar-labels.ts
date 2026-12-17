@@ -16,6 +16,7 @@ export const formattingToolbarLabels = () =>
     link: m.editor_format_link(),
     unlink: m.editor_format_unlink(),
     linkPlaceholder: m.editor_format_link_placeholder(),
+    makeTicket: m.editor_make_ticket(),
     blocks: {
       heading: m.editor_slash_basic_heading(),
       "bullet-list": m.editor_slash_basic_bullet_list(),

@@ -96,6 +96,7 @@ const en = {
   editor_format_text: "Text formatting",
   editor_format_toolbar: "Formatting",
   editor_format_unlink: "Remove link",
+  editor_make_ticket: "Make ticket",
   editor_line_placeholder: "Type / for commands…",
   editor_paper_default_name: "Paper design file",
   editor_embed_actions: "Embed actions",

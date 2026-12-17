@@ -3,14 +3,24 @@ import { createYDoc, YCollabExtension } from "@lexical/y"
 import type { DocRoomSnapshot } from "@pp/shared"
 import { DOC_SCHEMA_VERSION } from "@pp/ui/editor/doc-nodes"
 import { LexicalEditor } from "@pp/ui/editor/lexical-editor"
+import { MAKE_TICKET_COMMAND } from "@pp/ui/editor/make-ticket"
+import { useHotkey } from "@tanstack/react-hotkeys"
 import { $getRoot, type LexicalEditor as LexicalEditorType } from "lexical"
-import { useEffect, useEffectEvent, useMemo, useState } from "react"
+import {
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps
+} from "react"
 
 import { DocPresence } from "@/features/docs/components/DocPresence"
 import {
   connectDocRoom,
   type DocRoomStatus
 } from "@/features/docs/lib/docRoomConnection"
+import { appHotkeys } from "@/lib/appHotkeys"
 import { m } from "@/paraglide/messages"
 
 type Member = Parameters<typeof DocPresence>[0]["members"][number]
@@ -22,7 +32,8 @@ export function DocRoomEditor({
   members,
   canEdit,
   onEdit,
-  onHere
+  onHere,
+  makeTicket
 }: Readonly<{
   url: string
   initialRoom: DocRoomSnapshot | null
@@ -31,6 +42,7 @@ export function DocRoomEditor({
   canEdit: boolean
   onEdit: () => void
   onHere: (members: ReadonlyArray<Member>) => void
+  makeTicket: ComponentProps<typeof LexicalEditor>["makeTicket"]
 }>) {
   const [mount, setMount] = useState(0)
   const [unsent, setUnsent] = useState<string | null>(null)
@@ -48,6 +60,7 @@ export function DocRoomEditor({
         canEdit={canEdit}
         onEdit={onEdit}
         onHere={onHere}
+        makeTicket={makeTicket}
         onReload={(text) => {
           if (text !== null) setUnsent(text)
           setMount((count) => count + 1)
@@ -68,6 +81,7 @@ function RoomEditor({
   canEdit,
   onEdit,
   onHere,
+  makeTicket,
   onReload,
   onSynced
 }: Readonly<{
@@ -78,6 +92,7 @@ function RoomEditor({
   canEdit: boolean
   onEdit: () => void
   onHere: (members: ReadonlyArray<Member>) => void
+  makeTicket: ComponentProps<typeof LexicalEditor>["makeTicket"]
   onReload: (unsent: string | null) => void
   onSynced: (text: string) => void
 }>) {
@@ -88,6 +103,14 @@ function RoomEditor({
   const { doc } = initial
   const hasInitialRoom = initial.generation !== null
   const [editor, setEditor] = useState<LexicalEditorType | null>(null)
+  const body = useRef<HTMLDivElement>(null)
+  // The doc's "Make ticket" key, one of the app's hotkeys, while the cursor
+  // is in this doc's body.
+  useHotkey(
+    appHotkeys["docs.make-ticket"],
+    () => editor?.dispatchCommand(MAKE_TICKET_COMMAND, undefined),
+    { target: body, enabled: makeTicket !== undefined && editor !== null }
+  )
   const collab = useMemo(
     () =>
       editor === null
@@ -144,7 +167,11 @@ function RoomEditor({
       </p>
     )
   return (
-    <div data-doc-body className="relative flex min-w-0 flex-1 flex-col py-2">
+    <div
+      ref={body}
+      data-doc-body
+      className="relative flex min-w-0 flex-1 flex-col py-2"
+    >
       {status.kind === "offline" ? (
         <p className="mb-2 text-caption text-muted-foreground">
           {m.project_docs_room_offline()}
@@ -165,6 +192,7 @@ function RoomEditor({
         editorRef={setEditor}
         editable={canWrite && canEdit && !readOnly}
         placeholder={ready ? m.project_docs_placeholder() : ""}
+        makeTicket={makeTicket}
         collab={{
           doc,
           schemaVersion: DOC_SCHEMA_VERSION,

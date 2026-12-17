@@ -1,10 +1,11 @@
-import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
+import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { ProjectPolicy } from "@pp/access/policies"
 import { DocId, type Doc } from "@pp/shared"
 import { MentionScopeProvider } from "@pp/ui/editor/mentions/scope"
 import type { AvatarSubject } from "@pp/ui/member-avatar"
 import { getRouteApi } from "@tanstack/react-router"
 import * as DateTime from "effect/DateTime"
+import * as Exit from "effect/Exit"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
 import * as Result from "effect/reactivity/AsyncResult"
@@ -28,8 +29,10 @@ import {
   useProject,
   useProjectRoute
 } from "@/features/projects/hooks/useProject"
+import { createTicketInProject } from "@/features/tickets/atoms/createTicket"
 import { TicketPageShell } from "@/features/tickets/components/ticket-page/TicketPageShell"
 import { useProjectActor } from "@/hooks/useActor"
+import { appHotkeys } from "@/lib/appHotkeys"
 import { m } from "@/paraglide/messages"
 
 const routeApi = getRouteApi("/_authed/orgs/$orgSlug/projects/$slug/docs/$id")
@@ -83,7 +86,35 @@ function DocView({ doc }: Readonly<{ doc: Doc }>) {
   const { orgSlug, slug } = useProjectRoute()
   const project = useProject()
   const userId = useAtomValue(currentUserId)
-  const canEdit = ProjectPolicy.canWriteDocs(useProjectActor())
+  const actor = useProjectActor()
+  const canEdit = ProjectPolicy.canWriteDocs(actor)
+  const createTicket = useAtomSet(createTicketInProject, {
+    mode: "promiseExit"
+  })
+  const [ticketFailure, setTicketFailure] = useState<string | null>(null)
+  // A line of the doc becomes a ticket that says where it came from.
+  const makeTicket =
+    canEdit && actor.call("tickets", "create")
+      ? {
+          shortcut: appHotkeys["docs.make-ticket"].defaultHotkey,
+          create: async (title: string) => {
+            const exit = await createTicket({
+              orgSlug,
+              slug,
+              payload: {
+                title,
+                body: m.project_docs_ticket_source({
+                  doc: `[${doc.title}](/orgs/${orgSlug}/projects/${slug}/docs/${doc.id})`
+                })
+              }
+            })
+            setTicketFailure(
+              Exit.isSuccess(exit) ? null : m.tickets_create_error_fallback()
+            )
+            return Exit.isSuccess(exit) ? exit.value.id : null
+          }
+        }
+      : undefined
   const scheme = window.location.protocol === "https:" ? "wss" : "ws"
   const [editedAt, setEditedAt] = useState<Date | null>(null)
   const [here, setHere] = useState<ReadonlyArray<AvatarSubject>>([])
@@ -147,6 +178,11 @@ function DocView({ doc }: Readonly<{ doc: Doc }>) {
         >
           <main className="flex min-w-0 flex-col">
             <DocSubpages id={doc.id} canEdit={canEdit} />
+            {ticketFailure === null ? null : (
+              <p role="alert" className="pb-2 text-body text-destructive">
+                {ticketFailure}
+              </p>
+            )}
             <MentionScopeProvider
               scope={{
                 orgSlug,
@@ -166,6 +202,7 @@ function DocView({ doc }: Readonly<{ doc: Doc }>) {
                     setEditedAt(DateTime.toDateUtc(DateTime.nowUnsafe()))
                   }
                   onHere={setHere}
+                  makeTicket={makeTicket}
                 />
               )}
             </MentionScopeProvider>

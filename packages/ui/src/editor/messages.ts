@@ -117,6 +117,7 @@ export type EditorMessages = Readonly<{
   editor_format_text: () => string
   editor_format_toolbar: () => string
   editor_format_unlink: () => string
+  editor_make_ticket: () => string
   editor_line_placeholder: () => string
   editor_paper_default_name: () => string
   editor_embed_actions: () => string
