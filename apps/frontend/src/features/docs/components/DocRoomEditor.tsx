@@ -21,7 +21,8 @@ export function DocRoomEditor({
   userId,
   members,
   canEdit,
-  onEdit
+  onEdit,
+  onHere
 }: Readonly<{
   url: string
   initialRoom: DocRoomSnapshot | null
@@ -29,6 +30,7 @@ export function DocRoomEditor({
   members: ReadonlyArray<Member>
   canEdit: boolean
   onEdit: () => void
+  onHere: (members: ReadonlyArray<Member>) => void
 }>) {
   const [mount, setMount] = useState(0)
   const [unsent, setUnsent] = useState<string | null>(null)
@@ -45,6 +47,7 @@ export function DocRoomEditor({
         members={members}
         canEdit={canEdit}
         onEdit={onEdit}
+        onHere={onHere}
         onReload={(text) => {
           if (text !== null) setUnsent(text)
           setMount((count) => count + 1)
@@ -64,6 +67,7 @@ function RoomEditor({
   members,
   canEdit,
   onEdit,
+  onHere,
   onReload,
   onSynced
 }: Readonly<{
@@ -73,6 +77,7 @@ function RoomEditor({
   members: ReadonlyArray<Member>
   canEdit: boolean
   onEdit: () => void
+  onHere: (members: ReadonlyArray<Member>) => void
   onReload: (unsent: string | null) => void
   onSynced: (text: string) => void
 }>) {
@@ -152,7 +157,8 @@ function RoomEditor({
           awareness={status.awareness}
           userId={userId}
           members={members}
-          />
+          onHere={onHere}
+        />
       ) : null}
       <LexicalEditor
         markdown=""
