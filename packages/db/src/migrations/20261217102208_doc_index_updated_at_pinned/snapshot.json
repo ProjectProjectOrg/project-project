@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "c88bd218-bc5e-428c-9845-ad04bcb48f0a",
+  "prevIds": [
+    "5716611d-fa0f-400d-be58-0ebf7e1093a0"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "doc_index",
+        "updated_at"
+      ],
+      "writes": [
+        "s|col|public.doc_index.updated_at",
+        "n|col|public.doc_index.updated_at",
+        "e|col|public.doc_index.updated_at"
+      ],
+      "reads": [
+        "n|tbl|public.doc_index",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "doc_index",
+        "pinned"
+      ],
+      "writes": [
+        "s|col|public.doc_index.pinned",
+        "n|col|public.doc_index.pinned",
+        "e|col|public.doc_index.pinned"
+      ],
+      "reads": [
+        "n|tbl|public.doc_index",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_index",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_index",
+        "name": "pinned",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

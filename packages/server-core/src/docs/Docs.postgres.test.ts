@@ -178,6 +178,29 @@ describe.skipIf(!databaseUrl)("Docs", () => {
   )
 
   it.effect(
+    "a pinned doc is pinned for everyone, in its file, and stays pinned through a rebuild",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const fs = yield* FileSystem.FileSystem
+          const created = yield* docs.create({
+            parentId: null,
+            title: "Handbook",
+            content: ""
+          })
+          yield* docs.pin(created.id, { pinned: true })
+          expect(
+            yield* fs.readFileString(join(docsDir, "handbook.md"))
+          ).toContain("pinned: true")
+          yield* docs.rebuildIndex(scope)
+          const pinned = (yield* docs.list()).docs.filter((doc) => doc.pinned)
+          expect(pinned.map((doc) => doc.id)).toEqual([created.id])
+        })
+      )
+  )
+
+  it.effect(
     "finds docs by title and content, title matches first, with a snippet",
     () =>
       run(

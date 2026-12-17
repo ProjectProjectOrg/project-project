@@ -7,6 +7,7 @@ import {
   type DocTextHit,
   type DocTree,
   type MoveDocInput,
+  type PinDocInput,
   type RenameDocInput,
   type TicketTextSearchQuery,
   Doc,
@@ -97,7 +98,9 @@ const makeDocTitle = Schema.decodeUnknownSync(DocTitle)
 const summary = (row: IndexRow) => ({
   id: makeDocId(row.docId),
   parentId: row.parentId === null ? null : makeDocId(row.parentId),
-  title: makeDocTitle(row.title)
+  title: makeDocTitle(row.title),
+  updatedAt: row.updatedAt,
+  pinned: row.pinned
 })
 
 const underPath = (projectId: string, docPath: string) =>
@@ -156,6 +159,10 @@ export class Docs extends Context.Service<
       NotFound | DocConflict | Markdown.MarkdownError,
       ProjectScope
     >
+    pin: (
+      id: DocId,
+      input: PinDocInput
+    ) => Effect.Effect<Doc, NotFound | Markdown.MarkdownError, ProjectScope>
     remove: (
       id: DocId
     ) => Effect.Effect<void, NotFound | Markdown.MarkdownError, ProjectScope>
@@ -491,7 +498,8 @@ const make = Effect.gen(function* () {
             docId: id,
             parentId: input.parentId,
             title: input.title,
-            path: docPath
+            path: docPath,
+            updatedAt: now
           })
           .pipe(
             Effect.orDie,
@@ -504,6 +512,7 @@ const make = Effect.gen(function* () {
           parentId: input.parentId,
           title: input.title,
           content: descriptionContent(input.content),
+          pinned: false,
           createdBy,
           createdAt: now,
           updatedAt: now
@@ -551,16 +560,27 @@ const make = Effect.gen(function* () {
         const row = yield* indexed(project.projectId, id)
         const file = docFile(project, row.path)
         const parsed = yield* parse(file, yield* readFile(file))
+        const now = DateTime.toDateUtc(yield* DateTime.now)
         const raw = markdownFileContent(
           {
             ...parsed.data,
             id,
             title: row.title,
-            updatedAt: DateTime.formatIso(yield* DateTime.now)
+            updatedAt: now.toISOString()
           },
           content
         )
         yield* writeFile(file, raw)
+        yield* db
+          .update(docIndex)
+          .set({ updatedAt: now })
+          .where(
+            and(
+              eq(docIndex.projectId, project.projectId),
+              eq(docIndex.docId, id)
+            )
+          )
+          .pipe(Effect.orDie)
         return {
           content: descriptionContent(content),
           fileHash: sha256Hex(raw)
@@ -638,6 +658,35 @@ const make = Effect.gen(function* () {
           path: to,
           parentId: input.parentId
         })
+      })
+    )
+  })
+
+  const pin = Effect.fn("Docs.pin")(function* (id: DocId, input: PinDocInput) {
+    return yield* locked((project) =>
+      Effect.gen(function* () {
+        const row = yield* indexed(project.projectId, id)
+        const file = docFile(project, row.path)
+        const parsed = yield* parse(file, yield* readFile(file))
+        const { pinned: _pinned, ...data } = parsed.data
+        yield* writeFile(
+          file,
+          markdownFileContent(
+            input.pinned ? { ...data, pinned: true } : data,
+            parsed.content
+          )
+        )
+        yield* db
+          .update(docIndex)
+          .set({ pinned: input.pinned })
+          .where(
+            and(
+              eq(docIndex.projectId, project.projectId),
+              eq(docIndex.docId, id)
+            )
+          )
+          .pipe(Effect.orDie)
+        return yield* readDoc(project, { ...row, pinned: input.pinned })
       })
     )
   })
@@ -778,7 +827,9 @@ const make = Effect.gen(function* () {
         docId: id,
         parentId: parent === null ? null : (ids.get(parent) ?? null),
         title,
-        path: entry.path
+        path: entry.path,
+        updatedAt: docMeta(entry.data).updatedAt,
+        pinned: entry.data.pinned === true
       })
     }
     return rows
@@ -819,7 +870,9 @@ const make = Effect.gen(function* () {
                     set: {
                       parentId: sql`excluded.parent_id`,
                       title: sql`excluded.title`,
-                      path: sql`excluded.path`
+                      path: sql`excluded.path`,
+                      updatedAt: sql`excluded.updated_at`,
+                      pinned: sql`excluded.pinned`
                     }
                   })
             })
@@ -837,6 +890,7 @@ const make = Effect.gen(function* () {
     create,
     readBody,
     writeBody,
+    pin,
     rename,
     move,
     remove,

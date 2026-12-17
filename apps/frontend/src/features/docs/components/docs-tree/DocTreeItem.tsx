@@ -19,6 +19,8 @@ import {
   FileText,
   MoreHorizontal,
   Pencil,
+  Pin,
+  PinOff,
   Trash2
 } from "@pp/ui/icons"
 import { cn } from "@pp/ui/lib/utils"
@@ -26,7 +28,7 @@ import { SidebarRow, SidebarRowAction, SidebarSubRows } from "@pp/ui/sidebar"
 import { Link } from "@tanstack/react-router"
 import { useEffect, useRef, useState, type RefObject } from "react"
 
-import { deleteDoc } from "@/features/docs/atoms/docs"
+import { deleteDoc, pinDoc } from "@/features/docs/atoms/docs"
 import {
   dragData,
   readDraggedId
@@ -158,10 +160,22 @@ function DocMenu({ node }: Readonly<{ node: DocNode }>) {
           <FilePlus2 />
           {m.project_docs_new_doc_here()}
         </DropdownMenuItem>
+        <PinDocItem node={node} />
         <DropdownMenuSeparator />
         <DeleteDocItem node={node} />
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+function PinDocItem({ node }: Readonly<{ node: DocNode }>) {
+  const tree = useDocsTree()
+  const pin = useAtomSet(pinDoc({ req: tree.req, id: node.id }))
+  return (
+    <DropdownMenuItem onClick={() => pin({ pinned: !node.pinned })}>
+      {node.pinned ? <PinOff /> : <Pin />}
+      {node.pinned ? m.project_docs_unpin_home() : m.project_docs_pin_home()}
+    </DropdownMenuItem>
   )
 }
 

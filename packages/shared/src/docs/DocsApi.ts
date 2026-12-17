@@ -14,6 +14,7 @@ import {
   DocTextHit,
   DocTree,
   MoveDocInput,
+  PinDocInput,
   RenameDocInput,
   UpdateDocInput
 } from "./Doc"
@@ -96,6 +97,16 @@ export const DocsGroup = HttpApiGroup.make("docs")
         error: [NotFound, DocConflict]
       }
     )
+      .annotate(RequiresProject, { docs: ["write"] })
+      .middleware(ProjectAccess)
+  )
+  .add(
+    HttpApiEndpoint.post("pin", "/orgs/:orgSlug/projects/:slug/docs/:id/pin", {
+      params: DocPathParams,
+      payload: PinDocInput,
+      success: Doc,
+      error: NotFound
+    })
       .annotate(RequiresProject, { docs: ["write"] })
       .middleware(ProjectAccess)
   )

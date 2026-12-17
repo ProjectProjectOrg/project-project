@@ -17,7 +17,9 @@ const tree = (docs: ReadonlyArray<readonly [string, string | null, string]>) =>
     docs: docs.map(([docId, parentId, title]) => ({
       id: id(docId),
       parentId: parentId === null ? null : id(parentId),
-      title
+      title,
+      updatedAt: null,
+      pinned: false
     }))
   }) satisfies DocTree
 

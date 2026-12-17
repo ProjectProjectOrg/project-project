@@ -5,8 +5,10 @@ import type {
   DocTextHit,
   DocTree,
   MoveDocInput,
+  PinDocInput,
   RenameDocInput
 } from "@pp/shared"
+import * as DateTime from "effect/DateTime"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -69,8 +71,8 @@ export type CreateDocCommand = Readonly<{
   prediction: Readonly<{ id: DocId }>
 }>
 
-const summaryOf = ({ id, parentId, title }: DocSummary) =>
-  ({ id, parentId, title }) satisfies DocSummary
+const summaryOf = ({ id, parentId, title, updatedAt, pinned }: DocSummary) =>
+  ({ id, parentId, title, updatedAt, pinned }) satisfies DocSummary
 
 export const createDoc = Atom.family((req: DocsRequest) =>
   viewMutation(docsFor(req), {
@@ -79,7 +81,9 @@ export const createDoc = Atom.family((req: DocsRequest) =>
       withDoc(tree, {
         id: prediction.id,
         parentId: payload.parentId,
-        title: payload.title
+        title: payload.title,
+        updatedAt: DateTime.toDateUtc(DateTime.nowUnsafe()),
+        pinned: false
       }),
     call: (client, input) =>
       client.docs.create({ params: req.params, payload: input.payload }),
@@ -127,6 +131,22 @@ export const moveDoc = Atom.family(({ req, id }: DocKey) =>
       client.docs.move({ params: { ...req.params, id }, payload }),
     confirm: (tree, moved) => withDoc(tree, summaryOf(moved)),
     publish: () => docAndPins(req, id)
+  })
+)
+
+export const pinDoc = Atom.family(({ req, id }: DocKey) =>
+  viewMutation(docsFor(req), {
+    name: "pinDoc",
+    predict: (tree, input: PinDocInput) => {
+      const doc = placed(tree, id)
+      return doc === undefined
+        ? tree
+        : withDoc(tree, { ...doc, pinned: input.pinned })
+    },
+    call: (client, payload) =>
+      client.docs.pin({ params: { ...req.params, id }, payload }),
+    confirm: (tree, pinned) => withDoc(tree, summaryOf(pinned)),
+    publish: () => [Keys.doc(docsScope(req), id)]
   })
 )
 

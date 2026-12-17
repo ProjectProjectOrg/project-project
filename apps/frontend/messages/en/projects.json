@@ -507,6 +507,26 @@
   "project_docs_error_into_itself": "A page can't move under itself or its subpages",
   "project_docs_error_too_deep": "The page tree is nested too deeply for that",
   "project_docs_expand": "Show subpages of {title}",
+  "project_docs_home_earlier": "Earlier",
+  "project_docs_home_edited": "Edited {when}",
+  "project_docs_home_filter": "Filter pages",
+  "project_docs_home_clear_filter": "Clear filter",
+  "project_docs_home_collapse": "Collapse {label}",
+  "project_docs_home_no_match": "No pages match",
+  "project_docs_home_pages": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} page",
+        "countPlural=*": "{count} pages"
+      }
+    }
+  ],
+  "project_docs_home_pinned": "Pinned",
+  "project_docs_home_this_week": "This week",
+  "project_docs_home_today": "Today",
+  "project_docs_home_yesterday": "Yesterday",
   "project_docs_home_empty": "This project has no docs yet. Start a page to write down how things work.",
   "project_docs_home_pick": "Pick a page in the sidebar, or start a new one.",
   "project_docs_load_error_title": "Couldn't load docs",
@@ -521,12 +541,14 @@
   "project_docs_room_unsent": "This doc changed while you were away, so these edits couldn't be merged. They're saved; copy them back in where you want them.",
   "project_docs_room_unsent_copy": "Copy",
   "project_docs_room_unsent_dismiss": "Dismiss",
+  "project_docs_pin_home": "Pin to docs page",
   "project_docs_rename": "Rename",
   "project_docs_meta_created": "Created",
   "project_docs_meta_created_by": "Created by",
   "project_docs_meta_updated": "Updated",
   "project_docs_title": "Docs",
   "project_docs_title_invalid": "Titles can't be empty, longer than 200 characters or contain control characters",
+  "project_docs_unpin_home": "Unpin from docs page",
   "project_docs_untitled": "Untitled",
   "project_header_active_sprint_status": "{name} · {status}",
   "project_icon_apply": "Apply",

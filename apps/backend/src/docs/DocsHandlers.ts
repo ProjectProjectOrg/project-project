@@ -43,6 +43,9 @@ export const DocsHandlerLive = HttpApiBuilder.group(
         .handle("move", ({ params, payload }) =>
           docs.move(params.id, payload).pipe(dieOnMarkdown)
         )
+        .handle("pin", ({ params, payload }) =>
+          docs.pin(params.id, payload).pipe(dieOnMarkdown)
+        )
         .handle("delete", ({ params }) =>
           docs.remove(params.id).pipe(dieOnMarkdown)
         )

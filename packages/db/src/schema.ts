@@ -1113,7 +1113,9 @@ export const docIndex = pgTable(
     docId: text("doc_id").notNull(),
     parentId: text("parent_id"),
     title: text("title").notNull(),
-    path: text("path").notNull()
+    path: text("path").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }),
+    pinned: boolean("pinned").notNull().default(false)
   },
   (t) => [
     primaryKey({ columns: [t.projectId, t.docId] }),
