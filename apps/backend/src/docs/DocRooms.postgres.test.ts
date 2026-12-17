@@ -836,4 +836,27 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
         })
       )
   )
+
+  it.effect(
+    "keeps serving a doc's room snapshot after the doc is pinned or renamed",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const rooms = yield* DocRooms.DocRooms
+          const created = yield* docs.create({
+            parentId: null,
+            title: "Pinned snapshot",
+            content: "Body."
+          })
+          const first = yield* joinAs(created.id)
+          yield* first.leave
+
+          yield* docs.pin(created.id, { pinned: true })
+          yield* docs.rename(created.id, { title: "Renamed snapshot" })
+
+          expect(yield* rooms.snapshot(project, created.id)).not.toBeNull()
+        })
+      )
+  )
 })

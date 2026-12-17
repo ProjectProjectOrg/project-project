@@ -1,5 +1,7 @@
 import { DocId } from "@pp/shared"
 import { createFileRoute } from "@tanstack/react-router"
+import * as Effect from "effect/Effect"
+import * as Registry from "effect/reactivity/AtomRegistry"
 import * as Schema from "effect/Schema"
 
 import { Crumb } from "@/components/shell/crumb"
@@ -14,11 +16,19 @@ export const Route = createFileRoute(
   "/_authed/orgs/$orgSlug/projects/$slug/docs/$id"
 )({
   component: DocPage,
-  loader: ({ context: { registry }, params }) => {
+  // The page opens once the doc and the editor's code are in, so the title
+  // and the body appear together instead of the body landing a beat later.
+  loader: async ({ context: { registry }, params, abortController }) => {
     const { orgSlug, slug } = params
     const id = decodeDocId(params.id)
-    void preloadDocRoomEditor()
-    registry.mount(docFor(docRequest(orgSlug, slug, id)))()
+    const doc = docFor(docRequest(orgSlug, slug, id))
+    registry.mount(doc)()
+    await Promise.all([
+      preloadDocRoomEditor(),
+      Effect.runPromiseExit(Registry.getResult(registry, doc), {
+        signal: abortController.signal
+      })
+    ])
     return {
       crumb: [
         Crumb.static({

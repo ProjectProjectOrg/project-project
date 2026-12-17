@@ -545,10 +545,10 @@ const make = Effect.gen(function* () {
         const file = docFile(project, row.path)
         const raw = yield* readFile(file)
         const parsed = yield* parse(file, raw)
-        return {
-          content: descriptionContent(parsed.content),
-          fileHash: sha256Hex(raw)
-        } satisfies DocBody
+        const content = descriptionContent(parsed.content)
+        // The body's hash, not the file's: a pin or a rename rewrites the
+        // frontmatter, and that mustn't make the doc's room look stale.
+        return { content, fileHash: sha256Hex(content) } satisfies DocBody
       })
     )
   })
@@ -585,10 +585,8 @@ const make = Effect.gen(function* () {
             )
           )
           .pipe(Effect.orDie)
-        return {
-          content: descriptionContent(content),
-          fileHash: sha256Hex(raw)
-        } satisfies DocBody
+        const body = descriptionContent(content)
+        return { content: body, fileHash: sha256Hex(body) } satisfies DocBody
       })
     )
   })

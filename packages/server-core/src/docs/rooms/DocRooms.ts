@@ -36,7 +36,7 @@ import * as decoding from "lib0/decoding"
 import * as encoding from "lib0/encoding"
 
 import type * as Markdown from "../../markdown/Markdown"
-import { Docs, type DocProject } from "../Docs"
+import { Docs, type DocBody, type DocProject } from "../Docs"
 
 const FLUSH_MS = 1000
 const FILE_CHECK_MS = 2000
@@ -706,6 +706,37 @@ const make = Effect.gen(function* () {
       : undefined
   }
 
+  // A stored room whose file changed on disk is still the doc when its text
+  // matches the file's body (rooms saved before the hash covered only the
+  // body, or a change outside the body): take the new hash and serve it.
+  const storedFor = Effect.fn("DocRooms.storedFor")(function* (
+    project: DocProject,
+    id: DocId,
+    row: Readonly<{
+      state: Uint8Array
+      incarnation: string
+      seedContract: number
+      fileHash: string
+    }>,
+    body: DocBody
+  ) {
+    if (body.fileHash !== row.fileHash) {
+      if ((yield* editor.read(row.state)) !== body.content) return null
+      yield* db
+        .update(docRoom)
+        .set({ fileHash: body.fileHash })
+        .where(
+          and(
+            eq(docRoom.projectId, project.projectId),
+            eq(docRoom.docId, id),
+            eq(docRoom.fileHash, row.fileHash)
+          )
+        )
+        .pipe(Effect.orDie)
+    }
+    return storedSnapshot(row.state, row.incarnation, row.seedContract)
+  })
+
   const snapshot = Effect.fn("DocRooms.snapshot")(function* (
     project: DocProject,
     id: DocId
@@ -717,12 +748,8 @@ const make = Effect.gen(function* () {
       const body = yield* docs
         .readBody(project, id)
         .pipe(Effect.catchTag("NotFound", () => Effect.succeed(null)))
-      if (body === null || body.fileHash !== existing.fileHash) return null
-      return storedSnapshot(
-        existing.state,
-        existing.incarnation,
-        existing.seedContract
-      )
+      if (body === null) return null
+      return yield* storedFor(project, id, existing, body)
     }
     return yield* opening.withPermits(1)(
       Effect.gen(function* () {
@@ -733,10 +760,7 @@ const make = Effect.gen(function* () {
           .pipe(Effect.catchTag("NotFound", () => Effect.succeed(null)))
         if (body === null) return null
         const [row] = yield* storedRow(project, id)
-        if (row !== undefined)
-          return body.fileHash !== row.fileHash
-            ? null
-            : storedSnapshot(row.state, row.incarnation, row.seedContract)
+        if (row !== undefined) return yield* storedFor(project, id, row, body)
         const seeded = yield* seedRoom(project, id, body)
         return storedSnapshot(
           seeded.state,
