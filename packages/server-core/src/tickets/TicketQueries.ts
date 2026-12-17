@@ -312,6 +312,7 @@ export class TicketQueries extends Context.Service<
           TicketListPage,
           Forbidden | NotFound | Markdown.MarkdownError
         >
+        summary: (id: TicketId) => Effect.Effect<Ticket, NotFound>
       }>,
       never,
       ProjectScope
@@ -1469,7 +1470,14 @@ const make = Effect.gen(function* () {
           ? list({ parent: [id], sort: CHILD_TICKET_SORT })
           : Effect.succeed(page)
       }).pipe(Effect.provideService(ProjectScope, scope))
-    return { read, detail, children }
+    const summary = (id: TicketId) =>
+      Effect.flatMap(indexed, ({ view, entries }) => {
+        const entry = entries.get(id)
+        return entry === undefined
+          ? Effect.fail(new NotFound())
+          : Effect.succeed(indexEntryToTicket(entry, view))
+      })
+    return { read, detail, children, summary }
   })
 
   const movedTo = Effect.fn("TicketQueries.movedTo")(function* (id: string) {

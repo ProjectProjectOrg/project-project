@@ -240,6 +240,21 @@ export const SAMPLE_SERVICES: EditorServices = {
       </div>
     )
   },
+  // Every sample ticket is in progress, with the first member on it.
+  TicketChip: ({ ticketId: id, children }) =>
+    children(
+      TICKETS.some((ticket) => ticket.id === id)
+        ? {
+            status: {
+              label: "In progress",
+              icon: CircleDot,
+              color: "var(--state-info)"
+            },
+            assignee: MEMBERS[0] ?? null,
+            archived: false
+          }
+        : null
+    ),
   renderCommentPreview: (id, commentId) => (
     <p className="text-caption text-muted-foreground tabular-nums">
       {id} · {commentId}

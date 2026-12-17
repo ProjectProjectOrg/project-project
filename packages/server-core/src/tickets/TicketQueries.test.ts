@@ -399,6 +399,41 @@ it.effect("prepareContent reads each ticket file once", () => {
 })
 
 it.effect(
+  "prepareContent answers each ticket's summary from the index, without reading its file",
+  () => {
+    const docs = makeFakeTicketDocs(["T-1"])
+    const reads: Array<string> = []
+    const layer = makeTicketsLayer(
+      "T",
+      Layer.succeed(TicketDocs.TicketDocs, {
+        ...docs.service,
+        read: (org, slug, id) =>
+          Effect.sync(() => reads.push(id)).pipe(
+            Effect.andThen(docs.service.read(org, slug, id))
+          )
+      }),
+      { ticketIndex: makeFakeTicketIndex(docs.documents) }
+    )
+
+    return Effect.gen(function* () {
+      const queries = yield* TicketQueries.TicketQueries
+      const { summary } = yield* queries.prepareContent([
+        TicketId.make("T-1"),
+        TicketId.make("T-9")
+      ])
+      expect(yield* summary(TicketId.make("T-1"))).toMatchObject({
+        id: "T-1",
+        title: docs.documents.get("T-1")?.title
+      })
+      expect((yield* Effect.flip(summary(TicketId.make("T-9"))))._tag).toBe(
+        "NotFound"
+      )
+      expect(reads).toEqual([])
+    }).pipe(Effect.provide(layer))
+  }
+)
+
+it.effect(
   "the ungrouped filter keeps tickets outside open sprints, including those left in completed sprints",
   () => {
     const docs = makeFakeTicketDocs(["T-1", "T-2", "T-3", "T-4"])

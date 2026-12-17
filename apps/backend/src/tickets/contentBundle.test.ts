@@ -25,7 +25,8 @@ const services = Layer.mergeAll(
       Effect.succeed({
         read,
         detail: () => Effect.die("unexpected detail"),
-        children: () => Effect.die("unexpected children")
+        children: () => Effect.die("unexpected children"),
+        summary: () => Effect.die("unexpected summary")
       })
   }),
   Layer.mock(TicketActivityFeed.TicketActivityFeed, {}),

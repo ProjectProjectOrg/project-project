@@ -14,7 +14,8 @@ import {
 } from "../../components/hover-card"
 import { MessageSquare } from "../../components/icons"
 import { MemberAvatar } from "../../components/member-avatar"
-import { useEditorServices } from "../services"
+import { StatusGlyph } from "../../components/status-glyph"
+import { useEditorServices, type TicketChipView } from "../services"
 import { useInAppLink } from "../use-in-app-link"
 import { useMentionScope } from "./scope"
 
@@ -31,7 +32,7 @@ export function MentionChip({
 }) {
   const scope = useMentionScope()
   const linkRef = useInAppLink()
-  const { mentionHref, renderTicketPreview, renderCommentPreview } =
+  const { mentionHref, renderTicketPreview, renderCommentPreview, TicketChip } =
     useEditorServices()
   if (type === "user") {
     const member = scope?.members?.find((m) => m.id === id)
@@ -113,10 +114,20 @@ export function MentionChip({
           }
           contentEditable={false}
         >
-          {type === "comment" && (
-            <MessageSquare className="size-3" strokeWidth={1.75} aria-hidden />
+          {type === "comment" ? (
+            <>
+              <MessageSquare
+                className="size-3"
+                strokeWidth={1.75}
+                aria-hidden
+              />
+              {ticketId}
+            </>
+          ) : (
+            <TicketChip ticketId={ticketId} scope={ticketScope}>
+              {(view) => <TicketChipBody ticketId={ticketId} view={view} />}
+            </TicketChip>
           )}
-          {ticketId}
         </HoverCardTrigger>
         <HoverCardContent className="w-80 p-3">
           {comment === null
@@ -127,3 +138,36 @@ export function MentionChip({
     </span>
   )
 }
+
+// A ticket chip reads "◔ AV-9 · Mira": its status, key and first assignee,
+// live. Below 24px an avatar needs its name beside it, so the first name
+// goes with it. Until the ticket loads, or when it's gone, the key stands
+// alone; an archived ticket's key is struck through.
+function TicketChipBody({
+  ticketId,
+  view
+}: Readonly<{ ticketId: TicketId; view: TicketChipView | null }>) {
+  if (view === null) return ticketId
+  return (
+    <>
+      <StatusGlyph
+        icon={view.status.icon}
+        color={view.status.color}
+        className="size-3.5"
+      />
+      <span className="sr-only">{view.status.label}</span>
+      <span className={view.archived ? "line-through" : undefined}>
+        {ticketId}
+      </span>
+      {view.assignee !== null && (
+        <>
+          <MemberAvatar member={view.assignee} size={16} />
+          <span>{firstName(view.assignee)}</span>
+        </>
+      )}
+    </>
+  )
+}
+
+const firstName = (member: NonNullable<TicketChipView["assignee"]>) =>
+  (member.name ?? member.email ?? "").split(/[\s@]/)[0]

@@ -38,6 +38,8 @@ import {
 import { ticketQuery, ticketRequest } from "./ticketDetail"
 
 export const PRELOADED_TICKET_LIMIT = 300
+// Everything a ticket page shows; a chip's summary is part of its detail.
+const fillKinds = TicketContentKinds.filter((kind) => kind !== "Summary")
 export const FILL_AHEAD = 30
 
 type ProjectParams = Readonly<{ orgSlug: string; slug: string }>
@@ -130,7 +132,10 @@ const preloadContent = (
     Children: ({ value }) =>
       preloadQueryByKey(registry, "tickets", "list", contentKey, value, () =>
         childTicketsPage(childTicketsRequest(orgSlug, slug, id), undefined)
-      )
+      ),
+    // Chips ask for summaries themselves (ticketSummary); a fill has the
+    // detail already.
+    Summary: () => null
   })
 }
 
@@ -166,7 +171,7 @@ const contentFill = Atom.family((req: FillRequest) =>
       const lines = yield* Api.use((client) =>
         client.tickets.content({
           params: req.params,
-          payload: { ids: req.ids, kinds: TicketContentKinds }
+          payload: { ids: req.ids, kinds: fillKinds }
         })
       )
       const { preloaded } = stateOf(get.registry)

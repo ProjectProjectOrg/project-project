@@ -3,6 +3,8 @@ import type * as Exit from "effect/Exit"
 import { createContext, use, type ReactNode } from "react"
 
 import type { RenderPdfPages } from "../components/attachment-tile"
+import type { IconType } from "../components/icons"
+import type { AvatarSubject } from "../components/member-avatar"
 import type { LinkPreviewView } from "./links/link-favicon"
 import type {
   MentionProvider,
@@ -60,6 +62,13 @@ type DataComponent<Props, Value> = (
   props: Readonly<Props & { children: (value: Value) => ReactNode }>
 ) => ReactNode
 
+// What a ticket chip shows beside its key, already resolved by the app.
+export type TicketChipView = Readonly<{
+  status: Readonly<{ label: string; icon: IconType; color: string | null }>
+  assignee: AvatarSubject | null
+  archived: boolean
+}>
+
 export type EditorServices = Readonly<{
   // Follows an in-app link without a page load.
   navigate: (href: string) => void
@@ -80,6 +89,15 @@ export type EditorServices = Readonly<{
     ticketId: TicketId,
     scope: Readonly<{ orgSlug: string; slug: string }>
   ) => ReactNode
+  // A ticket mention's live status and assignee; null while loading, or
+  // when the ticket is gone or out of reach (the chip shows its key alone).
+  TicketChip: DataComponent<
+    {
+      ticketId: TicketId
+      scope: Readonly<{ orgSlug: string; slug: string }>
+    },
+    TicketChipView | null
+  >
   // What a comment mention's hover card shows, content only. The chip links to the ticket's page with the comment id as its #hash.
   renderCommentPreview: (
     ticketId: TicketId,

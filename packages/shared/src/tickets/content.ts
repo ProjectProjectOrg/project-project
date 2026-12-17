@@ -3,7 +3,7 @@ import * as Schema from "effect/Schema"
 import { Comment } from "../comments/Comment"
 import { TicketListPage } from "../filters/Ticket"
 import { TicketSubscribers } from "../subscriptions/TicketSubscribers"
-import { TicketDetail, TicketId } from "./Ticket"
+import { Ticket, TicketDetail, TicketId } from "./Ticket"
 import { TicketActivityPage } from "./TicketActivity"
 
 export const TICKET_CONTENT_BATCH_LIMIT = 100
@@ -13,7 +13,10 @@ export const TicketContentKind = Schema.Literals([
   "Comments",
   "Activity",
   "Subscribers",
-  "Children"
+  "Children",
+  // What a ticket chip shows (status, assignees, title), from the index
+  // alone: no ticket file is read.
+  "Summary"
 ])
 export type TicketContentKind = typeof TicketContentKind.Type
 
@@ -24,7 +27,8 @@ export const TicketContent = Schema.Union([
   Schema.TaggedStruct("Comments", { value: Schema.Array(Comment) }),
   Schema.TaggedStruct("Activity", { value: TicketActivityPage }),
   Schema.TaggedStruct("Subscribers", { value: TicketSubscribers }),
-  Schema.TaggedStruct("Children", { value: TicketListPage })
+  Schema.TaggedStruct("Children", { value: TicketListPage }),
+  Schema.TaggedStruct("Summary", { value: Ticket })
 ]).pipe(Schema.toTaggedUnion("_tag"))
 export type TicketContent = typeof TicketContent.Type
 

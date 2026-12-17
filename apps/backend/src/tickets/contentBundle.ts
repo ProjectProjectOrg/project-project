@@ -36,6 +36,7 @@ export const contentBundle = Effect.fnUntraced(function* ({
     switch (kind) {
       case "Detail":
       case "Children":
+      case "Summary":
         return Effect.void
       case "Comments":
         return Effect.asVoid(commentsOf)
@@ -74,6 +75,10 @@ export const contentBundle = Effect.fnUntraced(function* ({
       case "Children":
         return TicketContent.cases.Children.make({
           value: yield* content.children(id)
+        })
+      case "Summary":
+        return TicketContent.cases.Summary.make({
+          value: yield* content.summary(id)
         })
     }
     return kind satisfies never
