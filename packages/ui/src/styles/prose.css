@@ -571,3 +571,13 @@ html.dark .prose-md {
     opacity: 1;
   }
 }
+
+/* A chip in the text (a mention, a Figma or Paper link, an inline file)
+   is a box the browser can't put a cursor inside. With nothing after it on
+   its line, the cursor is drawn from that box: as tall as the chip, flush
+   against its edge. A zero-width character at the end of the chip gives
+   the cursor text to measure instead, so it's drawn at the text's height.
+   It is only drawn: the document and what gets copied stay the same. */
+.lexical-content [data-lexical-decorator]:has(> .inline-chip)::after {
+  content: "\200B";
+}
