@@ -386,6 +386,8 @@ export function MarkdownSegment({
                 href={href}
                 url={previewUrl}
                 label={plainText(linkChildren)}
+                target="_blank"
+                rel="noreferrer"
                 {...rest}
               >
                 {linkChildren}
@@ -394,7 +396,7 @@ export function MarkdownSegment({
           }
           if (!ref) {
             return (
-              <a href={href} {...rest}>
+              <a href={href} target="_blank" rel="noreferrer" {...rest}>
                 {linkedAttachmentContent(
                   linkChildren,
                   `${attachmentId}-${node?.position?.start.offset}`
