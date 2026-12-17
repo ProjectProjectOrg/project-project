@@ -146,6 +146,7 @@ jobs:
           [ "$(cat "$RUNNER_TEMP/timings.exit")" = 0 ]
           until pg_isready -q -h 127.0.0.1; do sleep 0.1; done
           sudo -u postgres psql -qc "alter user postgres password 'postgres'"
+          sudo -u postgres psql -qc "alter system set fsync = off" -c "alter system set synchronous_commit = off" -c "alter system set full_page_writes = off" -c "select pg_reload_conf()"
 
       - name: Test
         run: bun run test --shard=${{ matrix.shard }}/4

@@ -76,7 +76,7 @@ const compileMessagesIfStale = async () => {
 }
 
 if (process.env.CI !== "true") await compileMessagesIfStale()
-const workers = navigator.hardwareConcurrency
+const workers = Math.max(1, navigator.hardwareConcurrency - 1)
 const ciAdmin = process.env.PROJECTPROJECT_TEST_ADMIN_URL
 
 const args = process.argv.slice(2)
