@@ -13,11 +13,11 @@
     "@pp/db": "workspace:*",
     "@pp/shared": "workspace:*",
     "drizzle-orm": "1.0.0-rc.5",
-    "effect": "4.0.5"
+    "effect": "4.2.1"
   },
   "devDependencies": {
-    "@effect/platform-bun": "4.0.5",
-    "@effect/sql-pg": "4.0.5",
+    "@effect/platform-bun": "4.2.1",
+    "@effect/sql-pg": "4.2.1",
     "@effect/vitest": "npm:@voila.dev/effect-bun-test@4.0.4",
     "@types/bun": "latest",
     "@types/pg": "^8.20.0",

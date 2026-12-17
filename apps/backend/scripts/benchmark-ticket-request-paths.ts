@@ -4,6 +4,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises"
 import { arch, cpus, platform } from "node:os"
 import { join, resolve } from "node:path"
 
+import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { DbLive, PgLive } from "@pp/db"
 import { accessLayer, projectScope } from "@pp/server-core/access/testing"
@@ -476,7 +477,7 @@ const DocsLive = TicketDocs.layer.pipe(
   Layer.provide(FinishedStatuses.baseline),
   Layer.provide(passthroughTicketActivity),
   Layer.provide(Markdown.layer),
-  Layer.provideMerge(BunServices.layer)
+  Layer.provideMerge(Layer.merge(BunServices.layer, BunCrypto.layer))
 )
 const DatabaseLive = DbLive.pipe(Layer.provideMerge(PgLive))
 const IndexLive = TicketIndexServices.layer.pipe(

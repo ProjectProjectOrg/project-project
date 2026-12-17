@@ -1,7 +1,6 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off
-import { createHash } from "node:crypto"
-
+import { sha256Bytes } from "@pp/db/sha256"
 import * as DateTime from "effect/DateTime"
+import * as Base64Url from "effect/encoding/Base64Url"
 import * as Exit from "effect/Exit"
 import * as Schema from "effect/Schema"
 
@@ -40,7 +39,7 @@ export const jiraRedirectUri = (baseUrl: string) =>
   new URL(JIRA_OAUTH_CALLBACK_PATH, baseUrl).toString()
 
 export const jiraCodeChallenge = (verifier: string) =>
-  createHash("sha256").update(verifier).digest("base64url")
+  Base64Url.encode(sha256Bytes(verifier))
 
 export type JiraAuthorizeInput = Readonly<{
   clientId: string

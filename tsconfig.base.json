@@ -22,7 +22,7 @@
         "name": "@effect/language-service",
         "namespaceImportPackages": ["@effect/platform-node", "effect"],
         "allowedUnstableApis": [
-          "effect/Crypto",
+          "effect/crypto",
           "effect/FileSystem",
           "effect/Path",
           "effect/ai",
@@ -38,6 +38,7 @@
           "effect/workflow",
           "@effect/atom-react",
           "@effect/platform-bun",
+          "@effect/platform-node-shared",
           "@effect/sql-pg",
           "@effect/vitest"
         ],

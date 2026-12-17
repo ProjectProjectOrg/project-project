@@ -1,6 +1,7 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off
 import { randomUUID } from "node:crypto"
 
+import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { it } from "@effect/vitest"
 import { DbLive, PgLive } from "@pp/db"
@@ -133,7 +134,7 @@ const servicesLayer = (state: Fake) =>
   AgentStarts.layer.pipe(
     Layer.provide(servicesFor(state)),
     Layer.provide(DbLive.pipe(Layer.provideMerge(PgLive))),
-    Layer.provide(BunServices.layer)
+    Layer.provide(Layer.merge(BunServices.layer, BunCrypto.layer))
   )
 
 const servicesFor = (state: Fake) =>

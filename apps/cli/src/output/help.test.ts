@@ -1,3 +1,4 @@
+import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { describe, expect, it } from "@effect/vitest"
 import { CliOutput, Command } from "effect/cli"
@@ -21,7 +22,7 @@ const services = (columns: number) =>
     Browser.layer,
     Loopback.layer,
     FetchHttpClient.layer
-  ).pipe(Layer.provideMerge(BunServices.layer))
+  ).pipe(Layer.provideMerge(Layer.merge(BunServices.layer, BunCrypto.layer)))
 
 const helpAt = (columns: number, ...args: ReadonlyArray<string>) =>
   Effect.gen(function* () {

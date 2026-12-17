@@ -35,7 +35,7 @@ import {
 } from "drizzle-orm"
 import * as Config from "effect/Config"
 import * as Context from "effect/Context"
-import * as Crypto from "effect/Crypto"
+import { SecureRandom } from "effect/crypto"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -228,7 +228,7 @@ export const SWEEP_EVERY = Duration.minutes(5)
 
 const make = Effect.gen(function* () {
   const db = yield* Db
-  const crypto = yield* Crypto.Crypto
+  const random = yield* SecureRandom.SecureRandom
   const sql = yield* SqlClient.SqlClient
   const everhour = yield* Client.Everhour
   const host = yield* EverhourHost
@@ -885,9 +885,7 @@ const make = Effect.gen(function* () {
         .pipe(Effect.orDie)
       if (row?.webhookId) return
       const base = yield* publicBaseUrl.pipe(Effect.orDie)
-      const secret = Base64Url.encode(
-        yield* crypto.randomBytes(24).pipe(Effect.orDie)
-      )
+      const secret = Base64Url.encode(yield* random.randomBytes(24))
       const created = yield* everhour.createWebhook(apiKey, {
         targetUrl: `${base}/api/integrations/everhour/webhook/${secret}`,
         project: everhourProjectId

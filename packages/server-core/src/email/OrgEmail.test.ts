@@ -2,6 +2,7 @@
 import { randomBytes, randomUUID } from "node:crypto"
 import { inspect } from "node:util"
 
+import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { PgClient } from "@effect/sql-pg"
 import { it } from "@effect/vitest"
@@ -70,8 +71,8 @@ describe.skipIf(!databaseUrl)("organization email configuration", () => {
   ) =>
     OrgEmail.layer.pipe(
       Layer.provide(Layer.succeed(Smtp, { sendTest })),
-      Layer.provide(SecretCrypto.layer),
-      Layer.provide(BunServices.layer),
+      Layer.provide(SecretCrypto.layer.pipe(Layer.provide(BunCrypto.layer))),
+      Layer.provide(Layer.merge(BunServices.layer, BunCrypto.layer)),
       Layer.provide(
         DbLive.pipe(
           Layer.provide(

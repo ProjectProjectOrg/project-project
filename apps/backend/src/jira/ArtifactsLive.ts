@@ -1,6 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off
-import { createHash } from "node:crypto"
-
+import { sha256Hex } from "@pp/db/sha256"
 import * as MigrationArtifacts from "@pp/integration-jira/MigrationArtifacts"
 import * as OrgStorage from "@pp/server-core/storage/OrgStorage"
 import * as S3Storage from "@pp/server-core/storage/S3Storage"
@@ -37,9 +35,6 @@ const logicalKey = (connection: S3Storage.S3Connection, key: string) =>
     return key.slice(physicalPrefix.length)
   })
 
-const sha256 = (bytes: Uint8Array) =>
-  createHash("sha256").update(bytes).digest("hex")
-
 const make = Effect.gen(function* () {
   const orgStorage = yield* OrgStorage.OrgStorage
   const s3 = yield* S3Storage.S3Storage
@@ -63,7 +58,7 @@ const make = Effect.gen(function* () {
           reason: "size"
         })
       }
-      if (sha256(bytes) !== ref.sha256) {
+      if (sha256Hex(bytes) !== ref.sha256) {
         return yield* new MigrationArtifacts.JiraArtifactError({
           key: ref.key,
           reason: "sha256"
@@ -100,7 +95,7 @@ const make = Effect.gen(function* () {
       key,
       contentType: "application/json",
       byteSize: bytes.byteLength,
-      sha256: sha256(bytes)
+      sha256: sha256Hex(bytes)
     }
   })
 

@@ -1,8 +1,6 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off
-import { createHash } from "node:crypto"
-
 import { Db } from "@pp/db"
 import { userJiraIntegration, userJiraOauthState } from "@pp/db/schema"
+import { sha256Hex } from "@pp/db/sha256"
 import {
   JiraError,
   JiraNotConnected,
@@ -12,7 +10,7 @@ import {
 } from "@pp/shared"
 import { and, eq, gt, isNull, lte, or } from "drizzle-orm"
 import * as Context from "effect/Context"
-import * as Crypto from "effect/Crypto"
+import { SecureRandom } from "effect/crypto"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Base64Url from "effect/encoding/Base64Url"
@@ -73,9 +71,6 @@ export class JiraCredentials extends Context.Service<
 const REFRESH_LEASE_MILLIS = 90_000
 const REFRESH_WAIT_MILLIS = 60_000
 
-const hashState = (state: string) =>
-  createHash("sha256").update(state).digest("hex")
-
 const disconnected = () =>
   ({
     status: "disconnected",
@@ -104,7 +99,7 @@ const connectionFromRow = (
 
 const make = Effect.gen(function* () {
   const db = yield* Db
-  const crypto = yield* Crypto.Crypto
+  const random = yield* SecureRandom.SecureRandom
   const secrets = yield* JiraHost
   const oauth = yield* OAuthConfig.JiraOAuthConfig
   const tokens = yield* TokenEndpoint.JiraTokenEndpoint
@@ -133,18 +128,14 @@ const make = Effect.gen(function* () {
     if (safeReturnPath === null) {
       return yield* new JiraError({ reason: "invalid_return_path" })
     }
-    const state = Base64Url.encode(
-      yield* crypto.randomBytes(32).pipe(Effect.orDie)
-    )
-    const codeVerifier = Base64Url.encode(
-      yield* crypto.randomBytes(32).pipe(Effect.orDie)
-    )
+    const state = Base64Url.encode(yield* random.randomBytes(32))
+    const codeVerifier = Base64Url.encode(yield* random.randomBytes(32))
     const now = yield* DateTime.now
     yield* db
       .insert(userJiraOauthState)
       .values({
         userId,
-        stateHash: hashState(state),
+        stateHash: sha256Hex(state),
         codeVerifier,
         returnPath: safeReturnPath,
         expiresAt: DateTime.toDate(DateTime.add(now, { minutes: 10 }))
@@ -249,7 +240,7 @@ const make = Effect.gen(function* () {
       .set({ consumedAt: DateTime.toDate(now) })
       .where(
         and(
-          eq(userJiraOauthState.stateHash, hashState(state)),
+          eq(userJiraOauthState.stateHash, sha256Hex(state)),
           eq(userJiraOauthState.userId, userId),
           isNull(userJiraOauthState.consumedAt),
           gt(userJiraOauthState.expiresAt, DateTime.toDate(now))
@@ -299,7 +290,7 @@ const make = Effect.gen(function* () {
         .where(
           and(
             eq(userJiraOauthState.userId, userId),
-            eq(userJiraOauthState.stateHash, hashState(state)),
+            eq(userJiraOauthState.stateHash, sha256Hex(state)),
             isNull(userJiraOauthState.consumedAt),
             gt(userJiraOauthState.expiresAt, DateTime.toDate(now))
           )
@@ -373,7 +364,7 @@ const make = Effect.gen(function* () {
         return { token: Redacted.make(opened) }
       }
 
-      const leaseId = yield* crypto.randomUUIDv4().pipe(Effect.orDie)
+      const leaseId = yield* random.uuidV4()
       const leaseExpiresAt = DateTime.toDate(
         DateTime.add(now, { milliseconds: REFRESH_LEASE_MILLIS })
       )

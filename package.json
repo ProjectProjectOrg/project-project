@@ -38,7 +38,7 @@
     "dev:agent:trust": "bun --no-env-file apps/backend/scripts/dev-agent.ts trust"
   },
   "devDependencies": {
-    "@effect/tsgo": "0.70.0",
+    "@effect/tsgo": "0.78.0",
     "@interfere/landmines": "0.1.0",
     "@oxlint/plugins": "1.94.0",
     "@shadcn/lint": "0.2.5",
@@ -46,7 +46,7 @@
     "@types/node": "^22.10.0",
     "bun": "1.4.5-canary.20261120.1",
     "bun-types": "1.4.5-canary.20261120T140927",
-    "effect": "4.0.5",
+    "effect": "4.2.1",
     "fast-check": "4.11.0",
     "portless": "0.18.0",
     "tsrs": "0.25.0-ts7.1.0-beta",
@@ -57,7 +57,7 @@
   },
   "overrides": {
     "@better-auth/oauth-provider": "1.7.17",
-    "@effect/platform-node-shared": "4.0.5",
+    "@effect/platform-node-shared": "4.2.1",
     "bun-types": "1.4.5-canary.20261120T140927"
   },
   "engines": {

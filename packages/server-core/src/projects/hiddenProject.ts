@@ -1,6 +1,3 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off
-import { createHash } from "node:crypto"
-
 import { Db } from "@pp/db"
 import {
   attachmentIndex,
@@ -17,6 +14,7 @@ import {
   ticketActivity,
   ticketIndex
 } from "@pp/db/schema"
+import { sha256Hex } from "@pp/db/sha256"
 import { and, eq, inArray, isNull, sql as drizzleSql } from "drizzle-orm"
 import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
@@ -93,9 +91,6 @@ export type HiddenProjectDestination = Readonly<{
 
 const invalid = (reason: string) =>
   new HiddenProjectInvalid({ reasons: [reason] })
-
-const sha256 = (content: string | Uint8Array) =>
-  createHash("sha256").update(content).digest("hex")
 
 const sameIdentity = (
   row: typeof projectIndex.$inferSelect,
@@ -245,7 +240,7 @@ export const writeHiddenDocuments = <E>(
     for (const document of input.documents) {
       if (
         !input.isAllowedPath(document.path) ||
-        sha256(document.content) !== document.sha256
+        sha256Hex(document.content) !== document.sha256
       )
         return yield* invalid("invalid-document-content-or-path")
     }
@@ -266,7 +261,7 @@ export const writeHiddenDocuments = <E>(
             yield* fs.writeFileString(temporary, document.content)
             yield* fs.rename(temporary, target)
             const stored = yield* fs.readFileString(target)
-            if (sha256(stored) !== document.sha256)
+            if (sha256Hex(stored) !== document.sha256)
               return yield* invalid("document-verification-failed")
           }
           return input.documents.length
@@ -373,7 +368,7 @@ export const verifyHiddenProject = <E>(
       const stored = yield* fs
         .readFileString(path.join(directory, document.path))
         .pipe(Effect.mapError(() => invalid("missing-document")))
-      if (sha256(stored) !== document.sha256)
+      if (sha256Hex(stored) !== document.sha256)
         return yield* invalid("document-verification-failed")
       unresolved += input.unresolvedReferences(stored)
     }
@@ -407,7 +402,7 @@ export const verifyHiddenProject = <E>(
         head.contentType !== attachment.contentType ||
         !bytes ||
         bytes.length !== attachment.byteSize ||
-        sha256(bytes) !== attachment.contentSha256
+        sha256Hex(bytes) !== attachment.contentSha256
       )
         return yield* invalid("attachment-verification-failed")
     }

@@ -9,7 +9,7 @@ import {
 } from "@pp/shared"
 import { and, eq } from "drizzle-orm"
 import * as Context from "effect/Context"
-import * as Crypto from "effect/Crypto"
+import { SecureRandom } from "effect/crypto"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -57,7 +57,7 @@ export class OrgEmail extends Context.Service<
   static readonly layer = Layer.effect(
     OrgEmail,
     Effect.gen(function* () {
-      const crypto = yield* Crypto.Crypto
+      const random = yield* SecureRandom.SecureRandom
       const db = yield* Db
       const secrets = yield* SecretCrypto.SecretCrypto
       const smtp = yield* Smtp
@@ -96,7 +96,7 @@ export class OrgEmail extends Context.Service<
           const { password, ...settings } = input
           const values = {
             ...settings,
-            revision: yield* crypto.randomUUIDv4().pipe(Effect.orDie),
+            revision: yield* random.uuidV4(),
             lastTestAt: null,
             lastTestError: null
           }

@@ -8,6 +8,7 @@ import {
   ListObjectsV2Command,
   DeleteObjectCommand
 } from "@aws-sdk/client-s3"
+import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import { PgClient } from "@effect/sql-pg"
 import { it } from "@effect/vitest"
 import { migrationsFolder } from "@pp/db"
@@ -208,7 +209,7 @@ const fixture = Effect.fn("attachmentFixture")(function* (
       identitiesByIds: (ids) =>
         Effect.succeed(ids.includes(user.id) ? [user] : [])
     }),
-    SecretCrypto.layer,
+    SecretCrypto.layer.pipe(Layer.provide(BunCrypto.layer)),
     Layer.mock(OrgStorage.OrgStorage, {
       requireConnection: () =>
         options.disconnected
@@ -838,7 +839,7 @@ describe("MCP attachment contracts", () => {
     ).toBe(false)
   })
 
-  it.effect.each([
+  it.effect.each<Readonly<{ expected: string } & Record<string, Schema.Json>>>([
     {
       contentType: "image/png",
       filename: "screen[1].png",

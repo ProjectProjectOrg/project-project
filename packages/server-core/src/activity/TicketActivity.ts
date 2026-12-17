@@ -31,7 +31,7 @@ import {
   sql
 } from "drizzle-orm"
 import * as Context from "effect/Context"
-import * as Crypto from "effect/Crypto"
+import { SecureRandom } from "effect/crypto"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -179,8 +179,8 @@ const olderThan = (cursor: ActivityPageCursor) =>
 const make = Effect.gen(function* () {
   const db = yield* Db
   const markdown = yield* Markdown.Markdown
-  const crypto = yield* Crypto.Crypto
-  const newId = crypto.randomUUIDv7().pipe(Effect.orDie)
+  const random = yield* SecureRandom.SecureRandom
+  const newId = random.uuidV7()
 
   const projectIdOf = (orgSlug: string, slug: string) =>
     Effect.flatMap(Effect.serviceOption(ProjectScope), (scope) =>

@@ -1,6 +1,3 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off
-import { createHash } from "node:crypto"
-
 import { Db } from "@pp/db"
 import {
   member,
@@ -13,6 +10,7 @@ import {
   slackOauthState,
   userSlackIntegration
 } from "@pp/db/schema"
+import { sha256Hex } from "@pp/db/sha256"
 import {
   ConnectSlackInput,
   NotFound,
@@ -30,7 +28,7 @@ import {
 import { and, eq, gt, isNull, sql } from "drizzle-orm"
 import * as Config from "effect/Config"
 import * as Context from "effect/Context"
-import * as Crypto from "effect/Crypto"
+import { SecureRandom } from "effect/crypto"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Base64Url from "effect/encoding/Base64Url"
@@ -57,9 +55,6 @@ export const slackCallbackPath = "/api/integrations/slack/oauth/callback"
 export const slackPublicUrl = Config.String("BETTER_AUTH_URL").pipe(
   Config.withDefault("http://localhost:5173")
 )
-export const hashSlackState = (value: string) =>
-  createHash("sha256").update(value).digest("hex")
-
 export const makeSlackManifest = (baseUrl: string) => {
   const url = new URL(baseUrl)
   const host = url.hostname
@@ -102,7 +97,7 @@ export const makeSlackManifest = (baseUrl: string) => {
 }
 
 export const makeSlackIntegrations = Effect.gen(function* () {
-  const crypto = yield* Crypto.Crypto
+  const random = yield* SecureRandom.SecureRandom
   const db = yield* Db
   const client = yield* SlackClient
   const secrets = yield* SlackHost
@@ -454,7 +449,7 @@ export const makeSlackIntegrations = Effect.gen(function* () {
     yield* db
       .insert(slackNotification)
       .values({
-        id: yield* crypto.randomUUIDv7().pipe(Effect.orDie),
+        id: yield* random.uuidV7(),
         projectIntegrationLinkId: link.id,
         payload: {
           kind: "test",
@@ -555,9 +550,7 @@ export const makeSlackIntegrations = Effect.gen(function* () {
       .pipe(Effect.orDie)
     if (!org) return yield* new NotFound()
     const row = yield* credentials(org.id)
-    const state = Base64Url.encode(
-      yield* crypto.randomBytes(32).pipe(Effect.orDie)
-    )
+    const state = Base64Url.encode(yield* random.randomBytes(32))
     const now = yield* DateTime.nowAsDate
     yield* db
       .delete(slackOauthState)
@@ -571,10 +564,10 @@ export const makeSlackIntegrations = Effect.gen(function* () {
     yield* db
       .insert(slackOauthState)
       .values({
-        stateHash: hashSlackState(state),
+        stateHash: sha256Hex(state),
         organizationIntegrationId: row.id,
         userId,
-        sessionHash: hashSlackState(sessionBinding),
+        sessionHash: sha256Hex(sessionBinding),
         expiresAt: DateTime.toDate(
           DateTime.add(DateTime.makeUnsafe(now), { minutes: 10 })
         )
@@ -603,9 +596,9 @@ export const makeSlackIntegrations = Effect.gen(function* () {
       .delete(slackOauthState)
       .where(
         and(
-          eq(slackOauthState.stateHash, hashSlackState(state)),
+          eq(slackOauthState.stateHash, sha256Hex(state)),
           eq(slackOauthState.userId, userId),
-          eq(slackOauthState.sessionHash, hashSlackState(sessionBinding)),
+          eq(slackOauthState.sessionHash, sha256Hex(sessionBinding)),
           gt(slackOauthState.expiresAt, now)
         )
       )

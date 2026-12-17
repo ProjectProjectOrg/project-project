@@ -12,7 +12,7 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1124.0",
     "@aws-sdk/s3-request-presigner": "^3.1124.0",
-    "@effect/sql-pg": "4.0.5",
+    "@effect/sql-pg": "4.2.1",
     "@lexical/list": "0.54.0",
     "@lexical/mdast": "0.54.0",
     "@lexical/y": "0.54.0",
@@ -22,7 +22,7 @@
     "@y/protocols": "1.0.6-rc.1",
     "@y/y": "14.0.0-rc.29",
     "drizzle-orm": "1.0.0-rc.5",
-    "effect": "4.0.5",
+    "effect": "4.2.1",
     "fractional-indexing": "^3.2.0",
     "gray-matter": "^4.0.3",
     "lexical": "0.54.0",
@@ -33,7 +33,7 @@
     "ulid": "^3.0.2"
   },
   "devDependencies": {
-    "@effect/platform-bun": "4.0.5",
+    "@effect/platform-bun": "4.2.1",
     "@effect/vitest": "npm:@voila.dev/effect-bun-test@4.0.4",
     "@types/bun": "latest",
     "@types/nodemailer": "^8.0.2",

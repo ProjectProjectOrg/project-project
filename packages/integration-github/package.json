@@ -15,7 +15,7 @@
     "@pp/db": "workspace:*",
     "@pp/shared": "workspace:*",
     "drizzle-orm": "1.0.0-rc.5",
-    "effect": "4.0.5",
+    "effect": "4.2.1",
     "octokit": "^5.0.5"
   },
   "devDependencies": {

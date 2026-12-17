@@ -6,7 +6,7 @@ import { it } from "@effect/vitest"
 import { FigmaAuthInvalid, FigmaError, FigmaNotConnected } from "@pp/shared"
 import { testHttpClient } from "@pp/shared/http/testing"
 import * as ConfigProvider from "effect/ConfigProvider"
-import * as Crypto from "effect/Crypto"
+import { SecureRandom } from "effect/crypto"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Redacted from "effect/Redacted"
@@ -461,7 +461,7 @@ describe("startOauthFlow", () => {
       const error = yield* Effect.flip(
         FigmaIntegrations.startOauthFlow({
           db,
-          crypto: yield* Crypto.Crypto,
+          random: yield* SecureRandom.SecureRandom,
           client: FigmaIntegrations.figmaOAuthClient,
           redirectUri: Effect.succeed("https://example.test/callback"),
           userId: "user-1"

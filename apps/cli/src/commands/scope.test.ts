@@ -1,3 +1,4 @@
+import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { describe, expect, it } from "@effect/vitest"
 import { Command } from "effect/cli"
@@ -159,7 +160,9 @@ const run = (world: World, args: ReadonlyArray<string>) => {
         Browser.layer,
         Loopback.layer,
         ConfigProvider.layer(ConfigProvider.fromUnknown(world.env ?? {}))
-      ).pipe(Layer.provideMerge(BunServices.layer))
+      ).pipe(
+        Layer.provideMerge(Layer.merge(BunServices.layer, BunCrypto.layer))
+      )
     )
   )
   const toolInput = (tool: string) =>

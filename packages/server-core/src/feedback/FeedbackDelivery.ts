@@ -5,7 +5,7 @@ import { and, eq, isNull } from "drizzle-orm"
 import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
-import * as Crypto from "effect/Crypto"
+import { SecureRandom } from "effect/crypto"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -56,7 +56,7 @@ const makeFeedbackDelivery = Effect.gen(function* () {
   const db = yield* Db
   const config = yield* FeedbackConfig.FeedbackConfig
   const httpClient = yield* HttpClient.HttpClient
-  const crypto = yield* Crypto.Crypto
+  const random = yield* SecureRandom.SecureRandom
   const attachments = yield* FeedbackAttachments
 
   const finish = Effect.fn("FeedbackDelivery.finish")(function* (
@@ -107,7 +107,7 @@ const makeFeedbackDelivery = Effect.gen(function* () {
     attachmentIds: ReadonlyArray<string>
   ) {
     if (Option.isNone(config.targetUrl)) return yield* new NotFound()
-    const id = yield* crypto.randomUUIDv7().pipe(Effect.orDie)
+    const id = yield* random.uuidV7()
     yield* db
       .transaction(() =>
         Effect.gen(function* () {

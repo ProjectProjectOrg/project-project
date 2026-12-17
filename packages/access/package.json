@@ -13,6 +13,6 @@
     "typecheck": "effect-tsgo tsrs --noEmit"
   },
   "dependencies": {
-    "effect": "4.0.5"
+    "effect": "4.2.1"
   }
 }

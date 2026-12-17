@@ -1,6 +1,7 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off
 import { randomUUID } from "node:crypto"
 
+import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { PgClient } from "@effect/sql-pg"
 import { it } from "@effect/vitest"
@@ -157,7 +158,7 @@ describe.skipIf(!databaseUrl)("project import", () => {
       Layer.provideMerge(markdown),
       Layer.provide(storage),
       Layer.provideMerge(db),
-      Layer.provideMerge(BunServices.layer),
+      Layer.provideMerge(Layer.merge(BunServices.layer, BunCrypto.layer)),
       Layer.orDie
     )
   }
@@ -609,7 +610,7 @@ describe.skipIf(!databaseUrl)("project import", () => {
             expect(ticket).toContain(`assignees:\n  - ${ada}\n`)
           }).pipe(Effect.provide(layer()))
         })
-      ).pipe(Effect.provide(BunServices.layer))
+      ).pipe(Effect.provide(Layer.merge(BunServices.layer, BunCrypto.layer)))
   )
 
   it.live(
@@ -730,7 +731,7 @@ describe.skipIf(!databaseUrl)("project import", () => {
             ]).toEqual([])
           }).pipe(Effect.provide(layer()))
         })
-      ).pipe(Effect.provide(BunServices.layer))
+      ).pipe(Effect.provide(Layer.merge(BunServices.layer, BunCrypto.layer)))
   )
 
   it.live(
@@ -797,7 +798,7 @@ describe.skipIf(!databaseUrl)("project import", () => {
             Effect.provide(layer(pausedWorkflow, transactionalTicketReads))
           )
         })
-      ).pipe(Effect.provide(BunServices.layer))
+      ).pipe(Effect.provide(Layer.merge(BunServices.layer, BunCrypto.layer)))
   )
 
   it.live(
@@ -840,7 +841,7 @@ describe.skipIf(!databaseUrl)("project import", () => {
             )
           )
         })
-      ).pipe(Effect.provide(BunServices.layer))
+      ).pipe(Effect.provide(Layer.merge(BunServices.layer, BunCrypto.layer)))
   )
 
   it.live("removes staged objects when an upload is interrupted", () =>
@@ -870,7 +871,7 @@ describe.skipIf(!databaseUrl)("project import", () => {
           expect(staged.some((key) => objects.has(key))).toBe(false)
         }).pipe(Effect.provide(layer()))
       })
-    ).pipe(Effect.provide(BunServices.layer))
+    ).pipe(Effect.provide(Layer.merge(BunServices.layer, BunCrypto.layer)))
   )
 
   it.live("keeps an import cancelled while its upload finishes", () =>
@@ -917,7 +918,7 @@ describe.skipIf(!databaseUrl)("project import", () => {
           expect(staged.some((key) => objects.has(key))).toBe(false)
         }).pipe(Effect.provide(layer()))
       })
-    ).pipe(Effect.provide(BunServices.layer))
+    ).pipe(Effect.provide(Layer.merge(BunServices.layer, BunCrypto.layer)))
   )
 
   it.live("deletes uploaded files when an import is cancelled", () =>
@@ -938,7 +939,7 @@ describe.skipIf(!databaseUrl)("project import", () => {
           expect(cancelled.status).toBe("cancelled")
           expect(staged.filter((key) => objects.has(key))).toEqual([])
         }).pipe(Effect.provide(layer()))
-      }).pipe(Effect.provide(BunServices.layer))
+      }).pipe(Effect.provide(Layer.merge(BunServices.layer, BunCrypto.layer)))
     )
   )
 
@@ -984,7 +985,7 @@ describe.skipIf(!databaseUrl)("project import", () => {
           yield* imports.cancel(uploaded.id).pipe(asImporter)
         }).pipe(Effect.provide(layer()))
       })
-    ).pipe(Effect.provide(BunServices.layer))
+    ).pipe(Effect.provide(Layer.merge(BunServices.layer, BunCrypto.layer)))
   )
 
   it.live("expires abandoned uploads without deleting active imports", () =>
@@ -1025,7 +1026,7 @@ describe.skipIf(!databaseUrl)("project import", () => {
           )
         }).pipe(Effect.provide(layer()))
       })
-    ).pipe(Effect.provide(BunServices.layer))
+    ).pipe(Effect.provide(Layer.merge(BunServices.layer, BunCrypto.layer)))
   )
 
   it.live(
@@ -1080,7 +1081,7 @@ describe.skipIf(!databaseUrl)("project import", () => {
             expect(rows.rows).toEqual([])
           }).pipe(Effect.provide(layer()))
         })
-      ).pipe(Effect.provide(BunServices.layer))
+      ).pipe(Effect.provide(Layer.merge(BunServices.layer, BunCrypto.layer)))
   )
 
   it.live.each(["fail", "cancel", "expire"] as const)(
@@ -1131,7 +1132,7 @@ describe.skipIf(!databaseUrl)("project import", () => {
             )
           }).pipe(Effect.provide(layer()))
         })
-      ).pipe(Effect.provide(BunServices.layer))
+      ).pipe(Effect.provide(Layer.merge(BunServices.layer, BunCrypto.layer)))
   )
 
   it.live(
@@ -1186,7 +1187,7 @@ describe.skipIf(!databaseUrl)("project import", () => {
             })
           }).pipe(Effect.provide(layer()))
         })
-      ).pipe(Effect.provide(BunServices.layer))
+      ).pipe(Effect.provide(Layer.merge(BunServices.layer, BunCrypto.layer)))
   )
 
   it.live(
@@ -1214,6 +1215,6 @@ describe.skipIf(!databaseUrl)("project import", () => {
             })
           }).pipe(Effect.provide(layer()))
         })
-      ).pipe(Effect.provide(BunServices.layer))
+      ).pipe(Effect.provide(Layer.merge(BunServices.layer, BunCrypto.layer)))
   )
 })

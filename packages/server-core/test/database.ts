@@ -17,7 +17,7 @@ export type Query = Readonly<{
 
 export type Rows = ReadonlyArray<ReadonlyArray<unknown>>
 
-export const makeDatabase = Effect.fnUntraced(function* (
+const makeClients = Effect.fnUntraced(function* (
   execute: (query: Query) => Effect.Effect<Rows, SqlError>
 ) {
   const run = (sql: string, params: ReadonlyArray<unknown>) =>
@@ -32,6 +32,7 @@ export const makeDatabase = Effect.fnUntraced(function* (
       Stream.fromEffect(run(sql, params)).pipe(Stream.flattenIterable)
   }
   const client = yield* SqlClient.make({
+    driver: "pg",
     acquirer: Effect.succeed(connection),
     compiler: PgClient.makeCompiler(),
     spanAttributes: []
@@ -43,25 +44,28 @@ export const makeDatabase = Effect.fnUntraced(function* (
     config: {},
     json,
     listen: () => Effect.die(new Error("Unexpected LISTEN")),
-    notify: () => Effect.die(new Error("Unexpected NOTIFY"))
-  } satisfies Pick<
-    PgClient.PgClient,
-    PgClient.TypeId | "config" | "json" | "listen" | "notify"
-  >)
+    notify: () => Effect.die(new Error("Unexpected NOTIFY")),
+    poolStats: Effect.die(new Error("Unexpected poolStats")),
+    queryTextValues: () => Effect.die(new Error("Unexpected queryTextValues"))
+  } satisfies Omit<PgClient.PgClient, keyof SqlClient.SqlClient>)
   const db = yield* makeWithDefaults({ relations }).pipe(
     Effect.provideService(PgClient.PgClient, pg)
   )
-  return db
+  return { client, db }
 }, Effect.provide(Reactivity.layer))
+
+export const makeDatabase = (
+  execute: (query: Query) => Effect.Effect<Rows, SqlError>
+) => Effect.map(makeClients(execute), ({ db }) => db)
 
 export const databaseLayer = (
   execute: (query: Query) => Effect.Effect<Rows, SqlError>
 ) =>
   Layer.unwrap(
-    Effect.map(makeDatabase(execute), (db) =>
+    Effect.map(makeClients(execute), ({ client, db }) =>
       Layer.merge(
         Layer.succeed(Db, db),
-        Layer.succeed(SqlClient.SqlClient, db.$client)
+        Layer.succeed(SqlClient.SqlClient, client)
       )
     )
   )

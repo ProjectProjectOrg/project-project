@@ -1,3 +1,4 @@
+import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { it } from "@effect/vitest"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -25,7 +26,7 @@ const TestLayer = Layer.unwrap(
       )
     )
   })
-).pipe(Layer.provideMerge(BunServices.layer))
+).pipe(Layer.provideMerge(Layer.merge(BunServices.layer, BunCrypto.layer)))
 
 const projectFile = (...rest: ReadonlyArray<string>) =>
   Effect.gen(function* () {

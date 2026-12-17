@@ -8,7 +8,8 @@
     "./auth-schema": "./src/auth-schema.ts",
     "./jsonRecordset": "./src/jsonRecordset.ts",
     "./projectVisibility": "./src/projectVisibility.ts",
-    "./schema": "./src/schema.ts"
+    "./schema": "./src/schema.ts",
+    "./sha256": "./src/sha256.ts"
   },
   "scripts": {
     "typecheck": "effect-tsgo tsrs --noEmit",
@@ -19,14 +20,14 @@
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
-    "@effect/sql-pg": "4.0.5",
+    "@effect/sql-pg": "4.2.1",
     "@pp/shared": "workspace:*",
     "drizzle-orm": "1.0.0-rc.5",
-    "effect": "4.0.5",
+    "effect": "4.2.1",
     "pg": "^8.20.0"
   },
   "devDependencies": {
-    "@effect/platform-bun": "4.0.5",
+    "@effect/platform-bun": "4.2.1",
     "@effect/vitest": "npm:@voila.dev/effect-bun-test@4.0.4",
     "@types/pg": "^8.20.0",
     "better-auth": "1.7.17",

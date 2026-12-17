@@ -1,6 +1,7 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off
 import { randomUUID } from "node:crypto"
 
+import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { PgClient } from "@effect/sql-pg"
 import { it } from "@effect/vitest"
@@ -96,7 +97,7 @@ describe.skipIf(!databaseUrl)("Slack integration", () => {
     const userId = `sharer-${suffix}`
     const projectId = randomUUID()
     const fs = yield* Effect.service(FileSystem.FileSystem).pipe(
-      Effect.provide(BunServices.layer)
+      Effect.provide(Layer.merge(BunServices.layer, BunCrypto.layer))
     )
     const root = yield* fs.makeTempDirectoryScoped({ prefix: "pp-slack-" })
     yield* Effect.promise(() =>
@@ -226,7 +227,9 @@ describe.skipIf(!databaseUrl)("Slack integration", () => {
       Layer.provideMerge(KeyedLock.layer),
       Layer.provideMerge(TicketActivity.layer),
       Layer.provideMerge(Markdown.layer),
-      Layer.provideMerge(SecretCrypto.layer)
+      Layer.provideMerge(
+        SecretCrypto.layer.pipe(Layer.provide(BunCrypto.layer))
+      )
     )
     const infrastructure = Layer.mergeAll(
       DbLive.pipe(
@@ -234,7 +237,7 @@ describe.skipIf(!databaseUrl)("Slack integration", () => {
           PgClient.layer({ url: Redacted.make(databaseUrl!), types: pgTypes })
         )
       ),
-      BunServices.layer,
+      Layer.merge(BunServices.layer, BunCrypto.layer),
       slackApi,
       ConfigProvider.layer(
         ConfigProvider.fromUnknown({

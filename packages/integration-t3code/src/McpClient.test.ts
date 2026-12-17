@@ -94,7 +94,7 @@ describe("callTool", () => {
         accessToken: "revoked",
         name: "t3_environment_read",
         arguments: {}
-      }).pipe(Effect.flip)
+      }).pipe(Effect.asVoid, Effect.flip)
       expect(error._tag).toBe("T3CodeUnauthorized")
     }).pipe(Effect.provide(layer))
   )
@@ -106,7 +106,7 @@ describe("callTool", () => {
         accessToken: "good",
         name: "t3_thread_launch",
         arguments: { title: "x" }
-      }).pipe(Effect.flip)
+      }).pipe(Effect.asVoid, Effect.flip)
       expect(error).toMatchObject({
         _tag: "T3CodeToolFailed",
         message: "access level too low"
@@ -122,7 +122,7 @@ describe("callTool", () => {
         accessToken: "good",
         name: "t3_environment_read",
         arguments: {}
-      }).pipe(Effect.flip)
+      }).pipe(Effect.asVoid, Effect.flip)
       expect(error).toMatchObject({
         _tag: "T3CodeUnreachable",
         detail: "http_307"
@@ -138,7 +138,7 @@ describe("callTool", () => {
         accessToken: "good",
         name: "t3_environment_read",
         arguments: {}
-      }).pipe(Effect.flip)
+      }).pipe(Effect.asVoid, Effect.flip)
       expect(error._tag).toBe("T3CodeUnreachable")
     }).pipe(Effect.provide(Layer.mergeAll(testHost(), FetchHttpClient.layer)))
   )

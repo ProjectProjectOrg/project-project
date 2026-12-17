@@ -14,9 +14,9 @@ export const McpLive = McpServer.layerHttp({
     McpProtocol.v2025_11_25,
     McpProtocol.v2025_06_18
   ],
-  instructions: MCP_INSTRUCTIONS
+  instructions: MCP_INSTRUCTIONS,
+  registrations: McpServer.toolkit(Tools)
 }).pipe(
-  Layer.provideMerge(McpServer.toolkit(Tools)),
   Layer.provide(ToolHandlersLive),
   Layer.provide(McpAuthMiddlewareLive),
   Layer.orDie

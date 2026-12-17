@@ -1,6 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off
-import { createHash } from "node:crypto"
-
+import { sha256Hex } from "@pp/db/sha256"
 import { JiraError } from "@pp/shared"
 import {
   JiraMigrationRequirements,
@@ -157,13 +155,8 @@ export const automaticRetryDelayMillis = (
 ) => {
   const base = Math.min(5000 * 2 ** attempt, 120_000)
   const fraction =
-    Number.parseInt(
-      createHash("sha256")
-        .update(`${seed}/${attempt}`)
-        .digest("hex")
-        .slice(0, 8),
-      16
-    ) / 0xffffffff
+    Number.parseInt(sha256Hex(`${seed}/${attempt}`).slice(0, 8), 16) /
+    0xffffffff
   return Math.min(
     Math.max(Math.round(base * (0.8 + 0.4 * fraction)), retryAfterMillis),
     MAX_RETRY_DELAY_MILLIS
@@ -323,9 +316,7 @@ export const materializeJiraPreparedPublication = <
         })
       )
     )
-    const outcomeSetSha256 = createHash("sha256")
-      .update(canonicalJiraJson(encodedOutcomes))
-      .digest("hex")
+    const outcomeSetSha256 = sha256Hex(canonicalJiraJson(encodedOutcomes))
     const finalized = yield* unit(
       `import/finalize-plan/${revisions}/${outcomeSetSha256}`,
       (operationTry) =>
@@ -827,10 +818,7 @@ export const scanError = (error: unknown) => {
   })
 }
 
-export const cursorHash = (cursor: string | null) =>
-  createHash("sha256")
-    .update(cursor ?? "")
-    .digest("hex")
+export const cursorHash = (cursor: string | null) => sha256Hex(cursor ?? "")
 export const scanPageActivityName = (input: {
   kind: JiraScanKind
   scanRevision: number

@@ -11,6 +11,7 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off
 import { createHmac } from "node:crypto"
 
+import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import { it } from "@effect/vitest"
 import * as GitHubApps from "@pp/integration-github/GitHubApps"
 import * as GitHubWebhooks from "@pp/integration-github/GitHubWebhooks"
@@ -121,7 +122,7 @@ const makeWebhookHandler = (
       HttpRouter.add(
         "POST",
         "/api/integrations/github/webhook",
-        githubWebhookRoute
+        githubWebhookRoute.pipe(Effect.provide(BunCrypto.layerMac))
       ).pipe(
         Layer.provide(Layer.succeed(GitHubWebhooks.GitHubWebhooks, service)),
         Layer.provide(Layer.succeed(GitHubApps.GitHubApps, apps))

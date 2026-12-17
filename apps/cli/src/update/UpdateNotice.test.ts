@@ -1,3 +1,4 @@
+import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { describe, expect, it } from "@effect/vitest"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -62,7 +63,7 @@ const withConfigHome = <A, E>(
           : Response.json({ version: "v2026.11.02" })
       })
     ).pipe(
-      Layer.provideMerge(BunServices.layer),
+      Layer.provideMerge(Layer.merge(BunServices.layer, BunCrypto.layer)),
       Layer.provide(
         ConfigProvider.layer(
           ConfigProvider.fromUnknown({ XDG_CONFIG_HOME: home })
@@ -82,7 +83,10 @@ const withConfigHome = <A, E>(
       )
     yield* fs.makeDirectory(`${home}/pp`, { recursive: true })
     return yield* run(noticeIn)
-  }).pipe(Effect.scoped, Effect.provide(BunServices.layer))
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(Layer.merge(BunServices.layer, BunCrypto.layer))
+  )
 
 describe("update notice", () => {
   it.effect("asks the server once a day and remembers the answer", () => {

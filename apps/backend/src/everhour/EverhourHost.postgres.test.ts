@@ -1,6 +1,7 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off
 import { randomUUID } from "node:crypto"
 
+import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { PgClient } from "@effect/sql-pg"
 import { it } from "@effect/vitest"
@@ -124,7 +125,7 @@ describe.skipIf(!databaseUrl)("Everhour backend composition", () => {
               })
             )
           ),
-          BunServices.layer,
+          Layer.merge(BunServices.layer, BunCrypto.layer),
           noProviderRequests,
           ConfigProvider.layer(
             ConfigProvider.fromUnknown({
@@ -144,7 +145,9 @@ describe.skipIf(!databaseUrl)("Everhour backend composition", () => {
           Layer.provideMerge(KeyedLock.layer),
           Layer.provideMerge(TicketActivity.layer),
           Layer.provideMerge(Markdown.layer),
-          Layer.provideMerge(SecretCrypto.layer)
+          Layer.provideMerge(
+            SecretCrypto.layer.pipe(Layer.provide(BunCrypto.layer))
+          )
         )
         yield* Effect.gen(function* () {
           const access = yield* Access.Access
@@ -263,6 +266,9 @@ describe.skipIf(!databaseUrl)("Everhour backend composition", () => {
           Effect.provideService(CurrentUser, testUser(userId)),
           Effect.provide(services.pipe(Layer.provide(infrastructure)))
         )
-      }).pipe(Effect.scoped, Effect.provide(BunServices.layer))
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(Layer.merge(BunServices.layer, BunCrypto.layer))
+      )
   )
 })

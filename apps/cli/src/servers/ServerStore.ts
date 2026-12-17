@@ -1,7 +1,7 @@
 import * as Clock from "effect/Clock"
 import * as Config from "effect/Config"
 import * as Context from "effect/Context"
-import * as Crypto from "effect/Crypto"
+import { SecureRandom } from "effect/crypto"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
@@ -97,7 +97,7 @@ export class ServerStore extends Context.Service<
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
-      const crypto = yield* Crypto.Crypto
+      const random = yield* SecureRandom.SecureRandom
       const directory = path.join(yield* configHome, "pp")
       const file = path.join(directory, "servers.json")
       const failure = storageFailure(file)
@@ -160,7 +160,7 @@ export class ServerStore extends Context.Service<
           .makeDirectory(directory, { recursive: true, mode: 0o700 })
           .pipe(Effect.mapError(failure))
         yield* lock
-        const owner = yield* crypto.randomUUIDv4().pipe(Effect.orDie)
+        const owner = yield* random.uuidV4()
         yield* fs.writeFileString(ownerPath, owner).pipe(Effect.ignore)
         return owner
       })

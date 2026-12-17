@@ -22,7 +22,7 @@ import * as Y from "@y/y"
 import { and, eq, sql } from "drizzle-orm"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
-import * as Crypto from "effect/Crypto"
+import { SecureRandom } from "effect/crypto"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
@@ -139,7 +139,7 @@ export class DocRooms extends Context.Service<
 const make = Effect.gen(function* () {
   const db = yield* Db
   const docs = yield* Docs
-  const crypto = yield* Crypto.Crypto
+  const random = yield* SecureRandom.SecureRandom
   const editor = yield* DocRoomEditor
   const services = yield* Effect.context<never>()
   const fork = Effect.runForkWith(services)
@@ -307,7 +307,7 @@ const make = Effect.gen(function* () {
       .pipe(Effect.orDie)
     if (row === undefined) {
       const state = yield* editor.seed(body.content)
-      const incarnation = yield* crypto.randomUUIDv4().pipe(Effect.orDie)
+      const incarnation = yield* random.uuidV4()
       yield* db
         .insert(docRoom)
         .values({

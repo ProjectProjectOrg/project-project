@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@pp/access": "workspace:*",
-    "effect": "4.0.5"
+    "effect": "4.2.1"
   },
   "devDependencies": {
     "@effect/vitest": "npm:@voila.dev/effect-bun-test@4.0.4"
