@@ -62,9 +62,13 @@ type DataComponent<Props, Value> = (
   props: Readonly<Props & { children: (value: Value) => ReactNode }>
 ) => ReactNode
 
-// What a ticket chip shows beside its key, already resolved by the app.
+// What a ticket mention shows, already resolved by the app: the chip uses
+// its status and assignee; a ticket alone on its line shows as a row and
+// adds the title and priority.
 export type TicketChipView = Readonly<{
+  title: string
   status: Readonly<{ label: string; icon: IconType; color: string | null }>
+  priority: Readonly<{ label: string; icon: IconType; className: string }>
   assignee: AvatarSubject | null
   archived: boolean
 }>

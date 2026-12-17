@@ -27,6 +27,10 @@ import {
   ticketSummary,
   ticketSummaryRequest
 } from "@/features/tickets/atoms/ticketSummary"
+import {
+  PRIORITY_LABELS,
+  PRIORITY_META
+} from "@/features/tickets/lib/priorityMeta"
 import { statusMetaFor } from "@/features/tickets/lib/ticketMeta"
 import { usePagedSearch } from "@/hooks/usePagedSearch"
 import { deferredComponent } from "@/lib/deferredComponent"
@@ -145,7 +149,13 @@ const TicketChip: EditorServices["TicketChip"] = ({
     ? people.value.members.find((member) => member.userId === assigneeId)
     : undefined
   return children({
+    title: ticket.title,
     status: { label: status.label, icon: status.icon, color: status.color },
+    priority: {
+      label: PRIORITY_LABELS[ticket.priority](),
+      icon: PRIORITY_META[ticket.priority].icon,
+      className: PRIORITY_META[ticket.priority].className
+    },
     assignee:
       assigneeId === undefined
         ? null
