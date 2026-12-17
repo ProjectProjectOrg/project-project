@@ -6,6 +6,8 @@ export type MentionScope = Readonly<{
   slug: string
   members?: ReadonlyArray<Member>
   involved?: ReadonlyArray<string>
+  // The project's ticket key ("AV"): with it, pasting "AV-9" makes a chip.
+  projectKey?: string
 }>
 
 const Ctx = createContext<MentionScope | null>(null)

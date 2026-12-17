@@ -148,7 +148,12 @@ function DocView({ doc }: Readonly<{ doc: Doc }>) {
           <main className="flex min-w-0 flex-col">
             <DocSubpages id={doc.id} canEdit={canEdit} />
             <MentionScopeProvider
-              scope={{ orgSlug, slug, members: project.members }}
+              scope={{
+                orgSlug,
+                slug,
+                members: project.members,
+                projectKey: project.key
+              }}
             >
               {userId === undefined ? null : (
                 <DocRoomEditor

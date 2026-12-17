@@ -95,6 +95,8 @@ export function DescriptionField({
     Result.isSuccess(storageResult) && storageResult.value.status === "active"
   const target = { orgSlug, slug, ticketId: ticket.id }
   const involved = useTicketParticipants(ticket.id)
+  // A ticket's key starts with its project's key.
+  const projectKey = ticket.id.slice(0, ticket.id.lastIndexOf("-"))
   const library = blocks?.library ?? null
   const lookup = useMemo(() => lookupFor(library), [library])
 
@@ -222,7 +224,9 @@ export function DescriptionField({
           onEdit={edit}
           onDone={stopEditing}
         />
-        <MentionScopeProvider scope={{ orgSlug, slug, members, involved }}>
+        <MentionScopeProvider
+          scope={{ orgSlug, slug, members, involved, projectKey }}
+        >
           <AttachmentAvailabilityProvider missing={ticket.missingAttachments}>
             {editing ? null : empty ? (
               <p

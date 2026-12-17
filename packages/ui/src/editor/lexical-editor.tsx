@@ -81,6 +81,7 @@ import type { MarkdownSize } from "./markdown"
 import { MarkdownExtension } from "./markdown-extension"
 import { MentionExtension } from "./mentions/mention-extension"
 import { MentionsPlugin } from "./mentions/mentions-plugin"
+import { TicketPastePlugin } from "./mentions/ticket-paste-plugin"
 import { m } from "./messages"
 import { PaperExtension } from "./paper/paper-extension"
 import { PaperPlugin } from "./paper/paper-plugin"
@@ -457,6 +458,7 @@ export function LexicalEditor({
             <EditorRefPlugin editorRef={editorRef} />
           ) : null}
           <MentionsPlugin />
+          <TicketPastePlugin />
           <FigmaPlugin request={figmaTarget} />
           <PaperPlugin />
           {attachments !== undefined && attachments.uploadsEnabled ? (
