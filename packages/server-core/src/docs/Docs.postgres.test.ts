@@ -156,17 +156,22 @@ describe.skipIf(!databaseUrl)("Docs", () => {
             title: "Changelog",
             content: ""
           })
-          expect(created).toMatchObject({
+          const stamps = (doc: typeof created) => ({
+            createdBy: doc.createdBy,
+            createdAt: doc.createdAt?.getTime(),
+            updatedAt: doc.updatedAt?.getTime()
+          })
+          expect(stamps(created)).toEqual({
             createdBy: scope.userId,
-            createdAt: new Date(0),
-            updatedAt: new Date(0)
+            createdAt: 0,
+            updatedAt: 0
           })
           yield* TestClock.adjust("1 hour")
           yield* docs.writeBody(scope, created.id, "Shipped docs\n")
-          expect(yield* docs.get(created.id)).toMatchObject({
+          expect(stamps(yield* docs.get(created.id))).toEqual({
             createdBy: scope.userId,
-            createdAt: new Date(0),
-            updatedAt: new Date(60 * 60 * 1000)
+            createdAt: 0,
+            updatedAt: 60 * 60 * 1000
           })
         })
       )
