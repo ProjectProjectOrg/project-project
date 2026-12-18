@@ -1,16 +1,13 @@
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
-import { parseFigmaUrl, type FigmaDensity, type FigmaRef } from "@pp/shared"
+import type { TicketTarget } from "@pp/editor-schema/figma/figma-node"
 import {
-  $applyNodeReplacement,
-  $getNodeByKey,
-  DecoratorNode,
-  type LexicalNode,
-  type NodeKey,
-  type SerializedLexicalNode,
-  type Spread
-} from "lexical"
+  $isFigmaNode,
+  type FigmaNode
+} from "@pp/editor-schema/figma/figma-node"
+import type { FigmaDensity, FigmaRef } from "@pp/shared"
+import { $getNodeByKey, type NodeKey } from "lexical"
 import { AnimatePresence, m as motion, useReducedMotion } from "motion/react"
-import { useCallback, useLayoutEffect, useRef, type ReactElement } from "react"
+import { useCallback, useLayoutEffect, useRef } from "react"
 
 import { DropdownMenuItem } from "../../components/dropdown-menu"
 import { Maximize2, Minimize2 } from "../../components/icons"
@@ -18,143 +15,22 @@ import { useDecoratorSelection } from "../../editor/use-decorator-selection"
 import { cn } from "../../lib/utils"
 import { EmbedMenu } from "../embed-menu"
 import { m } from "../messages"
-import type { TicketTarget } from "../services"
 import { FigmaChip } from "./figma-chip"
 import { FigmaEmbed } from "./figma-embed"
 import { collapseDuration, figmaDisplayFade } from "./figmaMotion"
 
-export interface FigmaPayload {
-  readonly url: string
-  readonly label: string
-  readonly ref: FigmaRef | null
-  readonly density?: FigmaDensity
-  readonly request?: TicketTarget | null
-}
-
-export type SerializedFigmaNode = Spread<
-  {
-    url: string
-    label: string
-    density: FigmaDensity
-  },
-  SerializedLexicalNode
->
-
 const INTERACTIVE_SELECTOR = "a, button, iframe, [data-figma-action]"
 
-export class FigmaNode extends DecoratorNode<ReactElement> {
-  __url: string
-  __label: string
-  __ref: FigmaRef | null
-  __density: FigmaDensity
-  __request: TicketTarget | null
-
-  static getType() {
-    return "figma"
-  }
-
-  static clone(node: FigmaNode) {
-    return new FigmaNode(
-      {
-        url: node.__url,
-        label: node.__label,
-        ref: node.__ref,
-        density: node.__density,
-        request: node.__request
-      },
-      node.__key
-    )
-  }
-
-  constructor(payload: FigmaPayload, key?: NodeKey) {
-    super(key)
-    this.__url = payload.url
-    this.__label = payload.label
-    this.__ref = payload.ref
-    this.__density = payload.density ?? "rich"
-    this.__request = payload.request ?? null
-  }
-
-  createDOM() {
-    const span = document.createElement("span")
-    span.setAttribute("data-figma-kind", this.__ref?.kind ?? "unknown")
-    span.style.display = "inline-block"
-    span.style.verticalAlign = "middle"
-    span.style.maxWidth = "100%"
-    return span
-  }
-
-  updateDOM() {
-    return false
-  }
-
-  isInline() {
-    return true
-  }
-
-  getTextContent() {
-    return this.__url
-  }
-
-  getUrl() {
-    return this.getLatest().__url
-  }
-
-  getLabel() {
-    return this.getLatest().__label
-  }
-
-  getRef() {
-    return this.getLatest().__ref
-  }
-
-  getDensity() {
-    return this.getLatest().__density
-  }
-
-  setDensity(density: FigmaDensity) {
-    const writable = this.getWritable()
-    writable.__density = density
-  }
-
-  setRequest(request: TicketTarget | null) {
-    const writable = this.getWritable()
-    writable.__request = request
-  }
-
-  exportJSON() {
-    return {
-      ...super.exportJSON(),
-      type: "figma",
-      version: 1,
-      url: this.__url,
-      label: this.__label,
-      density: this.__density
-    }
-  }
-
-  static importJSON(serialized: SerializedFigmaNode) {
-    return $createFigmaNode({
-      url: serialized.url,
-      label: serialized.label,
-      ref: parseFigmaUrl(serialized.url),
-      density: serialized.density ?? "rich"
-    })
-  }
-
-  decorate() {
-    return (
-      <FigmaSelectable
-        nodeKey={this.getKey()}
-        url={this.__url}
-        label={this.__label}
-        reference={this.__ref}
-        density={this.__density}
-        request={this.__request}
-      />
-    )
-  }
-}
+export const FigmaView = (node: FigmaNode) => (
+  <FigmaSelectable
+    nodeKey={node.getKey()}
+    url={node.__url}
+    label={node.__label}
+    reference={node.__ref}
+    density={node.__density}
+    request={node.__request}
+  />
+)
 
 function FigmaSelectable({
   nodeKey,
@@ -298,20 +174,4 @@ function FigmaSelectable({
       </AnimatePresence>
     </span>
   )
-}
-
-export function $createFigmaNode(payload: FigmaPayload) {
-  return $applyNodeReplacement(new FigmaNode(payload))
-}
-
-export function $isFigmaNode(
-  node: LexicalNode | null | undefined
-): node is FigmaNode {
-  return node instanceof FigmaNode
-}
-
-if (import.meta.hot) {
-  import.meta.hot.accept(() => {
-    import.meta.hot!.invalidate()
-  })
 }

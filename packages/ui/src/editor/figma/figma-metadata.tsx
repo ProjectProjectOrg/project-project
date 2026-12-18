@@ -1,12 +1,9 @@
+import type { TicketTarget } from "@pp/editor-schema/figma/figma-node"
 import { figmaRefKey, type FigmaRef } from "@pp/shared"
 import { useState, type ReactNode } from "react"
 
 import { useVisibleInterval } from "../../hooks/useVisibleInterval"
-import {
-  useEditorServices,
-  type FigmaLinks,
-  type TicketTarget
-} from "../services"
+import { useEditorServices, type FigmaLinks } from "../services"
 
 const MAX_REFRESHES = 15
 

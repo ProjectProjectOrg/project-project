@@ -7,6 +7,10 @@ import {
   $convertToMarkdownString
 } from "@lexical/mdast"
 import { RichTextExtension } from "@lexical/rich-text"
+import { AttachmentExtension } from "@pp/editor-schema/attachments/attachment-extension"
+import { AttachmentNode } from "@pp/editor-schema/attachments/attachment-node"
+import { MarkdownExtension } from "@pp/editor-schema/markdown-extension"
+import { MentionExtension } from "@pp/editor-schema/mentions/mention-extension"
 import * as Match from "effect/Match"
 import {
   $createParagraphNode,
@@ -32,10 +36,6 @@ import {
 } from "vitest"
 
 import { registerMarkdownPaste } from "../editor/markdown-paste"
-import { AttachmentExtension } from "./attachments/attachment-extension"
-import { AttachmentNode } from "./attachments/attachment-node"
-import { MarkdownExtension } from "./markdown-extension"
-import { MentionExtension } from "./mentions/mention-extension"
 
 beforeAll(() => {
   vi.stubGlobal("ClipboardEvent", class ClipboardEvent extends Event {})

@@ -5,6 +5,10 @@ import {
   mergeRegister
 } from "@lexical/utils"
 import {
+  $isTicketBlockNode,
+  TicketBlockNode
+} from "@pp/editor-schema/blocks/ticket-block-node"
+import {
   HINT,
   activeHintSlots,
   alignedHintSlots,
@@ -37,7 +41,6 @@ import {
 
 import { slashTriggerMatch } from "../slash-menu/slash-menu-items"
 import { $topLevelBlocks } from "./block-commands"
-import { $isTicketBlockNode, TicketBlockNode } from "./ticket-block-node"
 
 export type ActiveHint = Readonly<{
   key: NodeKey

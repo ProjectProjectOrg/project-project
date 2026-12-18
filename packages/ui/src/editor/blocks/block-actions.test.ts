@@ -16,6 +16,15 @@ import { RichTextExtension } from "@lexical/rich-text"
 import { TableExtension } from "@lexical/table"
 import { IS_APPLE } from "@lexical/utils"
 import {
+  $createSyncedBlockNode,
+  $isSyncedBlockNode,
+  SyncedBlockExtension
+} from "@pp/editor-schema/blocks/synced-block-node"
+import { TicketBlockExtension } from "@pp/editor-schema/blocks/ticket-block-extension"
+import { TicketBlockMarkdownExtension } from "@pp/editor-schema/blocks/ticket-block-markdown"
+import { $isTicketBlockNode } from "@pp/editor-schema/blocks/ticket-block-node"
+import { MarkdownExtension } from "@pp/editor-schema/markdown-extension"
+import {
   GALLERY_BLOCKS,
   blockMatchesDefinition,
   formatTicketBlock,
@@ -38,7 +47,6 @@ import {
 import { describe, expect, it, vi } from "vitest"
 
 import { editorMessages } from "../../../docs/editor/messages"
-import { MarkdownExtension } from "../markdown-extension"
 import { provideEditorMessages } from "../messages"
 import { BUILTIN_LIBRARY, lookupFor } from "./block-chrome"
 import {
@@ -57,14 +65,6 @@ import {
   type BlockKeyboardHandlers
 } from "./block-keyboard"
 import { $blockMenuModel } from "./block-menu-model"
-import {
-  $createSyncedBlockNode,
-  $isSyncedBlockNode,
-  SyncedBlockExtension
-} from "./synced-block-node"
-import { TicketBlockExtension } from "./ticket-block-extension"
-import { TicketBlockMarkdownExtension } from "./ticket-block-markdown"
-import { $isTicketBlockNode } from "./ticket-block-node"
 
 provideEditorMessages(editorMessages)
 

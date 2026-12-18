@@ -1,27 +1,18 @@
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
 import {
-  $applyNodeReplacement,
+  $isSyncedBlockNode,
+  DETACH_SYNCED_BLOCK_COMMAND,
+  type SyncedBlockMode,
+  type SyncedBlockNode
+} from "@pp/editor-schema/blocks/synced-block-node"
+import {
   $createNodeSelection,
   $getNodeByKey,
-  $isRootNode,
   $setSelection,
-  DecoratorNode,
   SKIP_DOM_SELECTION_TAG,
-  createCommand,
-  defineExtension,
-  type LexicalCommand,
-  type LexicalNode,
-  type NodeKey,
-  type SerializedLexicalNode,
-  type Spread
+  type NodeKey
 } from "lexical"
-import {
-  useCallback,
-  useContext,
-  useEffect,
-  useId,
-  type ReactElement
-} from "react"
+import { useCallback, useContext, useEffect, useId } from "react"
 
 import {
   isInteractiveTarget,
@@ -41,139 +32,23 @@ import {
   syncedDisplayContent,
   syncedView,
   toggleTaskAtLine,
-  type SyncedBlockMode,
   SyncedView
 } from "./synced-content"
 
-export type DetachSyncedBlockPayload = Readonly<{
-  key: NodeKey
-  content: string
-}>
-
-export const DETACH_SYNCED_BLOCK_COMMAND: LexicalCommand<DetachSyncedBlockPayload> =
-  createCommand("DETACH_SYNCED_BLOCK_COMMAND")
-
-export type SerializedSyncedBlockNode = Spread<
-  { blockType: string; snapshot: string; mode: SyncedBlockMode },
-  SerializedLexicalNode
->
-
 const INTERACTIVE_SELECTOR = "a, button, input, label, [role=checkbox]"
 
-export class SyncedBlockNode extends DecoratorNode<ReactElement> {
-  __blockType: string
-  __snapshot: string
-  __mode: SyncedBlockMode
-
-  static getType() {
-    return "synced-block"
-  }
-
-  static clone(node: SyncedBlockNode) {
-    return new SyncedBlockNode(
-      node.__blockType,
-      node.__snapshot,
-      node.__mode,
-      node.__key
-    )
-  }
-
-  static importJSON(serialized: SerializedSyncedBlockNode) {
-    return $createSyncedBlockNode(
-      serialized.blockType,
-      serialized.snapshot,
-      serialized.mode
-    ).updateFromJSON(serialized)
-  }
-
-  constructor(
-    blockType: string,
-    snapshot: string,
-    mode: SyncedBlockMode = "synced",
-    key?: NodeKey
-  ) {
-    super(key)
-    this.__blockType = blockType
-    this.__snapshot = snapshot
-    this.__mode = mode
-  }
-
-  exportJSON() {
-    return {
-      ...super.exportJSON(),
-      blockType: this.__blockType,
-      snapshot: this.__snapshot,
-      mode: this.__mode
-    }
-  }
-
-  getBlockType() {
-    return this.getLatest().__blockType
-  }
-
-  getSnapshot() {
-    return this.getLatest().__snapshot
-  }
-
-  getMode() {
-    return this.getLatest().__mode
-  }
-
-  setSnapshot(snapshot: string) {
-    const writable = this.getWritable()
-    writable.__snapshot = snapshot
-    return writable
-  }
-
-  getTextContent() {
-    return this.getLatest().__snapshot
-  }
-
-  createDOM() {
-    const element = document.createElement("div")
-    element.className = "ticket-block group/reveal whitespace-normal"
-    element.dataset.blockType = this.__blockType
-    element.dataset.sync = ""
-    return element
-  }
-
-  updateDOM() {
-    return false
-  }
-
-  isInline() {
-    return false
-  }
-
-  decorate() {
-    return (
-      <SyncedBlockView
-        nodeKey={this.__key}
-        blockType={this.__blockType}
-        snapshot={this.__snapshot}
-        mode={this.__mode}
-      />
-    )
-  }
-}
-
-export function $createSyncedBlockNode(
-  blockType: string,
-  snapshot: string,
-  mode: SyncedBlockMode = "synced"
-) {
-  return $applyNodeReplacement(new SyncedBlockNode(blockType, snapshot, mode))
-}
-
-export function $isSyncedBlockNode(
-  node: LexicalNode | null | undefined
-): node is SyncedBlockNode {
-  return node instanceof SyncedBlockNode
-}
+export const SyncedBlockView = (node: SyncedBlockNode) => (
+  <SyncedBlock
+    nodeKey={node.__key}
+    blockType={node.__blockType}
+    snapshot={node.__snapshot}
+    mode={node.__mode}
+  />
+)
 
 const CLICK_DISTANCE = 4
 
-function SyncedBlockView({
+function SyncedBlock({
   nodeKey,
   blockType,
   snapshot,
@@ -283,15 +158,3 @@ function SyncedBlockView({
     </>
   )
 }
-
-export function $liftNestedSyncedBlock(node: SyncedBlockNode) {
-  const outermost = node.getParents().findLast((parent) => !$isRootNode(parent))
-  if (outermost !== undefined) outermost.insertAfter(node)
-}
-
-export const SyncedBlockExtension = defineExtension({
-  name: "@pp/synced-block",
-  nodes: [SyncedBlockNode],
-  register: (editor) =>
-    editor.registerNodeTransform(SyncedBlockNode, $liftNestedSyncedBlock)
-})

@@ -1,3 +1,4 @@
+import type { SyncedBlockMode } from "@pp/editor-schema/blocks/synced-block-node"
 import type { BlockDefinition, Library, LibraryOrigin } from "@pp/shared"
 import type { ReactNode } from "react"
 
@@ -7,7 +8,6 @@ import { cn } from "../../lib/utils"
 import { m } from "../messages"
 import { BUILTIN_LIBRARY } from "./block-chrome"
 import type { EditorBlocks } from "./editor-blocks"
-import type { SyncedBlockMode } from "./synced-content"
 
 const ORIGIN_LABELS: Record<LibraryOrigin, () => string> = {
   builtin: m.editor_block_origin_builtin,

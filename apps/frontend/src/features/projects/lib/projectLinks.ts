@@ -1,5 +1,5 @@
+import { isPaperDesignUrl } from "@pp/editor-schema/paper/paper-url"
 import { parseFigmaUrl } from "@pp/shared"
-import { isPaperDesignUrl } from "@pp/ui/editor/paper/paper-url"
 
 export type ProjectLinkKind = "figma" | "paper" | "github" | "local" | "web"
 

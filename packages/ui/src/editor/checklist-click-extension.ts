@@ -6,12 +6,12 @@ import {
   type LexicalEditor
 } from "lexical"
 
-import { ChecklistItemExtension } from "./checklist-item-node"
+import { ChecklistBoxExtension } from "./checklist-box"
 
 const CHECKBOX_ZONE_EM = 1.75
 
 function isCheckboxClick(event: MouseEvent | PointerEvent) {
-  // The drawn box (checklist-item-node.ts) belongs to its item.
+  // The drawn box (checklist-box.ts) belongs to its item.
   const box =
     event.target instanceof Element
       ? event.target.closest('[data-slot="checkbox"]')
@@ -34,7 +34,7 @@ function isCheckboxClick(event: MouseEvent | PointerEvent) {
 
 export const ChecklistClickExtension = defineExtension({
   name: "@pp/checklist-click",
-  dependencies: [CheckListExtension, ChecklistItemExtension],
+  dependencies: [CheckListExtension, ChecklistBoxExtension],
   register: (editor: LexicalEditor) => {
     return editor.registerRootListener((rootElement) => {
       if (rootElement === null) return

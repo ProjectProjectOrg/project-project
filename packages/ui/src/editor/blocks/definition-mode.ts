@@ -1,10 +1,10 @@
 import { mergeRegister } from "@lexical/utils"
+import { SyncedBlockNode } from "@pp/editor-schema/blocks/synced-block-node"
+import { TicketBlockNode } from "@pp/editor-schema/blocks/ticket-block-node"
 import { defineExtension, TextNode, type LexicalEditor } from "lexical"
 
 import { $convertTrailingHint, HintNode } from "../../editor/hint-node"
 import { $unwrapBlock } from "./block-commands"
-import { SyncedBlockNode } from "./synced-block-node"
-import { TicketBlockNode } from "./ticket-block-node"
 
 export const HintExtension = defineExtension({
   name: "@pp/block-hint",

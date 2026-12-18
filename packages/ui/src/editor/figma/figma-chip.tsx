@@ -1,3 +1,4 @@
+import type { TicketTarget } from "@pp/editor-schema/figma/figma-node"
 import type { FigmaRef } from "@pp/shared"
 import { useState } from "react"
 
@@ -11,7 +12,6 @@ import {
 } from "../../components/popover"
 import { cn } from "../../lib/utils"
 import { m } from "../messages"
-import type { TicketTarget } from "../services"
 import { FigmaMetadata, type useFigmaMetadata } from "./figma-metadata"
 
 const HOVER_DELAY_MS = 450

@@ -4,12 +4,12 @@ import {
   $convertFromMarkdownString,
   $convertToMarkdownString
 } from "@lexical/mdast"
+import { MarkdownExtension } from "@pp/editor-schema/markdown-extension"
 import { $getRoot, defineExtension } from "lexical"
 import { describe, expect, it } from "vitest"
 
 import { HintExtension } from "./blocks/definition-mode"
 import { $isHintNode } from "./hint-node"
-import { MarkdownExtension } from "./markdown-extension"
 
 function importDefinition(markdown: string) {
   const editor = buildEditorFromExtensions(

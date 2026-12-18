@@ -1,5 +1,11 @@
 import { $convertFromMarkdownString } from "@lexical/mdast"
 import { mergeRegister } from "@lexical/utils"
+import {
+  $isSyncedBlockNode,
+  DETACH_SYNCED_BLOCK_COMMAND,
+  SyncedBlockNode
+} from "@pp/editor-schema/blocks/synced-block-node"
+import { $createTicketBlockNode } from "@pp/editor-schema/blocks/ticket-block-node"
 import type { BlockLookup } from "@pp/shared"
 import {
   $createParagraphNode,
@@ -12,13 +18,7 @@ import {
   type NodeKey
 } from "lexical"
 
-import {
-  $isSyncedBlockNode,
-  DETACH_SYNCED_BLOCK_COMMAND,
-  SyncedBlockNode
-} from "./synced-block-node"
 import { SyncedView, syncedView } from "./synced-content"
-import { $createTicketBlockNode } from "./ticket-block-node"
 
 export function $detachSyncedBlock(node: SyncedBlockNode, content: string) {
   const block = $createTicketBlockNode(node.getBlockType())

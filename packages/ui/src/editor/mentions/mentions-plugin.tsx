@@ -2,6 +2,10 @@ import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext
 import { LexicalTypeaheadMenuPlugin } from "@lexical/react/LexicalTypeaheadMenuPlugin"
 import { mergeRegister } from "@lexical/utils"
 import {
+  $createMentionNode,
+  $isMentionNode
+} from "@pp/editor-schema/mentions/mention-node"
+import {
   TextNode,
   $createTextNode,
   $getSelection,
@@ -36,7 +40,6 @@ import {
   type MenuGroup,
   type MenuNoteContent
 } from "./mention-menu"
-import { $createMentionNode, $isMentionNode } from "./mention-node"
 import { isProseQuery, matchMentionTrigger } from "./mention-trigger"
 import type { MentionCandidate, MentionResults } from "./registry"
 import { useMentionScope } from "./scope"

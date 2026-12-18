@@ -1,3 +1,4 @@
+import type { SyncedBlockMode } from "@pp/editor-schema/blocks/synced-block-node"
 import {
   mergeChecklistTicks,
   stripHints,
@@ -5,8 +6,6 @@ import {
   type BlockLookup
 } from "@pp/shared"
 import * as Data from "effect/Data"
-
-export type SyncedBlockMode = "synced" | "reference"
 
 export type SyncedView = Data.TaggedEnum<{
   live: Readonly<{ content: string; definition: BlockDefinition }>

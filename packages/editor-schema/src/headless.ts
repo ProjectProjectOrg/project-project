@@ -9,13 +9,23 @@ import {
   seedYState,
   type YWriter
 } from "@lexical/y/headless"
+import { defineExtension } from "lexical"
 
-import { DOC_SCHEMA_VERSION, DocNodesExtension } from "../doc-nodes"
 import { $applyMarkdown } from "./apply-markdown"
+import { DOC_SCHEMA_VERSION, DocNodesExtension } from "./doc-nodes"
+
+const HeadlessDocExtension = defineExtension({
+  name: "@pp/headless-doc",
+  namespace: "ProjectDoc",
+  onError: (error) => {
+    throw error
+  },
+  dependencies: [DocNodesExtension]
+})
 
 const config = {
   schemaVersion: DOC_SCHEMA_VERSION,
-  extensions: [DocNodesExtension],
+  extensions: [HeadlessDocExtension],
   onWarn: null
 }
 

@@ -347,7 +347,7 @@ html.dark .prose-md {
   outline: none;
   cursor: text;
 }
-/* The item's box is the Checkbox's own markup (editor/checklist-item-node.ts),
+/* The item's box is the Checkbox's own markup (editor/checklist-box.ts),
    placed like the read-only Markdown's Checkbox (.task-list-item below). */
 .prose-md .lexical-li > [data-slot="checkbox"] {
   position: absolute;

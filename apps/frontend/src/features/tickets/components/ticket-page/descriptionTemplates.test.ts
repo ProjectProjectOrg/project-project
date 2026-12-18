@@ -13,6 +13,10 @@ import {
 } from "@lexical/mdast"
 import { RichTextExtension } from "@lexical/rich-text"
 import { TableExtension } from "@lexical/table"
+import { SyncedBlockExtension } from "@pp/editor-schema/blocks/synced-block-node"
+import { TicketBlockExtension } from "@pp/editor-schema/blocks/ticket-block-extension"
+import { TicketBlockMarkdownExtension } from "@pp/editor-schema/blocks/ticket-block-markdown"
+import { MarkdownExtension } from "@pp/editor-schema/markdown-extension"
 import {
   BlockKey,
   expandType,
@@ -23,11 +27,7 @@ import {
   TypeKey
 } from "@pp/shared"
 import { BUILTIN_LIBRARY, lookupFor } from "@pp/ui/editor/blocks/block-chrome"
-import { SyncedBlockExtension } from "@pp/ui/editor/blocks/synced-block-node"
 import { registerSyncedBlocks } from "@pp/ui/editor/blocks/synced-blocks"
-import { TicketBlockExtension } from "@pp/ui/editor/blocks/ticket-block-extension"
-import { TicketBlockMarkdownExtension } from "@pp/ui/editor/blocks/ticket-block-markdown"
-import { MarkdownExtension } from "@pp/ui/editor/markdown-extension"
 import {
   HISTORY_PUSH_TAG,
   UNDO_COMMAND,

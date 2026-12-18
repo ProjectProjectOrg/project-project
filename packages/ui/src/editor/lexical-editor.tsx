@@ -1,12 +1,6 @@
-import { CodeExtension } from "@lexical/code-core"
-import { AutoFocusExtension, HorizontalRuleExtension } from "@lexical/extension"
+import { AutoFocusExtension } from "@lexical/extension"
 import { HistoryExtension } from "@lexical/history"
-import {
-  AutoLinkExtension,
-  ClickableLinkExtension,
-  LinkExtension
-} from "@lexical/link"
-import { CheckListExtension, ListExtension } from "@lexical/list"
+import { AutoLinkExtension, ClickableLinkExtension } from "@lexical/link"
 import {
   $convertFromMarkdownString,
   $convertToMarkdownString,
@@ -16,10 +10,15 @@ import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext
 import { ContentEditable } from "@lexical/react/LexicalContentEditable"
 import { EditorRefPlugin } from "@lexical/react/LexicalEditorRefPlugin"
 import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin"
-import { RichTextExtension } from "@lexical/rich-text"
-import { TableExtension } from "@lexical/table"
 import { mergeRegister } from "@lexical/utils"
 import { yCollab } from "@lexical/y"
+import { AttachmentExtension } from "@pp/editor-schema/attachments/attachment-extension"
+import { TicketBlockMarkdownExtension } from "@pp/editor-schema/blocks/ticket-block-markdown"
+import {
+  DocNodesExtension,
+  EditorNodesExtension
+} from "@pp/editor-schema/doc-nodes"
+import { NodeViewsExtension } from "@pp/editor-schema/node-views"
 import { EMPTY_LAYER, resolveLibrary, type TicketId } from "@pp/shared"
 import { useDebouncer } from "@tanstack/react-pacer"
 import * as Effect from "effect/Effect"
@@ -55,7 +54,7 @@ import { registerMarkdownPaste } from "../editor/markdown-paste"
 import { SubmitShortcutPlugin } from "../editor/submit-shortcut-plugin"
 import { editorTheme } from "../editor/theme"
 import { cn } from "../lib/utils"
-import { AttachmentExtension } from "./attachments/attachment-extension"
+import { AttachmentView } from "./attachments/attachment-view"
 import {
   AttachmentsPlugin,
   PendingUploadsPlugin
@@ -63,9 +62,7 @@ import {
 import { HintExtension } from "./blocks/definition-mode"
 import { hasBlockGutter, type EditorBlocks } from "./blocks/editor-blocks"
 import { EditorBlocksProvider } from "./blocks/editor-blocks-context"
-import { SyncedBlockExtension } from "./blocks/synced-block-node"
-import { TicketBlockExtension } from "./blocks/ticket-block-extension"
-import { TicketBlockMarkdownExtension } from "./blocks/ticket-block-markdown"
+import { SyncedBlockView } from "./blocks/synced-block-view"
 import { TicketBlocksPlugins } from "./blocks/ticket-blocks-plugins"
 import { CodeLanguagePlugin } from "./code-language-plugin"
 import {
@@ -73,19 +70,19 @@ import {
   type AttachmentsTarget
 } from "./editor-transformers"
 import { ExtensionComposer } from "./extension-composer"
-import { FigmaExtension } from "./figma/figma-extension"
 import { FigmaPlugin } from "./figma/figma-plugin"
+import { FigmaView } from "./figma/figma-view"
 import { formattingToolbarLabels } from "./formatting-toolbar-labels"
+import { ImageView } from "./image-view"
 import { LinkFaviconsPlugin } from "./links/link-favicons-plugin"
 import { MakeTicketPlugin } from "./make-ticket-plugin"
 import type { MarkdownSize } from "./markdown"
-import { MarkdownExtension } from "./markdown-extension"
-import { MentionExtension } from "./mentions/mention-extension"
+import { MentionView } from "./mentions/mention-view"
 import { MentionsPlugin } from "./mentions/mentions-plugin"
 import { TicketPastePlugin } from "./mentions/ticket-paste-plugin"
 import { m } from "./messages"
-import { PaperExtension } from "./paper/paper-extension"
 import { PaperPlugin } from "./paper/paper-plugin"
+import { PaperView } from "./paper/paper-view"
 import {
   createCoalescedSaveQueue,
   nextMarkdownChange,
@@ -197,6 +194,78 @@ function EditablePlugin({ editable }: Readonly<{ editable: boolean }>) {
   return null
 }
 
+export const bodyEditorExtension = ({
+  markdown,
+  collab,
+  editable,
+  autoFocus,
+  uploads,
+  mode
+}: Readonly<{
+  markdown: string
+  collab: LexicalEditorProps["collab"]
+  editable: boolean
+  autoFocus: NonNullable<LexicalEditorProps["autoFocus"]>
+  uploads: boolean
+  mode: EditorBlocks["mode"] | undefined
+}>) =>
+  defineExtension({
+    name: "@pp/body-editor",
+    namespace: "ProjectBody",
+    theme: editorTheme,
+    editable,
+    register: registerMarkdownPaste,
+    onError: (error) => {
+      Effect.runFork(Effect.logError("[Lexical]", error))
+    },
+    $initialEditorState: collab
+      ? null
+      : () => {
+          $convertFromMarkdownString(markdown)
+          const root = $getRoot()
+          const last = root.getLastChild()
+          if (!last || last.getType() !== "paragraph") {
+            root.append($createParagraphNode())
+          }
+        },
+    dependencies: [
+      collab ? DocNodesExtension : EditorNodesExtension,
+      configExtension(NodeViewsExtension, {
+        attachment: AttachmentView,
+        figma: FigmaView,
+        image: ImageView,
+        mention: MentionView,
+        paper: PaperView,
+        syncedBlock: SyncedBlockView
+      }),
+      collab ? yCollab(collab) : HistoryExtension,
+      ChecklistClickExtension,
+      ChecklistShortcutExtension,
+      MdastShortcutsExtension,
+      ListTabExtension,
+      InlineCodeExitExtension,
+      configExtension(ClickableLinkExtension, {
+        newTab: true,
+        disabled: false
+      }),
+      configExtension(AutoLinkExtension, {
+        matchers: AUTO_LINK_MATCHERS
+      }),
+      CodeHighlightExtension,
+      HorizontalRuleShortcutExtension,
+      mode === "definition"
+        ? HintExtension
+        : configExtension(TicketBlockMarkdownExtension, {
+            emptyAsReference: mode === "template"
+          }),
+      ...(uploads ? [AttachmentExtension] : []),
+      configExtension(AutoFocusExtension, {
+        defaultSelection: autoFocus === "start" ? "rootStart" : "rootEnd",
+        disabled: autoFocus === false
+      })
+    ]
+  })
+
 export function LexicalEditor({
   markdown,
   onChange,
@@ -217,81 +286,16 @@ export function LexicalEditor({
   collab,
   makeTicket
 }: LexicalEditorProps) {
-  const [extension] = useState(() => {
-    const initialMarkdown = markdown
-    const initialCollab = collab
-    const initialEditable = editable
-    const initialAutoFocus = autoFocus
-    const mode = blocks?.mode
-    return defineExtension({
-      name: "@pp/body-editor",
-      namespace: "ProjectBody",
-      theme: editorTheme,
-      editable: initialEditable,
-      register: registerMarkdownPaste,
-      onError: (error) => {
-        Effect.runFork(Effect.logError("[Lexical]", error))
-      },
-      $initialEditorState: initialCollab
-        ? null
-        : () => {
-            $convertFromMarkdownString(initialMarkdown)
-            const root = $getRoot()
-            const last = root.getLastChild()
-            if (!last || last.getType() !== "paragraph") {
-              root.append($createParagraphNode())
-            }
-          },
-      dependencies: [
-        MarkdownExtension,
-        RichTextExtension,
-        configExtension(TableExtension, {
-          hasCellMerge: false,
-          hasCellBackgroundColor: false,
-          hasHorizontalScroll: true
-        }),
-        initialCollab ? yCollab(initialCollab) : HistoryExtension,
-        ListExtension,
-        CheckListExtension,
-        ChecklistClickExtension,
-        ChecklistShortcutExtension,
-        MdastShortcutsExtension,
-        ListTabExtension,
-        InlineCodeExitExtension,
-        LinkExtension,
-        configExtension(ClickableLinkExtension, {
-          newTab: true,
-          disabled: false
-        }),
-        configExtension(AutoLinkExtension, {
-          matchers: AUTO_LINK_MATCHERS
-        }),
-        CodeExtension,
-        CodeHighlightExtension,
-        HorizontalRuleExtension,
-        HorizontalRuleShortcutExtension,
-        MentionExtension,
-        FigmaExtension,
-        PaperExtension,
-        TicketBlockExtension,
-        SyncedBlockExtension,
-        mode === "definition"
-          ? HintExtension
-          : configExtension(TicketBlockMarkdownExtension, {
-              emptyAsReference: mode === "template"
-            }),
-        // A room refuses clients missing any of its nodes, so attachments register even without uploads.
-        ...(attachments === undefined && initialCollab === undefined
-          ? []
-          : [AttachmentExtension]),
-        configExtension(AutoFocusExtension, {
-          defaultSelection:
-            initialAutoFocus === "start" ? "rootStart" : "rootEnd",
-          disabled: initialAutoFocus === false
-        })
-      ]
+  const [extension] = useState(() =>
+    bodyEditorExtension({
+      markdown,
+      collab,
+      editable,
+      autoFocus,
+      uploads: attachments !== undefined,
+      mode: blocks?.mode
     })
-  })
+  )
 
   const liveRef = useRef(markdown)
   const onChangeRef = useRef(onChange)

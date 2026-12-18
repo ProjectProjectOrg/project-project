@@ -16,13 +16,16 @@ import {
   SEED_LAYOUT
 } from "@lexical/y/server"
 import {
+  DOC_SCHEMA_VERSION,
+  DocNodesExtension
+} from "@pp/editor-schema/doc-nodes"
+import {
   DocRoomClientControl,
   DocRoomFrame,
   DocRoomHandshake,
   DocRoomServerControl,
   type DocRoomSnapshot
 } from "@pp/shared"
-import { DOC_SCHEMA_VERSION, DocNodesExtension } from "@pp/ui/editor/doc-nodes"
 import * as syncProtocol from "@y/protocols/sync"
 import * as Y from "@y/y"
 import * as Option from "effect/Option"

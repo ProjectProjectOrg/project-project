@@ -9,6 +9,7 @@ import {
   CodeNode,
   registerCodeGutter
 } from "@lexical/code-core"
+import { PLAIN_CODE_LANGUAGE } from "@pp/editor-schema/markdown-extension"
 import {
   $createLineBreakNode,
   $createTabNode,
@@ -36,8 +37,6 @@ import {
   loadHighlighter,
   type CodeToken
 } from "../lib/highlight"
-
-export const PLAIN_CODE_LANGUAGE = "plain"
 
 type Highlighting = {
   pending: boolean

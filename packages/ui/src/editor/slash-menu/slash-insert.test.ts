@@ -14,6 +14,10 @@ import {
 } from "@lexical/mdast"
 import { RichTextExtension } from "@lexical/rich-text"
 import { TableExtension } from "@lexical/table"
+import { TicketBlockExtension } from "@pp/editor-schema/blocks/ticket-block-extension"
+import { TicketBlockMarkdownExtension } from "@pp/editor-schema/blocks/ticket-block-markdown"
+import { $isTicketBlockNode } from "@pp/editor-schema/blocks/ticket-block-node"
+import { MarkdownExtension } from "@pp/editor-schema/markdown-extension"
 import {
   BUILTIN_TYPES,
   expandType,
@@ -42,10 +46,6 @@ import {
   $selectFirstHint,
   missingBlocksMarkdown
 } from "../blocks/block-commands"
-import { TicketBlockExtension } from "../blocks/ticket-block-extension"
-import { TicketBlockMarkdownExtension } from "../blocks/ticket-block-markdown"
-import { $isTicketBlockNode } from "../blocks/ticket-block-node"
-import { MarkdownExtension } from "../markdown-extension"
 import { provideEditorMessages } from "../messages"
 import { $runSlashItem } from "./slash-commands"
 import { slashMenuSections } from "./slash-menu-items"

@@ -8,6 +8,9 @@ import {
 } from "@lexical/mdast"
 import { RichTextExtension } from "@lexical/rich-text"
 import { $getNearestBlockElementAncestorOrThrow } from "@lexical/utils"
+import { TicketBlockExtension } from "@pp/editor-schema/blocks/ticket-block-extension"
+import { TicketBlockMarkdownExtension } from "@pp/editor-schema/blocks/ticket-block-markdown"
+import { MarkdownExtension } from "@pp/editor-schema/markdown-extension"
 import { formatTicketBlock, stripHints } from "@pp/shared"
 import {
   $createTextNode,
@@ -26,11 +29,8 @@ import {
 } from "lexical"
 import { afterEach, describe, expect, it } from "vitest"
 
-import { MarkdownExtension } from "../markdown-extension"
 import { BUILTIN_LIBRARY, lookupFor } from "./block-chrome"
 import { registerBlockHints } from "./block-hints"
-import { TicketBlockExtension } from "./ticket-block-extension"
-import { TicketBlockMarkdownExtension } from "./ticket-block-markdown"
 
 const lookup = lookupFor(BUILTIN_LIBRARY)
 

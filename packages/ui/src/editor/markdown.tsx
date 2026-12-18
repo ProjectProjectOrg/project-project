@@ -1,3 +1,5 @@
+import type { TicketTarget } from "@pp/editor-schema/figma/figma-node"
+import { isPaperDesignUrl } from "@pp/editor-schema/paper/paper-url"
 import {
   attachmentSrc,
   attachmentViewParams,
@@ -66,8 +68,6 @@ import { markLoneTicketLinks } from "./mentions/lone-ticket-links"
 import { MentionChip } from "./mentions/mention-chip"
 import { m } from "./messages"
 import { PaperChip } from "./paper/paper-chip"
-import { isPaperDesignUrl } from "./paper/paper-url"
-import type { TicketTarget } from "./services"
 
 const linkedAttachmentContent: (
   children: ReactNode,

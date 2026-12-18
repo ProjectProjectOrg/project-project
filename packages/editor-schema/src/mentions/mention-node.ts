@@ -1,5 +1,3 @@
-import { $isListItemNode } from "@lexical/list"
-import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
 import {
   formatMentionHref,
   parseMentionHref,
@@ -8,21 +6,17 @@ import {
 } from "@pp/shared"
 import {
   $applyNodeReplacement,
-  $getNodeByKey,
-  $isLineBreakNode,
-  $isParagraphNode,
-  $isTextNode,
   DecoratorNode,
   type DOMConversionMap,
   type DOMExportOutput,
+  type LexicalEditor,
   type LexicalNode,
   type NodeKey,
   type SerializedLexicalNode,
   type Spread
 } from "lexical"
-import { useEffect, useState, type ReactElement } from "react"
 
-import { MentionChip } from "./mention-chip"
+import { nodeViews } from "../node-views"
 
 export type SerializedMentionNode = Spread<
   {
@@ -33,7 +27,7 @@ export type SerializedMentionNode = Spread<
   SerializedLexicalNode
 >
 
-export class MentionNode extends DecoratorNode<ReactElement> {
+export class MentionNode extends DecoratorNode<unknown> {
   __mentionType: MentionType
   __mentionId: string
   __mentionLabel: string
@@ -132,58 +126,9 @@ export class MentionNode extends DecoratorNode<ReactElement> {
     )
   }
 
-  decorate() {
-    return (
-      <EditorMention
-        nodeKey={this.__key}
-        type={this.__mentionType}
-        id={this.__mentionId}
-        label={this.__mentionLabel}
-      />
-    )
+  decorate(editor: LexicalEditor) {
+    return nodeViews(editor).mention?.(this) ?? null
   }
-}
-
-// A ticket that is the only thing on its line (a paragraph or a list item,
-// spaces aside) shows as its row; anywhere else it's a chip in the text.
-function $aloneOnLine(key: NodeKey) {
-  const node = $getNodeByKey(key)
-  const line = node?.getParent() ?? null
-  if (!$isMentionNode(node) || node.__mentionType !== "ticket") return false
-  if (!$isParagraphNode(line) && !$isListItemNode(line)) return false
-  return line
-    .getChildren()
-    .every(
-      (child) =>
-        child.is(node) ||
-        $isLineBreakNode(child) ||
-        ($isTextNode(child) && child.getTextContent().trim() === "")
-    )
-}
-
-// The mention as the editor draws it. Whether it's alone on its line
-// changes as text is typed around it, without the mention itself changing,
-// so it reads that after every update instead of when it was decorated.
-function EditorMention({
-  nodeKey,
-  ...mention
-}: Readonly<{
-  nodeKey: NodeKey
-  type: MentionType
-  id: string
-  label: string
-}>) {
-  const [editor] = useLexicalComposerContext()
-  const read = () => editor.getEditorState().read(() => $aloneOnLine(nodeKey))
-  const [alone, setAlone] = useState(read)
-  useEffect(
-    () =>
-      editor.registerUpdateListener(({ editorState }) =>
-        setAlone(editorState.read(() => $aloneOnLine(nodeKey)))
-      ),
-    [editor, nodeKey]
-  )
-  return <MentionChip {...mention} layout={alone ? "row" : "inline"} />
 }
 
 export function $createMentionNode(
@@ -198,10 +143,4 @@ export function $isMentionNode(
   node: LexicalNode | null | undefined
 ): node is MentionNode {
   return node instanceof MentionNode
-}
-
-if (import.meta.hot) {
-  import.meta.hot.accept(() => {
-    import.meta.hot!.invalidate()
-  })
 }

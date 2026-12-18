@@ -32,7 +32,7 @@ export const markClass =
   "fill-none stroke-background stroke-[1.75] [stroke-dasharray:1] [stroke-dashoffset:1] [stroke-linecap:round] [stroke-linejoin:round] transition-[stroke-dashoffset] duration-80 ease-standard motion-reduce:transition-none"
 
 // The box's own classes (also drawn outside React: the editor's checklist
-// items, editor/checklist-item-node.ts).
+// items, editor/checklist-box.ts).
 export const checkboxClass = (variant: keyof typeof variants = "default") =>
   cn(
     "group/checkbox relative inline-grid shrink-0 cursor-pointer place-items-center rounded-(--cb-r) align-middle transition-[box-shadow,scale] duration-[150ms,120ms] ease-standard outline-none corner-squircle data-[disabled]:cursor-not-allowed data-[disabled]:opacity-45 data-[readonly]:cursor-default motion-reduce:transition-none",

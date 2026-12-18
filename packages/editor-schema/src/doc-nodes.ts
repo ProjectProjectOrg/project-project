@@ -1,6 +1,6 @@
 import { CodeExtension } from "@lexical/code-core"
 import { HorizontalRuleExtension } from "@lexical/extension"
-import { LinkExtension } from "@lexical/link"
+import { AutoLinkNode, LinkExtension } from "@lexical/link"
 import { CheckListExtension, ListExtension } from "@lexical/list"
 import { RichTextExtension } from "@lexical/rich-text"
 import { TableExtension } from "@lexical/table"
@@ -19,16 +19,9 @@ import { PaperExtension } from "./paper/paper-extension"
 // Bump it when a node class here or its stored fields change.
 export const DOC_SCHEMA_VERSION = 1
 
-export const DocNodesExtension = defineExtension({
-  name: "@pp/doc-nodes",
-  namespace: "ProjectDoc",
-  onError: (error) => {
-    throw error
-  },
-  // The browser's list items are its own checklist node (it draws the
-  // checkbox), so a doc written there holds them: the server has to know
-  // the type to read the doc and save it.
-  nodes: [ChecklistItemNode],
+export const EditorNodesExtension = defineExtension({
+  name: "@pp/editor-nodes",
+  nodes: [AutoLinkNode, ChecklistItemNode],
   dependencies: [
     MarkdownExtension,
     RichTextExtension,
@@ -46,7 +39,14 @@ export const DocNodesExtension = defineExtension({
     FigmaExtension,
     PaperExtension,
     TicketBlockExtension,
-    SyncedBlockExtension,
+    SyncedBlockExtension
+  ]
+})
+
+export const DocNodesExtension = defineExtension({
+  name: "@pp/doc-nodes",
+  dependencies: [
+    EditorNodesExtension,
     TicketBlockMarkdownExtension,
     AttachmentExtension
   ]
