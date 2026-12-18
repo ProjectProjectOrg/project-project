@@ -9,7 +9,7 @@ import {
   SidebarRailItem,
   SidebarRailSeparator
 } from "@pp/ui/sidebar"
-import { Link } from "@tanstack/react-router"
+import { Link, useParams } from "@tanstack/react-router"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import { AccountMenu } from "@/components/shell/sidebar/AccountMenu"
@@ -94,7 +94,11 @@ function ProjectTile({
 }: Readonly<{ orgSlug: string; project: Project; scope: SidebarScope }>) {
   const params = { orgSlug, slug: project.slug }
   const inProject = SidebarScope.$is("project")(scope) ? scope : null
-  const route = inProject?.route ?? null
+  // The open project's tile goes home; others keep the page you're on. Org
+  // settings light a remembered project without opening it, so its tile
+  // keeps opening settings like the rest.
+  const openSlug = useParams({ strict: false, select: (p) => p.slug })
+  const route = openSlug === project.slug ? null : (inProject?.route ?? null)
   const settingsSection =
     route?.page === "settings"
       ? PROJECT_SETTINGS_SECTIONS.find((section) => section.key === route.sub)
