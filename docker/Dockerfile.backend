@@ -1,8 +1,9 @@
-# Backend image — Bun runtime serving the HttpApi on :3000.
+# App image — Bun runtime serving the HttpApi and the built frontend on :3000.
 #
 # Multi-stage:
 #   1. `deps` installs the workspace's dependencies (cached layer).
-#   2. `runtime` copies source + `node_modules` and runs `bun src/main.ts`.
+#   2. `runtime` copies source, `node_modules` and `apps/frontend/dist`, which
+#      must be built before `docker build`, and runs `bun src/main.ts`.
 #
 # We don't compile to a single file with `bun build` — Bun runs TS natively,
 # and the source layout is small enough that this stays fast. If startup
@@ -39,6 +40,7 @@ COPY --from=prune /app/out/full/ ./
 COPY tsconfig.base.json ./
 RUN mv apps/backend packages/backend
 COPY docker/entrypoint.backend.sh /usr/local/bin/entrypoint.backend.sh
+COPY apps/frontend/dist ./public
 
 # Markdown data root is bind-mounted at runtime; org-scoped projects live
 # at <PROJECTS_DIR>/orgs/<orgSlug>/projects/<projectSlug>/. We still create
@@ -46,6 +48,7 @@ COPY docker/entrypoint.backend.sh /usr/local/bin/entrypoint.backend.sh
 RUN mkdir -p /data
 RUN chmod +x /usr/local/bin/entrypoint.backend.sh
 ENV PROJECTS_DIR=/data
+ENV FRONTEND_DIR=/app/public
 ENV NODE_ENV=production
 ARG APP_VERSION=""
 ENV APP_VERSION=$APP_VERSION

@@ -117,6 +117,8 @@ import { figmaOauthRoutes } from "./figma/OAuthRoutes"
 import { figmaThumbnailRoutes } from "./figma/ThumbnailRoutes"
 import { GitAutomationHandlerLive } from "./git/Handlers"
 import { GroupsHandlerLive } from "./groups/Handlers"
+import { BodyLimitLive } from "./http/bodyLimit"
+import { FrontendRouteLive } from "./http/frontendRoute"
 import { InboxHandlerLive } from "./inbox/Handlers"
 import { InstanceHandlerLive } from "./instance/Handlers"
 import { JiraHandlerLive } from "./jira/Handlers"
@@ -540,6 +542,7 @@ export const ApiRouterLive = Layer.effect(
 )
 
 export const RouteLive = Layer.mergeAll(
+  BodyLimitLive,
   HttpRouter.add("*", "/api/auth/*", betterAuthApp),
   HttpRouter.add("*", "/.well-known/*", betterAuthApp),
   githubIntegrationRoutes,
@@ -565,6 +568,7 @@ export const RouteLive = Layer.mergeAll(
   McpLive,
   ToolsRouteLive,
   CliInstallRouteLive,
+  FrontendRouteLive,
   Layer.mergeAll(ApiLive, SwaggerLive).pipe(Layer.provide(ApiRouterLive))
 )
 
@@ -647,7 +651,12 @@ const TracingLive = OtlpTracer.layerFromConfig({
   Layer.provide(FetchHttpClient.layer)
 )
 
-const untracedPrefixes = ["/api/auth/", "/.well-known/", "/api/integrations/"]
+const untracedPrefixes = [
+  "/api/auth/",
+  "/.well-known/",
+  "/api/integrations/",
+  "/assets/"
+]
 
 const TracerDisabledLive = Layer.succeed(HttpMiddleware.TracerDisabledWhen)(
   (request) => untracedPrefixes.some((prefix) => request.url.startsWith(prefix))

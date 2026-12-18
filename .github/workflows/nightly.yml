@@ -66,13 +66,11 @@ jobs:
       - name: Wait for CI images
         run: |
           prefix="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/projectproject"
-          for name in app web; do
-            src="$prefix-$name:sha-$SHORT_SHA"
-            if ! docker buildx imagetools inspect "$src" >/dev/null 2>&1; then
-              echo "::notice::$src is not published yet (CI still running or red). Skipping."
-              exit 0
-            fi
-          done
+          src="$prefix-app:sha-$SHORT_SHA"
+          if ! docker buildx imagetools inspect "$src" >/dev/null 2>&1; then
+            echo "::notice::$src is not published yet (CI still running or red). Skipping."
+            exit 0
+          fi
           echo "ready=true" >> "$GITHUB_ENV"
 
       - name: Check out the released commit
@@ -117,10 +115,6 @@ jobs:
           COPY changelog.json /app/changelog.json
           COPY changelog-media /app/changelog-media
           DOCKERFILE
-          docker buildx imagetools create \
-            -t "$prefix-web:nightly" \
-            -t "$prefix-web:$TAG" \
-            "$prefix-web:sha-$SHORT_SHA"
 
       - name: Build the pp CLI
         if: env.ready == 'true'

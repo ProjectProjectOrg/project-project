@@ -1,0 +1,8 @@
+{$DOMAIN} {
+	encode
+	reverse_proxy app:3000 {
+		transport http {
+			keepalive 30s
+		}
+	}
+}
