@@ -37,7 +37,7 @@ import {
 
 const INTERACTIVE_SELECTOR = "a, button, input, label, [role=checkbox]"
 
-export const SyncedBlockView = (node: SyncedBlockNode) => (
+export const syncedBlockView = (node: SyncedBlockNode) => (
   <SyncedBlock
     nodeKey={node.__key}
     blockType={node.__blockType}

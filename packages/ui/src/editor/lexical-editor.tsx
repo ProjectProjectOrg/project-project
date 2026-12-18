@@ -54,7 +54,7 @@ import { registerMarkdownPaste } from "../editor/markdown-paste"
 import { SubmitShortcutPlugin } from "../editor/submit-shortcut-plugin"
 import { editorTheme } from "../editor/theme"
 import { cn } from "../lib/utils"
-import { AttachmentView } from "./attachments/attachment-view"
+import { attachmentView } from "./attachments/attachment-view"
 import {
   AttachmentsPlugin,
   PendingUploadsPlugin
@@ -62,7 +62,7 @@ import {
 import { HintExtension } from "./blocks/definition-mode"
 import { hasBlockGutter, type EditorBlocks } from "./blocks/editor-blocks"
 import { EditorBlocksProvider } from "./blocks/editor-blocks-context"
-import { SyncedBlockView } from "./blocks/synced-block-view"
+import { syncedBlockView } from "./blocks/synced-block-view"
 import { TicketBlocksPlugins } from "./blocks/ticket-blocks-plugins"
 import { CodeLanguagePlugin } from "./code-language-plugin"
 import {
@@ -71,18 +71,18 @@ import {
 } from "./editor-transformers"
 import { ExtensionComposer } from "./extension-composer"
 import { FigmaPlugin } from "./figma/figma-plugin"
-import { FigmaView } from "./figma/figma-view"
+import { figmaView } from "./figma/figma-view"
 import { formattingToolbarLabels } from "./formatting-toolbar-labels"
-import { ImageView } from "./image-view"
+import { imageView } from "./image-view"
 import { LinkFaviconsPlugin } from "./links/link-favicons-plugin"
 import { MakeTicketPlugin } from "./make-ticket-plugin"
 import type { MarkdownSize } from "./markdown"
-import { MentionView } from "./mentions/mention-view"
+import { mentionView } from "./mentions/mention-view"
 import { MentionsPlugin } from "./mentions/mentions-plugin"
 import { TicketPastePlugin } from "./mentions/ticket-paste-plugin"
 import { m } from "./messages"
 import { PaperPlugin } from "./paper/paper-plugin"
-import { PaperView } from "./paper/paper-view"
+import { paperView } from "./paper/paper-view"
 import {
   createCoalescedSaveQueue,
   nextMarkdownChange,
@@ -231,12 +231,12 @@ export const bodyEditorExtension = ({
     dependencies: [
       collab ? DocNodesExtension : EditorNodesExtension,
       configExtension(NodeViewsExtension, {
-        attachment: AttachmentView,
-        figma: FigmaView,
-        image: ImageView,
-        mention: MentionView,
-        paper: PaperView,
-        syncedBlock: SyncedBlockView
+        attachment: attachmentView,
+        figma: figmaView,
+        image: imageView,
+        mention: mentionView,
+        paper: paperView,
+        syncedBlock: syncedBlockView
       }),
       collab ? yCollab(collab) : HistoryExtension,
       ChecklistClickExtension,

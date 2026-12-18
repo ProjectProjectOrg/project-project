@@ -197,6 +197,7 @@ function useViewDefaults(showSort: boolean) {
 
 export const PROPERTY_LABELS: Readonly<Record<DisplayProperty, () => string>> =
   {
+    type: m.tickets_view_options_property_type,
     blockedBy: m.tickets_preview_blocked_by,
     blocking: m.tickets_preview_blocking,
     related: m.tickets_preview_related,

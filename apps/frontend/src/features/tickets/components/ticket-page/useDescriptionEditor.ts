@@ -89,20 +89,17 @@ export function useDescriptionEditor(
     autoFocus ? "loading" : "idle"
   )
   const editorLoad = useRef<Promise<DescriptionEditor | null> | null>(null)
-  const notifyMounted = useRef<
-    ((loaded: DescriptionEditor | null) => void) | null
-  >(null)
-  useEffect(() => {
-    if (editorRef.current !== null && editor !== null) {
-      notifyMounted.current?.(editor)
-      notifyMounted.current = null
-    }
-  }, [editor])
+  const notifyMounted = useRef<((mounted: boolean) => void) | null>(null)
+  const attachEditor = useCallback((instance: LexicalEditor) => {
+    editorRef.current = instance
+    notifyMounted.current?.(true)
+    notifyMounted.current = null
+  }, [])
   const pendingEdit = useRef<AbortController | null>(null)
   useEffect(
     () => () => {
       pendingEdit.current?.abort()
-      notifyMounted.current?.(null)
+      notifyMounted.current?.(false)
       notifyMounted.current = null
     },
     []
@@ -122,7 +119,8 @@ export function useDescriptionEditor(
       .then((loaded) => {
         if (rootRef.current === null) return null
         const mounted = new Promise<DescriptionEditor | null>((resolve) => {
-          notifyMounted.current = resolve
+          notifyMounted.current = (isMounted) =>
+            resolve(isMounted ? loaded : null)
         })
         setEditor(loaded)
         setLoadState("idle")
@@ -227,6 +225,7 @@ export function useDescriptionEditor(
   return {
     editor,
     editorRef,
+    attachEditor,
     loadState,
     ensureEditor,
     editing: activeEditing,

@@ -37,6 +37,7 @@ import {
 } from "@/features/tickets/hooks/useDisplayProperties"
 import { useEstimationMode } from "@/features/tickets/hooks/useEstimationMode"
 import { useSubTicketsExpanded } from "@/features/tickets/hooks/useSubTicketsExpanded"
+import { useTicketTypes } from "@/features/tickets/hooks/useTicketTypes"
 import { useProjectActor } from "@/hooks/useActor"
 import { getLocale, type Locale } from "@/paraglide/runtime"
 
@@ -51,6 +52,7 @@ export type BoardCardSettingsValue = Readonly<{
   rich: boolean
   project: ProjectDetail | null
   statuses: ReadonlyArray<ProjectStatus>
+  types: ReturnType<typeof useTicketTypes>
   failedUpdates: ReadonlySet<Atom.Atom<unknown>>
   locale: Locale
 }>
@@ -71,6 +73,7 @@ function useBoardSettings() {
   const tagColors = useAtomValue(tagColorsFor(tagsRequest(orgSlug, slug)))
   const rich = useAtomValue(richChipColors)
   const projectResult = useAtomValue(project(projectReq))
+  const types = useTicketTypes(orgSlug, slug)
   const statusesResult = useAtomValue(
     statusesFor(statusesRequest(orgSlug, slug))
   )
@@ -111,6 +114,7 @@ function useBoardSettings() {
       rich,
       project: projectValue,
       statuses,
+      types,
       failedUpdates,
       locale
     } satisfies BoardCardSettingsValue
@@ -124,6 +128,7 @@ function useBoardSettings() {
     rich,
     projectValue,
     statuses,
+    types,
     failedUpdates,
     locale
   ])
