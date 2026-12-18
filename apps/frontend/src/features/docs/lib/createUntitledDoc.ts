@@ -4,6 +4,7 @@ import * as Result from "effect/reactivity/AsyncResult"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { fireMutation } from "@/api/viewMutation"
+import { currentUserId } from "@/features/auth/atoms/auth"
 import {
   createDoc,
   docFor,
@@ -48,7 +49,7 @@ export const createUntitledDoc = async (
     ...input,
     id,
     pinned: false,
-    createdBy: null,
+    createdBy: registry.get(currentUserId) ?? null,
     createdAt: now,
     updatedAt: now
   })

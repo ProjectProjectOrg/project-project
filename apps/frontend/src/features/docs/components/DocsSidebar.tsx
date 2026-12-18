@@ -182,7 +182,6 @@ function useDocsTreeState(req: DocsRequest, docs: DocTree) {
       )
     },
     createDoc: (parentId) => {
-      setNotice(null)
       if (parentId !== null) open(parentId)
       void create({ ...req.params, parentId })
     },
