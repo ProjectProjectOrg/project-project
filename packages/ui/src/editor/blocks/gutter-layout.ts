@@ -1,3 +1,4 @@
+import { $isTicketBlockNode } from "@pp/editor-schema/blocks/ticket-block-node"
 import { type LexicalEditor, type NodeKey } from "lexical"
 
 import { $topLevelBlocks } from "./block-commands"
@@ -9,7 +10,6 @@ import {
   railHost,
   railLeft
 } from "./block-rail"
-import { $isTicketBlockNode } from "./ticket-block-node"
 
 // Where the gutter's handles go: each block's first line, the rail, and which block is under the pointer.
 

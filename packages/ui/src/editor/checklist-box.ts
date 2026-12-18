@@ -1,9 +1,10 @@
+import { DOMRenderExtension, domOverride } from "@lexical/html"
 import { $isListNode, ListItemNode, ListNode } from "@lexical/list"
 import {
   $getNodeByKey,
+  configExtension,
   defineExtension,
   setDOMUnmanaged,
-  type EditorConfig,
   type LexicalEditor
 } from "lexical"
 
@@ -18,8 +19,8 @@ import {
  * Checklist items draw the Checkbox component's own box (its markup and
  * classes, so the look, the fill's spring and the drawn-on check all match)
  * instead of Lexical's CSS pseudo-element. The box is DOM the item owns,
- * outside its text (getDOMSlot keeps Lexical's children before it); the
- * item itself stays the accessible checkbox (role, aria-checked).
+ * outside its text (getDOMSlot keeps Lexical's children before it); the item
+ * itself stays the accessible checkbox (role, aria-checked).
  */
 
 const SVG = "http://www.w3.org/2000/svg"
@@ -63,31 +64,6 @@ function syncBox(dom: HTMLElement) {
   )
 }
 
-export class ChecklistItemNode extends ListItemNode {
-  $config() {
-    return this.config("pp-listitem", { extends: ListItemNode })
-  }
-
-  createDOM(config: EditorConfig) {
-    const dom = super.createDOM(config)
-    dom.append(createBox())
-    syncBox(dom)
-    return dom
-  }
-
-  updateDOM(prevNode: ListItemNode, dom: HTMLElement, config: EditorConfig) {
-    const replace = super.updateDOM(prevNode, dom, config)
-    syncBox(dom)
-    return replace
-  }
-
-  getDOMSlot(dom: HTMLElement) {
-    const slot = super.getDOMSlot(dom)
-    const box = boxOf(dom)
-    return box === null ? slot : slot.withBefore(box)
-  }
-}
-
 // A checklist's <ul> holds checkboxes, not list items (ListItemNode gives
 // each item the checkbox role), so it's a group of them.
 function syncListRole(editor: LexicalEditor, key: string) {
@@ -101,18 +77,26 @@ function syncListRole(editor: LexicalEditor, key: string) {
   })
 }
 
-export const ChecklistItemExtension = defineExtension({
-  name: "@pp/checklist-item",
-  nodes: [
-    ChecklistItemNode,
-    {
-      replace: ListItemNode,
-      // The raw fields: getChecked() is undefined until the item has a
-      // checklist parent, which a new item doesn't yet.
-      with: (node: ListItemNode) =>
-        new ChecklistItemNode(node.__value, node.__checked),
-      withKlass: ChecklistItemNode
-    }
+export const ChecklistBoxExtension = defineExtension({
+  name: "@pp/checklist-box",
+  dependencies: [
+    configExtension(DOMRenderExtension, {
+      overrides: [
+        domOverride([ListItemNode], {
+          $createDOM: (_node, $next) => {
+            const dom = $next()
+            dom.append(createBox())
+            return dom
+          },
+          $getDOMSlot: (_node, dom, $next) => {
+            const slot = $next()
+            const box = boxOf(dom)
+            return box === null ? slot : slot.withBefore(box)
+          },
+          $decorateDOM: (_node, _prev, dom) => syncBox(dom)
+        })
+      ]
+    })
   ],
   register: (editor: LexicalEditor) =>
     editor.registerMutationListener(ListNode, (mutations) => {

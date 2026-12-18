@@ -1,10 +1,12 @@
+import { ListItemNode } from "@lexical/list"
 import { $convertFromMarkdownString } from "@lexical/mdast"
 import { seedYState } from "@lexical/y/headless"
 import * as Y from "@y/y"
+import { defineExtension } from "lexical"
 import { describe, expect, it } from "vitest"
 
-import { ChecklistItemExtension } from "../checklist-item-node"
-import { DOC_SCHEMA_VERSION, DocNodesExtension } from "../doc-nodes"
+import { ChecklistItemNode } from "./checklist-item-node"
+import { DOC_SCHEMA_VERSION, DocNodesExtension } from "./doc-nodes"
 import { editDoc, readDoc, seedDoc } from "./headless"
 
 describe("editDoc", () => {
@@ -48,16 +50,28 @@ describe("editDoc", () => {
 })
 
 describe("readDoc", () => {
-  it("reads lists written in the browser, whose items are its own checklist node", () => {
-    const markdown = "- [ ] Write the release notes\n- [ ] Ship"
-    const fromBrowser = seedYState(
+  it("opens a doc whose list items browsers stored as pp-listitem", () => {
+    const stored = seedYState(
       {
         schemaVersion: DOC_SCHEMA_VERSION,
-        extensions: [DocNodesExtension, ChecklistItemExtension],
+        extensions: [
+          DocNodesExtension,
+          defineExtension({
+            name: "@pp/legacy-list-items",
+            nodes: [
+              {
+                replace: ListItemNode,
+                with: (node: ListItemNode) =>
+                  new ChecklistItemNode(node.__value),
+                withKlass: ChecklistItemNode
+              }
+            ]
+          })
+        ],
         onWarn: null
       },
-      () => $convertFromMarkdownString(markdown)
+      () => $convertFromMarkdownString("- Write the notes\n- Ship")
     )
-    expect(readDoc(fromBrowser)).toBe(readDoc(seedDoc(markdown)))
+    expect(readDoc(stored)).toBe("- Write the notes\n- Ship")
   })
 })

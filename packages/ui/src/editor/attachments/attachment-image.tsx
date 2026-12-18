@@ -1,4 +1,5 @@
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
+import { $isAttachmentNode } from "@pp/editor-schema/attachments/attachment-node"
 import { ATTACHMENT_MIN_WIDTH, clampAttachmentWidth } from "@pp/shared"
 import { $getNodeByKey, type NodeKey } from "lexical"
 import { m as motion, type MotionProps } from "motion/react"
@@ -10,7 +11,6 @@ import {
 } from "../../editor/attachment-image-style"
 import { cn } from "../../lib/utils"
 import { m } from "../messages"
-import { $isAttachmentNode } from "./attachment-node"
 
 // An image attachment in the editor: sized to its saved width, resizable, and broken-aware.
 

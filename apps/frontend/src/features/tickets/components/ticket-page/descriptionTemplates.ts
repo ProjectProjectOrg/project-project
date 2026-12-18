@@ -2,6 +2,7 @@ import {
   $convertFromMarkdownString,
   $convertToMarkdownString
 } from "@lexical/mdast"
+import { normalizeMarkdown } from "@pp/editor-schema/markdown-normalize"
 import {
   expandType,
   isPristineTypeBody,
@@ -17,7 +18,6 @@ import {
   $applyTemplate,
   $selectFirstHint
 } from "@pp/ui/editor/blocks/block-commands"
-import { normalizeMarkdown } from "@pp/ui/editor/markdown-normalize"
 import { $runSlashItem } from "@pp/ui/editor/slash-menu/slash-commands"
 import { SlashItem } from "@pp/ui/editor/slash-menu/slash-menu-items"
 import {

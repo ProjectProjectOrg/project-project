@@ -1,5 +1,10 @@
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
 import {
+  AttachmentNode,
+  $createAttachmentNode,
+  $isAttachmentNode
+} from "@pp/editor-schema/attachments/attachment-node"
+import {
   type AttachmentDensity,
   attachmentMaxBytes,
   attachmentUploadContentType,
@@ -32,11 +37,6 @@ import {
   type UploadAttachment,
   type UploadTarget
 } from "../services"
-import {
-  AttachmentNode,
-  $createAttachmentNode,
-  $isAttachmentNode
-} from "./attachment-node"
 import { PastedPart, splitPastedAttachments } from "./pasted-attachments"
 import { staleUploadIds } from "./stale-uploads"
 import { UPLOAD_FILES_COMMAND } from "./upload-files-command"

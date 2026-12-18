@@ -2,6 +2,14 @@ import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext
 import { useLexicalEditable } from "@lexical/react/useLexicalEditable"
 import { mergeRegister } from "@lexical/utils"
 import {
+  DETACH_SYNCED_BLOCK_COMMAND,
+  SyncedBlockNode
+} from "@pp/editor-schema/blocks/synced-block-node"
+import {
+  $isTicketBlockNode,
+  TicketBlockNode
+} from "@pp/editor-schema/blocks/ticket-block-node"
+import {
   $getNodeByKey,
   COMMAND_PRIORITY_LOW,
   HISTORY_PUSH_TAG,
@@ -53,12 +61,7 @@ import {
   type Created,
   type GutterItem
 } from "./gutter-layout"
-import {
-  DETACH_SYNCED_BLOCK_COMMAND,
-  SyncedBlockNode
-} from "./synced-block-node"
 import { $revertToReference } from "./template-blocks"
-import { $isTicketBlockNode, TicketBlockNode } from "./ticket-block-node"
 import { useBlockAnnouncer } from "./use-block-announcer"
 import { useBlockDrag } from "./use-block-drag"
 

@@ -1,4 +1,5 @@
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
+import { $isTicketBlockNode } from "@pp/editor-schema/blocks/ticket-block-node"
 import type { Library } from "@pp/shared"
 import {
   $getNodeByKey,
@@ -15,7 +16,6 @@ import { $findBlockAtSelection, $topLevelBlocks } from "./block-commands"
 import { registerNoNestedBlocks } from "./definition-mode"
 import { SyncedChip, SyncedChipAction } from "./synced-block"
 import { $revertToReference } from "./template-blocks"
-import { $isTicketBlockNode } from "./ticket-block-node"
 
 export function DefinitionModePlugin() {
   const [editor] = useLexicalComposerContext()

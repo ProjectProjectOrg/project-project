@@ -1,3 +1,4 @@
+import type { TicketTarget } from "@pp/editor-schema/figma/figma-node"
 import { figmaEmbedUrl, type FigmaRef } from "@pp/shared"
 
 import {
@@ -8,7 +9,6 @@ import { ExternalLink } from "../../components/icons"
 import { chipIconActionClass } from "../../components/morph-icon-link"
 import { cn } from "../../lib/utils"
 import { m } from "../messages"
-import type { TicketTarget } from "../services"
 import { FigmaChip, FigmaGlyph, figmaDisplayName } from "./figma-chip"
 import { FigmaMetadata, type useFigmaMetadata } from "./figma-metadata"
 

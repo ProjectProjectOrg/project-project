@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
 
-const WORKER = "@pp/ui/editor/doc-room/worker"
+const WORKER = "@pp/editor-schema/worker"
 
 type Response = typeof DocRoomEditorResponse.Type
 type Request =
@@ -36,6 +36,14 @@ const make = Effect.gen(function* () {
     pending.get(response.id)?.(response)
     pending.delete(response.id)
   })
+  const exit = (reason: string) => {
+    Effect.runSync(Effect.logError(`[DocRoomEditor] worker ${reason}`))
+    process.exit(1)
+  }
+  worker.addEventListener("error", (event) => exit(`failed: ${event.message}`))
+  worker.addEventListener("messageerror", () =>
+    exit("sent an unreadable message")
+  )
 
   const call = (request: Request) =>
     Effect.callback<Response>((resume) => {

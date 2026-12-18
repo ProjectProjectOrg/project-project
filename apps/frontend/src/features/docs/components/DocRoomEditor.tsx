@@ -1,7 +1,7 @@
 import { getExtensionDependencyFromEditor } from "@lexical/extension"
 import { createYDoc, YCollabExtension } from "@lexical/y"
+import { DOC_SCHEMA_VERSION } from "@pp/editor-schema/doc-nodes"
 import type { DocRoomSnapshot } from "@pp/shared"
-import { DOC_SCHEMA_VERSION } from "@pp/ui/editor/doc-nodes"
 import { LexicalEditor } from "@pp/ui/editor/lexical-editor"
 import { MAKE_TICKET_COMMAND } from "@pp/ui/editor/make-ticket"
 import { useHotkey } from "@tanstack/react-hotkeys"

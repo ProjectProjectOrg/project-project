@@ -1,17 +1,17 @@
+import { safeUrl } from "@pp/editor-schema/safe-url"
 import {
   advanceFence,
   normalizeLineEndings,
   parseAttachmentUrl
 } from "@pp/shared"
 import { Children, isValidElement, type ReactNode } from "react"
-import { defaultUrlTransform } from "react-markdown"
 
 // Text helpers for read-only Markdown: link references, empty task items, and reading a link's children.
 
 export const allowMentionUrls = (url: string) => {
   if (url.startsWith("mention:")) return url
   if (parseAttachmentUrl(url)) return url
-  return defaultUrlTransform(url)
+  return safeUrl(url)
 }
 
 export const attachmentLabel: (children: ReactNode) => string = (children) =>

@@ -34,6 +34,7 @@
     "@number-flow/react": "^0.6.0",
     "@pierre/highlights": "^0.5.1",
     "@pp/access": "workspace:*",
+    "@pp/editor-schema": "workspace:*",
     "@pp/shared": "workspace:*",
     "@pp/ui": "workspace:*",
     "@tanstack/react-form": "2.0.0-alpha.2",

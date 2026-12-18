@@ -4,6 +4,17 @@ import {
   $convertFromMarkdownString,
   $convertToMarkdownString
 } from "@lexical/mdast"
+import {
+  $isSyncedBlockNode,
+  SyncedBlockNode
+} from "@pp/editor-schema/blocks/synced-block-node"
+import { TicketBlockMarkdownExtension } from "@pp/editor-schema/blocks/ticket-block-markdown"
+import {
+  $createTicketBlockNode,
+  $isTicketBlockNode,
+  TicketBlockNode
+} from "@pp/editor-schema/blocks/ticket-block-node"
+import { MarkdownExtension } from "@pp/editor-schema/markdown-extension"
 import { formatTicketBlock, stripHints } from "@pp/shared"
 import {
   $createParagraphNode,
@@ -15,17 +26,9 @@ import {
 } from "lexical"
 import { describe, expect, it } from "vitest"
 
-import { MarkdownExtension } from "../markdown-extension"
 import { HintExtension, registerNoNestedBlocks } from "./definition-mode"
-import { $isSyncedBlockNode, SyncedBlockNode } from "./synced-block-node"
 import { $detachSyncedBlock } from "./synced-blocks"
 import { $revertToReference } from "./template-blocks"
-import { TicketBlockMarkdownExtension } from "./ticket-block-markdown"
-import {
-  $createTicketBlockNode,
-  $isTicketBlockNode,
-  TicketBlockNode
-} from "./ticket-block-node"
 
 const CONTEXT = "## Context\n\n{{Why this ticket exists}}"
 

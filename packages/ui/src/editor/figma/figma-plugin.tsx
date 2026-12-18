@@ -1,4 +1,6 @@
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
+import type { TicketTarget } from "@pp/editor-schema/figma/figma-node"
+import { $createFigmaNode, FigmaNode } from "@pp/editor-schema/figma/figma-node"
 import { figmaSrc, parseFigmaUrl } from "@pp/shared"
 import {
   $insertNodes,
@@ -8,9 +10,7 @@ import {
 } from "lexical"
 import { useEffect } from "react"
 
-import type { TicketTarget } from "../services"
 import { figmaSlugLabel } from "./figma-chip"
-import { $createFigmaNode, FigmaNode } from "./figma-node"
 
 export function FigmaPlugin({ request }: { request: TicketTarget | null }) {
   const [editor] = useLexicalComposerContext()

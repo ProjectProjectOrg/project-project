@@ -8,6 +8,9 @@ import {
   MdastShortcutsExtension
 } from "@lexical/mdast"
 import { RichTextExtension } from "@lexical/rich-text"
+import { TicketBlockExtension } from "@pp/editor-schema/blocks/ticket-block-extension"
+import { TicketBlockMarkdownExtension } from "@pp/editor-schema/blocks/ticket-block-markdown"
+import { MarkdownExtension } from "@pp/editor-schema/markdown-extension"
 import {
   $getRoot,
   $getSelection,
@@ -18,9 +21,6 @@ import {
 import { describe, expect, it } from "vitest"
 
 import { ChecklistShortcutExtension } from "../editor/checklist-markdown"
-import { TicketBlockExtension } from "./blocks/ticket-block-extension"
-import { TicketBlockMarkdownExtension } from "./blocks/ticket-block-markdown"
-import { MarkdownExtension } from "./markdown-extension"
 
 function editorWith(markdown: string) {
   const editor = buildEditorFromExtensions(

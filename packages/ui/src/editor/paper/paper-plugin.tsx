@@ -1,10 +1,10 @@
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
+import { $createPaperNode } from "@pp/editor-schema/paper/paper-node"
+import { isPaperDesignUrl } from "@pp/editor-schema/paper/paper-url"
 import { $insertNodes, COMMAND_PRIORITY_HIGH, PASTE_COMMAND } from "lexical"
 import { useEffect } from "react"
 
 import { m } from "../messages"
-import { $createPaperNode } from "./paper-node"
-import { isPaperDesignUrl } from "./paper-url"
 
 export function PaperPlugin() {
   const [editor] = useLexicalComposerContext()

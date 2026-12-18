@@ -5,6 +5,13 @@ import {
   $convertFromMarkdownString,
   $convertToMarkdownString
 } from "@lexical/mdast"
+import {
+  $isSyncedBlockNode,
+  DETACH_SYNCED_BLOCK_COMMAND
+} from "@pp/editor-schema/blocks/synced-block-node"
+import { TicketBlockMarkdownExtension } from "@pp/editor-schema/blocks/ticket-block-markdown"
+import { $isTicketBlockNode } from "@pp/editor-schema/blocks/ticket-block-node"
+import { MarkdownExtension } from "@pp/editor-schema/markdown-extension"
 import { blockLookupFor, formatTicketBlock, type Library } from "@pp/shared"
 import {
   $getRoot,
@@ -16,16 +23,9 @@ import {
 } from "lexical"
 import { describe, expect, it } from "vitest"
 
-import { MarkdownExtension } from "../markdown-extension"
 import { BUILTIN_LIBRARY } from "./block-chrome"
-import {
-  $isSyncedBlockNode,
-  DETACH_SYNCED_BLOCK_COMMAND
-} from "./synced-block-node"
 import { registerSyncedBlocks } from "./synced-blocks"
 import { toggleTaskAtLine } from "./synced-content"
-import { TicketBlockMarkdownExtension } from "./ticket-block-markdown"
-import { $isTicketBlockNode } from "./ticket-block-node"
 
 const DOD = "definition-of-done"
 

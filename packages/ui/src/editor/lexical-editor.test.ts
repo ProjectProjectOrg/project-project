@@ -12,6 +12,19 @@ import {
   TableCellNode,
   TableExtension
 } from "@lexical/table"
+import { createYDoc } from "@lexical/y"
+import { AttachmentExtension } from "@pp/editor-schema/attachments/attachment-extension"
+import { TicketBlockMarkdownExtension } from "@pp/editor-schema/blocks/ticket-block-markdown"
+import { $isTicketBlockNode } from "@pp/editor-schema/blocks/ticket-block-node"
+import {
+  DOC_SCHEMA_VERSION,
+  DocNodesExtension
+} from "@pp/editor-schema/doc-nodes"
+import { FigmaExtension } from "@pp/editor-schema/figma/figma-extension"
+import { readDoc } from "@pp/editor-schema/headless"
+import { MarkdownExtension } from "@pp/editor-schema/markdown-extension"
+import { MentionExtension } from "@pp/editor-schema/mentions/mention-extension"
+import * as Y from "@y/y"
 import {
   $nodesOfType,
   $setSelection,
@@ -29,14 +42,9 @@ import {
 import { describe, expect, it, onTestFinished, vi } from "vitest"
 
 import { parseMarkdown } from "../editor/markdown-parser"
-import { AttachmentExtension } from "./attachments/attachment-extension"
-import { TicketBlockMarkdownExtension } from "./blocks/ticket-block-markdown"
-import { $isTicketBlockNode } from "./blocks/ticket-block-node"
 import { AUTO_LINK_MATCHERS } from "./editor-transformers"
-import { FigmaExtension } from "./figma/figma-extension"
 import { readToolbar } from "./formatting-toolbar-state"
-import { MarkdownExtension } from "./markdown-extension"
-import { MentionExtension } from "./mentions/mention-extension"
+import { bodyEditorExtension } from "./lexical-editor"
 import { createCoalescedSaveQueue } from "./save-queue"
 import { editorTheme } from "./theme"
 
@@ -772,5 +780,55 @@ describe("checklist markers in markdown", () => {
     expect(roundTripMarkdown("- [ ] [ ] nested marker")).toBe(
       "- [ ] \\[ ] nested marker"
     )
+  })
+})
+
+describe("bodyEditorExtension", () => {
+  it("registers no node a doc room's server editor lacks", () => {
+    const nodeTypes = (extension: AnyLexicalExtension) => {
+      const editor = buildEditorFromExtensions(extension)
+      onTestFinished(() => editor.dispose())
+      return new Set(editor._nodes.keys())
+    }
+    const browser = nodeTypes(
+      bodyEditorExtension({
+        markdown: "",
+        collab: {
+          doc: createYDoc(),
+          schemaVersion: DOC_SCHEMA_VERSION,
+          synced: true,
+          onStatus: () => {}
+        },
+        editable: true,
+        autoFocus: false,
+        uploads: true,
+        mode: undefined
+      })
+    )
+    expect(browser).toEqual(nodeTypes(DocNodesExtension))
+  })
+
+  it("stores a ticked checklist item so the server reads it ticked", () => {
+    const doc = createYDoc()
+    const editor = buildEditorFromExtensions(
+      bodyEditorExtension({
+        markdown: "",
+        collab: {
+          doc,
+          schemaVersion: DOC_SCHEMA_VERSION,
+          synced: true,
+          onStatus: () => {}
+        },
+        editable: true,
+        autoFocus: false,
+        uploads: true,
+        mode: undefined
+      })
+    )
+    onTestFinished(() => editor.dispose())
+    editor.update(() => $convertFromMarkdownString("- [x] Done\n- [ ] Next"), {
+      discrete: true
+    })
+    expect(readDoc(Y.encodeStateAsUpdate(doc))).toBe("- [x] Done\n- [ ] Next")
   })
 })

@@ -1,10 +1,10 @@
 import { useAtomValue } from "@effect/atom-react"
+import type { TicketTarget } from "@pp/editor-schema/figma/figma-node"
 import { figmaRefKey, type TicketDetail } from "@pp/shared"
 import { Button } from "@pp/ui/button"
 import { FigmaGlyph, figmaDisplayName } from "@pp/ui/editor/figma/figma-chip"
 import { FigmaMetadata } from "@pp/ui/editor/figma/figma-metadata"
 import { PaperGlyph } from "@pp/ui/editor/paper/paper-glyph"
-import type { TicketTarget } from "@pp/ui/editor/services"
 import { ExternalLink } from "@pp/ui/icons"
 import * as Data from "effect/Data"
 

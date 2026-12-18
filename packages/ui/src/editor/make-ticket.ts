@@ -6,6 +6,7 @@ import {
   type ListItemNode
 } from "@lexical/list"
 import { $findMatchingParent } from "@lexical/utils"
+import { $createMentionNode } from "@pp/editor-schema/mentions/mention-node"
 import type { TicketId } from "@pp/shared"
 import {
   $createTextNode,
@@ -16,8 +17,6 @@ import {
   createCommand,
   type NodeKey
 } from "lexical"
-
-import { $createMentionNode } from "./mentions/mention-node"
 
 // Turns the line under the cursor into a ticket (the doc's "Make ticket").
 export const MAKE_TICKET_COMMAND = createCommand<void>("MAKE_TICKET_COMMAND")

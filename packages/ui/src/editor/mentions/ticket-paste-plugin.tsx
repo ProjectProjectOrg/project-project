@@ -1,5 +1,6 @@
 import { $isCodeNode } from "@lexical/code-core"
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
+import { $createMentionNode } from "@pp/editor-schema/mentions/mention-node"
 import {
   $getSelection,
   $insertNodes,
@@ -9,7 +10,6 @@ import {
 } from "lexical"
 import { useEffect } from "react"
 
-import { $createMentionNode } from "./mention-node"
 import { useMentionScope } from "./scope"
 import { pastedTicketMention } from "./ticket-paste"
 

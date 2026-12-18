@@ -1,7 +1,7 @@
+import type { TicketTarget } from "@pp/editor-schema/figma/figma-node"
 import { BlockFrame } from "@pp/ui/editor/blocks/block-frame"
 import { MarkdownSegment } from "@pp/ui/editor/markdown"
 import { FigmaTargetContext } from "@pp/ui/editor/markdown-figma"
-import type { TicketTarget } from "@pp/ui/editor/services"
 import { cn } from "@pp/ui/lib/utils"
 import { Fragment, useId, type ReactNode } from "react"
 

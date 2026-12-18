@@ -2,20 +2,20 @@ import {
   $applyNodeReplacement,
   DecoratorNode,
   type DOMExportOutput,
+  type LexicalEditor,
   type NodeKey,
   type SerializedLexicalNode,
   type Spread
 } from "lexical"
 import type { Image } from "mdast"
-import type { ReactElement } from "react"
-import { defaultUrlTransform } from "react-markdown"
 
-import { ATTACHMENT_IMAGE_CLASS } from "./attachment-image-style"
+import { nodeViews } from "./node-views"
+import { safeUrl } from "./safe-url"
 
 type ImagePayload = Readonly<Pick<Image, "url" | "alt" | "title">>
 type SerializedImageNode = Readonly<Spread<ImagePayload, SerializedLexicalNode>>
 
-export class ImageNode extends DecoratorNode<ReactElement> {
+export class ImageNode extends DecoratorNode<unknown> {
   __image: ImagePayload
 
   static getType() {
@@ -47,7 +47,7 @@ export class ImageNode extends DecoratorNode<ReactElement> {
   exportDOM() {
     const { url, alt, title } = this.getImage()
     const element = document.createElement("img")
-    element.setAttribute("src", defaultUrlTransform(url))
+    element.setAttribute("src", safeUrl(url))
     element.setAttribute("alt", alt ?? "")
     if (title != null) element.setAttribute("title", title)
     return { element } satisfies DOMExportOutput
@@ -67,19 +67,8 @@ export class ImageNode extends DecoratorNode<ReactElement> {
     return true
   }
 
-  decorate() {
-    const { url, alt, title } = this.__image
-    return (
-      <img
-        src={defaultUrlTransform(url)}
-        alt={alt ?? ""}
-        title={title ?? undefined}
-        className={ATTACHMENT_IMAGE_CLASS}
-        draggable={false}
-        loading="lazy"
-        decoding="async"
-      />
-    )
+  decorate(editor: LexicalEditor) {
+    return nodeViews(editor).image?.(this) ?? null
   }
 }
 

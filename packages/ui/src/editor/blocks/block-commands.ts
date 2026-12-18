@@ -7,6 +7,14 @@ import {
 import { $isHeadingNode } from "@lexical/rich-text"
 import { $findMatchingParent } from "@lexical/utils"
 import {
+  $isSyncedBlockNode,
+  type SyncedBlockNode
+} from "@pp/editor-schema/blocks/synced-block-node"
+import {
+  $isTicketBlockNode,
+  type TicketBlockNode
+} from "@pp/editor-schema/blocks/ticket-block-node"
+import {
   HINT,
   hintSlots,
   mergeTypeInto,
@@ -38,9 +46,7 @@ import {
 } from "lexical"
 
 import { blankBlockHeading } from "./block-chrome"
-import { $isSyncedBlockNode, type SyncedBlockNode } from "./synced-block-node"
 import { $detachSyncedBlock } from "./synced-blocks"
-import { $isTicketBlockNode, type TicketBlockNode } from "./ticket-block-node"
 
 export const OPEN_BLOCK_MENU_COMMAND: LexicalCommand<NodeKey> = createCommand(
   "OPEN_BLOCK_MENU_COMMAND"

@@ -1,9 +1,9 @@
+import type { TicketTarget } from "@pp/editor-schema/figma/figma-node"
 import { figmaSrc, figmaViewParams, parseFigmaUrl } from "@pp/shared"
 import { createContext, use } from "react"
 
 import { FigmaChip } from "./figma/figma-chip"
 import { FigmaEmbed } from "./figma/figma-embed"
-import type { TicketTarget } from "./services"
 
 // Figma links in read-only Markdown, as the editor shows them: a chip, or the live embed.
 

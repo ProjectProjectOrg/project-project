@@ -1,3 +1,5 @@
+import type { SyncedBlockNode } from "@pp/editor-schema/blocks/synced-block-node"
+import { $isTicketBlockNode } from "@pp/editor-schema/blocks/ticket-block-node"
 import {
   blockMatchesDefinition,
   type BlockDefinition,
@@ -15,9 +17,7 @@ import {
 } from "./block-commands"
 import type { EditorBlocks } from "./editor-blocks"
 import { canEditDefinition, syncedChipLabel } from "./synced-block"
-import type { SyncedBlockNode } from "./synced-block-node"
 import { SyncedView, syncedView } from "./synced-content"
-import { $isTicketBlockNode } from "./ticket-block-node"
 
 export type BlockMenuKind = "copy" | "synced" | "reference"
 

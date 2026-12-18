@@ -5,11 +5,11 @@ import {
   $convertFromMarkdownString,
   $convertToMarkdownString
 } from "@lexical/mdast"
+import { DocNodesExtension } from "@pp/editor-schema/doc-nodes"
 import { TicketId } from "@pp/shared"
 import { $getRoot, defineExtension, type LexicalEditor } from "lexical"
 import { expect, it } from "vitest"
 
-import { DocNodesExtension } from "./doc-nodes"
 import { $attachTicket, $ticketSource } from "./make-ticket"
 
 function docEditor(markdown: string) {

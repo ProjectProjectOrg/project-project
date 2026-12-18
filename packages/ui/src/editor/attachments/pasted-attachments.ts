@@ -1,10 +1,9 @@
-import { parseAttachmentUrl } from "@pp/shared"
-import * as Data from "effect/Data"
-
 import {
   ATTACHMENT_MARKDOWN_RE,
   unescapeAttachmentAlt
-} from "./attachment-markdown"
+} from "@pp/editor-schema/attachments/attachment-markdown"
+import { parseAttachmentUrl } from "@pp/shared"
+import * as Data from "effect/Data"
 
 export type PastedPart = Data.TaggedEnum<{
   text: Readonly<{ value: string }>

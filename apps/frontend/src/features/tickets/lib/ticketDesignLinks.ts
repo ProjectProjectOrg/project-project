@@ -1,5 +1,5 @@
+import { isPaperDesignUrl } from "@pp/editor-schema/paper/paper-url"
 import { figmaRefKey, figmaSrc, parseFigmaUrl, type FigmaRef } from "@pp/shared"
-import { isPaperDesignUrl } from "@pp/ui/editor/paper/paper-url"
 import * as Data from "effect/Data"
 
 export type TicketDesignLink = Data.TaggedEnum<{

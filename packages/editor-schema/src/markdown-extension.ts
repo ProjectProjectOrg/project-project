@@ -57,7 +57,6 @@ import type {
   Text
 } from "mdast"
 
-import { PLAIN_CODE_LANGUAGE } from "./code-highlight"
 import { $createImageNode, ImageNode } from "./image-node"
 
 const sourceOf = (node: MdastNode, context: MdastImportContext) =>
@@ -422,6 +421,8 @@ export const MarkdownExtension = defineExtension({
     })
   ]
 })
+
+export const PLAIN_CODE_LANGUAGE = "plain"
 
 export const plainText: (node: MdastNode) => string = (node) =>
   "value" in node

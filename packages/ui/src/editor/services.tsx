@@ -1,3 +1,4 @@
+import type { TicketTarget } from "@pp/editor-schema/figma/figma-node"
 import type { FigmaLinkMetadata, TicketId } from "@pp/shared"
 import type * as Exit from "effect/Exit"
 import { createContext, use, type ReactNode } from "react"
@@ -18,13 +19,6 @@ import type {
  * provides it once, near its root (EditorServicesProvider); the gallery
  * provides sample data.
  */
-
-// Where a ticket's attachments and Figma links live.
-export type TicketTarget = Readonly<{
-  orgSlug: string
-  slug: string
-  ticketId: TicketId
-}>
 
 // Where an upload goes: a ticket, or its project while the ticket is being written.
 export type UploadTarget = Readonly<{
