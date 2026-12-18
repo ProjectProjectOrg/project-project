@@ -34,9 +34,11 @@ import {
   SubTicketsChip
 } from "@/features/tickets/components/ticket-preview/PreviewChips"
 import { TicketPreviewTrigger } from "@/features/tickets/components/ticket-preview/TicketPreview"
+import { TypeGlyph } from "@/features/tickets/components/TypeGlyph"
 import { useDisplayProperties } from "@/features/tickets/hooks/useDisplayProperties"
 import { useEstimationMode } from "@/features/tickets/hooks/useEstimationMode"
 import { useTicketTagMenu } from "@/features/tickets/hooks/useTicketTagMenu"
+import { useTicketTypes } from "@/features/tickets/hooks/useTicketTypes"
 import {
   PRIORITY_LABELS,
   PRIORITY_META
@@ -44,6 +46,7 @@ import {
 import { ticketHref } from "@/features/tickets/lib/ticketHref"
 import type { TicketEdit } from "@/features/tickets/lib/ticketPatch"
 import { TicketPreview } from "@/features/tickets/lib/ticketPreview"
+import { resolveType, typeName } from "@/features/tickets/lib/ticketTypes"
 import { hotkeyKeys } from "@/lib/appHotkeys"
 import { m } from "@/paraglide/messages"
 import { getLocale, type Locale } from "@/paraglide/runtime"
@@ -90,6 +93,7 @@ export function BoardCardProperties(
       estimation={settings.estimation}
       unit={settings.unit}
       shows={settings.shows}
+      types={settings.types}
       locale={settings.locale}
     />
   )
@@ -106,12 +110,15 @@ function StandaloneBoardCardProperties(
   const estimation = useEstimationMode()
   const unit = estimationUnit(estimation)
   const { shows } = useDisplayProperties()
+  const { orgSlug, slug } = useProjectRoute()
+  const types = useTicketTypes(orgSlug, slug)
   return (
     <BoardCardPropertiesView
       {...props}
       estimation={estimation}
       unit={unit}
       shows={shows}
+      types={types}
     />
   )
 }
@@ -124,6 +131,7 @@ function BoardCardPropertiesView({
   estimation,
   unit,
   shows,
+  types,
   locale
 }: Readonly<{
   ticket: Ticket
@@ -133,6 +141,7 @@ function BoardCardPropertiesView({
   estimation: BoardCardSettingsValue["estimation"]
   unit: BoardCardSettingsValue["unit"]
   shows: BoardCardSettingsValue["shows"]
+  types: BoardCardSettingsValue["types"]
   locale?: Locale
 }>) {
   // One order on every card: the fixed-width chips first, so they stand at
@@ -145,7 +154,10 @@ function BoardCardPropertiesView({
         editable={editable}
         locale={locale}
       />
-      <FlagChip ticket={ticket} locale={locale} className="w-5.5" />
+      {shows("type") && (
+        <TypeChip type={ticket.type} types={types} editable={editable} />
+      )}
+      <FlagChip ticket={ticket} locale={locale} />
       <ChipSeparator />
       {ticket.estimate !== null && unit !== null && shows("estimate") && (
         <fieldset disabled={!editable} className="contents">
@@ -214,6 +226,34 @@ function PriorityChip({
         className={cn("size-3 shrink-0", meta.className)}
         strokeWidth={1.75}
       />
+    </Chip>
+  )
+}
+
+function TypeChip({
+  type,
+  types,
+  editable
+}: Readonly<{
+  type: Ticket["type"]
+  types: BoardCardSettingsValue["types"]
+  editable: boolean
+}>) {
+  const resolved = resolveType(types, type)
+  const label = typeName(resolved)
+  return (
+    <Chip
+      interaction="press"
+      shape="icon"
+      disabled={!editable}
+      onClick={(event) => event.stopPropagation()}
+      aria-haspopup="menu"
+      aria-label={m.tickets_type_aria_label({ label })}
+      data-row-menu="type"
+      data-tooltip={label}
+      data-tooltip-keys={hotkeyKeys("tickets.type")}
+    >
+      <TypeGlyph type={resolved} className="size-3" />
     </Chip>
   )
 }

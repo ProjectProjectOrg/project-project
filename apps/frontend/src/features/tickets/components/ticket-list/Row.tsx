@@ -26,6 +26,7 @@ import {
   RelationChipList,
   SubTicketsChip
 } from "@/features/tickets/components/ticket-preview/PreviewChips"
+import { TypeGlyph } from "@/features/tickets/components/TypeGlyph"
 import { TicketViewSourceContext } from "@/features/tickets/hooks/ticketViewSource"
 import { useShownTicket } from "@/features/tickets/hooks/useShownTicket"
 import {
@@ -38,6 +39,7 @@ import {
   statusMetaFor
 } from "@/features/tickets/lib/ticketMeta"
 import type { TicketEdit } from "@/features/tickets/lib/ticketPatch"
+import { resolveType, typeName } from "@/features/tickets/lib/ticketTypes"
 import { selectionKey } from "@/features/tickets/lib/ticketSelection"
 import { hotkeyKeys } from "@/lib/appHotkeys"
 import { m } from "@/paraglide/messages"
@@ -86,8 +88,15 @@ function RowImpl({
   editable = true
 }: RowProps) {
   const { orgSlug, slug, projectReq } = useProjectRoute()
-  const { shows, estimation, statuses, membership, failedUpdates, locale } =
-    useRowSettings()
+  const {
+    shows,
+    estimation,
+    statuses,
+    types,
+    membership,
+    failedUpdates,
+    locale
+  } = useRowSettings()
   const registry = use(RegistryContext)
   const search = use(TicketViewSourceContext)
   const sources = use(RowSources)
@@ -168,6 +177,7 @@ function RowImpl({
           }
           title={
             <>
+              {shows("type") && <RowType type={ticket.type} types={types} />}
               {ticket.parent &&
                 ticket.parent.id !== contextParent &&
                 (ticket.parent.type !== "epic" || shows("epic")) && (
@@ -284,6 +294,31 @@ function RowStatus({
       className={fieldButtonClass}
     >
       <StatusGlyph meta={statusMetaFor(status, statuses)} blocked={false} />
+    </button>
+  )
+}
+
+function RowType({
+  type,
+  types
+}: Readonly<{
+  type: Ticket["type"]
+  types: ReturnType<typeof useRowSettings>["types"]
+}>) {
+  const resolved = resolveType(types, type)
+  const label = typeName(resolved)
+  return (
+    <button
+      type="button"
+      data-row-field="type"
+      data-row-menu="type"
+      aria-haspopup="menu"
+      aria-label={m.tickets_type_aria_label({ label })}
+      data-tooltip={label}
+      data-tooltip-keys={hotkeyKeys("tickets.type")}
+      className={cn(fieldButtonClass, "mr-1 shrink-0")}
+    >
+      <TypeGlyph type={resolved} className="size-3.5" />
     </button>
   )
 }

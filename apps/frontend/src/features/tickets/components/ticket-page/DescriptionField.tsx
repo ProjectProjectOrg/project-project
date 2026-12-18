@@ -108,6 +108,7 @@ export function DescriptionField({
   const {
     editor,
     editorRef,
+    attachEditor,
     loadState,
     ensureEditor,
     editing,
@@ -259,7 +260,7 @@ export function DescriptionField({
                   placeholder={m.tickets_description_placeholder()}
                   attachments={{ ...target, uploadsEnabled: storageActive }}
                   blocks={blocks}
-                  editorRef={editorRef}
+                  editorRef={attachEditor}
                   editable={editing}
                 />
               </div>
