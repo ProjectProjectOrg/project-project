@@ -23,7 +23,7 @@ import { PaperChip } from "./paper-chip"
 
 const INTERACTIVE_SELECTOR = "a, button, input, [data-paper-action]"
 
-export const PaperView = (node: PaperNode) => (
+export const paperView = (node: PaperNode) => (
   <PaperSelectable
     nodeKey={node.getKey()}
     url={node.__url}

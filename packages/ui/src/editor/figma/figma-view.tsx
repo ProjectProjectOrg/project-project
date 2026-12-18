@@ -21,7 +21,7 @@ import { collapseDuration, figmaDisplayFade } from "./figmaMotion"
 
 const INTERACTIVE_SELECTOR = "a, button, iframe, [data-figma-action]"
 
-export const FigmaView = (node: FigmaNode) => (
+export const figmaView = (node: FigmaNode) => (
   <FigmaSelectable
     nodeKey={node.getKey()}
     url={node.__url}
