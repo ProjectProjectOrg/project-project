@@ -1,9 +1,8 @@
 # Production docker-compose for ProjectProject.
 #
-# Runs in a Docker-on-VM setup on Proxmox. Public access is fronted by
-# nginx-proxy-manager on the host (or another VM); this compose file only
-# exposes the `web` container's port 80 to the host network so NPM can
-# forward to it.
+# Runs on a Docker host. `caddy` takes ports 80 and 443, gets a certificate
+# for DOMAIN and forwards everything to `app`, which serves the API and the
+# frontend on port 3000.
 #
 # Release channels, IMAGE_TAG and update lifecycle: see docs/deploy.md.
 #
@@ -15,9 +14,6 @@ name: projectproject
 
 x-image-app: &image-app
   image: ${REGISTRY:-ghcr.io}/${IMAGE_OWNER}/projectproject-app:${IMAGE_TAG:-latest}
-
-x-image-web: &image-web
-  image: ${REGISTRY:-ghcr.io}/${IMAGE_OWNER}/projectproject-web:${IMAGE_TAG:-latest}
 
 services:
   postgres:
@@ -64,35 +60,37 @@ services:
       PROJECTS_DIR: /data
     volumes:
       - ${MARKMATE_DATA_DIR:-/srv/projectproject/data}:/data
-    # Exposes port internally on the compose network only — `web` reaches
-    # this via Docker DNS at `app:3000`. No host port mapping; NPM never
-    # talks to the backend directly.
+    # Exposed on the compose network only; `caddy` reaches it at `app:3000`.
     expose:
       - "3000"
     labels:
       # Watchtower picks up containers with this label and watches their
-      # image digest. Without it, postgres/migrations/web are also
+      # image digest. Without it, postgres/migrations/caddy are also
       # auto-managed by default (we want to control which ones).
       com.centurylinklabs.watchtower.enable: "true"
 
-  web:
-    <<: *image-web
+  caddy:
+    image: caddy:2.10.2-alpine
     restart: unless-stopped
     depends_on:
       app:
         condition: service_healthy
+    environment:
+      DOMAIN: ${DOMAIN}
     ports:
-      # NPM on the host (or wherever) reverse-proxies to this port. Bind
-      # only to localhost if NPM is on the same VM; bind to 0.0.0.0 (the
-      # default below) if NPM is elsewhere on the LAN.
-      - "${WEB_PORT:-8080}:80"
-    labels:
-      com.centurylinklabs.watchtower.enable: "true"
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
 
   # The component gallery (packages/ui/gallery): a static site with no
   # backend. It follows `main` rather than IMAGE_TAG, so the public design
   # system docs show the latest components. Optional: start it with
-  # `docker compose up -d gallery` and point an NPM host at GALLERY_PORT.
+  # `docker compose up -d gallery` and give it a site in the Caddyfile
+  # (see docs/deploy.md).
   gallery:
     image: ${REGISTRY:-ghcr.io}/${IMAGE_OWNER}/projectproject-gallery:${GALLERY_TAG:-main}
     restart: unless-stopped
@@ -130,3 +128,5 @@ services:
 
 volumes:
   postgres_data:
+  caddy_data:
+  caddy_config:

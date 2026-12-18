@@ -177,7 +177,6 @@ jobs:
       matrix:
         target:
           - { name: app, dockerfile: docker/Dockerfile.backend }
-          - { name: web, dockerfile: docker/Dockerfile.frontend }
           - { name: gallery, dockerfile: docker/Dockerfile.gallery }
     steps:
       - uses: actions/checkout@v4
@@ -193,7 +192,7 @@ jobs:
           bun install --frozen-lockfile
           bun run --cwd packages/ui build-gallery
 
-      - if: matrix.target.name == 'web'
+      - if: matrix.target.name == 'app'
         uses: actions/download-artifact@v4
         with:
           name: frontend-dist

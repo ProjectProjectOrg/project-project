@@ -3,8 +3,8 @@ import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 
 export const MAX_BODY_BYTES = 1024 * 1024
 
-const STREAMED_UPLOAD =
-  /^\/api\/(attachment-uploads|orgs\/[^/]+\/project-imports)(\?|$)/u
+const SELF_LIMITED =
+  /^\/api\/(attachment-uploads|feedback\/intake|integrations\/github\/webhook|orgs\/[^/]+\/(project-imports|feedback\/attachments))(\?|$)/u
 
 const reject = (status: number, error: string) =>
   Effect.succeed(
@@ -17,7 +17,7 @@ const reject = (status: number, error: string) =>
 export const BodyLimitLive = HttpRouter.middleware(
   (effect) =>
     HttpServerRequest.HttpServerRequest.use((request) => {
-      if (STREAMED_UPLOAD.test(request.url)) return effect
+      if (SELF_LIMITED.test(request.url)) return effect
       const length = request.headers["content-length"]
       if (length === undefined) {
         return request.headers["transfer-encoding"] === undefined

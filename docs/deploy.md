@@ -1,12 +1,12 @@
-# Deploy — Proxmox VM with auto-redeploy
+# Deploy — Docker host with auto-redeploy
 
-How ProjectProject is hosted on a homelab Proxmox box. The pipeline:
+How ProjectProject is hosted on a VM running Docker. The pipeline:
 
 ```
 push to main
    ↓
 GitHub Actions `ci` runs check + tests, then pushes
-ghcr.io/<owner>/projectproject-{app,web}:{sha-<short>,main}
+ghcr.io/<owner>/projectproject-app:{sha-<short>,main}
    ↓
 `nightly` workflow (hourly, gated) promotes the tip of main as :nightly
    ↓
@@ -14,9 +14,9 @@ ghcr.io/<owner>/projectproject-{app,web}:{sha-<short>,main}
    ↓
 each instance pulls the channel its IMAGE_TAG names
    ↓
-docker compose runs `migrations`, then recreates `app` + `web`
+docker compose runs `migrations`, then recreates `app`
    ↓
-nginx-proxy-manager continues to forward your public hostname → `web` :8080
+Caddy keeps serving your public hostname over HTTPS → `app` :3000
 ```
 
 Channels are image tags. `main` is every green push, `nightly` is `main`
@@ -24,26 +24,27 @@ promoted at most once per `NIGHTLY_MIN_GAP_HOURS` (repository variable, default
 2), `stable` and `latest` are a nightly promoted by hand. Promotion preserves
 CI's application layers and stamps the backend image's `APP_VERSION` and OCI
 version label with the release tag. This changes the backend image digest,
-but does not rebuild application code. The web image is retagged unchanged.
+but does not rebuild application code.
 Bug reports therefore identify the installed nightly or stable release;
 `main` builds retain their commit SHA. See [Releasing](#releasing).
 
-No SSH from CI to the homelab. No public ports on the homelab beyond what NPM
-already exposes. Image tags are immutable per commit (`sha-<short>`) so
+One image serves the API and the frontend. No SSH from CI to the host. Image
+tags are immutable per commit (`sha-<short>`) so
 rollbacks are one env var away.
 
 ---
 
 ## One-time setup
 
-### 1. Create a Proxmox VM
+### 1. Create a VM
 
 A small Debian / Ubuntu VM is fine. Suggested baseline:
 
 - 2 vCPU
 - 2 GB RAM (1 GB works for low load)
 - 16 GB disk (more if `data/` will hold many projects)
-- Network bridge to your LAN so NPM can reach it
+- Ports 80 and 443 reachable from the internet, and a DNS record for your
+  hostname pointing at the VM, so Caddy can get a certificate
 
 Install Docker + Compose v2. The official `get.docker.com` script is the
 fastest path:
@@ -61,12 +62,13 @@ sudo mkdir -p /srv/projectproject/data
 sudo chown -R $USER:$USER /srv/projectproject
 ```
 
-Then drop in the compose file and the `.env`:
+Then drop in the compose file, the Caddyfile and the `.env`:
 
 ```sh
 cd /srv/projectproject
 curl -O https://raw.githubusercontent.com/<owner>/projectproject/main/docker-compose.prod.yml
 mv docker-compose.prod.yml compose.yaml
+curl -O https://raw.githubusercontent.com/<owner>/projectproject/main/docker/Caddyfile
 # fetch the env template:
 curl -O https://raw.githubusercontent.com/<owner>/projectproject/main/.env.production.example
 mv .env.production.example .env
@@ -75,9 +77,10 @@ mv .env.production.example .env
 Edit `.env` and fill in:
 
 - `IMAGE_OWNER` — your GitHub username/org (lowercase).
+- `DOMAIN` — the public hostname, for example `projectproject.example.com`.
 - `POSTGRES_PASSWORD` — a strong random string.
 - `BETTER_AUTH_SECRET` — `openssl rand -hex 32`. Required: the backend won't start without it.
-- `BETTER_AUTH_URL` — the public HTTPS URL you'll point at this VM.
+- `BETTER_AUTH_URL` — `https://` plus `DOMAIN`.
 - `INSTANCE_ADMINS` — optional, comma-separated emails of the people who run this instance. They get a Server admin page (account menu → Server admin) listing every account on the server, once their email is verified. It's read at startup: after changing it, recreate the container with `docker compose up -d` (a plain `restart` keeps the old environment).
 - `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` — from your GitHub OAuth app. Sign-in with GitHub is off until both are set.
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` — optional, from a Google OAuth client. Redirect URI: `https://<your-public-host>/api/auth/callback/google`.
@@ -122,8 +125,9 @@ docker compose up -d
 docker compose logs -f app
 ```
 
-You should see the backend listening on `:3000` (inside the compose network)
-and `web` exposing `:8080` on the VM.
+You should see the backend listening on `:3000` (inside the compose network).
+Caddy takes ports 80 and 443, gets a certificate for `DOMAIN` on its first
+request and redirects HTTP to HTTPS; `docker compose logs caddy` shows it.
 
 ### 4. Rebuild the ticket index
 
@@ -156,35 +160,49 @@ Invited users open their invite link (or `/welcome`), sign in with the
 invited email, and land inside the org. Connecting a personal GitHub account
 for branch automation happens later, from the profile page.
 
-### 6. nginx-proxy-manager
+### 6. HTTPS with Caddy
 
-Add a Proxy Host in NPM:
+The `caddy` service is the only thing listening publicly. `docker/Caddyfile`
+compresses responses and forwards every request to `app:3000`; the backend
+routes everything itself, including the frontend. Caddy needs no
+per-route rules: it passes WebSockets (live docs) through, streams server-sent
+events (live project updates) and request bodies (uploads, imports) without
+buffering, and sets no body limit or timeout. The backend caps request bodies
+itself.
 
-- **Domain:** `projectproject.example.com`
-- **Forward Hostname / IP:** the VM's IP
-- **Forward Port:** `8080` (or whatever `WEB_PORT` you chose in `.env`)
-- **Block Common Exploits:** on
-- **Websockets Support:** off (we don't use them yet)
-- **SSL:** Request a Let's Encrypt cert; force SSL.
+Caddy keeps its certificates in the `caddy_data` volume. A `caddy reload`
+closes open WebSockets once; editors reconnect within a second or two.
 
-Set the same Forward Hostname for HTTPS that you put in `BETTER_AUTH_URL`.
-Keep response buffering disabled for `/api/orgs/:orgSlug/projects/:slug/tickets/events` on the outer proxy by honoring `X-Accel-Buffering: no` or setting `proxy_buffering off` for that route.
+**Another proxy in front instead of Caddy** (for example nginx-proxy-manager):
+remove the `caddy` service, publish the app with `ports: ["8080:3000"]`, and
+forward the proxy to that port. The proxy must then:
 
-Project imports upload one archive of up to 2 GiB to `/api/orgs/<org>/project-imports`. The image's nginx allows that on this route only; if a proxy in front (NPM or another) caps request bodies, raise its limit for this host too, for example `client_max_body_size 2g;` in the Proxy Host's custom nginx configuration.
+- pass WebSockets (in nginx-proxy-manager, turn on **Websockets Support**);
+- not buffer responses for `/api/orgs/:orgSlug/projects/:slug/tickets/events`
+  (honor `X-Accel-Buffering: no`, or `proxy_buffering off`);
+- allow 2 GiB request bodies (`client_max_body_size 2g;`), for project imports;
+- close idle upstream connections before the backend does, within 40 seconds
+  (`keepalive_timeout 30s;` on an nginx upstream).
 
 ### Optional: the component gallery
 
 The `gallery` service serves the design system's component gallery
 (`packages/ui/gallery`) as a public static site. It has no backend and no
 login, and it follows the `main` tag whatever `IMAGE_TAG` says, so it always
-shows the latest components. Watchtower updates it like `web`.
+shows the latest components. Watchtower updates it like `app`.
 
-1. Start it: `docker compose up -d gallery`. It listens on `GALLERY_PORT`
-   (default `8081`).
-2. Add an NPM Proxy Host for its own hostname, for example
-   `ui.example.com`, forwarding to the VM's IP on `8081`, with a
-   Let's Encrypt cert and SSL forced. The gallery expects to sit at the root
-   of a hostname, not under a path.
+1. Start it: `docker compose up -d gallery`.
+2. Give it its own hostname, for example `ui.example.com`, by adding a site
+   to the Caddyfile and reloading Caddy with
+   `docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile`:
+
+   ```caddyfile
+   ui.example.com {
+   	reverse_proxy gallery:80
+   }
+   ```
+
+   The gallery expects to sit at the root of a hostname, not under a path.
 
 Each page is also served as Markdown (`/components/badge.md`), indexed by
 `/llms.txt`, so AI tools can read the design system from the same host.
@@ -192,7 +210,7 @@ Each page is also served as Markdown (`/components/badge.md`), indexed by
 ### 7. Verify auto-redeploy
 
 Push any change to `main` (e.g. a comment in a README). Within 5–10
-minutes, Watchtower pulls the new tag and recreates `app` and `web`. Tail
+minutes, Watchtower pulls the new tag and recreates `app`. Tail
 its logs to confirm:
 
 ```sh
@@ -294,12 +312,11 @@ run `pp upgrade`, so a drifted install never runs the wrong tools. See
 
 ## Private image notes
 
-The GitHub Actions workflow pushes to `ghcr.io/<owner>/projectproject-{app,web}`.
-Public visibility is per-package:
+The GitHub Actions workflow pushes to `ghcr.io/<owner>/projectproject-app`
+(and `projectproject-gallery`). Public visibility is per-package:
 
 1. After the first successful CI run, go to your GitHub profile → Packages.
-2. For each of `projectproject-app` and `projectproject-web`, open
-   _Package settings → Change visibility → Public_.
+2. For each package, open _Package settings → Change visibility → Public_.
 
 If you'd rather keep them private, create a Personal Access Token
 (`read:packages` scope), and set up Docker auth on the VM:
@@ -325,7 +342,7 @@ inspect Postgres' health: `docker compose ps postgres`.
 
 **Watchtower never picks up new images.**
 Check the labels: only services with `com.centurylinklabs.watchtower.enable=true`
-are watched (we set this on `app` and `web`). `WATCHTOWER_LABEL_ENABLE`
+are watched (we set this on `app` and `gallery`). `WATCHTOWER_LABEL_ENABLE`
 must be `"true"`. Verify with `docker compose logs watchtower`.
 
 **OAuth callback fails after deploy.**
@@ -337,91 +354,45 @@ be `<BETTER_AUTH_URL>/api/auth/callback/github`.
 That's intended — Drizzle's `migrate` is idempotent. Each migration is
 applied once based on its name; subsequent runs no-op.
 
-## IGNE deployment: TLS and image-owned routes
+## Moving from the bundled nginx to Caddy
 
-`pp.igne.nl` runs on a DigitalOcean VM and terminates origin TLS in the frontend
-container. Its host-mounted `/srv/projectproject/nginx/default.conf` defines
-the HTTP redirect and HTTPS server, loads certificates from `/etc/nginx/certs`, sets the static root to
-`/usr/share/nginx/html`, and includes `/etc/nginx/app.locations` inside the HTTPS
-server block.
+Releases before the single image shipped a separate `projectproject-web` nginx
+image. It is no longer published, so an install keeps serving its last
+frontend until its compose file changes. On each host, once:
 
-Application routes and backend upstream settings belong to the image: `docker/nginx.locations` is copied to `/etc/nginx/app.locations` and `docker/nginx.upstream.conf` is copied to `/etc/nginx/conf.d/upstream.conf` (defining the keepalive `pp_app` upstream used by `app.locations`). Both the default HTTP server and the IGNE HTTPS server use those files. Mount only `/etc/nginx/conf.d/default.conf` (not the whole `/etc/nginx/conf.d` directory) and do not mount a host copy of `app.locations`; otherwise host mounts would hide upstream or routing changes shipped in later images, including OAuth discovery routes. `app.locations` also sets caching: hashed `/assets/` files are `public, immutable` for a year, and `index.html` (which names the current build's assets and carries its build id) is `no-cache`, so a deploy reaches browsers on their next load while unchanged assets stay cached.
-
-### One-time migration of existing IGNE containers
-
-Only perform this after an image containing `docker/nginx.locations` has been
-published. The old image does not provide the include on its own.
-
-1. Back up `/srv/projectproject/compose.override.yaml` and
-   `/srv/projectproject/nginx/`.
-2. Pull the new web image and verify it contains `/etc/nginx/app.locations`.
-3. Remove this volume from the host's `compose.override.yaml`:
-
-   ```yaml
-   - /srv/projectproject/nginx/app.locations:/etc/nginx/app.locations:ro
-   ```
-
-   Keep the TLS `default.conf` and certificate mounts. The host's `default.conf`
-   must still include `/etc/nginx/app.locations` inside its HTTPS server block.
-4. Validate the merged configuration using the new image and recreate only web:
+1. Back up `compose.yaml`, `compose.override.yaml` and `nginx/` in
+   `/srv/projectproject`.
+2. Fetch the new `compose.yaml` and `Caddyfile` (see
+   [step 2](#2-lay-out-srvprojectproject-on-the-vm)) and add `DOMAIN` to
+   `.env`. Remove `WEB_PORT`.
+3. Remove the `web` service from `compose.override.yaml`. Caddy gets its own
+   certificate, so the nginx TLS config and the Let's Encrypt mounts are no
+   longer used. Disable certbot's renewal (`systemctl disable --now
+   certbot.timer`); its webroot challenge is no longer served.
+4. Check that `TRUSTED_PROXY_HOPS` counts the proxies now in front of the
+   backend: 1 with only Caddy. A host where nginx terminated TLS already has 1.
+5. Swap the containers:
 
    ```sh
    cd /srv/projectproject
-   docker compose pull web
-   docker compose run --rm --no-deps web nginx -t
-   docker compose up -d --no-deps web
-   docker compose exec web nginx -t
+   docker compose pull
+   docker compose up -d --remove-orphans
+   docker compose logs caddy
    ```
 
-5. Verify `https://pp.igne.nl/.well-known/oauth-protected-resource/mcp` returns
-   `application/json` with resource `https://pp.igne.nl/mcp`, authorization-server
-   discovery returns JSON, `/mcp` returns an authentication challenge without a
-   token, and the frontend still loads.
+6. Through the public hostname, check that the frontend and a deep link load,
+   a doc stays live, a ticket created elsewhere appears without reloading, an
+   attachment uploads, and `/.well-known/oauth-protected-resource/mcp` returns
+   JSON.
 
-Watchtower updates images, not host-mounted configuration. This one-time mount
-removal allows future route updates to travel with the image. To roll back to an
-older image without the include, restore the backed-up volume mount as well.
+To roll back, restore the backed-up files, set `IMAGE_TAG` to the last release
+before the single image, and run `docker compose up -d --remove-orphans`.
 
-### Updating Nginx
+### Updating Caddy
 
-The web image uses Nginx 1.30.7. Before merging an Nginx upgrade, pause
-Watchtower on each instance so it cannot deploy the image before validation:
-
-```sh
-cd /srv/projectproject
-docker compose stop watchtower
-```
-
-Record the currently deployed web image's `sha-<short>` release tag for rollback
-and back up the IGNE TLS configuration and Compose override. Once the new image
-is published, substitute its release tag below. The existing app must be running
-so Nginx can resolve its upstream during the configuration check.
-
-```sh
-release_tag=sha-REPLACE_WITH_NEW_RELEASE
-IMAGE_TAG=$release_tag docker compose pull web
-IMAGE_TAG=$release_tag docker compose run --rm --no-deps web nginx -v
-IMAGE_TAG=$release_tag docker compose run --rm --no-deps web nginx -t
-```
-
-Expect Nginx 1.30.7 and a successful configuration check. On IGNE this checks
-the actual mounted TLS configuration and certificates. Only then deploy:
-
-```sh
-IMAGE_TAG=$release_tag docker compose up -d --no-deps web
-docker compose exec web nginx -t
-docker compose ps web
-```
-
-Verify HTTPS, sign-in, a frontend deep link, uploads, and the OAuth/MCP checks
-above through the public hostname. If validation fails, keep Watchtower stopped
-and repeat the pull and `up` commands with the previous release tag. After a
-successful rollout, resume Watchtower only when ready to resume automatic
-updates for both app and web; restore the usual `IMAGE_TAG` selection with
-`docker compose up -d --no-deps web`, then `docker compose start watchtower`.
-
-This updates ProjectProject's web container. Nginx Proxy Manager is a separate
-installation and needs its own upgrade on the Proxmox deployment.
+`compose.yaml` pins the Caddy image. Watchtower does not update it. Bump the
+tag, run `docker compose pull caddy && docker compose up -d caddy`, and check
+HTTPS and a live doc.
 
 ## Organization email connections
 
@@ -493,10 +464,9 @@ Attachments are stored in the receiving organization's storage. Without
 storage, or when a file is rejected, the ticket is still filed and lists the
 files that couldn't be stored. A report delivered twice is filed once.
 
-The endpoint allows 30 reports per client IP per hour. Behind
-nginx-proxy-manager plus the bundled nginx, set `TRUSTED_PROXY_HOPS=2` so the
-limit applies to the real client rather than the proxy. That setting trusts the
-address nginx-proxy-manager adds, so `WEB_PORT` must only be reachable from
-nginx-proxy-manager: bind it to loopback when both run on the same host, or
-firewall it to the proxy's address. A caller that can reach `WEB_PORT`
-directly could otherwise choose the address it is rate-limited under.
+The endpoint allows 30 reports per client IP per hour. `TRUSTED_PROXY_HOPS` is
+the number of proxies in front of the backend: 1 behind the bundled Caddy, so
+the limit applies to the real client rather than the proxy. With another proxy
+in front of Caddy, set it to 2 and make Caddy reachable only from that proxy. A
+caller that can reach a trusted hop directly could otherwise choose the address
+it is rate-limited under.
