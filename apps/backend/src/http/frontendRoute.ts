@@ -1,6 +1,5 @@
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
-import * as FileSystem from "effect/FileSystem"
 import {
   HttpRouter,
   HttpServerError,
@@ -10,9 +9,8 @@ import {
 } from "effect/http"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
-import * as Path from "effect/Path"
 
-const SERVER_PATH = /^\/+(api|mcp)(\/|$)/iu
+const SERVER_PATH = /^\/(api|mcp)(\/|\?|$)/u
 const IMMUTABLE = "public, max-age=31536000, immutable"
 
 const notFound = (request: HttpServerRequest.HttpServerRequest) =>
@@ -24,13 +22,6 @@ export const FrontendRouteLive = Layer.unwrap(
   Effect.gen(function* () {
     const root = yield* Config.option(Config.String("FRONTEND_DIR"))
     if (Option.isNone(root)) return Layer.empty
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    if (!(yield* fs.exists(path.join(root.value, "index.html")))) {
-      return yield* Effect.die(
-        new Error(`FRONTEND_DIR has no index.html: ${root.value}`)
-      )
-    }
     const serve = yield* HttpStaticServer.make({
       root: root.value,
       index: undefined

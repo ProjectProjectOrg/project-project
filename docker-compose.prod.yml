@@ -76,7 +76,7 @@ services:
       app:
         condition: service_healthy
     environment:
-      DOMAIN: ${DOMAIN}
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
     ports:
       - "80:80"
       - "443:443"
@@ -94,8 +94,6 @@ services:
   gallery:
     image: ${REGISTRY:-ghcr.io}/${IMAGE_OWNER}/projectproject-gallery:${GALLERY_TAG:-main}
     restart: unless-stopped
-    ports:
-      - "${GALLERY_PORT:-8081}:80"
     labels:
       com.centurylinklabs.watchtower.enable: "true"
 

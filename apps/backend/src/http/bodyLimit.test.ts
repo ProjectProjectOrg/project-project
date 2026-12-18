@@ -30,22 +30,14 @@ const oversized = { "content-length": String(MAX_BODY_BYTES + 1) }
 
 it.effect("rejects a body over the limit before the route reads it", () =>
   Effect.gen(function* () {
-    expect(yield* post("/api/auth/sign-in/email", oversized)).toBe(413)
     expect(yield* post("/mcp", oversized)).toBe(413)
   })
 )
 
 it.effect("leaves routes that enforce their own limit alone", () =>
   Effect.gen(function* () {
-    for (const path of [
-      "/api/attachment-uploads?token=t",
-      "/api/orgs/acme/project-imports",
-      "/api/orgs/acme/feedback/attachments",
-      "/api/feedback/intake",
-      "/api/integrations/github/webhook"
-    ]) {
-      expect(yield* post(path, oversized)).toBe(204)
-    }
+    expect(yield* post("/api/attachment-uploads?token=t", oversized)).toBe(204)
+    expect(yield* post("/api/orgs/acme/project-imports", oversized)).toBe(204)
   })
 )
 

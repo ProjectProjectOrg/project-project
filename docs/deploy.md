@@ -126,8 +126,8 @@ docker compose logs -f app
 ```
 
 You should see the backend listening on `:3000` (inside the compose network).
-Caddy takes ports 80 and 443, gets a certificate for `DOMAIN` on its first
-request and redirects HTTP to HTTPS; `docker compose logs caddy` shows it.
+Caddy takes ports 80 and 443, gets a certificate for `DOMAIN` when it starts
+and redirects HTTP to HTTPS; `docker compose logs caddy` shows it.
 
 ### 4. Rebuild the ticket index
 
@@ -171,7 +171,8 @@ buffering, and sets no body limit or timeout. The backend caps request bodies
 itself.
 
 Caddy keeps its certificates in the `caddy_data` volume. A `caddy reload`
-closes open WebSockets once; editors reconnect within a second or two.
+closes open WebSockets once; editors reconnect within a second or two. While
+`app` restarts (an update or a migration), pages answer 502 for those seconds.
 
 **Another proxy in front instead of Caddy** (for example nginx-proxy-manager):
 remove the `caddy` service, publish the app with `ports: ["8080:3000"]`, and
@@ -467,6 +468,8 @@ files that couldn't be stored. A report delivered twice is filed once.
 The endpoint allows 30 reports per client IP per hour. `TRUSTED_PROXY_HOPS` is
 the number of proxies in front of the backend: 1 behind the bundled Caddy, so
 the limit applies to the real client rather than the proxy. With another proxy
-in front of Caddy, set it to 2 and make Caddy reachable only from that proxy. A
-caller that can reach a trusted hop directly could otherwise choose the address
-it is rate-limited under.
+in front of Caddy, set it to 2, tell Caddy to keep that proxy's
+`X-Forwarded-For` by adding `servers { trusted_proxies static <proxy address> }`
+to the Caddyfile's global options, and make Caddy reachable only from that
+proxy. A caller that can reach a trusted hop directly could otherwise choose
+the address it is rate-limited under.

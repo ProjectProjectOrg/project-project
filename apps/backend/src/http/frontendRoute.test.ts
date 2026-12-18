@@ -3,7 +3,6 @@ import * as BunServices from "@effect/platform-bun/BunServices"
 import { it } from "@effect/vitest"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
 import { HttpRouter } from "effect/http"
 import * as Layer from "effect/Layer"
@@ -71,18 +70,8 @@ it.effect("serves the shell uncached for every app path", () =>
 it.effect("leaves api and mcp paths to the server", () =>
   Effect.gen(function* () {
     const get = yield* frontend(BUILT)
-    for (const path of ["/api", "/api/nope", "/API/nope", "/mcp/sse"]) {
+    for (const path of ["/api", "/api/nope", "/mcp?x=1", "/mcp/sse"]) {
       expect((yield* get(path)).status).toBe(404)
     }
-  }).pipe(Effect.scoped)
-)
-
-it.effect("refuses to start without an index.html", () =>
-  Effect.gen(function* () {
-    const exit = yield* frontend({ "assets/app-abc.js": "" }).pipe(
-      Effect.flatMap((get) => get("/")),
-      Effect.exit
-    )
-    expect(Exit.isFailure(exit)).toBe(true)
   }).pipe(Effect.scoped)
 )
