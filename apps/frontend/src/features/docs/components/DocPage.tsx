@@ -27,6 +27,7 @@ import { DocPresenceStack } from "@/features/docs/components/DocPresenceStack"
 import { DocProperties } from "@/features/docs/components/DocProperties"
 import { DocSubpages } from "@/features/docs/components/DocSubpages"
 import { DocTitle } from "@/features/docs/components/DocTitle"
+import { docBeingCreated } from "@/features/docs/lib/createUntitledDoc"
 import { orgMembers, orgRequest } from "@/features/organizations/atoms/orgs"
 import {
   useProject,
@@ -120,6 +121,9 @@ function DocView({ doc }: Readonly<{ doc: Doc }>) {
           }
         }
       : undefined
+  const [created] = useState(
+    () => docBeingCreated(doc.id) ?? Promise.resolve(true)
+  )
   const scheme = window.location.protocol === "https:" ? "wss" : "ws"
   const [editedAt, setEditedAt] = useState<Date | null>(null)
   const [here, setHere] = useState<ReadonlyArray<AvatarSubject>>([])
@@ -204,6 +208,7 @@ function DocView({ doc }: Readonly<{ doc: Doc }>) {
             >
               {userId === undefined ? null : (
                 <DocRoomEditor
+                  created={created}
                   url={`${scheme}://${window.location.host}/api/orgs/${orgSlug}/projects/${slug}/docs/${doc.id}/room`}
                   initialRoom={room}
                   userId={userId}

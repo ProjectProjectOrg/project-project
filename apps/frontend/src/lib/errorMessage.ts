@@ -372,7 +372,8 @@ const messages: Messages = {
   DocConflict: ({ kind }) =>
     ({
       into_itself: m.project_docs_error_into_itself,
-      too_deep: m.project_docs_error_too_deep
+      too_deep: m.project_docs_error_too_deep,
+      id_taken: m.project_docs_error_id_taken
     })[kind](),
   LibraryConflict: ({ kind }) =>
     kind === "key_taken" ? m.templates_error_key_taken() : m.error_unknown(),

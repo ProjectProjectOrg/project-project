@@ -1,4 +1,4 @@
-import { RegistryContext, useAtomValue } from "@effect/atom-react"
+import { RegistryContext, useAtom, useAtomValue } from "@effect/atom-react"
 import { ProjectPolicy } from "@pp/access/policies"
 import { DocId, DocTitle, type DocTree, type Project } from "@pp/shared"
 import { Button } from "@pp/ui/button"
@@ -18,6 +18,7 @@ import { useContext, useRef, useState, type ReactNode } from "react"
 import { fireMutation } from "@/api/viewMutation"
 import {
   docsFor,
+  docsNotice,
   docsRequest,
   moveDoc,
   renameDoc,
@@ -135,7 +136,7 @@ function useDocsTreeState(req: DocsRequest, docs: DocTree) {
   const activeId = Option.getOrNull(decodeDocId(params.id))
   const [toggled, setToggled] = useState<ReadonlyMap<DocId, boolean>>(new Map())
   const [renaming, setRenaming] = useState<DocsRenaming | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setNotice] = useAtom(docsNotice(req))
   const opened = new Set(
     activeId === null
       ? []
@@ -181,9 +182,8 @@ function useDocsTreeState(req: DocsRequest, docs: DocTree) {
       )
     },
     createDoc: (parentId) => {
-      setNotice(null)
       if (parentId !== null) open(parentId)
-      void create({ ...req.params, parentId }).then(setNotice)
+      void create({ ...req.params, parentId })
     },
     move: (id, parentId) => {
       setNotice(null)

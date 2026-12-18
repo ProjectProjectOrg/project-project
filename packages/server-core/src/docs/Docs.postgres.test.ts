@@ -11,7 +11,7 @@ import * as BunServices from "@effect/platform-bun/BunServices"
 import { PgClient } from "@effect/sql-pg"
 import { it } from "@effect/vitest"
 import { DbLive, migrationsFolder } from "@pp/db"
-import { CurrentUser, DocConflict, ProjectScope } from "@pp/shared"
+import { CurrentUser, DocConflict, DocId, ProjectScope } from "@pp/shared"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -19,6 +19,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Redacted from "effect/Redacted"
+import * as Schema from "effect/Schema"
 import * as TestClock from "effect/testing/TestClock"
 import { Pool } from "pg"
 import { afterAll, beforeAll, describe, expect } from "vitest"
@@ -29,6 +30,7 @@ import * as Markdown from "../markdown/Markdown"
 import * as Docs from "./Docs"
 
 const databaseUrl = process.env.PROJECTPROJECT_TEST_DATABASE_URL
+const chosen = Schema.decodeSync(DocId)("chosen01")
 
 describe.skipIf(!databaseUrl)("Docs", () => {
   const id = randomUUID()
@@ -141,6 +143,32 @@ describe.skipIf(!databaseUrl)("Docs", () => {
             ].join("\n")
           )
           expect(yield* docs.get(created.id)).toEqual(created)
+        })
+      )
+  )
+
+  it.effect(
+    "creates a doc under the id its creator chose, and refuses an id that's taken",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const created = yield* docs.create({
+            id: chosen,
+            parentId: null,
+            title: "Chosen",
+            content: ""
+          })
+          expect(created.id).toBe(chosen)
+          const error = yield* Effect.flip(
+            docs.create({
+              id: chosen,
+              parentId: null,
+              title: "Again",
+              content: ""
+            })
+          )
+          expect(error).toEqual(new DocConflict({ kind: "id_taken" }))
         })
       )
   )

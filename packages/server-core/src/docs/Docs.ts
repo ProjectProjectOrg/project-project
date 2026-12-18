@@ -264,18 +264,30 @@ const make = Effect.gen(function* () {
     )
   })
 
+  const idTaken = (projectId: string, id: DocId) =>
+    db
+      .select({ docId: docIndex.docId })
+      .from(docIndex)
+      .where(and(eq(docIndex.projectId, projectId), eq(docIndex.docId, id)))
+      .pipe(
+        Effect.orDie,
+        Effect.map((rows) => rows.length > 0)
+      )
+
   const unusedId = (projectId: string) =>
     Effect.gen(function* () {
       while (true) {
         const id = yield* newId
-        const [taken] = yield* db
-          .select({ docId: docIndex.docId })
-          .from(docIndex)
-          .where(and(eq(docIndex.projectId, projectId), eq(docIndex.docId, id)))
-          .pipe(Effect.orDie)
-        if (taken === undefined) return id
+        if (!(yield* idTaken(projectId, id))) return id
       }
     })
+
+  const claimId = (projectId: string, id: DocId) =>
+    Effect.flatMap(idTaken(projectId, id), (taken) =>
+      taken
+        ? Effect.fail(new DocConflict({ kind: "id_taken" }))
+        : Effect.succeed(id)
+    )
 
   const indexed = (projectId: string, id: DocId) =>
     db
@@ -484,6 +496,10 @@ const make = Effect.gen(function* () {
   const create = Effect.fn("Docs.create")(function* (input: CreateDocInput) {
     return yield* locked((project) =>
       Effect.gen(function* () {
+        const id =
+          input.id === undefined
+            ? yield* unusedId(project.projectId)
+            : yield* claimId(project.projectId, input.id)
         const parent =
           input.parentId === null
             ? null
@@ -491,7 +507,6 @@ const make = Effect.gen(function* () {
         const docPath = yield* freePath(project, parent, docSlug(input.title))
         if (!fits(docPath, []))
           return yield* new DocConflict({ kind: "too_deep" })
-        const id = yield* unusedId(project.projectId)
         const file = docFile(project, docPath)
         const createdBy = (yield* CurrentUser).id
         const now = DateTime.toDateUtc(yield* DateTime.now)

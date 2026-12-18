@@ -507,6 +507,7 @@
   "project_docs_empty": "No pages yet",
   "project_docs_error_into_itself": "A page can't move under itself or its subpages",
   "project_docs_error_too_deep": "Pages nest at most three levels deep",
+  "project_docs_error_id_taken": "Couldn't create the page. Try again",
   "project_docs_expand": "Show subpages of {title}",
   "project_docs_home_earlier": "Earlier",
   "project_docs_home_edited": "Edited {when}",

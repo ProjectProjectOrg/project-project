@@ -28,13 +28,11 @@ export function DocSubpages({
   const createDoc = useCreateDoc()
   const now = useNow()
   const [open, setOpen] = useState(true)
-  const [failure, setFailure] = useState<string | null>(null)
   if (!Result.isSuccess(result)) return null
   const subpages = childrenOf(result.value, id)
   const canAdd = canEdit && canHaveSubpages(result.value, id)
   if (subpages.length === 0) return null
-  const add = () =>
-    void createDoc({ orgSlug, slug, parentId: id }).then(setFailure)
+  const add = () => void createDoc({ orgSlug, slug, parentId: id })
   return (
     <Disclosure
       open={open}
@@ -68,14 +66,6 @@ export function DocSubpages({
           </Button>
         )}
       </div>
-      {failure && (
-        <p
-          role="alert"
-          className="pt-2 pl-(--subpage-edge) text-body text-destructive"
-        >
-          {failure}
-        </p>
-      )}
       <DisclosurePanel>
         <ListHoverScope className="pt-2 [--list-lead-gap:var(--list-row-gap)] [--list-lead:0px]">
           <div data-native-menu className={listGridClassName}>

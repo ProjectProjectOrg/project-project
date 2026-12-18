@@ -74,7 +74,6 @@ export function DocsHome() {
   const result = useAtomValue(docsFor(docsRequest(orgSlug, slug)))
   const canWrite = ProjectPolicy.canWriteDocs(useProjectActor())
   const createDoc = useCreateDoc()
-  const [failure, setFailure] = useState<string | null>(null)
   const tree = Result.isSuccess(result) ? result.value : noDocs
   const empty = Result.isSuccess(result) && tree.docs.length === 0
   const pinned = tree.docs
@@ -85,10 +84,7 @@ export function DocsHome() {
       variant="secondary"
       size="sm"
       leadingIcon={Plus}
-      onClick={() => {
-        setFailure(null)
-        void createDoc({ orgSlug, slug, parentId: null }).then(setFailure)
-      }}
+      onClick={() => void createDoc({ orgSlug, slug, parentId: null })}
     >
       {m.project_docs_new_doc()}
     </Button>
@@ -106,11 +102,6 @@ export function DocsHome() {
           {empty ? newPage : null}
         </div>
       </PageHeader>
-      {failure && (
-        <p role="alert" className="text-body text-destructive">
-          {failure}
-        </p>
-      )}
       {pinned.length > 0 ? (
         <section className="flex flex-col gap-2">
           <h2 className="px-1 text-caption text-muted-foreground">
