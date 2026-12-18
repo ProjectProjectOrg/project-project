@@ -1,5 +1,6 @@
 import type {
   CreateDocInput,
+  Doc,
   DocId,
   DocSummary,
   DocTextHit,
@@ -12,10 +13,11 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { Api } from "@/api/Api"
 import { Keys, projectScope } from "@/api/keys"
-import { query } from "@/api/query"
+import { preloadQuery, query } from "@/api/query"
 import { viewMutation } from "@/api/viewMutation"
 import { withDoc, withoutDoc } from "@/features/docs/lib/docTree"
 
@@ -82,33 +84,41 @@ export const docFor = Atom.family((req: DocRequest) =>
   Atom.optimistic(docQuery(req))
 )
 
-export type CreateDocCommand = Readonly<{
-  payload: CreateDocInput
-  prediction: Readonly<{ id: DocId }>
-}>
+// A doc being created opens from what the client already knows, instead of
+// asking the server for a doc it doesn't have yet.
+export const seedDoc = (
+  registry: AtomRegistry.AtomRegistry,
+  req: DocRequest,
+  doc: Doc
+) => preloadQuery(registry, docQuery(req), doc, { fresh: true })
+
+// What went wrong with the last change to a project's docs, shown in its
+// docs sidebar.
+export const docsNotice = Atom.family((_req: DocsRequest) =>
+  Atom.make<string | null>(null).pipe(Atom.keepAlive)
+)
 
 const summaryOf = ({ id, parentId, title, updatedAt, pinned }: DocSummary) =>
   ({ id, parentId, title, updatedAt, pinned }) satisfies DocSummary
 
-export const createDoc = Atom.family((req: DocsRequest) =>
+type DocKey = Readonly<{ req: DocsRequest; id: DocId }>
+
+export const createDoc = Atom.family(({ req, id }: DocKey) =>
   viewMutation(docsFor(req), {
     name: "createDoc",
-    predict: (tree, { payload, prediction }: CreateDocCommand) =>
+    predict: (tree, input: Omit<CreateDocInput, "id">) =>
       withDoc(tree, {
-        id: prediction.id,
-        parentId: payload.parentId,
-        title: payload.title,
+        id,
+        parentId: input.parentId,
+        title: input.title,
         updatedAt: DateTime.toDateUtc(DateTime.nowUnsafe()),
         pinned: false
       }),
     call: (client, input) =>
-      client.docs.create({ params: req.params, payload: input.payload }),
-    confirm: (tree, created, input) =>
-      withDoc(withoutDoc(tree, input.prediction.id), summaryOf(created))
+      client.docs.create({ params: req.params, payload: { ...input, id } }),
+    confirm: (tree, created) => withDoc(tree, summaryOf(created))
   })
 )
-
-type DocKey = Readonly<{ req: DocsRequest; id: DocId }>
 
 const docAndPins = (req: DocsRequest, id: DocId) => [
   Keys.doc(docsScope(req), id),

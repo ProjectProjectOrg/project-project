@@ -27,6 +27,7 @@ type Member = Parameters<typeof DocPresence>[0]["members"][number]
 
 export function DocRoomEditor({
   url,
+  created,
   initialRoom,
   userId,
   members,
@@ -36,6 +37,7 @@ export function DocRoomEditor({
   makeTicket
 }: Readonly<{
   url: string
+  created: Promise<boolean>
   initialRoom: DocRoomSnapshot | null
   userId: string
   members: ReadonlyArray<Member>
@@ -54,6 +56,7 @@ export function DocRoomEditor({
       <RoomEditor
         key={mount}
         url={url}
+        created={created}
         initialRoom={mount === 0 ? initialRoom : null}
         userId={userId}
         members={members}
@@ -75,6 +78,7 @@ export function DocRoomEditor({
 
 function RoomEditor({
   url,
+  created,
   initialRoom,
   userId,
   members,
@@ -86,6 +90,7 @@ function RoomEditor({
   onSynced
 }: Readonly<{
   url: string
+  created: Promise<boolean>
   initialRoom: DocRoomSnapshot | null
   userId: string
   members: ReadonlyArray<Member>
@@ -132,23 +137,34 @@ function RoomEditor({
 
   useEffect(() => {
     if (collab === null) return undefined
-    return connectDocRoom({
-      url,
-      doc,
-      collab,
-      presence: { userId },
-      initialGeneration: initial.generation,
-      onStatus: (next) => {
-        setStatus(next)
-        if (next.kind !== "synced") return
-        setCanWrite(next.canWrite)
-        synced(
-          editor?.getEditorState().read(() => $getRoot().getTextContent()) ?? ""
-        )
-      },
-      onReload: reload
+    let disconnect: (() => void) | null = null
+    let unmounted = false
+    // A new doc's room opens once the server has the doc.
+    void created.then((exists) => {
+      if (!exists || unmounted) return
+      disconnect = connectDocRoom({
+        url,
+        doc,
+        collab,
+        presence: { userId },
+        initialGeneration: initial.generation,
+        onStatus: (next) => {
+          setStatus(next)
+          if (next.kind !== "synced") return
+          setCanWrite(next.canWrite)
+          synced(
+            editor?.getEditorState().read(() => $getRoot().getTextContent()) ??
+              ""
+          )
+        },
+        onReload: reload
+      })
     })
-  }, [collab, doc, editor, initial.generation, url, userId])
+    return () => {
+      unmounted = true
+      disconnect?.()
+    }
+  }, [collab, created, doc, editor, initial.generation, url, userId])
 
   const ready = hasInitialRoom || status.kind === "synced"
   useEffect(() => {

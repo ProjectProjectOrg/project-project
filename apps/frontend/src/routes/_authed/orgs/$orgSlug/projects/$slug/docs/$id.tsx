@@ -9,6 +9,7 @@ import { Crumb } from "@/components/shell/crumb"
 import { docFor, docRequest, roomSnapshot } from "@/features/docs/atoms/docs"
 import { preloadDocRoomEditor } from "@/features/docs/components/DeferredDocRoomEditor"
 import { DocPage } from "@/features/docs/components/DocPage"
+import { docBeingCreated } from "@/features/docs/lib/createUntitledDoc"
 import { m } from "@/paraglide/messages"
 
 const decodeDocId = Schema.decodeUnknownSync(DocId)
@@ -29,16 +30,21 @@ export const Route = createFileRoute(
     const signal = abortController.signal
     const doc = docFor(docRequest(orgSlug, slug, id))
     registry.mount(doc)()
+    // A doc still being created has no room on the server yet; its editor
+    // starts empty and joins the room once the doc exists.
+    const creating = docBeingCreated(id) !== undefined
     const [, , room] = await Promise.all([
       preloadDocRoomEditor(),
       Effect.runPromiseExit(Registry.getResult(registry, doc), { signal }),
-      Effect.runPromiseExit(
-        Registry.getResult(registry, roomSnapshot(orgSlug, slug, id)),
-        { signal }
-      )
+      creating
+        ? null
+        : Effect.runPromiseExit(
+            Registry.getResult(registry, roomSnapshot(orgSlug, slug, id)),
+            { signal }
+          )
     ])
     return {
-      room: Exit.isSuccess(room) ? room.value : null,
+      room: room !== null && Exit.isSuccess(room) ? room.value : null,
       crumb: [
         Crumb.static({
           label: m.project_docs_title(),

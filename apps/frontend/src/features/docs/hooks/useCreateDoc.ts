@@ -11,5 +11,5 @@ export function useCreateDoc() {
   const registry = useContext(RegistryContext)
   const navigate = useNavigate()
   return (target: NewDocTarget) =>
-    createUntitledDoc(registry, target, (to) => void navigate({ to }))
+    createUntitledDoc(registry, target, (to) => navigate({ to }))
 }

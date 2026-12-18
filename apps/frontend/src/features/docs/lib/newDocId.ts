@@ -5,7 +5,7 @@ const ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
 
 const decodeDocId = Schema.decodeUnknownSync(DocId)
 
-export const pendingDocId = () =>
+export const newDocId = () =>
   decodeDocId(
     Array.from(
       crypto.getRandomValues(new Uint8Array(8)),

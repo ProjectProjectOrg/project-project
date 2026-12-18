@@ -87,6 +87,10 @@ export const Doc = Schema.Struct({
 export type Doc = typeof Doc.Type
 
 export const CreateDocInput = Schema.Struct({
+  id: Schema.optional(DocId).annotate({
+    description:
+      "The new doc's id, when the caller picks it. Omit it to get a fresh one."
+  }),
   parentId: ParentId,
   title: DocTitle,
   content: Schema.String
