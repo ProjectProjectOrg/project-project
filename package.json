@@ -44,8 +44,8 @@
     "@shadcn/lint": "0.2.5",
     "@tanstack/oracles": "0.0.1",
     "@types/node": "^22.10.0",
-    "bun": "1.4.5-canary.20261120.1",
-    "bun-types": "1.4.5-canary.20261120T140927",
+    "bun": "1.5.0",
+    "bun-types": "1.5.0",
     "effect": "4.2.1",
     "fast-check": "4.11.0",
     "portless": "0.18.0",
@@ -58,11 +58,11 @@
   "overrides": {
     "@better-auth/oauth-provider": "1.7.17",
     "@effect/platform-node-shared": "4.2.1",
-    "bun-types": "1.4.5-canary.20261120T140927"
+    "bun-types": "1.5.0"
   },
   "engines": {
-    "bun": ">=1.4.4",
+    "bun": ">=1.5.0",
     "node": "^22.18.0 || >=24.11.0"
   },
-  "packageManager": "bun@1.4.4"
+  "packageManager": "bun@1.5.0"
 }

@@ -9,7 +9,7 @@
 # and the source layout is small enough that this stays fast. If startup
 # ever becomes an issue, swap to `bun build --compile` here.
 
-FROM oven/bun:1.4.4-slim AS bun
+FROM oven/bun:1.5.0-slim AS bun
 
 FROM node:24.15.0-bookworm-slim AS prune
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
@@ -31,7 +31,7 @@ COPY --from=prune /app/out/json/ ./
 # drifts from package.jsons.
 RUN bun install --frozen-lockfile --production --omit=peer --filter @pp/backend
 
-FROM oven/bun:1.4.4-alpine AS runtime
+FROM oven/bun:1.5.0-alpine AS runtime
 WORKDIR /app
 
 # docker-compose.prod.yml and docs/deploy.md run the backend from packages/backend.
