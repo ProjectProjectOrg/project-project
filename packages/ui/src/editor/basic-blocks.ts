@@ -16,8 +16,10 @@ import {
   $createCalloutNode,
   $isCalloutNode
 } from "@pp/editor-schema/callout-node"
+import { DetailsNode, $isDetailsNode } from "@pp/editor-schema/details-node"
 import {
   $copyNode,
+  $create,
   $createParagraphNode,
   $getSelection,
   $isParagraphNode,
@@ -26,6 +28,7 @@ import {
 } from "lexical"
 
 import {
+  ChevronRight,
   Heading1,
   Heading2,
   Heading3,
@@ -66,6 +69,7 @@ export type BasicBlockKind =
   | "code"
   | "quote"
   | "callout"
+  | "toggle"
   | "divider"
   | "table"
   // A template's {{hint}} placeholder (block definitions only).
@@ -86,6 +90,7 @@ export const BASIC_BLOCK_KINDS: ReadonlyArray<BasicBlockKind> = [
   "code",
   "quote",
   "callout",
+  "toggle",
   "divider",
   "table"
 ]
@@ -104,6 +109,7 @@ export const BASIC_BLOCK_ICONS: Readonly<Record<BasicBlockKind, IconType>> = {
   code: SquareCode,
   quote: TextQuote,
   callout: Info,
+  toggle: ChevronRight,
   divider: Minus,
   table: Table2,
   hint: TextCursorInput
@@ -158,6 +164,22 @@ function $wrapInCallout() {
   callout.append(...lines)
 }
 
+// The selected lines, moved into a new toggle: the first one its summary
+// (an empty one when it isn't a line of text), the rest under it.
+function $wrapInToggle() {
+  const selection = $getSelection()
+  if (!$isRangeSelection(selection)) return
+  const lines = [
+    ...new Set(selection.getNodes().map((node) => node.getTopLevelElement()))
+  ].filter((line) => line !== null)
+  const [first] = lines
+  if (first === undefined || lines.some($isDetailsNode)) return
+  const toggle = $create(DetailsNode)
+  first.insertBefore(toggle)
+  if (!$isParagraphNode(first)) toggle.append($createParagraphNode())
+  toggle.append(...lines)
+}
+
 // A {{hint}} with its words selected, so typing replaces them.
 function $insertHint(text: string) {
   const selection = $getSelection()
@@ -194,6 +216,9 @@ export function $insertBasicBlock(
       return
     case "callout":
       $wrapInCallout()
+      return
+    case "toggle":
+      $wrapInToggle()
       return
     case "code":
       if ($isRangeSelection(selection))

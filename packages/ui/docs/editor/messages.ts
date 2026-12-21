@@ -135,6 +135,8 @@ const en = {
   editor_callout_color_clear: "No colour",
   editor_slash_basic_quote: "Quote",
   editor_slash_basic_callout: "Callout",
+  editor_slash_basic_toggle: "Toggle",
+  editor_toggle_aria: "Show or hide",
   editor_slash_basic_table: "Table",
   editor_slash_copy_hint: "⌥↵ copy",
   editor_slash_empty: "No sections match '/{query}'",

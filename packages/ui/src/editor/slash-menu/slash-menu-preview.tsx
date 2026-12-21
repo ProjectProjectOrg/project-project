@@ -23,6 +23,7 @@ export const BASIC_LITERALS: Readonly<Record<BasicBlockKind, string>> = {
   code: "```",
   quote: ">",
   callout: "<callout>",
+  toggle: "<details>",
   divider: "---",
   table: "| |",
   hint: "{{ }}"
@@ -51,6 +52,8 @@ const basicSample = (kind: BasicBlockKind, label: string) => {
       return `> ${label}`
     case "callout":
       return `<callout>\n\n${label}\n\n</callout>`
+    case "toggle":
+      return `<details>\n<summary>${label}</summary>\n\n${label}\n\n</details>`
     case "divider":
       return `${label}\n\n---\n\n${label}`
     case "table":

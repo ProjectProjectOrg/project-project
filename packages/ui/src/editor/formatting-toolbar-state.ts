@@ -5,6 +5,7 @@ import { $isHeadingNode, $isQuoteNode } from "@lexical/rich-text"
 import { $isTableCellNode, $isTableSelection } from "@lexical/table"
 import { $getNearestNodeOfType, IS_APPLE } from "@lexical/utils"
 import { $isCalloutNode } from "@pp/editor-schema/callout-node"
+import { $isDetailsNode } from "@pp/editor-schema/details-node"
 import {
   $getSelection,
   $isParagraphNode,
@@ -93,6 +94,7 @@ export function $blockOf(selection: RangeSelection) {
       } satisfies Readonly<Record<string, BasicBlockKind>>
     )[top.getTag()]
   if ($isCalloutNode(top)) return "callout"
+  if ($isDetailsNode(top)) return "toggle"
   if ($isQuoteNode(top)) return "quote"
   if ($isCodeNode(top)) return "code"
   return null

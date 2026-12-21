@@ -32,6 +32,7 @@ const BASIC_ALIASES: Record<BasicBlockKind, ReadonlyArray<string>> = {
   code: ["fence", "snippet"],
   quote: ["blockquote"],
   callout: ["note", "tip", "warning", "alert", "admonition"],
+  toggle: ["details", "collapse", "collapsible", "expand", "summary"],
   divider: ["hr", "rule", "separator"],
   table: ["grid"],
   hint: ["placeholder", "prompt"]

@@ -17,3 +17,17 @@ it("reads a callout for rendering, with its icon and colour", () => {
     children: [{ type: "paragraph", children: [{ value: "Launch first." }] }]
   })
 })
+
+it("reads a toggle for rendering as details with its summary", () => {
+  const processor = unified().use(remarkParse).use(markdownPlugins)
+  const tree = processor.parse(
+    "<details>\n<summary>Full log</summary>\n\nEROFS\n\n</details>"
+  )
+  expect(tree.children[0]).toMatchObject({
+    data: { hName: "details" },
+    children: [
+      { data: { hName: "summary" }, children: [{ value: "Full log" }] },
+      { type: "paragraph", children: [{ value: "EROFS" }] }
+    ]
+  })
+})

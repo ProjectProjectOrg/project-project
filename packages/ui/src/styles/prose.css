@@ -182,6 +182,20 @@
     transition: none;
   }
 }
+/* A key in the text (editor-schema kbd-node.ts), drawn like the app's own
+   shortcut keys (components/kbd.tsx): a tint of the text with a glow along
+   its bottom edge. On the baseline, trimmed like inline code. */
+.prose-md kbd {
+  text-box: trim-both cap alphabetic;
+  padding: 0.32em 0.45em;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 0.82em;
+  font-weight: 500;
+  background: color-mix(in oklab, currentColor 8%, transparent);
+  box-shadow: inset 0 -1px 2px var(--kbd-glow);
+  white-space: nowrap;
+}
 /* Inline code is text: it shares the line's baseline. Its box is trimmed
    to the capitals and baseline, so the padding is even around the glyphs
    instead of the mono font's deep descent weighing the bottom down. */
@@ -476,6 +490,75 @@ html.dark .prose-md {
 }
 @media (prefers-reduced-motion: reduce) {
   .prose-md [data-callout-color] {
+    transition: none;
+  }
+}
+/* A toggle (editor-schema details-node.ts): its first line, the summary,
+ * after a chevron that shows or hides the rest (details-editing-extension
+ * .ts). The read view's is the browser's own details element. */
+.prose-md .details,
+.prose-md details {
+  position: relative;
+  padding-left: 26px;
+}
+.prose-md .details > * {
+  margin-top: 0;
+}
+.prose-md .details > :not([data-details-toggle]) + * {
+  margin-top: 6px;
+}
+.prose-md .details:not([data-open]) > * + * + * {
+  display: none;
+}
+.prose-md details > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.prose-md details > summary::-webkit-details-marker {
+  display: none;
+}
+.prose-md details > * + * {
+  margin-top: 6px;
+}
+.prose-md [data-details-toggle],
+.prose-md details > summary::before {
+  position: absolute;
+  top: calc((1lh - 22px) / 2);
+  left: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition:
+    background-color 120ms,
+    rotate 120ms;
+}
+.prose-md details > summary::before {
+  content: "";
+  background: currentColor;
+  mask: var(--toggle-chevron) center / 16px no-repeat;
+}
+.prose-md [data-details-toggle]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  mask: var(--toggle-chevron) center / 16px no-repeat;
+}
+.prose-md [data-details-toggle]:hover {
+  background-color: var(--surface-2);
+}
+.prose-md .details[data-open] > [data-details-toggle],
+.prose-md details[open] > summary::before {
+  rotate: 90deg;
+}
+.prose-md {
+  --toggle-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E");
+}
+@media (prefers-reduced-motion: reduce) {
+  .prose-md [data-details-toggle],
+  .prose-md details > summary::before {
     transition: none;
   }
 }

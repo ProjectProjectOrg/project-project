@@ -140,6 +140,8 @@ export const editorMessages = {
   editor_callout_color_clear: m.editor_callout_color_clear,
   editor_slash_basic_quote: m.editor_slash_basic_quote,
   editor_slash_basic_callout: m.editor_slash_basic_callout,
+  editor_slash_basic_toggle: m.editor_slash_basic_toggle,
+  editor_toggle_aria: m.editor_toggle_aria,
   editor_slash_basic_table: m.editor_slash_basic_table,
   editor_slash_copy_hint: m.editor_slash_copy_hint,
   editor_slash_empty: m.editor_slash_empty,
