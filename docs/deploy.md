@@ -137,7 +137,7 @@ optional. To force a full rebuild:
 
 ```sh
 cd /srv/projectproject
-docker compose run --rm app bun packages/backend/scripts/rebuild-ticket-index.ts
+docker compose run --rm app projectproject rebuild-ticket-index
 ```
 
 ### 5. Bootstrap the first organization
@@ -148,7 +148,7 @@ from the VM:
 
 ```sh
 cd /srv/projectproject
-docker compose run --rm app bun packages/backend/scripts/bootstrap-org.ts
+docker compose run --rm app projectproject bootstrap-org
 ```
 
 The command is repeat-safe. Re-running it reports the existing org, owner,

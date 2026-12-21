@@ -7,7 +7,7 @@
     "dev": "bun --cwd \"$PWD/../..\" --env-file=\"$PWD/../../.env\" --watch \"$PWD/src/main.ts\"",
     "start": "bun --cwd ../.. --env-file=.env \"$PWD/src/main.ts\"",
     "typecheck": "effect-tsgo tsrs --noEmit && bun run typecheck:scripts",
-    "typecheck:scripts": "effect-tsgo tsrs --noEmit -p tsconfig.scripts.json",
+    "typecheck:scripts": "effect-tsgo tsrs --noEmit -p tsconfig.scripts.json && bun check --aot scripts/bin.ts",
     "bootstrap:org": "bun --cwd ../.. --env-file=.env \"$PWD/scripts/bootstrap-org.ts\"",
     "migrate:relayout": "bun --cwd ../.. --env-file=.env \"$PWD/scripts/relayout-data.ts\"",
     "benchmark:ticket-storage": "bun scripts/benchmark-ticket-storage.ts",

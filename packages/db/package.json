@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./auth-schema": "./src/auth-schema.ts",
     "./jsonRecordset": "./src/jsonRecordset.ts",
+    "./migrate": "./src/migrate.ts",
     "./projectVisibility": "./src/projectVisibility.ts",
     "./schema": "./src/schema.ts",
     "./sha256": "./src/sha256.ts"
