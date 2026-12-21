@@ -32,6 +32,7 @@ import {
 
 import { TypeaheadPortal } from "../../editor/typeahead-portal"
 import { useInlineChipKeys } from "../inline-chip-keys"
+import { $aloneOnLine } from "./mention-view"
 import { m } from "../messages"
 import { useEditorServices, type MentionSearchResults } from "../services"
 import {
@@ -164,7 +165,12 @@ function MentionTypeahead({
         if (nodeToReplace) nodeToReplace.replace(node)
         else sel.insertNodes([node])
         const next = node.getNextSibling()
-        if (next === null || $isLineBreakNode(next)) {
+        // A ticket alone on its line shows as its row, where a space after
+        // it can't be seen: the cursor goes on the line, after the row.
+        if ($aloneOnLine(node.getKey())) {
+          const index = node.getIndexWithinParent() + 1
+          node.getParentOrThrow().select(index, index)
+        } else if (next === null || $isLineBreakNode(next)) {
           const space = $createTextNode(" ")
           node.insertAfter(space)
           space.selectEnd()

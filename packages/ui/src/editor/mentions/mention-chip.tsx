@@ -188,9 +188,11 @@ function TicketRow({
   const Priority = view.priority.icon
   // An inline-block filling its line, not a block: a list's bullet lines up
   // with the row's text, and the line around it keeps a text line for the
-  // cursor (prose.css).
+  // cursor (prose.css). The cursor after it sits at the line's end, and the
+  // row is positioned, so it would paint over it: the row stops a cursor's
+  // width short of the end.
   return (
-    <span data-ticket-row className="inline-block w-full align-middle">
+    <span data-ticket-row className="inline-block w-full pr-0.5 align-middle">
       <div
         className={cn(
           listGridClassName,

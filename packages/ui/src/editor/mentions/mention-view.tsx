@@ -27,7 +27,7 @@ export const MentionView = ({ node }: { node: MentionNode }) => (
 
 // A ticket that is the only thing on its line (a paragraph or a list item,
 // spaces aside) shows as its row; anywhere else it's a chip in the text.
-function $aloneOnLine(key: NodeKey) {
+export function $aloneOnLine(key: NodeKey) {
   const node = $getNodeByKey(key)
   const line = node?.getParent() ?? null
   if (!$isMentionNode(node) || node.__mentionType !== "ticket") return false
