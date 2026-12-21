@@ -23,8 +23,15 @@ export const markdownFileContent = (
     : content
 }
 
-export const ticketFileBody = (description: string, region: string) =>
-  region ? `${description.replace(/\s+$/, "")}\n\n${region}` : description
+export const COMMENTS_START = "<!-- comments:start -->"
+
+export const ticketFileBody = (description: string, region: string) => {
+  const text = description.replaceAll(
+    COMMENTS_START,
+    COMMENTS_START.replace("<", "&lt;")
+  )
+  return region ? `${text.replace(/\s+$/, "")}\n\n${region}` : text
+}
 
 export const descriptionContent = (body: string) => {
   const normalized = body

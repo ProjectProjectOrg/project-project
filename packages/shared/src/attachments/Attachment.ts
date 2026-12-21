@@ -56,7 +56,7 @@ export const ATTACHMENT_CONTENT_TYPES = [
 
 export type AttachmentContentType = (typeof ATTACHMENT_CONTENT_TYPES)[number]
 
-const normalizeContentType = (value: string) =>
+export const normalizeContentType = (value: string) =>
   value.split(";")[0].trim().toLowerCase()
 
 export const attachmentUploadContentType = (
