@@ -1,4 +1,6 @@
 #!/usr/bin/env bun
+import { format } from "node:util"
+
 import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunRuntime from "@effect/platform-bun/BunRuntime"
 import * as BunServices from "@effect/platform-bun/BunServices"
@@ -29,7 +31,15 @@ import {
 } from "./update/UpdateNotice"
 import { buildVersion } from "./version"
 
+const PlainConsole = Layer.succeed(Console.Console, {
+  ...console,
+  error: (...args: ReadonlyArray<unknown>) => {
+    process.stderr.write(`${format(...args)}\n`)
+  }
+})
+
 const ServicesLive = Layer.mergeAll(
+  PlainConsole,
   CliOutput.layer(
     helpFormatter(
       stdoutTerminal(),

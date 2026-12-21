@@ -62,6 +62,9 @@ export function DeviceCodeForm({
                 }
                 aria-label={m.auth_device_code_aria_label()}
                 aria-invalid={invalid}
+                autoComplete="off"
+                data-1p-ignore
+                data-lpignore="true"
               >
                 <InputOTPGroup>
                   {firstSlots.map((index) => (
