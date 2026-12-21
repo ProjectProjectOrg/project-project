@@ -72,10 +72,8 @@ import { EditorBlocksProvider } from "./blocks/editor-blocks-context"
 import { SyncedBlockView } from "./blocks/synced-block-view"
 import { TicketBlocksPlugins } from "./blocks/ticket-blocks-plugins"
 import { CalloutEditingExtension } from "./callout-editing-extension"
-import { DetailsEditingExtension } from "./details-editing-extension"
-import { FootnoteEditingExtension } from "./footnote-editing-extension"
-import { HeadingAnchorsExtension } from "./heading-anchors-extension"
 import { CodeLanguagePlugin } from "./code-language-plugin"
+import { DetailsEditingExtension } from "./details-editing-extension"
 import {
   AUTO_LINK_MATCHERS,
   type AttachmentsTarget
@@ -83,7 +81,9 @@ import {
 import { ExtensionComposer } from "./extension-composer"
 import { FigmaPlugin } from "./figma/figma-plugin"
 import { FigmaView } from "./figma/figma-view"
+import { FootnoteEditingExtension } from "./footnote-editing-extension"
 import { formattingToolbarLabels } from "./formatting-toolbar-labels"
+import { HeadingAnchorsExtension } from "./heading-anchors-extension"
 import { ImageView } from "./image-view"
 import { LinkFaviconsPlugin } from "./links/link-favicons-plugin"
 import { MakeTicketPlugin } from "./make-ticket-plugin"
@@ -150,25 +150,21 @@ export interface LexicalEditorProps {
 function LinkBlurActivationPlugin() {
   const [editor] = useLexicalComposerContext()
 
-  useEffect(
-    () =>
-      editor.registerRootListener((root) => {
-        if (!root) return
-        const handlePointerDown = (event: PointerEvent) => {
-          if (event.button > 1) return
-          if (!(event.target instanceof Element)) return
-          const link = event.target.closest("a.lexical-link")
-          if (!link || !root.contains(link)) return
-          if (root.contains(document.activeElement)) return
-          event.preventDefault()
-        }
-        root.addEventListener("pointerdown", handlePointerDown)
-        return () => {
-          root.removeEventListener("pointerdown", handlePointerDown)
-        }
-      }),
-    [editor]
-  )
+  useEffect(() => {
+    const handlePointerDown = (event: PointerEvent) => {
+      const root = editor.getRootElement()
+      if (root === null || event.button > 1) return
+      if (!(event.target instanceof Element)) return
+      const link = event.target.closest("a.lexical-link")
+      if (!link || !root.contains(link)) return
+      if (root.contains(document.activeElement)) return
+      event.preventDefault()
+    }
+    return editor.registerRootListener((root, previous) => {
+      previous?.removeEventListener("pointerdown", handlePointerDown)
+      root?.addEventListener("pointerdown", handlePointerDown)
+    })
+  }, [editor])
 
   return null
 }
@@ -415,9 +411,8 @@ export function LexicalEditor({
   const wrapperRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const wrapper = wrapperRef.current
-    if (!wrapper) return
-    const content = wrapper.querySelector<HTMLElement>(".lexical-content")
-    if (!content) return
+    const content = wrapper?.querySelector<HTMLElement>(".lexical-content")
+    if (!wrapper || !content) return undefined
     content.spellcheck = false
     const focusIn = () => {
       content.spellcheck = true

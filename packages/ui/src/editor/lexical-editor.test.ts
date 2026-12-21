@@ -121,14 +121,16 @@ function markdownNodeTypes(markdown: string, attachments: boolean) {
   })
 }
 
+type SaveQueueOptions = Parameters<typeof createCoalescedSaveQueue<string>>[0]
+
 describe("createCoalescedSaveQueue", () => {
   it("debounces queued changes down to the latest value", async () => {
-    const save = vi.fn(async () => {})
+    const save = vi.fn<SaveQueueOptions["save"]>(async () => {})
     const queue = createCoalescedSaveQueue({
       save,
-      schedule: vi.fn(),
-      onStatus: vi.fn(),
-      onError: vi.fn()
+      schedule: vi.fn<SaveQueueOptions["schedule"]>(),
+      onStatus: vi.fn<SaveQueueOptions["onStatus"]>(),
+      onError: vi.fn<SaveQueueOptions["onError"]>()
     })
 
     queue.enqueue("first")
@@ -141,20 +143,20 @@ describe("createCoalescedSaveQueue", () => {
 
   it("coalesces edits made during a save and keeps their status dirty", async () => {
     let finishFirstSave: (() => void) | undefined
-    const save = vi.fn((value: string) =>
+    const save = vi.fn<SaveQueueOptions["save"]>((value) =>
       value === "first"
         ? new Promise<void>((resolve) => {
             finishFirstSave = resolve
           })
         : Promise.resolve()
     )
-    const schedule = vi.fn()
-    const onStatus = vi.fn()
+    const schedule = vi.fn<SaveQueueOptions["schedule"]>()
+    const onStatus = vi.fn<SaveQueueOptions["onStatus"]>()
     const queue = createCoalescedSaveQueue({
       save,
       schedule,
       onStatus,
-      onError: vi.fn()
+      onError: vi.fn<SaveQueueOptions["onError"]>()
     })
 
     queue.enqueue("first")
@@ -179,9 +181,9 @@ describe("createCoalescedSaveQueue", () => {
       .fn<(value: string) => Promise<void>>()
       .mockRejectedValueOnce(new Error("offline"))
       .mockResolvedValue()
-    const schedule = vi.fn()
-    const onStatus = vi.fn()
-    const onError = vi.fn()
+    const schedule = vi.fn<SaveQueueOptions["schedule"]>()
+    const onStatus = vi.fn<SaveQueueOptions["onStatus"]>()
+    const onError = vi.fn<SaveQueueOptions["onError"]>()
     const queue = createCoalescedSaveQueue({
       save,
       schedule,
@@ -791,13 +793,14 @@ const hosted = (extension: AnyLexicalExtension) =>
     dependencies: [ReactProviderExtension, extension]
   })
 
+const nodeTypes = (extension: AnyLexicalExtension) => {
+  const editor = buildEditorFromExtensions(extension)
+  onTestFinished(() => editor.dispose())
+  return new Set(editor._nodes.keys())
+}
+
 describe("bodyEditorExtension", () => {
   it("registers no node a doc room's server editor lacks", () => {
-    const nodeTypes = (extension: AnyLexicalExtension) => {
-      const editor = buildEditorFromExtensions(extension)
-      onTestFinished(() => editor.dispose())
-      return new Set(editor._nodes.keys())
-    }
     const browser = nodeTypes(
       hosted(
         bodyEditorExtension({
