@@ -47,7 +47,7 @@ it("removing every item of a list removes the list and returns the next block", 
   expect(next).toBe("After")
 })
 
-it("duplicating a list item and a paragraph keeps the copied item in a list", () => {
+it("duplicating a paragraph and the list item after it puts the copies right after them", () => {
   const editor = buildEditorFromExtensions(
     defineExtension({
       name: "test",
@@ -59,13 +59,15 @@ it("duplicating a list item and a paragraph keeps the copied item in a list", ()
   )
   editor.update(
     () => {
-      const item = $createListItemNode().append($createTextNode("Fast"))
-      const after = $createParagraphNode().append($createTextNode("After"))
+      const before = $createParagraphNode().append($createTextNode("Goals"))
+      const [fast, delightful] = ["Fast", "Delightful"].map((text) =>
+        $createListItemNode().append($createTextNode(text))
+      )
       $getRoot()
         .clear()
-        .append($createListNode("number").append(item))
-        .append(after)
-      $duplicateDocBlocks([item, after])
+        .append(before)
+        .append($createListNode("number").append(fast, delightful))
+      $duplicateDocBlocks([before, fast])
     },
     { discrete: true }
   )
@@ -75,9 +77,9 @@ it("duplicating a list item and a paragraph keeps the copied item in a list", ()
       .map((block) => `${block.getType()}:${block.getTextContent()}`)
   )
   expect(blocks).toEqual([
+    "paragraph:Goals",
     "list:Fast",
-    "paragraph:After",
-    "list:Fast",
-    "paragraph:After"
+    "paragraph:Goals",
+    "list:Fast\n\nDelightful"
   ])
 })

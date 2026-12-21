@@ -96,8 +96,8 @@ export function $moveDocBlock(
 
 // Puts `block` beside `anchor`. A list item only sits in a list, and any
 // other block only outside one: a list item beside another block goes into
-// a list of `listType`, and another block beside a list item goes beside
-// that item's list.
+// a list of `listType`, and another block before a list item goes before
+// that item's list. After one, the item's list splits around it.
 function $putBeside(
   block: LexicalNode,
   anchor: LexicalNode,
@@ -108,7 +108,11 @@ function $putBeside(
     side === "before" ? beside.insertBefore(node) : beside.insertAfter(node)
   if ($isListItemNode(block) && !$isListItemNode(anchor))
     put($createListNode(listType).append(block), anchor)
-  else if (!$isListItemNode(block) && $isListItemNode(anchor))
+  else if (
+    side === "before" &&
+    !$isListItemNode(block) &&
+    $isListItemNode(anchor)
+  )
     put(block, anchor.getTopLevelElementOrThrow())
   else put(block, anchor)
 }
@@ -127,14 +131,7 @@ export function $placeDocBlocks(
   let anchor = target
   blocks.forEach((block, index) => {
     if (block.is(anchor)) return
-    const from = block.getParent()
-    $putBeside(
-      block,
-      anchor,
-      index === 0 ? side : "after",
-      $listTypeOf(block)
-    )
-    if ($isListNode(from) && from.isEmpty()) from.remove()
+    $putBeside(block, anchor, index === 0 ? side : "after", $listTypeOf(block))
     anchor = block
   })
 }
