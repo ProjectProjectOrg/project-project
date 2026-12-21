@@ -16,6 +16,7 @@ import * as DbLayer from "@pp/db"
 import * as Db from "@pp/db"
 import {
   attachmentIndex,
+  attachmentReference,
   organization,
   projectIndex,
   organizationIntegration,
@@ -337,6 +338,7 @@ const fixture = Effect.fn("attachmentFixture")(function* (
     .from(attachmentIndex)
     .where(eq(attachmentIndex.orgSlug, slug))
   return {
+    projectId,
     prepare,
     post,
     receive,
@@ -517,6 +519,24 @@ describe.skipIf(!databaseUrl)("MCP attachment upload with Postgres", () => {
           [...f.objects.values()].map((value) => Array.from(value))
         ).toEqual([[...bytes]])
       }).pipe(Effect.scoped, Effect.provide(dbLayer))
+  )
+
+  it.effect("commits an upload a ticket already links to as live", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture()
+      const prepared = yield* f.prepare()
+      const db = yield* Db.Db
+      yield* db.insert(attachmentReference).values({
+        attachmentId: prepared.id,
+        projectId: f.projectId,
+        holderKind: "ticket",
+        holderId: "T-122"
+      })
+      yield* f.post(prepared.uploadUrl)
+      expect(yield* f.rows).toMatchObject([
+        { status: "live", orphanedAt: null }
+      ])
+    }).pipe(Effect.scoped, Effect.provide(dbLayer))
   )
 
   it.effect.each(["orgSlug", "projectId", "uploadedBy"] as const)(

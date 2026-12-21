@@ -60,7 +60,9 @@ it("sends a markdown upload with a matching content type when the browser leaves
   })
 
   const registry = Registry.make()
-  const upload = uploadAttachment(uploadAttachmentRequest("org", "project"))
+  const upload = uploadAttachment(
+    uploadAttachmentRequest("org", "project", "editor")
+  )
   registry.mount(upload)
   try {
     registry.set(upload, { file: new File(["note"], "notes.md") })
@@ -134,7 +136,9 @@ it("refreshes the org inventory and summary only after upload commit succeeds", 
   const req = orgAttachmentsRequest("org", { page: 1 })
   const list = orgAttachments(req)
   const summary = orgAttachmentsSummary(req)
-  const upload = uploadAttachment(uploadAttachmentRequest("org", "project"))
+  const upload = uploadAttachment(
+    uploadAttachmentRequest("org", "project", "editor")
+  )
   registry.mount(list)
   registry.mount(summary)
   registry.mount(upload)
@@ -354,6 +358,73 @@ it("reconciles partial deletion failure across cached views", async () => {
       value: { total: 1, items: [{ id: second.id }] }
     })
     expect(listFetches).toBeGreaterThan(1)
+  } finally {
+    registry.dispose()
+  }
+})
+
+it("lets two editors in one project upload at the same time", async () => {
+  const commits: Array<() => void> = []
+  const signals: Array<AbortSignal> = []
+  fetchStub.set(async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    const path = new URL(request.url, "http://localhost").pathname
+    if (path.endsWith("/prepare"))
+      return Response.json({
+        id: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+        url: "https://storage.test/a.png",
+        uploadUrl: "https://storage.test/a.png",
+        expiresAt: "2026-09-10T00:00:00.000Z"
+      })
+    if (path.endsWith("/commit")) {
+      signals.push(request.signal)
+      return new Promise<Response>((resolve) =>
+        commits.push(() =>
+          resolve(
+            Response.json({
+              id: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+              url: "https://storage.test/a.png",
+              filename: "a.png",
+              contentType: "image/png",
+              byteSize: 1,
+              status: "orphaned",
+              uploadedBy: "user-1",
+              createdAt: "2026-09-10T00:00:00.000Z"
+            })
+          )
+        )
+      )
+    }
+    return Response.json({ total: 0, items: [] })
+  })
+  vi.spyOn(XMLHttpRequest.prototype, "send").mockImplementation(function (
+    this: XMLHttpRequest
+  ) {
+    Object.defineProperty(this, "status", { value: 200 })
+    this.dispatchEvent(new Event("load"))
+  })
+
+  const registry = Registry.make()
+  const [description, comment] = ["description", "comment"].map((mount) =>
+    uploadAttachment(uploadAttachmentRequest("org", "project", mount))
+  )
+  registry.mount(description)
+  registry.mount(comment)
+  try {
+    registry.set(description, {
+      file: new File(["a"], "a.png", { type: "image/png" })
+    })
+    await vi.waitFor(() => expect(commits).toHaveLength(1))
+    registry.set(comment, {
+      file: new File(["b"], "b.png", { type: "image/png" })
+    })
+    await vi.waitFor(() => expect(commits).toHaveLength(2))
+    expect(signals.map((signal) => signal.aborted)).toEqual([false, false])
+    commits.forEach((finish) => finish())
+    await vi.waitFor(() => {
+      expect(registry.get(description)).toMatchObject({ _tag: "Success" })
+      expect(registry.get(comment)).toMatchObject({ _tag: "Success" })
+    })
   } finally {
     registry.dispose()
   }

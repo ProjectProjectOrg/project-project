@@ -30,8 +30,7 @@ export const passthroughTicketActivity = Layer.succeed(
 
 export const recordingTicketActivity = (
   recorded: Array<RecordedActivity>,
-  subscriptions: Array<SubscriptionIntent> = [],
-  snapshots: ReadonlyArray<string> = []
+  subscriptions: Array<SubscriptionIntent> = []
 ) =>
   Layer.succeed(
     TicketActivity.TicketActivity,
@@ -65,7 +64,7 @@ export const recordingTicketActivity = (
       page: () => Effect.succeed([]),
       descriptionEdits: () => Effect.succeed([]),
       copyDescriptionHistory: () => Effect.succeed(new Map()),
-      descriptionSnapshotTexts: () => Effect.succeed(snapshots),
+      descriptionSnapshotTexts: () => Effect.succeed([]),
       pruneDescriptionHistory: () => Effect.void
     })
   )
@@ -81,11 +80,10 @@ export const testActivityLayer = (userId = "user-1") =>
 
 export const recordingActivityLayer = (
   recorded: Array<RecordedActivity>,
-  userId = "user-1",
-  snapshots: ReadonlyArray<string> = []
+  userId = "user-1"
 ) =>
   Layer.merge(
-    recordingTicketActivity(recorded, [], snapshots),
+    recordingTicketActivity(recorded),
     Layer.succeed(ActivityActor, ActivityActor.user(userId))
   )
 

@@ -44,12 +44,14 @@ export type UploadedAttachment = Readonly<{
 export type UploadAttachmentRequest = Readonly<{
   orgSlug: string
   slug: string
+  mount: string
 }>
 
-export const uploadAttachmentRequest = (orgSlug: string, slug: string) => ({
-  orgSlug,
-  slug
-})
+export const uploadAttachmentRequest = (
+  orgSlug: string,
+  slug: string,
+  mount: string
+) => ({ orgSlug, slug, mount })
 
 const transferAttachment = (input: UploadAttachmentInput, uploadUrl: string) =>
   Effect.callback<void, AttachmentUploadFailed>((resume, signal) => {
@@ -103,7 +105,7 @@ export const uploadAttachment = Atom.family((req: UploadAttachmentRequest) =>
       yield* ensureNotAborted(input)
       const prepared = yield* Api.use((client) =>
         client.attachments.prepare({
-          params: req,
+          params: { orgSlug: req.orgSlug, slug: req.slug },
           payload: {
             filename: input.file.name,
             contentType: attachmentUploadContentType(
@@ -119,7 +121,11 @@ export const uploadAttachment = Atom.family((req: UploadAttachmentRequest) =>
       yield* ensureNotAborted(input)
       const committed = yield* Api.use((client) =>
         client.attachments.commit({
-          params: { ...req, attachmentId: prepared.id }
+          params: {
+            orgSlug: req.orgSlug,
+            slug: req.slug,
+            attachmentId: prepared.id
+          }
         })
       )
       yield* Reactivity.invalidate([Keys.attachments(req.orgSlug)])

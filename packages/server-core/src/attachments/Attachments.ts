@@ -506,11 +506,11 @@ const make = Effect.gen(function* () {
       : row.objectKey
 
     const now = yield* DateTime.nowAsDate
-    yield* db
+    const [updated] = yield* db
       .update(attachmentIndex)
       .set({
-        status: "orphaned",
-        orphanedAt: now,
+        status: sql`case when ${isReferenced} then 'live' else 'orphaned' end`,
+        orphanedAt: sql`case when ${isReferenced} then null else ${now}::timestamptz end`,
         committedAt: now,
         contentType: observedContentType,
         byteSize: head.byteSize,
@@ -518,12 +518,7 @@ const make = Effect.gen(function* () {
         objectKey: canonicalKey
       })
       .where(eq(attachmentIndex.id, row.id))
-      .pipe(Effect.orDie)
-    yield* refreshLiveness(db, [row.id])
-    const [updated] = yield* db
-      .select()
-      .from(attachmentIndex)
-      .where(eq(attachmentIndex.id, row.id))
+      .returning()
       .pipe(Effect.orDie)
 
     if (canonicalKey !== row.objectKey) {

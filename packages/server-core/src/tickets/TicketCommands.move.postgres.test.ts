@@ -7,7 +7,6 @@ import { DbLive, migrationsFolder } from "@pp/db"
 import {
   ActivityActor,
   CurrentUser,
-  extractAttachmentRefs,
   NotFound,
   ProjectScope,
   Slug,
@@ -125,9 +124,7 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
   const fixture = (
     destinationScope = destination,
     groups = FakeGroups,
-    library: Layer.Layer<Library.Library> = PassthroughLibrary,
-    attachments = makeFakeAttachments(),
-    history: ReadonlyArray<string> = []
+    library: Layer.Layer<Library.Library> = PassthroughLibrary
   ) => {
     const docs = makeFakeTicketDocs([])
     const put = (document: TicketDocs.TicketDocument) =>
@@ -172,8 +169,8 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
       Layer.provide(accessLayer({ projects: [source, destinationScope] })),
       Layer.provide(library),
       Layer.provide(Layer.succeed(TicketDocs.TicketDocs, service)),
-      Layer.provideMerge(recordingActivityLayer(recorded, userId, history)),
-      Layer.provide(attachments),
+      Layer.provideMerge(recordingActivityLayer(recorded, userId)),
+      Layer.provide(makeFakeAttachments()),
       Layer.provide(makeFakeFigmaLinks()),
       Layer.provide(
         makeFakeProjects("T", {
@@ -538,50 +535,24 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
     }
   )
   it.effect(
-    "takes along the images only the moved ticket uses, including in its history, and leaves shared ones behind",
+    "takes along the images only the moved ticket references, without waiting on the destination reconcile, and leaves shared ones behind",
     () => {
-      const [only, past, shared] = [ulid(), ulid(), ulid()]
-      const image = (id: string) => `![](/api/attachments/${orgId}/${id})`
-      const referenceInDestination = makeFakeAttachments({
-        reconcile: (_org, projectSlug, holder, markdown) =>
-          projectSlug === "product"
-            ? Effect.promise(() =>
-                pool.query(
-                  "INSERT INTO attachment_reference (attachment_id, project_id, holder_kind, holder_id) SELECT unnest($1::text[]), $2, 'ticket', $3",
-                  [
-                    extractAttachmentRefs(markdown).map((ref) => ref.id),
-                    destinationId,
-                    holder.id
-                  ]
-                )
-              ).pipe(Effect.asVoid)
-            : Effect.void
-      })
-      const { put, layer } = fixture(
-        destination,
-        FakeGroups,
-        PassthroughLibrary,
-        referenceInDestination,
-        [image(past)]
-      )
-      put(
-        makeTicketDocument("T-1", {
-          body: `${image(only)} ${image(shared)}`
-        })
-      )
+      const [own, shared] = [ulid(), ulid()]
+      const { put, layer } = fixture()
+      put(makeTicketDocument("T-1"))
       return run(
         layer,
         Effect.gen(function* () {
           yield* Effect.promise(() =>
             pool.query(
-              "INSERT INTO attachment_index (id, organization_id, org_slug, project_id, object_key, filename, content_type, byte_size, status, uploaded_by) VALUES ($1, $3, $3, $4, $1, 'a.png', 'image/png', 1, 'live', $5), ($2, $3, $3, $4, $2, 'b.png', 'image/png', 1, 'live', $5), ($6, $3, $3, $4, $6, 'c.png', 'image/png', 1, 'live', $5)",
-              [only, shared, orgId, sourceId, userId, past]
+              "INSERT INTO attachment_index (id, organization_id, org_slug, project_id, object_key, filename, content_type, byte_size, status, uploaded_by) SELECT id, $2, $2, $3, id, 'a.png', 'image/png', 1, 'live', $4 FROM unnest($1::text[]) AS id",
+              [[own, shared], orgId, sourceId, userId]
             )
           )
           yield* Effect.promise(() =>
             pool.query(
-              "INSERT INTO attachment_reference (attachment_id, project_id, holder_kind, holder_id) VALUES ($1, $3, 'ticket', 'T-1'), ($2, $3, 'ticket', 'T-1'), ($2, $3, 'doc', 'guide'), ($4, $3, 'ticket', 'T-1')",
-              [only, shared, sourceId, past]
+              "INSERT INTO attachment_reference (attachment_id, project_id, holder_kind, holder_id) VALUES ($1, $3, 'ticket', 'T-1'), ($2, $3, 'ticket', 'T-1'), ($2, $3, 'doc', 'guide')",
+              [own, shared, sourceId]
             )
           )
           const commands = yield* TicketCommands.TicketCommands
@@ -589,16 +560,12 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
           const rows = yield* Effect.promise(() =>
             pool.query<{ id: string; project_id: string }>(
               "SELECT id, project_id FROM attachment_index WHERE id = ANY($1)",
-              [[only, past, shared]]
+              [[own, shared]]
             )
           )
           expect(
             Object.fromEntries(rows.rows.map((row) => [row.id, row.project_id]))
-          ).toEqual({
-            [only]: destinationId,
-            [past]: destinationId,
-            [shared]: sourceId
-          })
+          ).toEqual({ [own]: destinationId, [shared]: sourceId })
         })
       )
     }

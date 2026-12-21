@@ -10,7 +10,7 @@ import type { ReactFormType } from "@tanstack/react-form"
 import * as Exit from "effect/Exit"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { AnimatePresence, m as motion, useReducedMotion } from "motion/react"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 
 import {
   uploadAttachment,
@@ -81,7 +81,8 @@ export function ProjectBannerForm({
 }) {
   const { orgSlug, slug } = useProjectRoute()
   const req = projectRequest(orgSlug, slug)
-  const uploadReq = uploadAttachmentRequest(orgSlug, slug)
+  const mount = useId()
+  const uploadReq = uploadAttachmentRequest(orgSlug, slug, mount)
   const save = useSave(useAtomSet(updateProject(req), { mode: "promiseExit" }))
   const update = save.run
   const upload = useAtomSet(uploadAttachment(uploadReq), {

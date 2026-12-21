@@ -1654,7 +1654,7 @@ const make = Effect.gen(function* () {
                             : row.target
                       })
                       .where(eq(schema.projectImportReference.id, row.id))
-                  yield* db
+                  const references = yield* db
                     .delete(schema.attachmentReference)
                     .where(
                       and(
@@ -1666,6 +1666,21 @@ const make = Effect.gen(function* () {
                         eq(schema.attachmentReference.holderId, from)
                       )
                     )
+                    .returning({
+                      attachmentId: schema.attachmentReference.attachmentId
+                    })
+                  if (references.length > 0)
+                    yield* db
+                      .insert(schema.attachmentReference)
+                      .values(
+                        references.map(({ attachmentId }) => ({
+                          attachmentId,
+                          projectId: destination.projectId,
+                          holderKind: "ticket" as const,
+                          holderId: to
+                        }))
+                      )
+                      .onConflictDoNothing()
                   yield* db
                     .update(schema.commentIndex)
                     .set(target)
@@ -2054,7 +2069,7 @@ const make = Effect.gen(function* () {
           const created: Array<TicketDocs.TicketDocument> = []
           yield* Effect.forEach(
             documents,
-            (document, index) =>
+            (document) =>
               ticketDocs
                 .create(
                   orgSlug,
@@ -2065,27 +2080,15 @@ const make = Effect.gen(function* () {
                       Effect.andThen(
                         Effect.all(
                           [
-                            ticketActivity
-                              .descriptionSnapshotTexts(
-                                source,
-                                moved[index].from
+                            attachments.reconcile(
+                              orgSlug,
+                              destination.slug,
+                              { kind: "ticket", id: persisted.id },
+                              ticketFileBody(
+                                persisted.body,
+                                persisted.commentsRegion
                               )
-                              .pipe(
-                                Effect.flatMap((snapshots) =>
-                                  attachments.reconcile(
-                                    orgSlug,
-                                    destination.slug,
-                                    { kind: "ticket", id: persisted.id },
-                                    [
-                                      ticketFileBody(
-                                        persisted.body,
-                                        persisted.commentsRegion
-                                      ),
-                                      ...snapshots
-                                    ].join("\n\n")
-                                  )
-                                )
-                              ),
+                            ),
                             figmaLinks.reconcileTicket(
                               orgSlug,
                               destination.slug,

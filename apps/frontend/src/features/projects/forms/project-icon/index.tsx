@@ -8,7 +8,7 @@ import * as Predicate from "effect/Predicate"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Schema from "effect/Schema"
 import { AnimatePresence, m as motion, useReducedMotion } from "motion/react"
-import { useEffect, useEffectEvent, useState } from "react"
+import { useEffect, useEffectEvent, useId, useState } from "react"
 
 import {
   uploadAttachment,
@@ -103,7 +103,8 @@ function useLiveIcon({
 function useProjectIconUpload() {
   const { orgSlug, slug } = useProjectRoute()
   const req = projectRequest(orgSlug, slug)
-  const uploadReq = uploadAttachmentRequest(orgSlug, slug)
+  const mount = useId()
+  const uploadReq = uploadAttachmentRequest(orgSlug, slug, mount)
   const save = useSave(useAtomSet(updateProject(req), { mode: "promiseExit" }))
   const update = save.run
   const upload = useAtomSet(uploadAttachment(uploadReq), {
