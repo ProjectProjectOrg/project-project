@@ -199,22 +199,55 @@ const titleIsLiteralFor = (raw: string, apostrophe: boolean) => {
 
 const ASCII_WORD = /^[a-z0-9]+$/
 const LOWERS_TO_ASCII = /[\u0130\u212A]/
-const MARKUP = /`|\[|\*\*|__/
+const MARKUP = /`|\]\(|\*\*|__/
+const INLINE_MARKUP_GLOBAL = /`|\]\(|\*\*|__/g
 
-const foundInVisibleLines = (raw: string, missing: ReadonlyArray<RegExp>) => {
+const hasAsciiSubsequence = (
+  text: string,
+  start: number,
+  end: number,
+  lowerWord: string
+) => {
+  let wi = 0
+  const wlen = lowerWord.length
+  let target = lowerWord.charCodeAt(0)
+  for (let i = start; i < end; i++) {
+    let ch = text.charCodeAt(i)
+    if (ch >= 65 && ch <= 90) ch += 32
+    if (ch === target) {
+      wi++
+      if (wi === wlen) return true
+      target = lowerWord.charCodeAt(wi)
+    }
+  }
+  return false
+}
+
+const foundInVisibleLines = (
+  raw: string,
+  missing: ReadonlyArray<Readonly<{ word: string; pattern: RegExp }>>
+) => {
   let left = missing
-  let start = 0
-  while (start <= raw.length) {
-    const newline = raw.indexOf("\n", start)
-    const end = newline === -1 ? raw.length : newline
-    const line = raw.slice(start, end)
-    if (MARKUP.test(line)) {
-      const visible = plainLine(line)
-      left = left.filter((pattern) => !pattern.test(visible))
+  INLINE_MARKUP_GLOBAL.lastIndex = 0
+  let match: RegExpExecArray | null
+  while ((match = INLINE_MARKUP_GLOBAL.exec(raw)) !== null) {
+    const lineStart = raw.lastIndexOf("\n", match.index) + 1
+    const newline = raw.indexOf("\n", match.index)
+    const lineEnd = newline === -1 ? raw.length : newline
+    let maybeMatches = false
+    for (const item of left) {
+      if (hasAsciiSubsequence(raw, lineStart, lineEnd, item.word)) {
+        maybeMatches = true
+        break
+      }
+    }
+    if (maybeMatches) {
+      const visible = plainLine(raw.slice(lineStart, lineEnd))
+      left = left.filter((item) => !item.pattern.test(visible))
       if (left.length === 0) return true
     }
     if (newline === -1) break
-    start = newline + 1
+    INLINE_MARKUP_GLOBAL.lastIndex = lineEnd + 1
   }
   return false
 }
@@ -224,12 +257,12 @@ export const rawTextFilter = (words: ReadonlyArray<string>) => {
   if (words.some((word) => word.includes("://"))) return () => true
   const apostrophe = words.some((word) => word.includes("'"))
   const patterns = words.every((word) => ASCII_WORD.test(word))
-    ? words.map((word) => new RegExp(word, "i"))
+    ? words.map((word) => ({ word, pattern: new RegExp(word, "i") }))
     : null
   return (raw: string) => {
     if (!titleIsLiteralFor(raw, apostrophe)) return true
     if (patterns !== null && !LOWERS_TO_ASCII.test(raw)) {
-      const missing = patterns.filter((pattern) => !pattern.test(raw))
+      const missing = patterns.filter((item) => !item.pattern.test(raw))
       if (missing.length === 0) return true
       if (!MARKUP.test(raw)) return false
       return foundInVisibleLines(raw, missing)
@@ -240,6 +273,121 @@ export const rawTextFilter = (words: ReadonlyArray<string>) => {
     if (!MARKUP.test(raw)) return false
     const visible = visibleText(raw).toLowerCase()
     return missing.every((word) => visible.includes(word))
+  }
+}
+
+const SIMPLE_YAML_SCALAR = /^(?!['"|>[{&*!%@`?#-])[^\n\r#]*$/
+const YAML_RESERVED = /^(?:true|false|yes|no|on|off|null|~|[+-]?(?:\d+\.?\d*|\.\d+))$/i
+
+const decodeFastYamlString = (rawValue: string): string | null => {
+  const trimmed = rawValue.trim()
+  if (trimmed === "") return null
+  if (trimmed.startsWith("'") && trimmed.endsWith("'") && trimmed.length >= 2) {
+    return trimmed.slice(1, -1).replaceAll("''", "'")
+  }
+  if (
+    SIMPLE_YAML_SCALAR.test(trimmed) &&
+    !trimmed.includes(": ") &&
+    !YAML_RESERVED.test(trimmed)
+  ) {
+    return trimmed
+  }
+  return null
+}
+
+const SIMPLE_TOKEN = /^[a-z0-9_-]+$/
+
+export const tryParseTicketTextFast = (
+  raw: string
+): Readonly<{
+  title: string
+  status: string
+  type: string | null
+  archived: boolean
+  body: string
+}> | null => {
+  const startOffset = raw.charCodeAt(0) === 0xfeff ? 1 : 0
+  if (
+    raw.charCodeAt(startOffset) !== 45 ||
+    raw.charCodeAt(startOffset + 1) !== 45 ||
+    raw.charCodeAt(startOffset + 2) !== 45
+  ) {
+    return null
+  }
+  const firstNl = raw.indexOf("\n", startOffset + 3)
+  if (firstNl === -1) return null
+  const openExtra = raw.slice(startOffset + 3, firstNl).trim()
+  if (openExtra !== "") return null
+
+  const closeIdx = raw.indexOf("\n---", firstNl)
+  if (closeIdx === -1) return null
+  const afterClose = closeIdx + 4
+  const nextCh = raw.charCodeAt(afterClose)
+  let bodyStart: number
+  if (afterClose === raw.length) {
+    bodyStart = raw.length
+  } else if (nextCh === 10) {
+    bodyStart = afterClose + 1
+  } else if (nextCh === 13 && raw.charCodeAt(afterClose + 1) === 10) {
+    bodyStart = afterClose + 2
+  } else {
+    return null
+  }
+
+  let title: string | null = null
+  let status: string | null = null
+  let type: string | null | undefined = undefined
+  let archived = false
+
+  let pos = firstNl + 1
+  while (pos < closeIdx) {
+    const nl = raw.indexOf("\n", pos)
+    const lineEnd = nl === -1 || nl > closeIdx ? closeIdx : nl
+    const line =
+      lineEnd > pos && raw.charCodeAt(lineEnd - 1) === 13
+        ? raw.slice(pos, lineEnd - 1)
+        : raw.slice(pos, lineEnd)
+    const nextPos = lineEnd + 1
+    const nextLineIndented =
+      nextPos < closeIdx &&
+      (raw.charCodeAt(nextPos) === 32 || raw.charCodeAt(nextPos) === 9)
+
+    if (line.startsWith("title:")) {
+      if (nextLineIndented) return null
+      title = decodeFastYamlString(line.slice(6))
+      if (title === null) return null
+    } else if (line.startsWith("status:")) {
+      if (nextLineIndented) return null
+      const v = decodeFastYamlString(line.slice(7))
+      if (v === null || !SIMPLE_TOKEN.test(v)) return null
+      status = v
+    } else if (line.startsWith("type:")) {
+      if (nextLineIndented) return null
+      const trimmed = line.slice(5).trim()
+      if (trimmed === "" || trimmed === "null" || trimmed === "~") {
+        type = null
+      } else {
+        const v = decodeFastYamlString(trimmed)
+        if (v === null || !SIMPLE_TOKEN.test(v)) return null
+        type = v
+      }
+    } else if (line.startsWith("archivedAt:")) {
+      if (nextLineIndented) return null
+      const trimmed = line.slice(11).trim()
+      if (trimmed !== "" && trimmed !== "null" && trimmed !== "~") {
+        archived = true
+      }
+    }
+    pos = nextPos
+  }
+
+  if (title === null || status === null) return null
+  return {
+    title,
+    status,
+    type: type === undefined ? null : type,
+    archived,
+    body: raw.slice(bodyStart)
   }
 }
 
@@ -268,22 +416,55 @@ export const matchTicketText = (
   }
 
   const searchLinks = words.some((word) => word.includes("://"))
+  const linkWordCount = searchLinks
+    ? words.filter((word) => word.includes("://")).length
+    : 0
+  const maxWeight = words.length * 4 + linkWordCount
   const { description, region } = splitDescriptionAndCommentsRegion(source.body)
-  const lines = [
-    ...visibleLines(description, null, searchLinks),
-    ...parseCommentsRegion(region).flatMap((comment) =>
-      visibleLines(comment.body, comment.author, searchLinks)
-    )
-  ]
-  const haystack = [source.title, ...lines.map((line) => line.text)]
+  const descLines = visibleLines(description, null, searchLinks)
+  const descHaystack = [source.title, ...descLines.map((line) => line.text)]
     .join("\n")
     .toLowerCase()
-  const links = lines.flatMap((line) => line.links)
-  const found = (word: string) =>
-    wordStartIndex(haystack, word) !== -1 || linkedCount(links, [word]) === 1
-  if (!words.every(found)) return null
+  const descLinks = searchLinks ? descLines.flatMap((line) => line.links) : []
+  const missingInDesc = words.filter(
+    (word) =>
+      wordStartIndex(descHaystack, word) === -1 &&
+      (!searchLinks || linkedCount(descLinks, [word]) !== 1)
+  )
+  const descBest = bestLine(descLines, words)
 
-  const best = bestLine(lines, words)
+  let best = descBest
+  if (
+    region !== "" &&
+    (missingInDesc.length > 0 || descBest === null || descBest.weight < maxWeight)
+  ) {
+    const commentLines = parseCommentsRegion(region).flatMap((comment) =>
+      visibleLines(comment.body, comment.author, searchLinks)
+    )
+    if (missingInDesc.length > 0) {
+      const commentHaystack = commentLines
+        .map((line) => line.text)
+        .join("\n")
+        .toLowerCase()
+      const commentLinks = searchLinks
+        ? commentLines.flatMap((line) => line.links)
+        : []
+      const foundInComments = (word: string) =>
+        wordStartIndex(commentHaystack, word) !== -1 ||
+        (searchLinks && linkedCount(commentLinks, [word]) === 1)
+      if (!missingInDesc.every(foundInComments)) return null
+    }
+    const commentBest = bestLine(commentLines, words)
+    if (
+      commentBest !== null &&
+      (best === null || commentBest.weight > best.weight)
+    ) {
+      best = commentBest
+    }
+  } else if (missingInDesc.length > 0) {
+    return null
+  }
+
   if (best === null) return null
   const score = best.ranges.length * 10 + inTitle
   const snippet = clip(best.line.text, best.ranges)

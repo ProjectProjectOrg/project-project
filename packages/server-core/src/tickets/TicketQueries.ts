@@ -91,6 +91,7 @@ import {
   matchTicketText,
   rawTextFilter,
   searchWords,
+  tryParseTicketTextFast,
   type TicketTextMatch
 } from "./ticketTextSearch"
 import * as TicketView from "./TicketView"
@@ -673,6 +674,30 @@ const make = Effect.gen(function* () {
       ids.filter((id) => !skipped.has(id)),
       (id, raw) => {
         if (!mayMatch(raw)) return null
+        const fast = tryParseTicketTextFast(raw)
+        if (fast !== null) {
+          if (fast.archived) return null
+          const match = matchTicketText(
+            { title: fast.title, body: fast.body },
+            words
+          )
+          if (match === null) return null
+          const frontmatter = decodeTextFrontmatter({
+            title: fast.title,
+            status: fast.status,
+            type: fast.type
+          })
+          if (Option.isNone(frontmatter)) return null
+          const { title, status, type } = frontmatter.value
+          return {
+            id,
+            title,
+            status,
+            type,
+            match,
+            position: positions.get(id) ?? 0
+          }
+        }
         const { data, content } = parseMarkdownFile(raw)
         const frontmatter = decodeTextFrontmatter(data)
         if (

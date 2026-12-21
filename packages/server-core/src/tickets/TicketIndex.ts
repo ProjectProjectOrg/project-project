@@ -758,44 +758,7 @@ const ticketParentSection = drizzleSql`coalesce((
 const ticketParentSectionCondition = (parents: ReadonlyArray<ParentFilter>) =>
   drizzleSql`${ticketParentSection} = any(${drizzleSql.param([...parents])}::text[])`
 
-const childTicketCount = (condition: SQL) =>
-  drizzleSql<number>`(
-  select count(*) from ${ticketIndex} as ${childRow}
-  where ${isChildRow}
-    and ${columnOf(childRow, ticketIndex.archivedAt)} is null
-    and ${condition}
-)`.mapWith(Number)
-
-const decodeSubTicketCounts = Schema.decodeUnknownSync(
-  Schema.Struct({ total: Schema.Finite, done: Schema.Finite })
-)
-
-const subTicketCounts = drizzleSql`(
-  select json_build_object(
-    'total', count(*),
-    'done', count(*) filter (where ${finishedStatus(childRow)})
-  )
-  from ${ticketIndex} as ${childRow}
-  where ${isChildRow}
-    and ${columnOf(childRow, ticketIndex.archivedAt)} is null
-)`.mapWith(decodeSubTicketCounts)
-
-const decodeParentSummary = Schema.decodeUnknownSync(
-  Schema.NullOr(
-    Schema.Struct({ title: Schema.String, type: Schema.NullOr(Schema.String) })
-  )
-)
 const decodeTypeKey = Schema.decodeUnknownOption(TypeKey)
-
-const parentSummary = drizzleSql`(
-  select json_build_object(
-    'title', ${columnOf(parentTicketRow, ticketIndex.title)},
-    'type', ${columnOf(parentTicketRow, ticketIndex.type)}
-  )
-  from ${ticketIndex} as ${parentTicketRow}
-  where ${columnOf(parentTicketRow, ticketIndex.projectId)} = ${columnOf(parentRow, ticketIndex.projectId)}
-    and ${columnOf(parentTicketRow, ticketIndex.ticketId)} = ${columnOf(parentRow, ticketIndex.parent)}
-)`.mapWith(decodeParentSummary)
 
 const linkedRow = drizzleSql`${drizzleSql.identifier("linked_tickets")}`
 
@@ -829,85 +792,93 @@ const isOpenLinked = drizzleSql`${columnOf(linkedRow, ticketIndex.archivedAt)} i
 const openBlockerCountOf = (row: SQL) =>
   directedCountOf(row, "out", "blocked_by", isOpenLinked)
 
-const blockerLinksOf = (row: SQL, direction: keyof typeof relationEnds) => {
-  const { self, other } = relationEnds[direction]
-  return drizzleSql`coalesce((
-  select json_agg(json_build_object(
-    'id', ${columnOf(linkedRow, ticketIndex.ticketId)},
-    'open', ${isOpenLinked}
-  ) order by ${columnOf(linkedRow, ticketIndex.ticketId)})
-  from ${ticketRelationIndex} r
-  join ${ticketIndex} as ${linkedRow}
-    on ${columnOf(linkedRow, ticketIndex.projectId)} = r.project_id
-    and ${columnOf(linkedRow, ticketIndex.ticketId)} = r.${drizzleSql.identifier(other)}
-  where r.project_id = ${columnOf(row, ticketIndex.projectId)}
-    and r.${drizzleSql.identifier(self)} = ${columnOf(row, ticketIndex.ticketId)}
-    and r.kind = 'blocked_by'
-), '[]'::json)`
-}
-
-const relatedLinksOf = (row: SQL) => drizzleSql`coalesce((
-  select json_agg(
-    json_build_object('id', related.id, 'open', related.open)
-    order by related.id
-  )
-  from (
-    select distinct ${columnOf(linkedRow, ticketIndex.ticketId)} as id,
-      ${columnOf(linkedRow, ticketIndex.archivedAt)} is null as open
-    from (
-      select r.to_ticket_id as other from ${ticketRelationIndex} r
-      where r.project_id = ${columnOf(row, ticketIndex.projectId)}
-        and r.from_ticket_id = ${columnOf(row, ticketIndex.ticketId)}
-        and r.kind = 'related'
-      union all
-      select r.from_ticket_id from ${ticketRelationIndex} r
-      where r.project_id = ${columnOf(row, ticketIndex.projectId)}
-        and r.to_ticket_id = ${columnOf(row, ticketIndex.ticketId)}
-        and r.kind = 'related'
-    ) relation
-    join ${ticketIndex} as ${linkedRow}
-      on ${columnOf(linkedRow, ticketIndex.projectId)} = ${columnOf(row, ticketIndex.projectId)}
-      and ${columnOf(linkedRow, ticketIndex.ticketId)} = relation.other
-  ) related
-), '[]'::json)`
-
-const decodeTicketLinks = Schema.decodeUnknownSync(TicketLinks)
-
 const openCount = (links: TicketLinks["related"]) =>
   links.filter((link) => link.open).length
 
-const linksOf = (row: SQL) =>
-  drizzleSql<TicketLinks>`json_build_object(
-  'blockedBy', ${blockerLinksOf(row, "out")},
-  'blocking', ${blockerLinksOf(row, "in")},
-  'related', ${relatedLinksOf(row)}
-)`.mapWith(decodeTicketLinks)
-
-const entryColumns = {
-  ...getTableColumns(ticketIndex),
-  parentSummary: parentSummary.as("parent_summary"),
-  subTickets: subTicketCounts.as("sub_tickets"),
-  links: linksOf(parentRow).as("links"),
-  duplicateCount: directedCountOf(
-    parentRow,
-    "in",
-    "duplicate_of",
-    drizzleSql`true`
-  )
-    .mapWith(Number)
-    .as("duplicate_count")
-}
+const baseEntryColumns = getTableColumns(ticketIndex)
 
 type TicketIndexRow = typeof ticketIndex.$inferSelect
 
-type EntryRow = TicketIndexRow &
-  Readonly<{
-    parentSummary: ReturnType<typeof decodeParentSummary>
-    subTickets: ReturnType<typeof decodeSubTicketCounts>
-    subTicketsInSection?: number | null
-    duplicateCount: number
-    links: TicketLinks
-  }>
+type NestKeySource = Readonly<{
+  ticketId: string
+  status: string
+  sprintId: string | null
+}>
+
+type NestKeyFn = (row: NestKeySource) => string
+
+const matchesMembers = (
+  ticket: Readonly<{ ticketId: string; sprintId: string | null }>,
+  members: TicketIndexMembers
+) =>
+  (members.sprints.length > 0 &&
+    ticket.sprintId !== null &&
+    members.sprints.includes(ticket.sprintId)) ||
+  (members.tickets.length > 0 && members.tickets.includes(ticket.ticketId)) ||
+  (members.outsideSprints !== null &&
+    (ticket.sprintId === null ||
+      !members.outsideSprints.includes(ticket.sprintId)))
+
+const pageNestKeyFn = (
+  section: TicketSection | undefined,
+  sectionMembers: TicketIndexMembers | undefined
+): NestKeyFn | undefined => {
+  if (section?.status !== undefined) {
+    return (row) => row.status
+  }
+  if (section?.groupId !== undefined && sectionMembers !== undefined) {
+    return (row) => (matchesMembers(row, sectionMembers) ? "true" : "false")
+  }
+  return undefined
+}
+
+const sectionNestKeyFn = (
+  sections: TicketIndexSectionsOptions["sections"]
+): NestKeyFn | undefined => {
+  if (sections === "status") return (row) => row.status
+  if (sections === "parent" || sections === "ticketParent") return undefined
+  const restKey = sections.find((s) => s.members === undefined)?.key ?? ""
+  const explicit = sections.filter(
+    (s): s is Readonly<{ key: string; members: TicketIndexMembers }> =>
+      s.members !== undefined
+  )
+  return (row) => {
+    for (const s of explicit) {
+      if (matchesMembers(row, s.members)) return s.key
+    }
+    return restKey
+  }
+}
+
+type HydrationFinishedRow = Readonly<{ project_id: string; slug: string }>
+type HydrationParentRow = Readonly<{
+  project_id: string
+  ticket_id: string
+  title: string
+  type: string | null
+}>
+type HydrationChildRow = Readonly<{
+  project_id: string
+  parent: string
+  ticket_id: string
+  status: string
+  sprint_id: string | null
+}>
+type HydrationRelationRow = Readonly<{
+  project_id: string
+  from_ticket_id: string
+  to_ticket_id: string
+  kind: "blocked_by" | "related" | "duplicate_of"
+  from_status: string | null
+  from_active: boolean | null
+  to_status: string | null
+  to_active: boolean | null
+}>
+
+const compareTicketIds = (
+  a: Readonly<{ id: string }>,
+  b: Readonly<{ id: string }>
+) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 
 const notEpic = drizzleSql`${ticketIndex.type} is distinct from ${EPIC_TYPE}`
 
@@ -1026,13 +997,6 @@ const pageNestWithin = (
   }
   return undefined
 }
-
-const subTicketsInSection = (within: NestWithin | undefined) =>
-  within === undefined
-    ? drizzleSql<number | null>`null`.as("sub_tickets_in_section")
-    : childTicketCount(
-        drizzleSql`${nestKey(within, childRow)} = ${nestKey(within, parentRow)}`
-      ).as("sub_tickets_in_section")
 
 const ticketWhereConditions = (
   project: TicketProject,
@@ -1235,27 +1199,235 @@ const make = Effect.gen(function* () {
     updatedAt: row.updatedAt
   })
 
-  const toEntry = (row: EntryRow) => ({
-    ...toGitEntry(row),
-    parent:
-      row.parent === null || row.parentSummary === null
-        ? null
-        : {
-            id: makeTicketId(row.parent),
-            title: row.parentSummary.title,
-            type: Option.getOrNull(decodeTypeKey(row.parentSummary.type))
-          },
-    subTicketCount: row.subTickets.total,
-    subTicketDoneCount: row.subTickets.done,
-    ...(row.subTicketsInSection === undefined ||
-    row.subTicketsInSection === null
-      ? {}
-      : { subTicketsInSection: row.subTicketsInSection }),
-    openBlockerCount: openCount(row.links.blockedBy),
-    openBlockingCount: openCount(row.links.blocking),
-    relatedCount: openCount(row.links.related),
-    duplicateCount: row.duplicateCount,
-    links: row.links
+  const hydrateEntries = Effect.fn("TicketIndex.hydrateEntries")(function* (
+    rows: ReadonlyArray<TicketIndexRow>,
+    nestKeyFn?: NestKeyFn
+  ) {
+    if (rows.length === 0) return [] as ReadonlyArray<TicketIndexEntry>
+    const projectIdSet = new Set<string>()
+    const ticketIdSet = new Set<string>()
+    const rowByKey = new Map<string, TicketIndexRow>()
+    const parentInfoByKey = new Map<
+      string,
+      Readonly<{ title: string; type: string | null }>
+    >()
+    const missingParentIds = new Set<string>()
+
+    for (const row of rows) {
+      projectIdSet.add(row.projectId)
+      ticketIdSet.add(row.ticketId)
+      const key = `${row.projectId}\0${row.ticketId}`
+      rowByKey.set(key, row)
+      parentInfoByKey.set(key, { title: row.title, type: row.type })
+    }
+    for (const row of rows) {
+      if (row.parent !== null) {
+        const parentKey = `${row.projectId}\0${row.parent}`
+        if (!parentInfoByKey.has(parentKey)) {
+          missingParentIds.add(row.parent)
+        }
+      }
+    }
+
+    const projectIds = [...projectIdSet]
+    const ticketIds = [...ticketIdSet]
+    const parentIds = [...missingParentIds]
+
+    const finishedQuery = sql<HydrationFinishedRow>`
+      select project_id, slug
+      from project_status
+      where project_id = any(${projectIds}::uuid[])
+        and phase = 'finished'
+    `
+    const childrenQuery = sql<HydrationChildRow>`
+      select project_id, parent, ticket_id, status, sprint_id
+      from ticket_index
+      where project_id = any(${projectIds}::uuid[])
+        and parent = any(${ticketIds}::text[])
+        and archived_at is null
+    `
+    const relationsQuery = sql<HydrationRelationRow>`
+      select
+        r.project_id,
+        r.from_ticket_id,
+        r.to_ticket_id,
+        r.kind,
+        f.status as from_status,
+        f.archived_at is null as from_active,
+        t.status as to_status,
+        t.archived_at is null as to_active
+      from ticket_relation_index r
+      join ticket_index f
+        on f.project_id = r.project_id
+        and f.ticket_id = r.from_ticket_id
+      join ticket_index t
+        on t.project_id = r.project_id
+        and t.ticket_id = r.to_ticket_id
+      where r.project_id = any(${projectIds}::uuid[])
+        and (
+          r.from_ticket_id = any(${ticketIds}::text[])
+          or r.to_ticket_id = any(${ticketIds}::text[])
+        )
+    `
+    const [finishedRows, childrenRows, relationRows, parentRows] =
+      parentIds.length === 0
+        ? [
+            ...(yield* sql
+              .batch([finishedQuery, childrenQuery, relationsQuery])
+              .pipe(Effect.orDie)),
+            [] as ReadonlyArray<HydrationParentRow>
+          ]
+        : yield* sql
+            .batch([
+              finishedQuery,
+              childrenQuery,
+              relationsQuery,
+              sql<HydrationParentRow>`
+                select project_id, ticket_id, title, type
+                from ticket_index
+                where project_id = any(${projectIds}::uuid[])
+                  and ticket_id = any(${parentIds}::text[])
+              `
+            ])
+            .pipe(Effect.orDie)
+
+    const finishedSet = new Set<string>()
+    for (const f of finishedRows) {
+      finishedSet.add(`${f.project_id}\0${f.slug}`)
+    }
+    const isFinished = (projectId: string, status: string) =>
+      status === "done" || finishedSet.has(`${projectId}\0${status}`)
+
+    for (const p of parentRows) {
+      parentInfoByKey.set(`${p.project_id}\0${p.ticket_id}`, {
+        title: p.title,
+        type: p.type
+      })
+    }
+
+    const subTotals = new Map<string, number>()
+    const subDone = new Map<string, number>()
+    const subInSection = new Map<string, number>()
+    const parentNestKey = new Map<string, string>()
+    if (nestKeyFn !== undefined) {
+      for (const [key, row] of rowByKey) {
+        parentNestKey.set(key, nestKeyFn(row))
+      }
+    }
+
+    for (const c of childrenRows) {
+      const parentKey = `${c.project_id}\0${c.parent}`
+      if (!rowByKey.has(parentKey)) continue
+      subTotals.set(parentKey, (subTotals.get(parentKey) ?? 0) + 1)
+      if (isFinished(c.project_id, c.status)) {
+        subDone.set(parentKey, (subDone.get(parentKey) ?? 0) + 1)
+      }
+      if (nestKeyFn !== undefined) {
+        const childNest = nestKeyFn({
+          ticketId: c.ticket_id,
+          status: c.status,
+          sprintId: c.sprint_id
+        })
+        if (childNest === parentNestKey.get(parentKey)) {
+          subInSection.set(parentKey, (subInSection.get(parentKey) ?? 0) + 1)
+        }
+      }
+    }
+
+    const blockedByMap = new Map<
+      string,
+      Array<Readonly<{ id: TicketId; open: boolean }>>
+    >()
+    const blockingMap = new Map<
+      string,
+      Array<Readonly<{ id: TicketId; open: boolean }>>
+    >()
+    const relatedMap = new Map<string, Map<string, boolean>>()
+    const duplicateCounts = new Map<string, number>()
+
+    for (const r of relationRows) {
+      const fromKey = `${r.project_id}\0${r.from_ticket_id}`
+      const toKey = `${r.project_id}\0${r.to_ticket_id}`
+      if (r.kind === "blocked_by") {
+        if (rowByKey.has(fromKey) && r.to_status !== null) {
+          const list = blockedByMap.get(fromKey) ?? []
+          list.push({
+            id: makeTicketId(r.to_ticket_id),
+            open: Boolean(r.to_active) && !isFinished(r.project_id, r.to_status)
+          })
+          blockedByMap.set(fromKey, list)
+        }
+        if (rowByKey.has(toKey) && r.from_status !== null) {
+          const list = blockingMap.get(toKey) ?? []
+          list.push({
+            id: makeTicketId(r.from_ticket_id),
+            open:
+              Boolean(r.from_active) && !isFinished(r.project_id, r.from_status)
+          })
+          blockingMap.set(toKey, list)
+        }
+      } else if (r.kind === "related") {
+        if (rowByKey.has(fromKey) && r.to_status !== null) {
+          let map = relatedMap.get(fromKey)
+          if (map === undefined) {
+            map = new Map()
+            relatedMap.set(fromKey, map)
+          }
+          map.set(r.to_ticket_id, Boolean(r.to_active))
+        }
+        if (rowByKey.has(toKey) && r.from_status !== null) {
+          let map = relatedMap.get(toKey)
+          if (map === undefined) {
+            map = new Map()
+            relatedMap.set(toKey, map)
+          }
+          map.set(r.from_ticket_id, Boolean(r.from_active))
+        }
+      } else if (r.kind === "duplicate_of") {
+        if (rowByKey.has(toKey) && r.from_status !== null) {
+          duplicateCounts.set(toKey, (duplicateCounts.get(toKey) ?? 0) + 1)
+        }
+      }
+    }
+
+    return rows.map((row) => {
+      const key = `${row.projectId}\0${row.ticketId}`
+      const parentInfo =
+        row.parent === null
+          ? undefined
+          : parentInfoByKey.get(`${row.projectId}\0${row.parent}`)
+      const blockedBy = (blockedByMap.get(key) ?? []).toSorted(compareTicketIds)
+      const blocking = (blockingMap.get(key) ?? []).toSorted(compareTicketIds)
+      const relEntries = relatedMap.get(key)
+      const related =
+        relEntries === undefined
+          ? []
+          : [...relEntries.entries()]
+              .map(([id, open]) => ({ id: makeTicketId(id), open }))
+              .toSorted(compareTicketIds)
+      const links: TicketLinks = { blockedBy, blocking, related }
+      return {
+        ...toGitEntry(row),
+        parent:
+          row.parent === null || parentInfo === undefined
+            ? null
+            : {
+                id: makeTicketId(row.parent),
+                title: parentInfo.title,
+                type: Option.getOrNull(decodeTypeKey(parentInfo.type))
+              },
+        subTicketCount: subTotals.get(key) ?? 0,
+        subTicketDoneCount: subDone.get(key) ?? 0,
+        ...(nestKeyFn === undefined
+          ? {}
+          : { subTicketsInSection: subInSection.get(key) ?? 0 }),
+        openBlockerCount: openCount(blockedBy),
+        openBlockingCount: openCount(blocking),
+        relatedCount: openCount(related),
+        duplicateCount: duplicateCounts.get(key) ?? 0,
+        links
+      } satisfies TicketIndexEntry
+    })
   })
 
   const list = Effect.fn("TicketIndex.list")(function* (
@@ -1270,16 +1442,14 @@ const make = Effect.gen(function* () {
         ? eq(ticketIndex.projectId, project.projectId)
         : and(
             eq(ticketIndex.projectId, project.projectId),
-            inArray(ticketIndex.ticketId, [...ticketIds])
+            ticketIdsCondition(ticketIds)
           )
-    return yield* db
-      .select(entryColumns)
+    const rows = yield* db
+      .select(baseEntryColumns)
       .from(ticketIndex)
       .where(where)
-      .pipe(
-        Effect.map((rows) => rows.map(toEntry)),
-        Effect.orDie
-      )
+      .pipe(Effect.orDie)
+    return yield* hydrateEntries(rows)
   })
 
   const gitEntries = Effect.fn("TicketIndex.gitEntries")(function* (
@@ -1357,10 +1527,10 @@ const make = Effect.gen(function* () {
       ...attachableConditions(options.attachableTo),
       ticketCursorCondition(ticketQuery, expression)
     ].filter((condition) => condition !== undefined)
-    return yield* db
+    const nestKeyFn = pageNestKeyFn(ticketQuery.section, options.sectionMembers)
+    const rows = yield* db
       .select({
-        ...entryColumns,
-        subTicketsInSection: subTicketsInSection(nestWithin),
+        ...baseEntryColumns,
         sortValue: expression
       })
       .from(ticketIndex)
@@ -1371,19 +1541,16 @@ const make = Effect.gen(function* () {
           : [desc(expression), desc(ticketIndex.ticketId)])
       )
       .limit(Math.max(1, options.limit))
-      .pipe(
-        Effect.map((rows) =>
-          rows.map(({ sortValue, ...row }) => {
-            const value = sortValueText(sortValue)
-            return {
-              entry: toEntry(row),
-              sortValue: value,
-              orderKey: toOrderKey(value, row.ticketId)
-            }
-          })
-        ),
-        Effect.orDie
-      )
+      .pipe(Effect.orDie)
+    const entries = yield* hydrateEntries(rows, nestKeyFn)
+    return rows.map(({ sortValue, ticketId }, index) => {
+      const value = sortValueText(sortValue)
+      return {
+        entry: entries[index]!,
+        sortValue: value,
+        orderKey: toOrderKey(value, ticketId)
+      }
+    })
   })
 
   const sectionExpression = (
@@ -1499,11 +1666,10 @@ const make = Effect.gen(function* () {
           ? []
           : yield* db
               .select({
-                ...entryColumns,
+                ...baseEntryColumns,
                 sortValue: drizzleSql<string | Date>`${expression}`.as(
                   "sort_value"
-                ),
-                subTicketsInSection: subTicketsInSection(nestWithin)
+                )
               })
               .from(ticketIndex)
               .where(
@@ -1512,7 +1678,13 @@ const make = Effect.gen(function* () {
                   ticketIdsCondition(ids)
                 )
               )
-      const byId = new Map(rows.map((row) => [row.ticketId, row]))
+      const hydrated = yield* hydrateEntries(rows, sectionNestKeyFn(sections))
+      const byId = new Map(
+        rows.map((row, index) => [
+          row.ticketId,
+          { entry: hydrated[index]!, sortValue: row.sortValue }
+        ])
+      )
       const out = new Map<
         string,
         {
@@ -1538,12 +1710,11 @@ const make = Effect.gen(function* () {
         for (const id of sectionIds) {
           const found = byId.get(id)
           if (found === undefined) continue
-          const { sortValue, ...row } = found
-          const value = sortValueText(sortValue)
+          const value = sortValueText(found.sortValue)
           at(key).entries.push({
-            entry: toEntry(row),
+            entry: found.entry,
             sortValue: value,
-            orderKey: toOrderKey(value, row.ticketId)
+            orderKey: toOrderKey(value, found.entry.id)
           })
         }
       }
@@ -1640,18 +1811,19 @@ const make = Effect.gen(function* () {
       ...conditions
     )
 
-  const orgEntriesOf = <Row extends EntryRow>(
+  const orgEntriesOf = <Row extends TicketIndexRow>(
     projects: ReadonlyArray<TicketProject>,
-    rows: ReadonlyArray<Row>
+    rows: ReadonlyArray<Row>,
+    entries: ReadonlyArray<TicketIndexEntry>
   ) => {
     const byId = new Map(projects.map((p) => [p.projectId, p]))
-    return rows.flatMap((row) => {
+    return rows.flatMap((row, index) => {
       const project = byId.get(row.projectId)
       if (!project) return []
       return [
         {
           project,
-          entry: toEntry(row),
+          entry: entries[index]!,
           sortValue: row.updatedAt.toISOString(),
           row
         }
@@ -1659,25 +1831,24 @@ const make = Effect.gen(function* () {
     })
   }
 
-  const queryAcross = (
+  const queryAcross = Effect.fnUntraced(function* (
     projects: ReadonlyArray<TicketProject>,
     conditions: ReadonlyArray<SQL | undefined>,
     limit: number
-  ) => {
-    if (projects.length === 0) return Effect.succeed([])
-    return db
-      .select(entryColumns)
+  ) {
+    if (projects.length === 0) return []
+    const rows = yield* db
+      .select(baseEntryColumns)
       .from(ticketIndex)
       .where(acrossProjects(projects, conditions))
       .orderBy(desc(ticketIndex.updatedAt), desc(ticketIndex.ticketId))
       .limit(Math.max(1, limit))
-      .pipe(
-        Effect.map((rows) =>
-          orgEntriesOf(projects, rows).map(({ row: _row, ...entry }) => entry)
-        ),
-        Effect.orDie
-      )
-  }
+      .pipe(Effect.orDie)
+    const entries = yield* hydrateEntries(rows)
+    return orgEntriesOf(projects, rows, entries).map(
+      ({ row: _row, ...entry }) => entry
+    )
+  })
 
   const finishedTicket = finishedStatus(parentRow)
 
@@ -1752,8 +1923,8 @@ const make = Effect.gen(function* () {
         .from(ticketIndex)
         .where(acrossProjects(projects, assignedConditions(scope)))
         .as("ranked")
-      return yield* db
-        .select({ ...entryColumns, total: ranked.total })
+      const rows = yield* db
+        .select({ ...baseEntryColumns, total: ranked.total })
         .from(ticketIndex)
         .innerJoin(
           ranked,
@@ -1764,33 +1935,32 @@ const make = Effect.gen(function* () {
         )
         .where(lte(ranked.position, Math.max(1, scope.perProject)))
         .orderBy(asc(ranked.projectId), asc(ranked.position))
-        .pipe(
-          Effect.map((rows) => {
-            const projectsById = new Map(projects.map((p) => [p.projectId, p]))
-            const byProject = new Map<
-              string,
-              {
-                project: TicketProject
-                total: number
-                entries: Array<ReturnType<typeof toEntry>>
-              }
-            >()
-            for (const { total, ...row } of rows) {
-              const project = projectsById.get(row.projectId)
-              if (!project) continue
-              const current = byProject.get(row.projectId)
-              if (current === undefined)
-                byProject.set(row.projectId, {
-                  project,
-                  total,
-                  entries: [toEntry(row)]
-                })
-              else current.entries.push(toEntry(row))
-            }
-            return [...byProject.values()]
-          }),
-          Effect.orDie
-        )
+        .pipe(Effect.orDie)
+      const hydrated = yield* hydrateEntries(rows)
+      const projectsById = new Map(projects.map((p) => [p.projectId, p]))
+      const byProject = new Map<
+        string,
+        {
+          project: TicketProject
+          total: number
+          entries: Array<TicketIndexEntry>
+        }
+      >()
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i]!
+        const project = projectsById.get(row.projectId)
+        if (!project) continue
+        const entry = hydrated[i]!
+        const current = byProject.get(row.projectId)
+        if (current === undefined)
+          byProject.set(row.projectId, {
+            project,
+            total: row.total,
+            entries: [entry]
+          })
+        else current.entries.push(entry)
+      }
+      return [...byProject.values()]
     }
   )
 
@@ -2007,9 +2177,9 @@ const make = Effect.gen(function* () {
       .as("touched")
     const assignedEvent = latestEvent("assigned_event", assignedConditions)
     const statusEvent = latestEvent("status_event", statusConditions)
-    return yield* db
+    const rows = yield* db
       .select({
-        ...entryColumns,
+        ...baseEntryColumns,
         lastCommentAt: lastCommentAt.mapWith(commentIndex.createdAt),
         assignedEvent: { ...assignedEvent._.selectedFields },
         statusEvent: { ...statusEvent._.selectedFields }
@@ -2029,16 +2199,13 @@ const make = Effect.gen(function* () {
         desc(ticketIndex.updatedAt),
         desc(ticketIndex.ticketId)
       )
-      .pipe(
-        Effect.map((rows) =>
-          orgEntriesOf(projects, rows).map(({ row, ...entry }) => ({
-            ...entry,
-            lastCommentAt: row.lastCommentAt,
-            assignedEvent: touchedEventOf(row.assignedEvent),
-            statusEvent: touchedEventOf(row.statusEvent)
-          }))
-        )
-      )
+    const hydrated = yield* hydrateEntries(rows)
+    return orgEntriesOf(projects, rows, hydrated).map(({ row, ...entry }) => ({
+      ...entry,
+      lastCommentAt: row.lastCommentAt,
+      assignedEvent: touchedEventOf(row.assignedEvent),
+      statusEvent: touchedEventOf(row.statusEvent)
+    }))
   }, Effect.orDie)
 
   const rankCollated = drizzleSql`${ticketIndex.rank} collate "C"`
