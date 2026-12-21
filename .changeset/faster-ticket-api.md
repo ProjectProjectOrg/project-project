@@ -2,4 +2,4 @@
 kind: improvements
 area: lists
 ---
-Ticket lists, sprint backlogs, ticket pages and full-text search load faster under load
+Ticket lists, recent activity, sprint backlogs, ticket pages and search load significantly faster under load

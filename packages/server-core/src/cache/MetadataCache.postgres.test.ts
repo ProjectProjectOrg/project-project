@@ -13,6 +13,7 @@ import {
 } from "@pp/db/schema"
 import { CurrentUser, UserId } from "@pp/shared"
 import { eq } from "drizzle-orm"
+import * as DateTime from "effect/DateTime"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
@@ -77,7 +78,7 @@ describe.skipIf(!databaseUrl)("MetadataCache Postgres", () => {
         const orgSlug = `org-${suffix}`
         const projectId = randomUUID()
         const projectSlug = `proj-${suffix}`
-        const now = new Date()
+        const now = yield* DateTime.nowAsDate
 
         yield* db.insert(user).values({
           id: userId,
@@ -135,7 +136,8 @@ describe.skipIf(!databaseUrl)("MetadataCache Postgres", () => {
           name: "Cache Test User",
           email: `${userId}@example.test`,
           image: null,
-          username: null
+          username: null,
+          createdAt: now
         }
 
         const firstScope = yield* access
