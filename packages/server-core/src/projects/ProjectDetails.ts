@@ -23,7 +23,7 @@ import {
   type PendingProjectMember,
   type ProjectDetail
 } from "@pp/shared"
-import { and, asc, eq, gt, inArray } from "drizzle-orm"
+import { and, asc, eq, gt, sql } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -99,7 +99,7 @@ export const githubIntegrationsByProject = Effect.fn(
     )
     .where(
       and(
-        inArray(projectIntegrationLink.projectId, [...projectIds]),
+        sql`${projectIntegrationLink.projectId} = any(${sql.param([...projectIds])}::uuid[])`,
         eq(projectIntegrationLink.provider, "github"),
         eq(projectIntegrationLink.status, "active"),
         eq(projectGithubRepository.status, "active"),

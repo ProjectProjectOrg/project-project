@@ -55,24 +55,28 @@ const union = (grants: ReadonlyArray<AnyGrants>) =>
     (group) => Arr.dedupe(Arr.map(group, (permission) => permission.action))
   )
 
-const can = (grants: AnyGrants, request: AnyGrants, connector: Connector) => {
-  const granted = permissions(grants)
-  const requested = permissions(request)
-  const isGranted = (permission: (typeof requested)[number]) =>
-    Arr.contains(granted, permission)
-  return (
-    Arr.isReadonlyArrayNonEmpty(requested) &&
-    (connector === "OR"
-      ? Arr.some(requested, isGranted)
-      : Arr.every(requested, isGranted))
-  )
-}
+const permissionKey = ({
+  resource,
+  action
+}: ReturnType<typeof permissions>[number]) => `${resource}\u0000${action}`
 
-const makeRole = <S extends Resources>(grants: Grants<S>) =>
-  ({
+const makeRole = <S extends Resources>(grants: Grants<S>) => {
+  const granted = new Set(Arr.map(permissions(grants), permissionKey))
+  const isGranted = (permission: ReturnType<typeof permissions>[number]) =>
+    granted.has(permissionKey(permission))
+  return {
     grants,
-    can: (request, connector = "AND") => can(grants, request, connector)
-  }) satisfies Role<S>
+    can: (request, connector = "AND") => {
+      const requested = permissions(request)
+      return (
+        Arr.isReadonlyArrayNonEmpty(requested) &&
+        (connector === "OR"
+          ? Arr.some(requested, isGranted)
+          : Arr.every(requested, isGranted))
+      )
+    }
+  } satisfies Role<S>
+}
 
 export const make = <S extends Resources>(resources: S) => {
   const schema = grantsSchema(resources)

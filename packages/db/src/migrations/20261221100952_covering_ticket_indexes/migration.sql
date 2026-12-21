@@ -1,0 +1,4 @@
+DROP INDEX "ticket_index_active_status_idx";--> statement-breakpoint
+CREATE INDEX "ticket_index_active_status_idx" ON "ticket_index" ("project_id","status","rank" collate "C","ticket_id") WHERE "archived_at" is null;--> statement-breakpoint
+CREATE INDEX "ticket_index_active_parent_idx" ON "ticket_index" ("project_id","parent","ticket_id","status","sprint_id") WHERE "archived_at" is null and "parent" is not null;--> statement-breakpoint
+CREATE INDEX "ticket_index_active_sprint_idx" ON "ticket_index" ("project_id","sprint_id","status","rank" collate "C","ticket_id") WHERE "archived_at" is null and "sprint_id" is not null;

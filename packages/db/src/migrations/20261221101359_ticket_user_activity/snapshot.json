@@ -1,0 +1,558 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "957669b1-442a-45f4-a1a1-20c265966730",
+  "prevIds": [
+    "e50ef6c3-ee06-4b45-a986-890ae457eb51"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "ticket_user_activity"
+      ],
+      "writes": [
+        "s|tbl|public.ticket_user_activity",
+        "n|tbl|public.ticket_user_activity",
+        "e|tbl|public.ticket_user_activity",
+        "n|rel|public.ticket_user_activity",
+        "n|type|public.ticket_user_activity",
+        "n|rel|public.ticket_user_activity_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ticket_user_activity",
+        "ticket_user_activity_recent_idx"
+      ],
+      "writes": [
+        "s|idx|public.ticket_user_activity_recent_idx",
+        "n|idx|public.ticket_user_activity_recent_idx",
+        "e|idx|public.ticket_user_activity_recent_idx",
+        "n|rel|public.ticket_user_activity_recent_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_user_activity",
+        "n|sch|public",
+        "n|col|public.ticket_user_activity.user_id",
+        "n|col|public.ticket_user_activity.project_id",
+        "n|col|public.ticket_user_activity.ticket_updated_at",
+        "n|col|public.ticket_user_activity.ticket_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ticket_user_activity",
+        "ticket_user_activity_recent_non_git_idx"
+      ],
+      "writes": [
+        "s|idx|public.ticket_user_activity_recent_non_git_idx",
+        "n|idx|public.ticket_user_activity_recent_non_git_idx",
+        "e|idx|public.ticket_user_activity_recent_non_git_idx",
+        "n|rel|public.ticket_user_activity_recent_non_git_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_user_activity",
+        "n|sch|public",
+        "n|col|public.ticket_user_activity.user_id",
+        "n|col|public.ticket_user_activity.project_id",
+        "n|col|public.ticket_user_activity.ticket_updated_at",
+        "n|col|public.ticket_user_activity.ticket_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ticket_user_activity"
+      ],
+      "writes": [
+        "s|fk|public.ticket_user_activity.ticket_user_activity_assigned_event_id_ticket_activity_id_fkey",
+        "n|fk|public.ticket_user_activity.ticket_user_activity_assigned_event_id_ticket_activity_id_fkey",
+        "e|fk|public.ticket_user_activity.ticket_user_activity_assigned_event_id_ticket_activity_id_fkey",
+        "n|con|public.ticket_user_activity.ticket_user_activity_assigned_event_id_ticket_activity_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_user_activity",
+        "n|sch|public",
+        "n|tbl|public.ticket_activity",
+        "n|sch|public",
+        "n|col|public.ticket_user_activity.assigned_event_id",
+        "n|col|public.ticket_activity.id",
+        "e|uniqueness|public.ticket_activity.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ticket_user_activity"
+      ],
+      "writes": [
+        "s|fk|public.ticket_user_activity.ticket_user_activity_status_event_id_ticket_activity_id_fkey",
+        "n|fk|public.ticket_user_activity.ticket_user_activity_status_event_id_ticket_activity_id_fkey",
+        "e|fk|public.ticket_user_activity.ticket_user_activity_status_event_id_ticket_activity_id_fkey",
+        "n|con|public.ticket_user_activity.ticket_user_activity_status_event_id_ticket_activity_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_user_activity",
+        "n|sch|public",
+        "n|tbl|public.ticket_activity",
+        "n|sch|public",
+        "n|col|public.ticket_user_activity.status_event_id",
+        "n|col|public.ticket_activity.id",
+        "e|uniqueness|public.ticket_activity.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ticket_user_activity"
+      ],
+      "writes": [
+        "s|fk|public.ticket_user_activity.ticket_user_activity_8zjn8lFab5gw_fkey",
+        "n|fk|public.ticket_user_activity.ticket_user_activity_8zjn8lFab5gw_fkey",
+        "e|fk|public.ticket_user_activity.ticket_user_activity_8zjn8lFab5gw_fkey",
+        "n|con|public.ticket_user_activity.ticket_user_activity_8zjn8lFab5gw_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_user_activity",
+        "n|sch|public",
+        "n|tbl|public.ticket_activity",
+        "n|sch|public",
+        "n|col|public.ticket_user_activity.non_git_status_event_id",
+        "n|col|public.ticket_activity.id",
+        "e|uniqueness|public.ticket_activity.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ticket_user_activity"
+      ],
+      "writes": [
+        "s|fk|public.ticket_user_activity.ticket_user_activity_ticket_fkey",
+        "n|fk|public.ticket_user_activity.ticket_user_activity_ticket_fkey",
+        "e|fk|public.ticket_user_activity.ticket_user_activity_ticket_fkey",
+        "n|con|public.ticket_user_activity.ticket_user_activity_ticket_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_user_activity",
+        "n|sch|public",
+        "n|tbl|public.ticket_index",
+        "n|sch|public",
+        "n|col|public.ticket_user_activity.project_id",
+        "n|col|public.ticket_user_activity.ticket_id",
+        "n|col|public.ticket_index.project_id",
+        "n|col|public.ticket_index.ticket_id",
+        "e|uniqueness|public.ticket_index.project_id.ticket_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "ticket_user_activity",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_user_activity",
+        "name": "project_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_user_activity",
+        "name": "ticket_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_user_activity",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_user_activity",
+        "name": "last_comment_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_user_activity",
+        "name": "assigned_event_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_user_activity",
+        "name": "status_event_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_user_activity",
+        "name": "non_git_status_event_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_user_activity",
+        "name": "archived",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_user_activity",
+        "name": "ticket_updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_user_activity",
+        "name": "activity_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_user_activity",
+        "name": "non_git_activity_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_user_activity",
+        "name": "ticket_user_activity_recent_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "\"activity_at\" desc nulls last",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "ticket_updated_at",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "ticket_id",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"archived\" = false",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_user_activity",
+        "name": "ticket_user_activity_recent_non_git_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "\"non_git_activity_at\" desc nulls last",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "ticket_updated_at",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "ticket_id",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"archived\" = false",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_user_activity",
+        "name": "ticket_user_activity_assigned_event_id_ticket_activity_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "assigned_event_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "ticket_activity",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_user_activity",
+        "name": "ticket_user_activity_status_event_id_ticket_activity_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "status_event_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "ticket_activity",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_user_activity",
+        "name": "ticket_user_activity_8zjn8lFab5gw_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "non_git_status_event_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "ticket_activity",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_user_activity",
+        "name": "ticket_user_activity_ticket_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "project_id",
+          "ticket_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "ticket_index",
+        "columnsTo": [
+          "project_id",
+          "ticket_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_user_activity",
+        "name": "ticket_user_activity_pkey",
+        "columns": [
+          "project_id",
+          "ticket_id",
+          "user_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

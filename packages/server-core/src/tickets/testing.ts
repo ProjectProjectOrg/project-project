@@ -1049,6 +1049,26 @@ export const makeFakeTicketIndex = (
       ),
     relationEdges: () => Effect.sync(() => relationEdgesOfDocuments(documents)),
     gitEntries: (project) => index.list(project),
+    detailMeta: (project, ticketIds) =>
+      index.list(project, ticketIds).pipe(
+        Effect.map(
+          (entries) =>
+            new Map(
+              entries.map((entry) => [
+                entry.id,
+                {
+                  id: entry.id,
+                  title: entry.title,
+                  status: entry.status,
+                  type: entry.type,
+                  branchDeletedAt: entry.branchDeletedAt,
+                  subTicketCount: entry.subTicketCount,
+                  subTicketDoneCount: entry.subTicketDoneCount
+                }
+              ])
+            )
+        )
+      ),
     ...overrides
   }
   return Layer.mergeAll(

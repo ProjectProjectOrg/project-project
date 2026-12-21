@@ -982,8 +982,20 @@ export const ticketIndex = pgTable(
     ),
     index("ticket_index_tags_idx").using("gin", t.tags),
     index("ticket_index_active_status_idx")
-      .on(t.projectId, t.status)
+      .on(t.projectId, t.status, sql`${t.rank} collate "C"`, t.ticketId)
       .where(sql`${t.archivedAt} is null`),
+    index("ticket_index_active_parent_idx")
+      .on(t.projectId, t.parent, t.ticketId, t.status, t.sprintId)
+      .where(sql`${t.archivedAt} is null and ${t.parent} is not null`),
+    index("ticket_index_active_sprint_idx")
+      .on(
+        t.projectId,
+        t.sprintId,
+        t.status,
+        sql`${t.rank} collate "C"`,
+        t.ticketId
+      )
+      .where(sql`${t.archivedAt} is null and ${t.sprintId} is not null`),
     index("ticket_index_active_created_by_idx")
       .on(t.projectId, t.createdBy)
       .where(sql`${t.archivedAt} is null`),
@@ -1328,6 +1340,59 @@ export const ticketActivity = pgTable(
     index("ticket_activity_actor_user_idx")
       .on(t.actorUserId)
       .where(sql`${t.actorUserId} is not null`)
+  ]
+)
+
+export const ticketUserActivity = pgTable(
+  "ticket_user_activity",
+  {
+    projectId: uuid("project_id").notNull(),
+    ticketId: text("ticket_id").notNull(),
+    userId: text("user_id").notNull(),
+    lastCommentAt: timestamp("last_comment_at", { withTimezone: true }),
+    assignedEventId: uuid("assigned_event_id").references(
+      () => ticketActivity.id,
+      { onDelete: "set null" }
+    ),
+    statusEventId: uuid("status_event_id").references(() => ticketActivity.id, {
+      onDelete: "set null"
+    }),
+    nonGitStatusEventId: uuid("non_git_status_event_id").references(
+      () => ticketActivity.id,
+      { onDelete: "set null" }
+    ),
+    archived: boolean("archived").notNull().default(false),
+    ticketUpdatedAt: timestamp("ticket_updated_at", {
+      withTimezone: true
+    }).notNull(),
+    activityAt: timestamp("activity_at", { withTimezone: true }),
+    nonGitActivityAt: timestamp("non_git_activity_at", { withTimezone: true })
+  },
+  (t) => [
+    primaryKey({ columns: [t.projectId, t.ticketId, t.userId] }),
+    foreignKey({
+      name: "ticket_user_activity_ticket_fkey",
+      columns: [t.projectId, t.ticketId],
+      foreignColumns: [ticketIndex.projectId, ticketIndex.ticketId]
+    }).onDelete("cascade"),
+    index("ticket_user_activity_recent_idx")
+      .on(
+        t.userId,
+        t.projectId,
+        sql`${t.activityAt} desc nulls last`,
+        t.ticketUpdatedAt.desc(),
+        t.ticketId.desc()
+      )
+      .where(sql`${t.archived} = false`),
+    index("ticket_user_activity_recent_non_git_idx")
+      .on(
+        t.userId,
+        t.projectId,
+        sql`${t.nonGitActivityAt} desc nulls last`,
+        t.ticketUpdatedAt.desc(),
+        t.ticketId.desc()
+      )
+      .where(sql`${t.archived} = false`)
   ]
 )
 

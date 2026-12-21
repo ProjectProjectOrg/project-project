@@ -1,8 +1,12 @@
 {$DOMAIN} {
-	encode
+	encode zstd gzip {
+		minimum_length 1024
+	}
 	reverse_proxy app:3000 {
 		transport http {
 			keepalive 30s
+			keepalive_idle_conns 64
+			keepalive_idle_conns_per_host 64
 		}
 	}
 }
