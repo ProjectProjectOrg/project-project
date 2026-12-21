@@ -95,6 +95,7 @@ const makeFakeIndex = (overrides: Partial<FakeIndexShape> = {}) => {
     projectFor: () =>
       Effect.die(new Error("unexpected TicketIndex.projectFor call")),
     list: () => Effect.succeed([]),
+    detailMeta: () => Effect.succeed(new Map()),
     gitEntries: () => Effect.succeed([]),
     archivedIds: () => Effect.succeed([]),
     titles: () => Effect.succeed([]),

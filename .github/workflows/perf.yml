@@ -1,0 +1,59 @@
+name: perf
+
+on:
+  pull_request:
+    paths:
+      - "apps/backend/**"
+      - "packages/db/**"
+      - "packages/server-core/**"
+      - "packages/shared/**"
+      - "packages/access/**"
+      - ".github/workflows/perf.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: perf-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  perf-and-contract:
+    name: API contract lock & p99 load test
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          filter: blob:none
+
+      - name: Start Postgres and pull k6
+        run: |
+          version=$(ls /etc/postgresql)
+          sudo cp -a "/var/lib/postgresql/$version/main" /dev/shm/postgres
+          echo "data_directory = '/dev/shm/postgres'" | sudo tee "/etc/postgresql/$version/main/conf.d/ci.conf" > /dev/null
+          sudo systemctl start --no-block postgresql
+          docker pull --quiet grafana/k6:latest > /dev/null 2>&1 &
+          wait
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Prepare database
+        run: |
+          until pg_isready -q -h 127.0.0.1; do sleep 0.1; done
+          sudo -u postgres psql -qc "alter user postgres password 'postgres'"
+          sudo -u postgres createdb -T template0 pp_perf_bench
+
+      - name: Seed deterministic fixture
+        env:
+          PERF_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/pp_perf_bench
+        run: bun apps/backend/scripts/perf/seed.ts
+
+      - name: Run k6 load test, contract lock under load, and p99 regression check
+        env:
+          PERF_THRESHOLD_SCALE: "1.5"
+        run: bun apps/backend/scripts/perf/run-load.ts ci --verify-contract --check-thresholds

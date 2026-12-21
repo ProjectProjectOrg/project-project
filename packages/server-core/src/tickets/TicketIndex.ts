@@ -836,32 +836,33 @@ const matchesMembers = (
 const pageNestKeyFn = (
   section: TicketSection | undefined,
   sectionMembers: TicketIndexMembers | undefined
-): NestKeyFn | undefined => {
+) => {
   if (section?.status !== undefined) {
-    return (row) => row.status
+    return ((row) => row.status) satisfies NestKeyFn
   }
   if (section?.groupId !== undefined && sectionMembers !== undefined) {
-    return (row) => (matchesMembers(row, sectionMembers) ? "true" : "false")
+    return ((row) =>
+      matchesMembers(row, sectionMembers)
+        ? "true"
+        : "false") satisfies NestKeyFn
   }
   return undefined
 }
 
-const sectionNestKeyFn = (
-  sections: TicketIndexSectionsOptions["sections"]
-): NestKeyFn | undefined => {
-  if (sections === "status") return (row) => row.status
+const sectionNestKeyFn = (sections: TicketIndexSectionsOptions["sections"]) => {
+  if (sections === "status") return ((row) => row.status) satisfies NestKeyFn
   if (sections === "parent" || sections === "ticketParent") return undefined
   const restKey = sections.find((s) => s.members === undefined)?.key ?? ""
   const explicit = sections.filter(
     (s): s is Readonly<{ key: string; members: TicketIndexMembers }> =>
       s.members !== undefined
   )
-  return (row) => {
+  return ((row) => {
     for (const s of explicit) {
       if (matchesMembers(row, s.members)) return s.key
     }
     return restKey
-  }
+  }) satisfies NestKeyFn
 }
 
 type HydrationFinishedRow = Readonly<{ project_id: string; slug: string }>
@@ -1492,9 +1493,15 @@ const make = Effect.gen(function* () {
       ],
       { concurrency: "unbounded" }
     ).pipe(Effect.orDie)
-    const childCounts = new Map<string, Readonly<{ total: number; done: number }>>()
+    const childCounts = new Map<
+      string,
+      Readonly<{ total: number; done: number }>
+    >()
     for (const c of childRows) {
-      childCounts.set(c.parent, { total: Number(c.total), done: Number(c.done) })
+      childCounts.set(c.parent, {
+        total: Number(c.total),
+        done: Number(c.done)
+      })
     }
     const result = new Map<string, TicketDetailMeta>()
     for (const row of ticketRows) {

@@ -277,9 +277,10 @@ export const rawTextFilter = (words: ReadonlyArray<string>) => {
 }
 
 const SIMPLE_YAML_SCALAR = /^(?!['"|>[{&*!%@`?#-])[^\n\r#]*$/
-const YAML_RESERVED = /^(?:true|false|yes|no|on|off|null|~|[+-]?(?:\d+\.?\d*|\.\d+))$/i
+const YAML_RESERVED =
+  /^(?:true|false|yes|no|on|off|null|~|[+-]?(?:\d+\.?\d*|\.\d+))$/i
 
-const decodeFastYamlString = (rawValue: string): string | null => {
+const decodeFastYamlString = (rawValue: string) => {
   const trimmed = rawValue.trim()
   if (trimmed === "") return null
   if (trimmed.startsWith("'") && trimmed.endsWith("'") && trimmed.length >= 2) {
@@ -297,15 +298,7 @@ const decodeFastYamlString = (rawValue: string): string | null => {
 
 const SIMPLE_TOKEN = /^[a-z0-9_-]+$/
 
-export const tryParseTicketTextFast = (
-  raw: string
-): Readonly<{
-  title: string
-  status: string
-  type: string | null
-  archived: boolean
-  body: string
-}> | null => {
+export const tryParseTicketTextFast = (raw: string) => {
   const startOffset = raw.charCodeAt(0) === 0xfeff ? 1 : 0
   if (
     raw.charCodeAt(startOffset) !== 45 ||
@@ -436,7 +429,9 @@ export const matchTicketText = (
   let best = descBest
   if (
     region !== "" &&
-    (missingInDesc.length > 0 || descBest === null || descBest.weight < maxWeight)
+    (missingInDesc.length > 0 ||
+      descBest === null ||
+      descBest.weight < maxWeight)
   ) {
     const commentLines = parseCommentsRegion(region).flatMap((comment) =>
       visibleLines(comment.body, comment.author, searchLinks)
