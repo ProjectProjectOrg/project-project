@@ -12,10 +12,7 @@
 # `projectproject` serves by default; `projectproject migrate`,
 # `bootstrap-org` and `rebuild-ticket-index` are the operator commands.
 
-FROM oven/bun:1.5.0-slim AS bun
-
-FROM node:24.15.0-bookworm-slim AS prune
-COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
+FROM oven/bun:1.5.0-slim AS prune
 WORKDIR /app
 COPY . .
 RUN bun x turbo@2.10.9 prune @pp/backend --docker

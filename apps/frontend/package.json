@@ -4,10 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview",
-    "paraglide:compile": "paraglide-js compile --project ./project.inlang --silent",
+    "dev": "bun --bun vite",
+    "build": "bun --bun vite build",
+    "preview": "bun --bun vite preview",
+    "paraglide:compile": "bun --bun paraglide-js compile --project ./project.inlang --silent",
     "typecheck": "bun run paraglide:compile --outdir ./.cache/paraglide/typecheck && effect-tsgo tsrs --noEmit -p tsconfig.typecheck.json",
     "favicons": "bun scripts/generate-favicons.ts"
   },

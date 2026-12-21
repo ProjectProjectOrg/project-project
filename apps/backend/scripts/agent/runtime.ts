@@ -96,7 +96,7 @@ async function portless(
 ) {
   const child = Bun.spawn(
     [
-      "node",
+      process.execPath,
       path.join(environment.worktree, "node_modules/portless/dist/cli.js"),
       ...args
     ],
@@ -243,7 +243,7 @@ export async function runServers(
     } as const
     if (production) {
       const build = await spawnTracked(() =>
-        Bun.spawn(["node", vite, "build"], {
+        Bun.spawn([process.execPath, vite, "build"], {
           ...frontendOptions,
           env: { ...frontendOptions.env, NODE_ENV: "production" },
           signal: shutdown.signal
@@ -256,7 +256,7 @@ export async function runServers(
     frontend = await spawnTracked(() =>
       Bun.spawn(
         [
-          "node",
+          process.execPath,
           vite,
           ...(production ? ["preview"] : []),
           "--host",
@@ -272,7 +272,7 @@ export async function runServers(
     gallery = await spawnTracked(() =>
       Bun.spawn(
         [
-          "node",
+          process.execPath,
           path.join(environment.worktree, "node_modules/vite/bin/vite.js"),
           "--config",
           "gallery/vite.config.ts",

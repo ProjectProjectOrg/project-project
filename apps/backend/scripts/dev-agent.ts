@@ -240,16 +240,19 @@ async function start() {
   })
   // A server that was killed keeps its Tailscale port, so the next one would
   // get a new origin and an empty browser cache. Prune skips live servers.
-  await Bun.spawn(["node", "node_modules/portless/dist/cli.js", "prune"], {
-    cwd: root,
-    env: { ...process.env, ...portlessEnvironment(directory) },
-    stdout: "inherit",
-    stderr: "inherit"
-  }).exited
+  await Bun.spawn(
+    [process.execPath, "node_modules/portless/dist/cli.js", "prune"],
+    {
+      cwd: root,
+      env: { ...process.env, ...portlessEnvironment(directory) },
+      stdout: "inherit",
+      stderr: "inherit"
+    }
+  ).exited
   const name = `pp-${environment.id}.projectproject`
   const child = Bun.spawn(
     [
-      "node",
+      process.execPath,
       "node_modules/portless/dist/cli.js",
       name,
       process.execPath,
@@ -397,7 +400,7 @@ async function main() {
       return registry.exclusive(async () => stop(await findEnvironment()))
     case "trust": {
       const child = Bun.spawn(
-        ["node", "node_modules/portless/dist/cli.js", "trust"],
+        [process.execPath, "node_modules/portless/dist/cli.js", "trust"],
         {
           cwd: root,
           env: {
