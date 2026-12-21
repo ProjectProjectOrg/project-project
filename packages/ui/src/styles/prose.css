@@ -33,6 +33,31 @@
   font-size: var(--fs-title-compact);
   line-height: 1.6;
 }
+/* Long-form text (docs, release notes) reads at 15px, so its headings step
+   up clearly from it: 24, 20 and 17px, with room above to start a section. */
+.prose-md.prose-reading :is(h1, .lexical-h1) {
+  font-size: var(--fs-display-compact);
+  line-height: var(--lh-display-compact);
+}
+.prose-md.prose-reading :is(h2, .lexical-h2) {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 28px;
+}
+.prose-md.prose-reading :is(h3, .lexical-h3) {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 24px;
+}
+.prose-md.prose-reading * + :is(h1, h2, .lexical-h1, .lexical-h2) {
+  margin-top: 32px;
+}
+.prose-md.prose-reading * + :is(h3, .lexical-h3) {
+  margin-top: 24px;
+}
+.prose-md.prose-reading :is(h1, h2, h3, .lexical-h1, .lexical-h2, .lexical-h3) {
+  scroll-margin-top: 24px;
+}
 .prose-md.prose-compact h1,
 .prose-md.prose-compact h2 {
   font-size: var(--fs-subtitle-compact);
@@ -137,6 +162,20 @@
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20'/%3E%3Cpath d='M2 12h20'/%3E%3C/svg%3E")
     center / contain no-repeat;
   opacity: 0.45;
+}
+/* A link to one of the app's docs ("[[") reads as a page, not a website:
+   a page icon where a site's favicon would go. */
+.prose-md a[href^="/orgs/"][href*="/docs/"]::before {
+  content: "";
+  display: inline-block;
+  width: 0.875em;
+  height: 0.875em;
+  margin-right: 0.3em;
+  vertical-align: -0.125em;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z'/%3E%3Cpath d='M14 2v4a2 2 0 0 0 2 2h4'/%3E%3Cpath d='M16 13H8'/%3E%3Cpath d='M16 17H8'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  opacity: 0.6;
 }
 @media (prefers-reduced-motion: reduce) {
   [data-link-favicon]::before {

@@ -14,6 +14,7 @@ import {
   type LexicalEditor as LexicalEditorType
 } from "lexical"
 import {
+  useCallback,
   useEffect,
   useEffectEvent,
   useMemo,
@@ -41,6 +42,7 @@ export function DocRoomEditor({
   canEdit,
   onEdit,
   onHere,
+  onEditor,
   makeTicket,
   attachments
 }: Readonly<{
@@ -52,6 +54,7 @@ export function DocRoomEditor({
   canEdit: boolean
   onEdit: () => void
   onHere: (members: ReadonlyArray<Member>) => void
+  onEditor: (editor: LexicalEditorType | null) => void
   makeTicket: ComponentProps<typeof LexicalEditor>["makeTicket"]
   attachments: ComponentProps<typeof LexicalEditor>["attachments"]
 }>) {
@@ -72,6 +75,7 @@ export function DocRoomEditor({
         canEdit={canEdit}
         onEdit={onEdit}
         onHere={onHere}
+        onEditor={onEditor}
         makeTicket={makeTicket}
         attachments={attachments}
         onReload={(text) => {
@@ -95,6 +99,7 @@ function RoomEditor({
   canEdit,
   onEdit,
   onHere,
+  onEditor,
   makeTicket,
   attachments,
   onReload,
@@ -108,6 +113,7 @@ function RoomEditor({
   canEdit: boolean
   onEdit: () => void
   onHere: (members: ReadonlyArray<Member>) => void
+  onEditor: (editor: LexicalEditorType | null) => void
   makeTicket: ComponentProps<typeof LexicalEditor>["makeTicket"]
   attachments: ComponentProps<typeof LexicalEditor>["attachments"]
   onReload: (unsent: string | null) => void
@@ -121,6 +127,13 @@ function RoomEditor({
   const hasInitialRoom = initial.generation !== null
   const [editor, setEditor] = useState<LexicalEditorType | null>(null)
   const body = useRef<HTMLDivElement>(null)
+  const takeEditor = useCallback(
+    (next: LexicalEditorType | null) => {
+      setEditor(next)
+      onEditor(next)
+    },
+    [onEditor]
+  )
   const collab = useMemo(
     () =>
       editor === null
@@ -229,7 +242,8 @@ function RoomEditor({
       ) : null}
       <LexicalEditor
         markdown=""
-        editorRef={setEditor}
+        editorRef={takeEditor}
+        size="reading"
         editable={writable}
         placeholder={ready ? m.project_docs_placeholder() : ""}
         makeTicket={ticketMaking}

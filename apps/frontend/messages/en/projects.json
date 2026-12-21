@@ -563,6 +563,7 @@
   "project_docs_meta_created": "Created",
   "project_docs_meta_created_by": "Created by",
   "project_docs_meta_updated": "Updated",
+  "project_docs_outline": "On this page",
   "project_docs_title": "Documents",
   "project_docs_title_invalid": "Titles can't be empty, longer than 200 characters or contain control characters",
   "project_docs_unpin_everyone": "Unpin for everyone",

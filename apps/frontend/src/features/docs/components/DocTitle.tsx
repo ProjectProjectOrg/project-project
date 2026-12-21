@@ -19,9 +19,7 @@ export function DocTitle({
   return canEdit ? (
     <EditableTitle key={doc.title} doc={doc} />
   ) : (
-    <h1 className="min-w-0 truncate text-display-compact font-semibold">
-      {doc.title}
-    </h1>
+    <h1 className="min-w-0 truncate text-display font-semibold">{doc.title}</h1>
   )
 }
 
@@ -71,7 +69,7 @@ function EditableTitle({ doc }: Readonly<{ doc: Doc }>) {
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
-      <h1 className="min-w-0 text-display-compact font-semibold">
+      <h1 className="min-w-0 text-display font-semibold">
         <input
           ref={input}
           data-doc-title

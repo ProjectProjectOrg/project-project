@@ -462,6 +462,7 @@ export function LexicalEditor({
       className={cn(
         "group/editing prose-md",
         size === "compact" && "prose-compact",
+        size === "reading" && "prose-reading",
         hasBlockGutter(blocks) && "block-gutter",
         className
       )}

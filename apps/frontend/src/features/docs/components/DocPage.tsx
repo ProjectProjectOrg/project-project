@@ -10,6 +10,7 @@ import * as Match from "effect/Match"
 import * as Option from "effect/Option"
 import * as Result from "effect/reactivity/AsyncResult"
 import * as Schema from "effect/Schema"
+import type { LexicalEditor } from "lexical"
 import { useMemo, useState, type ComponentProps } from "react"
 
 import { BackButton } from "@/components/shell/BackButton"
@@ -19,6 +20,7 @@ import { currentUserId } from "@/features/auth/atoms/auth"
 import { docFor, docRequest, docsRequest } from "@/features/docs/atoms/docs"
 import { DocRoomEditor } from "@/features/docs/components/DeferredDocRoomEditor"
 import { DocContextMenu } from "@/features/docs/components/DocContextMenu"
+import { DocOutline } from "@/features/docs/components/DocOutline"
 import {
   DocPinItems,
   useDocPinFailure
@@ -136,6 +138,7 @@ function DocView({ doc }: Readonly<{ doc: Doc }>) {
   const scheme = window.location.protocol === "https:" ? "wss" : "ws"
   const [editedAt, setEditedAt] = useState<Date | null>(null)
   const [here, setHere] = useState<ReadonlyArray<AvatarSubject>>([])
+  const [editor, setEditor] = useState<LexicalEditor | null>(null)
   // Anyone in the org who can open the doc shows up in it, not only the
   // project's members (an org admin, say); the project's members stand in
   // until the org's have loaded.
@@ -191,7 +194,9 @@ function DocView({ doc }: Readonly<{ doc: Doc }>) {
               doc={doc}
               updatedAt={editedAt ?? doc.updatedAt}
               members={project.members}
-            />
+            >
+              {editor === null ? null : <DocOutline editor={editor} />}
+            </DocProperties>
           }
         >
           <main className="flex min-w-0 flex-col">
@@ -227,6 +232,7 @@ function DocView({ doc }: Readonly<{ doc: Doc }>) {
                     setEditedAt(DateTime.toDateUtc(DateTime.nowUnsafe()))
                   }
                   onHere={setHere}
+                  onEditor={setEditor}
                   makeTicket={makeTicket}
                   attachments={attachments}
                 />
