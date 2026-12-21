@@ -424,26 +424,10 @@ const make = Effect.gen(function* () {
           { concurrency: "unbounded" }
         )
         yield* bannerPlaceholders.heal(orgSlug, slug, indexRow.banner)
-        const key = makeProjectKey(indexRow.key)
         return ProjectDetails.presentDetail(scope, {
-          org: orgSlug,
-          slug: indexRow.slug,
-          key,
-          name: indexRow.name,
-          icon: makeProjectIcon(indexRow.icon),
-          color: makeProjectColor(indexRow.color),
-          tone: indexRow.tone,
-          colors: indexRow.colors.map((color) => makeProjectColor(color)),
-          createdBy: indexRow.createdBy,
-          createdAt: indexRow.createdAt,
-          github: connection,
-          banner: indexRow.banner ?? null,
-          iconImage: indexRow.iconImage ?? null,
-          setup: file.setup,
-          estimation: file.estimation,
-          body: file.body,
-          links: file.links,
-          nextTicketNumber: indexRow.nextTicketNumber,
+          indexRow,
+          file,
+          connection,
           members,
           pendingMembers
         })
@@ -513,33 +497,31 @@ const make = Effect.gen(function* () {
           )
         }
 
-        const nextName = input.name ?? indexRow.name
-        const nextBody = input.body ?? file.body
-        const nextIcon = input.icon ?? makeProjectIcon(indexRow.icon)
-        const nextColor = input.color ?? makeProjectColor(indexRow.color)
-        const nextTone = input.tone ?? indexRow.tone
-        const nextColors =
-          input.colors ??
-          indexRow.colors.map((color) => makeProjectColor(color))
-        const nextEstimation = input.estimation ?? file.estimation
-        const nextLinks = links ?? file.links
+        const nextFile = {
+          ...file,
+          body: input.body ?? file.body,
+          estimation: input.estimation ?? file.estimation,
+          links: links ?? file.links
+        }
 
-        const dbPatch: Partial<typeof projectIndex.$inferInsert> = {}
+        const dbPatch: Partial<typeof projectIndex.$inferSelect> = {}
         if (input.banner !== undefined) dbPatch.banner = nextBanner
         if (input.iconImage !== undefined) dbPatch.iconImage = nextIconImage
         if (input.name !== undefined && input.name !== indexRow.name) {
-          dbPatch.name = nextName
+          dbPatch.name = input.name
         }
         if (input.icon !== undefined && input.icon !== indexRow.icon) {
-          dbPatch.icon = nextIcon
+          dbPatch.icon = input.icon
         }
         if (input.color !== undefined && input.color !== indexRow.color) {
-          dbPatch.color = nextColor
+          dbPatch.color = input.color
         }
-        if (nextTone !== indexRow.tone) dbPatch.tone = nextTone
-        if (input.colors !== undefined) dbPatch.colors = nextColors
-        if (nextEstimation !== file.estimation) {
-          dbPatch.estimation = nextEstimation
+        if (input.tone !== undefined && input.tone !== indexRow.tone) {
+          dbPatch.tone = input.tone
+        }
+        if (input.colors !== undefined) dbPatch.colors = input.colors
+        if (nextFile.estimation !== file.estimation) {
+          dbPatch.estimation = nextFile.estimation
         }
         if (Object.keys(dbPatch).length > 0) {
           yield* db
@@ -551,20 +533,17 @@ const make = Effect.gen(function* () {
 
         const members = yield* loadMembers(indexRow.id)
         const pendingMembers = yield* loadPendingMembers(indexRow.id)
-        yield* syncFrontmatter(orgSlug, slug, {
-          name: nextName,
-          icon: nextIcon,
-          color: nextColor,
-          createdBy: indexRow.createdBy,
-          createdAt: indexRow.createdAt,
-          key: makeProjectKey(indexRow.key),
-          body: nextBody,
-          connection,
-          setup: file.setup,
-          estimation: nextEstimation,
-          links: nextLinks
-        })
-        if (nextBody !== file.body || links !== undefined)
+        const parts = {
+          indexRow: { ...indexRow, ...dbPatch },
+          file: nextFile,
+          connection
+        }
+        yield* syncFrontmatter(
+          orgSlug,
+          slug,
+          ProjectDetails.frontmatterOf(parts)
+        )
+        if (nextFile.body !== file.body || links !== undefined)
           yield* db
             .execute(
               notifyProjectChange(indexRow.id, { kind: "project", id: null })
@@ -576,24 +555,7 @@ const make = Effect.gen(function* () {
             )
 
         return ProjectDetails.presentDetail(scope, {
-          org: orgSlug,
-          slug,
-          key: makeProjectKey(indexRow.key),
-          name: nextName,
-          icon: nextIcon,
-          color: nextColor,
-          tone: nextTone,
-          colors: nextColors,
-          createdBy: indexRow.createdBy,
-          createdAt: indexRow.createdAt,
-          github: connection,
-          banner: nextBanner,
-          iconImage: nextIconImage,
-          setup: file.setup,
-          estimation: nextEstimation,
-          body: nextBody,
-          links: nextLinks,
-          nextTicketNumber: indexRow.nextTicketNumber,
+          ...parts,
           members,
           pendingMembers
         })
@@ -621,39 +583,18 @@ const make = Effect.gen(function* () {
         const connection = yield* loadGithubConnection(indexRow)
         const members = yield* loadMembers(indexRow.id)
         const pendingMembers = yield* loadPendingMembers(indexRow.id)
-        const setup = { ...file.setup, ...input }
-        yield* syncFrontmatter(orgSlug, slug, {
-          name: indexRow.name,
-          icon: indexRow.icon,
-          color: indexRow.color,
-          createdBy: indexRow.createdBy,
-          createdAt: indexRow.createdAt,
-          key: makeProjectKey(indexRow.key),
-          body: file.body,
-          connection,
-          setup,
-          estimation: file.estimation,
-          links: file.links
-        })
-        return ProjectDetails.presentDetail(scope, {
-          org: orgSlug,
+        const parts = {
+          indexRow,
+          file: { ...file, setup: { ...file.setup, ...input } },
+          connection
+        }
+        yield* syncFrontmatter(
+          orgSlug,
           slug,
-          key: makeProjectKey(indexRow.key),
-          name: indexRow.name,
-          icon: makeProjectIcon(indexRow.icon),
-          color: makeProjectColor(indexRow.color),
-          tone: indexRow.tone,
-          colors: indexRow.colors.map((color) => makeProjectColor(color)),
-          createdBy: indexRow.createdBy,
-          createdAt: indexRow.createdAt,
-          github: connection,
-          setup,
-          estimation: file.estimation,
-          banner: indexRow.banner ?? null,
-          iconImage: indexRow.iconImage ?? null,
-          body: file.body,
-          links: file.links,
-          nextTicketNumber: indexRow.nextTicketNumber,
+          ProjectDetails.frontmatterOf(parts)
+        )
+        return ProjectDetails.presentDetail(scope, {
+          ...parts,
           members,
           pendingMembers
         })

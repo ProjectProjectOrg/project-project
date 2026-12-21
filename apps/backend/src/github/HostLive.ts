@@ -71,7 +71,7 @@ export const GitHubHostLive = Layer.effect(
         .findFirst({
           columns: { slug: true },
           where: {
-            RAW: (table, _operators) => _operators.eq(table.id, organizationId)
+            id: organizationId
           }
         })
         .pipe(

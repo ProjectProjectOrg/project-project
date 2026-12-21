@@ -148,11 +148,8 @@ const make = Effect.gen(function* () {
       .findMany({
         columns: { userId: true },
         where: {
-          RAW: (table, _operators) =>
-            _operators.and(
-              _operators.eq(table.projectId, projectId),
-              _operators.eq(table.roleId, "pm")
-            )!
+          projectId,
+          roleId: "pm"
         }
       })
       .pipe(
@@ -165,11 +162,8 @@ const make = Effect.gen(function* () {
       .findFirst({
         columns: { roleId: true },
         where: {
-          RAW: (table, _operators) =>
-            _operators.and(
-              _operators.eq(table.projectId, projectId),
-              _operators.eq(table.userId, targetUserId)
-            )!
+          projectId,
+          userId: targetUserId
         }
       })
       .pipe(
@@ -209,14 +203,8 @@ const make = Effect.gen(function* () {
                 .findFirst({
                   columns: { id: true },
                   where: {
-                    RAW: (table, _operators) =>
-                      _operators.and(
-                        _operators.eq(
-                          table.organizationId,
-                          indexRow.organizationId
-                        ),
-                        _operators.eq(table.userId, target.id)
-                      )!
+                    organizationId: indexRow.organizationId,
+                    userId: target.id
                   }
                 })
                 .pipe(Effect.orDie)
@@ -328,8 +316,7 @@ const make = Effect.gen(function* () {
                   .findFirst({
                     columns: { invitationId: true },
                     where: {
-                      RAW: (table, _operators) =>
-                        _operators.eq(table.invitationId, invitationId)
+                      invitationId
                     }
                   })
                   .pipe(Effect.orDie)

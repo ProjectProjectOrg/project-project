@@ -1,7 +1,7 @@
 import * as Access from "@pp/server-core/access/Access"
 import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
 import * as DocRooms from "@pp/server-core/docs/rooms/DocRooms"
-import { CurrentUser, DocId, UserId } from "@pp/shared"
+import { CurrentUser, DocId } from "@pp/shared"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -12,7 +12,7 @@ import * as Schedule from "effect/Schedule"
 import * as Schema from "effect/Schema"
 import * as Socket from "effect/socket/Socket"
 
-import { toWebHeaders } from "../http/toWebHeaders"
+import { requestSession } from "../http/requestSession"
 import { LIVE_STREAM_REVALIDATE } from "../tickets/liveStream"
 import { TicketEvents } from "../tickets/TicketEvents"
 
@@ -22,7 +22,6 @@ export const DOC_ROOM_BACKLOG_BYTES = 16 * 1024 * 1024
 const ROOM_URL =
   /^\/api\/orgs\/([^/]+)\/projects\/([^/]+)\/docs\/([^/]+)\/room$/u
 
-const decodeUserId = Schema.decodeSync(UserId)
 const decodeDocId = Schema.decodeUnknownOption(DocId)
 
 const stillTrue = <E, R>(check: Effect.Effect<boolean, E, R>) =>
@@ -44,24 +43,16 @@ export const docRoomRoute = Effect.gen(function* () {
   const [, orgSlug = "", slug = ""] = match.map(decodeURIComponent)
 
   const auth = yield* BetterAuth.BetterAuth
-  const currentSession = auth
-    .getSession(toWebHeaders(request.headers), { revalidate: true })
-    .pipe(Effect.orElseSucceed(() => null))
+  const currentSession = requestSession(request, { revalidate: true }).pipe(
+    Effect.provideService(BetterAuth.BetterAuth, auth)
+  )
   const session = yield* currentSession
   if (session === null) return refuse(401)
-  const { id: userId, email, name, username, image, createdAt } = session.user
-  const user = {
-    id: decodeUserId(userId),
-    email,
-    name,
-    username: username ?? null,
-    image: image ?? null,
-    createdAt
-  } satisfies CurrentUser["Service"]
 
+  const { viewer } = session
   const access = yield* Access.Access
   const currentScope = access.project(orgSlug, slug).pipe(
-    Effect.provideService(CurrentUser, user),
+    Effect.provideService(CurrentUser, viewer),
     Effect.orElseSucceed(() => null)
   )
   const scope = yield* currentScope
@@ -71,20 +62,19 @@ export const docRoomRoute = Effect.gen(function* () {
   const canWrite = scope.permissions.can({ docs: ["write"] })
 
   const events = yield* TicketEvents
-  if (!(yield* events.reserve(`docs/${user.id}`))) return refuse(429)
+  if (!(yield* events.reserve(`docs/${viewer.id}`))) return refuse(429)
   const stillSignedIn = yield* events.revalidating(
-    ["doc-session", session.session.id, user.id].join("/"),
+    ["doc-session", session.id, viewer.id].join("/"),
     stillTrue(
       Effect.map(
         currentSession,
         (current) =>
-          current?.session.id === session.session.id &&
-          current.user.id === session.user.id
+          current?.id === session.id && current.viewer.id === viewer.id
       )
     )
   )
   const stillAllowed = yield* events.revalidating(
-    ["docs", session.session.id, scope.projectId, canWrite].join("/"),
+    ["docs", session.id, scope.projectId, canWrite].join("/"),
     stillTrue(
       Effect.map(
         currentScope,
@@ -117,7 +107,7 @@ export const docRoomRoute = Effect.gen(function* () {
       projectId: scope.projectId
     },
     id.value,
-    { userId: user.id, canWrite },
+    { userId: viewer.id, canWrite },
     {
       send: (frame) => {
         Queue.offerUnsafe(outgoing, frame)
@@ -130,7 +120,7 @@ export const docRoomRoute = Effect.gen(function* () {
   )
 
   const expiresIn =
-    session.session.expiresAt.getTime() - (yield* Clock.currentTimeMillis)
+    session.expiresAt.getTime() - (yield* Clock.currentTimeMillis)
   const untilUnauthorized = authorized.pipe(
     Effect.repeat({
       schedule: Schedule.spaced(LIVE_STREAM_REVALIDATE),

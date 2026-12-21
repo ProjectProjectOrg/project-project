@@ -119,21 +119,68 @@ export const githubIntegrationsByProject = Effect.fn(
   return byProject
 })
 
+type ProjectParts = Readonly<{
+  indexRow: ProjectIndexRow
+  file: Pick<
+    Effect.Success<ReturnType<typeof readProjectDocument>>,
+    "body" | "setup" | "estimation" | "links"
+  >
+  connection: ReadonlyArray<GithubConnection>
+}>
+
 export const presentDetail = (
   scope: ProjectScope["Service"],
-  detail: Omit<ProjectDetail, "permissions" | "github" | "githubRepos"> &
-    Readonly<{ github: ReadonlyArray<GithubConnection> }>
-) => ({
-  ...detail,
-  github: scope.permissions.can({ github: ["read"] })
-    ? (detail.github[0] ?? null)
-    : null,
-  githubRepos: scope.permissions.can({ github: ["read"] }) ? detail.github : [],
-  pendingMembers: scope.permissions.can({ members: ["manage"] })
-    ? detail.pendingMembers
-    : [],
-  permissions: scope.permissions.grants
-})
+  {
+    indexRow,
+    file,
+    connection,
+    members,
+    pendingMembers
+  }: ProjectParts & Pick<ProjectDetail, "members" | "pendingMembers">
+) => {
+  const readsGithub = scope.permissions.can({ github: ["read"] })
+  return {
+    org: scope.orgSlug,
+    slug: indexRow.slug,
+    key: makeProjectKey(indexRow.key),
+    name: indexRow.name,
+    icon: makeProjectIcon(indexRow.icon),
+    color: makeProjectColor(indexRow.color),
+    tone: indexRow.tone,
+    colors: indexRow.colors.map((color) => makeProjectColor(color)),
+    createdBy: indexRow.createdBy,
+    createdAt: indexRow.createdAt,
+    github: readsGithub ? (connection[0] ?? null) : null,
+    githubRepos: readsGithub ? connection : [],
+    banner: indexRow.banner ?? null,
+    iconImage: indexRow.iconImage ?? null,
+    setup: file.setup,
+    estimation: file.estimation,
+    body: file.body,
+    links: file.links,
+    nextTicketNumber: indexRow.nextTicketNumber,
+    members,
+    pendingMembers: scope.permissions.can({ members: ["manage"] })
+      ? pendingMembers
+      : [],
+    permissions: scope.permissions.grants
+  }
+}
+
+export const frontmatterOf = ({ indexRow, file, connection }: ProjectParts) =>
+  ({
+    name: indexRow.name,
+    icon: indexRow.icon,
+    color: indexRow.color,
+    createdBy: indexRow.createdBy,
+    createdAt: indexRow.createdAt,
+    key: makeProjectKey(indexRow.key),
+    body: file.body,
+    connection,
+    setup: file.setup,
+    estimation: file.estimation,
+    links: file.links
+  }) satisfies FrontmatterWrite
 
 const rescoped = (
   scope: ProjectScope["Service"],
@@ -221,7 +268,7 @@ const make = Effect.gen(function* () {
     return yield* db.query.projectMember
       .findMany({
         where: {
-          RAW: (table, _operators) => _operators.eq(table.projectId, projectId)
+          projectId
         },
         columns: { roleId: true },
         with: {
@@ -342,38 +389,10 @@ const make = Effect.gen(function* () {
         const connection = yield* loadGithubConnection(indexRow)
         const members = yield* loadMembers(indexRow.id)
         const pendingMembers = yield* loadPendingMembers(indexRow.id)
-        yield* syncFrontmatter(orgSlug, slug, {
-          name: indexRow.name,
-          icon: indexRow.icon,
-          color: indexRow.color,
-          createdBy: indexRow.createdBy,
-          createdAt: indexRow.createdAt,
-          key: makeProjectKey(indexRow.key),
-          body: file.body,
-          connection,
-          setup: file.setup,
-          estimation: file.estimation,
-          links: file.links
-        })
+        const parts = { indexRow, file, connection }
+        yield* syncFrontmatter(orgSlug, slug, frontmatterOf(parts))
         return presentDetail(rescoped(scope, members), {
-          org: orgSlug,
-          slug: indexRow.slug,
-          key: makeProjectKey(indexRow.key),
-          name: indexRow.name,
-          icon: makeProjectIcon(indexRow.icon),
-          color: makeProjectColor(indexRow.color),
-          tone: indexRow.tone,
-          colors: indexRow.colors.map((color) => makeProjectColor(color)),
-          createdBy: indexRow.createdBy,
-          createdAt: indexRow.createdAt,
-          github: connection,
-          banner: indexRow.banner ?? null,
-          iconImage: indexRow.iconImage ?? null,
-          setup: file.setup,
-          estimation: file.estimation,
-          body: file.body,
-          links: file.links,
-          nextTicketNumber: indexRow.nextTicketNumber,
+          ...parts,
           members,
           pendingMembers
         })

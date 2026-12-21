@@ -756,6 +756,22 @@ const make = Effect.gen(function* () {
     }
   )
 
+  const knownInstallation = Effect.fn("GitHubWebhooks.knownInstallation")(
+    function* (installationId: string, deliveryId: string | null) {
+      const row = yield* installationRow(installationId)
+      if (!row) {
+        yield* Effect.logDebug("github webhook installation unknown").pipe(
+          Effect.annotateLogs({
+            module: "GitHubWebhooks",
+            installationId,
+            deliveryId
+          })
+        )
+      }
+      return row
+    }
+  )
+
   const updateProjectRepositories = (
     linkIds: ReadonlyArray<string>,
     status: "active" | "broken" | "disconnected",
@@ -819,17 +835,8 @@ const make = Effect.gen(function* () {
       message: string | null,
       deliveryId: string | null
     ) {
-      const row = yield* installationRow(installationId)
-      if (!row) {
-        yield* Effect.logDebug("github webhook installation unknown").pipe(
-          Effect.annotateLogs({
-            module: "GitHubWebhooks",
-            installationId,
-            deliveryId
-          })
-        )
-        return
-      }
+      const row = yield* knownInstallation(installationId, deliveryId)
+      if (!row) return
       if (status !== "active") {
         yield* host.preserveInstallationRepositories([row.integrationId])
       }
@@ -880,84 +887,11 @@ const make = Effect.gen(function* () {
     }
   )
 
-  const repositoriesRemoved = Effect.fn("GitHubWebhooks.repositoriesRemoved")(
-    function* (
-      installationId: string,
-      repoIds: ReadonlyArray<string>,
-      _deliveryId: string | null
-    ) {
-      if (repoIds.length === 0) return
-      const row = yield* installationRow(installationId)
-      if (!row) {
-        yield* Effect.logDebug("github webhook installation unknown").pipe(
-          Effect.annotateLogs({
-            module: "GitHubWebhooks",
-            installationId,
-            deliveryId: _deliveryId
-          })
-        )
-        return
-      }
-      yield* host.preserveInstallationRepositories([row.integrationId])
-      const now = yield* DateTime.nowAsDate
-      yield* sql
-        .withTransaction(
-          Effect.gen(function* () {
-            const links = yield* db
-              .select({ id: projectIntegrationLink.id })
-              .from(projectGithubRepository)
-              .innerJoin(
-                projectIntegrationLink,
-                eq(
-                  projectIntegrationLink.id,
-                  projectGithubRepository.projectIntegrationLinkId
-                )
-              )
-              .where(
-                and(
-                  eq(
-                    projectIntegrationLink.organizationIntegrationId,
-                    row.integrationId
-                  ),
-                  eq(
-                    projectGithubRepository.organizationId,
-                    row.organizationId
-                  ),
-                  inArray(projectGithubRepository.repoId, [...repoIds]),
-                  inArray(projectGithubRepository.status, ["active", "broken"]),
-                  inArray(projectIntegrationLink.status, ["active", "broken"])
-                )
-              )
-              .pipe(Effect.orDie)
-            const linkIds = links.map((link) => link.id)
-            if (linkIds.length === 0) return
-            yield* db
-              .update(projectIntegrationLink)
-              .set({
-                status: "disconnected",
-                disconnectedAt: now,
-                lastCheckedAt: now,
-                lastCheckStatus: "ok",
-                lastCheckError: null,
-                updatedAt: now
-              })
-              .where(inArray(projectIntegrationLink.id, linkIds))
-              .pipe(Effect.orDie)
-            yield* updateProjectRepositories(linkIds, "disconnected", [
-              "active",
-              "broken"
-            ])
-          })
-        )
-        .pipe(Effect.catchTag("SqlError", Effect.die))
-    }
-  )
-
   const connectedRepoLinks = Effect.fn("GitHubWebhooks.connectedRepoLinks")(
     function* (
       integrationId: string,
       organizationId: string,
-      repoId: string,
+      repoIds: ReadonlyArray<string>,
       currentStatuses: ReadonlyArray<"active" | "broken" | "disconnected">
     ) {
       const rows = yield* db
@@ -974,7 +908,7 @@ const make = Effect.gen(function* () {
           and(
             eq(projectIntegrationLink.organizationIntegrationId, integrationId),
             eq(projectGithubRepository.organizationId, organizationId),
-            eq(projectGithubRepository.repoId, repoId),
+            inArray(projectGithubRepository.repoId, [...repoIds]),
             inArray(projectGithubRepository.status, [...currentStatuses]),
             inArray(projectIntegrationLink.status, [...currentStatuses])
           )
@@ -1008,23 +942,15 @@ const make = Effect.gen(function* () {
     "GitHubWebhooks.setRepositoryConnectionStatus"
   )(function* (
     installationId: string,
-    repoId: string,
+    repoIds: ReadonlyArray<string>,
     status: "active" | "broken" | "disconnected",
     currentStatuses: ReadonlyArray<"active" | "broken" | "disconnected">,
     message: string | null,
     deliveryId: string | null
   ) {
-    const row = yield* installationRow(installationId)
-    if (!row) {
-      yield* Effect.logDebug("github webhook installation unknown").pipe(
-        Effect.annotateLogs({
-          module: "GitHubWebhooks",
-          installationId,
-          deliveryId
-        })
-      )
-      return
-    }
+    if (repoIds.length === 0) return
+    const row = yield* knownInstallation(installationId, deliveryId)
+    if (!row) return
     if (status !== "active") {
       yield* host.preserveInstallationRepositories([row.integrationId])
     }
@@ -1036,7 +962,7 @@ const make = Effect.gen(function* () {
           const linkIds = yield* connectedRepoLinks(
             row.integrationId,
             row.organizationId,
-            repoId,
+            repoIds,
             currentStatuses
           )
           if (linkIds.length === 0) return
@@ -1063,24 +989,15 @@ const make = Effect.gen(function* () {
       change: GitHubRepositoryMetadataChange,
       deliveryId: string | null
     ) {
-      const row = yield* installationRow(change.installationId)
-      if (!row) {
-        yield* Effect.logDebug("github webhook installation unknown").pipe(
-          Effect.annotateLogs({
-            module: "GitHubWebhooks",
-            installationId: change.installationId,
-            deliveryId
-          })
-        )
-        return
-      }
+      const row = yield* knownInstallation(change.installationId, deliveryId)
+      if (!row) return
       yield* sql
         .withTransaction(
           Effect.gen(function* () {
             const linkIds = yield* connectedRepoLinks(
               row.integrationId,
               row.organizationId,
-              change.repoId,
+              [change.repoId],
               ["active", "broken"]
             )
             yield* writeRepositoryMetadata(linkIds, change)
@@ -1216,7 +1133,14 @@ const make = Effect.gen(function* () {
     repositoriesRemoved: (installationId, repoIds, deliveryId) =>
       withProjectStateInvalidation(
         installationId,
-        repositoriesRemoved(installationId, repoIds, deliveryId)
+        setRepositoryConnectionStatus(
+          installationId,
+          repoIds,
+          "disconnected",
+          ["active", "broken"],
+          null,
+          deliveryId
+        )
       ),
     repositoryRenamed: (change, deliveryId) =>
       withProjectStateInvalidation(
@@ -1233,7 +1157,7 @@ const make = Effect.gen(function* () {
         installationId,
         setRepositoryConnectionStatus(
           installationId,
-          repoId,
+          [repoId],
           "broken",
           ["active"],
           repositoryArchivedMessage,
@@ -1245,7 +1169,7 @@ const make = Effect.gen(function* () {
         installationId,
         setRepositoryConnectionStatus(
           installationId,
-          repoId,
+          [repoId],
           "active",
           ["broken"],
           null,
@@ -1257,7 +1181,7 @@ const make = Effect.gen(function* () {
         installationId,
         setRepositoryConnectionStatus(
           installationId,
-          repoId,
+          [repoId],
           "disconnected",
           ["active", "broken"],
           null,

@@ -92,7 +92,7 @@ const make = Effect.gen(function* () {
     const rows = yield* db.query.projectStatus
       .findMany({
         where: {
-          RAW: (table, _operators) => _operators.eq(table.projectId, projectId)
+          projectId
         },
         orderBy: (table, operators) => [
           operators.asc(table.phase),
@@ -119,7 +119,7 @@ const make = Effect.gen(function* () {
     const existing = yield* db.query.projectStatus
       .findMany({
         where: {
-          RAW: (table, _operators) => _operators.eq(table.projectId, projectId)
+          projectId
         }
       })
       .pipe(Effect.orDie)
@@ -160,11 +160,8 @@ const make = Effect.gen(function* () {
     const current = yield* db.query.projectStatus
       .findFirst({
         where: {
-          RAW: (table, _operators) =>
-            _operators.and(
-              _operators.eq(table.projectId, projectId),
-              _operators.eq(table.slug, statusSlug)
-            )!
+          projectId,
+          slug: statusSlug
         }
       })
       .pipe(Effect.orDie)
@@ -190,11 +187,8 @@ const make = Effect.gen(function* () {
       const collision = yield* db.query.projectStatus
         .findFirst({
           where: {
-            RAW: (table, _operators) =>
-              _operators.and(
-                _operators.eq(table.projectId, projectId),
-                _operators.eq(table.slug, newSlug)
-              )!
+            projectId,
+            slug: newSlug
           }
         })
         .pipe(Effect.orDie)
@@ -258,11 +252,8 @@ const make = Effect.gen(function* () {
     const current = yield* db.query.projectStatus
       .findFirst({
         where: {
-          RAW: (table, _operators) =>
-            _operators.and(
-              _operators.eq(table.projectId, projectId),
-              _operators.eq(table.slug, statusSlug)
-            )!
+          projectId,
+          slug: statusSlug
         }
       })
       .pipe(Effect.orDie)
@@ -294,11 +285,8 @@ const make = Effect.gen(function* () {
     const current = yield* db.query.projectStatus
       .findFirst({
         where: {
-          RAW: (table, _operators) =>
-            _operators.and(
-              _operators.eq(table.projectId, projectId),
-              _operators.eq(table.slug, statusSlug)
-            )!
+          projectId,
+          slug: statusSlug
         }
       })
       .pipe(Effect.orDie)
@@ -320,11 +308,8 @@ const make = Effect.gen(function* () {
       const target = yield* db.query.projectStatus
         .findFirst({
           where: {
-            RAW: (table, _operators) =>
-              _operators.and(
-                _operators.eq(table.projectId, projectId),
-                _operators.eq(table.slug, reassignTo)
-              )!
+            projectId,
+            slug: reassignTo
           }
         })
         .pipe(Effect.orDie)
