@@ -1,4 +1,4 @@
-import type { TicketFilter } from "@pp/shared"
+import type { GroupId, TicketFilter } from "@pp/shared"
 
 export type FilterDimension =
   | "type"
@@ -37,4 +37,30 @@ export function clearedFilters(dimensions: ReadonlyArray<FilterDimension>) {
   return Object.fromEntries(
     dimensions.map((dimension) => [FILTER_KEYS[dimension], undefined])
   )
+}
+
+// The filters a ticket list offers: a sprint's list has no sprint filter,
+// and its board no archived one either.
+export function filtersFor(
+  groupId: GroupId | null,
+  isBoard: boolean,
+  hasEstimates: boolean
+) {
+  const scopeFilters: ReadonlyArray<FilterDimension> = groupId
+    ? isBoard
+      ? ["flagged", "blocked", "type", "assignee", "epic", "tags"]
+      : ["flagged", "blocked", "archived", "type", "assignee", "epic", "tags"]
+    : [
+        "flagged",
+        "blocked",
+        "archived",
+        "type",
+        "assignee",
+        "sprint",
+        "epic",
+        "tags"
+      ]
+  return !hasEstimates
+    ? scopeFilters
+    : ([...scopeFilters, "estimate"] satisfies ReadonlyArray<FilterDimension>)
 }

@@ -12,6 +12,10 @@
     "./blocks/ticket-block-extension": "./src/blocks/ticket-block-extension.ts",
     "./blocks/ticket-block-markdown": "./src/blocks/ticket-block-markdown.ts",
     "./blocks/ticket-block-node": "./src/blocks/ticket-block-node.ts",
+    "./callout-node": "./src/callout-node.ts",
+    "./details-node": "./src/details-node.ts",
+    "./footnote-node": "./src/footnote-node.ts",
+    "./kbd-node": "./src/kbd-node.ts",
     "./checklist-item-node": "./src/checklist-item-node.ts",
     "./doc-nodes": "./src/doc-nodes.ts",
     "./figma/figma-extension": "./src/figma/figma-extension.ts",
@@ -25,6 +29,7 @@
     "./node-views": "./src/node-views.ts",
     "./paper/paper-node": "./src/paper/paper-node.ts",
     "./paper/paper-url": "./src/paper/paper-url.ts",
+    "./ticket-list-node": "./src/ticket-list-node.ts",
     "./safe-url": "./src/safe-url.ts",
     "./worker": "./src/worker.ts"
   },
@@ -45,7 +50,9 @@
     "@pp/shared": "workspace:*",
     "@y/y": "14.0.0-rc.29",
     "effect": "4.2.1",
-    "lexical": "0.54.0"
+    "lexical": "0.54.0",
+    "mdast-util-gfm-footnote": "2.1.0",
+    "micromark-extension-gfm-footnote": "2.1.0"
   },
   "devDependencies": {
     "@types/mdast": "4.0.4",

@@ -22,45 +22,46 @@ export const BASIC_LITERALS: Readonly<Record<BasicBlockKind, string>> = {
   "numbered-list": "1.",
   code: "```",
   quote: ">",
+  callout: "<callout>",
+  toggle: "<details>",
   divider: "---",
   table: "| |",
+  footnote: "[^1]",
   hint: "{{ }}"
 }
 
-const basicSample = (kind: BasicBlockKind, label: string) => {
-  switch (kind) {
-    case "paragraph":
-      return label
-    case "heading-1":
-    case "heading-3":
-    case "heading-4":
-    case "heading-5":
-    case "heading-6":
-    case "heading":
-      return `${BASIC_LITERALS[kind]} ${label}`
-    case "checklist":
-      return `- [x] ${label}\n- [ ] ${label}`
-    case "bullet-list":
-      return `- ${label}\n- ${label}`
-    case "numbered-list":
-      return `1. ${label}\n2. ${label}`
-    case "code":
-      return `\`\`\`\n${label}\n\`\`\``
-    case "quote":
-      return `> ${label}`
-    case "divider":
-      return `${label}\n\n---\n\n${label}`
-    case "table":
-      return `| ${label} | ${label} |\n| --- | --- |\n|  |  |`
-    case "hint":
-      return `*${m.editor_slash_hint_placeholder()}*`
-  }
+const heading = (kind: BasicBlockKind) => (label: string) =>
+  `${BASIC_LITERALS[kind]} ${label}`
+
+// What each basic block looks like written out, around the item's label.
+const BASIC_SAMPLES: Readonly<
+  Record<BasicBlockKind, (label: string) => string>
+> = {
+  paragraph: (label) => label,
+  "heading-1": heading("heading-1"),
+  heading: heading("heading"),
+  "heading-3": heading("heading-3"),
+  "heading-4": heading("heading-4"),
+  "heading-5": heading("heading-5"),
+  "heading-6": heading("heading-6"),
+  checklist: (label) => `- [x] ${label}\n- [ ] ${label}`,
+  "bullet-list": (label) => `- ${label}\n- ${label}`,
+  "numbered-list": (label) => `1. ${label}\n2. ${label}`,
+  code: (label) => `\`\`\`\n${label}\n\`\`\``,
+  quote: (label) => `> ${label}`,
+  callout: (label) => `<callout>\n\n${label}\n\n</callout>`,
+  toggle: (label) =>
+    `<details>\n<summary>${label}</summary>\n\n${label}\n\n</details>`,
+  divider: (label) => `${label}\n\n---\n\n${label}`,
+  table: (label) => `| ${label} | ${label} |\n| --- | --- |\n|  |  |`,
+  footnote: (label) => `${label}[^1]\n\n[^1]: ${label}`,
+  hint: () => `*${m.editor_slash_hint_placeholder()}*`
 }
 
 const previewMarkdown = (item: SlashItem, label: string) =>
   SlashItem.$match(item, {
     block: ({ definition }) => hintsAsEmphasis(definition.content),
-    basic: ({ basic }) => basicSample(basic, label),
+    basic: ({ basic }) => BASIC_SAMPLES[basic](label),
     gallery: () => null
   })
 

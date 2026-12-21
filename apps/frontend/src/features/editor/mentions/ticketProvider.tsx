@@ -25,6 +25,19 @@ const toCandidate = (ticket: Ticket) =>
       } satisfies MentionCandidate)
     : ({ id: ticket.id, label: ticket.title } satisfies MentionCandidate)
 
+// Search sorts its matches like the ticket list, so "AV-1" would list
+// AV-10 to AV-19 before AV-1 itself: a ticket whose key is the query leads.
+const exactKeyFirst = (
+  items: ReadonlyArray<MentionCandidate>,
+  query: string
+) => {
+  const key = query.trim().toUpperCase()
+  const exact = items.find((item) => item.id.toUpperCase() === key)
+  return exact === undefined
+    ? items
+    : [exact, ...items.filter((item) => item !== exact)]
+}
+
 export const ticketProvider = (
   scope: Readonly<{
     orgSlug: string
@@ -41,8 +54,9 @@ export const ticketProvider = (
             ticketPageRequest(scope.orgSlug, scope.slug, query, cursor)
           )
         )
+        const items = page.items.map((row) => toCandidate(row.ticket))
         return {
-          items: page.items.map((row) => toCandidate(row.ticket)),
+          items: cursor === null ? exactKeyFirst(items, query) : items,
           nextCursor: page.nextCursor
         }
       }).pipe(Effect.mapError(() => new MentionSearchFailed()))

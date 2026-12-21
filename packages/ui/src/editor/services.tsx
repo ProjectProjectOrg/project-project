@@ -66,6 +66,32 @@ export type TicketChipView = Readonly<{
   archived: boolean
 }>
 
+// What a backlog link alone on its line shows: the first tickets its
+// filters match, live, the backlog it opens, and the backlog's filter menu
+// for it (null in a doc that can't be edited). "link" while it loads, or
+// when it isn't a list the app can show (another app or org, or it
+// failed): it stays the link.
+export type TicketListView =
+  | Readonly<{ kind: "link" }>
+  | Readonly<{
+      kind: "tickets"
+      href: string
+      tickets: ReadonlyArray<
+        Readonly<{ ticketId: TicketId; href: string; view: TicketChipView }>
+      >
+      more: boolean
+      filters: ReactNode
+    }>
+
+// A doc "[[" can link to, or a heading in one ("[[Runbook#steps"), linked
+// at its anchor.
+export type DocLink = Readonly<{
+  id: string
+  title: string
+  heading: string | null
+  href: string
+}>
+
 export type EditorServices = Readonly<{
   // Follows an in-app link without a page load.
   navigate: (href: string) => void
@@ -95,6 +121,13 @@ export type EditorServices = Readonly<{
     },
     TicketChipView | null
   >
+  // The tickets a backlog link lists (ticket-list-node.ts), from its URL.
+  // Changing its filters gives the link they make (onUrlChange, null when
+  // the doc can't be edited).
+  TicketList: DataComponent<
+    { url: string; onUrlChange: ((url: string) => void) | null },
+    TicketListView
+  >
   // What a comment mention's hover card shows, content only. The chip links to the ticket's page with the comment id as its #hash.
   renderCommentPreview: (
     ticketId: TicketId,
@@ -102,6 +135,9 @@ export type EditorServices = Readonly<{
     scope: Readonly<{ orgSlug: string; slug: string }>
   ) => ReactNode
   LinkPreview: DataComponent<{ url: string }, LinkPreviewView>
+  // Docs in the mention scope's project whose title matches what follows
+  // "[[" (query null while no menu is open), best first.
+  DocLinks: DataComponent<{ query: string | null }, ReadonlyArray<DocLink>>
   AttachmentUpload: DataComponent<{ target: UploadTarget }, UploadAttachment>
   FigmaLinks: DataComponent<{ target: TicketTarget }, FigmaLinks>
   // Opens the block library (the slash menu's "Browse blocks").

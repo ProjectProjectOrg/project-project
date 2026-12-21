@@ -1,5 +1,6 @@
 import type { Doc } from "@pp/shared"
 import { MemberAvatar, type AvatarSubject } from "@pp/ui/member-avatar"
+import type { ReactNode } from "react"
 
 import { MetaRow } from "@/features/tickets/components/ticket-page/MetaRow"
 import { dateLocale } from "@/lib/dateLocale"
@@ -9,11 +10,13 @@ import { m } from "@/paraglide/messages"
 export function DocProperties({
   doc,
   updatedAt,
-  members
+  members,
+  children
 }: Readonly<{
   doc: Doc
   updatedAt: Doc["updatedAt"]
   members: ReadonlyArray<AvatarSubject>
+  children?: ReactNode
 }>) {
   const now = useNow()
   const creator = members.find((member) => member.id === doc.createdBy)
@@ -52,6 +55,7 @@ export function DocProperties({
             </time>
           </MetaRow>
         )}
+        {children}
       </div>
     </aside>
   )

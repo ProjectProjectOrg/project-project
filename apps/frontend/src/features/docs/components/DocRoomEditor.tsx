@@ -2,11 +2,19 @@ import { getExtensionDependencyFromEditor } from "@lexical/extension"
 import { createYDoc, YCollabExtension } from "@lexical/y"
 import { DOC_SCHEMA_VERSION } from "@pp/editor-schema/doc-nodes"
 import type { DocRoomSnapshot } from "@pp/shared"
+import { caretOnEdgeLine } from "@pp/ui/editor/caret-skip-extension"
 import { LexicalEditor } from "@pp/ui/editor/lexical-editor"
+import { $selectDocumentEnd } from "@pp/ui/editor/line-after"
 import { MAKE_TICKET_COMMAND } from "@pp/ui/editor/make-ticket"
 import { useHotkey } from "@tanstack/react-hotkeys"
-import { $getRoot, type LexicalEditor as LexicalEditorType } from "lexical"
 import {
+  $getRoot,
+  $getSelection,
+  $isRangeSelection,
+  type LexicalEditor as LexicalEditorType
+} from "lexical"
+import {
+  useCallback,
   useEffect,
   useEffectEvent,
   useMemo,
@@ -34,6 +42,7 @@ export function DocRoomEditor({
   canEdit,
   onEdit,
   onHere,
+  onEditor,
   makeTicket,
   attachments
 }: Readonly<{
@@ -45,6 +54,7 @@ export function DocRoomEditor({
   canEdit: boolean
   onEdit: () => void
   onHere: (members: ReadonlyArray<Member>) => void
+  onEditor: (editor: LexicalEditorType | null) => void
   makeTicket: ComponentProps<typeof LexicalEditor>["makeTicket"]
   attachments: ComponentProps<typeof LexicalEditor>["attachments"]
 }>) {
@@ -65,6 +75,7 @@ export function DocRoomEditor({
         canEdit={canEdit}
         onEdit={onEdit}
         onHere={onHere}
+        onEditor={onEditor}
         makeTicket={makeTicket}
         attachments={attachments}
         onReload={(text) => {
@@ -88,6 +99,7 @@ function RoomEditor({
   canEdit,
   onEdit,
   onHere,
+  onEditor,
   makeTicket,
   attachments,
   onReload,
@@ -101,6 +113,7 @@ function RoomEditor({
   canEdit: boolean
   onEdit: () => void
   onHere: (members: ReadonlyArray<Member>) => void
+  onEditor: (editor: LexicalEditorType | null) => void
   makeTicket: ComponentProps<typeof LexicalEditor>["makeTicket"]
   attachments: ComponentProps<typeof LexicalEditor>["attachments"]
   onReload: (unsent: string | null) => void
@@ -114,6 +127,13 @@ function RoomEditor({
   const hasInitialRoom = initial.generation !== null
   const [editor, setEditor] = useState<LexicalEditorType | null>(null)
   const body = useRef<HTMLDivElement>(null)
+  const takeEditor = useCallback(
+    (next: LexicalEditorType | null) => {
+      setEditor(next)
+      onEditor(next)
+    },
+    [onEditor]
+  )
   const collab = useMemo(
     () =>
       editor === null
@@ -192,11 +212,18 @@ function RoomEditor({
       </p>
     )
   return (
+    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- keys bubbling up from the editor inside, which is the control
     <div
       ref={body}
       data-doc-body
       data-native-menu
-      className="relative flex min-w-0 flex-1 flex-col py-2"
+      onKeyDown={(event) => {
+        if (editor !== null && toTitle(editor, event.nativeEvent))
+          event.preventDefault()
+      }}
+      // The doc sits on --surface-2, the code blocks' own surface: they
+      // take the one below it to show.
+      className="relative flex min-w-0 flex-1 flex-col py-2 [--code-surface:var(--surface-1)]"
     >
       {status.kind === "offline" ? (
         <p className="mb-2 text-caption text-muted-foreground">
@@ -215,11 +242,13 @@ function RoomEditor({
       ) : null}
       <LexicalEditor
         markdown=""
-        editorRef={setEditor}
+        editorRef={takeEditor}
+        size="reading"
         editable={writable}
         placeholder={ready ? m.project_docs_placeholder() : ""}
         makeTicket={ticketMaking}
         attachments={attachments}
+        blockHandles
         collab={{
           doc,
           schemaVersion: DOC_SCHEMA_VERSION,
@@ -233,7 +262,7 @@ function RoomEditor({
         onMouseDown={(event) => {
           if (editor === null || !editor.isEditable()) return
           event.preventDefault()
-          editor.update(() => $getRoot().selectEnd())
+          editor.update($selectDocumentEnd)
           editor.focus()
         }}
       />
@@ -265,4 +294,31 @@ function UnsentEdits({
       </div>
     </div>
   )
+}
+
+// ArrowUp on the first line goes up into the title, as it would if the
+// title were the document's first line.
+function toTitle(editor: LexicalEditorType, event: KeyboardEvent) {
+  if (event.key !== "ArrowUp" || event.defaultPrevented) return false
+  if (event.shiftKey || event.altKey || event.metaKey || event.ctrlKey)
+    return false
+  const root = editor.getRootElement()
+  // An open typeahead menu (slash, mentions) has the arrows.
+  if (root === null || root.hasAttribute("aria-controls")) return false
+  const first = editor.getEditorState().read(() => {
+    const selection = $getSelection()
+    if (!$isRangeSelection(selection) || !selection.isCollapsed()) return null
+    const block = selection.anchor.getNode().getTopLevelElement()
+    return block !== null && block.is($getRoot().getFirstChild())
+      ? editor.getElementByKey(block.getKey())
+      : null
+  })
+  if (first === null || !caretOnEdgeLine(first, "before")) return false
+  const title = root
+    .closest("[data-doc-page]")
+    ?.querySelector<HTMLInputElement>("[data-doc-title]")
+  if (title === null || title === undefined) return false
+  title.focus()
+  title.setSelectionRange(title.value.length, title.value.length)
+  return true
 }

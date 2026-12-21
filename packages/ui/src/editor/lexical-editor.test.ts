@@ -6,6 +6,7 @@ import {
   $convertToMarkdownString,
   MdastShortcutsExtension
 } from "@lexical/mdast"
+import { ReactProviderExtension } from "@lexical/react/ReactProviderExtension"
 import {
   $createTableSelectionFrom,
   TableNode,
@@ -120,14 +121,16 @@ function markdownNodeTypes(markdown: string, attachments: boolean) {
   })
 }
 
+type SaveQueueOptions = Parameters<typeof createCoalescedSaveQueue<string>>[0]
+
 describe("createCoalescedSaveQueue", () => {
   it("debounces queued changes down to the latest value", async () => {
-    const save = vi.fn(async () => {})
+    const save = vi.fn<SaveQueueOptions["save"]>(async () => {})
     const queue = createCoalescedSaveQueue({
       save,
-      schedule: vi.fn(),
-      onStatus: vi.fn(),
-      onError: vi.fn()
+      schedule: vi.fn<SaveQueueOptions["schedule"]>(),
+      onStatus: vi.fn<SaveQueueOptions["onStatus"]>(),
+      onError: vi.fn<SaveQueueOptions["onError"]>()
     })
 
     queue.enqueue("first")
@@ -140,20 +143,20 @@ describe("createCoalescedSaveQueue", () => {
 
   it("coalesces edits made during a save and keeps their status dirty", async () => {
     let finishFirstSave: (() => void) | undefined
-    const save = vi.fn((value: string) =>
+    const save = vi.fn<SaveQueueOptions["save"]>((value) =>
       value === "first"
         ? new Promise<void>((resolve) => {
             finishFirstSave = resolve
           })
         : Promise.resolve()
     )
-    const schedule = vi.fn()
-    const onStatus = vi.fn()
+    const schedule = vi.fn<SaveQueueOptions["schedule"]>()
+    const onStatus = vi.fn<SaveQueueOptions["onStatus"]>()
     const queue = createCoalescedSaveQueue({
       save,
       schedule,
       onStatus,
-      onError: vi.fn()
+      onError: vi.fn<SaveQueueOptions["onError"]>()
     })
 
     queue.enqueue("first")
@@ -178,9 +181,9 @@ describe("createCoalescedSaveQueue", () => {
       .fn<(value: string) => Promise<void>>()
       .mockRejectedValueOnce(new Error("offline"))
       .mockResolvedValue()
-    const schedule = vi.fn()
-    const onStatus = vi.fn()
-    const onError = vi.fn()
+    const schedule = vi.fn<SaveQueueOptions["schedule"]>()
+    const onStatus = vi.fn<SaveQueueOptions["onStatus"]>()
+    const onError = vi.fn<SaveQueueOptions["onError"]>()
     const queue = createCoalescedSaveQueue({
       save,
       schedule,
@@ -294,7 +297,7 @@ describe("markdown round trips", () => {
     ["[doc][id]\n\n[id]: /first\n[id]: /second", "[doc](/first)"],
     ["> [doc][id]\n>\n> [id]: /guide", "> [doc](/guide)"],
     ["[docs](<docs/my file.md>)", "[docs](<docs/my file.md>)"],
-    ["- Item\n\n  ```\n  x()\n  ```", "- Item\n\n  ```\n  x()\n  ```"]
+    ["- Item\n\n  ```\n  x()\n  ```", "- Item\n\n```\nx()\n```"]
   ])(
     "preserves markdown semantics through save and reload: %s",
     (source, expected) => {
@@ -568,7 +571,7 @@ describe("attachments in description markdown", () => {
 
 it("preserves mentions and fenced examples alongside an editable table", () => {
   const markdown =
-    "| Owner                          | Example |\n| ------------------------------ | ------- |\n| [Ticket](mention:ticket/T-157) | `a\\|b`  |\n\n```md\n| literal | table |\n| --- | --- |\n```"
+    "| Owner | Example |\n| --- | --- |\n| [Ticket](mention:ticket/T-157) | `a\\|b` |\n\n```md\n| literal | table |\n| --- | --- |\n```"
   expect(roundTripMarkdown(markdown)).toBe(markdown)
 })
 
@@ -579,7 +582,7 @@ it.each(["---", "***", "___"])(
       roundTripMarkdown(
         `| A | B |\n| --- | --- |\n| one | two |\n${rule}\nAfter`
       )
-    ).toBe(`| A   | B   |\n| --- | --- |\n| one | two |\n\n${rule}\n\nAfter`)
+    ).toBe(`| A | B |\n| --- | --- |\n| one | two |\n\n${rule}\n\nAfter`)
   }
 )
 
@@ -719,7 +722,7 @@ describe("ticket blocks", () => {
       '<block type="notes">',
       "",
       "| a | b |",
-      "| - | - |",
+      "| --- | --- |",
       "| 1 | 2 |",
       "",
       "</block>"
@@ -783,27 +786,38 @@ describe("checklist markers in markdown", () => {
   })
 })
 
+// As LexicalExtensionComposer hosts it, for its React decorators.
+const hosted = (extension: AnyLexicalExtension) =>
+  defineExtension({
+    name: "hosted-body-editor",
+    dependencies: [ReactProviderExtension, extension]
+  })
+
+const nodeTypes = (extension: AnyLexicalExtension) => {
+  const editor = buildEditorFromExtensions(extension)
+  onTestFinished(() => editor.dispose())
+  return new Set(editor._nodes.keys())
+}
+
 describe("bodyEditorExtension", () => {
   it("registers no node a doc room's server editor lacks", () => {
-    const nodeTypes = (extension: AnyLexicalExtension) => {
-      const editor = buildEditorFromExtensions(extension)
-      onTestFinished(() => editor.dispose())
-      return new Set(editor._nodes.keys())
-    }
     const browser = nodeTypes(
-      bodyEditorExtension({
-        markdown: "",
-        collab: {
-          doc: createYDoc(),
-          schemaVersion: DOC_SCHEMA_VERSION,
-          synced: true,
-          onStatus: () => {}
-        },
-        editable: true,
-        autoFocus: false,
-        uploads: true,
-        mode: undefined
-      })
+      hosted(
+        bodyEditorExtension({
+          markdown: "",
+          collab: {
+            doc: createYDoc(),
+            schemaVersion: DOC_SCHEMA_VERSION,
+            synced: true,
+            onStatus: () => {}
+          },
+          editable: true,
+          autoFocus: false,
+          uploads: true,
+          blockHandles: false,
+          mode: undefined
+        })
+      )
     )
     expect(browser).toEqual(nodeTypes(DocNodesExtension))
   })
@@ -811,19 +825,22 @@ describe("bodyEditorExtension", () => {
   it("stores a ticked checklist item so the server reads it ticked", () => {
     const doc = createYDoc()
     const editor = buildEditorFromExtensions(
-      bodyEditorExtension({
-        markdown: "",
-        collab: {
-          doc,
-          schemaVersion: DOC_SCHEMA_VERSION,
-          synced: true,
-          onStatus: () => {}
-        },
-        editable: true,
-        autoFocus: false,
-        uploads: true,
-        mode: undefined
-      })
+      hosted(
+        bodyEditorExtension({
+          markdown: "",
+          collab: {
+            doc,
+            schemaVersion: DOC_SCHEMA_VERSION,
+            synced: true,
+            onStatus: () => {}
+          },
+          editable: true,
+          autoFocus: false,
+          uploads: true,
+          blockHandles: false,
+          mode: undefined
+        })
+      )
     )
     onTestFinished(() => editor.dispose())
     editor.update(() => $convertFromMarkdownString("- [x] Done\n- [ ] Next"), {

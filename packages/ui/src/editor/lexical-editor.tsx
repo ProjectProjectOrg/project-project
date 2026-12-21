@@ -41,14 +41,21 @@ import {
 } from "react"
 import { flushSync } from "react-dom"
 
+import { BlockStartBackspaceExtension } from "../editor/block-start-backspace-extension"
 import { CaretRevealPlugin } from "../editor/caret-reveal-plugin"
+import { CaretSkipExtension } from "../editor/caret-skip-extension"
 import { ChecklistClickExtension } from "../editor/checklist-click-extension"
 import { ChecklistShortcutExtension } from "../editor/checklist-markdown"
 import { CodeHighlightExtension } from "../editor/code-highlight"
+import { CollabUndoStepsExtension } from "../editor/collab-undo-steps-extension"
+import { DocBlocksExtension } from "../editor/doc-blocks/doc-blocks-extension"
+import { DocLinksPlugin } from "../editor/doc-links-plugin"
 import { FormattingToolbarPlugin } from "../editor/formatting-toolbar"
 import { HorizontalRuleShortcutExtension } from "../editor/horizontal-rule"
 import { InlineCodeExitExtension } from "../editor/inline-code-exit-extension"
+import { CodeExitExtension } from "../editor/line-after"
 import { LinePlaceholderPlugin } from "../editor/line-placeholder-plugin"
+import { LinkPasteExtension } from "../editor/link-paste-extension"
 import { ListTabExtension } from "../editor/list-tab-extension"
 import { registerMarkdownPaste } from "../editor/markdown-paste"
 import { SubmitShortcutPlugin } from "../editor/submit-shortcut-plugin"
@@ -64,7 +71,9 @@ import { hasBlockGutter, type EditorBlocks } from "./blocks/editor-blocks"
 import { EditorBlocksProvider } from "./blocks/editor-blocks-context"
 import { SyncedBlockView } from "./blocks/synced-block-view"
 import { TicketBlocksPlugins } from "./blocks/ticket-blocks-plugins"
+import { CalloutEditingExtension } from "./callout-editing-extension"
 import { CodeLanguagePlugin } from "./code-language-plugin"
+import { DetailsEditingExtension } from "./details-editing-extension"
 import {
   AUTO_LINK_MATCHERS,
   type AttachmentsTarget
@@ -72,13 +81,16 @@ import {
 import { ExtensionComposer } from "./extension-composer"
 import { FigmaPlugin } from "./figma/figma-plugin"
 import { FigmaView } from "./figma/figma-view"
+import { FootnoteEditingExtension } from "./footnote-editing-extension"
 import { formattingToolbarLabels } from "./formatting-toolbar-labels"
+import { HeadingAnchorsExtension } from "./heading-anchors-extension"
 import { ImageView } from "./image-view"
 import { LinkFaviconsPlugin } from "./links/link-favicons-plugin"
 import { MakeTicketPlugin } from "./make-ticket-plugin"
 import type { MarkdownSize } from "./markdown"
 import { MentionView } from "./mentions/mention-view"
 import { MentionsPlugin } from "./mentions/mentions-plugin"
+import { TicketListNodeView } from "./mentions/ticket-list-view"
 import { TicketPastePlugin } from "./mentions/ticket-paste-plugin"
 import { m } from "./messages"
 import { PaperPlugin } from "./paper/paper-plugin"
@@ -124,6 +136,9 @@ export interface LexicalEditorProps {
   editorRef?: ComponentProps<typeof EditorRefPlugin>["editorRef"]
   editable?: boolean
   collab?: Parameters<typeof yCollab>[0]
+  // A handle on each block to add, drag and change it, and Escape to select
+  // blocks: a doc's editing, not a ticket's.
+  blockHandles?: boolean
   // Turns a line into a ticket ("Make ticket" in the toolbar, or the app's
   // hotkey for it, which `shortcut` names for the tooltip): the app creates
   // it from the title and gives back its id, or null.
@@ -136,25 +151,21 @@ export interface LexicalEditorProps {
 function LinkBlurActivationPlugin() {
   const [editor] = useLexicalComposerContext()
 
-  useEffect(
-    () =>
-      editor.registerRootListener((root) => {
-        if (!root) return
-        const handlePointerDown = (event: PointerEvent) => {
-          if (event.button > 1) return
-          if (!(event.target instanceof Element)) return
-          const link = event.target.closest("a.lexical-link")
-          if (!link || !root.contains(link)) return
-          if (root.contains(document.activeElement)) return
-          event.preventDefault()
-        }
-        root.addEventListener("pointerdown", handlePointerDown)
-        return () => {
-          root.removeEventListener("pointerdown", handlePointerDown)
-        }
-      }),
-    [editor]
-  )
+  useEffect(() => {
+    const handlePointerDown = (event: PointerEvent) => {
+      const root = editor.getRootElement()
+      if (root === null || event.button > 1) return
+      if (!(event.target instanceof Element)) return
+      const link = event.target.closest("a.lexical-link")
+      if (!link || !root.contains(link)) return
+      if (root.contains(document.activeElement)) return
+      event.preventDefault()
+    }
+    return editor.registerRootListener((root, previous) => {
+      previous?.removeEventListener("pointerdown", handlePointerDown)
+      root?.addEventListener("pointerdown", handlePointerDown)
+    })
+  }, [editor])
 
   return null
 }
@@ -200,6 +211,7 @@ export const bodyEditorExtension = ({
   editable,
   autoFocus,
   uploads,
+  blockHandles,
   mode
 }: Readonly<{
   markdown: string
@@ -207,6 +219,7 @@ export const bodyEditorExtension = ({
   editable: boolean
   autoFocus: NonNullable<LexicalEditorProps["autoFocus"]>
   uploads: boolean
+  blockHandles: boolean
   mode: EditorBlocks["mode"] | undefined
 }>) =>
   defineExtension({
@@ -236,14 +249,25 @@ export const bodyEditorExtension = ({
         image: (node) => <ImageView node={node} />,
         mention: (node) => <MentionView node={node} />,
         paper: (node) => <PaperView node={node} />,
-        syncedBlock: (node) => <SyncedBlockView node={node} />
+        syncedBlock: (node) => <SyncedBlockView node={node} />,
+        ticketList: (node) => <TicketListNodeView node={node} />
       }),
       collab ? yCollab(collab) : HistoryExtension,
+      ...(collab ? [CollabUndoStepsExtension] : []),
+      ...(blockHandles ? [DocBlocksExtension] : []),
+      CalloutEditingExtension,
+      DetailsEditingExtension,
+      FootnoteEditingExtension,
+      HeadingAnchorsExtension,
       ChecklistClickExtension,
       ChecklistShortcutExtension,
       MdastShortcutsExtension,
       ListTabExtension,
       InlineCodeExitExtension,
+      BlockStartBackspaceExtension,
+      CodeExitExtension,
+      CaretSkipExtension,
+      LinkPasteExtension,
       configExtension(ClickableLinkExtension, {
         newTab: true,
         disabled: false
@@ -284,7 +308,8 @@ export function LexicalEditor({
   editorRef,
   editable = true,
   collab,
-  makeTicket
+  makeTicket,
+  blockHandles = false
 }: LexicalEditorProps) {
   const [extension] = useState(() =>
     bodyEditorExtension({
@@ -293,6 +318,7 @@ export function LexicalEditor({
       editable,
       autoFocus,
       uploads: attachments !== undefined,
+      blockHandles,
       mode: blocks?.mode
     })
   )
@@ -387,9 +413,8 @@ export function LexicalEditor({
   const wrapperRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const wrapper = wrapperRef.current
-    if (!wrapper) return
-    const content = wrapper.querySelector<HTMLElement>(".lexical-content")
-    if (!content) return
+    const content = wrapper?.querySelector<HTMLElement>(".lexical-content")
+    if (!wrapper || !content) return undefined
     content.spellcheck = false
     const focusIn = () => {
       content.spellcheck = true
@@ -442,6 +467,7 @@ export function LexicalEditor({
       className={cn(
         "group/editing prose-md",
         size === "compact" && "prose-compact",
+        size === "reading" && "prose-reading",
         hasBlockGutter(blocks) && "block-gutter",
         className
       )}
@@ -471,6 +497,7 @@ export function LexicalEditor({
             <EditorRefPlugin editorRef={editorRef} />
           ) : null}
           <MentionsPlugin />
+          <DocLinksPlugin />
           <TicketPastePlugin />
           {makeTicket !== undefined && (
             <MakeTicketPlugin create={makeTicket.create} />

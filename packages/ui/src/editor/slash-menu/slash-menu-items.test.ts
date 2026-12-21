@@ -80,3 +80,25 @@ describe("addSectionGroups", () => {
     expect(blockKeys("blocks")).toEqual(keys(groups.all))
   })
 })
+
+describe("slashMenuSections", () => {
+  const library = resolveLibrary({ org: EMPTY_LAYER, project: null }, false)
+  const basics = (query: string) =>
+    slashMenuSections({
+      library,
+      lookup: blockLookupFor(library),
+      ticketType: null,
+      body: "",
+      query,
+      basicLabel: (kind) => kind,
+      mode: "basic"
+    }).flatMap((section) =>
+      section.items.flatMap((item) =>
+        SlashItem.$is("basic")(item) ? [item.basic] : []
+      )
+    )
+  it("keeps headings 4 to 6 out of the menu until a query asks for one", () => {
+    expect(basics("")).not.toContain("heading-4")
+    expect(basics("h4")).toEqual(["heading-4"])
+  })
+})

@@ -173,6 +173,7 @@ import {
   QuoteDownIcon,
   RedoIcon,
   Refresh03Icon,
+  RepeatIcon,
   RoboticIcon,
   Rocket01Icon,
   Rows3Icon,
@@ -723,6 +724,7 @@ export const ProgressThreeQuarters = icon(
 )
 export const Puzzle = icon(PuzzleIcon, "Puzzle")
 export const RefreshCw = icon(Refresh03Icon, "RefreshCw")
+export const Repeat = icon(RepeatIcon, "Repeat")
 export const Rocket = icon(Rocket01Icon, "Rocket")
 export const RotateCcw = icon(UndoIcon, "RotateCcw")
 export const RotateCw = icon(RedoIcon, "RotateCw")

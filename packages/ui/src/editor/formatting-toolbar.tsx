@@ -13,7 +13,13 @@ import {
   type BaseSelection,
   type LexicalEditor
 } from "lexical"
-import { useEffect, useRef, useState, type RefObject } from "react"
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type RefObject
+} from "react"
 
 import { Button } from "../components/button"
 import { FluidHoverHighlight } from "../components/fluid-hover-highlight"
@@ -33,6 +39,7 @@ import {
   LIST_BLOCKS,
   TEXT_FORMATS,
   TOOLBAR_SHORTCUT,
+  isLinkShortcut,
   isToolbarShortcut,
   readToolbar,
   type BlockKind,
@@ -71,6 +78,25 @@ export function FormattingToolbarPlugin({
     (SelectionAnchor & Readonly<{ selection: BaseSelection }>) | null
   >(null)
 
+  function startLink(current: Toolbar) {
+    if (current.kind !== "text") return
+    if (current.link) {
+      editor.update(() => $toggleLink(null))
+      return
+    }
+    const selection = editor.getEditorState().read(() => $getSelection())
+    if (selection !== null) {
+      setLinking({
+        rect: current.rect,
+        align: current.align,
+        selection: selection.clone()
+      })
+    }
+  }
+  const linkFromShortcut = useEffectEvent((current: Toolbar) =>
+    startLink(current)
+  )
+
   useEffect(() => {
     let press: Readonly<{ x: number; y: number }> | null = null
     const refresh = () => {
@@ -96,6 +122,14 @@ export function FormattingToolbarPlugin({
       }
     }
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      // Mod+K over selected text links it, ahead of the command menu.
+      const current = shownRef.current
+      if (isLinkShortcut(event) && current?.kind === "text") {
+        event.preventDefault()
+        event.stopPropagation()
+        linkFromShortcut(current)
+        return
+      }
       if (!isToolbarShortcut(event)) return
       const button =
         toolbarRef.current?.querySelector<HTMLElement>("[tabindex='0']")
@@ -146,22 +180,6 @@ export function FormattingToolbarPlugin({
     })
     setLinking(null)
     editor.focus()
-  }
-
-  const startLink = (current: Toolbar) => {
-    if (current.kind !== "text") return
-    if (current.link) {
-      editor.update(() => $toggleLink(null))
-      return
-    }
-    const selection = editor.getEditorState().read(() => $getSelection())
-    if (selection !== null) {
-      setLinking({
-        rect: current.rect,
-        align: current.align,
-        selection: selection.clone()
-      })
-    }
   }
 
   return (

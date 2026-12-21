@@ -3,6 +3,7 @@ import { isPaperDesignUrl } from "@pp/editor-schema/paper/paper-url"
 import {
   attachmentSrc,
   attachmentViewParams,
+  BLOCK_ICONS,
   parseFigmaUrl,
   parseAttachmentUrl,
   parseMentionHref,
@@ -38,6 +39,7 @@ import {
   useBlockLookup
 } from "./blocks/block-chrome"
 import { BlockFrame } from "./blocks/block-frame"
+import { BlockIconGlyph } from "./blocks/block-icon-glyph"
 import type { EditorBlocks } from "./blocks/editor-blocks"
 import {
   SourceRemovedNote,
@@ -313,6 +315,22 @@ export function MarkdownSegment({
       urlTransform={allowMentionUrls}
       components={{
         pre: MarkdownCodeBlock,
+        // A callout (callout-node.ts) shows its icon, as in the editor.
+        div: ({ node, children, ...rest }) => {
+          const icon = BLOCK_ICONS.find(
+            (name) => name === node?.properties.dataIcon
+          )
+          return (
+            <div {...rest}>
+              {icon !== undefined && (
+                <span data-callout-icon>
+                  <BlockIconGlyph icon={icon} />
+                </span>
+              )}
+              {children}
+            </div>
+          )
+        },
         // A paragraph that is only a ticket holds its row, a block.
         p: ({ node, ...rest }) =>
           node?.properties.dataTicketRow === true ? (

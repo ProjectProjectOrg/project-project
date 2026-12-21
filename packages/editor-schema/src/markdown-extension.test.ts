@@ -30,7 +30,7 @@ it("imports editable cells and preserves a GFM table through export", () => {
       const table = $getRoot().getFirstChild()
       expect($isTableNode(table)).toBe(true)
       expect($convertToMarkdownString()).toBe(
-        "| Name    | Value |\n| ------- | ----: |\n| **One** |   Two |"
+        "| Name | Value |\n| --- | ---: |\n| **One** | Two |"
       )
     },
     { discrete: true }
@@ -40,24 +40,24 @@ it("imports editable cells and preserves a GFM table through export", () => {
 it.each([
   [
     "Name | Value\n:--- | :---:\nOne | Two",
-    "| Name | Value |\n| :--- | :---: |\n| One  |  Two  |"
+    "| Name | Value |\n| :--- | :---: |\n| One | Two |"
   ],
   [
     "| Name | Value |\n| --- | --- |\n| a\\|b | `c\\|d` |",
-    "| Name | Value  |\n| ---- | ------ |\n| a\\|b | `c\\|d` |"
+    "| Name | Value |\n| --- | --- |\n| a\\|b | `c\\|d` |"
   ],
   [
     "| Name | Value |\n| --- | --- |\n| One |\n| | Two |",
-    "| Name | Value |\n| ---- | ----- |\n| One  |       |\n|      | Two   |"
+    "| Name | Value |\n| --- | --- |\n| One | |\n| | Two |"
   ],
   [
     "Before\n\n| Name | Value |\n| --- | --- |\n| One | Two |\n\nAfter",
-    "Before\n\n| Name | Value |\n| ---- | ----- |\n| One  | Two   |\n\nAfter"
+    "Before\n\n| Name | Value |\n| --- | --- |\n| One | Two |\n\nAfter"
   ],
-  ["| Name | Value |\n| --- | --- |", "| Name | Value |\n| ---- | ----- |"],
+  ["| Name | Value |\n| --- | --- |", "| Name | Value |\n| --- | --- |"],
   [
     "| Link | Value |\n| --- | --- |\n| [Docs](https://example.com) | ~~old~~ |",
-    "| Link                        | Value   |\n| --------------------------- | ------- |\n| [Docs](https://example.com) | ~~old~~ |"
+    "| Link | Value |\n| --- | --- |\n| [Docs](https://example.com) | ~~old~~ |"
   ]
 ])("round-trips table syntax: %s", (input, expected) => {
   const editor = createEditor()
@@ -92,8 +92,8 @@ it("preserves backslashes next to pipes in inline code across repeated saves", (
   editor.update(
     () => {
       const saved =
-        "| Code     | Value |\n| -------- | ----- |\n" +
-        String.raw`| \`a\\\|b\` | kept  |`.replace(/\\`/g, "`")
+        "| Code | Value |\n| --- | --- |\n" +
+        String.raw`| \`a\\\|b\` | kept |`.replace(/\\`/g, "`")
       $convertFromMarkdownString(input)
       expect($convertToMarkdownString()).toBe(saved)
       $convertFromMarkdownString(saved)
@@ -123,3 +123,20 @@ it.each([
     )
   }
 )
+
+it("lifts a code block out of a list item and numbers the list on after it", () => {
+  const markdown =
+    "1. Check the room\n   ```sh\n   psql\n   ```\n   - No row: seed it.\n   Then reload.\n2. Check write-back"
+  const saved =
+    "1. Check the room\n\n```sh\npsql\n```\n\n- No row: seed it.\n  Then reload.\n\n2. Check write-back"
+  const editor = createEditor()
+  editor.update(
+    () => {
+      $convertFromMarkdownString(markdown)
+      expect($convertToMarkdownString()).toBe(saved)
+      $convertFromMarkdownString(saved)
+      expect($convertToMarkdownString()).toBe(saved)
+    },
+    { discrete: true }
+  )
+})

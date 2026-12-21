@@ -1,39 +1,65 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
+import { ticketListTarget } from "@pp/editor-schema/ticket-list-node"
+import type { Doc, Ticket, TicketListQuery } from "@pp/shared"
+import { markdownHeadings } from "@pp/ui/editor/heading-anchors"
 import { isProseQuery } from "@pp/ui/editor/mentions/mention-trigger"
 import { useMentionScope } from "@pp/ui/editor/mentions/scope"
 import {
   EditorServicesProvider,
-  type EditorServices
+  type EditorServices,
+  type TicketChipView,
+  type TicketListView
 } from "@pp/ui/editor/services"
 import { useRouter } from "@tanstack/react-router"
+import * as Option from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
-import { useId, useMemo, type ReactNode } from "react"
+import * as Atom from "effect/reactivity/Atom"
+import * as Schema from "effect/Schema"
+import { useId, useMemo, useState, type ReactNode } from "react"
 
+import { Keys, projectScope } from "@/api/keys"
+import { query } from "@/api/query"
 import {
   uploadAttachment,
   uploadAttachmentRequest
 } from "@/features/attachments/atoms/attachments"
+import {
+  docFor,
+  docRequest,
+  docsFor,
+  docsRequest,
+  idleDocs
+} from "@/features/docs/atoms/docs"
 import {
   figmaTicketLinksAtom,
   figmaTicketLinksRequest
 } from "@/features/figma/atoms/figma"
 import { useLinkPreview } from "@/features/link-previews/hooks/useLinkPreview"
 import { orgMembers, orgRequest } from "@/features/organizations/atoms/orgs"
+import { project, projectRequest } from "@/features/projects/atoms/projects"
 import {
   statusesFor,
   statusesRequest
 } from "@/features/projects/atoms/projectStatuses"
+import { ProjectContext } from "@/features/projects/hooks/useProject"
 import {
   ticketSummary,
   ticketSummaryRequest
 } from "@/features/tickets/atoms/ticketSummary"
+import { TicketFilterBar } from "@/features/tickets/components/ticket-list/toolbar"
 import {
   PRIORITY_LABELS,
   PRIORITY_META
 } from "@/features/tickets/lib/priorityMeta"
 import { statusMetaFor } from "@/features/tickets/lib/ticketMeta"
+import {
+  BacklogSearch,
+  ticketQueryFromSearch,
+  ticketSearchFromQuery
+} from "@/features/tickets/lib/ticketSearch"
 import { usePagedSearch } from "@/hooks/usePagedSearch"
 import { deferredComponent } from "@/lib/deferredComponent"
+import { parseSearch, stringifySearch } from "@/lib/searchParams"
 
 import type { SearchableMentionProvider } from "./mentions/searchable"
 import { ticketProvider } from "./mentions/ticketProvider"
@@ -94,6 +120,63 @@ const MentionSearch: EditorServices["MentionSearch"] = ({
   })
 }
 
+const idleDoc = Atom.make(AsyncResult.success<Doc | null>(null))
+
+// The scope's docs whose title holds the query, those starting with it
+// first. The list loads once "[[" is typed. After a "#" ("Runbook#ste"),
+// the headings of the first doc the title finds, those holding what
+// follows.
+const DocLinks: EditorServices["DocLinks"] = ({ query, children }) => {
+  const scope = useMentionScope()
+  const orgSlug = scope?.orgSlug ?? ""
+  const slug = scope?.slug ?? ""
+  const result = useAtomValue(
+    query === null || slug === ""
+      ? idleDocs
+      : docsFor(docsRequest(orgSlug, slug))
+  )
+  const docs = AsyncResult.isSuccess(result) ? result.value.docs : []
+  const hash = (query ?? "").indexOf("#")
+  const needle = (hash === -1 ? (query ?? "") : (query ?? "").slice(0, hash))
+    .trim()
+    .toLowerCase()
+  const at = (title: string) => title.toLowerCase().indexOf(needle)
+  const found = docs
+    .filter((doc) => at(doc.title) !== -1)
+    .toSorted((a, b) => Number(at(a.title) !== 0) - Number(at(b.title) !== 0))
+  const target = hash === -1 ? undefined : found[0]
+  const opening: Atom.Atom<AsyncResult.AsyncResult<Doc | null, unknown>> =
+    target === undefined
+      ? idleDoc
+      : docFor(docRequest(orgSlug, slug, target.id))
+  const opened = useAtomValue(opening)
+  const hrefOf = (id: string) => `${projectPath({ orgSlug, slug })}/docs/${id}`
+  if (target === undefined)
+    return children(
+      found.map((doc) => ({
+        id: doc.id,
+        title: doc.title,
+        heading: null,
+        href: hrefOf(doc.id)
+      }))
+    )
+  const content = AsyncResult.isSuccess(opened) ? opened.value?.content : null
+  const wanted = (query ?? "")
+    .slice(hash + 1)
+    .trim()
+    .toLowerCase()
+  return children(
+    markdownHeadings(content ?? "")
+      .filter((heading) => heading.text.toLowerCase().includes(wanted))
+      .map((heading) => ({
+        id: `${target.id}#${heading.anchor}`,
+        title: target.title,
+        heading: heading.text,
+        href: `${hrefOf(target.id)}#${heading.anchor}`
+      }))
+  )
+}
+
 const AttachmentUpload: EditorServices["AttachmentUpload"] = ({
   target,
   children
@@ -124,32 +207,27 @@ const FigmaLinks: EditorServices["FigmaLinks"] = ({ target, children }) => {
   })
 }
 
-// A ticket chip's status (the project's own statuses) and first assignee
-// (anyone in the org), from the ticket's summary.
-const TicketChip: EditorServices["TicketChip"] = ({
-  ticketId,
-  scope,
-  children
-}) => {
-  const summary = useAtomValue(
-    ticketSummary(ticketSummaryRequest(scope.orgSlug, scope.slug, ticketId))
-  )
+type ProjectScope = Readonly<{ orgSlug: string; slug: string }>
+
+// The project's statuses and the org's people, for a ticket's chip or row.
+function useTicketMeta(scope: ProjectScope) {
   const statuses = useAtomValue(
     statusesFor(statusesRequest(scope.orgSlug, scope.slug))
   )
   const people = useAtomValue(orgMembers(orgRequest(scope.orgSlug)))
-  if (!AsyncResult.isSuccess(summary) || summary.value === null)
-    return children(null)
-  const ticket = summary.value
-  const status = statusMetaFor(
-    ticket.status,
-    AsyncResult.isSuccess(statuses) ? statuses.value : []
-  )
+  return {
+    statuses: AsyncResult.isSuccess(statuses) ? statuses.value : [],
+    members: AsyncResult.isSuccess(people) ? people.value.members : []
+  }
+}
+
+// A ticket's status (the project's own statuses) and first assignee
+// (anyone in the org), as its chip and row show them.
+const chipView = (ticket: Ticket, meta: ReturnType<typeof useTicketMeta>) => {
+  const status = statusMetaFor(ticket.status, meta.statuses)
   const assigneeId = ticket.assignees[0]
-  const person = AsyncResult.isSuccess(people)
-    ? people.value.members.find((member) => member.userId === assigneeId)
-    : undefined
-  return children({
+  const person = meta.members.find((member) => member.userId === assigneeId)
+  return {
     title: ticket.title,
     status: { label: status.label, icon: status.icon, color: status.color },
     priority: {
@@ -167,6 +245,120 @@ const TicketChip: EditorServices["TicketChip"] = ({
             image: person?.image ?? null
           },
     archived: ticket.archivedAt !== null
+  } satisfies TicketChipView
+}
+
+const TicketChip: EditorServices["TicketChip"] = ({
+  ticketId,
+  scope,
+  children
+}) => {
+  const summary = useAtomValue(
+    ticketSummary(ticketSummaryRequest(scope.orgSlug, scope.slug, ticketId))
+  )
+  const meta = useTicketMeta(scope)
+  if (!AsyncResult.isSuccess(summary) || summary.value === null)
+    return children(null)
+  return children(chipView(summary.value, meta))
+}
+
+const LIST_ROWS = 10
+
+const decodeBacklogSearch = Schema.decodeUnknownOption(BacklogSearch)
+
+// The project and filters of a link to this app's backlog, or null.
+function backlogOf(url: string) {
+  const target = ticketListTarget(url)
+  if (target === null || target.origin !== window.location.origin) return null
+  const search = decodeBacklogSearch(parseSearch(target.search))
+  if (Option.isNone(search)) return null
+  const backlogUrl = `${target.origin}${projectPath(target)}/backlog`
+  return {
+    scope: { orgSlug: target.orgSlug, slug: target.slug },
+    query: { ...ticketQueryFromSearch(search.value), cursor: undefined },
+    href: `${projectPath(target)}/backlog${target.search}`,
+    // The link with other filters. It keeps how the backlog shows them
+    // (list or board, grouping), but not a saved view's name: the filters
+    // are no longer that view's.
+    urlFor: (next: TicketListQuery) =>
+      `${backlogUrl}${stringifySearch({
+        view: search.value.view,
+        group: search.value.group,
+        ...ticketSearchFromQuery(next),
+        cursor: undefined
+      })}`
+  }
+}
+
+// A backlog link's first tickets, as the backlog filters them, live: any
+// change to the project's tickets refreshes the list.
+const TicketList: EditorServices["TicketList"] = ({
+  url,
+  onUrlChange,
+  children
+}) => {
+  const backlog = backlogOf(url)
+  if (backlog === null) return children({ kind: "link" })
+  return (
+    <ProjectContext
+      value={projectRequest(backlog.scope.orgSlug, backlog.scope.slug)}
+    >
+      <BacklogTickets backlog={backlog} onUrlChange={onUrlChange}>
+        {children}
+      </BacklogTickets>
+    </ProjectContext>
+  )
+}
+
+function BacklogTickets({
+  backlog,
+  onUrlChange,
+  children
+}: Readonly<{
+  backlog: NonNullable<ReturnType<typeof backlogOf>>
+  onUrlChange: ((url: string) => void) | null
+  children: (value: TicketListView) => ReactNode
+}>) {
+  const { scope } = backlog
+  const result = useAtomValue(
+    query("tickets", "list", {
+      params: scope,
+      query: backlog.query,
+      reactivityKeys: [
+        Keys.ticketLists(projectScope(scope.orgSlug, scope.slug)),
+        Keys.orgMembers(scope.orgSlug)
+      ]
+    })
+  )
+  const detail = useAtomValue(
+    project(projectRequest(scope.orgSlug, scope.slug))
+  )
+  const meta = useTicketMeta(scope)
+  // While other filters load, the list keeps the tickets it shows.
+  const current = AsyncResult.isSuccess(result) ? result.value : null
+  const [shown, setShown] = useState(current)
+  if (current !== null && current !== shown) setShown(current)
+  const page = current ?? shown
+  if (page === null) return children({ kind: "link" })
+  const rows = page.items
+  return children({
+    kind: "tickets",
+    href: backlog.href,
+    tickets: rows.slice(0, LIST_ROWS).map(({ ticket }) => ({
+      ticketId: ticket.id,
+      href: `${projectPath(scope)}/tickets/${encodeURIComponent(ticket.id)}`,
+      view: chipView(ticket, meta)
+    })),
+    more: rows.length > LIST_ROWS || page.nextCursor !== null,
+    filters:
+      onUrlChange === null || !AsyncResult.isSuccess(detail) ? null : (
+        <TicketFilterBar
+          query={backlog.query}
+          onQueryChange={(next) => onUrlChange(backlog.urlFor(next))}
+          members={detail.value.members}
+          estimation={detail.value.estimation}
+        />
+      )
   })
 }
 
@@ -205,7 +397,9 @@ export function AppEditorServices({
           />
         ),
         TicketChip,
+        TicketList,
         LinkPreview,
+        DocLinks,
         AttachmentUpload,
         FigmaLinks,
         openBlockGallery: () => {

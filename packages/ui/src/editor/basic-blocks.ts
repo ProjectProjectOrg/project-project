@@ -13,24 +13,34 @@ import {
 import { $setBlocksType } from "@lexical/selection"
 import { INSERT_TABLE_COMMAND } from "@lexical/table"
 import {
+  $createCalloutNode,
+  $isCalloutNode
+} from "@pp/editor-schema/callout-node"
+import { DetailsNode, $isDetailsNode } from "@pp/editor-schema/details-node"
+import {
   $copyNode,
+  $create,
   $createParagraphNode,
   $getSelection,
+  $isParagraphNode,
   $isRangeSelection,
   type LexicalEditor
 } from "lexical"
 
 import {
+  ChevronRight,
   Heading1,
   Heading2,
   Heading3,
   Heading4,
   Heading5,
   Heading6,
+  Info,
   List,
   ListOrdered,
   ListTodo,
   Minus,
+  NotebookPen,
   Pilcrow,
   SquareCode,
   Table2,
@@ -38,6 +48,7 @@ import {
   TextQuote,
   type IconType
 } from "../components/icons"
+import { $insertFootnote } from "./footnote-editing-extension"
 import { $createHintNode } from "./hint-node"
 
 /*
@@ -59,8 +70,11 @@ export type BasicBlockKind =
   | "numbered-list"
   | "code"
   | "quote"
+  | "callout"
+  | "toggle"
   | "divider"
   | "table"
+  | "footnote"
   // A template's {{hint}} placeholder (block definitions only).
   | "hint"
 
@@ -78,8 +92,11 @@ export const BASIC_BLOCK_KINDS: ReadonlyArray<BasicBlockKind> = [
   "numbered-list",
   "code",
   "quote",
+  "callout",
+  "toggle",
   "divider",
-  "table"
+  "table",
+  "footnote"
 ]
 
 export const BASIC_BLOCK_ICONS: Readonly<Record<BasicBlockKind, IconType>> = {
@@ -95,8 +112,11 @@ export const BASIC_BLOCK_ICONS: Readonly<Record<BasicBlockKind, IconType>> = {
   "numbered-list": ListOrdered,
   code: SquareCode,
   quote: TextQuote,
+  callout: Info,
+  toggle: ChevronRight,
   divider: Minus,
   table: Table2,
+  footnote: NotebookPen,
   hint: TextCursorInput
 }
 
@@ -135,6 +155,36 @@ function $toParagraphs() {
   }
 }
 
+// The selected lines, moved into a new callout.
+function $wrapInCallout() {
+  const selection = $getSelection()
+  if (!$isRangeSelection(selection)) return
+  const lines = [
+    ...new Set(selection.getNodes().map((node) => node.getTopLevelElement()))
+  ].filter((line) => line !== null)
+  const [first] = lines
+  if (first === undefined || lines.some($isCalloutNode)) return
+  const callout = $createCalloutNode()
+  first.insertBefore(callout)
+  callout.append(...lines)
+}
+
+// The selected lines, moved into a new toggle: the first one its summary
+// (an empty one when it isn't a line of text), the rest under it.
+function $wrapInToggle() {
+  const selection = $getSelection()
+  if (!$isRangeSelection(selection)) return
+  const lines = [
+    ...new Set(selection.getNodes().map((node) => node.getTopLevelElement()))
+  ].filter((line) => line !== null)
+  const [first] = lines
+  if (first === undefined || lines.some($isDetailsNode)) return
+  const toggle = $create(DetailsNode)
+  first.insertBefore(toggle)
+  if (!$isParagraphNode(first)) toggle.append($createParagraphNode())
+  toggle.append(...lines)
+}
+
 // A {{hint}} with its words selected, so typing replaces them.
 function $insertHint(text: string) {
   const selection = $getSelection()
@@ -169,6 +219,12 @@ export function $insertBasicBlock(
       if ($isRangeSelection(selection))
         $setBlocksType(selection, () => $createQuoteNode())
       return
+    case "callout":
+      $wrapInCallout()
+      return
+    case "toggle":
+      $wrapInToggle()
+      return
     case "code":
       if ($isRangeSelection(selection))
         $setBlocksType(selection, () => $createCodeNode())
@@ -185,12 +241,23 @@ export function $insertBasicBlock(
     case "divider":
       editor.dispatchCommand(INSERT_HORIZONTAL_RULE_COMMAND, undefined)
       return
-    case "table":
+    case "table": {
+      // The table goes after the line it was asked for on; an empty line
+      // left above it would read as a gap, so the table takes its place.
+      const line = $isRangeSelection(selection)
+        ? selection.anchor.getNode().getTopLevelElement()
+        : null
       editor.dispatchCommand(INSERT_TABLE_COMMAND, {
         columns: "3",
         rows: "3",
         includeHeaders: { rows: true, columns: false }
       })
+      if ($isParagraphNode(line) && line.isAttached() && line.isEmpty())
+        line.remove()
+      return
+    }
+    case "footnote":
+      $insertFootnote()
       return
     case "hint":
       $insertHint(hintText)

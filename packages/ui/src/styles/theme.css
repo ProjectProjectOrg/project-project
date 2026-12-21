@@ -1489,7 +1489,7 @@
   }
 }
 
-/* Inline chips (badges, chips and code in running text) sit centred on the
+/* Inline chips (badges and chips in running text) sit centred on the
    text around them: their middle on half the text's cap height above the
    baseline. `middle` centres on half the x-height, a little low, so the chip
    rises by half the difference, measured in the text's own font (the
@@ -1500,7 +1500,7 @@
   initial-value: 0px;
 }
 @layer base {
-  :where(:has(> .inline-chip, > code)) {
+  :where(:has(> .inline-chip)) {
     --chip-shift: calc(0.5ex - 0.5cap);
   }
 }

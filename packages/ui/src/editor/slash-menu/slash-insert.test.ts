@@ -17,6 +17,7 @@ import { TableExtension } from "@lexical/table"
 import { TicketBlockExtension } from "@pp/editor-schema/blocks/ticket-block-extension"
 import { TicketBlockMarkdownExtension } from "@pp/editor-schema/blocks/ticket-block-markdown"
 import { $isTicketBlockNode } from "@pp/editor-schema/blocks/ticket-block-node"
+import { CalloutExtension } from "@pp/editor-schema/callout-node"
 import { MarkdownExtension } from "@pp/editor-schema/markdown-extension"
 import {
   BUILTIN_TYPES,
@@ -77,6 +78,7 @@ function editorWith(markdown: string) {
         HorizontalRuleExtension,
         TableExtension,
         MarkdownExtension,
+        CalloutExtension,
         TicketBlockExtension,
         TicketBlockMarkdownExtension
       ],
@@ -403,4 +405,37 @@ describe("markdown slash actions", () => {
       expect(markdown(editor)).toBe(expected)
     }
   )
+})
+
+describe("$insertBasicBlock", () => {
+  it("puts a table in place of the empty line it was asked for on", () => {
+    const editor = editorWith("Intro")
+    run(editor, () => {
+      const line = $createParagraphNode()
+      $getRoot().append(line)
+      line.select()
+      $insertBasicBlock(editor, "table")
+    })
+
+    expect(
+      read(editor, () =>
+        $getRoot()
+          .getChildren()
+          .map((node) => node.getType())
+      )
+    ).toEqual(["paragraph", "table", "paragraph"])
+  })
+
+  it("moves the line it was asked for on into a callout", () => {
+    const editor = editorWith("Intro\n\nRemember this")
+    run(editor, () => {
+      const line = $getRoot().getLastChild()
+      if ($isElementNode(line)) line.selectEnd()
+      $insertBasicBlock(editor, "callout")
+    })
+
+    expect(read(editor, () => $convertToMarkdownString())).toBe(
+      "Intro\n\n<callout>\n\nRemember this\n\n</callout>"
+    )
+  })
 })

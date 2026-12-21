@@ -10,9 +10,9 @@ import { BUILTIN_LIBRARY } from "./block-chrome"
 import type { EditorBlocks } from "./editor-blocks"
 
 const ORIGIN_LABELS: Record<LibraryOrigin, () => string> = {
-  builtin: m.editor_block_origin_builtin,
-  org: m.editor_block_origin_org,
-  project: m.editor_block_origin_project
+  builtin: () => m.editor_block_origin_builtin(),
+  org: () => m.editor_block_origin_org(),
+  project: () => m.editor_block_origin_project()
 }
 
 export const syncedChipLabel = (

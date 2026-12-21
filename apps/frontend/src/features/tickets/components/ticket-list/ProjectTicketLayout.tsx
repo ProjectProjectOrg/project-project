@@ -41,11 +41,7 @@ import { ListDragOverlay } from "./ListDragOverlay"
 import { ListKeyboardProvider } from "./ListKeyboard"
 import { SprintTicketCreator } from "./SprintTicketCreator"
 import { TicketSelectionProvider } from "./TicketSelection"
-import {
-  TicketToolbar,
-  useViewTicketCounts,
-  type FilterDimension
-} from "./toolbar"
+import { filtersFor, TicketToolbar, useViewTicketCounts } from "./toolbar"
 import { ViewFilterCommandScope } from "./ViewFilterCommandScope"
 import { ViewSwitcher } from "./ViewSwitcher"
 
@@ -54,30 +50,6 @@ type TicketLayoutState = Readonly<{
   preferencesKey: string
   reorder: StatusReorder
 }>
-
-function filtersFor(
-  groupId: GroupId | null,
-  isBoard: boolean,
-  hasEstimates: boolean
-) {
-  const scopeFilters: ReadonlyArray<FilterDimension> = groupId
-    ? isBoard
-      ? ["flagged", "blocked", "type", "assignee", "epic", "tags"]
-      : ["flagged", "blocked", "archived", "type", "assignee", "epic", "tags"]
-    : [
-        "flagged",
-        "blocked",
-        "archived",
-        "type",
-        "assignee",
-        "sprint",
-        "epic",
-        "tags"
-      ]
-  return !hasEstimates
-    ? scopeFilters
-    : ([...scopeFilters, "estimate"] satisfies ReadonlyArray<FilterDimension>)
-}
 
 export function ProjectTicketLayout({
   groupId,

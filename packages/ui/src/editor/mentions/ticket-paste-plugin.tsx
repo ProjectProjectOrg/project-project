@@ -2,6 +2,10 @@ import { $isCodeNode } from "@lexical/code-core"
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
 import { $createMentionNode } from "@pp/editor-schema/mentions/mention-node"
 import {
+  $createTicketListNode,
+  ticketListTarget
+} from "@pp/editor-schema/ticket-list-node"
+import {
   $getSelection,
   $insertNodes,
   $isRangeSelection,
@@ -13,7 +17,8 @@ import { useEffect } from "react"
 import { useMentionScope } from "./scope"
 import { pastedTicketMention } from "./ticket-paste"
 
-// Pasting a ticket's key or link makes it a ticket chip, except in code.
+// Pasting a ticket's key or link makes it a ticket chip, and a link to this
+// org's backlog a ticket list, except in code.
 export function TicketPastePlugin() {
   const [editor] = useLexicalComposerContext()
   const scope = useMentionScope()
@@ -28,7 +33,15 @@ export function TicketPastePlugin() {
         const text = event.clipboardData?.getData("text/plain").trim()
         if (!text || /\s/u.test(text)) return false
         const id = pastedTicketMention(text, scope, window.location.origin)
-        if (id === null) return false
+        const list = ticketListTarget(text)
+        const $node =
+          id !== null
+            ? () => $createMentionNode("ticket", id, id)
+            : list?.origin === window.location.origin &&
+                list.orgSlug === scope.orgSlug
+              ? () => $createTicketListNode(text)
+              : null
+        if ($node === null) return false
         const inCode = editor.getEditorState().read(() => {
           const selection = $getSelection()
           if (!$isRangeSelection(selection)) return false
@@ -38,7 +51,7 @@ export function TicketPastePlugin() {
         if (inCode) return false
         event.preventDefault()
         editor.update(() => {
-          $insertNodes([$createMentionNode("ticket", id, id)])
+          $insertNodes([$node()])
         })
         return true
       },

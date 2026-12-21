@@ -23,11 +23,12 @@ import {
 } from "@lexical/mdast"
 import { QuoteNode } from "@lexical/rich-text"
 import { getCSSFromStyleObject } from "@lexical/selection"
-import { $isTableCellNode, $isTableNode } from "@lexical/table"
+import { $isTableCellNode, $isTableNode, TableNode } from "@lexical/table"
 import {
   $createLineBreakNode,
   $createParagraphNode,
   $createTextNode,
+  $isDecoratorNode,
   $isElementNode,
   $isParagraphNode,
   $isTextNode,
@@ -54,6 +55,7 @@ import type {
   Paragraph,
   Root,
   RootContent,
+  Table,
   Text
 } from "mdast"
 
@@ -107,6 +109,8 @@ const $importImage: MdastImportHandler<Image | ImageReference> = (
   })
 }
 
+// Without footnote syntax (footnote-node.ts) loaded, a footnote reads as a
+// link reference and its definition; kept as the text they were instead.
 const isFootnoteLabel = (label: string | null | undefined) =>
   label?.startsWith("^") === true
 
@@ -129,20 +133,39 @@ const taskChecked = (item: ListItem, context: MdastImportContext) => {
   return marker === null ? null : marker[1] !== " "
 }
 
+const $isBlock = (node: LexicalNode) =>
+  ($isElementNode(node) || $isDecoratorNode(node)) && !node.isInline()
+
+// A list item is a line of text (with lists under it): collaboration stores
+// it so, and splits a list around a block (a code block, a quote, a table)
+// put inside an item. So the item ends at its first block, and the block
+// and everything after it in the item follow the list instead, as blocks of
+// their own; the list goes on after them, its numbers carried on.
 const $importListItem = (
   item: ListItem,
   checked: boolean | null,
   context: MdastImportContext
 ) => {
-  const entries = [$createListItemNode(checked ?? undefined)]
+  const entries: Array<LexicalNode> = [
+    $createListItemNode(checked ?? undefined)
+  ]
+  let lifted = false
   for (const child of item.children) {
+    if (lifted) {
+      entries.push(...context.importNode(child))
+      continue
+    }
     const entry = entries[entries.length - 1]
+    if (!$isListItemNode(entry)) continue
     if (child.type === "list") {
       entries.push($createListItemNode().append(...context.importNode(child)))
       continue
     }
     if (child.type !== "paragraph") {
-      entry.append(...context.importNode(child))
+      const nodes = context.importNode(child)
+      lifted = nodes.some($isBlock)
+      if (lifted) entries.push(...nodes)
+      else entry.append(...nodes)
       continue
     }
     if (
@@ -159,7 +182,8 @@ const $importListItem = (
 }
 
 const $importList: MdastImportHandler<List> = (node, context) => {
-  const lists: Array<ListNode> = []
+  const output: Array<LexicalNode> = []
+  let list: ListNode | null = null
   node.children.forEach((item, index) => {
     const checked = taskChecked(item, context)
     const listType = node.ordered
@@ -167,15 +191,20 @@ const $importList: MdastImportHandler<List> = (node, context) => {
       : checked === null
         ? "bullet"
         : "check"
-    const current = lists.at(-1)
-    const list =
-      current?.getListType() === listType
-        ? current
-        : $createListNode(listType, (node.start ?? 1) + index)
-    if (list !== current) lists.push(list)
-    list.append(...$importListItem(item, checked, context))
+    for (const entry of $importListItem(item, checked, context)) {
+      if (!$isListItemNode(entry)) {
+        output.push(entry)
+        list = null
+        continue
+      }
+      if (list?.getListType() !== listType) {
+        list = $createListNode(listType, (node.start ?? 1) + index)
+        output.push(list)
+      }
+      list.append(entry)
+    }
   })
-  return lists
+  return output
 }
 
 const $importTable: MdastImportHandler = (_node, context) => {
@@ -309,6 +338,56 @@ const $exportList: MdastExportHandler = (node, context) => {
   return list
 }
 
+// A table as written by hand: no padding to line its columns up, so editing
+// one cell changes one line of the file, not the whole table.
+type PlainTable = Readonly<{
+  type: "plainTable"
+  table: Table
+  position?: Table["position"]
+}>
+
+declare module "mdast" {
+  interface RootContentMap {
+    plainTable: PlainTable
+  }
+}
+
+const $exportPlainTable: MdastExportHandler = (_node, context) =>
+  context
+    .next()
+    .map((node) =>
+      node.type === "table"
+        ? ({ type: "plainTable", table: node } satisfies PlainTable)
+        : node
+    )
+
+// A row's cells, split at each pipe a backslash doesn't escape.
+const cellsOf = (row: string) => {
+  const cells = [""]
+  let escaped = false
+  for (const char of row.trim()) {
+    if (char === "|" && !escaped) cells.push("")
+    else cells[cells.length - 1] += char
+    escaped = char === "\\" && !escaped
+  }
+  return cells.slice(1, -1).map((cell) => cell.trim())
+}
+
+// The padded table @lexical/mdast writes, unpadded. A space at a cell's
+// edge is always padding: the export encodes the content's own.
+const unpadded = (table: string) =>
+  table
+    .split("\n")
+    .map((row, index) => {
+      const cells = cellsOf(row).map((cell) =>
+        index === 1
+          ? `${cell.startsWith(":") ? ":" : ""}---${cell.endsWith(":") ? ":" : ""}`
+          : cell
+      )
+      return `|${cells.map((cell) => (cell === "" ? " " : ` ${cell} `)).join("|")}|`
+    })
+    .join("\n")
+
 const $exportParagraph: MdastExportHandler = (_node, context) => {
   const output = context.next()
   for (const paragraph of output) {
@@ -408,7 +487,8 @@ export const MarkdownExtension = defineExtension({
         { type: QuoteNode, $export: $hardenedBreaks },
         { type: ListNode, $export: $exportList },
         { type: CodeNode, $export: $exportCode },
-        { type: ImageNode, $export: $exportImage }
+        { type: ImageNode, $export: $exportImage },
+        { type: TableNode, $export: $exportPlainTable }
       ],
       mdastExtensions: [
         {
@@ -416,7 +496,13 @@ export const MarkdownExtension = defineExtension({
         } satisfies MdastConfig["mdastExtensions"][number]
       ],
       toMarkdownExtensions: [
-        { emphasis: "*", strong: "*", rule: "-", resourceLink: true }
+        { emphasis: "*", strong: "*", rule: "-", resourceLink: true },
+        {
+          handlers: {
+            plainTable: (node: PlainTable, parent, state, info) =>
+              unpadded(state.handle(node.table, parent, state, info))
+          }
+        }
       ]
     })
   ]

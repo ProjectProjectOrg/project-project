@@ -31,8 +31,11 @@ const BASIC_ALIASES: Record<BasicBlockKind, ReadonlyArray<string>> = {
   "numbered-list": ["ol", "ordered"],
   code: ["fence", "snippet"],
   quote: ["blockquote"],
+  callout: ["note", "tip", "warning", "alert", "admonition"],
+  toggle: ["details", "collapse", "collapsible", "expand", "summary"],
   divider: ["hr", "rule", "separator"],
   table: ["grid"],
+  footnote: ["reference", "citation", "source"],
   hint: ["placeholder", "prompt"]
 }
 
@@ -186,8 +189,17 @@ const basicKindsFor = (mode: SlashMode) =>
     ? ([...BASIC_BLOCK_KINDS, "hint"] satisfies ReadonlyArray<BasicBlockKind>)
     : BASIC_BLOCK_KINDS
 
+// Headings 4 to 6 are rare: they wait for a query ("/h4", "/heading")
+// rather than lengthen the menu everyone opens.
+const MINOR_HEADINGS: ReadonlySet<BasicBlockKind> = new Set([
+  "heading-4",
+  "heading-5",
+  "heading-6"
+])
+
 const basicItems = (input: SlashMenuInput) =>
   basicKindsFor(input.mode ?? "ticket").flatMap<SlashItem>((basic) =>
+    !(input.query === "" && MINOR_HEADINGS.has(basic)) &&
     matchesSlashQuery(input.query, [
       input.basicLabel(basic),
       basic,
