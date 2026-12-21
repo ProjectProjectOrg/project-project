@@ -5,14 +5,19 @@ import {
   DetailsNode
 } from "@pp/editor-schema/details-node"
 import {
+  $createTextNode,
   $getNearestNodeFromDOMNode,
   $getSelection,
   $isParagraphNode,
   $isRangeSelection,
+  $isTextNode,
   COMMAND_PRIORITY_LOW,
   INSERT_PARAGRAPH_COMMAND,
+  ParagraphNode,
+  TextNode,
   defineExtension,
-  type LexicalEditor
+  type LexicalEditor,
+  type LexicalNode
 } from "lexical"
 
 import { m } from "./messages"
@@ -69,6 +74,29 @@ function $leaveBody(element: HTMLElement) {
   summary.selectEnd()
 }
 
+// A toggle's summary is saved as plain text (details-node.ts), so it holds
+// only plain text: formatting, links and chips become their words.
+const $isSummary = (node: LexicalNode | null) =>
+  $isParagraphNode(node) &&
+  $isDetailsNode(node.getParent()) &&
+  node.getIndexWithinParent() === 0
+
+function $plainText(node: TextNode) {
+  if (node.getFormat() !== 0) node.setFormat(0)
+  if (node.getStyle() !== "") node.setStyle("")
+}
+
+function $plainSummary(summary: ParagraphNode) {
+  if (!$isSummary(summary)) return
+  for (const child of summary.getChildren()) {
+    if ($isTextNode(child) && child.getType() === "text") $plainText(child)
+    else if (!$isTextNode(child))
+      child.replace(
+        $createTextNode(child.getTextContent().replaceAll("\n", " "))
+      )
+  }
+}
+
 // A toggle starts closed; its chevron opens and closes it, on this screen
 // only.
 export const DetailsEditingExtension = defineExtension({
@@ -86,6 +114,10 @@ export const DetailsEditingExtension = defineExtension({
       if (!open) editor.update(() => $leaveBody(toggle))
     }
     return mergeRegister(
+      editor.registerNodeTransform(ParagraphNode, $plainSummary),
+      editor.registerNodeTransform(TextNode, (node) => {
+        if ($isSummary(node.getParent())) $plainText(node)
+      }),
       editor.registerCommand(
         INSERT_PARAGRAPH_COMMAND,
         $leaveToggle,
