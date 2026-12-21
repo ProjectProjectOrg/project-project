@@ -47,6 +47,7 @@ import { ChecklistClickExtension } from "../editor/checklist-click-extension"
 import { ChecklistShortcutExtension } from "../editor/checklist-markdown"
 import { CodeHighlightExtension } from "../editor/code-highlight"
 import { CollabUndoStepsPlugin } from "../editor/collab-undo-steps-plugin"
+import { DocBlocksPlugin } from "../editor/doc-blocks/doc-blocks-plugin"
 import { FormattingToolbarPlugin } from "../editor/formatting-toolbar"
 import { HorizontalRuleShortcutExtension } from "../editor/horizontal-rule"
 import { InlineCodeExitExtension } from "../editor/inline-code-exit-extension"
@@ -128,6 +129,9 @@ export interface LexicalEditorProps {
   editorRef?: ComponentProps<typeof EditorRefPlugin>["editorRef"]
   editable?: boolean
   collab?: Parameters<typeof yCollab>[0]
+  // A handle on each block to add, drag and change it, and Escape to select
+  // blocks: a doc's editing, not a ticket's.
+  blockHandles?: boolean
   // Turns a line into a ticket ("Make ticket" in the toolbar, or the app's
   // hotkey for it, which `shortcut` names for the tooltip): the app creates
   // it from the title and gives back its id, or null.
@@ -291,7 +295,8 @@ export function LexicalEditor({
   editorRef,
   editable = true,
   collab,
-  makeTicket
+  makeTicket,
+  blockHandles = false
 }: LexicalEditorProps) {
   const [extension] = useState(() =>
     bodyEditorExtension({
@@ -527,6 +532,7 @@ export function LexicalEditor({
             />
           )}
           {collab !== undefined && <CollabUndoStepsPlugin />}
+          {blockHandles && <DocBlocksPlugin />}
           {collab === undefined ? (
             <OnChangePlugin
               onChange={(editorState, editor) => {

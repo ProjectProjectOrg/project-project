@@ -221,6 +221,7 @@ function RoomEditor({
         placeholder={ready ? m.project_docs_placeholder() : ""}
         makeTicket={ticketMaking}
         attachments={attachments}
+        blockHandles
         collab={{
           doc,
           schemaVersion: DOC_SCHEMA_VERSION,

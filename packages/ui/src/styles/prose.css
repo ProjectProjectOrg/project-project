@@ -592,3 +592,17 @@ html.dark .prose-md {
 .prose-md > div:has(> [data-ticket-row]) + div:has(> [data-ticket-row]) {
   margin-top: 4px;
 }
+
+/* Blocks selected with Escape or a block's grip (DocBlocksPlugin): a tint
+   that reaches a little past the text, and the blocks being dragged fade. */
+.lexical-content [data-block-selected] {
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--state-info) 13%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--state-info) 13%, transparent);
+}
+.lexical-content[data-blocks-selected] {
+  caret-color: transparent;
+}
+.lexical-content [data-block-dragging] {
+  opacity: 0.35;
+}
