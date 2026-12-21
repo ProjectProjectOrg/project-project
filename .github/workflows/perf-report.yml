@@ -1,0 +1,70 @@
+name: perf report
+
+on:
+  workflow_run:
+    workflows: [perf]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Post latency comment
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+    concurrency:
+      group: perf-report-${{ github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.id }}
+      cancel-in-progress: true
+    steps:
+      # workflow_run gets a write token even for fork PRs, so only run the
+      # reporter from the default branch and never execute PR code.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/scripts
+
+      - id: resolve
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const report = require("./.github/scripts/perf-report.cjs")
+            await report.resolve({ github, context, core })
+
+      - name: Download PR result
+        if: steps.resolve.outputs.publish == 'true' && steps.resolve.outputs.pr_artifact == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: perf-results
+          path: ${{ runner.temp }}/perf/pr
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ steps.resolve.outputs.pr_run_id }}
+
+      - name: Download main baseline
+        if: steps.resolve.outputs.publish == 'true' && steps.resolve.outputs.baseline_run_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: perf-results
+          path: ${{ runner.temp }}/perf/main
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ steps.resolve.outputs.baseline_run_id }}
+
+      - name: Update PR comment
+        if: steps.resolve.outputs.publish == 'true'
+        uses: actions/github-script@v8
+        env:
+          PR_NUMBER: ${{ steps.resolve.outputs.pull_number }}
+          PR_SHA: ${{ steps.resolve.outputs.pr_sha }}
+          PR_RUN_ID: ${{ steps.resolve.outputs.pr_run_id }}
+          PR_RESULT_DIR: ${{ runner.temp }}/perf/pr
+          BASELINE_RUN_ID: ${{ steps.resolve.outputs.baseline_run_id }}
+          BASELINE_SHA: ${{ steps.resolve.outputs.baseline_sha }}
+          BASELINE_RESULT_DIR: ${{ runner.temp }}/perf/main
+        with:
+          script: |
+            const report = require("./.github/scripts/perf-report.cjs")
+            await report.publish({ github, context, core })

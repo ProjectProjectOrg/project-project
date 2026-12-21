@@ -86,6 +86,8 @@ const formatTable = (rows: ReadonlyArray<MetricRow>) => {
 
 const hasLocalK6 = () => Bun.which("k6") !== null
 
+type ContractResult = Awaited<ReturnType<typeof runContractLock>>
+
 export const runK6LoadTest = async (
   options: Readonly<{
     root: string
@@ -175,19 +177,18 @@ export const runK6LoadTest = async (
       throw new Error(`k6 exited with code ${code}\n${stdout}\n${stderr}`)
     }
 
-    let contractFailures: ReadonlyArray<string> = []
+    let contract: ContractResult | undefined
     if (options.verifyContractUnderLoad) {
-      const loadOut = `${options.outPath}.contract-load.json`
+      const loadOut = options.outPath.replace(/\.json$/, "-contract-load.json")
       const loadProc = runK6("combined", loadOut, "12s")
       await Bun.sleep(2000)
-      const check = await runContractLock({
+      contract = await runContractLock({
         mode: "verify",
         baseUrl: server.baseUrl,
         cookies: server.cookies,
         manifest: server.manifest,
         snapshotPath
       })
-      contractFailures = check.failures
       await loadProc.exited
     }
 
@@ -195,7 +196,7 @@ export const runK6LoadTest = async (
       await readFile(options.outPath, "utf8")
     ) as K6Summary
     const rows = parseSummary(summary)
-    return { rows, contractFailures }
+    return { rows, contract }
   } finally {
     await server.stop()
   }
@@ -210,26 +211,16 @@ type ThresholdConfig = Readonly<{
   endpoints: Readonly<Record<string, EndpointThreshold>>
 }>
 
-const checkThresholds = async (
-  rows: ReadonlyArray<MetricRow>,
-  thresholdPath: string,
-  scale: number
-) => {
+const loadP99Limits = async (thresholdPath: string, scale: number) => {
   const config = JSON.parse(
     await readFile(thresholdPath, "utf8")
   ) as ThresholdConfig
-  const failures: Array<string> = []
-  for (const row of rows) {
-    const budget = config.endpoints[row.name]
-    if (!budget) continue
-    const maxP99 = (budget.p99Ms + budget.noiseFloorMs) * scale
-    if (row.p99 > maxP99) {
-      failures.push(
-        `${row.name}: p99 ${row.p99.toFixed(2)}ms exceeded budget ${maxP99.toFixed(2)}ms (baseline ${budget.p99Ms.toFixed(2)}ms + noise ${budget.noiseFloorMs.toFixed(2)}ms, scale ${scale})`
-      )
-    }
-  }
-  return failures
+  return new Map(
+    Object.entries(config.endpoints).map(([name, budget]) => [
+      name,
+      (budget.p99Ms + budget.noiseFloorMs) * scale
+    ])
+  )
 }
 
 if (import.meta.main) {
@@ -243,7 +234,7 @@ if (import.meta.main) {
     process.env.PERF_THRESHOLDS_PATH ??
     path.join(root, "apps/backend/scripts/perf/thresholds.json")
   const thresholdScale = Number(process.env.PERF_THRESHOLD_SCALE ?? "1")
-  const { rows, contractFailures } = await runK6LoadTest({
+  const { rows, contract } = await runK6LoadTest({
     root,
     outPath,
     mode: process.env.PERF_MODE ?? "all",
@@ -252,46 +243,41 @@ if (import.meta.main) {
     rateScale: process.env.PERF_RATE_SCALE ?? "1",
     verifyContractUnderLoad: verifyUnderLoad
   })
+  const limits = enforceThresholds
+    ? await loadP99Limits(thresholdPath, thresholdScale)
+    : new Map<string, number>()
+  const endpoints = rows.map((row) => ({
+    ...row,
+    p99LimitMs: limits.get(row.name) ?? null
+  }))
   await writeFile(
-    path.join(outDir, `rows-${label}.json`),
-    JSON.stringify(rows, null, 2) + "\n",
+    path.join(outDir, `result-${label}.json`),
+    JSON.stringify({ label, endpoints, contract: contract ?? null }, null, 2) +
+      "\n",
     "utf8"
   )
   process.stdout.write(
     `\n=== Load test: ${label} ===\n${formatTable(rows)}\n\n`
   )
-  let failed = false
-  if (verifyUnderLoad) {
-    if (contractFailures.length > 0) {
-      process.stderr.write(
-        `Contract lock under load FAILED:\n${contractFailures.join("\n")}\n`
-      )
-      failed = true
-    } else {
-      process.stdout.write("Contract lock under load PASSED\n")
-    }
-  }
-  const anyErrors = rows.some((r) => r.errorRate > 0)
-  if (anyErrors) {
-    process.stderr.write("Load test had non-zero errors!\n")
-    failed = true
-  }
-  if (enforceThresholds) {
-    const regressions = await checkThresholds(
-      rows,
-      thresholdPath,
-      thresholdScale
-    )
-    if (regressions.length > 0) {
-      process.stderr.write(
-        `p99 regression check FAILED:\n${regressions.join("\n")}\n`
-      )
-      failed = true
-    } else {
-      process.stdout.write("p99 regression check PASSED\n")
-    }
-  }
-  if (failed) {
+
+  const problems = [
+    ...endpoints.flatMap((row) =>
+      row.errorRate > 0
+        ? [`${row.name}: ${(row.errorRate * 100).toFixed(2)}% errors`]
+        : []
+    ),
+    ...endpoints.flatMap((row) =>
+      row.p99LimitMs !== null && row.p99 > row.p99LimitMs
+        ? [
+            `${row.name}: p99 ${row.p99.toFixed(2)}ms is over its ${row.p99LimitMs.toFixed(2)}ms limit`
+          ]
+        : []
+    ),
+    ...(contract?.failures ?? [])
+  ]
+  if (problems.length > 0) {
+    process.stderr.write(`Load test FAILED:\n${problems.join("\n")}\n`)
     process.exit(1)
   }
+  process.stdout.write("Load test PASSED\n")
 }

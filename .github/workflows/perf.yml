@@ -1,6 +1,16 @@
 name: perf
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/backend/**"
+      - "packages/db/**"
+      - "packages/server-core/**"
+      - "packages/shared/**"
+      - "packages/access/**"
+      - ".github/workflows/perf.yml"
+      - ".github/scripts/perf-report.cjs"
   pull_request:
     paths:
       - "apps/backend/**"
@@ -9,6 +19,7 @@ on:
       - "packages/shared/**"
       - "packages/access/**"
       - ".github/workflows/perf.yml"
+      - ".github/scripts/perf-report.cjs"
   workflow_dispatch:
 
 concurrency:
@@ -58,10 +69,15 @@ jobs:
           PERF_THRESHOLD_SCALE: "1.5"
         run: bun apps/backend/scripts/perf/run-load.ts ci --verify-contract --check-thresholds
 
-      - name: Upload load test results
+      - name: Publish report
+        if: ${{ !cancelled() }}
+        run: node .github/scripts/perf-report.cjs .benchmark-results >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: perf-results
           path: .benchmark-results/
           if-no-files-found: ignore
+          retention-days: 30
