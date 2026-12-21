@@ -137,10 +137,7 @@ const make = Effect.gen(function* () {
       )
     )
       return yield* new StorageConfigMissing()
-    const prepared = yield* attachments.prepare(
-      Attachments.UploadOwner.Ticket({ ticketId }),
-      input
-    )
+    const prepared = yield* attachments.prepare(input)
     const attachmentId = yield* decodeAttachmentId(prepared.id).pipe(
       Effect.orDie
     )
@@ -220,7 +217,6 @@ const make = Effect.gen(function* () {
               eq(attachmentIndex.id, grant.attachmentId),
               eq(attachmentIndex.orgSlug, grant.orgSlug),
               eq(attachmentIndex.projectId, projectId),
-              eq(attachmentIndex.ticketId, grant.ticketId),
               eq(attachmentIndex.uploadedBy, grant.userId)
             )
           )
@@ -265,7 +261,7 @@ const make = Effect.gen(function* () {
         .withTransaction(
           Effect.gen(function* () {
             const [row] = yield* query().for("update").pipe(Effect.orDie)
-            if (!row || row.status === "orphaned") return yield* new NotFound()
+            if (!row) return yield* new NotFound()
             yield* checkExpiry
             yield* requireTicket(grant.ticketId)
             if (row.status === "pending") {
@@ -288,10 +284,7 @@ const make = Effect.gen(function* () {
                 )
             }
             const { id, url, filename, contentType } =
-              yield* attachments.commit(
-                Attachments.UploadOwner.Ticket({ ticketId: grant.ticketId }),
-                grant.attachmentId
-              )
+              yield* attachments.commit(grant.attachmentId)
             return { id, url, filename, contentType }
           }).pipe(Effect.provideService(ProjectScope, scope))
         )

@@ -13,8 +13,8 @@ import { AnimatePresence, m as motion, useReducedMotion } from "motion/react"
 import { useEffect, useRef, useState } from "react"
 
 import {
-  uploadProjectImage,
-  uploadProjectImageRequest
+  uploadAttachment,
+  uploadAttachmentRequest
 } from "@/features/attachments/atoms/attachments"
 import {
   projectBannerPreview,
@@ -81,13 +81,13 @@ export function ProjectBannerForm({
 }) {
   const { orgSlug, slug } = useProjectRoute()
   const req = projectRequest(orgSlug, slug)
-  const uploadReq = uploadProjectImageRequest(orgSlug, slug)
+  const uploadReq = uploadAttachmentRequest(orgSlug, slug)
   const save = useSave(useAtomSet(updateProject(req), { mode: "promiseExit" }))
   const update = save.run
-  const upload = useAtomSet(uploadProjectImage(uploadReq), {
+  const upload = useAtomSet(uploadAttachment(uploadReq), {
     mode: "promiseExit"
   })
-  const uploadState = useAtomValue(uploadProjectImage(uploadReq))
+  const uploadState = useAtomValue(uploadAttachment(uploadReq))
   const setPreview = useAtomSet(
     projectBannerPreview(projectRequest(orgSlug, slug))
   )

@@ -400,7 +400,7 @@ export const makeFakeAttachments = (
     commit: () => unexpected("Attachments.commit"),
     storeBytes: () => unexpected("Attachments.storeBytes"),
     resolveForServing: () => unexpected("Attachments.resolveForServing"),
-    reconcileTicket: () => Effect.void,
+    reconcile: () => Effect.void,
     orphanProject: () => unexpected("Attachments.orphanProject"),
     listForOrg: () => unexpected("Attachments.listForOrg"),
     summarizeForOrg: () => unexpected("Attachments.summarizeForOrg"),
@@ -450,9 +450,9 @@ export const makeRecordingAttachments = () => {
   return {
     calls,
     layer: makeFakeAttachments({
-      reconcileTicket: (orgSlug, slug, ticketId, body) =>
+      reconcile: (orgSlug, slug, holder, body) =>
         Effect.sync(() => {
-          calls.push({ orgSlug, slug, ticketId, body })
+          calls.push({ orgSlug, slug, ticketId: holder.id, body })
         })
     })
   }

@@ -425,7 +425,6 @@ describe.skipIf(!databaseUrl)("hidden Jira destination", () => {
           keyPrefix: null,
           orgSlug: organizationId,
           projectSlug: slug,
-          ticketId: "APP-1",
           attachmentId,
           filename: "note.txt"
         })

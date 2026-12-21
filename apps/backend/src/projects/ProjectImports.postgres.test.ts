@@ -216,11 +216,11 @@ describe.skipIf(!databaseUrl)("project import", () => {
       [sourceProjectId, bob]
     )
     await pool.query(
-      "INSERT INTO attachment_index (id, organization_id, org_slug, project_id, ticket_id, object_key, filename, content_type, byte_size, status, uploaded_by) VALUES ($1, $2, $3, $4, 'T-1', 'source-object', 'shot.png', 'image/png', 5, 'live', $5)",
+      "INSERT INTO attachment_index (id, organization_id, org_slug, project_id, object_key, filename, content_type, byte_size, status, uploaded_by) VALUES ($1, $2, $3, $4, 'source-object', 'shot.png', 'image/png', 5, 'live', $5)",
       [attachmentId, source.id, source.slug, sourceProjectId, bob]
     )
     await pool.query(
-      "INSERT INTO attachment_reference (attachment_id, project_id, ticket_id) VALUES ($1, $2, 'T-1')",
+      "INSERT INTO attachment_reference (attachment_id, project_id, holder_kind, holder_id) VALUES ($1, $2, 'ticket', 'T-1')",
       [attachmentId, sourceProjectId]
     )
     await pool.query(
@@ -553,15 +553,13 @@ describe.skipIf(!databaseUrl)("project import", () => {
               id: string
               status: string
               object_key: string
-              ticket_id: string
               uploaded_by: string
             }>(
-              "SELECT id, status, object_key, ticket_id, uploaded_by FROM attachment_index WHERE project_id = $1",
+              "SELECT id, status, object_key, uploaded_by FROM attachment_index WHERE project_id = $1",
               [project.id]
             )
             expect(attachment).toMatchObject({
               status: "live",
-              ticket_id: "PP-1",
               uploaded_by: importer
             })
             expect(attachment.id).not.toBe(attachmentId)

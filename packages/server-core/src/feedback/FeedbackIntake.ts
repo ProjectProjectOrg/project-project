@@ -123,14 +123,14 @@ const make = Effect.gen(function* () {
     )
 
   const storeFile = Effect.fn("FeedbackIntake.storeFile")(
-    function* (ticketId: string, file: Multipart.PersistedFile) {
+    function* (_ticketId: string, file: Multipart.PersistedFile) {
       const filename = singleLineFilename(file.name)
       const contentType = attachmentUploadContentType(
         filename,
         file.contentType
       )
       const bytes = yield* fs.readFile(file.path)
-      const stored = yield* attachments.storeBytes(ticketId, {
+      const stored = yield* attachments.storeBytes({
         filename,
         contentType,
         bytes

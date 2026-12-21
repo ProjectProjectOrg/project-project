@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
-import { TicketId } from "@pp/shared"
 import * as Registry from "effect/reactivity/AtomRegistry"
-import * as Schema from "effect/Schema"
 import { afterEach, expect, it, vi } from "vitest"
 
 import { stubFetch } from "@/api/testFetch"
@@ -14,8 +12,6 @@ import {
   uploadAttachment,
   uploadAttachmentRequest
 } from "./attachments"
-
-const decodeTicketIdSync = Schema.decodeSync(TicketId)
 
 const fetchStub = stubFetch()
 
@@ -64,9 +60,7 @@ it("sends a markdown upload with a matching content type when the browser leaves
   })
 
   const registry = Registry.make()
-  const upload = uploadAttachment(
-    uploadAttachmentRequest("org", "project", decodeTicketIdSync("T-1"))
-  )
+  const upload = uploadAttachment(uploadAttachmentRequest("org", "project"))
   registry.mount(upload)
   try {
     registry.set(upload, { file: new File(["note"], "notes.md") })
@@ -91,8 +85,8 @@ it("refreshes the org inventory and summary only after upload commit succeeds", 
     uploadedBy: "user-1",
     createdAt: "2026-09-09T00:00:00.000Z",
     projectSlug: "project",
-    ticketId: "T-1",
-    tickets: []
+    tickets: [],
+    projectImage: false
   }
   let committed = false
   const commitStarted = vi.fn()
@@ -140,9 +134,7 @@ it("refreshes the org inventory and summary only after upload commit succeeds", 
   const req = orgAttachmentsRequest("org", { page: 1 })
   const list = orgAttachments(req)
   const summary = orgAttachmentsSummary(req)
-  const upload = uploadAttachment(
-    uploadAttachmentRequest("org", "project", decodeTicketIdSync("T-1"))
-  )
+  const upload = uploadAttachment(uploadAttachmentRequest("org", "project"))
   registry.mount(list)
   registry.mount(summary)
   registry.mount(upload)
@@ -193,8 +185,8 @@ it("updates the attachment list and summary in the same delete tick", async () =
     uploadedBy: "user-1",
     createdAt: "2026-09-09T00:00:00.000Z",
     projectSlug: "project",
-    ticketId: "T-1",
-    tickets: []
+    tickets: [],
+    projectImage: false
   }
   let finish = (_response: Response) => {}
   let attachmentDeleted = false
@@ -285,8 +277,8 @@ it("reconciles partial deletion failure across cached views", async () => {
     uploadedBy: "user-1",
     createdAt: "2026-09-09T00:00:00.000Z",
     projectSlug: "project",
-    ticketId: "T-1",
-    tickets: []
+    tickets: [],
+    projectImage: false
   }
   const second = {
     ...first,

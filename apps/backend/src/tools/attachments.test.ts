@@ -508,7 +508,7 @@ describe.skipIf(!databaseUrl)("MCP attachment upload with Postgres", () => {
           contentType: upload.contentType
         })
         expect(yield* f.rows).toMatchObject([
-          { status: "live", byteSize: bytes.byteLength }
+          { status: "orphaned", byteSize: bytes.byteLength }
         ])
         const retry = yield* f.post(prepared.uploadUrl, new Uint8Array([1, 2]))
         expect(yield* Effect.promise(() => retry.json())).toEqual(committed)
@@ -519,7 +519,7 @@ describe.skipIf(!databaseUrl)("MCP attachment upload with Postgres", () => {
       }).pipe(Effect.scoped, Effect.provide(dbLayer))
   )
 
-  it.effect.each(["orgSlug", "projectId", "ticketId", "uploadedBy"] as const)(
+  it.effect.each(["orgSlug", "projectId", "uploadedBy"] as const)(
     "rejects an attachment outside the grant's %s before reading bytes",
     (field) =>
       Effect.gen(function* () {
@@ -704,7 +704,7 @@ describe.skipIf(!databaseUrl)("MCP attachment upload with Postgres", () => {
         f.options.missingObject = false
         expect((yield* f.post(prepared.uploadUrl)).status).toBe(200)
         expect(yield* f.rows).toMatchObject([
-          { status: "live", byteSize: bytes.byteLength }
+          { status: "orphaned", byteSize: bytes.byteLength }
         ])
       }).pipe(Effect.scoped, Effect.provide(dbLayer))
   )
@@ -727,7 +727,9 @@ describe.skipIf(!databaseUrl)("MCP attachment upload with Postgres", () => {
         )).id
       ).toBe(prepared.id)
       expect([...f.objects.values()][0]).toHaveLength(size)
-      expect(yield* f.rows).toMatchObject([{ byteSize: size, status: "live" }])
+      expect(yield* f.rows).toMatchObject([
+        { byteSize: size, status: "orphaned" }
+      ])
     }).pipe(Effect.scoped, Effect.provide(dbLayer))
   )
 

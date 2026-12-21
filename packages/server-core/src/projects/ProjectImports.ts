@@ -3,7 +3,7 @@ import {
   attachmentIndex,
   member,
   organization,
-  projectImageReference,
+  attachmentReference,
   projectImport,
   projectImportReference,
   projectIndex,
@@ -1003,7 +1003,7 @@ const make = Effect.gen(function* () {
               .where(eq(projectIndex.id, project.id))
             if (plan.imageReferences.length > 0)
               yield* tx
-                .insert(projectImageReference)
+                .insert(attachmentReference)
                 .values([...plan.imageReferences])
             if (configuration.formerKeys.length > 0)
               yield* tx.insert(projectKey).values(
@@ -1267,16 +1267,11 @@ export const importPlan = (
   })
   const pending = input.staged.map((staged) => {
     const source = byAttachment.get(staged.sourceId)
-    const firstReference = source?.references[0]
     return {
       id: staged.id,
       organizationId: input.organizationId,
       orgSlug: input.orgSlug,
       projectId,
-      ticketId:
-        firstReference === undefined
-          ? null
-          : renameTicketId(mapping, firstReference),
       objectKey: staged.objectKey,
       filename: source?.filename ?? staged.id,
       contentType: staged.contentType,
@@ -1350,7 +1345,8 @@ export const importPlan = (
         : a.imageSlots.map((slot) => ({
             projectId,
             attachmentId: target,
-            slot
+            holderKind: "project_image" as const,
+            holderId: slot
           }))
     }),
     indexes: {
@@ -1415,7 +1411,8 @@ export const importPlan = (
           : a.references.map((ticketId) => ({
               attachmentId: target,
               projectId,
-              ticketId: renameTicketId(mapping, ticketId)
+              holderKind: "ticket" as const,
+              holderId: renameTicketId(mapping, ticketId)
             }))
       }),
       attachments: []

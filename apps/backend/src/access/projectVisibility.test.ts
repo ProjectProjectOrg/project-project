@@ -175,7 +175,7 @@ describe.skipIf(!databaseUrl)("published project visibility", () => {
     status = "live"
   ) =>
     pool.query(
-      "insert into attachment_index (id, organization_id, org_slug, project_id, ticket_id, object_key, filename, content_type, byte_size, status, uploaded_by) values ($1, $2, $3, $4, 'T-1', $5, 'image.png', 'image/png', 10, $6, $7)",
+      "insert into attachment_index (id, organization_id, org_slug, project_id, object_key, filename, content_type, byte_size, status, uploaded_by) values ($1, $2, $3, $4, $5, 'image.png', 'image/png', 10, $6, $7)",
       [
         id,
         organizationId,
@@ -582,7 +582,7 @@ describe.skipIf(!databaseUrl)("published project visibility", () => {
           )
           yield* Effect.promise(() =>
             pool.query(
-              "insert into attachment_reference (attachment_id, project_id, ticket_id) values ($1, $2, 'T-1'), ($1, $3, 'T-2')",
+              "INSERT INTO attachment_reference (attachment_id, project_id, holder_kind, holder_id) VALUES ($1, $2, 'ticket', 'T-1'), ($1, $3, 'ticket', 'T-2')",
               [publishedAttachment, publishedId, hiddenId]
             )
           )

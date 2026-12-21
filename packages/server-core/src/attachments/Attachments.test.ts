@@ -6,7 +6,6 @@ import {
   CurrentUser,
   isAttachmentDeletable,
   OrgScope,
-  ProjectScope,
   type OrgRole as Role
 } from "@pp/shared"
 import * as DateTime from "effect/DateTime"
@@ -24,6 +23,7 @@ import {
 import * as OrgStorage from "../storage/OrgStorage"
 import * as S3Storage from "../storage/S3Storage"
 import * as Attachments from "./Attachments"
+import { planReferences } from "./references"
 
 const at = (iso: string) => DateTime.toDate(DateTime.makeUnsafe(iso))
 
@@ -108,67 +108,11 @@ describe("validateUploadRequest", () => {
 describe("planReferences", () => {
   it("adds and drops in the same edit", () => {
     expect(
-      Attachments.planReferences({
+      planReferences({
         referenced: new Set(["a", "b"]),
         existing: ["b", "c"]
       })
     ).toEqual({ toAdd: ["a"], toRemove: ["c"] })
-  })
-})
-
-describe("planStatuses", () => {
-  it("orphans an attachment only when its last reference goes", () => {
-    expect(
-      Attachments.planStatuses({
-        rows: [{ id: "a", status: "live" }],
-        referenceCounts: new Map([["a", 0]])
-      })
-    ).toEqual({ toLive: [], toOrphan: ["a"] })
-  })
-
-  it("does not orphan an attachment that another ticket still references", () => {
-    expect(
-      Attachments.planStatuses({
-        rows: [{ id: "a", status: "live" }],
-        referenceCounts: new Map([["a", 1]])
-      })
-    ).toEqual({ toLive: [], toOrphan: [] })
-  })
-
-  it("restores an orphaned attachment that a ticket references again", () => {
-    expect(
-      Attachments.planStatuses({
-        rows: [{ id: "a", status: "orphaned" }],
-        referenceCounts: new Map([["a", 1]])
-      })
-    ).toEqual({ toLive: ["a"], toOrphan: [] })
-  })
-
-  it("leaves a referenced pending row pending, so commit still gets to validate the object", () => {
-    expect(
-      Attachments.planStatuses({
-        rows: [{ id: "a", status: "pending" }],
-        referenceCounts: new Map([["a", 1]])
-      })
-    ).toEqual({ toLive: [], toOrphan: [] })
-  })
-
-  it("leaves an unreferenced pending row pending, since its upload may still land", () => {
-    expect(
-      Attachments.planStatuses({
-        rows: [{ id: "a", status: "pending" }],
-        referenceCounts: new Map([["a", 0]])
-      })
-    ).toEqual({ toLive: [], toOrphan: [] })
-  })
-
-  it("treats a missing count as no references", () => {
-    expect(
-      Attachments.planStatuses({
-        rows: [{ id: "a", status: "live" }],
-        referenceCounts: new Map()
-      })
-    ).toEqual({ toLive: [], toOrphan: ["a"] })
   })
 })
 
@@ -193,8 +137,7 @@ const servingRow = {
   organizationId: "org-1",
   orgSlug: "acme",
   projectId: "project-1",
-  ticketId: "T-1",
-  objectKey: "orgs/acme/projects/apollo/tickets/T-1/att-1-shot.png",
+  objectKey: "orgs/acme/projects/apollo/images/att-1-shot.png",
   filename: "shot.png",
   contentType: "image/png",
   byteSize: 1024,
@@ -214,7 +157,6 @@ const attachmentValues = (
     row.organizationId,
     row.orgSlug,
     row.projectId,
-    row.ticketId,
     row.objectKey,
     row.filename,
     row.contentType,
@@ -321,10 +263,8 @@ const deletionHarness = (input: {
             deletedRows.push(sql)
             return input.rowVanished === true ? [] : [[servingRow.id]]
           }
-          if (sql.includes('from "project_image_reference"'))
-            return input.imageSlot
-              ? [["project-1", servingRow.id, input.imageSlot]]
-              : []
+          if (sql.includes('from "attachment_reference"'))
+            return input.imageSlot ? [[servingRow.id]] : []
           if (sql.startsWith('select "id"'))
             return (input.sharers ?? []).map((row) => [row.id])
           return [attachmentValues({ ...servingRow, status: input.status })]
@@ -446,6 +386,7 @@ const listHarness = (input: {
             return (input.references ?? []).map((row) => [
               row.attachmentId,
               row.projectSlug,
+              "ticket",
               row.ticketId
             ])
           if (sql.startsWith("select count(")) return [[rows.length]]
@@ -757,48 +698,3 @@ for (const imageSlot of ["banner", "icon"]) {
     }
   )
 }
-
-const prepareAs = (owner: Attachments.UploadOwner) =>
-  Attachments.Attachments.pipe(
-    Effect.flatMap((attachments) =>
-      Effect.result(
-        attachments.prepare(owner, {
-          filename: "spec.pdf",
-          contentType: "application/pdf",
-          byteSize: 1024
-        })
-      )
-    ),
-    Effect.provide(
-      Attachments.layer.pipe(
-        Layer.provide(databaseLayer(() => Effect.succeed([]))),
-        Layer.provide(stubOrgStorage),
-        Layer.provide(
-          Layer.mock(S3Storage.S3Storage, {
-            presignPut: () => Effect.succeed("https://signed.example/put")
-          })
-        ),
-        Layer.provide(stubAccess("member"))
-      )
-    ),
-    Effect.provideService(ProjectScope, projectScope("member", "pm"))
-  )
-
-describe("prepare without a ticket", () => {
-  it.effect("takes any allowed file for a ticket still being written", () =>
-    Effect.gen(function* () {
-      const result = yield* prepareAs(Attachments.UploadOwner.Draft())
-      expect(result._tag).toBe("Success")
-    })
-  )
-
-  it.effect("takes only raster images for a project image", () =>
-    Effect.gen(function* () {
-      const result = yield* prepareAs(Attachments.UploadOwner.ProjectImage())
-      expect(result).toMatchObject({
-        _tag: "Failure",
-        failure: { _tag: "AttachmentTypeRejected" }
-      })
-    })
-  )
-})

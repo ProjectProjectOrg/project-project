@@ -5,8 +5,7 @@ import {
   type AttachmentListPage,
   type AttachmentSort,
   type AttachmentStatus,
-  type AttachmentSummary,
-  type TicketId
+  type AttachmentSummary
 } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -36,7 +35,7 @@ export type UploadAttachmentInput = Readonly<{
 }>
 
 export type UploadedAttachment = Readonly<{
-  id: string
+  id: AttachmentId
   url: string
   filename: string
   contentType: string
@@ -45,21 +44,9 @@ export type UploadedAttachment = Readonly<{
 export type UploadAttachmentRequest = Readonly<{
   orgSlug: string
   slug: string
-  id: TicketId | null
 }>
 
-export type UploadProjectImageRequest = Readonly<{
-  orgSlug: string
-  slug: string
-}>
-
-export const uploadAttachmentRequest = (
-  orgSlug: string,
-  slug: string,
-  id: TicketId | null
-) => ({ orgSlug, slug, id })
-
-export const uploadProjectImageRequest = (orgSlug: string, slug: string) => ({
+export const uploadAttachmentRequest = (orgSlug: string, slug: string) => ({
   orgSlug,
   slug
 })
@@ -114,82 +101,36 @@ export const uploadAttachment = Atom.family((req: UploadAttachmentRequest) =>
   Api.runtime.fn(
     Effect.fn("uploadAttachment")(function* (input: UploadAttachmentInput) {
       yield* ensureNotAborted(input)
-      const { orgSlug, slug, id } = req
-      const payload = {
-        filename: input.file.name,
-        contentType: attachmentUploadContentType(
-          input.file.name,
-          input.file.type
-        ),
-        byteSize: input.file.size
-      }
       const prepared = yield* Api.use((client) =>
-        id === null
-          ? client.attachments.prepareDraft({
-              params: { orgSlug, slug },
-              payload
-            })
-          : client.attachments.prepare({
-              params: { orgSlug, slug, id },
-              payload
-            })
+        client.attachments.prepare({
+          params: req,
+          payload: {
+            filename: input.file.name,
+            contentType: attachmentUploadContentType(
+              input.file.name,
+              input.file.type
+            ),
+            byteSize: input.file.size
+          }
+        })
       )
       yield* ensureNotAborted(input)
       yield* transferAttachment(input, prepared.uploadUrl)
       yield* ensureNotAborted(input)
-      const attachmentId = prepared.id
       const committed = yield* Api.use((client) =>
-        id === null
-          ? client.attachments.commitDraft({
-              params: { orgSlug, slug, attachmentId }
-            })
-          : client.attachments.commit({
-              params: { orgSlug, slug, id, attachmentId }
-            })
+        client.attachments.commit({
+          params: { ...req, attachmentId: prepared.id }
+        })
       )
       yield* Reactivity.invalidate([Keys.attachments(req.orgSlug)])
       return {
-        id: committed.id,
+        id: yield* decodeAttachmentId(committed.id).pipe(Effect.orDie),
         url: committed.url,
         filename: committed.filename,
         contentType: committed.contentType
       } satisfies UploadedAttachment
     })
   )
-)
-
-export const uploadProjectImage = Atom.family(
-  (req: UploadProjectImageRequest) =>
-    Api.runtime.fn(
-      Effect.fn("uploadProjectImage")(function* (input: UploadAttachmentInput) {
-        yield* ensureNotAborted(input)
-        const prepared = yield* Api.use((client) =>
-          client.attachments.prepareProject({
-            params: req,
-            payload: {
-              filename: input.file.name,
-              contentType: input.file.type,
-              byteSize: input.file.size
-            }
-          })
-        )
-        yield* ensureNotAborted(input)
-        yield* transferAttachment(input, prepared.uploadUrl)
-        yield* ensureNotAborted(input)
-        const committed = yield* Api.use((client) =>
-          client.attachments.commitProject({
-            params: { ...req, attachmentId: prepared.id }
-          })
-        )
-        yield* Reactivity.invalidate([Keys.attachments(req.orgSlug)])
-        return {
-          id: yield* decodeAttachmentId(committed.id).pipe(Effect.orDie),
-          url: committed.url,
-          filename: committed.filename,
-          contentType: committed.contentType
-        } satisfies UploadedAttachment
-      })
-    )
 )
 
 export const ORG_ATTACHMENTS_PAGE_SIZE = ATTACHMENT_PAGE_SIZE

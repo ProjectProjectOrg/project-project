@@ -7,6 +7,7 @@ import { DbLive, migrationsFolder } from "@pp/db"
 import {
   ActivityActor,
   CurrentUser,
+  extractAttachmentRefs,
   NotFound,
   ProjectScope,
   Slug,
@@ -21,6 +22,7 @@ import * as Layer from "effect/Layer"
 import * as Redacted from "effect/Redacted"
 import * as Schema from "effect/Schema"
 import { Pool } from "pg"
+import { ulid } from "ulid"
 import { afterAll, beforeAll, describe, expect } from "vitest"
 
 import { accessLayer, projectScope } from "../access/testing"
@@ -123,7 +125,8 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
   const fixture = (
     destinationScope = destination,
     groups = FakeGroups,
-    library: Layer.Layer<Library.Library> = PassthroughLibrary
+    library: Layer.Layer<Library.Library> = PassthroughLibrary,
+    attachments = makeFakeAttachments()
   ) => {
     const docs = makeFakeTicketDocs([])
     const put = (document: TicketDocs.TicketDocument) =>
@@ -169,7 +172,7 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
       Layer.provide(library),
       Layer.provide(Layer.succeed(TicketDocs.TicketDocs, service)),
       Layer.provideMerge(recordingActivityLayer(recorded, userId)),
-      Layer.provide(makeFakeAttachments()),
+      Layer.provide(attachments),
       Layer.provide(makeFakeFigmaLinks()),
       Layer.provide(
         makeFakeProjects("T", {
@@ -529,6 +532,67 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
           )
           expect(error._tag).toBe("Forbidden")
           expect([...documents.keys()]).toEqual(["T-1"])
+        })
+      )
+    }
+  )
+  it.effect(
+    "takes along the images only the moved ticket uses and leaves shared ones behind",
+    () => {
+      const [only, shared] = [ulid(), ulid()]
+      const image = (id: string) => `![](/api/attachments/${orgId}/${id})`
+      const referenceInDestination = makeFakeAttachments({
+        reconcile: (_org, projectSlug, holder, markdown) =>
+          projectSlug === "product"
+            ? Effect.promise(() =>
+                pool.query(
+                  "INSERT INTO attachment_reference (attachment_id, project_id, holder_kind, holder_id) SELECT unnest($1::text[]), $2, 'ticket', $3",
+                  [
+                    extractAttachmentRefs(markdown).map((ref) => ref.id),
+                    destinationId,
+                    holder.id
+                  ]
+                )
+              ).pipe(Effect.asVoid)
+            : Effect.void
+      })
+      const { put, layer } = fixture(
+        destination,
+        FakeGroups,
+        PassthroughLibrary,
+        referenceInDestination
+      )
+      put(
+        makeTicketDocument("T-1", {
+          body: `${image(only)} ${image(shared)}`
+        })
+      )
+      return run(
+        layer,
+        Effect.gen(function* () {
+          yield* Effect.promise(() =>
+            pool.query(
+              "INSERT INTO attachment_index (id, organization_id, org_slug, project_id, object_key, filename, content_type, byte_size, status, uploaded_by) VALUES ($1, $3, $3, $4, $1, 'a.png', 'image/png', 1, 'live', $5), ($2, $3, $3, $4, $2, 'b.png', 'image/png', 1, 'live', $5)",
+              [only, shared, orgId, sourceId, userId]
+            )
+          )
+          yield* Effect.promise(() =>
+            pool.query(
+              "INSERT INTO attachment_reference (attachment_id, project_id, holder_kind, holder_id) VALUES ($1, $3, 'ticket', 'T-1'), ($2, $3, 'ticket', 'T-1'), ($2, $3, 'doc', 'guide')",
+              [only, shared, sourceId]
+            )
+          )
+          const commands = yield* TicketCommands.TicketCommands
+          yield* commands.move("T-1", { toProject: slug("product") })
+          const rows = yield* Effect.promise(() =>
+            pool.query<{ id: string; project_id: string }>(
+              "SELECT id, project_id FROM attachment_index WHERE id = ANY($1)",
+              [[only, shared]]
+            )
+          )
+          expect(
+            Object.fromEntries(rows.rows.map((row) => [row.id, row.project_id]))
+          ).toEqual({ [only]: destinationId, [shared]: sourceId })
         })
       )
     }

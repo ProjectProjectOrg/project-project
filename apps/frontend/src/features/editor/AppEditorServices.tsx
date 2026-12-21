@@ -99,9 +99,7 @@ const AttachmentUpload: EditorServices["AttachmentUpload"] = ({
   children
 }) => {
   const upload = useAtomSet(
-    uploadAttachment(
-      uploadAttachmentRequest(target.orgSlug, target.slug, target.ticketId)
-    ),
+    uploadAttachment(uploadAttachmentRequest(target.orgSlug, target.slug)),
     { mode: "promiseExit" }
   )
 

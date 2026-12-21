@@ -481,7 +481,6 @@ export function LexicalEditor({
             <AttachmentsPlugin
               orgSlug={attachments.orgSlug}
               slug={attachments.slug}
-              ticketId={attachments.ticketId}
               density={attachments.density ?? "rich"}
             />
           ) : null}

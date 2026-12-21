@@ -65,15 +65,13 @@ export type AttachmentKeyInput = Readonly<{
   keyPrefix: string | null
   orgSlug: string
   projectSlug: string
-  ticketId: string | null
   attachmentId: string
   filename: string
 }>
 
 export const attachmentObjectKey = (input: AttachmentKeyInput) => {
   const prefix = (input.keyPrefix ?? "").replace(/^\/+|\/+$/g, "")
-  const scope = input.ticketId === null ? "images" : `tickets/${input.ticketId}`
-  const tail = `orgs/${input.orgSlug}/projects/${input.projectSlug}/${scope}/${input.attachmentId}-${sanitizeFilename(input.filename)}`
+  const tail = `orgs/${input.orgSlug}/projects/${input.projectSlug}/images/${input.attachmentId}-${sanitizeFilename(input.filename)}`
   return prefix === "" ? tail : `${prefix}/${tail}`
 }
 

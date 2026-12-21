@@ -198,8 +198,8 @@ export type AttachmentTicketRef = typeof AttachmentTicketRef.Type
 export const AttachmentRow = Schema.Struct({
   ...Attachment.fields,
   projectSlug: Schema.NullOr(Schema.String),
-  ticketId: Schema.NullOr(Schema.String),
-  tickets: Schema.Array(AttachmentTicketRef)
+  tickets: Schema.Array(AttachmentTicketRef),
+  projectImage: Schema.Boolean
 })
 export type AttachmentRow = typeof AttachmentRow.Type
 

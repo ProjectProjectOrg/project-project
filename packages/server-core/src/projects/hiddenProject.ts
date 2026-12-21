@@ -57,7 +57,6 @@ export type PendingAttachment = Readonly<{
   organizationId: string
   orgSlug: string
   projectId: string
-  ticketId: string | null
   objectKey: string
   filename: string
   contentType: string
@@ -115,7 +114,6 @@ const samePendingRow = (
   row.organizationId === planned.organizationId &&
   row.orgSlug === planned.orgSlug &&
   row.projectId === planned.projectId &&
-  row.ticketId === planned.ticketId &&
   row.objectKey === planned.objectKey &&
   row.filename === planned.filename &&
   row.contentType === planned.contentType &&

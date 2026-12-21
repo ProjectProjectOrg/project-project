@@ -40,8 +40,8 @@ describe.skipIf(!databaseUrl)("project identity migration", () => {
         expect(
           yield* database.rows(`
             SELECT 'comment' AS kind, project_id::text FROM "comment_index"
-            UNION ALL SELECT 'attachment_reference', project_id::text FROM "attachment_reference"
-            UNION ALL SELECT 'image', project_id::text FROM "project_image_reference"
+            UNION ALL SELECT 'attachment_reference', project_id::text FROM "attachment_reference" WHERE holder_kind = 'ticket'
+            UNION ALL SELECT 'image', project_id::text FROM "attachment_reference" WHERE holder_kind = 'project_image'
             UNION ALL SELECT 'figma_link', project_id::text FROM "figma_link_index"
             UNION ALL SELECT 'figma_reference', project_id::text FROM "figma_reference"
             UNION ALL SELECT 'ticket', project_id::text FROM "ticket_index"
@@ -111,7 +111,7 @@ describe.skipIf(!databaseUrl)("project identity migration", () => {
                 (SELECT count(*) FROM "comment_index")::text AS comments,
                 (SELECT count(*) FROM "figma_link_index")::text AS figma_links,
                 (SELECT count(*) FROM "ticket_index")::text AS tickets,
-                (SELECT count(*) FROM "project_image_reference")::text AS images,
+                (SELECT count(*) FROM "attachment_reference" WHERE holder_kind = 'project_image')::text AS images,
                 (SELECT count(*) FROM "attachment_index" WHERE project_id IS NULL)::text AS detached
             `)
           ).toStrictEqual([

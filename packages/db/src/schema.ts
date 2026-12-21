@@ -1768,7 +1768,6 @@ export const attachmentIndex = pgTable(
     projectId: uuid("project_id").references(() => projectIndex.id, {
       onDelete: "set null"
     }),
-    ticketId: text("ticket_id"),
     objectKey: text("object_key").notNull(),
     filename: text("filename").notNull(),
     contentType: text("content_type").notNull(),
@@ -1788,7 +1787,7 @@ export const attachmentIndex = pgTable(
     orphanedAt: timestamp("orphaned_at", { withTimezone: true, precision: 3 })
   },
   (t) => [
-    index("attachment_index_ticket_idx").on(t.projectId, t.ticketId),
+    index("attachment_index_project_idx").on(t.projectId),
     index("attachment_index_status_idx").on(t.status),
     index("attachment_index_org_created_idx").on(t.organizationId, t.createdAt),
     index("attachment_index_org_size_idx").on(t.organizationId, t.byteSize),
@@ -1801,23 +1800,6 @@ export const attachmentIndex = pgTable(
   ]
 )
 
-export const projectImageReference = pgTable(
-  "project_image_reference",
-  {
-    projectId: uuid("project_id")
-      .notNull()
-      .references(() => projectIndex.id, { onDelete: "cascade" }),
-    attachmentId: text("attachment_id")
-      .notNull()
-      .references(() => attachmentIndex.id, { onDelete: "restrict" }),
-    slot: text("slot").notNull()
-  },
-  (t) => [
-    primaryKey({ columns: [t.projectId, t.slot] }),
-    index("project_image_reference_attachment_idx").on(t.attachmentId)
-  ]
-)
-
 export const attachmentReference = pgTable(
   "attachment_reference",
   {
@@ -1827,14 +1809,24 @@ export const attachmentReference = pgTable(
     projectId: uuid("project_id")
       .notNull()
       .references(() => projectIndex.id, { onDelete: "cascade" }),
-    ticketId: text("ticket_id").notNull(),
+    holderKind: text("holder_kind", {
+      enum: ["ticket", "doc", "project_image"]
+    }).notNull(),
+    holderId: text("holder_id").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true, precision: 3 })
       .notNull()
       .defaultNow()
   },
   (t) => [
-    primaryKey({ columns: [t.attachmentId, t.projectId, t.ticketId] }),
-    index("attachment_reference_ticket_idx").on(t.projectId, t.ticketId)
+    primaryKey({
+      columns: [t.attachmentId, t.projectId, t.holderKind, t.holderId]
+    }),
+    index("attachment_reference_holder_idx").on(
+      t.projectId,
+      t.holderKind,
+      t.holderId
+    ),
+    index("attachment_reference_attachment_idx").on(t.attachmentId)
   ]
 )
 
