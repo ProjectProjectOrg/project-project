@@ -5,7 +5,12 @@ import {
   type Member,
   type Ticket
 } from "@pp/shared"
-import { DropdownMenu, PointerMenuContent } from "@pp/ui/dropdown-menu"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  PointerMenuContent
+} from "@pp/ui/dropdown-menu"
 import { Popover } from "@pp/ui/popover"
 import * as Result from "effect/reactivity/AsyncResult"
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
@@ -29,10 +34,15 @@ import type { useTicketContextMenu } from "@/features/tickets/components/ticket-
 import { TicketHoverCard } from "@/features/tickets/components/TicketHoverCard"
 import { TicketViewSourceContext } from "@/features/tickets/hooks/ticketViewSource"
 import { useEstimationMode } from "@/features/tickets/hooks/useEstimationMode"
+import { useTicketTypes } from "@/features/tickets/hooks/useTicketTypes"
 import { unassignAll } from "@/features/tickets/lib/assignees"
 import { sharedTicketFields } from "@/features/tickets/lib/sharedTicketFields"
 import type { TicketEdit } from "@/features/tickets/lib/ticketPatch"
 import type { TicketNavigationSearch } from "@/features/tickets/lib/ticketSearch"
+import {
+  typeKeyOfOption,
+  typeOptionValue
+} from "@/features/tickets/lib/ticketTypes"
 
 import { AssigneeMenuContent } from "./AssigneeField"
 import { EstimatePopoverContent, SizeMenuContent } from "./EstimateField"
@@ -40,6 +50,7 @@ import { PriorityMenuContent } from "./PriorityField"
 import { SprintFieldMenu } from "./SprintField"
 import { StatusMenuContent } from "./StatusField"
 import { useSelectionActions } from "./TicketSelection"
+import { typeMenuItems } from "./typeMenuItems"
 
 export type RowSource = Readonly<{
   ticket: Ticket
@@ -147,6 +158,30 @@ function PriorityMenu({ menu, onOpenChange }: MenuProps) {
   )
 }
 
+function TypeMenu({ menu, onOpenChange }: MenuProps) {
+  const { orgSlug, slug } = useProjectRoute()
+  const types = useTicketTypes(orgSlug, slug)
+  const { shared, onPatch } = useRowPatch(menu.source)
+  const value = shared === null ? menu.source.ticket.type : shared.type
+  return (
+    <DropdownMenu open={menu.open} onOpenChange={onOpenChange}>
+      <DropdownMenuContent
+        anchor={menu.anchor}
+        align="start"
+        sideOffset={6}
+        className="w-44"
+        finalFocus={() => menu.anchor}
+      >
+        <DropdownMenuRadioGroup
+          items={typeMenuItems(types)}
+          value={value === undefined ? null : typeOptionValue(value)}
+          onValueChange={(next) => onPatch({ type: typeKeyOfOption(next) })}
+        />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 function AssigneeMenu({ menu, onOpenChange }: MenuProps) {
   const { tickets, onPatch } = useRowPatch(menu.source)
   const viewerId = useAtomValue(currentUserId)
@@ -232,6 +267,7 @@ function TagsMenu({ menu, onOpenChange }: MenuProps) {
 const FIELD_MENUS = {
   status: StatusMenu,
   priority: PriorityMenu,
+  type: TypeMenu,
   assignee: AssigneeMenu,
   estimate: EstimateMenu,
   sprint: SprintMenu,

@@ -704,6 +704,7 @@
   "tickets_view_options_property_git": "Pull requests",
   "tickets_view_options_property_sprint": "Sprint",
   "tickets_view_options_property_tags": "Tags",
+  "tickets_view_options_property_type": "Type",
   "tickets_view_options_reset": "Reset view",
   "tickets_view_options_set_ascending": "Sort ascending",
   "tickets_view_options_set_descending": "Sort descending",

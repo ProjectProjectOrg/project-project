@@ -91,7 +91,7 @@ const interactionClass: Readonly<Record<ChipInteraction, string>> = {
 
 const shapeClass: Readonly<Record<ChipShape, string>> = {
   label: "",
-  icon: "w-6 justify-center px-0",
+  icon: "w-5 justify-center px-0",
   count: "min-w-6 justify-center gap-1 px-1.5 [&_svg]:size-3"
 }
 

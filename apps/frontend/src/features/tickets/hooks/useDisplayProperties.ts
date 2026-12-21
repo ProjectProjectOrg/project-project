@@ -10,6 +10,7 @@ import {
 } from "@/hooks/useLocalStorageState"
 
 export const DISPLAY_PROPERTIES = [
+  "type",
   "tags",
   "git",
   "blockedBy",
