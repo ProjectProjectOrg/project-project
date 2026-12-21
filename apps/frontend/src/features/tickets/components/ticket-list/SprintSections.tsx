@@ -78,6 +78,9 @@ export const queryHasActiveFilter = (query: TicketListQuery) =>
   (query.tags?.length ?? 0) > 0 ||
   (query.groupId?.length ?? 0) > 0 ||
   (query.estimate?.length ?? 0) > 0 ||
+  (query.parent?.length ?? 0) > 0 ||
+  query.blocked !== undefined ||
+  query.flagged !== undefined ||
   query.hasBranch !== undefined ||
   query.hasPr !== undefined ||
   query.updatedAfter !== undefined ||

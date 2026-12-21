@@ -56,6 +56,10 @@ function hasSectionFilter(query: TicketListQuery, includeGroup: boolean) {
     (query.assignee?.length ?? 0) > 0 ||
     (query.tags?.length ?? 0) > 0 ||
     (includeGroup && (query.groupId?.length ?? 0) > 0) ||
+    (query.estimate?.length ?? 0) > 0 ||
+    (query.parent?.length ?? 0) > 0 ||
+    query.blocked !== undefined ||
+    query.flagged !== undefined ||
     query.hasBranch !== undefined ||
     query.hasPr !== undefined ||
     query.updatedAfter !== undefined ||

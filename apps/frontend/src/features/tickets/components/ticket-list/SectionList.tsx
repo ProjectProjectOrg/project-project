@@ -124,7 +124,7 @@ export function SectionList({
   }, [collapsed, holdsCreated, created, onToggleCollapsed])
 
   const onStartCreate = () => {
-    if (collapsed && !empty) onToggleCollapsed()
+    if (collapsed) onToggleCollapsed()
     setCreating(true)
   }
   const onDismissCreate = () => setCreating(false)
