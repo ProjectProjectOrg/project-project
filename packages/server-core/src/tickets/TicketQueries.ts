@@ -1310,37 +1310,16 @@ const make = Effect.gen(function* () {
     return yield* childSequence(ticketId)
   })
 
-  const indexedTickets = (
-    scope: ProjectScope["Service"],
-    ids: ReadonlyArray<string>
-  ) =>
-    Effect.cached(
-      Effect.all(
-        {
-          view: gitViewOf(scope),
-          entries: ticketIndex
-            .list(scope, ids)
-            .pipe(
-              Effect.map(
-                (entries) =>
-                  new Map<string, TicketIndex.TicketIndexEntry>(
-                    entries.map((entry) => [entry.id, entry])
-                  )
-              )
-            )
-        },
-        { concurrency: "unbounded" }
-      )
-    )
-
   const detailReader = Effect.fnUntraced(function* (
     scope: ProjectScope["Service"],
     ids: ReadonlyArray<string>,
     read: TicketView.TicketDocumentReader,
-    indexed: Effect.Success<ReturnType<typeof indexedTickets>>
+    view: Effect.Effect<GitView>,
+    meta: Effect.Effect<ReadonlyMap<string, TicketIndex.TicketDetailMeta>>
   ) {
     const { orgSlug, slug } = scope
     const resolveSynced = yield* library.syncedResolver(orgSlug, slug)
+    const idSet = new Set(ids)
     const related = yield* Effect.cached(
       Effect.gen(function* () {
         const documents = (yield* Effect.forEach(
@@ -1348,7 +1327,14 @@ const make = Effect.gen(function* () {
           (id) => Effect.exit(read(id)),
           { concurrency: 8 }
         )).flatMap((exit) => (Exit.isSuccess(exit) ? [exit.value] : []))
-        const [people, parents, relations] = yield* Effect.all(
+        const missingParentIds = [
+          ...new Set(
+            documents.flatMap(({ parent }) =>
+              parent && !idSet.has(parent) ? [parent] : []
+            )
+          )
+        ]
+        const [people, extraParents, relations] = yield* Effect.all(
           [
             users.findManyByIds([
               ...new Set(
@@ -1358,11 +1344,7 @@ const make = Effect.gen(function* () {
                 ])
               )
             ]),
-            ticketIndex.list(scope, [
-              ...new Set(
-                documents.flatMap(({ parent }) => (parent ? [parent] : []))
-              )
-            ]),
+            ticketIndex.detailMeta(scope, missingParentIds),
             ticketIndex.relationsOfMany(
               scope,
               documents.map((document) => document.id)
@@ -1374,32 +1356,31 @@ const make = Effect.gen(function* () {
           people: new Map<string, UserSummary>(
             people.map((user) => [user.id, user])
           ),
-          parents: new Map<string, TicketIndex.TicketIndexEntry>(
-            parents.map((entry) => [entry.id, entry])
-          ),
+          extraParents,
           relations
         }
       })
     )
     return Effect.fnUntraced(function* (id: string) {
       const document = yield* read(id)
-      const [{ view, entries }, batch, body] = yield* Effect.all(
-        [indexed, related, resolveSynced(document.body)],
+      const [git, metaMap, batch, body] = yield* Effect.all(
+        [view, meta, related, resolveSynced(document.body)],
         { concurrency: "unbounded" }
       )
-      const { people, parents } = batch
+      const { people, extraParents } = batch
       const relations =
         batch.relations.get(document.id) ??
         (yield* ticketIndex.relationsOf(scope, document.id))
-      const entry = entries.get(id)
+      const entry = metaMap.get(id)
+      const parentEntry = document.parent
+        ? (metaMap.get(document.parent) ?? extraParents.get(document.parent))
+        : undefined
       const detail = documentToDetail(
         document,
-        view,
+        git,
         people.get(document.createdBy) ?? null,
         people.get(document.updatedBy) ?? null,
-        parentOfEntry(
-          document.parent ? parents.get(document.parent) : undefined
-        ),
+        parentOfEntry(parentEntry),
         entry?.branchDeletedAt ?? null,
         relations
       )
@@ -1418,7 +1399,7 @@ const make = Effect.gen(function* () {
 
   const childPages = Effect.fnUntraced(function* (
     ids: ReadonlyArray<TicketId>,
-    entries: ReadonlyMap<string, TicketIndex.TicketIndexEntry>,
+    knownIds: ReadonlySet<string> | ReadonlyMap<string, unknown>,
     view: GitView
   ) {
     const query = { parent: ids, sort: CHILD_TICKET_SORT }
@@ -1441,7 +1422,7 @@ const make = Effect.gen(function* () {
     return new Map(
       ids.flatMap((id) => {
         const children = byParent.get(id) ?? []
-        return (complete && entries.has(id)) ||
+        return (complete && knownIds.has(id)) ||
           children.length > TICKET_LIST_LIMIT
           ? [
               [
@@ -1457,12 +1438,9 @@ const make = Effect.gen(function* () {
   const get = Effect.fn("TicketQueries.get")(function* (id: string) {
     const scope = yield* ProjectScope
     const document = yield* Effect.cached(readTicket(scope, id))
-    const detail = yield* detailReader(
-      scope,
-      [id],
-      () => document,
-      yield* indexedTickets(scope, [id])
-    )
+    const view = yield* Effect.cached(gitViewOf(scope))
+    const meta = yield* Effect.cached(ticketIndex.detailMeta(scope, [id]))
+    const detail = yield* detailReader(scope, [id], () => document, view, meta)
     return yield* detail(id)
   })
 
@@ -1481,12 +1459,26 @@ const make = Effect.gen(function* () {
     )
     const read: TicketView.TicketDocumentReader = (id) =>
       documents.get(id) ?? readTicket(scope, id)
-    const indexed = yield* indexedTickets(scope, ids)
-    const detail = yield* detailReader(scope, ids, read, indexed)
+    const view = yield* Effect.cached(gitViewOf(scope))
+    const meta = yield* Effect.cached(ticketIndex.detailMeta(scope, ids))
+    const indexed = yield* Effect.cached(
+      ticketIndex
+        .list(scope, ids)
+        .pipe(
+          Effect.map(
+            (entries) =>
+              new Map<string, TicketIndex.TicketIndexEntry>(
+                entries.map((entry) => [entry.id, entry])
+              )
+          )
+        )
+    )
+    const detail = yield* detailReader(scope, ids, read, view, meta)
     const pages = yield* Effect.cached(
-      Effect.flatMap(indexed, ({ view, entries }) =>
-        childPages(ids, entries, view)
-      ).pipe(Effect.provideService(ProjectScope, scope))
+      Effect.all([view, meta], { concurrency: "unbounded" }).pipe(
+        Effect.flatMap(([git, metaMap]) => childPages(ids, metaMap, git)),
+        Effect.provideService(ProjectScope, scope)
+      )
     )
     const children = (id: TicketId) =>
       Effect.flatMap(pages, (found) => {
@@ -1496,12 +1488,14 @@ const make = Effect.gen(function* () {
           : Effect.succeed(page)
       }).pipe(Effect.provideService(ProjectScope, scope))
     const summary = (id: TicketId) =>
-      Effect.flatMap(indexed, ({ view, entries }) => {
-        const entry = entries.get(id)
-        return entry === undefined
-          ? Effect.fail(new NotFound())
-          : Effect.succeed(indexEntryToTicket(entry, view))
-      })
+      Effect.all([view, indexed], { concurrency: "unbounded" }).pipe(
+        Effect.flatMap(([git, entries]) => {
+          const entry = entries.get(id)
+          return entry === undefined
+            ? Effect.fail(new NotFound())
+            : Effect.succeed(indexEntryToTicket(entry, git))
+        })
+      )
     return { read, detail, children, summary }
   })
 

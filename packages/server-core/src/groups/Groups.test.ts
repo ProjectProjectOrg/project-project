@@ -287,7 +287,8 @@ function makeFakeDocs(initial?: {
     deleteTicket: (_project, id) =>
       Effect.sync(() => {
         ticketsById.delete(id)
-      })
+      }),
+    detailMeta: () => Effect.succeed(new Map())
   } satisfies TicketIndex.TicketIndex["Service"]
   const ticketBranchIndexService = {
     findTicketsByBranch: () => Effect.succeed([]),

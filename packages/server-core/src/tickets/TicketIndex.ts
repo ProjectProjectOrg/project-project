@@ -335,6 +335,16 @@ export interface TicketIndexReconcileOptions {
   readonly force?: boolean
 }
 
+export type TicketDetailMeta = Readonly<{
+  id: TicketId
+  title: string
+  status: TicketStatus
+  type: TypeKey | null
+  branchDeletedAt: Date | null
+  subTicketCount: number
+  subTicketDoneCount: number
+}>
+
 export class TicketIndex extends Context.Service<
   TicketIndex,
   Readonly<{
@@ -374,6 +384,10 @@ export class TicketIndex extends Context.Service<
       project: TicketProject,
       ticketIds?: ReadonlyArray<string>
     ) => Effect.Effect<ReadonlyArray<TicketIndexEntry>>
+    detailMeta: (
+      project: TicketProject,
+      ticketIds: ReadonlyArray<string>
+    ) => Effect.Effect<ReadonlyMap<string, TicketDetailMeta>>
     gitEntries: (
       project: TicketProject
     ) => Effect.Effect<ReadonlyArray<TicketGitEntry>>
@@ -1428,6 +1442,77 @@ const make = Effect.gen(function* () {
         links
       } satisfies TicketIndexEntry
     })
+  })
+
+  const detailMeta = Effect.fn("TicketIndex.detailMeta")(function* (
+    project: TicketProject,
+    ticketIds: ReadonlyArray<string>
+  ) {
+    if (ticketIds.length === 0) {
+      return new Map<string, TicketDetailMeta>()
+    }
+    const ids = [...ticketIds]
+    const [ticketRows, childRows] = yield* sql
+      .batch([
+        sql<
+          Readonly<{
+            ticket_id: string
+            title: string
+            status: string
+            type: string | null
+            branch_deleted_at: Date | null
+          }>
+        >`
+          select ticket_id, title, status, type, branch_deleted_at
+          from ticket_index
+          where project_id = ${project.projectId}::uuid
+            and ticket_id = any(${ids}::text[])
+        `,
+        sql<
+          Readonly<{
+            parent: string
+            total: number
+            done: number
+          }>
+        >`
+          select
+            c.parent,
+            count(*)::int as total,
+            count(*) filter (
+              where c.status = 'done'
+                or exists (
+                  select 1 from project_status s
+                  where s.project_id = c.project_id
+                    and s.slug = c.status
+                    and s.phase = 'finished'
+                )
+            )::int as done
+          from ticket_index c
+          where c.project_id = ${project.projectId}::uuid
+            and c.parent = any(${ids}::text[])
+            and c.archived_at is null
+          group by c.parent
+        `
+      ])
+      .pipe(Effect.orDie)
+    const childCounts = new Map<string, Readonly<{ total: number; done: number }>>()
+    for (const c of childRows) {
+      childCounts.set(c.parent, { total: Number(c.total), done: Number(c.done) })
+    }
+    const result = new Map<string, TicketDetailMeta>()
+    for (const row of ticketRows) {
+      const counts = childCounts.get(row.ticket_id)
+      result.set(row.ticket_id, {
+        id: makeTicketId(row.ticket_id),
+        title: row.title,
+        status: TicketStatus.make(row.status),
+        type: Option.getOrNull(decodeTypeKey(row.type)),
+        branchDeletedAt: row.branch_deleted_at,
+        subTicketCount: counts?.total ?? 0,
+        subTicketDoneCount: counts?.done ?? 0
+      })
+    }
+    return result
   })
 
   const list = Effect.fn("TicketIndex.list")(function* (
@@ -2888,6 +2973,7 @@ const make = Effect.gen(function* () {
     assignedPerProject,
     touchedBy,
     list,
+    detailMeta,
     gitEntries,
     titles,
     archivedIds,

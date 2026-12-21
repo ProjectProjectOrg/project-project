@@ -153,7 +153,19 @@ type Hierarchy = Readonly<{
   parentState: TicketParentState | null
 }>
 
-export function parentOfEntry(entry: TicketIndex.TicketIndexEntry | undefined) {
+export function parentOfEntry(
+  entry:
+    | Pick<
+        TicketIndex.TicketIndexEntry,
+        | "id"
+        | "title"
+        | "type"
+        | "status"
+        | "subTicketCount"
+        | "subTicketDoneCount"
+      >
+    | undefined
+) {
   if (entry === undefined)
     return { parent: null, parentState: null } satisfies Hierarchy
   return {
