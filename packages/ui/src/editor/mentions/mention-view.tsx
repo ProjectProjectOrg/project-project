@@ -4,6 +4,7 @@ import {
   $isMentionNode,
   type MentionNode
 } from "@pp/editor-schema/mentions/mention-node"
+import { $isTicketListNode } from "@pp/editor-schema/ticket-list-node"
 import type { MentionType } from "@pp/shared"
 import {
   $getNodeByKey,
@@ -26,11 +27,15 @@ export const MentionView = ({ node }: { node: MentionNode }) => (
 )
 
 // A ticket that is the only thing on its line (a paragraph or a list item,
-// spaces aside) shows as its row; anywhere else it's a chip in the text.
+// spaces aside) shows as its row, and a backlog link as its tickets;
+// anywhere else they're a chip and a link in the text.
 export function $aloneOnLine(key: NodeKey) {
   const node = $getNodeByKey(key)
   const line = node?.getParent() ?? null
-  if (!$isMentionNode(node) || node.__mentionType !== "ticket") return false
+  const showsAlone =
+    ($isMentionNode(node) && node.__mentionType === "ticket") ||
+    $isTicketListNode(node)
+  if (node === null || !showsAlone) return false
   if (!$isParagraphNode(line) && !$isListItemNode(line)) return false
   return line
     .getChildren()
@@ -42,18 +47,10 @@ export function $aloneOnLine(key: NodeKey) {
     )
 }
 
-// The mention as the editor draws it. Whether it's alone on its line
-// changes as text is typed around it, without the mention itself changing,
-// so it reads that after every update instead of when it was decorated.
-function EditorMention({
-  nodeKey,
-  ...mention
-}: Readonly<{
-  nodeKey: NodeKey
-  type: MentionType
-  id: string
-  label: string
-}>) {
+// Whether a node is alone on its line changes as text is typed around it,
+// without the node itself changing, so it's read after every update
+// instead of when the node was decorated.
+export function useAloneOnLine(nodeKey: NodeKey) {
   const [editor] = useLexicalComposerContext()
   const read = () => editor.getEditorState().read(() => $aloneOnLine(nodeKey))
   const [alone, setAlone] = useState(read)
@@ -64,5 +61,18 @@ function EditorMention({
       ),
     [editor, nodeKey]
   )
+  return alone
+}
+
+function EditorMention({
+  nodeKey,
+  ...mention
+}: Readonly<{
+  nodeKey: NodeKey
+  type: MentionType
+  id: string
+  label: string
+}>) {
+  const alone = useAloneOnLine(nodeKey)
   return <MentionChip {...mention} layout={alone ? "row" : "inline"} />
 }

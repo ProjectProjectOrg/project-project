@@ -29,6 +29,7 @@
     "./node-views": "./src/node-views.ts",
     "./paper/paper-node": "./src/paper/paper-node.ts",
     "./paper/paper-url": "./src/paper/paper-url.ts",
+    "./ticket-list-node": "./src/ticket-list-node.ts",
     "./safe-url": "./src/safe-url.ts",
     "./worker": "./src/worker.ts"
   },

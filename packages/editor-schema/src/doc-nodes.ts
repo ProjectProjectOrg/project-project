@@ -19,9 +19,10 @@ import { KbdExtension } from "./kbd-node"
 import { MarkdownExtension } from "./markdown-extension"
 import { MentionExtension } from "./mentions/mention-extension"
 import { PaperExtension } from "./paper/paper-extension"
+import { TicketListExtension } from "./ticket-list-node"
 
 // Bump it when a node class here or its stored fields change.
-export const DOC_SCHEMA_VERSION = 4
+export const DOC_SCHEMA_VERSION = 5
 
 export const EditorNodesExtension = defineExtension({
   name: "@pp/editor-nodes",
@@ -46,6 +47,7 @@ export const EditorNodesExtension = defineExtension({
     MentionExtension,
     FigmaExtension,
     PaperExtension,
+    TicketListExtension,
     TicketBlockExtension,
     SyncedBlockExtension
   ]

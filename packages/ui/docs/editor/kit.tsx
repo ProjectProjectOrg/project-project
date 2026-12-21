@@ -3,6 +3,7 @@ import {
   resolveLibrary,
   TicketId,
   type Member,
+  UserId,
   type MentionType
 } from "@pp/shared"
 import type { EditorBlocks } from "@pp/ui/editor/blocks/editor-blocks"
@@ -35,21 +36,23 @@ provideEditorMessages(editorMessages)
 
 const ticketId = Schema.decodeSync(TicketId)
 
-const member = (id: string, name: string, role: "owner" | "member") =>
+const userId = Schema.decodeSync(UserId)
+
+const member = (id: string, name: string, role: Member["role"]) =>
   ({
-    id,
+    id: userId(id),
     username: id,
     name,
     email: `${id}@atlas.dev`,
     image: null,
     role
-  }) as unknown as Member
+  }) satisfies Member
 
 export const MEMBERS: ReadonlyArray<Member> = [
-  member("maya", "Maya Chen", "owner"),
-  member("jonas", "Jonas Berg", "member"),
-  member("ines", "Inès Duval", "member"),
-  member("sam", "Sam Okafor", "member")
+  member("maya", "Maya Chen", "pm"),
+  member("jonas", "Jonas Berg", "developer"),
+  member("ines", "Inès Duval", "developer"),
+  member("sam", "Sam Okafor", "tester")
 ]
 
 export const TICKETS: ReadonlyArray<
@@ -141,20 +144,16 @@ const matches = (query: string, ...fields: ReadonlyArray<string | undefined>) =>
 const search = (type: MentionType, query: string | null) => {
   if (query === null) return []
   if (type === "user")
-    return MEMBERS.filter((entry) =>
+    return MEMBERS.flatMap((entry) =>
       matches(query, entry.name, entry.email)
-    ).map((entry) => ({
-      id: entry.id,
-      label: entry.name,
-      secondary: entry.email
-    }))
-  return TICKETS.filter((ticket) =>
+        ? [{ id: entry.id, label: entry.name, secondary: entry.email }]
+        : []
+    )
+  return TICKETS.flatMap((ticket) =>
     matches(query, ticket.id, ticket.title)
-  ).map((ticket) => ({
-    id: ticket.id,
-    label: ticket.title,
-    secondary: ticket.epic
-  }))
+      ? [{ id: ticket.id, label: ticket.title, secondary: ticket.epic }]
+      : []
+  )
 }
 
 // "Uploads" a file by reading it locally, with a little made-up progress.
@@ -182,10 +181,10 @@ const FIGMA_LINKS = [
   }
 ]
 
-const LINK_TITLES: Readonly<Record<string, string>> = {
-  "https://lexical.dev/": "Lexical, an extensible text editor framework",
-  "https://commonmark.org/": "CommonMark: a strongly defined Markdown spec"
-}
+const LINK_TITLES: ReadonlyMap<string, string> = new Map([
+  ["https://lexical.dev/", "Lexical, an extensible text editor framework"],
+  ["https://commonmark.org/", "CommonMark: a strongly defined Markdown spec"]
+])
 
 const SAMPLE_DOCS = ["Roadmap", "Release checklist", "Onboarding"].map(
   (title, index) => ({
@@ -271,6 +270,31 @@ export const SAMPLE_SERVICES: EditorServices = {
           }
         : null
     ),
+  TicketList: ({ children }) =>
+    children({
+      kind: "tickets",
+      href: "#backlog",
+      tickets: TICKETS.slice(0, 3).map((ticket) => ({
+        ticketId: ticketId(ticket.id),
+        href: `#${ticket.id}`,
+        view: {
+          title: ticket.title,
+          status: {
+            label: "In progress",
+            icon: CircleDot,
+            color: "var(--state-info)"
+          },
+          priority: {
+            label: "Med",
+            icon: PriorityMedium,
+            className: "text-state-warning"
+          },
+          assignee: MEMBERS[0] ?? null,
+          archived: false
+        }
+      })),
+      more: TICKETS.length > 3
+    }),
   renderCommentPreview: (id, commentId) => (
     <p className="text-caption text-muted-foreground tabular-nums">
       {id} · {commentId}
@@ -278,7 +302,7 @@ export const SAMPLE_SERVICES: EditorServices = {
   ),
   LinkPreview: ({ url, children }) =>
     children({
-      title: LINK_TITLES[url] ?? null,
+      title: LINK_TITLES.get(url) ?? null,
       favicon: { kind: "fallback", cached: true }
     }),
   DocLinks: ({ query, children }) =>

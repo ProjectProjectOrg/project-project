@@ -66,6 +66,21 @@ export type TicketChipView = Readonly<{
   archived: boolean
 }>
 
+// What a backlog link alone on its line shows: the first tickets its
+// filters match, live, and the backlog it opens. "link" while it loads, or
+// when it isn't a list the app can show (another app or org, or it
+// failed): it stays the link.
+export type TicketListView =
+  | Readonly<{ kind: "link" }>
+  | Readonly<{
+      kind: "tickets"
+      href: string
+      tickets: ReadonlyArray<
+        Readonly<{ ticketId: TicketId; href: string; view: TicketChipView }>
+      >
+      more: boolean
+    }>
+
 // A doc "[[" can link to, or a heading in one ("[[Runbook#steps"), linked
 // at its anchor.
 export type DocLink = Readonly<{
@@ -104,6 +119,8 @@ export type EditorServices = Readonly<{
     },
     TicketChipView | null
   >
+  // The tickets a backlog link lists (ticket-list-node.ts), from its URL.
+  TicketList: DataComponent<{ url: string }, TicketListView>
   // What a comment mention's hover card shows, content only. The chip links to the ticket's page with the comment id as its #hash.
   renderCommentPreview: (
     ticketId: TicketId,

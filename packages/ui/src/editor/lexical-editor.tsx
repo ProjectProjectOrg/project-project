@@ -90,6 +90,7 @@ import { MakeTicketPlugin } from "./make-ticket-plugin"
 import type { MarkdownSize } from "./markdown"
 import { MentionView } from "./mentions/mention-view"
 import { MentionsPlugin } from "./mentions/mentions-plugin"
+import { TicketListNodeView } from "./mentions/ticket-list-view"
 import { TicketPastePlugin } from "./mentions/ticket-paste-plugin"
 import { m } from "./messages"
 import { PaperPlugin } from "./paper/paper-plugin"
@@ -248,7 +249,8 @@ export const bodyEditorExtension = ({
         image: (node) => <ImageView node={node} />,
         mention: (node) => <MentionView node={node} />,
         paper: (node) => <PaperView node={node} />,
-        syncedBlock: (node) => <SyncedBlockView node={node} />
+        syncedBlock: (node) => <SyncedBlockView node={node} />,
+        ticketList: (node) => <TicketListNodeView node={node} />
       }),
       collab ? yCollab(collab) : HistoryExtension,
       ...(collab ? [CollabUndoStepsExtension] : []),

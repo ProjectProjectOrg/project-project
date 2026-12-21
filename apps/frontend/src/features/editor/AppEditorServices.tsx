@@ -1,17 +1,24 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
-import type { Doc } from "@pp/shared"
+import { ticketListTarget } from "@pp/editor-schema/ticket-list-node"
+import type { Doc, Ticket } from "@pp/shared"
 import { markdownHeadings } from "@pp/ui/editor/heading-anchors"
 import { isProseQuery } from "@pp/ui/editor/mentions/mention-trigger"
 import { useMentionScope } from "@pp/ui/editor/mentions/scope"
 import {
   EditorServicesProvider,
-  type EditorServices
+  type EditorServices,
+  type TicketChipView,
+  type TicketListView
 } from "@pp/ui/editor/services"
 import { useRouter } from "@tanstack/react-router"
+import * as Option from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
+import * as Schema from "effect/Schema"
 import { useId, useMemo, type ReactNode } from "react"
 
+import { Keys, projectScope } from "@/api/keys"
+import { query } from "@/api/query"
 import {
   uploadAttachment,
   uploadAttachmentRequest
@@ -42,8 +49,13 @@ import {
   PRIORITY_META
 } from "@/features/tickets/lib/priorityMeta"
 import { statusMetaFor } from "@/features/tickets/lib/ticketMeta"
+import {
+  BacklogSearch,
+  ticketQueryFromSearch
+} from "@/features/tickets/lib/ticketSearch"
 import { usePagedSearch } from "@/hooks/usePagedSearch"
 import { deferredComponent } from "@/lib/deferredComponent"
+import { parseSearch } from "@/lib/searchParams"
 
 import type { SearchableMentionProvider } from "./mentions/searchable"
 import { ticketProvider } from "./mentions/ticketProvider"
@@ -191,32 +203,27 @@ const FigmaLinks: EditorServices["FigmaLinks"] = ({ target, children }) => {
   })
 }
 
-// A ticket chip's status (the project's own statuses) and first assignee
-// (anyone in the org), from the ticket's summary.
-const TicketChip: EditorServices["TicketChip"] = ({
-  ticketId,
-  scope,
-  children
-}) => {
-  const summary = useAtomValue(
-    ticketSummary(ticketSummaryRequest(scope.orgSlug, scope.slug, ticketId))
-  )
+type ProjectScope = Readonly<{ orgSlug: string; slug: string }>
+
+// The project's statuses and the org's people, for a ticket's chip or row.
+function useTicketMeta(scope: ProjectScope) {
   const statuses = useAtomValue(
     statusesFor(statusesRequest(scope.orgSlug, scope.slug))
   )
   const people = useAtomValue(orgMembers(orgRequest(scope.orgSlug)))
-  if (!AsyncResult.isSuccess(summary) || summary.value === null)
-    return children(null)
-  const ticket = summary.value
-  const status = statusMetaFor(
-    ticket.status,
-    AsyncResult.isSuccess(statuses) ? statuses.value : []
-  )
+  return {
+    statuses: AsyncResult.isSuccess(statuses) ? statuses.value : [],
+    members: AsyncResult.isSuccess(people) ? people.value.members : []
+  }
+}
+
+// A ticket's status (the project's own statuses) and first assignee
+// (anyone in the org), as its chip and row show them.
+const chipView = (ticket: Ticket, meta: ReturnType<typeof useTicketMeta>) => {
+  const status = statusMetaFor(ticket.status, meta.statuses)
   const assigneeId = ticket.assignees[0]
-  const person = AsyncResult.isSuccess(people)
-    ? people.value.members.find((member) => member.userId === assigneeId)
-    : undefined
-  return children({
+  const person = meta.members.find((member) => member.userId === assigneeId)
+  return {
     title: ticket.title,
     status: { label: status.label, icon: status.icon, color: status.color },
     priority: {
@@ -234,6 +241,78 @@ const TicketChip: EditorServices["TicketChip"] = ({
             image: person?.image ?? null
           },
     archived: ticket.archivedAt !== null
+  } satisfies TicketChipView
+}
+
+const TicketChip: EditorServices["TicketChip"] = ({
+  ticketId,
+  scope,
+  children
+}) => {
+  const summary = useAtomValue(
+    ticketSummary(ticketSummaryRequest(scope.orgSlug, scope.slug, ticketId))
+  )
+  const meta = useTicketMeta(scope)
+  if (!AsyncResult.isSuccess(summary) || summary.value === null)
+    return children(null)
+  return children(chipView(summary.value, meta))
+}
+
+const LIST_ROWS = 10
+
+const decodeBacklogSearch = Schema.decodeUnknownOption(BacklogSearch)
+
+// The project and filters of a link to this app's backlog, or null.
+function backlogOf(url: string) {
+  const target = ticketListTarget(url)
+  if (target === null || target.origin !== window.location.origin) return null
+  const search = decodeBacklogSearch(parseSearch(target.search))
+  if (Option.isNone(search)) return null
+  return {
+    scope: { orgSlug: target.orgSlug, slug: target.slug },
+    query: { ...ticketQueryFromSearch(search.value), cursor: undefined },
+    href: `${projectPath(target)}/backlog${target.search}`
+  }
+}
+
+// A backlog link's first tickets, as the backlog filters them, live: any
+// change to the project's tickets refreshes the list.
+const TicketList: EditorServices["TicketList"] = ({ url, children }) => {
+  const backlog = backlogOf(url)
+  if (backlog === null) return children({ kind: "link" })
+  return <BacklogTickets backlog={backlog}>{children}</BacklogTickets>
+}
+
+function BacklogTickets({
+  backlog,
+  children
+}: Readonly<{
+  backlog: NonNullable<ReturnType<typeof backlogOf>>
+  children: (value: TicketListView) => ReactNode
+}>) {
+  const { scope } = backlog
+  const page = useAtomValue(
+    query("tickets", "list", {
+      params: scope,
+      query: backlog.query,
+      reactivityKeys: [
+        Keys.ticketLists(projectScope(scope.orgSlug, scope.slug)),
+        Keys.orgMembers(scope.orgSlug)
+      ]
+    })
+  )
+  const meta = useTicketMeta(scope)
+  if (!AsyncResult.isSuccess(page)) return children({ kind: "link" })
+  const rows = page.value.items
+  return children({
+    kind: "tickets",
+    href: backlog.href,
+    tickets: rows.slice(0, LIST_ROWS).map(({ ticket }) => ({
+      ticketId: ticket.id,
+      href: `${projectPath(scope)}/tickets/${encodeURIComponent(ticket.id)}`,
+      view: chipView(ticket, meta)
+    })),
+    more: rows.length > LIST_ROWS || page.value.nextCursor !== null
   })
 }
 
@@ -272,6 +351,7 @@ export function AppEditorServices({
           />
         ),
         TicketChip,
+        TicketList,
         LinkPreview,
         DocLinks,
         AttachmentUpload,

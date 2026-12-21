@@ -5,7 +5,7 @@ import {
   type MentionType
 } from "@pp/shared"
 import * as Schema from "effect/Schema"
-import type { ReactElement } from "react"
+import type { ReactElement, ReactNode } from "react"
 
 import { Badge } from "../../components/badge"
 import {
@@ -54,6 +54,7 @@ export function MentionChip({
         size="xs"
         render={
           scope ? (
+            // oxlint-disable-next-line jsx-a11y/anchor-has-content, jsx-a11y/control-has-associated-label -- its content is the Badge it renders
             <a
               href={mentionHref.user(scope, id)}
               ref={linkRef}
@@ -117,6 +118,7 @@ export function MentionChip({
               size="xs"
               className="tabular-nums"
               render={
+                // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- its content is the Badge it renders
                 <a
                   href={href}
                   ref={linkRef}
@@ -159,38 +161,39 @@ export function MentionChip({
         view === null ? (
           chip
         ) : (
-          <TicketRow
-            ticketId={ticketId}
-            view={view}
-            link={
-              <a
-                href={href}
-                ref={linkRef}
-                onMouseDown={(e) => e.preventDefault()}
-              />
-            }
-          />
+          <TicketRows>
+            <TicketListRow
+              ticketId={ticketId}
+              view={view}
+              link={
+                // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- ItemLink labels it with the ticket
+                <a
+                  href={href}
+                  ref={linkRef}
+                  onMouseDown={(e) => e.preventDefault()}
+                />
+              }
+            />
+          </TicketRows>
         )
       }
     </TicketChip>
   )
 }
 
-// The ticket list's row, from the same parts: status, priority, key, title
-// and the first assignee with their name. No selection column, and the
-// status glyph hangs on the text's edge: the row reaches out by its padding,
-// gap and the glyph's inset in its cell, so the text around it lines up.
-function TicketRow({
-  ticketId,
-  view,
-  link
-}: Readonly<{ ticketId: TicketId; view: TicketChipView; link: ReactElement }>) {
-  const Priority = view.priority.icon
+// Ticket rows in the text, laid out as the ticket list's grid. The status
+// glyph hangs on the text's edge: the rows reach out by their padding, gap
+// and the glyph's inset in its cell, so the text around them lines up.
+// `footer` goes under the rows, at the text's edge.
+export function TicketRows({
+  children,
+  footer
+}: Readonly<{ children: ReactNode; footer?: ReactNode }>) {
   // An inline-block filling its line, not a block: a list's bullet lines up
-  // with the row's text, and the line around it keeps a text line for the
-  // cursor (prose.css). The cursor after it sits at the line's end, and the
-  // row is positioned, so it would paint over it: the row stops a cursor's
-  // width short of the end.
+  // with the first row's text, and the line around it keeps a text line for
+  // the cursor (prose.css). The cursor after it sits at the line's end, and
+  // the rows are positioned, so they would paint over it: they stop a
+  // cursor's width short of the end.
   return (
     <span data-ticket-row className="inline-block w-full pr-0.5 align-middle">
       <div
@@ -201,45 +204,55 @@ function TicketRow({
         )}
         contentEditable={false}
       >
-        <ListRow
-          link={
-            <ItemLink render={link} aria-label={`${ticketId} ${view.title}`} />
-          }
-          status={
-            <>
-              <StatusGlyph icon={view.status.icon} color={view.status.color} />
-              <span className="sr-only">{view.status.label}</span>
-            </>
-          }
-          priority={
-            <>
-              <Priority
-                aria-hidden
-                className={cn("size-3.5", view.priority.className)}
-                strokeWidth={1.75}
-              />
-              <span className="sr-only">{view.priority.label}</span>
-            </>
-          }
-          ticketKey={<TicketKey value={ticketId} />}
-          title={
-            <ListRowTitle
-              className={view.archived ? "line-through" : undefined}
-            >
-              {view.title}
-            </ListRowTitle>
-          }
-          assignee={
-            view.assignee === null ? undefined : (
-              <span className="flex items-center gap-1.5 text-caption">
-                <MemberAvatar member={view.assignee} size={20} />
-                {firstName(view.assignee)}
-              </span>
-            )
-          }
-        />
+        {children}
       </div>
+      {footer}
     </span>
+  )
+}
+
+// The ticket list's row, from the same parts: status, priority, key, title
+// and the first assignee with their name. No selection column.
+export function TicketListRow({
+  ticketId,
+  view,
+  link
+}: Readonly<{ ticketId: TicketId; view: TicketChipView; link: ReactElement }>) {
+  const Priority = view.priority.icon
+  return (
+    <ListRow
+      link={<ItemLink render={link} aria-label={`${ticketId} ${view.title}`} />}
+      status={
+        <>
+          <StatusGlyph icon={view.status.icon} color={view.status.color} />
+          <span className="sr-only">{view.status.label}</span>
+        </>
+      }
+      priority={
+        <>
+          <Priority
+            aria-hidden
+            className={cn("size-3.5", view.priority.className)}
+            strokeWidth={1.75}
+          />
+          <span className="sr-only">{view.priority.label}</span>
+        </>
+      }
+      ticketKey={<TicketKey value={ticketId} />}
+      title={
+        <ListRowTitle className={view.archived ? "line-through" : undefined}>
+          {view.title}
+        </ListRowTitle>
+      }
+      assignee={
+        view.assignee === null ? undefined : (
+          <span className="flex items-center gap-1.5 text-caption">
+            <MemberAvatar member={view.assignee} size={20} />
+            {firstName(view.assignee)}
+          </span>
+        )
+      }
+    />
   )
 }
 
