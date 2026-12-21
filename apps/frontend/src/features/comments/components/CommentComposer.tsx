@@ -5,6 +5,7 @@ import { Button } from "@pp/ui/button"
 import { CommentComposer as Composer } from "@pp/ui/comment"
 import { KbdShortcut } from "@pp/ui/kbd"
 import * as Result from "effect/reactivity/AsyncResult"
+import type { LexicalEditor } from "lexical"
 import { useEffect, useId, useRef, useState } from "react"
 
 import { me } from "@/features/auth/atoms/auth"
@@ -80,8 +81,14 @@ function ReadyCommentComposer({
       })
   }
 
+  const [editorReady, setEditorReady] = useState(false)
+  const onEditor = (editor: LexicalEditor) => {
+    editorRef.current = editor
+    setEditorReady(true)
+  }
+
   useEffect(() => {
-    if (Editor === null || queuedFiles.current.length === 0) return
+    if (!editorReady || queuedFiles.current.length === 0) return
     if (attach(queuedFiles.current)) queuedFiles.current = []
   })
 
@@ -141,7 +148,7 @@ function ReadyCommentComposer({
           placeholder={m.comments_composer_placeholder()}
           autoFocus={focusOnLoad || focusEditor}
           attachments={target}
-          editorRef={editorRef}
+          editorRef={onEditor}
           onUploadsPendingChange={setUploading}
           compact
         />
