@@ -6,7 +6,6 @@ import {
   CurrentUser,
   isAttachmentDeletable,
   OrgScope,
-  ProjectScope,
   type OrgRole as Role
 } from "@pp/shared"
 import * as DateTime from "effect/DateTime"
@@ -24,8 +23,11 @@ import {
 import * as OrgStorage from "../storage/OrgStorage"
 import * as S3Storage from "../storage/S3Storage"
 import * as Attachments from "./Attachments"
+import { planReferences } from "./references"
 
 const at = (iso: string) => DateTime.toDate(DateTime.makeUnsafe(iso))
+
+type SqlCapture = { where?: string; limit?: number; offset?: number }
 
 describe("validateUploadRequest", () => {
   it("rejects svg", () => {
@@ -108,67 +110,11 @@ describe("validateUploadRequest", () => {
 describe("planReferences", () => {
   it("adds and drops in the same edit", () => {
     expect(
-      Attachments.planReferences({
+      planReferences({
         referenced: new Set(["a", "b"]),
         existing: ["b", "c"]
       })
     ).toEqual({ toAdd: ["a"], toRemove: ["c"] })
-  })
-})
-
-describe("planStatuses", () => {
-  it("orphans an attachment only when its last reference goes", () => {
-    expect(
-      Attachments.planStatuses({
-        rows: [{ id: "a", status: "live" }],
-        referenceCounts: new Map([["a", 0]])
-      })
-    ).toEqual({ toLive: [], toOrphan: ["a"] })
-  })
-
-  it("does not orphan an attachment that another ticket still references", () => {
-    expect(
-      Attachments.planStatuses({
-        rows: [{ id: "a", status: "live" }],
-        referenceCounts: new Map([["a", 1]])
-      })
-    ).toEqual({ toLive: [], toOrphan: [] })
-  })
-
-  it("restores an orphaned attachment that a ticket references again", () => {
-    expect(
-      Attachments.planStatuses({
-        rows: [{ id: "a", status: "orphaned" }],
-        referenceCounts: new Map([["a", 1]])
-      })
-    ).toEqual({ toLive: ["a"], toOrphan: [] })
-  })
-
-  it("leaves a referenced pending row pending, so commit still gets to validate the object", () => {
-    expect(
-      Attachments.planStatuses({
-        rows: [{ id: "a", status: "pending" }],
-        referenceCounts: new Map([["a", 1]])
-      })
-    ).toEqual({ toLive: [], toOrphan: [] })
-  })
-
-  it("leaves an unreferenced pending row pending, since its upload may still land", () => {
-    expect(
-      Attachments.planStatuses({
-        rows: [{ id: "a", status: "pending" }],
-        referenceCounts: new Map([["a", 0]])
-      })
-    ).toEqual({ toLive: [], toOrphan: [] })
-  })
-
-  it("treats a missing count as no references", () => {
-    expect(
-      Attachments.planStatuses({
-        rows: [{ id: "a", status: "live" }],
-        referenceCounts: new Map()
-      })
-    ).toEqual({ toLive: [], toOrphan: ["a"] })
   })
 })
 
@@ -193,8 +139,7 @@ const servingRow = {
   organizationId: "org-1",
   orgSlug: "acme",
   projectId: "project-1",
-  ticketId: "T-1",
-  objectKey: "orgs/acme/projects/apollo/tickets/T-1/att-1-shot.png",
+  objectKey: "orgs/acme/projects/apollo/images/att-1-shot.png",
   filename: "shot.png",
   contentType: "image/png",
   byteSize: 1024,
@@ -214,7 +159,6 @@ const attachmentValues = (
     row.organizationId,
     row.orgSlug,
     row.projectId,
-    row.ticketId,
     row.objectKey,
     row.filename,
     row.contentType,
@@ -321,10 +265,8 @@ const deletionHarness = (input: {
             deletedRows.push(sql)
             return input.rowVanished === true ? [] : [[servingRow.id]]
           }
-          if (sql.includes('from "project_image_reference"'))
-            return input.imageSlot
-              ? [["project-1", servingRow.id, input.imageSlot]]
-              : []
+          if (sql.includes('from "attachment_reference"'))
+            return input.imageSlot ? [[servingRow.id]] : []
           if (sql.startsWith('select "id"'))
             return (input.sharers ?? []).map((row) => [row.id])
           return [attachmentValues({ ...servingRow, status: input.status })]
@@ -431,11 +373,7 @@ const listHarness = (input: {
     readonly ticketId: string
   }>
 }) => {
-  const capture: {
-    where?: string
-    limit?: number
-    offset?: number
-  } = {}
+  const capture: SqlCapture = {}
   const rows = input.rows ?? []
   const layer = Attachments.layer.pipe(
     Layer.provide(
@@ -446,6 +384,7 @@ const listHarness = (input: {
             return (input.references ?? []).map((row) => [
               row.attachmentId,
               row.projectSlug,
+              "ticket",
               row.ticketId
             ])
           if (sql.startsWith("select count(")) return [[rows.length]]
@@ -571,32 +510,32 @@ describe("deriveAttachmentEtag", () => {
   })
 })
 
-describe("planDedupe", () => {
-  const row = (input: {
-    id: string
-    key: string
-    hash: string | null
-    size?: number
-    at?: string
-  }) => ({
-    id: input.id,
-    objectKey: input.key,
-    contentHash: input.hash,
-    byteSize: input.size ?? 100,
-    createdAt: at(input.at ?? "2026-09-02T10:00:00.000Z")
-  })
+const dedupeRow = (input: {
+  id: string
+  key: string
+  hash: string | null
+  size?: number
+  at?: string
+}) => ({
+  id: input.id,
+  objectKey: input.key,
+  contentHash: input.hash,
+  byteSize: input.size ?? 100,
+  createdAt: at(input.at ?? "2026-09-02T10:00:00.000Z")
+})
 
+describe("planDedupe", () => {
   it("repoints a later duplicate at the earliest copy's object", () => {
     expect(
       Attachments.planDedupe({
         rows: [
-          row({
+          dedupeRow({
             id: "a",
             key: "k-a",
             hash: "h",
             at: "2026-09-01T00:00:00.000Z"
           }),
-          row({
+          dedupeRow({
             id: "b",
             key: "k-b",
             hash: "h",
@@ -611,8 +550,8 @@ describe("planDedupe", () => {
     expect(
       Attachments.planDedupe({
         rows: [
-          row({ id: "a", key: "k-a", hash: "h1" }),
-          row({ id: "b", key: "k-b", hash: "h2" })
+          dedupeRow({ id: "a", key: "k-a", hash: "h1" }),
+          dedupeRow({ id: "b", key: "k-b", hash: "h2" })
         ]
       })
     ).toEqual([])
@@ -622,8 +561,8 @@ describe("planDedupe", () => {
     expect(
       Attachments.planDedupe({
         rows: [
-          row({ id: "a", key: "k-a", hash: "h", size: 100 }),
-          row({ id: "b", key: "k-b", hash: "h", size: 200 })
+          dedupeRow({ id: "a", key: "k-a", hash: "h", size: 100 }),
+          dedupeRow({ id: "b", key: "k-b", hash: "h", size: 200 })
         ]
       })
     ).toEqual([])
@@ -633,8 +572,8 @@ describe("planDedupe", () => {
     expect(
       Attachments.planDedupe({
         rows: [
-          row({ id: "a", key: "k-a", hash: null }),
-          row({ id: "b", key: "k-b", hash: null })
+          dedupeRow({ id: "a", key: "k-a", hash: null }),
+          dedupeRow({ id: "b", key: "k-b", hash: null })
         ]
       })
     ).toEqual([])
@@ -644,13 +583,13 @@ describe("planDedupe", () => {
     expect(
       Attachments.planDedupe({
         rows: [
-          row({
+          dedupeRow({
             id: "a",
             key: "k-a",
             hash: "h",
             at: "2026-09-01T00:00:00.000Z"
           }),
-          row({
+          dedupeRow({
             id: "b",
             key: "k-a",
             hash: "h",
@@ -664,9 +603,24 @@ describe("planDedupe", () => {
   it("collapses a whole group onto one object", () => {
     const plan = Attachments.planDedupe({
       rows: [
-        row({ id: "a", key: "k-a", hash: "h", at: "2026-09-01T00:00:00.000Z" }),
-        row({ id: "b", key: "k-b", hash: "h", at: "2026-09-02T00:00:00.000Z" }),
-        row({ id: "c", key: "k-c", hash: "h", at: "2026-09-03T00:00:00.000Z" })
+        dedupeRow({
+          id: "a",
+          key: "k-a",
+          hash: "h",
+          at: "2026-09-01T00:00:00.000Z"
+        }),
+        dedupeRow({
+          id: "b",
+          key: "k-b",
+          hash: "h",
+          at: "2026-09-02T00:00:00.000Z"
+        }),
+        dedupeRow({
+          id: "c",
+          key: "k-c",
+          hash: "h",
+          at: "2026-09-03T00:00:00.000Z"
+        })
       ]
     })
     expect(plan.map((entry) => entry.id)).toEqual(["b", "c"])
@@ -694,27 +648,27 @@ describe("summarizeAttachments", () => {
   })
 })
 
-describe("missingIds", () => {
-  const resolvableHarness = (rows: ReadonlyArray<{ id: string }>) => {
-    const capture: { where?: string } = {}
-    return {
-      capture,
-      layer: Attachments.layer.pipe(
-        Layer.provide(
-          databaseLayer(({ sql }) =>
-            Effect.sync(() => {
-              capture.where = sql
-              return rows.map((row) => [row.id])
-            })
-          )
-        ),
-        Layer.provide(stubOrgStorage),
-        Layer.provide(stubS3),
-        Layer.provide(stubAccess("owner"))
-      )
-    }
+const resolvableHarness = (rows: ReadonlyArray<{ id: string }>) => {
+  const capture: SqlCapture = {}
+  return {
+    capture,
+    layer: Attachments.layer.pipe(
+      Layer.provide(
+        databaseLayer(({ sql }) =>
+          Effect.sync(() => {
+            capture.where = sql
+            return rows.map((row) => [row.id])
+          })
+        )
+      ),
+      Layer.provide(stubOrgStorage),
+      Layer.provide(stubS3),
+      Layer.provide(stubAccess("owner"))
+    )
   }
+}
 
+describe("missingIds", () => {
   it.effect("names only the referenced ids that no longer resolve", () =>
     Effect.gen(function* () {
       const { layer } = resolvableHarness([{ id: "a" }, { id: "c" }])
@@ -757,48 +711,3 @@ for (const imageSlot of ["banner", "icon"]) {
     }
   )
 }
-
-const prepareAs = (owner: Attachments.UploadOwner) =>
-  Attachments.Attachments.pipe(
-    Effect.flatMap((attachments) =>
-      Effect.result(
-        attachments.prepare(owner, {
-          filename: "spec.pdf",
-          contentType: "application/pdf",
-          byteSize: 1024
-        })
-      )
-    ),
-    Effect.provide(
-      Attachments.layer.pipe(
-        Layer.provide(databaseLayer(() => Effect.succeed([]))),
-        Layer.provide(stubOrgStorage),
-        Layer.provide(
-          Layer.mock(S3Storage.S3Storage, {
-            presignPut: () => Effect.succeed("https://signed.example/put")
-          })
-        ),
-        Layer.provide(stubAccess("member"))
-      )
-    ),
-    Effect.provideService(ProjectScope, projectScope("member", "pm"))
-  )
-
-describe("prepare without a ticket", () => {
-  it.effect("takes any allowed file for a ticket still being written", () =>
-    Effect.gen(function* () {
-      const result = yield* prepareAs(Attachments.UploadOwner.Draft())
-      expect(result._tag).toBe("Success")
-    })
-  )
-
-  it.effect("takes only raster images for a project image", () =>
-    Effect.gen(function* () {
-      const result = yield* prepareAs(Attachments.UploadOwner.ProjectImage())
-      expect(result).toMatchObject({
-        _tag: "Failure",
-        failure: { _tag: "AttachmentTypeRejected" }
-      })
-    })
-  )
-})

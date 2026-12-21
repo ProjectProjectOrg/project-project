@@ -7,7 +7,7 @@ import {
 } from "@pp/ui/editor/services"
 import { useRouter } from "@tanstack/react-router"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
-import { useMemo, type ReactNode } from "react"
+import { useId, useMemo, type ReactNode } from "react"
 
 import {
   uploadAttachment,
@@ -98,9 +98,10 @@ const AttachmentUpload: EditorServices["AttachmentUpload"] = ({
   target,
   children
 }) => {
+  const mount = useId()
   const upload = useAtomSet(
     uploadAttachment(
-      uploadAttachmentRequest(target.orgSlug, target.slug, target.ticketId)
+      uploadAttachmentRequest(target.orgSlug, target.slug, mount)
     ),
     { mode: "promiseExit" }
   )

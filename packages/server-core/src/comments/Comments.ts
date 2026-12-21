@@ -333,10 +333,10 @@ const make = Effect.gen(function* () {
   const reconcileAttachments =
     (orgSlug: string, slug: string, ticketId: string) =>
     (document: TicketDocs.TicketDocument) =>
-      attachments.reconcileTicket(
+      attachments.reconcile(
         orgSlug,
         slug,
-        ticketId,
+        { kind: "ticket", id: ticketId },
         ticketFileBody(document.body, document.commentsRegion)
       )
 

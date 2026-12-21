@@ -36,7 +36,6 @@ export class JiraPublicationFormat extends Context.Service<
     attachmentObjectKey: (
       input: Pick<PlannedAttachment, "filename"> &
         Readonly<{
-          ticketId: string
           attachmentId: PlannedAttachment["id"]
           keyPrefix: string | null
           orgSlug: string

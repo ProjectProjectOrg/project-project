@@ -21,9 +21,10 @@ import * as Layer from "effect/Layer"
 import * as Redacted from "effect/Redacted"
 import * as Schema from "effect/Schema"
 import { Pool } from "pg"
+import { ulid } from "ulid"
 import { afterAll, beforeAll, describe, expect } from "vitest"
 
-import { accessLayer, projectScope } from "../access/testing"
+import { accessLayer, projectScope, testUser } from "../access/testing"
 import {
   recordingActivityLayer,
   type RecordedActivity
@@ -219,7 +220,7 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
   ) =>
     effect.pipe(
       Effect.provideService(ProjectScope, source),
-      Effect.provideService(CurrentUser, { id: userId } as never),
+      Effect.provideService(CurrentUser, testUser(userId)),
       Effect.provide(layer)
     )
 
@@ -529,6 +530,42 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
           )
           expect(error._tag).toBe("Forbidden")
           expect([...documents.keys()]).toEqual(["T-1"])
+        })
+      )
+    }
+  )
+  it.effect(
+    "takes along the images only the moved ticket references, without waiting on the destination reconcile, and leaves shared ones behind",
+    () => {
+      const [own, shared] = [ulid(), ulid()]
+      const { put, layer } = fixture()
+      put(makeTicketDocument("T-1"))
+      return run(
+        layer,
+        Effect.gen(function* () {
+          yield* Effect.promise(() =>
+            pool.query(
+              "INSERT INTO attachment_index (id, organization_id, org_slug, project_id, object_key, filename, content_type, byte_size, status, uploaded_by) SELECT id, $2, $2, $3, id, 'a.png', 'image/png', 1, 'live', $4 FROM unnest($1::text[]) AS id",
+              [[own, shared], orgId, sourceId, userId]
+            )
+          )
+          yield* Effect.promise(() =>
+            pool.query(
+              "INSERT INTO attachment_reference (attachment_id, project_id, holder_kind, holder_id) VALUES ($1, $3, 'ticket', 'T-1'), ($2, $3, 'ticket', 'T-1'), ($2, $3, 'doc', 'guide')",
+              [own, shared, sourceId]
+            )
+          )
+          const commands = yield* TicketCommands.TicketCommands
+          yield* commands.move("T-1", { toProject: slug("product") })
+          const rows = yield* Effect.promise(() =>
+            pool.query<{ id: string; project_id: string }>(
+              "SELECT id, project_id FROM attachment_index WHERE id = ANY($1)",
+              [[own, shared]]
+            )
+          )
+          expect(
+            Object.fromEntries(rows.rows.map((row) => [row.id, row.project_id]))
+          ).toEqual({ [own]: destinationId, [shared]: sourceId })
         })
       )
     }

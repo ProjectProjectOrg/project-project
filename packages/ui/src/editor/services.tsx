@@ -20,11 +20,10 @@ import type {
  * provides sample data.
  */
 
-// Where an upload goes: a ticket, or its project while the ticket is being written.
+// Where an upload goes: the project that owns it.
 export type UploadTarget = Readonly<{
   orgSlug: string
   slug: string
-  ticketId: TicketId | null
 }>
 
 export type UploadInput = Readonly<{

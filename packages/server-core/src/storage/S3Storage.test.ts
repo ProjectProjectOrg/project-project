@@ -9,15 +9,14 @@ const base = {
   keyPrefix: null,
   orgSlug: "acme",
   projectSlug: "web",
-  ticketId: "T-12",
   attachmentId: "01JBX7Q2K9ZWCVE8MTQ4RXPGHN",
   filename: "screenshot.png"
 }
 
 describe("attachmentObjectKey", () => {
-  it("namespaces by org, project and ticket", () => {
+  it("namespaces by org and project", () => {
     expect(S3Storage.attachmentObjectKey(base)).toBe(
-      "orgs/acme/projects/web/tickets/T-12/01JBX7Q2K9ZWCVE8MTQ4RXPGHN-screenshot.png"
+      "orgs/acme/projects/web/images/01JBX7Q2K9ZWCVE8MTQ4RXPGHN-screenshot.png"
     )
   })
 
@@ -25,13 +24,13 @@ describe("attachmentObjectKey", () => {
     expect(
       S3Storage.attachmentObjectKey({ ...base, keyPrefix: "projectproject" })
     ).toBe(
-      "projectproject/orgs/acme/projects/web/tickets/T-12/01JBX7Q2K9ZWCVE8MTQ4RXPGHN-screenshot.png"
+      "projectproject/orgs/acme/projects/web/images/01JBX7Q2K9ZWCVE8MTQ4RXPGHN-screenshot.png"
     )
   })
 
   it("trims leading and trailing slashes from the prefix", () => {
     expect(S3Storage.attachmentObjectKey({ ...base, keyPrefix: "/pp/" })).toBe(
-      "pp/orgs/acme/projects/web/tickets/T-12/01JBX7Q2K9ZWCVE8MTQ4RXPGHN-screenshot.png"
+      "pp/orgs/acme/projects/web/images/01JBX7Q2K9ZWCVE8MTQ4RXPGHN-screenshot.png"
     )
   })
 })

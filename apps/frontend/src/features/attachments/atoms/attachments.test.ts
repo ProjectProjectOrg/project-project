@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
-import { TicketId } from "@pp/shared"
 import * as Registry from "effect/reactivity/AtomRegistry"
-import * as Schema from "effect/Schema"
 import { afterEach, expect, it, vi } from "vitest"
 
 import { stubFetch } from "@/api/testFetch"
@@ -14,8 +12,6 @@ import {
   uploadAttachment,
   uploadAttachmentRequest
 } from "./attachments"
-
-const decodeTicketIdSync = Schema.decodeSync(TicketId)
 
 const fetchStub = stubFetch()
 
@@ -65,7 +61,7 @@ it("sends a markdown upload with a matching content type when the browser leaves
 
   const registry = Registry.make()
   const upload = uploadAttachment(
-    uploadAttachmentRequest("org", "project", decodeTicketIdSync("T-1"))
+    uploadAttachmentRequest("org", "project", "editor")
   )
   registry.mount(upload)
   try {
@@ -91,15 +87,12 @@ it("refreshes the org inventory and summary only after upload commit succeeds", 
     uploadedBy: "user-1",
     createdAt: "2026-09-09T00:00:00.000Z",
     projectSlug: "project",
-    ticketId: "T-1",
-    tickets: []
+    tickets: [],
+    projectImage: false
   }
   let committed = false
-  const commitStarted = vi.fn()
-  let finish = (_response: Response) => {}
-  const commit = new Promise<Response>((resolve) => {
-    finish = resolve
-  })
+  const commitStarted = vi.fn<() => void>()
+  const commit = Promise.withResolvers<Response>()
   fetchStub.set(async (input: RequestInfo | URL) => {
     const path = new URL(
       input instanceof Request ? input.url : String(input),
@@ -114,7 +107,7 @@ it("refreshes the org inventory and summary only after upload commit succeeds", 
       })
     if (path.endsWith("/commit")) {
       commitStarted()
-      return commit
+      return commit.promise
     }
     if (path.endsWith("/summary"))
       return Response.json({
@@ -141,7 +134,7 @@ it("refreshes the org inventory and summary only after upload commit succeeds", 
   const list = orgAttachments(req)
   const summary = orgAttachmentsSummary(req)
   const upload = uploadAttachment(
-    uploadAttachmentRequest("org", "project", decodeTicketIdSync("T-1"))
+    uploadAttachmentRequest("org", "project", "editor")
   )
   registry.mount(list)
   registry.mount(summary)
@@ -167,7 +160,7 @@ it("refreshes the org inventory and summary only after upload commit succeeds", 
     })
 
     committed = true
-    finish(Response.json(attachment))
+    commit.resolve(Response.json(attachment))
     await vi.waitFor(() => {
       expect(registry.get(upload)).toMatchObject({ _tag: "Success" })
       expect(registry.get(list)).toMatchObject({
@@ -193,18 +186,15 @@ it("updates the attachment list and summary in the same delete tick", async () =
     uploadedBy: "user-1",
     createdAt: "2026-09-09T00:00:00.000Z",
     projectSlug: "project",
-    ticketId: "T-1",
-    tickets: []
+    tickets: [],
+    projectImage: false
   }
-  let finish = (_response: Response) => {}
+  const removed = Promise.withResolvers<Response>()
   let attachmentDeleted = false
-  const removed = new Promise<Response>((resolve) => {
-    finish = resolve
-  })
   fetchStub.set(async (input, init) => {
     const request = input instanceof Request ? input : new Request(input, init)
     const path = new URL(request.url, "http://localhost").pathname
-    if (request.method === "DELETE") return removed
+    if (request.method === "DELETE") return removed.promise
     if (path.endsWith("/summary")) {
       return Response.json({
         count: attachmentDeleted ? 0 : 1,
@@ -250,7 +240,7 @@ it("updates the attachment list and summary in the same delete tick", async () =
       value: { count: 0, bytes: 0 }
     })
     attachmentDeleted = true
-    finish(new Response(null, { status: 204 }))
+    removed.resolve(new Response(null, { status: 204 }))
     await vi.waitFor(() => {
       expect(registry.get(remove)).toMatchObject({
         _tag: "Success",
@@ -285,8 +275,8 @@ it("reconciles partial deletion failure across cached views", async () => {
     uploadedBy: "user-1",
     createdAt: "2026-09-09T00:00:00.000Z",
     projectSlug: "project",
-    ticketId: "T-1",
-    tickets: []
+    tickets: [],
+    projectImage: false
   }
   const second = {
     ...first,
@@ -362,6 +352,73 @@ it("reconciles partial deletion failure across cached views", async () => {
       value: { total: 1, items: [{ id: second.id }] }
     })
     expect(listFetches).toBeGreaterThan(1)
+  } finally {
+    registry.dispose()
+  }
+})
+
+it("lets two editors in one project upload at the same time", async () => {
+  const commits: Array<() => void> = []
+  const signals: Array<AbortSignal> = []
+  fetchStub.set(async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    const path = new URL(request.url, "http://localhost").pathname
+    if (path.endsWith("/prepare"))
+      return Response.json({
+        id: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+        url: "https://storage.test/a.png",
+        uploadUrl: "https://storage.test/a.png",
+        expiresAt: "2026-09-10T00:00:00.000Z"
+      })
+    if (path.endsWith("/commit")) {
+      signals.push(request.signal)
+      return new Promise<Response>((resolve) =>
+        commits.push(() =>
+          resolve(
+            Response.json({
+              id: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+              url: "https://storage.test/a.png",
+              filename: "a.png",
+              contentType: "image/png",
+              byteSize: 1,
+              status: "orphaned",
+              uploadedBy: "user-1",
+              createdAt: "2026-09-10T00:00:00.000Z"
+            })
+          )
+        )
+      )
+    }
+    return Response.json({ total: 0, items: [] })
+  })
+  vi.spyOn(XMLHttpRequest.prototype, "send").mockImplementation(function (
+    this: XMLHttpRequest
+  ) {
+    Object.defineProperty(this, "status", { value: 200 })
+    this.dispatchEvent(new Event("load"))
+  })
+
+  const registry = Registry.make()
+  const [description, comment] = ["description", "comment"].map((mount) =>
+    uploadAttachment(uploadAttachmentRequest("org", "project", mount))
+  )
+  registry.mount(description)
+  registry.mount(comment)
+  try {
+    registry.set(description, {
+      file: new File(["a"], "a.png", { type: "image/png" })
+    })
+    await vi.waitFor(() => expect(commits).toHaveLength(1))
+    registry.set(comment, {
+      file: new File(["b"], "b.png", { type: "image/png" })
+    })
+    await vi.waitFor(() => expect(commits).toHaveLength(2))
+    expect(signals.map((signal) => signal.aborted)).toEqual([false, false])
+    commits.forEach((finish) => finish())
+    await vi.waitFor(() => {
+      expect(registry.get(description)).toMatchObject({ _tag: "Success" })
+      expect(registry.get(comment)).toMatchObject({ _tag: "Success" })
+    })
   } finally {
     registry.dispose()
   }

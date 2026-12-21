@@ -8,11 +8,11 @@ import * as Predicate from "effect/Predicate"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Schema from "effect/Schema"
 import { AnimatePresence, m as motion, useReducedMotion } from "motion/react"
-import { useEffect, useEffectEvent, useState } from "react"
+import { useEffect, useEffectEvent, useId, useState } from "react"
 
 import {
-  uploadProjectImage,
-  uploadProjectImageRequest
+  uploadAttachment,
+  uploadAttachmentRequest
 } from "@/features/attachments/atoms/attachments"
 import {
   projectRequest,
@@ -103,13 +103,14 @@ function useLiveIcon({
 function useProjectIconUpload() {
   const { orgSlug, slug } = useProjectRoute()
   const req = projectRequest(orgSlug, slug)
-  const uploadReq = uploadProjectImageRequest(orgSlug, slug)
+  const mount = useId()
+  const uploadReq = uploadAttachmentRequest(orgSlug, slug, mount)
   const save = useSave(useAtomSet(updateProject(req), { mode: "promiseExit" }))
   const update = save.run
-  const upload = useAtomSet(uploadProjectImage(uploadReq), {
+  const upload = useAtomSet(uploadAttachment(uploadReq), {
     mode: "promiseExit"
   })
-  const uploadState = useAtomValue(uploadProjectImage(uploadReq))
+  const uploadState = useAtomValue(uploadAttachment(uploadReq))
   const busy = save.waiting || uploadState.waiting
   const failed = save.error !== null || AsyncResult.isFailure(uploadState)
 

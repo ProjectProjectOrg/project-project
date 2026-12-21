@@ -49,7 +49,7 @@ export function Row({
         "group/reveal border-b border-border transition-colors hover:surface-lit",
         only && "cursor-pointer"
       )}
-      tabIndex={only && row.ticketId === null ? 0 : undefined}
+      tabIndex={only ? 0 : undefined}
       onKeyDown={(event) => {
         if (
           only &&
@@ -171,7 +171,7 @@ function TicketCell({
   row: AttachmentRow
   onOpen: (ref: AttachmentTicketRef) => void
 }) {
-  if (row.ticketId === null) {
+  if (row.projectImage && row.tickets.length === 0) {
     if (row.projectSlug === null) {
       return (
         <span className="text-body text-muted-foreground">
@@ -195,7 +195,7 @@ function TicketCell({
         className="text-body text-muted-foreground tabular-nums"
         title={m.attachments_ticket_unreferenced()}
       >
-        {row.ticketId}
+        —
       </span>
     )
   }
@@ -215,7 +215,11 @@ function TicketCell({
   }
 
   return (
-    <div onClick={(event) => event.stopPropagation()}>
+    <div
+      role="presentation"
+      onClick={(event) => event.stopPropagation()}
+      onKeyDown={(event) => event.stopPropagation()}
+    >
       <Select
         value={null}
         onValueChange={(value) => {

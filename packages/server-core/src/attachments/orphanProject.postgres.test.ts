@@ -29,9 +29,16 @@ class RemovalFailed extends Schema.TaggedError<RemovalFailed>()(
   {}
 ) {}
 
+const deleteProject = (db: Db["Service"], projectId: string) =>
+  db
+    .delete(projectIndex)
+    .where(eq(projectIndex.id, projectId))
+    .pipe(Effect.orDie, Effect.asVoid)
+
 describe.skipIf(!databaseUrl)("orphanProject", () => {
   const organizationIds: Array<string> = []
   let organizationId = ""
+  const orgRow = (name: string) => `${organizationId}-${name}`
   let orgSlug = ""
   let doomed = ""
   let survivor = ""
@@ -50,12 +57,6 @@ describe.skipIf(!databaseUrl)("orphanProject", () => {
         ).rows.map((row) => [row.id, row.status])
       )
     )
-
-  const deleteProject = (db: Db["Service"], projectId: string) =>
-    db
-      .delete(projectIndex)
-      .where(eq(projectIndex.id, projectId))
-      .pipe(Effect.orDie, Effect.asVoid)
 
   const insertLive = (id: string, projectId: string) =>
     pool.query(
@@ -134,11 +135,11 @@ describe.skipIf(!databaseUrl)("orphanProject", () => {
       await insertLive(`${organizationId}-${id}`, projectId)
     }
     await pool.query(
-      "INSERT INTO project_image_reference (project_id, attachment_id, slot) VALUES ($1, $2, 'banner')",
+      "INSERT INTO attachment_reference (project_id, attachment_id, holder_kind, holder_id) VALUES ($1, $2, 'project_image', 'banner')",
       [doomed, `${organizationId}-a2`]
     )
     await pool.query(
-      "INSERT INTO attachment_reference (attachment_id, project_id, ticket_id) VALUES ($1, $2, 'DOOM-1'), ($3, $2, 'DOOM-1'), ($3, $4, 'SURV-1')",
+      "INSERT INTO attachment_reference (attachment_id, project_id, holder_kind, holder_id) VALUES ($1, $2, 'ticket', 'DOOM-1'), ($3, $2, 'ticket', 'DOOM-1'), ($3, $4, 'ticket', 'SURV-1')",
       [`${organizationId}-a3`, doomed, `${organizationId}-a4`, survivor]
     )
   })
@@ -245,7 +246,6 @@ describe.skipIf(!databaseUrl)("orphanProject", () => {
     "reaps pending uploads past their ttl and orphans past their grace, sparing the rest",
     () =>
       Effect.gen(function* () {
-        const row = (name: string) => `${organizationId}-${name}`
         yield* Effect.promise(async () => {
           for (const [name, status, createdAgo, orphanedAgo] of [
             ["fresh-pending", "pending", "1 minute", null],
@@ -254,11 +254,11 @@ describe.skipIf(!databaseUrl)("orphanProject", () => {
             ["stale-orphan", "orphaned", "30 days", "8 days"],
             ["unstamped-orphan", "orphaned", "30 days", null]
           ] as const) {
-            objects.add(row(name))
+            objects.add(orgRow(name))
             await pool.query(
               "INSERT INTO attachment_index (id, organization_id, org_slug, project_id, object_key, filename, content_type, byte_size, status, uploaded_by, created_at, orphaned_at) VALUES ($1, $2, $3, $4, $1, $1, 'image/png', 1, $5, 'user-1', now() - $6::interval, now() - $7::interval)",
               [
-                row(name),
+                orgRow(name),
                 organizationId,
                 orgSlug,
                 survivor,
@@ -273,11 +273,11 @@ describe.skipIf(!databaseUrl)("orphanProject", () => {
         yield* attachments.reapOnce()
         const byId = yield* statuses()
         expect([
-          byId[row("fresh-pending")],
-          byId[row("stale-pending")],
-          byId[row("fresh-orphan")],
-          byId[row("stale-orphan")],
-          byId[row("unstamped-orphan")]
+          byId[orgRow("fresh-pending")],
+          byId[orgRow("stale-pending")],
+          byId[orgRow("fresh-orphan")],
+          byId[orgRow("stale-orphan")],
+          byId[orgRow("unstamped-orphan")]
         ]).toStrictEqual([
           "pending",
           undefined,
@@ -335,32 +335,74 @@ describe.skipIf(!databaseUrl)("orphanProject", () => {
       }).pipe(Effect.provide(layer))
   )
 
-  it.effect("gives a draft upload to the ticket whose body uses it", () =>
-    Effect.gen(function* () {
-      const draft = organizationId
-        .replaceAll("-", "")
-        .slice(0, 26)
-        .toUpperCase()
-      yield* Effect.promise(() =>
-        pool.query(
-          "INSERT INTO attachment_index (id, organization_id, org_slug, project_id, object_key, filename, content_type, byte_size, status, orphaned_at, uploaded_by) VALUES ($1, $2, $3, $4, $1, $1, 'image/png', 1, 'orphaned', now(), 'user-1')",
-          [draft, organizationId, orgSlug, survivor]
-        )
+  const insertImage = (id: string, status: "live" | "orphaned") =>
+    Effect.promise(() =>
+      pool.query(
+        "INSERT INTO attachment_index (id, organization_id, org_slug, project_id, object_key, filename, content_type, byte_size, status, orphaned_at, uploaded_by) VALUES ($1, $2, $3, $4, $1, $1, 'image/png', 1, $5, now(), 'user-1')",
+        [id, organizationId, orgSlug, survivor, status]
       )
+    )
+
+  const statusOf = (id: string) =>
+    Effect.promise(() =>
+      pool.query<{ status: string }>(
+        "SELECT status FROM attachment_index WHERE id = $1",
+        [id]
+      )
+    ).pipe(Effect.map((result) => result.rows[0]?.status))
+
+  const imageId = (suffix: string) =>
+    `${organizationId.replaceAll("-", "").slice(0, 24).toUpperCase()}${suffix}`
+
+  it.effect("makes an unreferenced upload live once a ticket uses it", () =>
+    Effect.gen(function* () {
+      const draft = imageId("D1")
+      yield* insertImage(draft, "orphaned")
       const attachments = yield* Attachments.Attachments
-      yield* attachments.reconcileTicket(
+      yield* attachments.reconcile(
         orgSlug,
         "survivor",
-        "SURV-2",
+        { kind: "ticket", id: "SURV-2" },
         `![shot](/api/attachments/${orgSlug}/${draft})`
       )
-      const row = yield* Effect.promise(() =>
-        pool.query<{ status: string; ticket_id: string | null }>(
-          "SELECT status, ticket_id FROM attachment_index WHERE id = $1",
-          [draft]
-        )
-      )
-      expect(row.rows).toStrictEqual([{ status: "live", ticket_id: "SURV-2" }])
+      expect(yield* statusOf(draft)).toBe("live")
     }).pipe(Effect.provide(layer))
+  )
+
+  it.effect(
+    "keeps an image live while another kind of holder still uses it",
+    () =>
+      Effect.gen(function* () {
+        const shared = imageId("S1")
+        yield* insertImage(shared, "live")
+        const attachments = yield* Attachments.Attachments
+        const markdown = `![shot](/api/attachments/${orgSlug}/${shared})`
+        yield* attachments.reconcile(
+          orgSlug,
+          "survivor",
+          { kind: "ticket", id: "SURV-3" },
+          markdown
+        )
+        yield* attachments.reconcile(
+          orgSlug,
+          "survivor",
+          { kind: "doc", id: "doc-1" },
+          markdown
+        )
+        yield* attachments.reconcile(
+          orgSlug,
+          "survivor",
+          { kind: "ticket", id: "SURV-3" },
+          ""
+        )
+        expect(yield* statusOf(shared)).toBe("live")
+        yield* attachments.reconcile(
+          orgSlug,
+          "survivor",
+          { kind: "doc", id: "doc-1" },
+          ""
+        )
+        expect(yield* statusOf(shared)).toBe("orphaned")
+      }).pipe(Effect.provide(layer))
   )
 })

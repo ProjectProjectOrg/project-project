@@ -16,6 +16,7 @@ import * as DbLayer from "@pp/db"
 import * as Db from "@pp/db"
 import {
   attachmentIndex,
+  attachmentReference,
   organization,
   projectIndex,
   organizationIntegration,
@@ -337,6 +338,7 @@ const fixture = Effect.fn("attachmentFixture")(function* (
     .from(attachmentIndex)
     .where(eq(attachmentIndex.orgSlug, slug))
   return {
+    projectId,
     prepare,
     post,
     receive,
@@ -446,7 +448,9 @@ describe.skipIf(!databaseUrl)("MCP attachment upload with Postgres", () => {
           secretKeyNonce: "test",
           secretKeyTag: "test"
         })
-        const open = vi.fn(() => Effect.succeed("secret"))
+        const open = vi.fn<SecretCrypto.SecretCrypto["Service"]["open"]>(() =>
+          Effect.succeed("secret")
+        )
         const requireConnection = Effect.gen(function* () {
           const storage = yield* OrgStorage.OrgStorage
           return yield* storage.requireConnection(f.scope.orgSlug)
@@ -508,7 +512,7 @@ describe.skipIf(!databaseUrl)("MCP attachment upload with Postgres", () => {
           contentType: upload.contentType
         })
         expect(yield* f.rows).toMatchObject([
-          { status: "live", byteSize: bytes.byteLength }
+          { status: "orphaned", byteSize: bytes.byteLength }
         ])
         const retry = yield* f.post(prepared.uploadUrl, new Uint8Array([1, 2]))
         expect(yield* Effect.promise(() => retry.json())).toEqual(committed)
@@ -519,7 +523,25 @@ describe.skipIf(!databaseUrl)("MCP attachment upload with Postgres", () => {
       }).pipe(Effect.scoped, Effect.provide(dbLayer))
   )
 
-  it.effect.each(["orgSlug", "projectId", "ticketId", "uploadedBy"] as const)(
+  it.effect("commits an upload a ticket already links to as live", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture()
+      const prepared = yield* f.prepare()
+      const db = yield* Db.Db
+      yield* db.insert(attachmentReference).values({
+        attachmentId: prepared.id,
+        projectId: f.projectId,
+        holderKind: "ticket",
+        holderId: "T-122"
+      })
+      yield* f.post(prepared.uploadUrl)
+      expect(yield* f.rows).toMatchObject([
+        { status: "live", orphanedAt: null }
+      ])
+    }).pipe(Effect.scoped, Effect.provide(dbLayer))
+  )
+
+  it.effect.each(["orgSlug", "projectId", "uploadedBy"] as const)(
     "rejects an attachment outside the grant's %s before reading bytes",
     (field) =>
       Effect.gen(function* () {
@@ -704,7 +726,7 @@ describe.skipIf(!databaseUrl)("MCP attachment upload with Postgres", () => {
         f.options.missingObject = false
         expect((yield* f.post(prepared.uploadUrl)).status).toBe(200)
         expect(yield* f.rows).toMatchObject([
-          { status: "live", byteSize: bytes.byteLength }
+          { status: "orphaned", byteSize: bytes.byteLength }
         ])
       }).pipe(Effect.scoped, Effect.provide(dbLayer))
   )
@@ -727,7 +749,9 @@ describe.skipIf(!databaseUrl)("MCP attachment upload with Postgres", () => {
         )).id
       ).toBe(prepared.id)
       expect([...f.objects.values()][0]).toHaveLength(size)
-      expect(yield* f.rows).toMatchObject([{ byteSize: size, status: "live" }])
+      expect(yield* f.rows).toMatchObject([
+        { byteSize: size, status: "orphaned" }
+      ])
     }).pipe(Effect.scoped, Effect.provide(dbLayer))
   )
 

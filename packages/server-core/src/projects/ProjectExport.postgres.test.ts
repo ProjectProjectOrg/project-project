@@ -118,11 +118,11 @@ describe.skipIf(!databaseUrl)("ProjectExport", () => {
       )
     }
     await pool.query(
-      "INSERT INTO attachment_reference (attachment_id, project_id, ticket_id) VALUES ($1, $2, 'EXP-1')",
+      "INSERT INTO attachment_reference (attachment_id, project_id, holder_kind, holder_id) VALUES ($1, $2, 'ticket', 'EXP-1')",
       [storedId, projectId]
     )
     await pool.query(
-      "INSERT INTO project_image_reference (project_id, attachment_id, slot) VALUES ($1, $2, 'banner')",
+      "INSERT INTO attachment_reference (project_id, attachment_id, holder_kind, holder_id) VALUES ($1, $2, 'project_image', 'banner')",
       [projectId, missingId]
     )
 

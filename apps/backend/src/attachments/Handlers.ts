@@ -10,38 +10,14 @@ export const AttachmentsHandlerLive = HttpApiBuilder.group(
   "attachments",
   (handlers) =>
     handlers
-      .handle("prepareProject", ({ payload }) =>
+      .handle("prepare", ({ payload }) =>
         Effect.flatMap(Attachments.Attachments, (attachments) =>
-          attachments.prepare(Attachments.UploadOwner.ProjectImage(), payload)
+          attachments.prepare(payload)
         ).pipe(dieOnMarkdown)
       )
-      .handle("commitProject", ({ params }) =>
+      .handle("commit", ({ params }) =>
         Effect.flatMap(Attachments.Attachments, (attachments) =>
-          attachments.commit(
-            Attachments.UploadOwner.ProjectImage(),
-            params.attachmentId
-          )
-        ).pipe(dieOnMarkdown)
-      )
-      .handle("prepareDraft", ({ payload }) =>
-        Effect.flatMap(Attachments.Attachments, (attachments) =>
-          attachments.prepare(Attachments.UploadOwner.Draft(), payload)
-        ).pipe(dieOnMarkdown)
-      )
-      .handle("commitDraft", ({ params }) =>
-        Effect.flatMap(Attachments.Attachments, (attachments) =>
-          attachments.commit(
-            Attachments.UploadOwner.Draft(),
-            params.attachmentId
-          )
-        ).pipe(dieOnMarkdown)
-      )
-      .handle("prepare", ({ params, payload }) =>
-        Effect.flatMap(Attachments.Attachments, (attachments) =>
-          attachments.prepare(
-            Attachments.UploadOwner.Ticket({ ticketId: params.id }),
-            payload
-          )
+          attachments.commit(params.attachmentId)
         ).pipe(dieOnMarkdown)
       )
       .handle("list", ({ query }) =>
@@ -58,13 +34,5 @@ export const AttachmentsHandlerLive = HttpApiBuilder.group(
         Effect.flatMap(Attachments.Attachments, (attachments) =>
           attachments.deleteForOrg(params.attachmentId)
         )
-      )
-      .handle("commit", ({ params }) =>
-        Effect.flatMap(Attachments.Attachments, (attachments) =>
-          attachments.commit(
-            Attachments.UploadOwner.Ticket({ ticketId: params.id }),
-            params.attachmentId
-          )
-        ).pipe(dieOnMarkdown)
       )
 )

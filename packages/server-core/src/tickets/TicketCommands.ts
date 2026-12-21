@@ -70,7 +70,7 @@ import {
   personAssignees,
   type AgentAssigneeRefused
 } from "@pp/shared"
-import { and, eq, inArray, sql } from "drizzle-orm"
+import { and, eq, inArray, notExists, sql } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -573,10 +573,10 @@ const make = Effect.gen(function* () {
               Effect.andThen(
                 Effect.all(
                   [
-                    attachments.reconcileTicket(
+                    attachments.reconcile(
                       project.orgSlug,
                       project.slug,
-                      created.id,
+                      { kind: "ticket", id: created.id },
                       ticketFileBody(created.body, created.commentsRegion)
                     ),
                     figmaLinks.reconcileTicket(
@@ -617,10 +617,10 @@ const make = Effect.gen(function* () {
               .descriptionSnapshotTexts(project, document.id)
               .pipe(
                 Effect.flatMap((snapshots) =>
-                  attachments.reconcileTicket(
+                  attachments.reconcile(
                     project.orgSlug,
                     project.slug,
-                    document.id,
+                    { kind: "ticket", id: document.id },
                     [
                       ticketFileBody(document.body, document.commentsRegion),
                       ...snapshots
@@ -1195,7 +1195,12 @@ const make = Effect.gen(function* () {
         project.slug,
         document.id,
         attachments
-          .reconcileTicket(project.orgSlug, project.slug, document.id, "")
+          .reconcile(
+            project.orgSlug,
+            project.slug,
+            { kind: "ticket", id: document.id },
+            ""
+          )
           .pipe(
             Effect.andThen(
               figmaLinks.reconcileTicket(
@@ -1622,15 +1627,6 @@ const make = Effect.gen(function* () {
                     projectId: destination.projectId,
                     ticketId: to
                   }
-                  yield* db
-                    .update(schema.attachmentIndex)
-                    .set(target)
-                    .where(
-                      and(
-                        eq(schema.attachmentIndex.projectId, source.projectId),
-                        eq(schema.attachmentIndex.ticketId, from)
-                      )
-                    )
                   const tracked = yield* db
                     .select({
                       id: schema.projectImportReference.id,
@@ -1658,7 +1654,7 @@ const make = Effect.gen(function* () {
                             : row.target
                       })
                       .where(eq(schema.projectImportReference.id, row.id))
-                  yield* db
+                  const references = yield* db
                     .delete(schema.attachmentReference)
                     .where(
                       and(
@@ -1666,9 +1662,25 @@ const make = Effect.gen(function* () {
                           schema.attachmentReference.projectId,
                           source.projectId
                         ),
-                        eq(schema.attachmentReference.ticketId, from)
+                        eq(schema.attachmentReference.holderKind, "ticket"),
+                        eq(schema.attachmentReference.holderId, from)
                       )
                     )
+                    .returning({
+                      attachmentId: schema.attachmentReference.attachmentId
+                    })
+                  if (references.length > 0)
+                    yield* db
+                      .insert(schema.attachmentReference)
+                      .values(
+                        references.map(({ attachmentId }) => ({
+                          attachmentId,
+                          projectId: destination.projectId,
+                          holderKind: "ticket" as const,
+                          holderId: to
+                        }))
+                      )
+                      .onConflictDoNothing()
                   yield* db
                     .update(schema.commentIndex)
                     .set(target)
@@ -1807,6 +1819,52 @@ const make = Effect.gen(function* () {
                 }),
               { discard: true }
             )
+          ),
+          Effect.andThen(
+            db
+              .update(schema.attachmentIndex)
+              .set({ projectId: destination.projectId })
+              .where(
+                and(
+                  eq(schema.attachmentIndex.projectId, source.projectId),
+                  inArray(
+                    schema.attachmentIndex.id,
+                    db
+                      .select({ id: schema.attachmentReference.attachmentId })
+                      .from(schema.attachmentReference)
+                      .where(
+                        and(
+                          eq(
+                            schema.attachmentReference.projectId,
+                            destination.projectId
+                          ),
+                          eq(schema.attachmentReference.holderKind, "ticket"),
+                          inArray(
+                            schema.attachmentReference.holderId,
+                            moved.map(({ to }) => to)
+                          )
+                        )
+                      )
+                  ),
+                  notExists(
+                    db
+                      .select({ id: schema.attachmentReference.attachmentId })
+                      .from(schema.attachmentReference)
+                      .where(
+                        and(
+                          eq(
+                            schema.attachmentReference.attachmentId,
+                            schema.attachmentIndex.id
+                          ),
+                          eq(
+                            schema.attachmentReference.projectId,
+                            source.projectId
+                          )
+                        )
+                      )
+                  )
+                )
+              )
           )
         )
       )
@@ -2022,10 +2080,10 @@ const make = Effect.gen(function* () {
                       Effect.andThen(
                         Effect.all(
                           [
-                            attachments.reconcileTicket(
+                            attachments.reconcile(
                               orgSlug,
                               destination.slug,
-                              persisted.id,
+                              { kind: "ticket", id: persisted.id },
                               ticketFileBody(
                                 persisted.body,
                                 persisted.commentsRegion
@@ -2168,7 +2226,7 @@ const make = Effect.gen(function* () {
         id,
         Effect.all(
           [
-            attachments.reconcileTicket(orgSlug, slug, id, ""),
+            attachments.reconcile(orgSlug, slug, { kind: "ticket", id }, ""),
             figmaLinks.reconcileTicket(orgSlug, slug, id, "", "")
           ],
           { concurrency: 2, discard: true }

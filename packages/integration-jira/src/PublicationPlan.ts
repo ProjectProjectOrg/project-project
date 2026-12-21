@@ -1157,7 +1157,6 @@ export const prepareJiraPublication = Effect.fn("prepareJiraPublication")(
             keyPrefix: input.storageKeyPrefix,
             orgSlug: input.orgSlug,
             projectSlug: input.configuration.destination.slug,
-            ticketId,
             attachmentId: id,
             filename: attachment.filename
           }),

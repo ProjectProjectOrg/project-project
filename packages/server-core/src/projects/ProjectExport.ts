@@ -4,7 +4,6 @@ import {
   attachmentReference,
   commentIndex,
   projectGitAutomation,
-  projectImageReference,
   projectIndex,
   projectIntegrationLink,
   projectMember,
@@ -165,11 +164,21 @@ const make = Effect.gen(function* () {
         references: db
           .select()
           .from(attachmentReference)
-          .where(eq(attachmentReference.projectId, projectId)),
+          .where(
+            and(
+              eq(attachmentReference.projectId, projectId),
+              eq(attachmentReference.holderKind, "ticket")
+            )
+          ),
         imageSlots: db
           .select()
-          .from(projectImageReference)
-          .where(eq(projectImageReference.projectId, projectId)),
+          .from(attachmentReference)
+          .where(
+            and(
+              eq(attachmentReference.projectId, projectId),
+              eq(attachmentReference.holderKind, "project_image")
+            )
+          ),
         integrations: db
           .select({ provider: projectIntegrationLink.provider })
           .from(projectIntegrationLink)
@@ -446,9 +455,9 @@ const make = Effect.gen(function* () {
         uploadedBy: a.uploadedBy,
         createdAt: a.createdAt,
         references: unique(
-          (referencesByAttachment[a.id] ?? []).map((r) => r.ticketId)
+          (referencesByAttachment[a.id] ?? []).map((r) => r.holderId)
         ),
-        imageSlots: (slotsByAttachment[a.id] ?? []).map((r) => r.slot),
+        imageSlots: (slotsByAttachment[a.id] ?? []).map((r) => r.holderId),
         missing: missing.has(a.id)
       })),
       people,

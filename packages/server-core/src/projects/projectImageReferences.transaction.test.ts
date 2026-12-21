@@ -9,8 +9,8 @@ import { Db } from "@pp/db"
 import { relations } from "@pp/db/schema"
 import {
   attachmentIndex,
-  organization,
-  projectImageReference
+  attachmentReference,
+  organization
 } from "@pp/db/schema"
 import { projectIndex } from "@pp/db/schema"
 import { and, eq } from "drizzle-orm"
@@ -33,6 +33,7 @@ describe.skipIf(!databaseUrl)(
     const projectId = randomUUID()
     const oldAttachmentId = randomUUID()
     const newAttachmentId = randomUUID()
+    const pdfAttachmentId = randomUUID()
 
     let pool: Pool
     const dbLayer = DbLive.pipe(
@@ -95,12 +96,25 @@ describe.skipIf(!databaseUrl)(
           byteSize: 10,
           status: "live",
           uploadedBy: "user-1"
+        },
+        {
+          id: pdfAttachmentId,
+          organizationId: orgId,
+          orgSlug,
+          projectId,
+          objectKey: "spec.pdf",
+          filename: "spec.pdf",
+          contentType: "application/pdf",
+          byteSize: 10,
+          status: "orphaned",
+          uploadedBy: "user-1"
         }
       ])
-      await promiseDb.insert(projectImageReference).values({
+      await promiseDb.insert(attachmentReference).values({
         projectId,
         attachmentId: oldAttachmentId,
-        slot: "icon"
+        holderKind: "project_image",
+        holderId: "icon"
       })
     })
 
@@ -140,11 +154,12 @@ describe.skipIf(!databaseUrl)(
           const iconRows = yield* Effect.promise(() =>
             readDb
               .select()
-              .from(projectImageReference)
+              .from(attachmentReference)
               .where(
                 and(
-                  eq(projectImageReference.projectId, projectId),
-                  eq(projectImageReference.slot, "icon")
+                  eq(attachmentReference.projectId, projectId),
+                  eq(attachmentReference.holderKind, "project_image"),
+                  eq(attachmentReference.holderId, "icon")
                 )
               )
           )
@@ -170,16 +185,36 @@ describe.skipIf(!databaseUrl)(
           const iconSourceRows = yield* Effect.promise(() =>
             readDb
               .select()
-              .from(projectImageReference)
+              .from(attachmentReference)
               .where(
                 and(
-                  eq(projectImageReference.projectId, projectId),
-                  eq(projectImageReference.slot, "icon_source")
+                  eq(attachmentReference.projectId, projectId),
+                  eq(attachmentReference.holderKind, "project_image"),
+                  eq(attachmentReference.holderId, "icon_source")
                 )
               )
           )
           expect(iconSourceRows).toHaveLength(0)
         })
+    )
+
+    it.effect("refuses a file that is not a raster image", () =>
+      Effect.gen(function* () {
+        const exit = yield* Effect.exit(
+          Effect.gen(function* () {
+            const db = yield* Db
+            return yield* replaceProjectImageReference(db, {
+              projectId,
+              slot: "banner",
+              attachmentId: pdfAttachmentId
+            })
+          }).pipe(Effect.provide(dbLayer))
+        )
+        expect(exit).toMatchObject({
+          _tag: "Failure",
+          cause: { reasons: [{ error: { _tag: "NotFound" } }] }
+        })
+      })
     )
   }
 )

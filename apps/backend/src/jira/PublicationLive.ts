@@ -710,20 +710,19 @@ const publishedIndexes = (plan: JiraPublicationPlanV1) => {
       })
     ),
     activity: [],
-    attachmentReferences: plan.indexes.attachmentReferences.map(
-      ({ orgSlug: _orgSlug, projectSlug: _projectSlug, ...row }) => ({
-        ...row,
-        projectId: project.id,
-        createdAt: toDate(row.createdAt)
-      })
-    ),
+    attachmentReferences: plan.indexes.attachmentReferences.map((row) => ({
+      attachmentId: row.attachmentId,
+      projectId: project.id,
+      holderKind: "ticket" as const,
+      holderId: row.ticketId,
+      createdAt: toDate(row.createdAt)
+    })),
     attachments: plan.indexes.attachments.map((planned) => ({
       row: {
         id: planned.id,
         organizationId: planned.organizationId,
         orgSlug: planned.orgSlug,
         projectId: project.id,
-        ticketId: planned.ticketId,
         objectKey: planned.objectKey,
         filename: planned.filename,
         contentType: planned.contentType,
@@ -1061,7 +1060,6 @@ export const copyJiraPreparedAttachment = Effect.fn(
       organizationId: input.organizationId,
       orgSlug: input.orgSlug,
       projectId: input.projectId,
-      ticketId: attachment.ticketId,
       objectKey: attachment.objectKey,
       filename: attachment.filename,
       contentType: attachment.contentType,

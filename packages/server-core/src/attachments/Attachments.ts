@@ -3,7 +3,6 @@ import { publishedProject } from "@pp/db/projectVisibility"
 import {
   attachmentIndex,
   attachmentReference,
-  projectImageReference,
   projectIndex
 } from "@pp/db/schema"
 import {
@@ -62,6 +61,12 @@ import * as Access from "../access/Access"
 import { projectInOrg } from "../projects/projectLookup"
 import * as OrgStorage from "../storage/OrgStorage"
 import * as S3Storage from "../storage/S3Storage"
+import {
+  type AttachmentHolder,
+  isReferenced,
+  refreshLiveness,
+  setReferences
+} from "./references"
 
 export const PENDING_TTL_MS = 60 * 60 * 1000
 
@@ -149,7 +154,7 @@ export const planDedupe = (input: {
   const repoints: Array<DedupeRepoint> = []
   for (const group of groups.values()) {
     if (group.length < 2) continue
-    const ordered = [...group].sort((left, right) => {
+    const ordered = group.toSorted((left, right) => {
       const byDate = left.createdAt.getTime() - right.createdAt.getTime()
       return byDate === 0 ? left.id.localeCompare(right.id) : byDate
     })
@@ -215,23 +220,6 @@ export const validateUploadRequest = (input: {
   return null
 }
 
-export type UploadOwner = Data.TaggedEnum<{
-  Ticket: Readonly<{ ticketId: string }>
-  ProjectImage: {}
-  Draft: {}
-}>
-export const UploadOwner = Data.taggedEnum<UploadOwner>()
-
-const ownerTicketId = UploadOwner.$match({
-  Ticket: ({ ticketId }) => ticketId,
-  ProjectImage: () => null,
-  Draft: () => null
-})
-
-const ownerRejectsType = (owner: UploadOwner, contentType: string) =>
-  UploadOwner.$is("ProjectImage")(owner) &&
-  !isRasterImageContentType(contentType)
-
 export type AttachmentUploadError =
   | NotFound
   | AttachmentTooLarge
@@ -244,7 +232,6 @@ export class Attachments extends Context.Service<
   Attachments,
   Readonly<{
     prepare: (
-      owner: UploadOwner,
       input: Omit<PrepareAttachmentInput, "byteSize"> & {
         readonly byteSize?: number
       }
@@ -254,7 +241,6 @@ export class Attachments extends Context.Service<
       ProjectScope
     >
     commit: (
-      owner: UploadOwner,
       attachmentId: string
     ) => Effect.Effect<
       Attachment,
@@ -262,7 +248,6 @@ export class Attachments extends Context.Service<
       ProjectScope
     >
     storeBytes: (
-      ticketId: string,
       file: Readonly<{
         filename: string
         contentType: string
@@ -286,11 +271,11 @@ export class Attachments extends Context.Service<
       | StorageError,
       CurrentUser
     >
-    reconcileTicket: (
+    reconcile: (
       orgSlug: string,
       slug: string,
-      ticketId: string,
-      body: string
+      holder: AttachmentHolder,
+      markdown: string
     ) => Effect.Effect<void>
     orphanProject: <E, R>(
       orgSlug: string,
@@ -329,39 +314,35 @@ export const DEDUPE_HASH_BATCH = 200
 export const ORPHAN_GRACE_MS = 7 * 24 * 60 * 60 * 1000
 export const REAPER_INTERVAL_MS = 60 * 60 * 1000
 
-export const planReferences = (input: {
-  readonly referenced: ReadonlySet<string>
-  readonly existing: ReadonlyArray<string>
-}) => {
-  const existing = new Set(input.existing)
-  return {
-    toAdd: [...input.referenced].filter((id) => !existing.has(id)),
-    toRemove: [...existing].filter((id) => !input.referenced.has(id))
-  }
-}
-
-export const planStatuses = (input: {
-  readonly rows: ReadonlyArray<{
-    readonly id: string
-    readonly status: "pending" | "live" | "orphaned"
-  }>
-  readonly referenceCounts: ReadonlyMap<string, number>
-}) => {
-  const toLive: Array<string> = []
-  const toOrphan: Array<string> = []
-  for (const row of input.rows) {
-    const count = input.referenceCounts.get(row.id) ?? 0
-    if (count > 0) {
-      if (row.status === "orphaned") toLive.push(row.id)
-    } else if (row.status === "live") {
-      toOrphan.push(row.id)
-    }
-  }
-  return { toLive, toOrphan }
-}
-
 const mapS3Unavailable = (error: { reason: string }) =>
   new StorageError({ reason: error.reason })
+
+const toAttachment = (row: typeof attachmentIndex.$inferSelect) => ({
+  id: row.id,
+  url: attachmentUrl(row.orgSlug, row.id),
+  filename: row.filename,
+  contentType: row.contentType,
+  byteSize: row.byteSize,
+  status: row.status,
+  uploadedBy: row.uploadedBy,
+  createdAt: row.createdAt
+})
+
+const toAttachmentRow = (
+  row: typeof attachmentIndex.$inferSelect,
+  projectSlug: string | null,
+  tickets: ReadonlyArray<AttachmentTicketRef>,
+  projectImage: boolean
+) =>
+  ({
+    ...toAttachment(row),
+    projectSlug,
+    tickets,
+    projectImage
+  }) satisfies AttachmentRow
+
+const libraryAttachmentIsVisible = () =>
+  or(publishedProject(projectIndex), isNull(projectIndex.slug))!
 
 const make = Effect.gen(function* () {
   const db = yield* Db
@@ -369,46 +350,13 @@ const make = Effect.gen(function* () {
   const orgStorage = yield* OrgStorage.OrgStorage
   const s3 = yield* S3Storage.S3Storage
 
-  const toAttachment = (row: typeof attachmentIndex.$inferSelect) => ({
-    id: row.id,
-    url: attachmentUrl(row.orgSlug, row.id),
-    filename: row.filename,
-    contentType: row.contentType,
-    byteSize: row.byteSize,
-    status: row.status,
-    uploadedBy: row.uploadedBy,
-    createdAt: row.createdAt
-  })
-
-  const toAttachmentRow = (
-    row: typeof attachmentIndex.$inferSelect,
-    projectSlug: string | null,
-    tickets: ReadonlyArray<AttachmentTicketRef>
-  ) =>
-    ({
-      ...toAttachment(row),
-      projectSlug,
-      ticketId: row.ticketId,
-      tickets
-    }) satisfies AttachmentRow
-
-  const libraryAttachmentIsVisible = () =>
-    or(publishedProject(projectIndex), isNull(projectIndex.slug))!
-
   const prepare = Effect.fn("Attachments.prepare")(function* (
-    owner: UploadOwner,
     input: Omit<PrepareAttachmentInput, "byteSize"> & {
       readonly byteSize?: number
     }
   ) {
     const { orgSlug, slug, userId, organizationId, projectId } =
       yield* ProjectScope
-
-    if (ownerRejectsType(owner, input.contentType))
-      return yield* new AttachmentTypeRejected({
-        contentType: input.contentType
-      })
-    const ticketId = ownerTicketId(owner)
 
     const invalid = validateUploadRequest(input)
     if (invalid) return yield* Effect.fail(uploadRejection(invalid))
@@ -420,7 +368,6 @@ const make = Effect.gen(function* () {
       keyPrefix: connection.keyPrefix,
       orgSlug,
       projectSlug: slug,
-      ticketId,
       attachmentId: id,
       filename: input.filename
     })
@@ -440,7 +387,6 @@ const make = Effect.gen(function* () {
         organizationId,
         orgSlug,
         projectId,
-        ticketId,
         objectKey,
         filename: input.filename,
         contentType: input.contentType,
@@ -462,11 +408,9 @@ const make = Effect.gen(function* () {
   })
 
   const commit = Effect.fn("Attachments.commit")(function* (
-    owner: UploadOwner,
     attachmentId: string
   ) {
     const { orgSlug, projectId } = yield* ProjectScope
-    const ticketId = ownerTicketId(owner)
 
     const rows = yield* db
       .select()
@@ -475,10 +419,7 @@ const make = Effect.gen(function* () {
         and(
           eq(attachmentIndex.id, attachmentId),
           eq(attachmentIndex.orgSlug, orgSlug),
-          eq(attachmentIndex.projectId, projectId),
-          ticketId === null
-            ? isNull(attachmentIndex.ticketId)
-            : eq(attachmentIndex.ticketId, ticketId)
+          eq(attachmentIndex.projectId, projectId)
         )
       )
       .limit(1)
@@ -506,12 +447,10 @@ const make = Effect.gen(function* () {
     }
 
     const observedContentType = head.contentType ?? row.contentType
-    const invalid = ownerRejectsType(owner, observedContentType)
-      ? AttachmentValidationError.type({ contentType: observedContentType })
-      : validateUploadRequest({
-          contentType: observedContentType,
-          byteSize: head.byteSize
-        })
+    const invalid = validateUploadRequest({
+      contentType: observedContentType,
+      byteSize: head.byteSize
+    })
 
     const sizeMismatch = head.byteSize !== row.byteSize
 
@@ -570,8 +509,8 @@ const make = Effect.gen(function* () {
     const [updated] = yield* db
       .update(attachmentIndex)
       .set({
-        status: ticketId === null ? "orphaned" : "live",
-        orphanedAt: ticketId === null ? now : null,
+        status: sql`case when ${isReferenced} then 'live' else 'orphaned' end`,
+        orphanedAt: sql`case when ${isReferenced} then null else ${now}::timestamptz end`,
         committedAt: now,
         contentType: observedContentType,
         byteSize: head.byteSize,
@@ -599,10 +538,9 @@ const make = Effect.gen(function* () {
   })
 
   const storeBytes = Effect.fn("Attachments.storeBytes")(function* (
-    ticketId: string,
     file: Readonly<{ filename: string; contentType: string; bytes: Uint8Array }>
   ) {
-    const prepared = yield* prepare(UploadOwner.Ticket({ ticketId }), {
+    const prepared = yield* prepare({
       filename: file.filename,
       contentType: file.contentType,
       byteSize: file.bytes.byteLength
@@ -623,7 +561,7 @@ const make = Effect.gen(function* () {
           Effect.fail(mapS3Unavailable(error))
         )
       )
-    return yield* commit(UploadOwner.Ticket({ ticketId }), prepared.id)
+    return yield* commit(prepared.id)
   })
 
   const resolveForServing = Effect.fn("Attachments.resolveForServing")(
@@ -741,7 +679,8 @@ const make = Effect.gen(function* () {
               .select({
                 attachmentId: attachmentReference.attachmentId,
                 projectSlug: projectIndex.slug,
-                ticketId: attachmentReference.ticketId
+                holderKind: attachmentReference.holderKind,
+                holderId: attachmentReference.holderId
               })
               .from(attachmentReference)
               .innerJoin(
@@ -778,11 +717,17 @@ const make = Effect.gen(function* () {
     )
 
     const byAttachment = new Map<string, Array<AttachmentTicketRef>>()
+    const projectImages = new Set<string>()
     for (const reference of references) {
+      if (reference.holderKind === "project_image") {
+        projectImages.add(reference.attachmentId)
+        continue
+      }
+      if (reference.holderKind !== "ticket") continue
       const target = byAttachment.get(reference.attachmentId)
       const entry = {
         projectSlug: reference.projectSlug,
-        ticketId: reference.ticketId
+        ticketId: reference.holderId
       }
       if (target) target.push(entry)
       else byAttachment.set(reference.attachmentId, [entry])
@@ -793,7 +738,8 @@ const make = Effect.gen(function* () {
         toAttachmentRow(
           item.row,
           item.projectSlug,
-          byAttachment.get(item.row.id) ?? []
+          byAttachment.get(item.row.id) ?? [],
+          projectImages.has(item.row.id)
         )
       ),
       total: counted[0]?.total ?? 0
@@ -862,13 +808,18 @@ const make = Effect.gen(function* () {
     const row = rows[0]?.attachment
     if (!row) return yield* new NotFound()
     if (!isAttachmentDeletable(row)) return yield* new Forbidden()
-    const bannerRefs = yield* db
-      .select()
-      .from(projectImageReference)
-      .where(eq(projectImageReference.attachmentId, row.id))
+    const projectImageRefs = yield* db
+      .select({ attachmentId: attachmentReference.attachmentId })
+      .from(attachmentReference)
+      .where(
+        and(
+          eq(attachmentReference.attachmentId, row.id),
+          eq(attachmentReference.holderKind, "project_image")
+        )
+      )
       .limit(1)
       .pipe(Effect.orDie)
-    if (bannerRefs.length > 0) return yield* new Forbidden()
+    if (projectImageRefs.length > 0) return yield* new Forbidden()
 
     const connection = yield* orgStorage.requireConnection(orgSlug)
 
@@ -885,43 +836,31 @@ const make = Effect.gen(function* () {
 
     if (claimed.length === 0) return yield* new Forbidden()
 
-    yield* deleteObjectIfUnshared(connection, row).pipe(
+    return yield* deleteObjectIfUnshared(connection, row).pipe(
       Effect.catchTag("S3Unavailable", (error) =>
         Effect.fail(mapS3Unavailable(error))
       )
     )
   })
 
-  const reconcileTicket = Effect.fn("Attachments.reconcileTicket")(function* (
+  const reconcile = Effect.fn("Attachments.reconcile")(function* (
     orgSlug: string,
     slug: string,
-    ticketId: string,
-    body: string
+    holder: AttachmentHolder,
+    markdown: string
   ) {
     return yield* Effect.gen(function* () {
-      const referenced = new Set(
-        extractAttachmentRefs(body)
-          .filter((ref) => ref.orgSlug === orgSlug)
-          .map((ref) => ref.id)
-      )
-
-      const [{ projectId, existing }, known] = yield* Effect.all(
+      const referenced = [
+        ...new Set(
+          extractAttachmentRefs(markdown)
+            .filter((ref) => ref.orgSlug === orgSlug)
+            .map((ref) => ref.id)
+        )
+      ]
+      const [{ id: projectId }, known] = yield* Effect.all(
         [
-          Effect.gen(function* () {
-            const { id: projectId } = yield* projectInOrg(db, orgSlug, slug)
-            const existing = yield* db
-              .select({ attachmentId: attachmentReference.attachmentId })
-              .from(attachmentReference)
-              .where(
-                and(
-                  eq(attachmentReference.projectId, projectId),
-                  eq(attachmentReference.ticketId, ticketId)
-                )
-              )
-              .pipe(Effect.orDie)
-            return { projectId, existing }
-          }),
-          referenced.size === 0
+          projectInOrg(db, orgSlug, slug),
+          referenced.length === 0
             ? Effect.succeed([])
             : db
                 .select({ id: attachmentIndex.id })
@@ -929,122 +868,19 @@ const make = Effect.gen(function* () {
                 .where(
                   and(
                     eq(attachmentIndex.orgSlug, orgSlug),
-                    inArray(attachmentIndex.id, [...referenced])
+                    inArray(attachmentIndex.id, referenced)
                   )
                 )
                 .pipe(Effect.orDie)
         ],
         { concurrency: 2 }
       )
-
-      const plan = planReferences({
-        referenced: new Set(known.map((row) => row.id)),
-        existing: existing.map((row) => row.attachmentId)
-      })
-
-      if (plan.toRemove.length > 0) {
-        yield* db
-          .delete(attachmentReference)
-          .where(
-            and(
-              eq(attachmentReference.projectId, projectId),
-              eq(attachmentReference.ticketId, ticketId),
-              inArray(attachmentReference.attachmentId, plan.toRemove)
-            )
-          )
-          .pipe(Effect.orDie)
-      }
-
-      if (plan.toAdd.length > 0) {
-        yield* db
-          .insert(attachmentReference)
-          .values(
-            plan.toAdd.map((attachmentId) => ({
-              attachmentId,
-              projectId,
-              ticketId
-            }))
-          )
-          .onConflictDoNothing()
-          .pipe(Effect.orDie)
-      }
-
-      const touched = [...new Set([...plan.toAdd, ...plan.toRemove])]
-      if (touched.length === 0) return
-
-      const [counts, rows] = yield* Effect.all(
-        [
-          db
-            .select({
-              attachmentId: attachmentReference.attachmentId,
-              references: sql<number>`count(*)::int`
-            })
-            .from(attachmentReference)
-            .where(inArray(attachmentReference.attachmentId, touched))
-            .groupBy(attachmentReference.attachmentId)
-            .pipe(Effect.orDie),
-          db
-            .select({
-              id: attachmentIndex.id,
-              status: attachmentIndex.status
-            })
-            .from(attachmentIndex)
-            .where(inArray(attachmentIndex.id, touched))
-            .pipe(Effect.orDie)
-        ],
-        { concurrency: 2 }
+      yield* setReferences(
+        db,
+        projectId,
+        holder,
+        known.map((row) => row.id)
       )
-
-      const statuses = planStatuses({
-        rows,
-        referenceCounts: new Map(
-          counts.map((row) => [row.attachmentId, row.references])
-        )
-      })
-
-      const now = yield* DateTime.nowAsDate
-
-      const hasReference = sql`(exists (select 1 from ${attachmentReference} where ${attachmentReference.attachmentId} = ${attachmentIndex.id}) or exists (select 1 from ${projectImageReference} where ${projectImageReference.attachmentId} = ${attachmentIndex.id}))`
-
-      if (statuses.toOrphan.length > 0) {
-        yield* db
-          .update(attachmentIndex)
-          .set({ status: "orphaned", orphanedAt: now })
-          .where(
-            and(
-              inArray(attachmentIndex.id, statuses.toOrphan),
-              eq(attachmentIndex.status, "live"),
-              sql`not ${hasReference}`
-            )
-          )
-          .pipe(Effect.orDie)
-      }
-
-      if (statuses.toLive.length > 0) {
-        yield* db
-          .update(attachmentIndex)
-          .set({ ticketId })
-          .where(
-            and(
-              inArray(attachmentIndex.id, statuses.toLive),
-              eq(attachmentIndex.status, "orphaned"),
-              eq(attachmentIndex.projectId, projectId),
-              isNull(attachmentIndex.ticketId)
-            )
-          )
-          .pipe(Effect.orDie)
-        yield* db
-          .update(attachmentIndex)
-          .set({ status: "live", orphanedAt: null })
-          .where(
-            and(
-              inArray(attachmentIndex.id, statuses.toLive),
-              eq(attachmentIndex.status, "orphaned"),
-              hasReference
-            )
-          )
-          .pipe(Effect.orDie)
-      }
     }).pipe(
       Effect.catchCause((cause) =>
         Effect.logError("attachment reconciliation failed", cause)
@@ -1064,35 +900,7 @@ const make = Effect.gen(function* () {
         .from(attachmentReference)
         .where(eq(attachmentReference.projectId, projectId))
         .pipe(Effect.orDie)
-      const images = yield* db
-        .select({ id: projectImageReference.attachmentId })
-        .from(projectImageReference)
-        .where(eq(projectImageReference.projectId, projectId))
-        .pipe(Effect.orDie)
-      return [
-        ...new Set([...uploaded, ...referenced, ...images].map((row) => row.id))
-      ]
-    })
-
-  const orphanUnreferenced = (orgSlug: string, ids: ReadonlyArray<string>) =>
-    Effect.gen(function* () {
-      if (ids.length === 0) return 0
-      const now = yield* DateTime.nowAsDate
-      const hasReference = sql`(exists (select 1 from ${attachmentReference} where ${attachmentReference.attachmentId} = ${attachmentIndex.id}) or exists (select 1 from ${projectImageReference} where ${projectImageReference.attachmentId} = ${attachmentIndex.id}))`
-      const orphaned = yield* db
-        .update(attachmentIndex)
-        .set({ status: "orphaned", orphanedAt: now })
-        .where(
-          and(
-            eq(attachmentIndex.orgSlug, orgSlug),
-            eq(attachmentIndex.status, "live"),
-            sql`not ${hasReference}`,
-            inArray(attachmentIndex.id, [...ids])
-          )
-        )
-        .returning({ id: attachmentIndex.id })
-        .pipe(Effect.orDie)
-      return orphaned.length
+      return [...new Set([...uploaded, ...referenced].map((row) => row.id))]
     })
 
   const orphanProject = Effect.fn("Attachments.orphanProject")(function* <E, R>(
@@ -1120,7 +928,8 @@ const make = Effect.gen(function* () {
         })
       )
       .pipe(Effect.catchTag("SqlError", Effect.die))
-    const orphaned = yield* orphanUnreferenced(orgSlug, ids).pipe(
+    const orphaned = yield* refreshLiveness(db, ids).pipe(
+      Effect.map((result) => result.orphaned),
       Effect.catchCause((cause) =>
         Effect.as(
           Effect.logError("orphaning project attachments failed", cause),
@@ -1192,7 +1001,10 @@ const make = Effect.gen(function* () {
                 eq(attachmentIndex.id, row.id),
                 eq(attachmentIndex.status, row.status),
                 outsideHiddenProject,
-                sql`not exists (select 1 from ${projectImageReference} where ${projectImageReference.attachmentId} = ${attachmentIndex.id})`
+                or(
+                  eq(attachmentIndex.status, "pending"),
+                  sql`not ${isReferenced}`
+                )
               )
             )
             .returning({ id: attachmentIndex.id })
@@ -1404,7 +1216,7 @@ const make = Effect.gen(function* () {
     commit,
     storeBytes,
     resolveForServing,
-    reconcileTicket,
+    reconcile,
     orphanProject,
     listForOrg,
     summarizeForOrg,
