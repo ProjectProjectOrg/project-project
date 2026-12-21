@@ -3,6 +3,7 @@ import { createYDoc, YCollabExtension } from "@lexical/y"
 import { DOC_SCHEMA_VERSION } from "@pp/editor-schema/doc-nodes"
 import type { DocRoomSnapshot } from "@pp/shared"
 import { LexicalEditor } from "@pp/ui/editor/lexical-editor"
+import { $selectDocumentEnd } from "@pp/ui/editor/line-after"
 import { MAKE_TICKET_COMMAND } from "@pp/ui/editor/make-ticket"
 import { useHotkey } from "@tanstack/react-hotkeys"
 import { $getRoot, type LexicalEditor as LexicalEditorType } from "lexical"
@@ -233,7 +234,7 @@ function RoomEditor({
         onMouseDown={(event) => {
           if (editor === null || !editor.isEditable()) return
           event.preventDefault()
-          editor.update(() => $getRoot().selectEnd())
+          editor.update($selectDocumentEnd)
           editor.focus()
         }}
       />

@@ -41,14 +41,18 @@ import {
 } from "react"
 import { flushSync } from "react-dom"
 
+import { BlockStartBackspaceExtension } from "../editor/block-start-backspace-extension"
 import { CaretRevealPlugin } from "../editor/caret-reveal-plugin"
 import { ChecklistClickExtension } from "../editor/checklist-click-extension"
 import { ChecklistShortcutExtension } from "../editor/checklist-markdown"
 import { CodeHighlightExtension } from "../editor/code-highlight"
+import { CollabUndoStepsPlugin } from "../editor/collab-undo-steps-plugin"
 import { FormattingToolbarPlugin } from "../editor/formatting-toolbar"
 import { HorizontalRuleShortcutExtension } from "../editor/horizontal-rule"
 import { InlineCodeExitExtension } from "../editor/inline-code-exit-extension"
+import { CodeExitExtension } from "../editor/line-after"
 import { LinePlaceholderPlugin } from "../editor/line-placeholder-plugin"
+import { LinkPasteExtension } from "../editor/link-paste-extension"
 import { ListTabExtension } from "../editor/list-tab-extension"
 import { registerMarkdownPaste } from "../editor/markdown-paste"
 import { SubmitShortcutPlugin } from "../editor/submit-shortcut-plugin"
@@ -244,6 +248,9 @@ export const bodyEditorExtension = ({
       MdastShortcutsExtension,
       ListTabExtension,
       InlineCodeExitExtension,
+      BlockStartBackspaceExtension,
+      CodeExitExtension,
+      LinkPasteExtension,
       configExtension(ClickableLinkExtension, {
         newTab: true,
         disabled: false
@@ -519,6 +526,7 @@ export function LexicalEditor({
               mode="basic"
             />
           )}
+          {collab !== undefined && <CollabUndoStepsPlugin />}
           {collab === undefined ? (
             <OnChangePlugin
               onChange={(editorState, editor) => {

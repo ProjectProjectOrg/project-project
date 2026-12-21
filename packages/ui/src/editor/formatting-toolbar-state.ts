@@ -3,7 +3,7 @@ import { $isLinkNode } from "@lexical/link"
 import { $isListNode, ListNode } from "@lexical/list"
 import { $isHeadingNode, $isQuoteNode } from "@lexical/rich-text"
 import { $isTableCellNode, $isTableSelection } from "@lexical/table"
-import { $getNearestNodeOfType } from "@lexical/utils"
+import { $getNearestNodeOfType, IS_APPLE } from "@lexical/utils"
 import {
   $getSelection,
   $isParagraphNode,
@@ -175,3 +175,11 @@ export const TOOLBAR_SHORTCUT = "Alt+F10"
 
 export const isToolbarShortcut = (event: globalThis.KeyboardEvent) =>
   event.altKey && event.key === "F10"
+
+export const isLinkShortcut = (event: globalThis.KeyboardEvent) =>
+  event.key.toLowerCase() === "k" &&
+  (IS_APPLE
+    ? event.metaKey && !event.ctrlKey
+    : event.ctrlKey && !event.metaKey) &&
+  !event.shiftKey &&
+  !event.altKey
