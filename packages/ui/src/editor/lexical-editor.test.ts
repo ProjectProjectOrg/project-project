@@ -802,6 +802,7 @@ describe("bodyEditorExtension", () => {
         editable: true,
         autoFocus: false,
         uploads: true,
+        blockHandles: false,
         mode: undefined
       })
     )
@@ -822,6 +823,7 @@ describe("bodyEditorExtension", () => {
         editable: true,
         autoFocus: false,
         uploads: true,
+        blockHandles: false,
         mode: undefined
       })
     )

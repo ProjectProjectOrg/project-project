@@ -43,11 +43,12 @@ import { flushSync } from "react-dom"
 
 import { BlockStartBackspaceExtension } from "../editor/block-start-backspace-extension"
 import { CaretRevealPlugin } from "../editor/caret-reveal-plugin"
+import { CaretSkipExtension } from "../editor/caret-skip-extension"
 import { ChecklistClickExtension } from "../editor/checklist-click-extension"
 import { ChecklistShortcutExtension } from "../editor/checklist-markdown"
 import { CodeHighlightExtension } from "../editor/code-highlight"
-import { CollabUndoStepsPlugin } from "../editor/collab-undo-steps-plugin"
-import { DocBlocksPlugin } from "../editor/doc-blocks/doc-blocks-plugin"
+import { CollabUndoStepsExtension } from "../editor/collab-undo-steps-extension"
+import { DocBlocksExtension } from "../editor/doc-blocks/doc-blocks-extension"
 import { FormattingToolbarPlugin } from "../editor/formatting-toolbar"
 import { HorizontalRuleShortcutExtension } from "../editor/horizontal-rule"
 import { InlineCodeExitExtension } from "../editor/inline-code-exit-extension"
@@ -208,6 +209,7 @@ export const bodyEditorExtension = ({
   editable,
   autoFocus,
   uploads,
+  blockHandles,
   mode
 }: Readonly<{
   markdown: string
@@ -215,6 +217,7 @@ export const bodyEditorExtension = ({
   editable: boolean
   autoFocus: NonNullable<LexicalEditorProps["autoFocus"]>
   uploads: boolean
+  blockHandles: boolean
   mode: EditorBlocks["mode"] | undefined
 }>) =>
   defineExtension({
@@ -247,6 +250,8 @@ export const bodyEditorExtension = ({
         syncedBlock: (node) => <SyncedBlockView node={node} />
       }),
       collab ? yCollab(collab) : HistoryExtension,
+      ...(collab ? [CollabUndoStepsExtension] : []),
+      ...(blockHandles ? [DocBlocksExtension] : []),
       ChecklistClickExtension,
       ChecklistShortcutExtension,
       MdastShortcutsExtension,
@@ -254,6 +259,7 @@ export const bodyEditorExtension = ({
       InlineCodeExitExtension,
       BlockStartBackspaceExtension,
       CodeExitExtension,
+      CaretSkipExtension,
       LinkPasteExtension,
       configExtension(ClickableLinkExtension, {
         newTab: true,
@@ -305,6 +311,7 @@ export function LexicalEditor({
       editable,
       autoFocus,
       uploads: attachments !== undefined,
+      blockHandles,
       mode: blocks?.mode
     })
   )
@@ -531,8 +538,6 @@ export function LexicalEditor({
               mode="basic"
             />
           )}
-          {collab !== undefined && <CollabUndoStepsPlugin />}
-          {blockHandles && <DocBlocksPlugin />}
           {collab === undefined ? (
             <OnChangePlugin
               onChange={(editorState, editor) => {

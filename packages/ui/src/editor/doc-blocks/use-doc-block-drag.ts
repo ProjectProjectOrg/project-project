@@ -16,6 +16,7 @@ import {
 
 import type { BlockSelection } from "./doc-block-selection"
 import { $docBlocks, $docBlocksByKey, $placeDocBlocks } from "./doc-blocks"
+import type { DocBlocks } from "./doc-blocks-extension"
 
 // How far the pointer moves before a press on the grip becomes a drag.
 const DRAG_DISTANCE = 4
@@ -76,11 +77,13 @@ function $dropTargets(listItems: boolean, dragged: ReadonlySet<NodeKey>) {
 export function useDocBlockDrag({
   editor,
   host,
-  selection
+  selection,
+  pin
 }: Readonly<{
   editor: LexicalEditor
   host: HTMLElement | null
   selection: BlockSelection
+  pin: DocBlocks["pin"]
 }>) {
   const [indicator, setIndicator] = useState<Indicator | null>(null)
   const press = useRef<Press | null>(null)
@@ -93,11 +96,13 @@ export function useDocBlockDrag({
         element.removeAttribute("data-block-dragging")
       })
       press.current = null
+      pin(false)
       setIndicator(null)
     }
 
     const begin = (current: Press) => {
       current.active = true
+      pin(true)
       for (const key of current.keys)
         editor.getElementByKey(key)?.setAttribute("data-block-dragging", "")
     }
@@ -230,5 +235,5 @@ export function useDocBlockDrag({
     }
 
     return { start, indicator, active }
-  }, [editor, host, selection, indicator, active])
+  }, [editor, host, selection, pin, indicator, active])
 }

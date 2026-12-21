@@ -1,19 +1,22 @@
-import { getExtensionDependencyFromEditor } from "@lexical/extension"
-import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
 import { mergeRegister } from "@lexical/utils"
 import { YCollabExtension } from "@lexical/y"
-import { COMMAND_PRIORITY_CRITICAL, KEY_ENTER_COMMAND } from "lexical"
-import { useEffect } from "react"
+import {
+  COMMAND_PRIORITY_CRITICAL,
+  KEY_ENTER_COMMAND,
+  defineExtension
+} from "lexical"
 
 // Yjs merges every edit made less than half a second apart into one undo
 // step, so a paragraph typed in one go undoes all at once. Like the editor's
 // own history, a new line or a caret moved elsewhere starts a new step.
-export function CollabUndoStepsPlugin() {
-  const [editor] = useLexicalComposerContext()
-  useEffect(() => {
-    const undo = getExtensionDependencyFromEditor(editor, YCollabExtension)
-      .output.collab.binding.undoManager
-    if (undo === null) return undefined
+export const CollabUndoStepsExtension = defineExtension({
+  name: "@pp/collab-undo-steps",
+  dependencies: [YCollabExtension],
+  // The binding makes its undo manager when it starts, after registration.
+  afterRegistration: (editor, _config, state) => {
+    const undo =
+      state.getDependency(YCollabExtension).output.collab.binding.undoManager
+    if (undo === null) return () => {}
     return mergeRegister(
       editor.registerCommand(
         KEY_ENTER_COMMAND,
@@ -29,6 +32,5 @@ export function CollabUndoStepsPlugin() {
           undo.stopCapturing()
       })
     )
-  }, [editor])
-  return null
-}
+  }
+})

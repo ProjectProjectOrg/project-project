@@ -74,7 +74,6 @@ export function createBlockSelection(editor: LexicalEditor) {
   // The block Shift+arrows extend from.
   let anchor: NodeKey | null = null
   let marked: HTMLElement[] = []
-  const listeners = new Set<() => void>()
 
   const paint = () => {
     for (const element of marked) element.removeAttribute(ATTRIBUTE)
@@ -91,7 +90,6 @@ export function createBlockSelection(editor: LexicalEditor) {
     keys = next
     anchor = next.length === 0 ? null : (from ?? next[0] ?? null)
     paint()
-    for (const listener of listeners) listener()
   }
 
   const clear = () => {
@@ -150,6 +148,7 @@ export function createBlockSelection(editor: LexicalEditor) {
   }
 
   const $onKeyDown = (event: KeyboardEvent) => {
+    if (!editor.isEditable()) return false
     if (keys.length === 0) return $onCaretKey(event)
     const handled = (run: () => void) => {
       event.preventDefault()
@@ -215,7 +214,8 @@ export function createBlockSelection(editor: LexicalEditor) {
         KEY_ESCAPE_COMMAND,
         () => {
           const selection = $getSelection()
-          if (!$isRangeSelection(selection)) return false
+          if (!$isRangeSelection(selection) || !editor.isEditable())
+            return false
           // An open typeahead menu (slash, mentions) takes Escape itself.
           if (editor.getRootElement()?.hasAttribute("aria-controls"))
             return false
@@ -249,10 +249,6 @@ export function createBlockSelection(editor: LexicalEditor) {
     set,
     $select,
     $ordered,
-    register,
-    subscribe: (listener: () => void) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    }
+    register
   }
 }
