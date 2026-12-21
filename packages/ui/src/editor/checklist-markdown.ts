@@ -1,4 +1,5 @@
 import {
+  $createListItemNode,
   $createListNode,
   $isListItemNode,
   $isListNode,
@@ -9,13 +10,16 @@ import {
   $copyNode,
   $getNodeByKey,
   $getSelection,
+  $isParagraphNode,
   $isRangeSelection,
+  $isRootNode,
   $isTextNode,
   COLLABORATION_TAG,
   HISTORIC_TAG,
   defineExtension,
   type LexicalEditor,
-  type LexicalNode
+  type LexicalNode,
+  type ParagraphNode
 } from "lexical"
 
 const TYPED_TASK_MARKER = /^\[([ xX])?\]\s$/
@@ -58,18 +62,36 @@ export function $convertToChecklistItem(item: ListItemNode, checked: boolean) {
   if (list.isEmpty()) list.remove()
 }
 
+// A line of text becomes a task of the checklist right above it, or of a
+// new one.
+function $paragraphToChecklistItem(paragraph: ParagraphNode, checked: boolean) {
+  const item = $createListItemNode(checked).append(...paragraph.getChildren())
+  const previous = paragraph.getPreviousSibling()
+  if ($isListNode(previous) && previous.getListType() === "check") {
+    previous.append(item)
+    paragraph.remove()
+  } else paragraph.replace($createListNode("check").append(item))
+  return item
+}
+
+// A marker opens a bullet or a top-level line of text.
+function $markable(
+  node: LexicalNode | null
+): node is ListItemNode | ParagraphNode {
+  if ($isParagraphNode(node)) return $isRootNode(node.getParent())
+  const list = node?.getParent()
+  return (
+    $isListItemNode(node) &&
+    $isListNode(list) &&
+    list.getListType() === "bullet"
+  )
+}
+
 function $typedTaskMarker(key: string, offset: number) {
   const text = $getNodeByKey(key)
   if (!$isTextNode(text) || text.hasFormat("code")) return null
   const item = text.getParent()
-  const list = item?.getParent()
-  if (
-    !$isListItemNode(item) ||
-    !$isListNode(list) ||
-    list.getListType() !== "bullet" ||
-    item.getFirstChild() !== text
-  )
-    return null
+  if (!$markable(item) || item.getFirstChild() !== text) return null
   const match = TYPED_TASK_MARKER.exec(text.getTextContent().slice(0, offset))
   if (match === null) return null
   return { text, item, checked: match[1] === "x" || match[1] === "X" }
@@ -78,9 +100,11 @@ function $typedTaskMarker(key: string, offset: number) {
 function $applyTypedTaskMarker(key: string, offset: number) {
   const marker = $typedTaskMarker(key, offset)
   if (marker === null) return
-  const { text, item, checked } = marker
+  const { text, checked } = marker
   const rest = text.getTextContent().slice(offset)
-  $convertToChecklistItem(item, checked)
+  let { item } = marker
+  if ($isParagraphNode(item)) item = $paragraphToChecklistItem(item, checked)
+  else $convertToChecklistItem(item, checked)
   if (rest === "") {
     text.remove()
     item.select(0, 0)

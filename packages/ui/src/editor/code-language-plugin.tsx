@@ -188,7 +188,7 @@ export function CodeLanguagePlugin() {
       data-code-language=""
       // The block's own fill behind the picker, fading in from the left, so
       // a long line runs under it instead of through it.
-      className="absolute z-10 rounded-r-[14px] bg-[linear-gradient(to_right,transparent,var(--surface-2)_1.25rem)] pl-5 corner-squircle"
+      className="absolute z-10 rounded-r-[14px] bg-[linear-gradient(to_right,transparent,var(--code-surface,var(--surface-2))_1.25rem)] pl-5 corner-squircle"
       style={{ top: placed.top, right: placed.right }}
       // Keep the editor's selection while using the picker.
       onMouseDown={(event) => event.preventDefault()}

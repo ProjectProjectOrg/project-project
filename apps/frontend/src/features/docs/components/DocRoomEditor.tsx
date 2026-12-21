@@ -208,7 +208,9 @@ function RoomEditor({
         if (editor !== null && toTitle(editor, event.nativeEvent))
           event.preventDefault()
       }}
-      className="relative flex min-w-0 flex-1 flex-col py-2"
+      // The doc sits on --surface-2, the code blocks' own surface: they
+      // take the one below it to show.
+      className="relative flex min-w-0 flex-1 flex-col py-2 [--code-surface:var(--surface-1)]"
     >
       {status.kind === "offline" ? (
         <p className="mb-2 text-caption text-muted-foreground">

@@ -163,7 +163,8 @@
   -webkit-box-decoration-break: clone;
 }
 /* Code blocks, the editor's and read-only Markdown's, look like the
-   gallery's: a 20px squircle on --surface-2, Geist Mono at 12 on 22px lines,
+   gallery's: a 20px squircle on --surface-2 (--code-surface, for a page
+   that is --surface-2 itself), Geist Mono at 12 on 22px lines,
    and line numbers in a 31px gutter at 65% ink. The editor's comes from
    Lexical (data-gutter), the read view's from markdown-code-block.tsx. It
    bleeds 4px past the text on both sides: its big
@@ -180,7 +181,7 @@
   line-height: 22px;
   letter-spacing: 0;
   color: var(--foreground);
-  background: var(--surface-2);
+  background: var(--code-surface, var(--surface-2));
   border: 0;
   box-shadow: none;
   border-radius: 20px;

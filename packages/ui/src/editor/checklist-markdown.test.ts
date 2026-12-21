@@ -151,3 +151,18 @@ describe("typing a task marker into a bullet", () => {
     expect(listTypes(editor)).toEqual(["bullet"])
   })
 })
+
+describe("typing a task marker at the start of a line", () => {
+  it("turns the line into a task, joining the checklist above", () => {
+    const editor = editorWith("- [ ] one\n\nx")
+    editor.update(
+      () => {
+        $getRoot().getAllTextNodes().at(-1)?.setTextContent("[]")
+      },
+      { discrete: true }
+    )
+    typeInto(editor, "[]", " two")
+    expect(listTypes(editor)).toEqual(["check"])
+    expect(markdownOf(editor)).toBe("- [ ] one\n- [ ] two")
+  })
+})
