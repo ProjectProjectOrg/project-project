@@ -49,6 +49,7 @@ export function Row({
         "group/reveal border-b border-border transition-colors hover:surface-lit",
         only && "cursor-pointer"
       )}
+      tabIndex={only ? 0 : undefined}
       onKeyDown={(event) => {
         if (
           only &&

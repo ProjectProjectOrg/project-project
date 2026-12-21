@@ -126,7 +126,8 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
     destinationScope = destination,
     groups = FakeGroups,
     library: Layer.Layer<Library.Library> = PassthroughLibrary,
-    attachments = makeFakeAttachments()
+    attachments = makeFakeAttachments(),
+    history: ReadonlyArray<string> = []
   ) => {
     const docs = makeFakeTicketDocs([])
     const put = (document: TicketDocs.TicketDocument) =>
@@ -171,7 +172,7 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
       Layer.provide(accessLayer({ projects: [source, destinationScope] })),
       Layer.provide(library),
       Layer.provide(Layer.succeed(TicketDocs.TicketDocs, service)),
-      Layer.provideMerge(recordingActivityLayer(recorded, userId)),
+      Layer.provideMerge(recordingActivityLayer(recorded, userId, history)),
       Layer.provide(attachments),
       Layer.provide(makeFakeFigmaLinks()),
       Layer.provide(
@@ -537,9 +538,9 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
     }
   )
   it.effect(
-    "takes along the images only the moved ticket uses and leaves shared ones behind",
+    "takes along the images only the moved ticket uses, including in its history, and leaves shared ones behind",
     () => {
-      const [only, shared] = [ulid(), ulid()]
+      const [only, past, shared] = [ulid(), ulid(), ulid()]
       const image = (id: string) => `![](/api/attachments/${orgId}/${id})`
       const referenceInDestination = makeFakeAttachments({
         reconcile: (_org, projectSlug, holder, markdown) =>
@@ -560,7 +561,8 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
         destination,
         FakeGroups,
         PassthroughLibrary,
-        referenceInDestination
+        referenceInDestination,
+        [image(past)]
       )
       put(
         makeTicketDocument("T-1", {
@@ -572,14 +574,14 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
         Effect.gen(function* () {
           yield* Effect.promise(() =>
             pool.query(
-              "INSERT INTO attachment_index (id, organization_id, org_slug, project_id, object_key, filename, content_type, byte_size, status, uploaded_by) VALUES ($1, $3, $3, $4, $1, 'a.png', 'image/png', 1, 'live', $5), ($2, $3, $3, $4, $2, 'b.png', 'image/png', 1, 'live', $5)",
-              [only, shared, orgId, sourceId, userId]
+              "INSERT INTO attachment_index (id, organization_id, org_slug, project_id, object_key, filename, content_type, byte_size, status, uploaded_by) VALUES ($1, $3, $3, $4, $1, 'a.png', 'image/png', 1, 'live', $5), ($2, $3, $3, $4, $2, 'b.png', 'image/png', 1, 'live', $5), ($6, $3, $3, $4, $6, 'c.png', 'image/png', 1, 'live', $5)",
+              [only, shared, orgId, sourceId, userId, past]
             )
           )
           yield* Effect.promise(() =>
             pool.query(
-              "INSERT INTO attachment_reference (attachment_id, project_id, holder_kind, holder_id) VALUES ($1, $3, 'ticket', 'T-1'), ($2, $3, 'ticket', 'T-1'), ($2, $3, 'doc', 'guide')",
-              [only, shared, sourceId]
+              "INSERT INTO attachment_reference (attachment_id, project_id, holder_kind, holder_id) VALUES ($1, $3, 'ticket', 'T-1'), ($2, $3, 'ticket', 'T-1'), ($2, $3, 'doc', 'guide'), ($4, $3, 'ticket', 'T-1')",
+              [only, shared, sourceId, past]
             )
           )
           const commands = yield* TicketCommands.TicketCommands
@@ -587,12 +589,16 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
           const rows = yield* Effect.promise(() =>
             pool.query<{ id: string; project_id: string }>(
               "SELECT id, project_id FROM attachment_index WHERE id = ANY($1)",
-              [[only, shared]]
+              [[only, past, shared]]
             )
           )
           expect(
             Object.fromEntries(rows.rows.map((row) => [row.id, row.project_id]))
-          ).toEqual({ [only]: destinationId, [shared]: sourceId })
+          ).toEqual({
+            [only]: destinationId,
+            [past]: destinationId,
+            [shared]: sourceId
+          })
         })
       )
     }

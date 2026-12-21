@@ -2054,7 +2054,7 @@ const make = Effect.gen(function* () {
           const created: Array<TicketDocs.TicketDocument> = []
           yield* Effect.forEach(
             documents,
-            (document) =>
+            (document, index) =>
               ticketDocs
                 .create(
                   orgSlug,
@@ -2065,15 +2065,27 @@ const make = Effect.gen(function* () {
                       Effect.andThen(
                         Effect.all(
                           [
-                            attachments.reconcile(
-                              orgSlug,
-                              destination.slug,
-                              { kind: "ticket", id: persisted.id },
-                              ticketFileBody(
-                                persisted.body,
-                                persisted.commentsRegion
+                            ticketActivity
+                              .descriptionSnapshotTexts(
+                                source,
+                                moved[index].from
                               )
-                            ),
+                              .pipe(
+                                Effect.flatMap((snapshots) =>
+                                  attachments.reconcile(
+                                    orgSlug,
+                                    destination.slug,
+                                    { kind: "ticket", id: persisted.id },
+                                    [
+                                      ticketFileBody(
+                                        persisted.body,
+                                        persisted.commentsRegion
+                                      ),
+                                      ...snapshots
+                                    ].join("\n\n")
+                                  )
+                                )
+                              ),
                             figmaLinks.reconcileTicket(
                               orgSlug,
                               destination.slug,

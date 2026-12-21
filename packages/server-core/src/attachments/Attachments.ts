@@ -1006,7 +1006,10 @@ const make = Effect.gen(function* () {
                 eq(attachmentIndex.id, row.id),
                 eq(attachmentIndex.status, row.status),
                 outsideHiddenProject,
-                sql`not ${isReferenced}`
+                or(
+                  eq(attachmentIndex.status, "pending"),
+                  sql`not ${isReferenced}`
+                )
               )
             )
             .returning({ id: attachmentIndex.id })
