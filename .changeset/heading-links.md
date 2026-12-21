@@ -2,4 +2,4 @@
 kind: features
 area: editor
 ---
-Type `[[` and a doc's title, then `#`, to link to one of its headings. A heading's block menu copies a link to it.
+Type [[, a doc's title and # to link one of its headings, or copy a heading's link

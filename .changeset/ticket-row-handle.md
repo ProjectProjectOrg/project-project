@@ -2,4 +2,4 @@
 kind: fixes
 area: editor
 ---
-A block's handle sits on the middle of a ticket's row, or a ticket list's first row, instead of above it.
+A block's handle lines up with a ticket row instead of sitting above it
