@@ -461,29 +461,6 @@ const make = Effect.gen(function* () {
     )
   })
 
-  const orgTicketRows = (
-    scopeOf: ReadonlyMap<string, ProjectScope["Service"]>,
-    entries: ReadonlyArray<TicketIndex.TicketIndexOrgEntry>
-  ) =>
-    Effect.gen(function* () {
-      const projectIds = new Set(
-        entries.map(({ project }) => project.projectId)
-      )
-      const views = yield* gitViewsFor(
-        [...scopeOf.values()].filter((scope) => projectIds.has(scope.projectId))
-      )
-      return entries.map(
-        ({ project, entry }) =>
-          ({
-            projectSlug: project.slug,
-            ticket: indexEntryToTicket(
-              entry,
-              views.get(project.projectId) ?? hiddenGit
-            )
-          }) satisfies OrgTicketRow
-      )
-    })
-
   const assignedScope = (userId: string, query: MyTicketsSearchQuery) =>
     Effect.map(DateTime.now, (now) => ({
       viewerId: userId,
@@ -500,16 +477,17 @@ const make = Effect.gen(function* () {
     query: MyTicketsQuery
   ) {
     const { userId } = yield* OrgScope
-    const { projects: visible, scopeOf } = yield* readableProjects
+    const { projects: visible } = yield* readableProjects
     const scope = yield* assignedScope(userId, query)
-    const [entries, counts] = yield* Effect.all(
+    const [entries, counts, views] = yield* Effect.all(
       [
         ticketIndex.assignedTo(visible, {
           ...scope,
           cursor: query.cursor,
           limit: MY_TICKETS_PAGE_SIZE + 1
         }),
-        ticketIndex.countAssignedByStatus(visible, scope)
+        ticketIndex.countAssignedByStatus(visible, scope),
+        gitViewsFor(visible)
       ],
       { concurrency: "unbounded" }
     )
@@ -520,7 +498,16 @@ const make = Effect.gen(function* () {
       id: (row) => row.entry.id,
       dir: "desc"
     })
-    const items = yield* orgTicketRows(scopeOf, page.items)
+    const items = page.items.map(
+      ({ project, entry }) =>
+        ({
+          projectSlug: project.slug,
+          ticket: indexEntryToTicket(
+            entry,
+            views.get(project.projectId) ?? hiddenGit
+          )
+        }) satisfies OrgTicketRow
+    )
     return {
       items,
       nextCursor: page.nextCursor,
@@ -561,20 +548,29 @@ const make = Effect.gen(function* () {
   const recent = Effect.fn("TicketQueries.recent")(function* () {
     const { userId } = yield* OrgScope
     const { projects: visible, scopeOf } = yield* readableProjects
-    const entries = yield* ticketIndex.touchedBy(visible, {
-      viewerId: userId,
-      gitProjectIds: [...scopeOf.values()]
-        .filter((scope) => scope.permissions.can({ github: ["read"] }))
-        .map((scope) => scope.projectId),
-      limit: RECENT_TICKETS_LIMIT
-    })
-    const rows = yield* orgTicketRows(scopeOf, entries)
+    const [entries, views] = yield* Effect.all(
+      [
+        ticketIndex.touchedBy(visible, {
+          viewerId: userId,
+          gitProjectIds: [...scopeOf.values()]
+            .filter((scope) => scope.permissions.can({ github: ["read"] }))
+            .map((scope) => scope.projectId),
+          limit: RECENT_TICKETS_LIMIT
+        }),
+        gitViewsFor(visible)
+      ],
+      { concurrency: "unbounded" }
+    )
     const actors = yield* users.findManyByIds(touchedActorIds(entries))
     const actorsById = new Map(actors.map((actor) => [actor.id, actor]))
     const viewerId = makeUserId(userId)
-    return rows.map((row, index) => ({
-      ...row,
-      activity: recentActivityOf(entries[index], viewerId, actorsById)
+    return entries.map((entry) => ({
+      projectSlug: entry.project.slug,
+      ticket: indexEntryToTicket(
+        entry.entry,
+        views.get(entry.project.projectId) ?? hiddenGit
+      ),
+      activity: recentActivityOf(entry, viewerId, actorsById)
     }))
   })
 
