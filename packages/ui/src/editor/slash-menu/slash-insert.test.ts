@@ -404,3 +404,23 @@ describe("markdown slash actions", () => {
     }
   )
 })
+
+describe("$insertBasicBlock", () => {
+  it("puts a table in place of the empty line it was asked for on", () => {
+    const editor = editorWith("Intro")
+    run(editor, () => {
+      const line = $createParagraphNode()
+      $getRoot().append(line)
+      line.select()
+      $insertBasicBlock(editor, "table")
+    })
+
+    expect(
+      read(editor, () =>
+        $getRoot()
+          .getChildren()
+          .map((node) => node.getType())
+      )
+    ).toEqual(["paragraph", "table", "paragraph"])
+  })
+})

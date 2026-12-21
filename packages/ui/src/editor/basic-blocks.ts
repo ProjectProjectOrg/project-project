@@ -16,6 +16,7 @@ import {
   $copyNode,
   $createParagraphNode,
   $getSelection,
+  $isParagraphNode,
   $isRangeSelection,
   type LexicalEditor
 } from "lexical"
@@ -185,13 +186,21 @@ export function $insertBasicBlock(
     case "divider":
       editor.dispatchCommand(INSERT_HORIZONTAL_RULE_COMMAND, undefined)
       return
-    case "table":
+    case "table": {
+      // The table goes after the line it was asked for on; an empty line
+      // left above it would read as a gap, so the table takes its place.
+      const line = $isRangeSelection(selection)
+        ? selection.anchor.getNode().getTopLevelElement()
+        : null
       editor.dispatchCommand(INSERT_TABLE_COMMAND, {
         columns: "3",
         rows: "3",
         includeHeaders: { rows: true, columns: false }
       })
+      if ($isParagraphNode(line) && line.isAttached() && line.isEmpty())
+        line.remove()
       return
+    }
     case "hint":
       $insertHint(hintText)
   }
