@@ -14,7 +14,7 @@ import {
 } from "lexical"
 import { expect, it } from "vitest"
 
-import { $removeDocBlocks } from "./doc-blocks"
+import { $duplicateDocBlocks, $removeDocBlocks } from "./doc-blocks"
 
 it("removing every item of a list removes the list and returns the next block", () => {
   const editor = buildEditorFromExtensions(
@@ -45,4 +45,39 @@ it("removing every item of a list removes the list and returns the next block", 
   )
   expect(blocks).toEqual(["paragraph:Goals", "paragraph:After"])
   expect(next).toBe("After")
+})
+
+it("duplicating a list item and a paragraph keeps the copied item in a list", () => {
+  const editor = buildEditorFromExtensions(
+    defineExtension({
+      name: "test",
+      dependencies: [RichTextExtension, ListExtension],
+      onError: (error) => {
+        throw error
+      }
+    })
+  )
+  editor.update(
+    () => {
+      const item = $createListItemNode().append($createTextNode("Fast"))
+      const after = $createParagraphNode().append($createTextNode("After"))
+      $getRoot()
+        .clear()
+        .append($createListNode("number").append(item))
+        .append(after)
+      $duplicateDocBlocks([item, after])
+    },
+    { discrete: true }
+  )
+  const blocks = editor.read(() =>
+    $getRoot()
+      .getChildren()
+      .map((block) => `${block.getType()}:${block.getTextContent()}`)
+  )
+  expect(blocks).toEqual([
+    "list:Fast",
+    "paragraph:After",
+    "list:Fast",
+    "paragraph:After"
+  ])
 })

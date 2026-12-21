@@ -1,7 +1,9 @@
 import {
   $createListItemNode,
+  $createListNode,
   $isListItemNode,
-  $isListNode
+  $isListNode,
+  type ListType
 } from "@lexical/list"
 import {
   $createParagraphNode,
@@ -92,6 +94,30 @@ export function $moveDocBlock(
   return true
 }
 
+// Puts `block` beside `anchor`. A list item only sits in a list, and any
+// other block only outside one: a list item beside another block goes into
+// a list of `listType`, and another block beside a list item goes beside
+// that item's list.
+function $putBeside(
+  block: LexicalNode,
+  anchor: LexicalNode,
+  side: "before" | "after",
+  listType: ListType
+) {
+  const put = (node: LexicalNode, beside: LexicalNode) =>
+    side === "before" ? beside.insertBefore(node) : beside.insertAfter(node)
+  if ($isListItemNode(block) && !$isListItemNode(anchor))
+    put($createListNode(listType).append(block), anchor)
+  else if (!$isListItemNode(block) && $isListItemNode(anchor))
+    put(block, anchor.getTopLevelElementOrThrow())
+  else put(block, anchor)
+}
+
+const $listTypeOf = (block: LexicalNode) => {
+  const list = block.getParent()
+  return $isListNode(list) ? list.getListType() : "bullet"
+}
+
 // Moves `blocks` (in document order) as a run, before or after `target`.
 export function $placeDocBlocks(
   blocks: ReadonlyArray<LexicalNode>,
@@ -101,8 +127,14 @@ export function $placeDocBlocks(
   let anchor = target
   blocks.forEach((block, index) => {
     if (block.is(anchor)) return
-    if (index === 0 && side === "before") anchor.insertBefore(block)
-    else anchor.insertAfter(block)
+    const from = block.getParent()
+    $putBeside(
+      block,
+      anchor,
+      index === 0 ? side : "after",
+      $listTypeOf(block)
+    )
+    if ($isListNode(from) && from.isEmpty()) from.remove()
     anchor = block
   })
 }
@@ -110,13 +142,13 @@ export function $placeDocBlocks(
 export function $duplicateDocBlocks(blocks: ReadonlyArray<LexicalNode>) {
   const last = blocks.at(-1)
   if (last === undefined) return []
-  const copies = blocks.map((block) => $deepCopy(block))
   let anchor = last
-  for (const copy of copies) {
-    anchor.insertAfter(copy)
+  return blocks.map((block) => {
+    const copy = $deepCopy(block)
+    $putBeside(copy, anchor, "after", $listTypeOf(block))
     anchor = copy
-  }
-  return copies
+    return copy
+  })
 }
 
 // Removes the blocks and returns the block to select after: the one below,
