@@ -57,3 +57,11 @@ jobs:
         env:
           PERF_THRESHOLD_SCALE: "1.5"
         run: bun apps/backend/scripts/perf/run-load.ts ci --verify-contract --check-thresholds
+
+      - name: Upload load test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-results
+          path: .benchmark-results/
+          if-no-files-found: ignore
