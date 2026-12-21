@@ -32,6 +32,7 @@ import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import { flow } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
@@ -94,8 +95,10 @@ const DocMeta = Schema.Struct({
   )
 })
 const noMeta = { createdBy: null, createdAt: null, updatedAt: null }
-const docMeta = (data: Record<string, unknown>) =>
-  Option.getOrElse(Schema.decodeUnknownOption(DocMeta)(data), () => noMeta)
+const docMeta = flow(
+  Schema.decodeUnknownOption(DocMeta),
+  Option.getOrElse(() => noMeta)
+)
 
 const isDocId = Schema.is(DocId)
 const isDocTitle = Schema.is(DocTitle)
