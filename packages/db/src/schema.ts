@@ -1343,6 +1343,59 @@ export const ticketActivity = pgTable(
   ]
 )
 
+export const ticketUserActivity = pgTable(
+  "ticket_user_activity",
+  {
+    projectId: uuid("project_id").notNull(),
+    ticketId: text("ticket_id").notNull(),
+    userId: text("user_id").notNull(),
+    lastCommentAt: timestamp("last_comment_at", { withTimezone: true }),
+    assignedEventId: uuid("assigned_event_id").references(
+      () => ticketActivity.id,
+      { onDelete: "set null" }
+    ),
+    statusEventId: uuid("status_event_id").references(() => ticketActivity.id, {
+      onDelete: "set null"
+    }),
+    nonGitStatusEventId: uuid("non_git_status_event_id").references(
+      () => ticketActivity.id,
+      { onDelete: "set null" }
+    ),
+    archived: boolean("archived").notNull().default(false),
+    ticketUpdatedAt: timestamp("ticket_updated_at", {
+      withTimezone: true
+    }).notNull(),
+    activityAt: timestamp("activity_at", { withTimezone: true }),
+    nonGitActivityAt: timestamp("non_git_activity_at", { withTimezone: true })
+  },
+  (t) => [
+    primaryKey({ columns: [t.projectId, t.ticketId, t.userId] }),
+    foreignKey({
+      name: "ticket_user_activity_ticket_fkey",
+      columns: [t.projectId, t.ticketId],
+      foreignColumns: [ticketIndex.projectId, ticketIndex.ticketId]
+    }).onDelete("cascade"),
+    index("ticket_user_activity_recent_idx")
+      .on(
+        t.userId,
+        t.projectId,
+        sql`${t.activityAt} desc nulls last`,
+        t.ticketUpdatedAt.desc(),
+        t.ticketId.desc()
+      )
+      .where(sql`${t.archived} = false`),
+    index("ticket_user_activity_recent_non_git_idx")
+      .on(
+        t.userId,
+        t.projectId,
+        sql`${t.nonGitActivityAt} desc nulls last`,
+        t.ticketUpdatedAt.desc(),
+        t.ticketId.desc()
+      )
+      .where(sql`${t.archived} = false`)
+  ]
+)
+
 export const ticketSubscription = pgTable(
   "ticket_subscription",
   {
