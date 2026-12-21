@@ -128,6 +128,8 @@
   "editor_doc_block_delete": "Delete",
   "editor_doc_block_grip_tooltip": "Drag to move, click for options",
   "editor_doc_block_turn_into": "Turn into",
+  "editor_doc_links_empty": "No docs match",
+  "editor_doc_links_heading": "Docs",
   "editor_embed_actions": "Embed actions",
   "editor_embed_remove_confirm": "Remove embed?",
   "editor_embed_remove_failed": "Couldn’t remove this embed",

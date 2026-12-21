@@ -24,6 +24,8 @@ export const editorMessages = {
   editor_doc_block_delete: m.editor_doc_block_delete,
   editor_doc_block_grip_tooltip: m.editor_doc_block_grip_tooltip,
   editor_doc_block_turn_into: m.editor_doc_block_turn_into,
+  editor_doc_links_empty: m.editor_doc_links_empty,
+  editor_doc_links_heading: m.editor_doc_links_heading,
   editor_attachment_exit_fullscreen: m.editor_attachment_exit_fullscreen,
   editor_attachment_expand: m.editor_attachment_expand,
   editor_attachment_format_generic: m.editor_attachment_format_generic,

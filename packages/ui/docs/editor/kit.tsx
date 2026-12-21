@@ -187,6 +187,10 @@ const LINK_TITLES: Readonly<Record<string, string>> = {
   "https://commonmark.org/": "CommonMark: a strongly defined Markdown spec"
 }
 
+const SAMPLE_DOCS = ["Roadmap", "Release checklist", "Onboarding"].map(
+  (title, index) => ({ id: `doc-${index}`, title, href: `#doc-${index}` })
+)
+
 const SampleMentionSearch: EditorServices["MentionSearch"] = ({
   query,
   children
@@ -272,6 +276,14 @@ export const SAMPLE_SERVICES: EditorServices = {
       title: LINK_TITLES[url] ?? null,
       favicon: { kind: "fallback", cached: true }
     }),
+  DocLinks: ({ query, children }) =>
+    children(
+      query === null
+        ? []
+        : SAMPLE_DOCS.filter((doc) =>
+            doc.title.toLowerCase().includes(query.toLowerCase())
+          )
+    ),
   AttachmentUpload: ({ children }) => children(uploadLocally),
   FigmaLinks: ({ children }) =>
     children({ links: FIGMA_LINKS, refresh: () => undefined }),

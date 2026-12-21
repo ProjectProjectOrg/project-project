@@ -21,6 +21,8 @@ const en = {
   editor_doc_block_delete: "Delete",
   editor_doc_block_grip_tooltip: "Drag to move, click for options",
   editor_doc_block_turn_into: "Turn into",
+  editor_doc_links_empty: "No docs match",
+  editor_doc_links_heading: "Docs",
   editor_attachment_actions: "Image actions",
   editor_attachment_collapse: "Collapse",
   editor_attachment_download: "Download",

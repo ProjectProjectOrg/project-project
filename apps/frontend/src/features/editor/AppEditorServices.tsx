@@ -13,6 +13,7 @@ import {
   uploadAttachment,
   uploadAttachmentRequest
 } from "@/features/attachments/atoms/attachments"
+import { docsFor, docsRequest, idleDocs } from "@/features/docs/atoms/docs"
 import {
   figmaTicketLinksAtom,
   figmaTicketLinksRequest
@@ -92,6 +93,32 @@ const MentionSearch: EditorServices["MentionSearch"] = ({
     people: { provider: people, results: peopleResults },
     tickets: { provider: tickets, results: ticketResults }
   })
+}
+
+// The scope's docs whose title holds the query, those starting with it
+// first. The list loads once "[[" is typed.
+const DocLinks: EditorServices["DocLinks"] = ({ query, children }) => {
+  const scope = useMentionScope()
+  const orgSlug = scope?.orgSlug ?? ""
+  const slug = scope?.slug ?? ""
+  const result = useAtomValue(
+    query === null || slug === ""
+      ? idleDocs
+      : docsFor(docsRequest(orgSlug, slug))
+  )
+  const docs = AsyncResult.isSuccess(result) ? result.value.docs : []
+  const needle = (query ?? "").trim().toLowerCase()
+  const at = (title: string) => title.toLowerCase().indexOf(needle)
+  return children(
+    docs
+      .filter((doc) => at(doc.title) !== -1)
+      .toSorted((a, b) => Number(at(a.title) !== 0) - Number(at(b.title) !== 0))
+      .map((doc) => ({
+        id: doc.id,
+        title: doc.title,
+        href: `${projectPath({ orgSlug, slug })}/docs/${doc.id}`
+      }))
+  )
 }
 
 const AttachmentUpload: EditorServices["AttachmentUpload"] = ({
@@ -206,6 +233,7 @@ export function AppEditorServices({
         ),
         TicketChip,
         LinkPreview,
+        DocLinks,
         AttachmentUpload,
         FigmaLinks,
         openBlockGallery: () => {

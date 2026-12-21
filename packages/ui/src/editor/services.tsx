@@ -66,6 +66,9 @@ export type TicketChipView = Readonly<{
   archived: boolean
 }>
 
+// A doc "[[" can link to.
+export type DocLink = Readonly<{ id: string; title: string; href: string }>
+
 export type EditorServices = Readonly<{
   // Follows an in-app link without a page load.
   navigate: (href: string) => void
@@ -102,6 +105,9 @@ export type EditorServices = Readonly<{
     scope: Readonly<{ orgSlug: string; slug: string }>
   ) => ReactNode
   LinkPreview: DataComponent<{ url: string }, LinkPreviewView>
+  // Docs in the mention scope's project whose title matches what follows
+  // "[[" (query null while no menu is open), best first.
+  DocLinks: DataComponent<{ query: string | null }, ReadonlyArray<DocLink>>
   AttachmentUpload: DataComponent<{ target: UploadTarget }, UploadAttachment>
   FigmaLinks: DataComponent<{ target: TicketTarget }, FigmaLinks>
   // Opens the block library (the slash menu's "Browse blocks").

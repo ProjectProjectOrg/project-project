@@ -49,6 +49,7 @@ import { ChecklistShortcutExtension } from "../editor/checklist-markdown"
 import { CodeHighlightExtension } from "../editor/code-highlight"
 import { CollabUndoStepsExtension } from "../editor/collab-undo-steps-extension"
 import { DocBlocksExtension } from "../editor/doc-blocks/doc-blocks-extension"
+import { DocLinksPlugin } from "../editor/doc-links-plugin"
 import { FormattingToolbarPlugin } from "../editor/formatting-toolbar"
 import { HorizontalRuleShortcutExtension } from "../editor/horizontal-rule"
 import { InlineCodeExitExtension } from "../editor/inline-code-exit-extension"
@@ -490,6 +491,7 @@ export function LexicalEditor({
             <EditorRefPlugin editorRef={editorRef} />
           ) : null}
           <MentionsPlugin />
+          <DocLinksPlugin />
           <TicketPastePlugin />
           {makeTicket !== undefined && (
             <MakeTicketPlugin create={makeTicket.create} />
