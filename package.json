@@ -8,24 +8,24 @@
   ],
   "type": "module",
   "scripts": {
-    "dev:backend": "turbo run dev --filter @pp/backend",
-    "dev:frontend": "turbo run dev --filter @pp/frontend",
-    "dev:gallery": "turbo run dev --filter @pp/ui",
+    "dev:backend": "bun --bun turbo run dev --filter @pp/backend",
+    "dev:frontend": "bun --bun turbo run dev --filter @pp/frontend",
+    "dev:gallery": "bun --bun turbo run dev --filter @pp/ui",
     "dev:db": "docker compose up --wait --wait-timeout 60 postgres",
     "dev:stop": "docker compose stop postgres",
-    "dev": "bun run dev:db && turbo run dev --filter @pp/backend --filter @pp/frontend --filter @pp/ui",
-    "build": "turbo run build --filter @pp/frontend",
+    "dev": "bun run dev:db && bun --bun turbo run dev --filter @pp/backend --filter @pp/frontend --filter @pp/ui",
+    "build": "bun --bun turbo run build --filter @pp/frontend",
     "test": "bun scripts/test-isolated.ts",
     "test:release": "cd .github/scripts && bun test",
     "changelog:check": "bun .github/scripts/changelog-local.ts check",
     "changelog:preview": "bun .github/scripts/changelog-local.ts preview",
     "test:migrate": "bun run --filter @pp/db db:migrate",
-    "typecheck": "turbo run typecheck",
+    "typecheck": "bun --bun turbo run typecheck",
     "lint": "bun lint --no-script --max-warnings=1364",
     "lint:fix": "bun lint --no-script --fix",
     "fmt": "bun fmt --no-script",
     "fmt:check": "bun fmt --no-script --check",
-    "prepare": "effect-tsgo patch",
+    "prepare": "bun --bun effect-tsgo patch",
     "check": "bun run fmt:check && bun run lint && bun run typecheck",
     "check:changed": "bun run fmt:check && bun run lint && bun run typecheck --affected && bun run test",
     "dev:agent": "bun --no-env-file apps/backend/scripts/dev-agent.ts",
@@ -61,8 +61,7 @@
     "bun-types": "1.5.0"
   },
   "engines": {
-    "bun": ">=1.5.0",
-    "node": "^22.18.0 || >=24.11.0"
+    "bun": ">=1.5.0"
   },
   "packageManager": "bun@1.5.0"
 }

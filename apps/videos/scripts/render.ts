@@ -34,8 +34,9 @@ if (existing.length > 0 && !force) {
 
 for (const { theme, out } of outputs) {
   execFileSync(
-    "bunx",
+    "bun",
     [
+      "--bun",
       "remotion",
       "render",
       "src/index.ts",

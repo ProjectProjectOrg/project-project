@@ -3,7 +3,6 @@
   "ui": "tui",
   "globalDependencies": [
     ".github/workflows/ci.yml",
-    ".node-version",
     ".oxfmtrc.json",
     ".oxlintrc.json",
     "bunfig.toml",

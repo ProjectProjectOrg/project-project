@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "studio": "remotion studio src/index.ts",
+    "studio": "bun --bun remotion studio src/index.ts",
     "render": "bun scripts/render.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun --bun tsc --noEmit"
   },
   "dependencies": {
     "@pp/ui": "workspace:*",

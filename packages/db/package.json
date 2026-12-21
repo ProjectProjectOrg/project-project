@@ -14,11 +14,11 @@
   },
   "scripts": {
     "typecheck": "effect-tsgo tsrs --noEmit",
-    "db:check": "drizzle-kit check",
-    "db:generate": "drizzle-kit generate",
+    "db:check": "bun --bun drizzle-kit check",
+    "db:generate": "bun --bun drizzle-kit generate",
     "db:migrate": "bun --env-file=../../.env src/migrate.ts",
-    "db:push": "drizzle-kit push",
-    "db:studio": "drizzle-kit studio"
+    "db:push": "bun --bun drizzle-kit push",
+    "db:studio": "bun --bun drizzle-kit studio"
   },
   "dependencies": {
     "@effect/sql-pg": "4.2.1",

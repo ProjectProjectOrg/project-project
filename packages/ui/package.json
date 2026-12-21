@@ -67,9 +67,9 @@
   },
   "scripts": {
     "typecheck": "effect-tsgo tsrs --noEmit",
-    "dev": "vite --config gallery/vite.config.ts",
-    "gallery": "vite --config gallery/vite.config.ts",
-    "build-gallery": "vite build --config gallery/vite.config.ts"
+    "dev": "bun --bun vite --config gallery/vite.config.ts",
+    "gallery": "bun --bun vite --config gallery/vite.config.ts",
+    "build-gallery": "bun --bun vite build --config gallery/vite.config.ts"
   },
   "dependencies": {
     "@atlaskit/pragmatic-drag-and-drop": "^1.8.1",
