@@ -1,5 +1,6 @@
 import type { Db } from "@pp/db"
 import { attachmentIndex, attachmentReference } from "@pp/db/schema"
+import { extractAttachmentRefs } from "@pp/shared"
 import { and, eq, inArray, sql } from "drizzle-orm"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -95,3 +96,45 @@ export const setReferences = Effect.fn("attachments.setReferences")(function* (
       .pipe(Effect.orDie)
   yield* refreshLiveness(db, [...plan.toAdd, ...plan.toRemove])
 })
+
+export const reconcileMarkdown = Effect.fn("attachments.reconcileMarkdown")(
+  function* (
+    db: Db["Service"],
+    project: Readonly<{ orgSlug: string; projectId: string }>,
+    holder: AttachmentHolder,
+    markdown: string
+  ) {
+    const referenced = [
+      ...new Set(
+        extractAttachmentRefs(markdown)
+          .filter((ref) => ref.orgSlug === project.orgSlug)
+          .map((ref) => ref.id)
+      )
+    ]
+    const known =
+      referenced.length === 0
+        ? []
+        : yield* db
+            .select({ id: attachmentIndex.id })
+            .from(attachmentIndex)
+            .where(
+              and(
+                eq(attachmentIndex.orgSlug, project.orgSlug),
+                inArray(attachmentIndex.id, referenced)
+              )
+            )
+            .pipe(Effect.orDie)
+    yield* setReferences(
+      db,
+      project.projectId,
+      holder,
+      known.map((row) => row.id)
+    )
+  },
+  (effect) =>
+    effect.pipe(
+      Effect.catchCause((cause) =>
+        Effect.logError("attachment reconciliation failed", cause)
+      )
+    )
+)

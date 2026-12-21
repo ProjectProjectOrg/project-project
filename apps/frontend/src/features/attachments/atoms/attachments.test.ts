@@ -88,7 +88,8 @@ it("refreshes the org inventory and summary only after upload commit succeeds", 
     createdAt: "2026-09-09T00:00:00.000Z",
     projectSlug: "project",
     tickets: [],
-    projectImage: false
+    projectImage: false,
+    inDoc: false
   }
   let committed = false
   const commitStarted = vi.fn<() => void>()
@@ -187,7 +188,8 @@ it("updates the attachment list and summary in the same delete tick", async () =
     createdAt: "2026-09-09T00:00:00.000Z",
     projectSlug: "project",
     tickets: [],
-    projectImage: false
+    projectImage: false,
+    inDoc: false
   }
   const removed = Promise.withResolvers<Response>()
   let attachmentDeleted = false
@@ -276,7 +278,8 @@ it("reconciles partial deletion failure across cached views", async () => {
     createdAt: "2026-09-09T00:00:00.000Z",
     projectSlug: "project",
     tickets: [],
-    projectImage: false
+    projectImage: false,
+    inDoc: false
   }
   const second = {
     ...first,

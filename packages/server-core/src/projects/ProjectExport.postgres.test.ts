@@ -63,6 +63,7 @@ describe.skipIf(!databaseUrl)("ProjectExport", () => {
   const mentionedId = `mentioned-${organizationId}`
   const storedId = "01K00000000000000000000001"
   const missingId = "01K00000000000000000000002"
+  const docImageId = "01K00000000000000000000003"
   const encoder = new TextEncoder()
   const ticket = [
     "---",
@@ -111,7 +112,7 @@ describe.skipIf(!databaseUrl)("ProjectExport", () => {
       "INSERT INTO project_member (project_id, organization_id, user_id, role_id) VALUES ($1, $2, $3, 'pm')",
       [projectId, organizationId, pmId]
     )
-    for (const id of [storedId, missingId]) {
+    for (const id of [storedId, missingId, docImageId]) {
       await pool.query(
         "INSERT INTO attachment_index (id, organization_id, org_slug, project_id, object_key, filename, content_type, byte_size, status, uploaded_by) VALUES ($1, $2, $3, $4, $1, 'f.png', 'image/png', 5, 'live', $5)",
         [id, organizationId, orgSlug, projectId, pmId]
@@ -124,6 +125,10 @@ describe.skipIf(!databaseUrl)("ProjectExport", () => {
     await pool.query(
       "INSERT INTO attachment_reference (project_id, attachment_id, holder_kind, holder_id) VALUES ($1, $2, 'project_image', 'banner')",
       [projectId, missingId]
+    )
+    await pool.query(
+      "INSERT INTO attachment_reference (attachment_id, project_id, holder_kind, holder_id) VALUES ($1, $2, 'doc', 'guide')",
+      [docImageId, projectId]
     )
 
     const connection: S3Storage.S3Connection = {
@@ -273,6 +278,12 @@ describe.skipIf(!databaseUrl)("ProjectExport", () => {
             id: missingId,
             references: [],
             imageSlots: ["banner"],
+            missing: true
+          },
+          {
+            id: docImageId,
+            references: [],
+            imageSlots: [],
             missing: true
           }
         ])

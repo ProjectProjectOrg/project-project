@@ -35,6 +35,7 @@
   "attachments_page_range": "{from}–{to} of {total} objects",
   "attachments_project_deleted": "Deleted project",
   "attachments_project_image": "Project image",
+  "attachments_doc": "Doc",
   "attachments_select_all": "Select every deletable attachment on this page",
   "attachments_select_row": "Select {filename}",
   "attachments_sort_created_asc": "Oldest first",

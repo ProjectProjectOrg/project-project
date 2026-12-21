@@ -189,6 +189,13 @@ function TicketCell({
       </Link>
     )
   }
+  if (row.inDoc && row.tickets.length === 0) {
+    return (
+      <span className="text-body text-muted-foreground">
+        {m.attachments_doc()}
+      </span>
+    )
+  }
   if (row.tickets.length === 0) {
     return (
       <span

@@ -31,7 +31,6 @@ import {
   ProjectScope,
   Forbidden,
   attachmentUrl,
-  extractAttachmentRefs,
   isAttachmentDeletable,
   type AttachmentRow,
   type AttachmentTicketRef
@@ -64,8 +63,8 @@ import * as S3Storage from "../storage/S3Storage"
 import {
   type AttachmentHolder,
   isReferenced,
-  refreshLiveness,
-  setReferences
+  reconcileMarkdown,
+  refreshLiveness
 } from "./references"
 
 export const PENDING_TTL_MS = 60 * 60 * 1000
@@ -332,13 +331,14 @@ const toAttachmentRow = (
   row: typeof attachmentIndex.$inferSelect,
   projectSlug: string | null,
   tickets: ReadonlyArray<AttachmentTicketRef>,
-  projectImage: boolean
+  holders: ReadonlySet<string>
 ) =>
   ({
     ...toAttachment(row),
     projectSlug,
     tickets,
-    projectImage
+    projectImage: holders.has(`project_image:${row.id}`),
+    inDoc: holders.has(`doc:${row.id}`)
   }) satisfies AttachmentRow
 
 const libraryAttachmentIsVisible = () =>
@@ -717,12 +717,9 @@ const make = Effect.gen(function* () {
     )
 
     const byAttachment = new Map<string, Array<AttachmentTicketRef>>()
-    const projectImages = new Set<string>()
+    const holders = new Set<string>()
     for (const reference of references) {
-      if (reference.holderKind === "project_image") {
-        projectImages.add(reference.attachmentId)
-        continue
-      }
+      holders.add(`${reference.holderKind}:${reference.attachmentId}`)
       if (reference.holderKind !== "ticket") continue
       const target = byAttachment.get(reference.attachmentId)
       const entry = {
@@ -739,7 +736,7 @@ const make = Effect.gen(function* () {
           item.row,
           item.projectSlug,
           byAttachment.get(item.row.id) ?? [],
-          projectImages.has(item.row.id)
+          holders
         )
       ),
       total: counted[0]?.total ?? 0
@@ -849,39 +846,15 @@ const make = Effect.gen(function* () {
     holder: AttachmentHolder,
     markdown: string
   ) {
-    return yield* Effect.gen(function* () {
-      const referenced = [
-        ...new Set(
-          extractAttachmentRefs(markdown)
-            .filter((ref) => ref.orgSlug === orgSlug)
-            .map((ref) => ref.id)
+    return yield* projectInOrg(db, orgSlug, slug).pipe(
+      Effect.flatMap((project) =>
+        reconcileMarkdown(
+          db,
+          { orgSlug, projectId: project.id },
+          holder,
+          markdown
         )
-      ]
-      const [{ id: projectId }, known] = yield* Effect.all(
-        [
-          projectInOrg(db, orgSlug, slug),
-          referenced.length === 0
-            ? Effect.succeed([])
-            : db
-                .select({ id: attachmentIndex.id })
-                .from(attachmentIndex)
-                .where(
-                  and(
-                    eq(attachmentIndex.orgSlug, orgSlug),
-                    inArray(attachmentIndex.id, referenced)
-                  )
-                )
-                .pipe(Effect.orDie)
-        ],
-        { concurrency: 2 }
-      )
-      yield* setReferences(
-        db,
-        projectId,
-        holder,
-        known.map((row) => row.id)
-      )
-    }).pipe(
+      ),
       Effect.catchCause((cause) =>
         Effect.logError("attachment reconciliation failed", cause)
       )

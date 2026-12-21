@@ -34,7 +34,8 @@ export function DocRoomEditor({
   canEdit,
   onEdit,
   onHere,
-  makeTicket
+  makeTicket,
+  attachments
 }: Readonly<{
   url: string
   created: Promise<boolean>
@@ -45,6 +46,7 @@ export function DocRoomEditor({
   onEdit: () => void
   onHere: (members: ReadonlyArray<Member>) => void
   makeTicket: ComponentProps<typeof LexicalEditor>["makeTicket"]
+  attachments: ComponentProps<typeof LexicalEditor>["attachments"]
 }>) {
   const [mount, setMount] = useState(0)
   const [unsent, setUnsent] = useState<string | null>(null)
@@ -64,6 +66,7 @@ export function DocRoomEditor({
         onEdit={onEdit}
         onHere={onHere}
         makeTicket={makeTicket}
+        attachments={attachments}
         onReload={(text) => {
           if (text !== null) setUnsent(text)
           setMount((count) => count + 1)
@@ -86,6 +89,7 @@ function RoomEditor({
   onEdit,
   onHere,
   makeTicket,
+  attachments,
   onReload,
   onSynced
 }: Readonly<{
@@ -98,6 +102,7 @@ function RoomEditor({
   onEdit: () => void
   onHere: (members: ReadonlyArray<Member>) => void
   makeTicket: ComponentProps<typeof LexicalEditor>["makeTicket"]
+  attachments: ComponentProps<typeof LexicalEditor>["attachments"]
   onReload: (unsent: string | null) => void
   onSynced: (text: string) => void
 }>) {
@@ -214,6 +219,7 @@ function RoomEditor({
         editable={writable}
         placeholder={ready ? m.project_docs_placeholder() : ""}
         makeTicket={ticketMaking}
+        attachments={attachments}
         collab={{
           doc,
           schemaVersion: DOC_SCHEMA_VERSION,
