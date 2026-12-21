@@ -569,7 +569,7 @@ describe("attachments in description markdown", () => {
 
 it("preserves mentions and fenced examples alongside an editable table", () => {
   const markdown =
-    "| Owner                          | Example |\n| ------------------------------ | ------- |\n| [Ticket](mention:ticket/T-157) | `a\\|b`  |\n\n```md\n| literal | table |\n| --- | --- |\n```"
+    "| Owner | Example |\n| --- | --- |\n| [Ticket](mention:ticket/T-157) | `a\\|b` |\n\n```md\n| literal | table |\n| --- | --- |\n```"
   expect(roundTripMarkdown(markdown)).toBe(markdown)
 })
 
@@ -580,7 +580,7 @@ it.each(["---", "***", "___"])(
       roundTripMarkdown(
         `| A | B |\n| --- | --- |\n| one | two |\n${rule}\nAfter`
       )
-    ).toBe(`| A   | B   |\n| --- | --- |\n| one | two |\n\n${rule}\n\nAfter`)
+    ).toBe(`| A | B |\n| --- | --- |\n| one | two |\n\n${rule}\n\nAfter`)
   }
 )
 
@@ -720,7 +720,7 @@ describe("ticket blocks", () => {
       '<block type="notes">',
       "",
       "| a | b |",
-      "| - | - |",
+      "| --- | --- |",
       "| 1 | 2 |",
       "",
       "</block>"

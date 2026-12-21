@@ -23,7 +23,7 @@ import {
 } from "@lexical/mdast"
 import { QuoteNode } from "@lexical/rich-text"
 import { getCSSFromStyleObject } from "@lexical/selection"
-import { $isTableCellNode, $isTableNode } from "@lexical/table"
+import { $isTableCellNode, $isTableNode, TableNode } from "@lexical/table"
 import {
   $createLineBreakNode,
   $createParagraphNode,
@@ -55,6 +55,7 @@ import type {
   Paragraph,
   Root,
   RootContent,
+  Table,
   Text
 } from "mdast"
 
@@ -108,6 +109,8 @@ const $importImage: MdastImportHandler<Image | ImageReference> = (
   })
 }
 
+// Without footnote syntax (footnote-node.ts) loaded, a footnote reads as a
+// link reference and its definition; kept as the text they were instead.
 const isFootnoteLabel = (label: string | null | undefined) =>
   label?.startsWith("^") === true
 
@@ -335,6 +338,56 @@ const $exportList: MdastExportHandler = (node, context) => {
   return list
 }
 
+// A table as written by hand: no padding to line its columns up, so editing
+// one cell changes one line of the file, not the whole table.
+type PlainTable = Readonly<{
+  type: "plainTable"
+  table: Table
+  position?: Table["position"]
+}>
+
+declare module "mdast" {
+  interface RootContentMap {
+    plainTable: PlainTable
+  }
+}
+
+const $exportPlainTable: MdastExportHandler = (_node, context) =>
+  context
+    .next()
+    .map((node) =>
+      node.type === "table"
+        ? ({ type: "plainTable", table: node } satisfies PlainTable)
+        : node
+    )
+
+// A row's cells, split at each pipe a backslash doesn't escape.
+const cellsOf = (row: string) => {
+  const cells = [""]
+  let escaped = false
+  for (const char of row.trim()) {
+    if (char === "|" && !escaped) cells.push("")
+    else cells[cells.length - 1] += char
+    escaped = char === "\\" && !escaped
+  }
+  return cells.slice(1, -1).map((cell) => cell.trim())
+}
+
+// The padded table @lexical/mdast writes, unpadded. A space at a cell's
+// edge is always padding: the export encodes the content's own.
+const unpadded = (table: string) =>
+  table
+    .split("\n")
+    .map((row, index) => {
+      const cells = cellsOf(row).map((cell) =>
+        index === 1
+          ? `${cell.startsWith(":") ? ":" : ""}---${cell.endsWith(":") ? ":" : ""}`
+          : cell
+      )
+      return `|${cells.map((cell) => (cell === "" ? " " : ` ${cell} `)).join("|")}|`
+    })
+    .join("\n")
+
 const $exportParagraph: MdastExportHandler = (_node, context) => {
   const output = context.next()
   for (const paragraph of output) {
@@ -434,7 +487,8 @@ export const MarkdownExtension = defineExtension({
         { type: QuoteNode, $export: $hardenedBreaks },
         { type: ListNode, $export: $exportList },
         { type: CodeNode, $export: $exportCode },
-        { type: ImageNode, $export: $exportImage }
+        { type: ImageNode, $export: $exportImage },
+        { type: TableNode, $export: $exportPlainTable }
       ],
       mdastExtensions: [
         {
@@ -442,7 +496,13 @@ export const MarkdownExtension = defineExtension({
         } satisfies MdastConfig["mdastExtensions"][number]
       ],
       toMarkdownExtensions: [
-        { emphasis: "*", strong: "*", rule: "-", resourceLink: true }
+        { emphasis: "*", strong: "*", rule: "-", resourceLink: true },
+        {
+          handlers: {
+            plainTable: (node: PlainTable, parent, state, info) =>
+              unpadded(state.handle(node.table, parent, state, info))
+          }
+        }
       ]
     })
   ]
