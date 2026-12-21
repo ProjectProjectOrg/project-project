@@ -982,8 +982,20 @@ export const ticketIndex = pgTable(
     ),
     index("ticket_index_tags_idx").using("gin", t.tags),
     index("ticket_index_active_status_idx")
-      .on(t.projectId, t.status)
+      .on(t.projectId, t.status, sql`${t.rank} collate "C"`, t.ticketId)
       .where(sql`${t.archivedAt} is null`),
+    index("ticket_index_active_parent_idx")
+      .on(t.projectId, t.parent, t.ticketId, t.status, t.sprintId)
+      .where(sql`${t.archivedAt} is null and ${t.parent} is not null`),
+    index("ticket_index_active_sprint_idx")
+      .on(
+        t.projectId,
+        t.sprintId,
+        t.status,
+        sql`${t.rank} collate "C"`,
+        t.ticketId
+      )
+      .where(sql`${t.archivedAt} is null and ${t.sprintId} is not null`),
     index("ticket_index_active_created_by_idx")
       .on(t.projectId, t.createdBy)
       .where(sql`${t.archivedAt} is null`),

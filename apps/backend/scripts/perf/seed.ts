@@ -970,7 +970,7 @@ export const seedPerfFixture = async (
           ticketId,
           title,
           status,
-          type: TypeKey.make(type),
+          type: type === null ? null : TypeKey.make(type),
           priority,
           rank: ranks[i - 1],
           estimateUnit,
@@ -989,7 +989,7 @@ export const seedPerfFixture = async (
           id: ticketId,
           title,
           status,
-          type: TypeKey.make(type),
+          type: type === null ? null : TypeKey.make(type),
           priority,
           rank: ranks[i - 1],
           tags,
@@ -1128,7 +1128,7 @@ export const seedPerfFixture = async (
       )
     }
 
-    await pool.query("ANALYZE")
+    await pool.query("VACUUM ANALYZE")
 
     const manifest = {
       orgSlug: "acme",

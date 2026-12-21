@@ -1,0 +1,224 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "e50ef6c3-ee06-4b45-a986-890ae457eb51",
+  "prevIds": [
+    "c88bd218-bc5e-428c-9845-ad04bcb48f0a"
+  ],
+  "footprints": [
+    {
+      "statementType": "recreate_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ticket_index",
+        "ticket_index_active_status_idx"
+      ],
+      "writes": [
+        "s|idx|public.ticket_index_active_status_idx",
+        "n|idx|public.ticket_index_active_status_idx",
+        "e|idx|public.ticket_index_active_status_idx",
+        "n|rel|public.ticket_index_active_status_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_index",
+        "n|sch|public",
+        "n|col|public.ticket_index.project_id",
+        "n|col|public.ticket_index.status",
+        "n|col|public.ticket_index.ticket_id"
+      ],
+      "sharedWrites": [],
+      "sqlHash": "a35bf21db3c89c19"
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ticket_index",
+        "ticket_index_active_parent_idx"
+      ],
+      "writes": [
+        "s|idx|public.ticket_index_active_parent_idx",
+        "n|idx|public.ticket_index_active_parent_idx",
+        "e|idx|public.ticket_index_active_parent_idx",
+        "n|rel|public.ticket_index_active_parent_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_index",
+        "n|sch|public",
+        "n|col|public.ticket_index.project_id",
+        "n|col|public.ticket_index.parent",
+        "n|col|public.ticket_index.ticket_id",
+        "n|col|public.ticket_index.status",
+        "n|col|public.ticket_index.sprint_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ticket_index",
+        "ticket_index_active_sprint_idx"
+      ],
+      "writes": [
+        "s|idx|public.ticket_index_active_sprint_idx",
+        "n|idx|public.ticket_index_active_sprint_idx",
+        "e|idx|public.ticket_index_active_sprint_idx",
+        "n|rel|public.ticket_index_active_sprint_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ticket_index",
+        "n|sch|public",
+        "n|col|public.ticket_index.project_id",
+        "n|col|public.ticket_index.sprint_id",
+        "n|col|public.ticket_index.status",
+        "n|col|public.ticket_index.ticket_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_index",
+        "name": "ticket_index_active_parent_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "parent",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "ticket_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "status",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "sprint_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"archived_at\" is null and \"parent\" is not null",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ticket_index",
+        "name": "ticket_index_active_sprint_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "sprint_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "status",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "\"rank\" collate \"C\"",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "ticket_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"archived_at\" is null and \"sprint_id\" is not null",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "indexes\u0000[\"public\",\"ticket_index_active_status_idx\"]",
+      "set": {
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "status",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "\"rank\" collate \"C\"",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "ticket_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ]
+      }
+    }
+  ]
+}
