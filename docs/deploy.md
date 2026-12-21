@@ -14,7 +14,7 @@ ghcr.io/<owner>/projectproject-app:{sha-<short>,main}
    ↓
 each instance pulls the channel its IMAGE_TAG names
    ↓
-docker compose runs `migrations`, then recreates `app`
+docker compose recreates `app`, which applies migrations before it serves
    ↓
 Caddy keeps serving your public hostname over HTTPS → `app` :3000
 ```
@@ -338,8 +338,8 @@ file.
 ## Troubleshooting
 
 **The app starts before Postgres is ready.**
-The `migrations` service has `depends_on: postgres` with
-`condition: service_healthy`. If you see migrations crashing on connect,
+`app` has `depends_on: postgres` with `condition: service_healthy`, and
+applies migrations when it starts. If you see it crashing on connect,
 inspect Postgres' health: `docker compose ps postgres`.
 
 **Watchtower never picks up new images.**
