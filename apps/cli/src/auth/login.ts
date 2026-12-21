@@ -8,6 +8,7 @@ import * as Option from "effect/Option"
 import { callToolAs } from "../client/callTool"
 import { notSignedIn, usage } from "../CliFailure"
 import { withLoading } from "../output/loading"
+import { muted, stderrTerminal } from "../output/terminal"
 import { originOf } from "../servers/origin"
 import { type SavedServer, ServerStore } from "../servers/ServerStore"
 import { Browser } from "./Browser"
@@ -195,8 +196,9 @@ const signInWithDevice = (discovered: Discovered) =>
       scope: SCOPES,
       resource: discovered.resource
     })
+    const terminal = stderrTerminal()
     yield* Console.error(
-      `To sign in to ${discovered.origin}, open this page on any device:\n\n  ${device.verification_uri}\n\nand enter this code:\n\n  ${readableCode(device.user_code)}\n`
+      `${muted(`To sign in to ${discovered.origin}, open this page on any device:`, terminal)}\n\n  ${device.verification_uri}\n\n${muted("and enter this code:", terminal)}\n\n  ${readableCode(device.user_code)}\n`
     )
     const tokens = yield* pollUntilIssued(
       discovered,
