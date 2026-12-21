@@ -150,7 +150,26 @@ const ticketIndexProject = {
   slug: "p"
 }
 
-const failingIndexWrites = new Set<string>()
+const failingTicketWrites = new Set<string>()
+
+const MarkdownWithFailingWrites = Layer.effect(
+  Markdown.Markdown,
+  Effect.gen(function* () {
+    const markdown = yield* Markdown.Markdown
+    return {
+      ...markdown,
+      writeTicketFileRaw: (orgSlug, slug, id, content) =>
+        failingTicketWrites.delete(id)
+          ? Effect.fail(
+              new Markdown.MarkdownError({
+                cause: null,
+                message: `write failed: ${id}`
+              })
+            )
+          : markdown.writeTicketFileRaw(orgSlug, slug, id, content)
+    } satisfies Markdown.Markdown["Service"]
+  })
+).pipe(Layer.provide(Markdown.layer))
 
 const FakeTicketIndex = Layer.sync(TicketIndex.TicketIndex, () => {
   let reserved = 0
@@ -183,10 +202,7 @@ const FakeTicketIndex = Layer.sync(TicketIndex.TicketIndex, () => {
     tagUsageCounts: () => Effect.succeed({}),
     findTicketIdsByTag: () => Effect.succeed([]),
     findTicketIdsByStatus: () => Effect.succeed([]),
-    upsertTicket: (_project, document) =>
-      failingIndexWrites.has(document.id)
-        ? Effect.die(new Error("index write failed"))
-        : Effect.void,
+    upsertTicket: () => Effect.void,
     relationsOf: () => Effect.succeed(EMPTY_TICKET_RELATIONS),
     relationsOfMany: () => Effect.succeed(new Map()),
     relationEdges: () => Effect.succeed([]),
@@ -318,7 +334,7 @@ const TestLayer = Layer.unwrap(
             })
           )
         ),
-        Layer.provide(Markdown.layer),
+        Layer.provide(MarkdownWithFailingWrites),
         Layer.provideMerge(
           ConfigProvider.layer(
             ConfigProvider.fromUnknown({ PROJECTS_DIR: tmpRoot })
@@ -429,14 +445,14 @@ it.effect("a bulk edit that fails partway leaves every ticket as it was", () =>
       Array.from({ length: 10 }, (_, index) => `ticket ${index + 1}`),
       (title) => tickets.quickCreate({ title })
     )
-    failingIndexWrites.add(created[6].id)
+    failingTicketWrites.add(created[6].id)
 
     const exit = yield* Effect.exit(
       tickets.bulkUpdate({
         tickets: created.map((ticket) => ticket.id),
         patch: { status: TicketStatus.make("done"), priority: "high" }
       })
-    ).pipe(Effect.ensuring(Effect.sync(() => failingIndexWrites.clear())))
+    )
 
     expect(Exit.isFailure(exit)).toBe(true)
     const stored = yield* Effect.forEach(created, (ticket) =>
