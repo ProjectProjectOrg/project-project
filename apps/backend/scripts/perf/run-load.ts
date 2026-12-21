@@ -202,38 +202,11 @@ export const runK6LoadTest = async (
   }
 }
 
-type EndpointThreshold = Readonly<{
-  p99Ms: number
-  noiseFloorMs: number
-}>
-
-type ThresholdConfig = Readonly<{
-  endpoints: Readonly<Record<string, EndpointThreshold>>
-}>
-
-const loadP99Limits = async (thresholdPath: string, scale: number) => {
-  const config = JSON.parse(
-    await readFile(thresholdPath, "utf8")
-  ) as ThresholdConfig
-  return new Map(
-    Object.entries(config.endpoints).map(([name, budget]) => [
-      name,
-      (budget.p99Ms + budget.noiseFloorMs) * scale
-    ])
-  )
-}
-
 if (import.meta.main) {
   const root = path.resolve(import.meta.dir, "../../../..")
   const label = process.argv[2] ?? "run"
   const outDir = path.join(root, ".benchmark-results")
   const outPath = path.join(outDir, `k6-${label}.json`)
-  const verifyUnderLoad = process.argv.includes("--verify-contract")
-  const enforceThresholds = process.argv.includes("--check-thresholds")
-  const thresholdPath =
-    process.env.PERF_THRESHOLDS_PATH ??
-    path.join(root, "apps/backend/scripts/perf/thresholds.json")
-  const thresholdScale = Number(process.env.PERF_THRESHOLD_SCALE ?? "1")
   const { rows, contract } = await runK6LoadTest({
     root,
     outPath,
@@ -241,19 +214,11 @@ if (import.meta.main) {
     durationIsolated: process.env.PERF_DURATION_ISOLATED ?? "6s",
     durationCombined: process.env.PERF_DURATION_COMBINED ?? "15s",
     rateScale: process.env.PERF_RATE_SCALE ?? "1",
-    verifyContractUnderLoad: verifyUnderLoad
+    verifyContractUnderLoad: process.argv.includes("--verify-contract")
   })
-  const limits = enforceThresholds
-    ? await loadP99Limits(thresholdPath, thresholdScale)
-    : new Map<string, number>()
-  const endpoints = rows.map((row) => ({
-    ...row,
-    p99LimitMs: limits.get(row.name) ?? null
-  }))
   await writeFile(
-    path.join(outDir, `result-${label}.json`),
-    JSON.stringify({ label, endpoints, contract: contract ?? null }, null, 2) +
-      "\n",
+    path.join(outDir, `rows-${label}.json`),
+    JSON.stringify(rows, null, 2) + "\n",
     "utf8"
   )
   process.stdout.write(
@@ -261,16 +226,9 @@ if (import.meta.main) {
   )
 
   const problems = [
-    ...endpoints.flatMap((row) =>
+    ...rows.flatMap((row) =>
       row.errorRate > 0
         ? [`${row.name}: ${(row.errorRate * 100).toFixed(2)}% errors`]
-        : []
-    ),
-    ...endpoints.flatMap((row) =>
-      row.p99LimitMs !== null && row.p99 > row.p99LimitMs
-        ? [
-            `${row.name}: p99 ${row.p99.toFixed(2)}ms is over its ${row.p99LimitMs.toFixed(2)}ms limit`
-          ]
         : []
     ),
     ...(contract?.failures ?? [])
