@@ -34,7 +34,7 @@ import { generateKeyBetween, generateNKeysBetween } from "fractional-indexing"
 import { ulid } from "ulid"
 
 import { escapeMarkdownText, rewriteJiraReferences } from "./Adf"
-import { groupBy } from "./collections"
+import { compareStrings, groupBy } from "./collections"
 import {
   attachmentFailedFinding,
   buildJiraFindings,
@@ -68,7 +68,8 @@ import {
   skippedTagKeys,
   type JiraMappingSource,
   type JiraStatusCreateOption,
-  type JiraMigrationMappings
+  type JiraMigrationMappings,
+  priorityMappingKey
 } from "./Mappings"
 import * as MigrationArtifacts from "./MigrationArtifacts"
 import type {
@@ -878,14 +879,6 @@ function requireMapped<K extends string, V>(
 function requireString(value: string | null) {
   if (value === null) throw new Error("Missing approved attachment source URL")
   return value
-}
-
-function priorityMappingKey(sourcePriorityId: string | null) {
-  return sourcePriorityId === null ? "priority:none" : sourcePriorityId
-}
-
-function compareStrings(left: string, right: string) {
-  return left < right ? -1 : left > right ? 1 : 0
 }
 
 const Sha256 = Schema.String.pipe(

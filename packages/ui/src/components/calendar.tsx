@@ -115,9 +115,6 @@ const MonthContext = createContext<CalendarMonth | null>(null)
 
 const PanelPresentContext = createContext(true)
 
-const useIsoLayoutEffect =
-  typeof window !== "undefined" ? useLayoutEffect : useEffect
-
 const INDEX_ATTR = "data-calendar-index"
 const INERT_ATTR = "data-calendar-inert"
 const MONTH_GAP = 24
@@ -168,7 +165,7 @@ function useMonthDirection(monthKey: number, isMeasured: boolean) {
 
 function useMonthStride(containerRef: RefObject<HTMLDivElement | null>) {
   const [stride, setStride] = useState<number | null>(null)
-  useIsoLayoutEffect(() => {
+  useLayoutEffect(() => {
     const month = containerRef.current?.querySelector<HTMLElement>(
       '[data-slot="calendar-month"]'
     )
@@ -797,7 +794,7 @@ function WeeksPanel({
   const { direction } = useGridContext()
   const ref = useRef<HTMLDivElement>(null)
   const firstWeek = month?.weeks[0]?.days ?? []
-  useIsoLayoutEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current
     if (!el || !present) return undefined
     onHeight(el.offsetHeight, monthTime)

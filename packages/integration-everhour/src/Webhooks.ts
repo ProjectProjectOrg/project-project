@@ -74,7 +74,7 @@ const make = Effect.gen(function* () {
       .findFirst({
         columns: { projectIntegrationLinkId: true },
         where: {
-          RAW: (table, _operators) => _operators.eq(table.webhookSecret, secret)
+          webhookSecret: secret
         }
       })
       .pipe(Effect.orDie)

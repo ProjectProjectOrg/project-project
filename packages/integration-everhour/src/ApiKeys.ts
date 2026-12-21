@@ -34,7 +34,7 @@ export class EverhourApiKeys extends Context.Service<
               everhourUserId: true
             },
             where: {
-              RAW: (table, _operators) => _operators.eq(table.userId, userId)
+              userId
             }
           })
           .pipe(Effect.orDie)

@@ -1,4 +1,4 @@
-import type { ComponentType } from "react"
+import type { ComponentProps, ComponentType } from "react"
 
 import { SendFeedbackPage } from "@/features/feedback/components/SendFeedbackPage"
 import {
@@ -69,41 +69,25 @@ import { ThemeCommands } from "./components/ThemeCommands"
 import type { CommandPage } from "./lib/commandMenu"
 import type { CommandPageProps } from "./lib/commandPages"
 
-function TicketStatusPage({ context, chip, onBack, env }: CommandPageProps) {
-  return context.ticket === null ? null : (
-    <TicketStatusCommands
-      ticket={context.ticket}
-      selection={context.selection}
-      chip={chip}
-      onBack={onBack}
-      onClose={env.close}
-    />
-  )
-}
-
-function TicketPriorityPage({ context, chip, onBack, env }: CommandPageProps) {
-  return context.ticket === null ? null : (
-    <TicketPriorityCommands
-      ticket={context.ticket}
-      selection={context.selection}
-      chip={chip}
-      onBack={onBack}
-      onClose={env.close}
-    />
-  )
-}
-
-function TicketAssigneePage({ context, chip, onBack, env }: CommandPageProps) {
-  return context.ticket === null ? null : (
-    <TicketAssigneeCommands
-      ticket={context.ticket}
-      selection={context.selection}
-      chip={chip}
-      onBack={onBack}
-      onClose={env.close}
-    />
-  )
-}
+const selectionPage = (
+  Page: ComponentType<ComponentProps<typeof TicketStatusCommands>>
+) =>
+  function SelectionCommandPage({
+    context,
+    chip,
+    onBack,
+    env
+  }: CommandPageProps) {
+    return context.ticket === null ? null : (
+      <Page
+        ticket={context.ticket}
+        selection={context.selection}
+        chip={chip}
+        onBack={onBack}
+        onClose={env.close}
+      />
+    )
+  }
 
 function TicketSprintPage({ context, chip, onBack, env }: CommandPageProps) {
   return context.ticket === null ? null : (
@@ -149,9 +133,9 @@ const sprintPage = (Page: ComponentType<SprintPageProps>) =>
 const COMMAND_PAGES: Readonly<
   Record<Exclude<CommandPage, "root">, ComponentType<CommandPageProps>>
 > = {
-  ticketStatus: TicketStatusPage,
-  ticketPriority: TicketPriorityPage,
-  ticketAssignee: TicketAssigneePage,
+  ticketStatus: selectionPage(TicketStatusCommands),
+  ticketPriority: selectionPage(TicketPriorityCommands),
+  ticketAssignee: selectionPage(TicketAssigneeCommands),
   ticketSprint: TicketSprintPage,
   ticketMove: ticketPage(TicketMovePage),
   ticketMarkAs: MarkAsCommands,

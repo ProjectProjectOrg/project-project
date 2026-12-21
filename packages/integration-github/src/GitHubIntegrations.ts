@@ -321,8 +321,7 @@ const make = Effect.gen(function* () {
       const session = yield* db.query.githubAppInstallSession
         .findFirst({
           where: {
-            RAW: (table, _operators) =>
-              _operators.eq(table.stateHash, sha256Hex(state))
+            stateHash: sha256Hex(state)
           }
         })
         .pipe(Effect.orDie)

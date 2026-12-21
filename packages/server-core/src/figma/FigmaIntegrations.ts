@@ -437,7 +437,7 @@ const make = Effect.gen(function* () {
           lastCheckError: true
         },
         where: {
-          RAW: (table, operators) => operators.eq(table.userId, userId)
+          userId
         }
       })
       .pipe(
@@ -687,12 +687,9 @@ const make = Effect.gen(function* () {
         .findFirst({
           columns: { id: true },
           where: {
-            RAW: (table, operators) =>
-              operators.and(
-                operators.eq(table.organizationId, organizationId),
-                operators.eq(table.provider, "figma"),
-                operators.eq(table.status, "active")
-              )!
+            organizationId,
+            provider: "figma",
+            status: "active"
           }
         })
         .pipe(Effect.orDie)
@@ -839,7 +836,7 @@ const make = Effect.gen(function* () {
       const row = yield* db.query.userFigmaIntegration
         .findFirst({
           where: {
-            RAW: (table, operators) => operators.eq(table.userId, userId)
+            userId
           }
         })
         .pipe(Effect.orDie)
