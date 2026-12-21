@@ -11,6 +11,7 @@ import { stubFetch } from "@/api/testFetch"
 import { ticketProvider } from "./ticketProvider"
 
 const fetchStub = stubFetch()
+const encodePage = Schema.encodeSync(TicketListPage)
 
 it.effect("deduplicates identical ticket mention searches", () =>
   Effect.acquireUseRelease(
@@ -19,7 +20,7 @@ it.effect("deduplicates identical ticket mention searches", () =>
       const fetch = vi.fn(() =>
         Promise.resolve(
           Response.json(
-            Schema.encodeSync(TicketListPage)({
+            encodePage({
               items: [
                 {
                   orderKey: "a0",
@@ -51,6 +52,34 @@ it.effect("deduplicates identical ticket mention searches", () =>
         })
         expect(second).toEqual(first)
         expect(fetch).toHaveBeenCalledOnce()
+      })
+    },
+    (registry) => Effect.sync(() => registry.dispose())
+  )
+)
+
+it.effect("puts the ticket whose key is the query first", () =>
+  Effect.acquireUseRelease(
+    Effect.sync(() => Registry.make()),
+    (registry) => {
+      fetchStub.set(() =>
+        Promise.resolve(
+          Response.json(
+            encodePage({
+              items: ["WEB-10", "WEB-1"].map((id, index) => ({
+                orderKey: `a${index}`,
+                ticket: makeTicket({ id: TicketId.make(id), title: id })
+              })),
+              nextCursor: null
+            })
+          )
+        )
+      )
+      return Effect.gen(function* () {
+        const page = yield* ticketProvider({ orgSlug: "acme", slug: "web" })
+          .search("web-1", null)
+          .pipe(Effect.provideService(Registry.AtomRegistry, registry))
+        expect(page.items.map((item) => item.id)).toEqual(["WEB-1", "WEB-10"])
       })
     },
     (registry) => Effect.sync(() => registry.dispose())
