@@ -1,4 +1,4 @@
-import type { LexicalEditor, NodeKey } from "lexical"
+import { $getNodeByKey, type LexicalEditor, type NodeKey } from "lexical"
 import type { RefObject } from "react"
 
 import {
@@ -11,9 +11,10 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger
 } from "../../components/dropdown-menu"
-import { Copy, Link, Repeat, Trash2 } from "../../components/icons"
+import { Copy, Link, Repeat, Ticket, Trash2 } from "../../components/icons"
 import { keyLabelsFrom } from "../../lib/keyLabels"
 import { BASIC_BLOCK_ICONS, type BasicBlockKind } from "../basic-blocks"
+import { MAKE_TICKET_COMMAND } from "../make-ticket"
 import { m } from "../messages"
 import { basicLabel } from "../slash-menu/slash-menu-item"
 import type { BlockSelection } from "./doc-block-selection"
@@ -116,6 +117,23 @@ export function DocBlockMenu({
             {m.editor_block_menu_duplicate()}
             <DropdownMenuShortcut keys="mod+d" keyLabels={labels} />
           </DropdownMenuItem>
+          {keys.length === 1 && (
+            // The block's words become a ticket and its chip ends the line
+            // (make-ticket.ts), as from the toolbar with nothing selected.
+            // Only a doc that can make tickets handles the command.
+            <DropdownMenuItem
+              onClick={() => {
+                run(() => {
+                  selection.set([])
+                  $getNodeByKey(keys[0])?.selectEnd()
+                })
+                editor.dispatchCommand(MAKE_TICKET_COMMAND, undefined)
+              }}
+            >
+              <Ticket strokeWidth={1.75} />
+              {m.editor_make_ticket()}
+            </DropdownMenuItem>
+          )}
           {link !== null && (
             <DropdownMenuItem
               onClick={() => {
