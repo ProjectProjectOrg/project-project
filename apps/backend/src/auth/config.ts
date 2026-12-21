@@ -1,4 +1,3 @@
-import { cimd } from "@better-auth/cimd"
 import { mcp } from "@better-auth/mcp"
 import { oauthDeviceAuthorization } from "@better-auth/oauth-provider"
 import * as authSchema from "@pp/db/auth-schema"
@@ -35,11 +34,12 @@ import { Pool } from "pg"
 
 import { avatarSyncHooks } from "./avatarSync"
 import { builtInOAuthClient } from "./builtInOAuthClient"
-import { fetchClientMetadataResource } from "./cimdTransport"
+import { clientMetadataDocuments } from "./clientMetadataDocuments"
 import { deviceApprovalConsent, onlyDeviceClient } from "./deviceSignIn"
 import { legacyMcpResources } from "./legacyMcpResources"
 import { orgAccessControl, orgRoles, requireSingleOrgRole } from "./orgAccess"
 import { protectedResourceMetadata } from "./protectedResourceMetadata"
+import { REFRESH_REUSE_SECONDS, recoverRefresh } from "./refreshRecovery"
 import { mirrorViewerCookie } from "./viewerCookie"
 
 const authDatabase = (pool: Pool) =>
@@ -313,7 +313,7 @@ const microsoftDomainVerified = (claims: {
 export const makeAuth = (settings: AuthSettings, db: AuthDb) => {
   const baseUrl = Option.getOrUndefined(settings.baseUrl)
   const { mcpResource, toolsResource } = resourcesFor(settings.resourceOrigin)
-  return betterAuth({
+  const auth = betterAuth({
     database: drizzleAdapter(db, {
       provider: "pg",
       schema: authSchema
@@ -548,7 +548,7 @@ export const makeAuth = (settings: AuthSettings, db: AuthDb) => {
         // for that client/user pair — forcing a full browser re-auth. MCP
         // clients run as several long-lived processes sharing one credential,
         // so concurrent refreshes across the access-token expiry are routine.
-        refreshTokenReuseInterval: 60,
+        refreshTokenReuseInterval: REFRESH_REUSE_SECONDS,
         refreshTokenExpiresIn: 90 * DAY_SECONDS,
         resourceSeedMode: "merge",
         resources: [
@@ -564,6 +564,7 @@ export const makeAuth = (settings: AuthSettings, db: AuthDb) => {
           }
         ],
         extensions: [
+          clientMetadataDocuments(),
           {
             claims: {
               accessToken: async ({ user, client }) => ({
@@ -594,10 +595,6 @@ export const makeAuth = (settings: AuthSettings, db: AuthDb) => {
         onDeviceAuthRequest: onlyDeviceClient(cliOAuthClient.id)
       }),
       deviceApprovalConsent(cliOAuthClient.id),
-      cimd({
-        fetchClientMetadataResource,
-        metadataProfile: "mcp-2026-07-28"
-      }),
       legacyMcpResources({ db, resource: mcpResource }),
       builtInOAuthClient({
         db,
@@ -620,6 +617,7 @@ export const makeAuth = (settings: AuthSettings, db: AuthDb) => {
       })
     ]
   })
+  return { ...auth, handler: recoverRefresh(auth.handler) }
 }
 
 export type Auth = ReturnType<typeof makeAuth>
