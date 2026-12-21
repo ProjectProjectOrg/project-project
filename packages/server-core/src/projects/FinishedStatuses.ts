@@ -9,6 +9,9 @@ import { and, eq } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
+
+import * as MetadataCache from "../cache/MetadataCache"
 
 const BASELINE_FINISHED: ReadonlySet<string> = new Set(["done"])
 
@@ -29,8 +32,11 @@ export class FinishedStatuses extends Context.Service<
     FinishedStatuses,
     Effect.gen(function* () {
       const db = yield* Db
-      const statuses = (orgSlug: string, slug: string) =>
-        db
+      const metaCache = Option.getOrUndefined(
+        yield* Effect.serviceOption(MetadataCache.MetadataCache)
+      )
+      const statuses = (orgSlug: string, slug: string) => {
+        const load = db
           .select({
             slug: projectStatus.slug,
             phase: projectStatus.phase
@@ -45,6 +51,10 @@ export class FinishedStatuses extends Context.Service<
             and(eq(organization.slug, orgSlug), eq(projectIndex.slug, slug))
           )
           .pipe(Effect.orDie)
+        return metaCache
+          ? metaCache.getOrLoad("statuses", `bySlug:${orgSlug}:${slug}`, load)
+          : load
+      }
       return {
         forProject: (orgSlug, slug) =>
           statuses(orgSlug, slug).pipe(Effect.map(finishedStatusSlugs)),

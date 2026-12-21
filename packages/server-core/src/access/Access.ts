@@ -23,6 +23,7 @@ import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 
+import * as MetadataCache from "../cache/MetadataCache"
 import { projectMemberOf, projectScopeOf } from "./projectScope"
 
 export type OrgLookup = Readonly<{ includeDeleted?: boolean }>
@@ -55,41 +56,52 @@ const decodeRole = Schema.decodeUnknownEffect(Schema.NullOr(Role))
 
 const make = Effect.gen(function* () {
   const db = yield* Db
+  const metaCache = Option.getOrUndefined(
+    yield* Effect.serviceOption(MetadataCache.MetadataCache)
+  )
+
+  const cachedAccess = <A, E, R>(key: string, load: Effect.Effect<A, E, R>) =>
+    metaCache ? metaCache.getOrLoad("access", key, load) : load
 
   const org = Effect.fn("Access.org")(function* (
     orgSlug: string,
     lookup?: OrgLookup
   ) {
     const user = yield* CurrentUser
-    const [row] = yield* db
-      .select({
-        organizationId: organization.id,
-        role: member.role,
-        deletedAt: organization.deletedAt
+    return yield* cachedAccess(
+      `org:${user.id}:${orgSlug}:${lookup?.includeDeleted ? "1" : "0"}`,
+      Effect.gen(function* () {
+        const [row] = yield* db
+          .select({
+            organizationId: organization.id,
+            role: member.role,
+            deletedAt: organization.deletedAt
+          })
+          .from(organization)
+          .innerJoin(
+            member,
+            and(
+              eq(member.organizationId, organization.id),
+              eq(member.userId, user.id)
+            )
+          )
+          .where(eq(organization.slug, orgSlug))
+          .limit(1)
+          .pipe(Effect.orDie)
+        if (!row || (row.deletedAt !== null && !lookup?.includeDeleted)) {
+          return yield* new NotFound()
+        }
+        const role = yield* decodeOrgRole(row.role).pipe(Effect.orDie)
+        return {
+          userId: user.id,
+          organizationId: row.organizationId,
+          orgSlug,
+          role,
+          deletedAt: row.deletedAt,
+          permissions: Org.orgRoles[role]
+        }
       })
-      .from(organization)
-      .innerJoin(
-        member,
-        and(
-          eq(member.organizationId, organization.id),
-          eq(member.userId, user.id)
-        )
-      )
-      .where(eq(organization.slug, orgSlug))
-      .limit(1)
-      .pipe(Effect.orDie)
-    if (!row || (row.deletedAt !== null && !lookup?.includeDeleted)) {
-      return yield* new NotFound()
-    }
-    const role = yield* decodeOrgRole(row.role).pipe(Effect.orDie)
-    return {
-      userId: user.id,
-      organizationId: row.organizationId,
-      orgSlug,
-      role,
-      deletedAt: row.deletedAt,
-      permissions: Org.orgRoles[role]
-    }
+    )
   })
 
   const project = Effect.fn("Access.project")(function* (
@@ -97,54 +109,59 @@ const make = Effect.gen(function* () {
     slug: string
   ) {
     const user = yield* CurrentUser
-    const [row] = yield* db
-      .select({
-        projectId: projectIndex.id,
-        organizationId: organization.id,
-        orgRole: member.role,
-        role: projectMember.roleId
+    return yield* cachedAccess(
+      `project:${user.id}:${orgSlug}:${slug}`,
+      Effect.gen(function* () {
+        const [row] = yield* db
+          .select({
+            projectId: projectIndex.id,
+            organizationId: organization.id,
+            orgRole: member.role,
+            role: projectMember.roleId
+          })
+          .from(projectIndex)
+          .innerJoin(
+            organization,
+            and(
+              eq(organization.id, projectIndex.organizationId),
+              eq(organization.slug, orgSlug),
+              isNull(organization.deletedAt)
+            )
+          )
+          .innerJoin(
+            member,
+            and(
+              eq(member.organizationId, organization.id),
+              eq(member.userId, user.id)
+            )
+          )
+          .leftJoin(
+            projectMember,
+            and(
+              eq(projectMember.projectId, projectIndex.id),
+              eq(projectMember.userId, user.id)
+            )
+          )
+          .where(and(eq(projectIndex.slug, slug), publishedProject()))
+          .limit(1)
+          .pipe(Effect.orDie)
+        if (!row) return yield* new NotFound()
+        const orgRole = yield* decodeOrgRole(row.orgRole).pipe(Effect.orDie)
+        const role = yield* decodeRole(row.role).pipe(Effect.orDie)
+        const permissions = Effective.roleOnProject(orgRole, role)
+        if (Option.isNone(permissions)) return yield* new NotFound()
+        return {
+          userId: user.id,
+          organizationId: row.organizationId,
+          orgSlug,
+          orgRole,
+          projectId: row.projectId,
+          slug,
+          role,
+          permissions: permissions.value
+        }
       })
-      .from(projectIndex)
-      .innerJoin(
-        organization,
-        and(
-          eq(organization.id, projectIndex.organizationId),
-          eq(organization.slug, orgSlug),
-          isNull(organization.deletedAt)
-        )
-      )
-      .innerJoin(
-        member,
-        and(
-          eq(member.organizationId, organization.id),
-          eq(member.userId, user.id)
-        )
-      )
-      .leftJoin(
-        projectMember,
-        and(
-          eq(projectMember.projectId, projectIndex.id),
-          eq(projectMember.userId, user.id)
-        )
-      )
-      .where(and(eq(projectIndex.slug, slug), publishedProject()))
-      .limit(1)
-      .pipe(Effect.orDie)
-    if (!row) return yield* new NotFound()
-    const orgRole = yield* decodeOrgRole(row.orgRole).pipe(Effect.orDie)
-    const role = yield* decodeRole(row.role).pipe(Effect.orDie)
-    const permissions = Effective.roleOnProject(orgRole, role)
-    if (Option.isNone(permissions)) return yield* new NotFound()
-    return {
-      userId: user.id,
-      organizationId: row.organizationId,
-      orgSlug,
-      orgRole,
-      projectId: row.projectId,
-      slug,
-      role,
-      permissions: permissions.value
-    }
+    )
   })
 
   const visibleProjectRows = (scope: OrgScope["Service"], where?: SQL) =>
@@ -167,10 +184,15 @@ const make = Effect.gen(function* () {
 
   const projectsInOrg = Effect.fn("Access.projectsInOrg")(function* () {
     const scope = yield* OrgScope
-    const rows = yield* visibleProjectRows(scope)
-    return yield* Effect.forEach(rows, (row) =>
-      projectScopeOf(scope, row)
-    ).pipe(Effect.map(Arr.getSomes))
+    return yield* cachedAccess(
+      `projects:${scope.userId}:${scope.organizationId}:${scope.role}`,
+      Effect.gen(function* () {
+        const rows = yield* visibleProjectRows(scope)
+        return yield* Effect.forEach(rows, (row) =>
+          projectScopeOf(scope, row)
+        ).pipe(Effect.map(Arr.getSomes))
+      })
+    )
   })
 
   const projectById = Effect.fn("Access.projectById")(function* (

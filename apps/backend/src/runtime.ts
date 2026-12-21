@@ -24,6 +24,7 @@ import * as TicketDescriptionHistory from "@pp/server-core/activity/TicketDescri
 import * as Attachments from "@pp/server-core/attachments/Attachments"
 import * as AttachmentUploads from "@pp/server-core/attachments/AttachmentUploads"
 import * as Bots from "@pp/server-core/bots/Bots"
+import * as MetadataCache from "@pp/server-core/cache/MetadataCache"
 import * as Comments from "@pp/server-core/comments/Comments"
 import * as Docs from "@pp/server-core/docs/Docs"
 import * as DocRooms from "@pp/server-core/docs/rooms/DocRooms"
@@ -169,6 +170,7 @@ export const BackendInfrastructureLive = Layer.mergeAll(
   TicketDocumentLock.layer,
   BetterAuthLive.pipe(Layer.provideMerge(AuthInstanceLive)),
   DbLive.pipe(Layer.provideMerge(PgLive)),
+  MetadataCache.MetadataCache.layer.pipe(Layer.provide(PgLive)),
   FetchHttpClient.layer,
   BunFileSystem.layer,
   BunPath.layer,

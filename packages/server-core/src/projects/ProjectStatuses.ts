@@ -24,9 +24,11 @@ import { and, eq, sql } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import { generateKeyBetween } from "fractional-indexing"
 
+import * as MetadataCache from "../cache/MetadataCache"
 import type * as Markdown from "../markdown/Markdown"
 import * as TicketIndex from "../tickets/TicketIndex"
 import * as TicketRewrites from "../tickets/TicketRewrites"
@@ -84,6 +86,10 @@ const rowToStatus = (r: typeof projectStatus.$inferSelect) =>
 
 const make = Effect.gen(function* () {
   const db = yield* Db
+  const cache = Option.getOrUndefined(
+    yield* Effect.serviceOption(MetadataCache.MetadataCache)
+  )
+  const invalidateStatuses = cache ? cache.invalidate("statuses") : Effect.void
   const ticketIndex = yield* TicketIndex.TicketIndex
   const rewrites = yield* TicketRewrites.TicketRewrites
 
@@ -148,6 +154,7 @@ const make = Effect.gen(function* () {
       })
       .returning()
       .pipe(Effect.orDie)
+    yield* invalidateStatuses
     return rowToStatus(inserted[0])
   })
 
@@ -221,6 +228,7 @@ const make = Effect.gen(function* () {
         )
         .returning()
         .pipe(Effect.orDie)
+      yield* invalidateStatuses
       return rowToStatus(updated[0])
     }
 
@@ -247,6 +255,7 @@ const make = Effect.gen(function* () {
       )
       .returning()
       .pipe(Effect.orDie)
+    yield* invalidateStatuses
     return rowToStatus(updated[0])
   })
 
@@ -281,6 +290,7 @@ const make = Effect.gen(function* () {
       .returning()
       .pipe(Effect.orDie)
     if (updated.length === 0) return yield* new NotFound()
+    yield* invalidateStatuses
     return rowToStatus(updated[0])
   })
 
@@ -350,6 +360,7 @@ const make = Effect.gen(function* () {
         )
       )
       .pipe(Effect.orDie)
+    yield* invalidateStatuses
   })
 
   return ProjectStatuses.of({ list, create, update, reorder, remove })
