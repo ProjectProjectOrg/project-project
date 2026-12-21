@@ -39,8 +39,8 @@ import {
   statusMetaFor
 } from "@/features/tickets/lib/ticketMeta"
 import type { TicketEdit } from "@/features/tickets/lib/ticketPatch"
-import { resolveType, typeName } from "@/features/tickets/lib/ticketTypes"
 import { selectionKey } from "@/features/tickets/lib/ticketSelection"
+import { resolveType, typeName } from "@/features/tickets/lib/ticketTypes"
 import { hotkeyKeys } from "@/lib/appHotkeys"
 import { m } from "@/paraglide/messages"
 
@@ -177,7 +177,13 @@ function RowImpl({
           }
           title={
             <>
-              {shows("type") && <RowType type={ticket.type} types={types} />}
+              {shows("type") && (
+                <RowType
+                  type={ticket.type}
+                  types={types}
+                  disabled={!editable}
+                />
+              )}
               {ticket.parent &&
                 ticket.parent.id !== contextParent &&
                 (ticket.parent.type !== "epic" || shows("epic")) && (
@@ -300,10 +306,12 @@ function RowStatus({
 
 function RowType({
   type,
-  types
+  types,
+  disabled
 }: Readonly<{
   type: Ticket["type"]
   types: ReturnType<typeof useRowSettings>["types"]
+  disabled: boolean
 }>) {
   const resolved = resolveType(types, type)
   const label = typeName(resolved)
@@ -312,6 +320,7 @@ function RowType({
       type="button"
       data-row-field="type"
       data-row-menu="type"
+      disabled={disabled}
       aria-haspopup="menu"
       aria-label={m.tickets_type_aria_label({ label })}
       data-tooltip={label}

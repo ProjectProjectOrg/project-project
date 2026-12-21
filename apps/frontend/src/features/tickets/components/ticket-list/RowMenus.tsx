@@ -49,8 +49,8 @@ import { EstimatePopoverContent, SizeMenuContent } from "./EstimateField"
 import { PriorityMenuContent } from "./PriorityField"
 import { SprintFieldMenu } from "./SprintField"
 import { StatusMenuContent } from "./StatusField"
-import { typeMenuItems } from "./typeMenuItems"
 import { useSelectionActions } from "./TicketSelection"
+import { typeMenuItems } from "./typeMenuItems"
 
 export type RowSource = Readonly<{
   ticket: Ticket
