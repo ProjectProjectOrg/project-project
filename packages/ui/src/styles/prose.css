@@ -182,12 +182,12 @@
     transition: none;
   }
 }
-/* Inline code is a chip in the text: centred on it like one (theme.css,
-   .inline-chip). */
+/* Inline code is text: it shares the line's baseline. Its box is trimmed
+   to the capitals and baseline, so the padding is even around the glyphs
+   instead of the mono font's deep descent weighing the bottom down. */
 .prose-md :not(pre) > code:not(.lexical-code) {
-  position: relative;
-  top: var(--chip-shift);
-  vertical-align: middle;
+  text-box: trim-both cap alphabetic;
+  padding-block: 0.32em;
 }
 .prose-md code {
   font-family: var(--font-mono);
