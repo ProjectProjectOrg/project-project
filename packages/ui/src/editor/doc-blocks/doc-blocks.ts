@@ -94,10 +94,19 @@ export function $moveDocBlock(
   return true
 }
 
+// The item of a top-level list that holds `item`, at any depth.
+function $topLevelItem(item: LexicalNode) {
+  let current = item
+  while (!$isRootNode(current.getParent()?.getParent() ?? null))
+    current = current.getParentOrThrow()
+  return current
+}
+
 // Puts `block` beside `anchor`. A list item only sits in a list, and any
 // other block only outside one: a list item beside another block goes into
-// a list of `listType`, and another block before a list item goes before
-// that item's list. After one, the item's list splits around it.
+// a list of `listType`, and another block beside a list item goes beside
+// that item's top-level item: before its list, or after it, splitting the
+// list there.
 function $putBeside(
   block: LexicalNode,
   anchor: LexicalNode,
@@ -108,12 +117,13 @@ function $putBeside(
     side === "before" ? beside.insertBefore(node) : beside.insertAfter(node)
   if ($isListItemNode(block) && !$isListItemNode(anchor))
     put($createListNode(listType).append(block), anchor)
-  else if (
-    side === "before" &&
-    !$isListItemNode(block) &&
-    $isListItemNode(anchor)
-  )
-    put(block, anchor.getTopLevelElementOrThrow())
+  else if (!$isListItemNode(block) && $isListItemNode(anchor))
+    put(
+      block,
+      side === "before"
+        ? anchor.getTopLevelElementOrThrow()
+        : $topLevelItem(anchor)
+    )
   else put(block, anchor)
 }
 

@@ -83,3 +83,43 @@ it("duplicating a paragraph and the list item after it puts the copies right aft
     "list:Fast\n\nDelightful"
   ])
 })
+
+it("duplicating a paragraph through an indented item puts the paragraph's copy outside the list", () => {
+  const editor = buildEditorFromExtensions(
+    defineExtension({
+      name: "test",
+      dependencies: [RichTextExtension, ListExtension],
+      onError: (error) => {
+        throw error
+      }
+    })
+  )
+  editor.update(
+    () => {
+      const before = $createParagraphNode().append($createTextNode("Goals"))
+      const fast = $createListItemNode().append($createTextNode("Fast"))
+      const [cold, warm] = ["Cold start", "Warm start"].map((text) =>
+        $createListItemNode().append($createTextNode(text))
+      )
+      $getRoot()
+        .clear()
+        .append(before)
+        .append(
+          $createListNode("bullet").append(
+            fast,
+            $createListItemNode().append(
+              $createListNode("bullet").append(cold, warm)
+            )
+          )
+        )
+      $duplicateDocBlocks([before, fast, cold])
+    },
+    { discrete: true }
+  )
+  const shape = editor.read(() =>
+    $getRoot()
+      .getChildren()
+      .map((block) => block.getType())
+  )
+  expect(shape).toEqual(["paragraph", "list", "paragraph", "list"])
+})
