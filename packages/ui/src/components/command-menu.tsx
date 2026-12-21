@@ -33,6 +33,7 @@ import {
   useRegisterFluidHoverItem,
   type UseFluidHoverReturn
 } from "../hooks/useFluidHover"
+import { assignRef } from "../lib/assignRef"
 import type { IconComponent } from "../lib/icon"
 import { rowScrollTarget, scrollViewportTo } from "../lib/scrollRowIntoView"
 import type { KeyLabels } from "../lib/shortcuts"
@@ -85,14 +86,6 @@ const fadeSizeOf = (viewport: HTMLElement) => {
 
 const commandMenuItemId = (listId: string, index: number) =>
   `${listId}-${index}`
-
-const assignRef = <T,>(ref: Ref<T> | undefined, node: T | null) => {
-  if (ref && "current" in ref) ref.current = node
-  else ref?.(node)
-}
-
-const useIsoLayoutEffect =
-  typeof window === "undefined" ? useEffect : useLayoutEffect
 
 const sectionRows = (items: ReadonlyArray<CommandMenuItemData>) => {
   const groups = new Map<string | null, Array<CommandMenuItemData>>()
@@ -168,7 +161,7 @@ export type CommandMenuProps = Omit<
 
 function useLatest<T>(value: T) {
   const ref = useRef(value)
-  useIsoLayoutEffect(() => {
+  useLayoutEffect(() => {
     ref.current = value
   })
   return ref
@@ -189,7 +182,7 @@ function useHighlightStore(activeIndex: number | null) {
     }),
     []
   )
-  useIsoLayoutEffect(() => {
+  useLayoutEffect(() => {
     highlightRef.current = activeIndex
     listenersRef.current.forEach((listener) => listener())
   }, [activeIndex])
@@ -597,7 +590,7 @@ function CommandMenuList({
 
   const lastActiveRef = useRef<number | null>(null)
   const activeIndex = fill?.activeIndex ?? null
-  useIsoLayoutEffect(() => {
+  useLayoutEffect(() => {
     if (activeIndex !== null) lastActiveRef.current = activeIndex
   }, [activeIndex])
   const handleMouseLeave = () => {

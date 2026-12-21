@@ -5,7 +5,7 @@ import {
 import { JiraMigrationConfiguration } from "@pp/shared"
 import { Effect, Schema } from "effect"
 
-import { groupBy } from "./collections"
+import { compareNullableStrings, compareStrings, groupBy } from "./collections"
 import { resolveJiraHierarchy } from "./Hierarchy"
 import type { JiraMigrationManifest } from "./Manifest"
 import { JiraMigrationManifestV2 } from "./Manifest"
@@ -23,7 +23,8 @@ import {
 import {
   jiraConfigurationToMappings,
   jiraRestrictionPolicy,
-  jiraV2MappingSource
+  jiraV2MappingSource,
+  priorityMappingKey
 } from "./Mappings"
 
 const decodeUnknownJiraMigrationConfiguration = Schema.decodeUnknownEffect(
@@ -479,21 +480,6 @@ function compareFindings<Code extends string>(
     compareStrings(left.subjectId, right.subjectId) ||
     compareNullableStrings(left.detail, right.detail)
   )
-}
-
-function compareStrings(left: string, right: string) {
-  return left < right ? -1 : left > right ? 1 : 0
-}
-
-function compareNullableStrings(left: string | null, right: string | null) {
-  if (left === right) return 0
-  if (left === null) return -1
-  if (right === null) return 1
-  return compareStrings(left, right)
-}
-
-function priorityMappingKey(sourcePriorityId: string | null) {
-  return sourcePriorityId === null ? "priority:none" : sourcePriorityId
 }
 
 export const decodeFrozenManifest = Schema.decodeUnknownEffect(

@@ -4,12 +4,12 @@ import {
   type ComponentProps,
   type CSSProperties,
   type PointerEvent,
-  type ReactNode,
-  type Ref
+  type ReactNode
 } from "react"
 
 import { useBoardCardScroll } from "../hooks/useBoardCardScroll"
 import { useTouchPrimary } from "../hooks/useTouchPrimary"
+import { assignRef } from "../lib/assignRef"
 import { cn } from "../lib/utils"
 import { Button } from "./button"
 import { FoldHorizontal, GripVertical, Plus } from "./icons"
@@ -91,11 +91,6 @@ export function BoardColumnCount({ value }: Readonly<{ value: number }>) {
       />
     </span>
   )
-}
-
-const assignRef = <T,>(ref: Ref<T> | undefined, node: T | null) => {
-  if (ref && "current" in ref) ref.current = node
-  else ref?.(node)
 }
 
 // The column's scrolling card list, with a short fade at its edges.

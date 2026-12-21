@@ -1,20 +1,15 @@
-import { useAtomValue } from "@effect/atom-react"
 import { Button } from "@pp/ui/button"
 import {
   EmojiPicker,
   EmojiPickerContent,
   EmojiPickerSearch
 } from "@pp/ui/emoji-picker"
-import { Database } from "@pp/ui/icons"
 import { SegmentedTabs } from "@pp/ui/segmented-tabs"
-import { Link } from "@tanstack/react-router"
 import * as Predicate from "effect/Predicate"
 
-import { AsyncView } from "@/components/shell/AsyncView"
-import { orgStorage, storageRequest } from "@/features/projects/atoms/storage"
 import { StepHeading } from "@/features/projects/components/appearance/AppearanceCard"
 import { ProjectImagePicker } from "@/features/projects/components/appearance/ProjectImagePicker"
-import { useProjectRoute } from "@/features/projects/hooks/useProject"
+import { ProjectImageStorageGate } from "@/features/projects/components/appearance/ProjectImageStorageGate"
 import { CUTOUT_DEFAULT_TOLERANCE } from "@/features/projects/lib/iconCutout"
 import { m } from "@/paraglide/messages"
 
@@ -36,9 +31,6 @@ export function SourceStep({
   error: boolean
   onAdvance: () => void
 }) {
-  const { orgSlug } = useProjectRoute()
-  const storage = useAtomValue(orgStorage(storageRequest(orgSlug)))
-
   const take = async (file: File, advance: () => void) => {
     const accepted = await draft.accept(file)
     if (!accepted) return
@@ -109,53 +101,17 @@ export function SourceStep({
                     )}
                   </group.Field>
                 ) : (
-                  <AsyncView
-                    result={storage}
-                    contained
-                    onInitial={() => (
-                      <div
-                        aria-busy="true"
-                        className="h-32 animate-pulse rounded-md bg-muted"
-                      />
-                    )}
-                    onSuccess={({ value }) =>
-                      value.status !== "active" ? (
-                        <div className="flex gap-3 rounded-md surface-muted p-3">
-                          <Database
-                            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-                            strokeWidth={1.75}
-                          />
-                          <div className="flex flex-col items-start gap-2">
-                            <span className="text-body font-semibold">
-                              {m.project_icon_storage_title()}
-                            </span>
-                            <span className="text-body text-muted-foreground">
-                              {m.project_icon_storage_body()}
-                            </span>
-                            <Button
-                              variant="tertiary"
-                              size="sm"
-                              render={
-                                <Link
-                                  to="/settings/orgs/$orgSlug/integrations/storage"
-                                  params={{ orgSlug }}
-                                />
-                              }
-                            >
-                              {m.project_icon_storage_action()}
-                            </Button>
-                          </div>
-                        </div>
-                      ) : (
-                        <ProjectImagePicker
-                          accept="image/png,image/jpeg,image/webp,image/avif"
-                          onPick={(file) =>
-                            void take(file, () => void group.handleSubmit())
-                          }
-                        />
-                      )
-                    }
-                  />
+                  <ProjectImageStorageGate
+                    title={m.project_icon_storage_title()}
+                    body={m.project_icon_storage_body()}
+                  >
+                    <ProjectImagePicker
+                      accept="image/png,image/jpeg,image/webp,image/avif"
+                      onPick={(file) =>
+                        void take(file, () => void group.handleSubmit())
+                      }
+                    />
+                  </ProjectImageStorageGate>
                 )
               }
             </group.Subscribe>

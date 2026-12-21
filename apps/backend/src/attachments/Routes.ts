@@ -1,11 +1,9 @@
 import * as Attachments from "@pp/server-core/attachments/Attachments"
-import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
 import {
   attachmentViewParams,
   CurrentUser,
   parseAttachmentUrl,
-  resolveAttachmentWidthRung,
-  UserId
+  resolveAttachmentWidthRung
 } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import {
@@ -20,11 +18,9 @@ import * as Semaphore from "effect/Semaphore"
 import * as Stream from "effect/Stream"
 import sharp from "sharp"
 
-import { toWebHeaders } from "../http/toWebHeaders"
+import { requestSession } from "../http/requestSession"
 
 const notFound = HttpServerResponse.text("Not Found", { status: 404 })
-
-const decodeUserId = Schema.decodeSync(UserId)
 
 const IMMUTABLE_CACHE_CONTROL = "private, max-age=31536000, immutable"
 
@@ -212,22 +208,10 @@ const serveAttachment = Effect.gen(function* () {
   const ref = parseAttachmentUrl(url.pathname)
   if (!ref) return notFound
 
-  const ba = yield* BetterAuth.BetterAuth
-  const session = yield* ba
-    .getSession(toWebHeaders(req.headers))
-    .pipe(Effect.orElseSucceed(() => null))
+  const session = yield* requestSession(req)
   if (session === null) {
     return HttpServerResponse.text("Unauthorized", { status: 401 })
   }
-  const { id, email, name, username, image, createdAt } = session.user
-  const viewer = {
-    id: decodeUserId(id),
-    email,
-    name,
-    username: username ?? null,
-    image: image ?? null,
-    createdAt
-  } satisfies CurrentUser["Service"]
 
   const downloadQuery = decodeAttachmentDownloadQuery(url.searchParams)
   const download = Option.isSome(downloadQuery)
@@ -238,7 +222,7 @@ const serveAttachment = Effect.gen(function* () {
   const attachments = yield* Attachments.Attachments
   const { url: signed, contentType } = yield* attachments
     .resolveForServing(ref.orgSlug, ref.id, { download })
-    .pipe(Effect.provideService(CurrentUser, viewer))
+    .pipe(Effect.provideService(CurrentUser, session.viewer))
 
   if (!Attachments.attachmentServesInline({ contentType, download })) {
     return HttpServerResponse.redirect(signed, {

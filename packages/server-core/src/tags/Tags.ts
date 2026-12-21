@@ -76,7 +76,7 @@ const make = Effect.gen(function* () {
     const rows = yield* db.query.projectTag
       .findMany({
         where: {
-          RAW: (table, _operators) => _operators.eq(table.projectId, projectId)
+          projectId
         }
       })
       .pipe(Effect.orDie)
@@ -111,7 +111,7 @@ const make = Effect.gen(function* () {
       .findMany({
         columns: { name: true, color: true },
         where: {
-          RAW: (table, _operators) => _operators.eq(table.projectId, projectId)
+          projectId
         }
       })
       .pipe(Effect.orDie)
@@ -149,11 +149,8 @@ const make = Effect.gen(function* () {
     const existing = yield* db.query.projectTag
       .findFirst({
         where: {
-          RAW: (table, _operators) =>
-            _operators.and(
-              _operators.eq(table.projectId, projectId),
-              _operators.eq(table.name, name)
-            )!
+          projectId,
+          name
         }
       })
       .pipe(Effect.orDie)
@@ -168,11 +165,8 @@ const make = Effect.gen(function* () {
         .findFirst({
           columns: { name: true },
           where: {
-            RAW: (table, _operators) =>
-              _operators.and(
-                _operators.eq(table.projectId, projectId),
-                _operators.eq(table.name, nextName)
-              )!
+            projectId,
+            name: nextName
           }
         })
         .pipe(Effect.orDie)
@@ -206,11 +200,8 @@ const make = Effect.gen(function* () {
       .findFirst({
         columns: { name: true },
         where: {
-          RAW: (table, _operators) =>
-            _operators.and(
-              _operators.eq(table.projectId, projectId),
-              _operators.eq(table.name, name)
-            )!
+          projectId,
+          name
         }
       })
       .pipe(Effect.orDie)

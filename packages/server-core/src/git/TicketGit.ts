@@ -995,27 +995,7 @@ const make = Effect.gen(function* () {
 
       for (const ticketId of ticketIds) {
         const reconcile = Effect.gen(function* () {
-          const ticket = yield* readTicket(project, ticketId).pipe(
-            Effect.catchTags({
-              MalformedTicketDocument: (error) =>
-                Effect.logWarning("Skipping unreadable ticket for git state", {
-                  orgSlug,
-                  slug,
-                  ticketId,
-                  error
-                }).pipe(Effect.as(null)),
-              NotFound: () =>
-                Effect.logDebug("Skipping vanished indexed ticket", {
-                  orgSlug,
-                  slug,
-                  ticketId
-                }).pipe(Effect.as(null))
-            })
-          )
-          if (ticket === null) {
-            delete states[ticketId]
-            return
-          }
+          const ticket = yield* readTicket(project, ticketId)
           const indexedTicket = indexedTickets.get(ticketId)
           if (
             indexedTicket?.branch !== ticket.branch ||
@@ -1059,9 +1039,17 @@ const make = Effect.gen(function* () {
         yield* withTicketDocumentLock(orgSlug, slug, ticketId, reconcile).pipe(
           Effect.catchTags({
             NotFound: () =>
-              Effect.sync(() => {
-                delete states[ticketId]
-              }),
+              Effect.logDebug("Skipping vanished indexed ticket", {
+                orgSlug,
+                slug,
+                ticketId
+              }).pipe(
+                Effect.andThen(
+                  Effect.sync(() => {
+                    delete states[ticketId]
+                  })
+                )
+              ),
             MalformedTicketDocument: (error) =>
               Effect.logWarning("Skipping unreadable ticket for git state", {
                 orgSlug,

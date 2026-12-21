@@ -15,7 +15,7 @@ import {
 import type { JiraMigrationConfiguration } from "@pp/shared"
 import * as Schema from "effect/Schema"
 
-import { groupBy } from "./collections"
+import { compareStrings, groupBy } from "./collections"
 import type { JiraMigrationManifest, JiraMigrationManifestV2 } from "./Manifest"
 
 const isStatusSlug = Schema.is(StatusSlug)
@@ -332,10 +332,6 @@ function hashedStatusSlug(baseSlug: string, sourceStatusId: string) {
   return `${prefix}_${hash}`
 }
 
-function compareStrings(left: string, right: string) {
-  return left < right ? -1 : left > right ? 1 : 0
-}
-
 const UNPRIORITISED_DESTINATION = "med" as const
 
 export function jiraRestrictionPolicy(
@@ -561,4 +557,8 @@ export function jiraV2MappingSource(manifest: JiraMigrationManifestV2) {
     attachments: manifest.attachments.map((value) => ({ ...value, raw: null })),
     coverage: manifest.coverage
   } satisfies JiraMappingSource
+}
+
+export function priorityMappingKey(sourcePriorityId: string | null) {
+  return sourcePriorityId === null ? "priority:none" : sourcePriorityId
 }

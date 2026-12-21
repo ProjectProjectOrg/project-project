@@ -8,6 +8,7 @@ export const canonicalJiraJson: (value: Schema.Json) => string = (value) => {
       .join(",")}}`
   return JSON.stringify(value)
 }
+import { compareNullableStrings, compareStrings } from "./collections"
 import * as MigrationArtifacts from "./MigrationArtifacts"
 
 export const JIRA_MIGRATION_MANIFEST_VERSION = 2 as const
@@ -582,17 +583,6 @@ export function normalizeJiraManifest(manifest: JiraMigrationManifest) {
         compareNullableStrings(left.cursor, right.cursor)
     )
   }
-}
-
-function compareStrings(left: string, right: string) {
-  return left < right ? -1 : left > right ? 1 : 0
-}
-
-function compareNullableStrings(left: string | null, right: string | null) {
-  if (left === right) return 0
-  if (left === null) return -1
-  if (right === null) return 1
-  return compareStrings(left, right)
 }
 
 function sortStrings(values: ReadonlyArray<string>) {

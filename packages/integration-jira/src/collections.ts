@@ -17,3 +17,17 @@ export const countBy = (keys: Iterable<string>) => {
   for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1)
   return counts
 }
+
+export function compareStrings(left: string, right: string) {
+  return left < right ? -1 : left > right ? 1 : 0
+}
+
+export function compareNullableStrings(
+  left: string | null,
+  right: string | null
+) {
+  if (left === right) return 0
+  if (left === null) return -1
+  if (right === null) return 1
+  return compareStrings(left, right)
+}

@@ -1,15 +1,11 @@
-import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
 import * as FigmaLinks from "@pp/server-core/figma/FigmaLinks"
-import { CurrentUser, UserId } from "@pp/shared"
+import { CurrentUser } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
-import * as Schema from "effect/Schema"
 
-import { toWebHeaders } from "../http/toWebHeaders"
+import { requestSession } from "../http/requestSession"
 
 const notFound = HttpServerResponse.text("Not Found", { status: 404 })
-
-const decodeUserId = Schema.decodeSync(UserId)
 
 const serveFigmaThumbnail = Effect.gen(function* () {
   const req = yield* HttpServerRequest.HttpServerRequest
@@ -18,27 +14,15 @@ const serveFigmaThumbnail = Effect.gen(function* () {
   const ref = FigmaLinks.parseFigmaThumbnailUrl(url.pathname)
   if (!ref) return notFound
 
-  const ba = yield* BetterAuth.BetterAuth
-  const session = yield* ba
-    .getSession(toWebHeaders(req.headers))
-    .pipe(Effect.orElseSucceed(() => null))
+  const session = yield* requestSession(req)
   if (session === null) {
     return HttpServerResponse.text("Unauthorized", { status: 401 })
   }
-  const { id, email, name, username, image, createdAt } = session.user
-  const viewer = {
-    id: decodeUserId(id),
-    email,
-    name,
-    username: username ?? null,
-    image: image ?? null,
-    createdAt
-  } satisfies CurrentUser["Service"]
 
   const figmaLinks = yield* FigmaLinks.FigmaLinks
   const signed = yield* figmaLinks
     .resolveThumbnailUrl(ref.orgSlug, ref.linkId)
-    .pipe(Effect.provideService(CurrentUser, viewer))
+    .pipe(Effect.provideService(CurrentUser, session.viewer))
   return HttpServerResponse.redirect(signed, {
     status: 302,
     headers: { "cache-control": "private, no-store" }
