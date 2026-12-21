@@ -141,6 +141,7 @@ export const editorMessages = {
   editor_slash_basic_quote: m.editor_slash_basic_quote,
   editor_slash_basic_callout: m.editor_slash_basic_callout,
   editor_slash_basic_toggle: m.editor_slash_basic_toggle,
+  editor_slash_basic_footnote: m.editor_slash_basic_footnote,
   editor_doc_block_copy_link: m.editor_doc_block_copy_link,
   editor_toggle_aria: m.editor_toggle_aria,
   editor_slash_basic_table: m.editor_slash_basic_table,

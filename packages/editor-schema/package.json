@@ -14,6 +14,7 @@
     "./blocks/ticket-block-node": "./src/blocks/ticket-block-node.ts",
     "./callout-node": "./src/callout-node.ts",
     "./details-node": "./src/details-node.ts",
+    "./footnote-node": "./src/footnote-node.ts",
     "./kbd-node": "./src/kbd-node.ts",
     "./checklist-item-node": "./src/checklist-item-node.ts",
     "./doc-nodes": "./src/doc-nodes.ts",
@@ -48,7 +49,9 @@
     "@pp/shared": "workspace:*",
     "@y/y": "14.0.0-rc.29",
     "effect": "4.2.1",
-    "lexical": "0.54.0"
+    "lexical": "0.54.0",
+    "mdast-util-gfm-footnote": "2.1.0",
+    "micromark-extension-gfm-footnote": "2.1.0"
   },
   "devDependencies": {
     "@types/mdast": "4.0.4",

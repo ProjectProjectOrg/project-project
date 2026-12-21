@@ -40,6 +40,7 @@ import {
   ListOrdered,
   ListTodo,
   Minus,
+  NotebookPen,
   Pilcrow,
   SquareCode,
   Table2,
@@ -47,6 +48,7 @@ import {
   TextQuote,
   type IconType
 } from "../components/icons"
+import { $insertFootnote } from "./footnote-editing-extension"
 import { $createHintNode } from "./hint-node"
 
 /*
@@ -72,6 +74,7 @@ export type BasicBlockKind =
   | "toggle"
   | "divider"
   | "table"
+  | "footnote"
   // A template's {{hint}} placeholder (block definitions only).
   | "hint"
 
@@ -92,7 +95,8 @@ export const BASIC_BLOCK_KINDS: ReadonlyArray<BasicBlockKind> = [
   "callout",
   "toggle",
   "divider",
-  "table"
+  "table",
+  "footnote"
 ]
 
 export const BASIC_BLOCK_ICONS: Readonly<Record<BasicBlockKind, IconType>> = {
@@ -112,6 +116,7 @@ export const BASIC_BLOCK_ICONS: Readonly<Record<BasicBlockKind, IconType>> = {
   toggle: ChevronRight,
   divider: Minus,
   table: Table2,
+  footnote: NotebookPen,
   hint: TextCursorInput
 }
 
@@ -251,6 +256,9 @@ export function $insertBasicBlock(
         line.remove()
       return
     }
+    case "footnote":
+      $insertFootnote()
+      return
     case "hint":
       $insertHint(hintText)
   }

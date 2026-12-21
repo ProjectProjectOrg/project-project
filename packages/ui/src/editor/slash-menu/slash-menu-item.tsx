@@ -33,6 +33,7 @@ const BASIC_LABELS: Record<BasicBlockKind, () => string> = {
   quote: m.editor_slash_basic_quote,
   callout: m.editor_slash_basic_callout,
   toggle: m.editor_slash_basic_toggle,
+  footnote: m.editor_slash_basic_footnote,
   divider: m.editor_slash_basic_divider,
   table: m.editor_slash_basic_table,
   hint: m.editor_slash_basic_hint

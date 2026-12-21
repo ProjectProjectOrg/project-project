@@ -136,6 +136,7 @@ const en = {
   editor_slash_basic_quote: "Quote",
   editor_slash_basic_callout: "Callout",
   editor_slash_basic_toggle: "Toggle",
+  editor_slash_basic_footnote: "Footnote",
   editor_doc_block_copy_link: "Copy link",
   editor_toggle_aria: "Show or hide",
   editor_slash_basic_table: "Table",

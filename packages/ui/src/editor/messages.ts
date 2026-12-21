@@ -157,6 +157,7 @@ export type EditorMessages = Readonly<{
   editor_slash_basic_quote: () => string
   editor_slash_basic_callout: () => string
   editor_slash_basic_toggle: () => string
+  editor_slash_basic_footnote: () => string
   editor_doc_block_copy_link: () => string
   editor_toggle_aria: () => string
   editor_slash_basic_table: () => string

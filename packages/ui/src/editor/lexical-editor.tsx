@@ -73,6 +73,7 @@ import { SyncedBlockView } from "./blocks/synced-block-view"
 import { TicketBlocksPlugins } from "./blocks/ticket-blocks-plugins"
 import { CalloutEditingExtension } from "./callout-editing-extension"
 import { DetailsEditingExtension } from "./details-editing-extension"
+import { FootnoteEditingExtension } from "./footnote-editing-extension"
 import { HeadingAnchorsExtension } from "./heading-anchors-extension"
 import { CodeLanguagePlugin } from "./code-language-plugin"
 import {
@@ -258,6 +259,7 @@ export const bodyEditorExtension = ({
       ...(blockHandles ? [DocBlocksExtension] : []),
       CalloutEditingExtension,
       DetailsEditingExtension,
+      FootnoteEditingExtension,
       HeadingAnchorsExtension,
       ChecklistClickExtension,
       ChecklistShortcutExtension,
