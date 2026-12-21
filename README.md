@@ -111,7 +111,7 @@ CI runs format, lint and migration checks, typecheck, build and four test
 shards as parallel jobs. Shards are balanced by the file times main records,
 and each shard fails if it didn't run exactly the files assigned to it. The Docker images build on
 `node:24.15.0-bookworm-slim` with the Bun binary copied in for installs; the
-backend runtime image is `oven/bun:1.5.0-slim`.
+backend compiles to one executable that runs on plain Alpine.
 
 The setup follows [T3 Code's tooling layout](https://github.com/pingdotgg/t3code),
 with Bun retained for this project's runtime and package manager.

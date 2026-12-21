@@ -1,13 +1,16 @@
-# App image — Bun runtime serving the HttpApi and the built frontend on :3000.
+# App image — one compiled executable serving the HttpApi and the built
+# frontend on :3000.
 #
 # Multi-stage:
-#   1. `deps` installs the workspace's dependencies (cached layer).
-#   2. `runtime` copies source, `node_modules` and `apps/frontend/dist`, which
-#      must be built before `docker build`, and runs `bun src/main.ts`.
+#   1. `prune` cuts the workspace down to the backend and what it imports.
+#   2. `build` installs the backend's production dependencies and compiles
+#      `apps/backend/scripts/bin.ts` ahead of time into `projectproject`,
+#      with the database migrations embedded.
+#   3. `runtime` is plain Alpine with that executable, sharp's libvips and
+#      `apps/frontend/dist`, which must be built before `docker build`.
 #
-# We don't compile to a single file with `bun build` — Bun runs TS natively,
-# and the source layout is small enough that this stays fast. If startup
-# ever becomes an issue, swap to `bun build --compile` here.
+# `projectproject` serves by default; `projectproject migrate`,
+# `bootstrap-org` and `rebuild-ticket-index` are the operator commands.
 
 FROM oven/bun:1.5.0-slim AS bun
 
@@ -17,8 +20,7 @@ WORKDIR /app
 COPY . .
 RUN bun x turbo@2.10.9 prune @pp/backend --docker
 
-FROM node:24.15.0-bookworm-slim AS deps
-COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
+FROM oven/bun:1.5.0-alpine AS build
 WORKDIR /app
 
 # Copy only manifests first so dep install is cache-friendly when source
@@ -31,14 +33,28 @@ COPY --from=prune /app/out/json/ ./
 # drifts from package.jsons.
 RUN bun install --frozen-lockfile --production --omit=peer --filter @pp/backend
 
-FROM oven/bun:1.5.0-alpine AS runtime
-WORKDIR /app
-
-# docker-compose.prod.yml and docs/deploy.md run the backend from packages/backend.
-COPY --from=deps /app ./
 COPY --from=prune /app/out/full/ ./
 COPY tsconfig.base.json ./
-RUN mv apps/backend packages/backend
+
+# CI type-checks the source, `bun check --aot` included (the backend's
+# typecheck:scripts); without dev dependencies the compiler's own check would
+# fail on missing types, so it skips it here.
+RUN printf '{"extends":"./tsconfig.scripts.json","compilerOptions":{"noCheck":true,"types":[]}}' \
+      > apps/backend/tsconfig.image.json \
+ && bun compile apps/backend/scripts/bin.ts --minify --keep-names \
+      --tsconfig-override=apps/backend/tsconfig.image.json \
+      --asset=packages/db/src/migrations \
+      --outfile /out/projectproject
+
+FROM alpine:3.24 AS runtime
+WORKDIR /app
+
+# sharp's native module is inside the executable, but with the isolated
+# node_modules layout Bun doesn't embed the libvips it links to, so it has to
+# be on disk. Alpine matches `oven/bun:1.5.0-alpine` so libstdc++ does too.
+RUN apk add --no-cache libstdc++
+COPY --from=build /app/node_modules/.bun/@img+sharp-libvips-linuxmusl-*@*/node_modules/@img/sharp-libvips-linuxmusl-*/lib/ /usr/local/lib/
+COPY --from=build /out/projectproject /usr/local/bin/projectproject
 COPY docker/entrypoint.backend.sh /usr/local/bin/entrypoint.backend.sh
 COPY apps/frontend/dist ./public
 
@@ -55,6 +71,6 @@ ENV APP_VERSION=$APP_VERSION
 
 EXPOSE 3000
 HEALTHCHECK --interval=10s --timeout=5s --start-period=15s --retries=5 \
-  CMD ["bun", "-e", "const response = await fetch('http://127.0.0.1:3000/api/health'); if (!response.ok) process.exit(1)"]
+  CMD wget --quiet --output-document=- http://127.0.0.1:3000/api/health > /dev/null || exit 1
 ENTRYPOINT ["/usr/local/bin/entrypoint.backend.sh"]
-CMD ["bun", "run", "packages/backend/src/main.ts"]
+CMD ["projectproject"]

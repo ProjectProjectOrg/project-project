@@ -671,11 +671,7 @@ const AppLive = Layer.mergeAll(
   GitSweepLive
 ).pipe(Layer.provide(Layer.mergeAll(TracingLive, TracerDisabledLive)))
 
-// Only boot the real server when this file is the entry point. When tests
-// import { ApiLive } from this module, `import.meta.main` is false and we
-// skip the bind. (Bun-specific — Node has no equivalent built-in, but we're
-// running on Bun.)
-if (import.meta.main) {
+export const serve = async () => {
   const BunHttpServer = await import("@effect/platform-bun/BunHttpServer")
   const BunRuntime = await import("@effect/platform-bun/BunRuntime")
   BunRuntime.runMain(
@@ -703,3 +699,9 @@ if (import.meta.main) {
     )
   )
 }
+
+// Only boot the real server when this file is the entry point. When tests
+// import { ApiLive } from this module, `import.meta.main` is false and we
+// skip the bind. (Bun-specific — Node has no equivalent built-in, but we're
+// running on Bun.) The app image starts it through `scripts/bin.ts` instead.
+if (import.meta.main) await serve()

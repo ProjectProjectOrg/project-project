@@ -43,8 +43,7 @@ services:
     env_file: /srv/projectproject/.env
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
-    working_dir: /app/packages/backend
-    command: ["bun", "run", "db:migrate"]
+    command: ["projectproject", "migrate"]
 
   app:
     <<: *image-app
