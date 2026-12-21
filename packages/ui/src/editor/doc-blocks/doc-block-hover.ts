@@ -60,12 +60,19 @@ function place(box: BlockBox, host: HTMLElement) {
     Number.parseFloat(style.lineHeight) || rect.height,
     rect.height
   )
+  // A ticket's row, or a ticket list's first, is taller than a line of
+  // text: when the block starts with one, the handle sits on its middle.
+  const row = box.element
+    .querySelector('[data-ticket-row] [data-slot="list-row"]')
+    ?.getBoundingClientRect()
   const top =
-    rect.height < HANDLE_HEIGHT
-      ? rect.top + rect.height / 2 - HANDLE_HEIGHT / 2
-      : rect.top +
-        (Number.parseFloat(style.paddingTop) || 0) +
-        (line - HANDLE_HEIGHT) / 2
+    row !== undefined && row.top - rect.top < line
+      ? row.top + row.height / 2 - HANDLE_HEIGHT / 2
+      : rect.height < HANDLE_HEIGHT
+        ? rect.top + rect.height / 2 - HANDLE_HEIGHT / 2
+        : rect.top +
+          (Number.parseFloat(style.paddingTop) || 0) +
+          (line - HANDLE_HEIGHT) / 2
   const textLeft = rect.left - (box.list === "marker" ? MARKER : 0)
   return {
     key: box.key,
