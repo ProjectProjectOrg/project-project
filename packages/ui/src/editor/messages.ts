@@ -5,7 +5,7 @@
  * gallery registers English. The editor's code reads them
  * through `m` from this module, so its call sites look like the app's.
  * Nothing has a default: reading a string before messages are provided
- * throws.
+ * throws (`m` is still undefined).
  */
 
 export type EditorMessages = Readonly<{
@@ -150,9 +150,13 @@ export type EditorMessages = Readonly<{
   editor_slash_basic_numbered_list: () => string
   editor_slash_basic_paragraph: () => string
   editor_callout_icon_aria: () => string
-  editor_callout_icon_option_aria: (inputs: Readonly<{ name: string }>) => string
+  editor_callout_icon_option_aria: (
+    inputs: Readonly<{ name: string }>
+  ) => string
   editor_callout_color_aria: () => string
-  editor_callout_color_swatch_aria: (inputs: Readonly<{ hex: string }>) => string
+  editor_callout_color_swatch_aria: (
+    inputs: Readonly<{ hex: string }>
+  ) => string
   editor_callout_color_clear: () => string
   editor_slash_basic_quote: () => string
   editor_slash_basic_callout: () => string
@@ -210,29 +214,11 @@ export type EditorMessages = Readonly<{
   tickets_save_status_saved: () => string
 }>
 
-let current: EditorMessages | null = null
+// A live binding: every importer's `m` is the provided messages from then
+// on. It's unset until then, so a table of labels at module level holds
+// `() => m.x()`, never `m.x` itself (modules load before the app provides).
+export let m: EditorMessages
 
 export function provideEditorMessages(messages: EditorMessages) {
-  current = messages
+  m = messages
 }
-
-const provided = () => {
-  if (current === null)
-    throw new Error(
-      "Editor messages read before provideEditorMessages was called."
-    )
-  return current
-}
-
-// Each message resolves when it's called, so code can hold a reference to
-// one (a table of labels at module level) before the app has provided them.
-export const m: EditorMessages = new Proxy({} as EditorMessages, {
-  get:
-    (_target, key: string) =>
-    (...args: ReadonlyArray<unknown>) =>
-      (
-        provided()[key as keyof EditorMessages] as (
-          ...a: ReadonlyArray<unknown>
-        ) => string
-      )(...args)
-})

@@ -54,8 +54,8 @@ export type BlockMenuAction =
 const DEFINITION_SUBTITLES: Record<BlockDefinitionState, () => string | null> =
   {
     none: () => null,
-    matches: m.editor_block_status_matches,
-    edited: m.editor_block_status_edited
+    matches: () => m.editor_block_status_matches(),
+    edited: () => m.editor_block_status_edited()
   }
 
 type MenuContext = Readonly<{
