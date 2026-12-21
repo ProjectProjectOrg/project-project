@@ -16,7 +16,7 @@ import { useEffect, useState } from "react"
 
 import { MentionChip } from "./mention-chip"
 
-export const MentionView = (node: MentionNode) => (
+export const MentionView = ({ node }: { node: MentionNode }) => (
   <EditorMention
     nodeKey={node.__key}
     type={node.__mentionType}

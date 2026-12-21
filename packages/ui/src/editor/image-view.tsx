@@ -3,7 +3,7 @@ import { safeUrl } from "@pp/editor-schema/safe-url"
 
 import { ATTACHMENT_IMAGE_CLASS } from "./attachment-image-style"
 
-export const ImageView = (node: ImageNode) => {
+export const ImageView = ({ node }: { node: ImageNode }) => {
   const { url, alt, title } = node.__image
   return (
     <img
