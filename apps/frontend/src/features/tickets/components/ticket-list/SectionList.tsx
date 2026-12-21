@@ -90,6 +90,9 @@ export function SectionList({
   const canCreateTickets = canCreate && actor.call("tickets", "quickCreate")
   const req = backlogRequest(orgSlug, slug, query)
   const [creating, setCreating] = useState(false)
+  const [openedEmpty, setOpenedEmpty] = useState(false)
+  const empty = count === 0 && emptyMessage === undefined
+  const shut = empty ? !openedEmpty : collapsed
 
   const { items } = page
   const inOneSprint =
@@ -144,7 +147,7 @@ export function SectionList({
       )}
       data-creating={creating || undefined}
     >
-      {collapsed && landed !== null && (
+      {shut && landed !== null && (
         <LandingFlash at={landed.at} className="rounded-lg" onDone={settle} />
       )}
       <SectionHeader
@@ -154,9 +157,11 @@ export function SectionList({
         status={status}
         statuses={statuses}
         count={count}
-        collapsed={collapsed}
+        collapsed={shut}
         creating={creating}
-        onToggleCollapsed={onToggleCollapsed}
+        onToggleCollapsed={
+          empty ? () => setOpenedEmpty((open) => !open) : onToggleCollapsed
+        }
         onStartCreate={onStartCreate}
         onDismissCreate={onDismissCreate}
         creator={
@@ -171,7 +176,7 @@ export function SectionList({
         }
       />
 
-      <ListSectionBody collapsed={collapsed}>
+      <ListSectionBody collapsed={shut}>
         {items.length === 0 ? (
           <>
             <div className="px-3 py-4 text-center text-caption text-muted-foreground">
