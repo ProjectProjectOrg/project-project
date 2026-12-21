@@ -10,7 +10,7 @@ import * as Match from "effect/Match"
 import * as Option from "effect/Option"
 import * as Result from "effect/reactivity/AsyncResult"
 import * as Schema from "effect/Schema"
-import { useMemo, useState } from "react"
+import { useMemo, useState, type ComponentProps } from "react"
 
 import { BackButton } from "@/components/shell/BackButton"
 import { ErrorPage } from "@/components/shell/ErrorPage"
@@ -29,6 +29,7 @@ import { DocSubpages } from "@/features/docs/components/DocSubpages"
 import { DocTitle } from "@/features/docs/components/DocTitle"
 import { docBeingCreated } from "@/features/docs/lib/createUntitledDoc"
 import { orgMembers, orgRequest } from "@/features/organizations/atoms/orgs"
+import { orgStorage, storageRequest } from "@/features/projects/atoms/storage"
 import {
   useProject,
   useProjectRoute
@@ -66,7 +67,7 @@ function LoadedDoc({ id }: Readonly<{ id: DocId }>) {
   const req = docRequest(orgSlug, slug, id)
   const result = useAtomValue(docFor(req))
   const refresh = useAtomRefresh(docFor(req))
-  const failed = (error: unknown) => (
+  const failed = (error: ComponentProps<typeof ErrorPage>["error"]) => (
     <ErrorPage
       contained
       error={error}
@@ -124,6 +125,14 @@ function DocView({ doc }: Readonly<{ doc: Doc }>) {
   const [created] = useState(
     () => docBeingCreated(doc.id) ?? Promise.resolve(true)
   )
+  const storageResult = useAtomValue(orgStorage(storageRequest(orgSlug)))
+  const attachments = {
+    orgSlug,
+    slug,
+    ticketId: null,
+    uploadsEnabled:
+      Result.isSuccess(storageResult) && storageResult.value.status === "active"
+  }
   const scheme = window.location.protocol === "https:" ? "wss" : "ws"
   const [editedAt, setEditedAt] = useState<Date | null>(null)
   const [here, setHere] = useState<ReadonlyArray<AvatarSubject>>([])
@@ -219,6 +228,7 @@ function DocView({ doc }: Readonly<{ doc: Doc }>) {
                   }
                   onHere={setHere}
                   makeTicket={makeTicket}
+                  attachments={attachments}
                 />
               )}
             </MentionScopeProvider>

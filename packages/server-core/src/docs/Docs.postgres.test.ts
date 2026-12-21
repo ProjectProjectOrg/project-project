@@ -22,6 +22,7 @@ import * as Redacted from "effect/Redacted"
 import * as Schema from "effect/Schema"
 import * as TestClock from "effect/testing/TestClock"
 import { Pool } from "pg"
+import { ulid } from "ulid"
 import { afterAll, beforeAll, describe, expect } from "vitest"
 
 import { projectScope, testUser } from "../access/testing"
@@ -562,5 +563,66 @@ describe.skipIf(!databaseUrl)("Docs", () => {
           expect(tree.some((doc) => doc.title === "HEAD")).toBe(false)
         })
       )
+  )
+  const imageInDoc = Effect.fn(function* () {
+    const attachmentId = ulid()
+    yield* Effect.promise(() =>
+      pool.query(
+        "INSERT INTO attachment_index (id, organization_id, org_slug, project_id, object_key, filename, content_type, byte_size, status, orphaned_at, uploaded_by) VALUES ($1, $2, $2, $3, $1, 'shot.png', 'image/png', 1, 'orphaned', now(), $2)",
+        [attachmentId, id, id]
+      )
+    )
+    const status = Effect.promise(() =>
+      pool.query<{ status: string }>(
+        "SELECT status FROM attachment_index WHERE id = $1",
+        [attachmentId]
+      )
+    ).pipe(Effect.map((result) => result.rows[0]?.status))
+    return {
+      markdown: `![shot](/api/attachments/${id}/${attachmentId})`,
+      status
+    }
+  })
+
+  it.effect(
+    "keeps an image live while a doc uses it, and orphans it once the doc drops it",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const image = yield* imageInDoc()
+          const doc = yield* docs.create({
+            parentId: null,
+            title: "Illustrated",
+            content: ""
+          })
+          yield* docs.writeBody(scope, doc.id, image.markdown)
+          expect(yield* image.status).toBe("live")
+          yield* docs.writeBody(scope, doc.id, "No picture.")
+          expect(yield* image.status).toBe("orphaned")
+        })
+      )
+  )
+
+  it.effect("deleting a doc releases the images it and its children use", () =>
+    run(
+      Effect.gen(function* () {
+        const docs = yield* Docs.Docs
+        const image = yield* imageInDoc()
+        const parent = yield* docs.create({
+          parentId: null,
+          title: "Album",
+          content: ""
+        })
+        yield* docs.create({
+          parentId: parent.id,
+          title: "Album page",
+          content: image.markdown
+        })
+        expect(yield* image.status).toBe("live")
+        yield* docs.remove(parent.id)
+        expect(yield* image.status).toBe("orphaned")
+      })
+    )
   )
 })

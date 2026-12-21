@@ -1,6 +1,11 @@
 import { Db } from "@pp/db"
 import { publishedProject } from "@pp/db/projectVisibility"
-import { docIndex, organization, projectIndex } from "@pp/db/schema"
+import {
+  attachmentReference,
+  docIndex,
+  organization,
+  projectIndex
+} from "@pp/db/schema"
 import { sha256Hex } from "@pp/db/sha256"
 import {
   type CreateDocInput,
@@ -27,6 +32,7 @@ import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import { flow } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
@@ -34,6 +40,7 @@ import * as Path from "effect/Path"
 import * as Random from "effect/Random"
 import * as Schema from "effect/Schema"
 
+import { reconcileMarkdown, setReferences } from "../attachments/references"
 import * as KeyedLock from "../locks/KeyedLock"
 import {
   descriptionContent,
@@ -88,8 +95,10 @@ const DocMeta = Schema.Struct({
   )
 })
 const noMeta = { createdBy: null, createdAt: null, updatedAt: null }
-const docMeta = (data: Record<string, unknown>) =>
-  Option.getOrElse(Schema.decodeUnknownOption(DocMeta)(data), () => noMeta)
+const docMeta = flow(
+  Schema.decodeUnknownOption(DocMeta),
+  Option.getOrElse(() => noMeta)
+)
 
 const isDocId = Schema.is(DocId)
 const isDocTitle = Schema.is(DocTitle)
@@ -539,6 +548,12 @@ const make = Effect.gen(function* () {
               fs.remove(file, { force: true }).pipe(Effect.ignore)
             )
           )
+        yield* reconcileMarkdown(
+          db,
+          project,
+          { kind: "doc", id },
+          input.content
+        )
         return {
           id,
           parentId: input.parentId,
@@ -613,6 +628,7 @@ const make = Effect.gen(function* () {
             )
           )
           .pipe(Effect.orDie)
+        yield* reconcileMarkdown(db, project, { kind: "doc", id }, content)
         const body = descriptionContent(content)
         return { content: body, fileHash: sha256Hex(body) } satisfies DocBody
       })
@@ -725,12 +741,10 @@ const make = Effect.gen(function* () {
     return yield* locked((project) =>
       Effect.gen(function* () {
         const row = yield* indexed(project.projectId, id)
-        const paths = [
-          row.path,
-          ...(yield* descendants(project.projectId, row.path)).map(
-            (each) => each.path
-          )
-        ].toSorted((a, b) => b.split("/").length - a.split("/").length)
+        const below = yield* descendants(project.projectId, row.path)
+        const paths = [row.path, ...below.map((each) => each.path)].toSorted(
+          (a, b) => b.split("/").length - a.split("/").length
+        )
         yield* Effect.gen(function* () {
           for (const docPath of paths) {
             yield* fs.remove(docFile(project, docPath), { force: true })
@@ -743,6 +757,17 @@ const make = Effect.gen(function* () {
           .delete(docIndex)
           .where(underPath(project.projectId, row.path))
           .pipe(Effect.orDie)
+        yield* Effect.forEach(
+          [id, ...below.map((each) => each.docId)],
+          (docId) =>
+            setReferences(
+              db,
+              project.projectId,
+              { kind: "doc", id: docId },
+              []
+            ),
+          { discard: true }
+        )
       })
     )
   })
@@ -835,6 +860,7 @@ const make = Effect.gen(function* () {
 
     const ids = new Map<string, DocId>()
     const rows: Array<typeof docIndex.$inferInsert> = []
+    const bodies: Array<Readonly<{ id: DocId; content: string }>> = []
     for (const entry of entries) {
       const owned =
         isDocId(entry.data.id) && owners.get(entry.data.id) === entry.path
@@ -861,8 +887,9 @@ const make = Effect.gen(function* () {
         updatedAt: docMeta(entry.data).updatedAt,
         pinned: entry.data.pinned === true
       })
+      bodies.push({ id, content: entry.content })
     }
-    return rows
+    return { rows, bodies }
   })
 
   const rebuildIndex = Effect.fn("Docs.rebuildIndex")(function* (
@@ -871,7 +898,7 @@ const make = Effect.gen(function* () {
     return yield* locks.withLock(
       KeyedLock.LockKey.docFiles(project.orgSlug, project.slug),
       Effect.gen(function* () {
-        const rows = yield* scan(project)
+        const { rows, bodies } = yield* scan(project)
         yield* db
           .transaction((tx) =>
             Effect.gen(function* () {
@@ -908,6 +935,39 @@ const make = Effect.gen(function* () {
             })
           )
           .pipe(Effect.orDie)
+        const kept = new Set<string>(bodies.map((body) => body.id))
+        const gone = (yield* db
+          .selectDistinct({ id: attachmentReference.holderId })
+          .from(attachmentReference)
+          .where(
+            and(
+              eq(attachmentReference.projectId, project.projectId),
+              eq(attachmentReference.holderKind, "doc")
+            )
+          )
+          .pipe(Effect.orDie)).filter((row) => !kept.has(row.id))
+        yield* Effect.forEach(
+          gone,
+          (row) =>
+            setReferences(
+              db,
+              project.projectId,
+              { kind: "doc", id: row.id },
+              []
+            ),
+          { discard: true }
+        )
+        yield* Effect.forEach(
+          bodies,
+          (body) =>
+            reconcileMarkdown(
+              db,
+              project,
+              { kind: "doc", id: body.id },
+              body.content
+            ),
+          { discard: true }
+        )
         return { docs: rows.length }
       })
     )

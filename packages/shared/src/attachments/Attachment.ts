@@ -199,7 +199,8 @@ export const AttachmentRow = Schema.Struct({
   ...Attachment.fields,
   projectSlug: Schema.NullOr(Schema.String),
   tickets: Schema.Array(AttachmentTicketRef),
-  projectImage: Schema.Boolean
+  projectImage: Schema.Boolean,
+  inDoc: Schema.Boolean
 })
 export type AttachmentRow = typeof AttachmentRow.Type
 

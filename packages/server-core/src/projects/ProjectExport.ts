@@ -179,6 +179,15 @@ const make = Effect.gen(function* () {
               eq(attachmentReference.holderKind, "project_image")
             )
           ),
+        docImages: db
+          .select({ attachmentId: attachmentReference.attachmentId })
+          .from(attachmentReference)
+          .where(
+            and(
+              eq(attachmentReference.projectId, projectId),
+              eq(attachmentReference.holderKind, "doc")
+            )
+          ),
         integrations: db
           .select({ provider: projectIntegrationLink.provider })
           .from(projectIntegrationLink)
@@ -371,6 +380,7 @@ const make = Effect.gen(function* () {
       unique([
         ...Object.keys(referencesByAttachment),
         ...Object.keys(slotsByAttachment),
+        ...rows.docImages.map((row) => row.attachmentId),
         ...snapshotAttachmentIds
       ])
     )
