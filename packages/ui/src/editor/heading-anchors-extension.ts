@@ -2,27 +2,7 @@ import { $isHeadingNode } from "@lexical/rich-text"
 import { mergeRegister } from "@lexical/utils"
 import { $getRoot, defineExtension } from "lexical"
 
-// Headings' anchors as GitHub makes them, so a link to `#check-the-room`
-// works the same here and on GitHub: lower case, punctuation dropped, spaces
-// as hyphens, and a heading that repeats an earlier one numbered (`-1`, `-2`).
-export const headingAnchors = (texts: ReadonlyArray<string>) => {
-  const seen = new Map<string, number>()
-  return texts.map((text) => {
-    const base = text
-      .trim()
-      .toLowerCase()
-      .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "")
-      .replace(/ /g, "-")
-    let anchor = base
-    while (seen.has(anchor)) {
-      const count = (seen.get(base) ?? 0) + 1
-      seen.set(base, count)
-      anchor = `${base}-${count}`
-    }
-    seen.set(anchor, 0)
-    return anchor
-  })
-}
+import { headingAnchors } from "./heading-anchors"
 
 const scrollTo = (root: HTMLElement, hash: string) => {
   const id = decodeURIComponent(hash.slice(1))

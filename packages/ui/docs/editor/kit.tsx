@@ -188,7 +188,12 @@ const LINK_TITLES: Readonly<Record<string, string>> = {
 }
 
 const SAMPLE_DOCS = ["Roadmap", "Release checklist", "Onboarding"].map(
-  (title, index) => ({ id: `doc-${index}`, title, href: `#doc-${index}` })
+  (title, index) => ({
+    id: `doc-${index}`,
+    title,
+    heading: null,
+    href: `#doc-${index}`
+  })
 )
 
 const SampleMentionSearch: EditorServices["MentionSearch"] = ({

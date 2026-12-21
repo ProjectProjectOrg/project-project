@@ -11,7 +11,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger
 } from "../../components/dropdown-menu"
-import { Copy, Repeat, Trash2 } from "../../components/icons"
+import { Copy, Link, Repeat, Trash2 } from "../../components/icons"
 import { keyLabelsFrom } from "../../lib/keyLabels"
 import { BASIC_BLOCK_ICONS, type BasicBlockKind } from "../basic-blocks"
 import { m } from "../messages"
@@ -58,6 +58,13 @@ export function DocBlockMenu({
     onClose()
   }
   const blocks = () => selection.$ordered()
+  // A heading alone has a link: this page at its anchor (heading-anchors-
+  // extension.ts gives it one as its id).
+  const headingId =
+    keys?.length === 1 ? editor.getElementByKey(keys[0])?.id : undefined
+  const link = headingId
+    ? `${location.origin}${location.pathname}#${headingId}`
+    : null
   const labels = keyLabelsFrom(m)
   return (
     <DropdownMenu
@@ -109,6 +116,17 @@ export function DocBlockMenu({
             {m.editor_block_menu_duplicate()}
             <DropdownMenuShortcut keys="mod+d" keyLabels={labels} />
           </DropdownMenuItem>
+          {link !== null && (
+            <DropdownMenuItem
+              onClick={() => {
+                void navigator.clipboard.writeText(link)
+                onClose()
+              }}
+            >
+              <Link strokeWidth={1.75} />
+              {m.editor_doc_block_copy_link()}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"

@@ -66,8 +66,14 @@ export type TicketChipView = Readonly<{
   archived: boolean
 }>
 
-// A doc "[[" can link to.
-export type DocLink = Readonly<{ id: string; title: string; href: string }>
+// A doc "[[" can link to, or a heading in one ("[[Runbook#steps"), linked
+// at its anchor.
+export type DocLink = Readonly<{
+  id: string
+  title: string
+  heading: string | null
+  href: string
+}>
 
 export type EditorServices = Readonly<{
   // Follows an in-app link without a page load.

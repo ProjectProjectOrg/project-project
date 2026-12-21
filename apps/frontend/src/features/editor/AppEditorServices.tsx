@@ -1,4 +1,6 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
+import type { Doc } from "@pp/shared"
+import { markdownHeadings } from "@pp/ui/editor/heading-anchors"
 import { isProseQuery } from "@pp/ui/editor/mentions/mention-trigger"
 import { useMentionScope } from "@pp/ui/editor/mentions/scope"
 import {
@@ -7,13 +9,20 @@ import {
 } from "@pp/ui/editor/services"
 import { useRouter } from "@tanstack/react-router"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
+import * as Atom from "effect/reactivity/Atom"
 import { useId, useMemo, type ReactNode } from "react"
 
 import {
   uploadAttachment,
   uploadAttachmentRequest
 } from "@/features/attachments/atoms/attachments"
-import { docsFor, docsRequest, idleDocs } from "@/features/docs/atoms/docs"
+import {
+  docFor,
+  docRequest,
+  docsFor,
+  docsRequest,
+  idleDocs
+} from "@/features/docs/atoms/docs"
 import {
   figmaTicketLinksAtom,
   figmaTicketLinksRequest
@@ -95,8 +104,12 @@ const MentionSearch: EditorServices["MentionSearch"] = ({
   })
 }
 
+const idleDoc = Atom.make(AsyncResult.success<Doc | null>(null))
+
 // The scope's docs whose title holds the query, those starting with it
-// first. The list loads once "[[" is typed.
+// first. The list loads once "[[" is typed. After a "#" ("Runbook#ste"),
+// the headings of the first doc the title finds, those holding what
+// follows.
 const DocLinks: EditorServices["DocLinks"] = ({ query, children }) => {
   const scope = useMentionScope()
   const orgSlug = scope?.orgSlug ?? ""
@@ -107,16 +120,43 @@ const DocLinks: EditorServices["DocLinks"] = ({ query, children }) => {
       : docsFor(docsRequest(orgSlug, slug))
   )
   const docs = AsyncResult.isSuccess(result) ? result.value.docs : []
-  const needle = (query ?? "").trim().toLowerCase()
+  const hash = (query ?? "").indexOf("#")
+  const needle = (hash === -1 ? (query ?? "") : (query ?? "").slice(0, hash))
+    .trim()
+    .toLowerCase()
   const at = (title: string) => title.toLowerCase().indexOf(needle)
-  return children(
-    docs
-      .filter((doc) => at(doc.title) !== -1)
-      .toSorted((a, b) => Number(at(a.title) !== 0) - Number(at(b.title) !== 0))
-      .map((doc) => ({
+  const found = docs
+    .filter((doc) => at(doc.title) !== -1)
+    .toSorted((a, b) => Number(at(a.title) !== 0) - Number(at(b.title) !== 0))
+  const target = hash === -1 ? undefined : found[0]
+  const opening: Atom.Atom<AsyncResult.AsyncResult<Doc | null, unknown>> =
+    target === undefined
+      ? idleDoc
+      : docFor(docRequest(orgSlug, slug, target.id))
+  const opened = useAtomValue(opening)
+  const hrefOf = (id: string) => `${projectPath({ orgSlug, slug })}/docs/${id}`
+  if (target === undefined)
+    return children(
+      found.map((doc) => ({
         id: doc.id,
         title: doc.title,
-        href: `${projectPath({ orgSlug, slug })}/docs/${doc.id}`
+        heading: null,
+        href: hrefOf(doc.id)
+      }))
+    )
+  const content = AsyncResult.isSuccess(opened) ? opened.value?.content : null
+  const wanted = (query ?? "")
+    .slice(hash + 1)
+    .trim()
+    .toLowerCase()
+  return children(
+    markdownHeadings(content ?? "")
+      .filter((heading) => heading.text.toLowerCase().includes(wanted))
+      .map((heading) => ({
+        id: `${target.id}#${heading.anchor}`,
+        title: target.title,
+        heading: heading.text,
+        href: `${hrefOf(target.id)}#${heading.anchor}`
       }))
   )
 }

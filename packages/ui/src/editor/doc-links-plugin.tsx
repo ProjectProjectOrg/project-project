@@ -13,7 +13,7 @@ import {
 } from "lexical"
 import { useState } from "react"
 
-import { FileText } from "../components/icons"
+import { FileText, Hash } from "../components/icons"
 import { MenuHighlight } from "../components/menu-highlight"
 import { MenuNote } from "../components/menu-note"
 import {
@@ -29,7 +29,11 @@ import { TypeaheadPortal } from "./typeahead-portal"
 const LIMIT = 8
 
 // "[[" and a title, as Obsidian has it: no line break or brackets in it.
-const DOC_LINK_TRIGGER = /\[\[([^[\]\n]{0,48})$/
+// "#" after the title goes on to the doc's headings.
+const DOC_LINK_TRIGGER = /\[\[([^[\]\n]{0,96})$/
+
+const linkText = (doc: DocLink) =>
+  doc.heading === null ? doc.title : `${doc.title} › ${doc.heading}`
 
 class DocLinkOption extends MenuOption {
   constructor(public readonly doc: DocLink) {
@@ -49,7 +53,7 @@ const triggerFn = (text: string) => {
 }
 
 // "[[" opens the project's docs; picking one writes a link to it, titled
-// like the doc.
+// like the doc, or like the doc and the heading ("Runbook › Steps").
 export function DocLinksPlugin() {
   const [query, setQuery] = useState<string | null>(null)
   const { DocLinks } = useEditorServices()
@@ -79,7 +83,7 @@ function DocLinksTypeahead({
       const selection = $getSelection()
       if (!$isRangeSelection(selection)) return
       const link = $createLinkNode(option.doc.href).append(
-        $createTextNode(option.doc.title)
+        $createTextNode(linkText(option.doc))
       )
       if (nodeToReplace) nodeToReplace.replace(link)
       else selection.insertNodes([link])
@@ -136,8 +140,14 @@ function DocLinksTypeahead({
                   }}
                   className={menuItemClass}
                 >
-                  <FileText strokeWidth={1.75} />
-                  <span className="truncate">{option.doc.title}</span>
+                  {option.doc.heading === null ? (
+                    <FileText strokeWidth={1.75} />
+                  ) : (
+                    <Hash strokeWidth={1.75} />
+                  )}
+                  <span className="truncate">
+                    {option.doc.heading ?? option.doc.title}
+                  </span>
                 </div>
               ))}
             </div>
