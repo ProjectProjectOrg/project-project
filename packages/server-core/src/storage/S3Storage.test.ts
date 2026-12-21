@@ -116,6 +116,18 @@ describe("S3 endpoint transport", () => {
       expect(new URL(url).origin).toBe(endpoint)
     }).pipe(Effect.provide(S3Storage.layer))
   )
+  it.effect("signs uploads without a checksum of an empty body", () =>
+    Effect.gen(function* () {
+      const storage = yield* S3Storage.S3Storage
+      const url = yield* storage.presignPut(
+        { ...connection, endpoint: "https://storage.example.test" },
+        "file",
+        "image/png",
+        60
+      )
+      expect(new URL(url).searchParams.has("x-amz-checksum-crc32")).toBe(false)
+    }).pipe(Effect.provide(S3Storage.layer))
+  )
 })
 
 describe("listObjectKeys", () => {
