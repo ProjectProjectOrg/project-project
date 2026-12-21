@@ -43,7 +43,6 @@ import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 
 import { projectMemberOf, projectScopeOf } from "../access/projectScope"
-import * as MetadataCache from "../cache/MetadataCache"
 import type * as Markdown from "../markdown/Markdown"
 import * as BannerPlaceholders from "./BannerPlaceholders"
 import { notifyProjectChange } from "./projectChange"
@@ -111,10 +110,6 @@ export class Projects extends Context.Service<
 
 const make = Effect.gen(function* () {
   const db = yield* Db
-  const cache = Option.getOrUndefined(
-    yield* Effect.serviceOption(MetadataCache.MetadataCache)
-  )
-  const invalidateAll = cache ? cache.invalidateAll : Effect.void
 
   const bannerPlaceholders = yield* BannerPlaceholders.BannerPlaceholders
 
@@ -387,7 +382,6 @@ const make = Effect.gen(function* () {
             rollback.pipe(Effect.andThen(Effect.die(cause)))
           )
         )
-        yield* invalidateAll
 
         return {
           org: orgSlug,

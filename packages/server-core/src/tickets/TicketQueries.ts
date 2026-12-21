@@ -66,7 +66,6 @@ import * as Schema from "effect/Schema"
 
 import * as Access from "../access/Access"
 import { presentActor, storedActorUserId } from "../activity/actorRow"
-import * as MetadataCache from "../cache/MetadataCache"
 import type * as GroupDocs from "../groups/GroupDocs"
 import * as Groups from "../groups/Groups"
 import * as Library from "../library/Library"
@@ -350,9 +349,6 @@ const make = Effect.gen(function* () {
   const access = yield* Access.Access
   const users = yield* Users.Users
   const ticketDocs = yield* TicketDocs.TicketDocs
-  const metaCache = Option.getOrUndefined(
-    yield* Effect.serviceOption(MetadataCache.MetadataCache)
-  )
   const { gitViewOf, gitView, readTicket, withMissingAttachments } =
     yield* TicketView.TicketView
 
@@ -448,11 +444,7 @@ const make = Effect.gen(function* () {
         scope.permissions.can({ github: ["read"] }) ? [scope.projectId] : []
       )
     )
-    const integrations = yield* githubIntegrationsByProject(
-      db,
-      [...visible],
-      metaCache
-    )
+    const integrations = yield* githubIntegrationsByProject(db, [...visible])
     return new Map(
       scopes.map(
         ({ projectId }) =>

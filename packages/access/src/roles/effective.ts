@@ -38,7 +38,7 @@ const grantsFromOrgRole = (org: OrgRole) =>
 const grantsFromProjectRole = (projectRole: Project.ProjectRoleName | null) =>
   projectRole === null ? {} : Project.projectRoles[projectRole].grants
 
-export const roleOnProject = (
+const computeRoleOnProject = (
   orgRole: Org.OrgRoleName,
   projectRole: Project.ProjectRoleName | null
 ) => {
@@ -52,4 +52,21 @@ export const roleOnProject = (
       )
     )
   )
+}
+
+const rolesOnProject = new Map<
+  string,
+  ReturnType<typeof computeRoleOnProject>
+>()
+
+export const roleOnProject = (
+  orgRole: Org.OrgRoleName,
+  projectRole: Project.ProjectRoleName | null
+) => {
+  const key = `${orgRole}:${projectRole}`
+  const known = rolesOnProject.get(key)
+  if (known !== undefined) return known
+  const role = computeRoleOnProject(orgRole, projectRole)
+  rolesOnProject.set(key, role)
+  return role
 }

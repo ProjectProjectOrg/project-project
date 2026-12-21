@@ -88,7 +88,6 @@ import {
   type ActorColumns,
   type StoredActor
 } from "../activity/actorRow"
-import * as MetadataCache from "../cache/MetadataCache"
 import type * as TicketDocs from "./TicketDocs"
 import * as TicketIndexRepairs from "./TicketIndexRepairs"
 import type { TicketProject } from "./ticketProject"
@@ -1148,9 +1147,6 @@ const make = Effect.gen(function* () {
   const db = yield* Db
   const sql = yield* SqlClient.SqlClient
   const repairs = yield* TicketIndexRepairs.TicketIndexRepairs
-  const metaCache = Option.getOrUndefined(
-    yield* Effect.serviceOption(MetadataCache.MetadataCache)
-  )
 
   const projectFor = Effect.fn("TicketIndex.projectFor")(function* (
     orgSlug: string,
@@ -1241,55 +1237,12 @@ const make = Effect.gen(function* () {
     const ticketIds = [...ticketIdSet]
     const parentIds = [...missingParentIds]
 
-    const finishedQuery = Effect.gen(function* () {
-      if (metaCache === undefined) {
-        return yield* sql<HydrationFinishedRow>`
-          select project_id, slug
-          from project_status
-          where project_id = any(${projectIds}::uuid[])
-            and phase = 'finished'
-        `
-      }
-      const since = metaCache.epoch("statuses")
-      const out: Array<HydrationFinishedRow> = []
-      const missing: Array<string> = []
-      for (const projectId of projectIds) {
-        const cached = metaCache.get<ReadonlyArray<string>>(
-          "statuses",
-          `finished:${projectId}`
-        )
-        if (Option.isSome(cached)) {
-          for (const slug of cached.value) {
-            out.push({ project_id: projectId, slug })
-          }
-        } else {
-          missing.push(projectId)
-        }
-      }
-      if (missing.length === 0) return out
-      const fetched = yield* sql<HydrationFinishedRow>`
-        select project_id, slug
-        from project_status
-        where project_id = any(${missing}::uuid[])
-          and phase = 'finished'
-      `
-      const byProject = new Map<string, Array<string>>()
-      for (const row of fetched) {
-        const list = byProject.get(row.project_id) ?? []
-        list.push(row.slug)
-        byProject.set(row.project_id, list)
-        out.push(row)
-      }
-      for (const projectId of missing) {
-        metaCache.set(
-          "statuses",
-          `finished:${projectId}`,
-          byProject.get(projectId) ?? [],
-          since
-        )
-      }
-      return out
-    })
+    const finishedQuery = sql<HydrationFinishedRow>`
+      select project_id, slug
+      from project_status
+      where project_id = any(${projectIds}::uuid[])
+        and phase = 'finished'
+    `
     const childrenQuery = sql<HydrationChildRow>`
       select project_id, parent, ticket_id, status, sprint_id
       from ticket_index

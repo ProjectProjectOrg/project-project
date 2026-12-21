@@ -27,10 +27,8 @@ import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as Option from "effect/Option"
 import * as SqlClient from "effect/sql/SqlClient"
 
-import * as MetadataCache from "../cache/MetadataCache"
 import type * as Markdown from "../markdown/Markdown"
 import * as ProjectDetails from "../projects/ProjectDetails"
 import { annotateProjectTelemetry } from "../projects/projectTelemetry"
@@ -123,10 +121,6 @@ export class ProjectGithub extends Context.Service<
 
 const make = Effect.gen(function* () {
   const db = yield* Db
-  const cache = Option.getOrUndefined(
-    yield* Effect.serviceOption(MetadataCache.MetadataCache)
-  )
-  const invalidateGithub = cache ? cache.invalidate("github") : Effect.void
   const sql = yield* SqlClient.SqlClient
   const github = yield* GitHub.GitHub
   const rewrites = yield* TicketRewrites.TicketRewrites
@@ -308,7 +302,6 @@ const make = Effect.gen(function* () {
               )
             )
             .pipe(Effect.orDie)
-          yield* invalidateGithub
           return yield* replayDetail
         }
 
@@ -396,7 +389,6 @@ const make = Effect.gen(function* () {
           )
           .pipe(Effect.catchTag("SqlError", Effect.die))
 
-        yield* invalidateGithub
         return yield* replayDetail
       })
     )
@@ -429,7 +421,6 @@ const make = Effect.gen(function* () {
           current.projectIntegrationLinkId,
           yield* DateTime.nowAsDate
         )
-        yield* invalidateGithub
         return yield* replayDetail
       })
     )

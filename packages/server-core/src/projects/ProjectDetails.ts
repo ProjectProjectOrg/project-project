@@ -31,7 +31,6 @@ import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 
-import * as MetadataCache from "../cache/MetadataCache"
 import type * as ProjectGithub from "../github/ProjectGithub"
 import type * as Markdown from "../markdown/Markdown"
 import * as ProjectDocs from "./ProjectDocs"
@@ -54,29 +53,12 @@ export type FrontmatterWrite = Omit<
 
 export const githubIntegrationsByProject = Effect.fn(
   "ProjectDetails.githubIntegrationsByProject"
-)(function* (
-  db: Db["Service"],
-  projectIds: ReadonlyArray<string>,
-  cache?: MetadataCache.MetadataCache["Service"]
-) {
+)(function* (db: Db["Service"], projectIds: ReadonlyArray<string>) {
   const byProject = new Map<
     string,
-    ReadonlyArray<ProjectGithub.ProjectGithubIntegration>
+    Array<ProjectGithub.ProjectGithubIntegration>
   >()
   if (projectIds.length === 0) return byProject
-  const missing: Array<string> = []
-  const since = cache?.epoch("github") ?? 0
-  for (const projectId of projectIds) {
-    const cached = cache?.get<
-      ReadonlyArray<ProjectGithub.ProjectGithubIntegration>
-    >("github", `gh:${projectId}`)
-    if (cached && Option.isSome(cached)) {
-      if (cached.value.length > 0) byProject.set(projectId, cached.value)
-    } else {
-      missing.push(projectId)
-    }
-  }
-  if (missing.length === 0) return byProject
   const rows = yield* db
     .select({
       projectIntegrationLinkId: projectIntegrationLink.id,
@@ -117,7 +99,7 @@ export const githubIntegrationsByProject = Effect.fn(
     )
     .where(
       and(
-        sql`${projectIntegrationLink.projectId} = any(${sql.param(missing)}::uuid[])`,
+        sql`${projectIntegrationLink.projectId} = any(${sql.param([...projectIds])}::uuid[])`,
         eq(projectIntegrationLink.provider, "github"),
         eq(projectIntegrationLink.status, "active"),
         eq(projectGithubRepository.status, "active"),
@@ -129,19 +111,10 @@ export const githubIntegrationsByProject = Effect.fn(
       asc(projectIntegrationLink.id)
     )
     .pipe(Effect.orDie)
-  const loaded = new Map<
-    string,
-    Array<ProjectGithub.ProjectGithubIntegration>
-  >()
   for (const row of rows) {
-    const integrations = loaded.get(row.projectId) ?? []
+    const integrations = byProject.get(row.projectId) ?? []
     integrations.push({ ...row, isDefault: integrations.length === 0 })
-    loaded.set(row.projectId, integrations)
-  }
-  for (const projectId of missing) {
-    const integrations = loaded.get(projectId) ?? []
-    cache?.set("github", `gh:${projectId}`, integrations, since)
-    if (integrations.length > 0) byProject.set(projectId, integrations)
+    byProject.set(row.projectId, integrations)
   }
   return byProject
 })
@@ -215,9 +188,6 @@ export class ProjectDetails extends Context.Service<
 const make = Effect.gen(function* () {
   const db = yield* Db
   const projectDocs = yield* ProjectDocs.ProjectDocs
-  const metaCache = Option.getOrUndefined(
-    yield* Effect.serviceOption(MetadataCache.MetadataCache)
-  )
 
   const withProjectWriteLock = Effect.fn("ProjectDetails.withWriteLock")(
     function* <A, E, R>(projectId: string, effect: Effect.Effect<A, E, R>) {
@@ -233,10 +203,7 @@ const make = Effect.gen(function* () {
             return yield* effect
           })
         )
-        .pipe(
-          Effect.catchTag("SqlError", Effect.die),
-          Effect.ensuring(metaCache ? metaCache.invalidateAll : Effect.void)
-        )
+        .pipe(Effect.catchTag("SqlError", Effect.die))
     }
   )
 
@@ -324,11 +291,7 @@ const make = Effect.gen(function* () {
 
   const loadGithubIntegrations = Effect.fn("ProjectDetails.githubIntegrations")(
     function* (projectId: string) {
-      const byProject = yield* githubIntegrationsByProject(
-        db,
-        [projectId],
-        metaCache
-      )
+      const byProject = yield* githubIntegrationsByProject(db, [projectId])
       return byProject.get(projectId) ?? []
     }
   )

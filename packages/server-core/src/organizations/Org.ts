@@ -13,10 +13,7 @@ import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
-
-import * as MetadataCache from "../cache/MetadataCache"
 
 export class Org extends Context.Service<
   Org,
@@ -39,10 +36,6 @@ const purgeAtFor = (deletedAt: Date) =>
 
 const make = Effect.gen(function* () {
   const db = yield* Db
-  const cache = Option.getOrUndefined(
-    yield* Effect.serviceOption(MetadataCache.MetadataCache)
-  )
-  const invalidateAccess = cache ? cache.invalidate("access") : Effect.void
 
   const detail = (scope: OrgScope["Service"], deletedAt: Date | null) =>
     db
@@ -104,7 +97,6 @@ const make = Effect.gen(function* () {
         )
       )
       .pipe(Effect.orDie)
-    yield* invalidateAccess
     return yield* detail(scope, now)
   })
 
@@ -127,7 +119,6 @@ const make = Effect.gen(function* () {
         )
       )
       .pipe(Effect.orDie)
-    yield* invalidateAccess
     return yield* detail(scope, null)
   })
 
