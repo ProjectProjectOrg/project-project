@@ -295,7 +295,7 @@ describe("markdown round trips", () => {
     ["[doc][id]\n\n[id]: /first\n[id]: /second", "[doc](/first)"],
     ["> [doc][id]\n>\n> [id]: /guide", "> [doc](/guide)"],
     ["[docs](<docs/my file.md>)", "[docs](<docs/my file.md>)"],
-    ["- Item\n\n  ```\n  x()\n  ```", "- Item\n\n  ```\n  x()\n  ```"]
+    ["- Item\n\n  ```\n  x()\n  ```", "- Item\n\n```\nx()\n```"]
   ])(
     "preserves markdown semantics through save and reload: %s",
     (source, expected) => {

@@ -123,3 +123,20 @@ it.each([
     )
   }
 )
+
+it("lifts a code block out of a list item and numbers the list on after it", () => {
+  const markdown =
+    "1. Check the room\n   ```sh\n   psql\n   ```\n   - No row: seed it.\n   Then reload.\n2. Check write-back"
+  const saved =
+    "1. Check the room\n\n```sh\npsql\n```\n\n- No row: seed it.\n  Then reload.\n\n2. Check write-back"
+  const editor = createEditor()
+  editor.update(
+    () => {
+      $convertFromMarkdownString(markdown)
+      expect($convertToMarkdownString()).toBe(saved)
+      $convertFromMarkdownString(saved)
+      expect($convertToMarkdownString()).toBe(saved)
+    },
+    { discrete: true }
+  )
+})

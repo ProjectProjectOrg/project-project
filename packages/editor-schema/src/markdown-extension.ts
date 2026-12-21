@@ -28,6 +28,7 @@ import {
   $createLineBreakNode,
   $createParagraphNode,
   $createTextNode,
+  $isDecoratorNode,
   $isElementNode,
   $isParagraphNode,
   $isTextNode,
@@ -129,20 +130,39 @@ const taskChecked = (item: ListItem, context: MdastImportContext) => {
   return marker === null ? null : marker[1] !== " "
 }
 
+const $isBlock = (node: LexicalNode) =>
+  ($isElementNode(node) || $isDecoratorNode(node)) && !node.isInline()
+
+// A list item is a line of text (with lists under it): collaboration stores
+// it so, and splits a list around a block (a code block, a quote, a table)
+// put inside an item. So the item ends at its first block, and the block
+// and everything after it in the item follow the list instead, as blocks of
+// their own; the list goes on after them, its numbers carried on.
 const $importListItem = (
   item: ListItem,
   checked: boolean | null,
   context: MdastImportContext
 ) => {
-  const entries = [$createListItemNode(checked ?? undefined)]
+  const entries: Array<LexicalNode> = [
+    $createListItemNode(checked ?? undefined)
+  ]
+  let lifted = false
   for (const child of item.children) {
+    if (lifted) {
+      entries.push(...context.importNode(child))
+      continue
+    }
     const entry = entries[entries.length - 1]
+    if (!$isListItemNode(entry)) continue
     if (child.type === "list") {
       entries.push($createListItemNode().append(...context.importNode(child)))
       continue
     }
     if (child.type !== "paragraph") {
-      entry.append(...context.importNode(child))
+      const nodes = context.importNode(child)
+      lifted = nodes.some($isBlock)
+      if (lifted) entries.push(...nodes)
+      else entry.append(...nodes)
       continue
     }
     if (
@@ -159,7 +179,8 @@ const $importListItem = (
 }
 
 const $importList: MdastImportHandler<List> = (node, context) => {
-  const lists: Array<ListNode> = []
+  const output: Array<LexicalNode> = []
+  let list: ListNode | null = null
   node.children.forEach((item, index) => {
     const checked = taskChecked(item, context)
     const listType = node.ordered
@@ -167,15 +188,20 @@ const $importList: MdastImportHandler<List> = (node, context) => {
       : checked === null
         ? "bullet"
         : "check"
-    const current = lists.at(-1)
-    const list =
-      current?.getListType() === listType
-        ? current
-        : $createListNode(listType, (node.start ?? 1) + index)
-    if (list !== current) lists.push(list)
-    list.append(...$importListItem(item, checked, context))
+    for (const entry of $importListItem(item, checked, context)) {
+      if (!$isListItemNode(entry)) {
+        output.push(entry)
+        list = null
+        continue
+      }
+      if (list?.getListType() !== listType) {
+        list = $createListNode(listType, (node.start ?? 1) + index)
+        output.push(list)
+      }
+      list.append(entry)
+    }
   })
-  return lists
+  return output
 }
 
 const $importTable: MdastImportHandler = (_node, context) => {
