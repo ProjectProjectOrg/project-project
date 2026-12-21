@@ -31,7 +31,7 @@ import { AttachmentSelectable } from "./attachment-selectable"
 import { useAttachmentResolves } from "./availability"
 import { EditableImage } from "./editable-image"
 
-export const AttachmentView = (node: AttachmentNode) => {
+export const AttachmentView = ({ node }: { node: AttachmentNode }) => {
   const settled = node.__uploadId === undefined && !node.__failed
 
   if (settled) {

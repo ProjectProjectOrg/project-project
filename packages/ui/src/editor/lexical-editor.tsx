@@ -231,12 +231,12 @@ export const bodyEditorExtension = ({
     dependencies: [
       collab ? DocNodesExtension : EditorNodesExtension,
       configExtension(NodeViewsExtension, {
-        attachment: AttachmentView,
-        figma: FigmaView,
-        image: ImageView,
-        mention: MentionView,
-        paper: PaperView,
-        syncedBlock: SyncedBlockView
+        attachment: (node) => <AttachmentView node={node} />,
+        figma: (node) => <FigmaView node={node} />,
+        image: (node) => <ImageView node={node} />,
+        mention: (node) => <MentionView node={node} />,
+        paper: (node) => <PaperView node={node} />,
+        syncedBlock: (node) => <SyncedBlockView node={node} />
       }),
       collab ? yCollab(collab) : HistoryExtension,
       ChecklistClickExtension,
