@@ -293,7 +293,8 @@ export const SAMPLE_SERVICES: EditorServices = {
           archived: false
         }
       })),
-      more: TICKETS.length > 3
+      more: TICKETS.length > 3,
+      filters: null
     }),
   renderCommentPreview: (id, commentId) => (
     <p className="text-caption text-muted-foreground tabular-nums">

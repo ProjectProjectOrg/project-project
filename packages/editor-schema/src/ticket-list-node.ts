@@ -89,6 +89,10 @@ export class TicketListNode extends DecoratorNode<unknown> {
     return this.getLatest().__url
   }
 
+  setUrl(url: string) {
+    this.getWritable().__url = url
+  }
+
   getStyle() {
     return this.getLatest().__style
   }

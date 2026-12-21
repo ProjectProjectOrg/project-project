@@ -1,6 +1,12 @@
-import type { TicketListNode } from "@pp/editor-schema/ticket-list-node"
-import type { NodeKey } from "lexical"
+import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
+import { useLexicalEditable } from "@lexical/react/useLexicalEditable"
+import {
+  $isTicketListNode,
+  type TicketListNode
+} from "@pp/editor-schema/ticket-list-node"
+import { $getNodeByKey, type NodeKey } from "lexical"
 
+import { Button } from "../../components/button"
 import { m } from "../messages"
 import { useEditorServices, type TicketListView } from "../services"
 import { useInAppLink } from "../use-in-app-link"
@@ -19,6 +25,13 @@ function EditorTicketList({
 }: Readonly<{ nodeKey: NodeKey; url: string }>) {
   const alone = useAloneOnLine(nodeKey)
   const { TicketList } = useEditorServices()
+  const [editor] = useLexicalComposerContext()
+  const editable = useLexicalEditable()
+  const setUrl = (next: string) =>
+    editor.update(() => {
+      const node = $getNodeByKey(nodeKey)
+      if ($isTicketListNode(node)) node.setUrl(next)
+    })
   const link = (
     <a
       href={url}
@@ -33,7 +46,7 @@ function EditorTicketList({
   )
   if (!alone) return link
   return (
-    <TicketList url={url}>
+    <TicketList url={url} onUrlChange={editable ? setUrl : null}>
       {(list) => (list.kind === "tickets" ? <Tickets list={list} /> : link)}
     </TicketList>
   )
@@ -46,17 +59,26 @@ function Tickets({
   return (
     <TicketRows
       footer={
-        <a
-          href={list.href}
-          ref={linkRef}
-          onMouseDown={(e) => e.preventDefault()}
-          contentEditable={false}
-          className="mt-1 block w-fit text-caption text-muted-foreground no-underline hover:text-foreground"
-        >
-          {list.more
-            ? m.editor_ticket_list_more()
-            : m.editor_ticket_list_open()}
-        </a>
+        <span contentEditable={false} className="mt-1 flex items-center gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-ml-3 text-muted-foreground"
+            render={
+              // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- its content is the Button it renders
+              <a
+                href={list.href}
+                ref={linkRef}
+                onMouseDown={(e) => e.preventDefault()}
+              />
+            }
+          >
+            {list.more
+              ? m.editor_ticket_list_more()
+              : m.editor_ticket_list_open()}
+          </Button>
+          {list.filters}
+        </span>
       }
     >
       {list.tickets.length === 0 ? (

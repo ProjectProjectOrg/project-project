@@ -1,3 +1,5 @@
 export { TicketToolbar } from "./TicketToolbar"
 export { useViewTicketCounts } from "./counts"
 export type { FilterDimension } from "./model"
+export { TicketFilterBar } from "./TicketFilterBar"
+export { filtersFor } from "./model"

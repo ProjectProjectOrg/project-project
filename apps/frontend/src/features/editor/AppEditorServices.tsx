@@ -1,6 +1,6 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { ticketListTarget } from "@pp/editor-schema/ticket-list-node"
-import type { Doc, Ticket } from "@pp/shared"
+import type { Doc, Ticket, TicketListQuery } from "@pp/shared"
 import { markdownHeadings } from "@pp/ui/editor/heading-anchors"
 import { isProseQuery } from "@pp/ui/editor/mentions/mention-trigger"
 import { useMentionScope } from "@pp/ui/editor/mentions/scope"
@@ -15,7 +15,7 @@ import * as Option from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as Schema from "effect/Schema"
-import { useId, useMemo, type ReactNode } from "react"
+import { useId, useMemo, useState, type ReactNode } from "react"
 
 import { Keys, projectScope } from "@/api/keys"
 import { query } from "@/api/query"
@@ -36,14 +36,17 @@ import {
 } from "@/features/figma/atoms/figma"
 import { useLinkPreview } from "@/features/link-previews/hooks/useLinkPreview"
 import { orgMembers, orgRequest } from "@/features/organizations/atoms/orgs"
+import { project, projectRequest } from "@/features/projects/atoms/projects"
 import {
   statusesFor,
   statusesRequest
 } from "@/features/projects/atoms/projectStatuses"
+import { ProjectContext } from "@/features/projects/hooks/useProject"
 import {
   ticketSummary,
   ticketSummaryRequest
 } from "@/features/tickets/atoms/ticketSummary"
+import { TicketFilterBar } from "@/features/tickets/components/ticket-list/toolbar"
 import {
   PRIORITY_LABELS,
   PRIORITY_META
@@ -51,11 +54,12 @@ import {
 import { statusMetaFor } from "@/features/tickets/lib/ticketMeta"
 import {
   BacklogSearch,
-  ticketQueryFromSearch
+  ticketQueryFromSearch,
+  ticketSearchFromQuery
 } from "@/features/tickets/lib/ticketSearch"
 import { usePagedSearch } from "@/hooks/usePagedSearch"
 import { deferredComponent } from "@/lib/deferredComponent"
-import { parseSearch } from "@/lib/searchParams"
+import { parseSearch, stringifySearch } from "@/lib/searchParams"
 
 import type { SearchableMentionProvider } from "./mentions/searchable"
 import { ticketProvider } from "./mentions/ticketProvider"
@@ -268,30 +272,55 @@ function backlogOf(url: string) {
   if (target === null || target.origin !== window.location.origin) return null
   const search = decodeBacklogSearch(parseSearch(target.search))
   if (Option.isNone(search)) return null
+  const backlogUrl = `${target.origin}${projectPath(target)}/backlog`
   return {
     scope: { orgSlug: target.orgSlug, slug: target.slug },
     query: { ...ticketQueryFromSearch(search.value), cursor: undefined },
-    href: `${projectPath(target)}/backlog${target.search}`
+    href: `${projectPath(target)}/backlog${target.search}`,
+    // The link with other filters. It keeps how the backlog shows them
+    // (list or board, grouping), but not a saved view's name: the filters
+    // are no longer that view's.
+    urlFor: (next: TicketListQuery) =>
+      `${backlogUrl}${stringifySearch({
+        view: search.value.view,
+        group: search.value.group,
+        ...ticketSearchFromQuery(next),
+        cursor: undefined
+      })}`
   }
 }
 
 // A backlog link's first tickets, as the backlog filters them, live: any
 // change to the project's tickets refreshes the list.
-const TicketList: EditorServices["TicketList"] = ({ url, children }) => {
+const TicketList: EditorServices["TicketList"] = ({
+  url,
+  onUrlChange,
+  children
+}) => {
   const backlog = backlogOf(url)
   if (backlog === null) return children({ kind: "link" })
-  return <BacklogTickets backlog={backlog}>{children}</BacklogTickets>
+  return (
+    <ProjectContext
+      value={projectRequest(backlog.scope.orgSlug, backlog.scope.slug)}
+    >
+      <BacklogTickets backlog={backlog} onUrlChange={onUrlChange}>
+        {children}
+      </BacklogTickets>
+    </ProjectContext>
+  )
 }
 
 function BacklogTickets({
   backlog,
+  onUrlChange,
   children
 }: Readonly<{
   backlog: NonNullable<ReturnType<typeof backlogOf>>
+  onUrlChange: ((url: string) => void) | null
   children: (value: TicketListView) => ReactNode
 }>) {
   const { scope } = backlog
-  const page = useAtomValue(
+  const result = useAtomValue(
     query("tickets", "list", {
       params: scope,
       query: backlog.query,
@@ -301,9 +330,17 @@ function BacklogTickets({
       ]
     })
   )
+  const detail = useAtomValue(
+    project(projectRequest(scope.orgSlug, scope.slug))
+  )
   const meta = useTicketMeta(scope)
-  if (!AsyncResult.isSuccess(page)) return children({ kind: "link" })
-  const rows = page.value.items
+  // While other filters load, the list keeps the tickets it shows.
+  const current = AsyncResult.isSuccess(result) ? result.value : null
+  const [shown, setShown] = useState(current)
+  if (current !== null && current !== shown) setShown(current)
+  const page = current ?? shown
+  if (page === null) return children({ kind: "link" })
+  const rows = page.items
   return children({
     kind: "tickets",
     href: backlog.href,
@@ -312,7 +349,16 @@ function BacklogTickets({
       href: `${projectPath(scope)}/tickets/${encodeURIComponent(ticket.id)}`,
       view: chipView(ticket, meta)
     })),
-    more: rows.length > LIST_ROWS || page.value.nextCursor !== null
+    more: rows.length > LIST_ROWS || page.nextCursor !== null,
+    filters:
+      onUrlChange === null || !AsyncResult.isSuccess(detail) ? null : (
+        <TicketFilterBar
+          query={backlog.query}
+          onQueryChange={(next) => onUrlChange(backlog.urlFor(next))}
+          members={detail.value.members}
+          estimation={detail.value.estimation}
+        />
+      )
   })
 }
 

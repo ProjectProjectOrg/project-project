@@ -32,7 +32,6 @@ import {
 
 import { TypeaheadPortal } from "../../editor/typeahead-portal"
 import { useInlineChipKeys } from "../inline-chip-keys"
-import { $aloneOnLine } from "./mention-view"
 import { m } from "../messages"
 import { useEditorServices, type MentionSearchResults } from "../services"
 import {
@@ -42,6 +41,7 @@ import {
   type MenuNoteContent
 } from "./mention-menu"
 import { isProseQuery, matchMentionTrigger } from "./mention-trigger"
+import { $aloneOnLine } from "./mention-view"
 import type { MentionCandidate, MentionResults } from "./registry"
 import { useMentionScope } from "./scope"
 
