@@ -746,15 +746,16 @@ describe.skipIf(!databaseUrl)("MCP attachment upload with Postgres", () => {
   )
 
   it.effect.skipIf(!process.env.PROJECTPROJECT_TEST_S3_ENDPOINT)(
-    "POST stores original bytes in MinIO and commits automatically",
+    "POST stores original bytes in local S3 and commits automatically",
     () =>
       Effect.gen(function* () {
         const endpoint = process.env.PROJECTPROJECT_TEST_S3_ENDPOINT!
         if (!["127.0.0.1", "localhost"].includes(new URL(endpoint).hostname))
-          return yield* Effect.die("S3 test requires local MinIO")
+          return yield* Effect.die("S3 test requires local S3")
         const storage = {
           ...connection,
           endpoint,
+          region: "us-east-1",
           bucket: `t122-${randomUUID()}`,
           accessKeyId: process.env.PROJECTPROJECT_TEST_S3_ACCESS_KEY!,
           secretAccessKey: process.env.PROJECTPROJECT_TEST_S3_SECRET_KEY!

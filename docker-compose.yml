@@ -43,26 +43,28 @@ services:
       timeout: 5s
       retries: 5
 
-  minio:
-    image: minio/minio:latest
-    container_name: projectproject-minio
+  rustfs:
+    image: rustfs/rustfs:1.1.0
+    container_name: projectproject-rustfs
     labels:
       - dev.orbstack.http-port=9001
-    command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: projectproject
-      MINIO_ROOT_PASSWORD: projectproject_dev
+      RUSTFS_ACCESS_KEY: projectproject
+      RUSTFS_SECRET_KEY: projectproject_dev
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_CORS_ALLOWED_ORIGINS: "*"
     ports:
       - "9000:9000"
       - "9001:9001"
     volumes:
-      - minio_data:/data
+      - rustfs_data:/data
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD", "curl", "-fs", "http://localhost:9000/health"]
       interval: 5s
       timeout: 5s
       retries: 5
 
 volumes:
   postgres_data:
-  minio_data:
+  rustfs_data:
