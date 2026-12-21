@@ -1284,26 +1284,22 @@ const make = Effect.gen(function* () {
         )
     `
     const [finishedRows, childrenRows, relationRows, parentRows] =
-      parentIds.length === 0
-        ? [
-            ...(yield* sql
-              .batch([finishedQuery, childrenQuery, relationsQuery])
-              .pipe(Effect.orDie)),
-            [] as ReadonlyArray<HydrationParentRow>
-          ]
-        : yield* sql
-            .batch([
-              finishedQuery,
-              childrenQuery,
-              relationsQuery,
-              sql<HydrationParentRow>`
+      yield* Effect.all(
+        [
+          finishedQuery,
+          childrenQuery,
+          relationsQuery,
+          parentIds.length === 0
+            ? Effect.succeed([] as ReadonlyArray<HydrationParentRow>)
+            : sql<HydrationParentRow>`
                 select project_id, ticket_id, title, type
                 from ticket_index
                 where project_id = any(${projectIds}::uuid[])
                   and ticket_id = any(${parentIds}::text[])
               `
-            ])
-            .pipe(Effect.orDie)
+        ],
+        { concurrency: "unbounded" }
+      ).pipe(Effect.orDie)
 
     const finishedSet = new Set<string>()
     for (const f of finishedRows) {
@@ -1452,8 +1448,8 @@ const make = Effect.gen(function* () {
       return new Map<string, TicketDetailMeta>()
     }
     const ids = [...ticketIds]
-    const [ticketRows, childRows] = yield* sql
-      .batch([
+    const [ticketRows, childRows] = yield* Effect.all(
+      [
         sql<
           Readonly<{
             ticket_id: string
@@ -1493,8 +1489,9 @@ const make = Effect.gen(function* () {
             and c.archived_at is null
           group by c.parent
         `
-      ])
-      .pipe(Effect.orDie)
+      ],
+      { concurrency: "unbounded" }
+    ).pipe(Effect.orDie)
     const childCounts = new Map<string, Readonly<{ total: number; done: number }>>()
     for (const c of childRows) {
       childCounts.set(c.parent, { total: Number(c.total), done: Number(c.done) })
