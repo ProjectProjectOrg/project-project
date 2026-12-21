@@ -140,6 +140,7 @@ const clientFor = (connection: S3Connection) =>
     region: connection.region,
     endpoint: connection.endpoint,
     forcePathStyle: connection.forcePathStyle,
+    requestChecksumCalculation: "WHEN_REQUIRED",
     credentials: {
       accessKeyId: connection.accessKeyId,
       secretAccessKey: connection.secretAccessKey
