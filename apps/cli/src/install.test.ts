@@ -11,7 +11,7 @@ const fakeRelease = (directory: string, tamper: boolean) =>
     "set -eu",
     `cd '${directory}'`,
     "printf '#!/bin/sh\\necho fake pp\\n' > pp",
-    "for asset in darwin-arm64 darwin-x64 linux-arm64 linux-x64; do gzip -c pp > pp-$asset.gz; done",
+    "for asset in darwin-arm64 linux-arm64 linux-x64; do gzip -c pp > pp-$asset.gz; done",
     "if command -v shasum >/dev/null 2>&1; then shasum -a 256 pp-*.gz > SHA256SUMS; else sha256sum pp-*.gz > SHA256SUMS; fi",
     tamper ? "sed -i.bak 's/^[0-9a-f]*/0000/' SHA256SUMS" : "true"
   ].join("\n")

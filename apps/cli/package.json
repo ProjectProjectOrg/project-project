@@ -8,9 +8,9 @@
   "type": "module",
   "scripts": {
     "pp": "bun src/main.ts",
-    "build": "bun build src/main.ts --compile --minify --outfile dist/pp",
+    "build": "bun compile src/main.ts --minify --outfile dist/pp",
     "build:release": "sh ../../.github/scripts/build-cli.sh",
-    "typecheck": "effect-tsgo tsrs --noEmit"
+    "typecheck": "effect-tsgo tsrs --noEmit && bun check --aot src/main.ts"
   },
   "dependencies": {
     "@effect/platform-bun": "4.2.1",
