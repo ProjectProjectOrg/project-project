@@ -218,6 +218,9 @@ export function SegmentedList({
           count={byStatus[status] ?? 0}
           page={sections[status] ?? EMPTY_PAGE}
           members={members}
+          emptyMessage={
+            hasActiveFilter ? m.tickets_no_filter_matches() : undefined
+          }
         />
       ))}
     </div>
@@ -236,7 +239,8 @@ function StatusSection({
   bulkMove,
   count,
   page,
-  members
+  members,
+  emptyMessage
 }: {
   persistKey: string
   searchQuery: string | undefined
@@ -249,6 +253,7 @@ function StatusSection({
   count: number
   page: TicketRowPage
   members: ReadonlyArray<Member>
+  emptyMessage: string | undefined
 }) {
   const [collapsed, toggleCollapsed] = useCollapsedInSet(
     persistKey,
@@ -269,6 +274,7 @@ function StatusSection({
       collapsed={collapsed}
       onToggleCollapsed={toggleCollapsed}
       members={members}
+      emptyMessage={emptyMessage}
     />
   )
 }
