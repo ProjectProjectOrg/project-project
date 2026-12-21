@@ -1,0 +1,99 @@
+name: cli
+
+# Builds the pp CLI for every platform and uploads it as the `cli` artifact:
+# the gzipped binaries, SHA256SUMS, install.sh and third-party licenses.
+# `bun compile` only builds for the machine it runs on, so each platform
+# builds on its own runner. With `reuse` set, it copies those files from that
+# release instead when it has them.
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: true
+      version:
+        type: string
+        required: true
+      reuse:
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  reuse:
+    runs-on: ubuntu-latest
+    outputs:
+      reused: ${{ steps.download.outputs.reused }}
+    steps:
+      - id: download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REUSE: ${{ inputs.reuse }}
+          REF: ${{ inputs.ref }}
+        run: |
+          if [ -n "$REUSE" ] && gh release download "$REUSE" --dir dist/cli \
+            --pattern 'pp-*.gz' --pattern SHA256SUMS --pattern install.sh \
+              --pattern 'THIRD_PARTY_LICENSE-*' 2>/dev/null; then
+            echo "reused=true" >> "$GITHUB_OUTPUT"
+          else
+            [ -z "$REUSE" ] || echo "::notice::$REUSE has no pp binaries; building them from $REF."
+            echo "reused=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.download.outputs.reused == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cli
+          path: dist/cli
+
+  build:
+    needs: reuse
+    if: needs.reuse.outputs.reused == 'false'
+    strategy:
+      matrix:
+        include:
+          - { target: darwin-arm64, runner: macos-15 }
+          - { target: linux-arm64, runner: ubuntu-24.04-arm }
+          - { target: linux-x64, runner: ubuntu-24.04 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile
+      - env:
+          VERSION: ${{ inputs.version }}
+          TARGET: ${{ matrix.target }}
+        run: sh .github/scripts/build-cli.sh "$VERSION" "$TARGET" dist/cli
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli-${{ matrix.target }}
+          path: dist/cli/pp-${{ matrix.target }}.gz
+
+  assemble:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cli-*
+          merge-multiple: true
+          path: dist/cli
+      - run: |
+          cp apps/cli/install.sh dist/cli/install.sh
+          cp apps/cli/vendor/glyph-kit/LICENSE dist/cli/THIRD_PARTY_LICENSE-glyph-kit.txt
+          cd dist/cli
+          sha256sum pp-*.gz > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli
+          path: dist/cli

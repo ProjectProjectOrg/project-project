@@ -284,8 +284,9 @@ release so the previous tag can always run against the current database.
 - Point the homelab at `IMAGE_TAG=nightly` and production at `IMAGE_TAG=stable`.
   A box that should follow every merge uses `IMAGE_TAG=main`.
 - **The `pp` CLI** ships with both channels. The nightly builds `pp` for macOS
-  (arm64, x64) and Linux (arm64, x64) from the commit it promotes
-  (`.github/scripts/build-cli.sh`) and attaches the gzipped binaries,
+  (Apple silicon) and Linux (arm64, x64) from the commit it promotes, each on
+  its own runner because `bun compile` can't cross-compile
+  (`.github/workflows/cli.yml`), and attaches the gzipped binaries,
   `SHA256SUMS` and `install.sh` to its prerelease. Stable copies those exact
   files onto its release, so the `pp` you ship is the one that soaked; a hotfix
   without a nightly builds them from its commit. `pp --version` therefore shows

@@ -45,9 +45,42 @@ jobs:
               force: process.env.FORCE === "true",
             });
 
-  publish:
+  # Skips the run when CI hasn't published this commit's image yet (still
+  # running or red); the next hourly run tries again.
+  images:
     needs: resolve
     if: needs.resolve.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.inspect.outputs.ready }}
+    steps:
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: inspect
+        env:
+          SHORT_SHA: ${{ needs.resolve.outputs.short_sha }}
+        run: |
+          src="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/projectproject-app:sha-$SHORT_SHA"
+          if docker buildx imagetools inspect "$src" >/dev/null 2>&1; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::$src is not published yet (CI still running or red). Skipping."
+          fi
+
+  cli:
+    needs: [resolve, images]
+    if: needs.images.outputs.ready == 'true'
+    uses: ./.github/workflows/cli.yml
+    with:
+      ref: ${{ needs.resolve.outputs.sha }}
+      version: ${{ needs.resolve.outputs.tag }}
+
+  publish:
+    needs: [resolve, cli]
     runs-on: ubuntu-latest
     env:
       SHA: ${{ needs.resolve.outputs.sha }}
@@ -63,43 +96,28 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Wait for CI images
-        run: |
-          prefix="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/projectproject"
-          src="$prefix-app:sha-$SHORT_SHA"
-          if ! docker buildx imagetools inspect "$src" >/dev/null 2>&1; then
-            echo "::notice::$src is not published yet (CI still running or red). Skipping."
-            exit 0
-          fi
-          echo "ready=true" >> "$GITHUB_ENV"
-
       - name: Check out the released commit
-        if: env.ready == 'true'
         uses: actions/checkout@v4
         with:
           ref: ${{ needs.resolve.outputs.sha }}
           fetch-depth: 0
 
       - name: Set up Bun
-        if: env.ready == 'true'
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.5.0
 
       - name: Install dependencies
-        if: env.ready == 'true'
         run: bun install --frozen-lockfile
 
       # Also keeps the "Next stable (draft)" release up to date.
       - name: Write the changelog
-        if: env.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           CHANNEL: nightly
         run: bun .github/scripts/changelog.ts
 
       - name: Promote CI images as nightly
-        if: env.ready == 'true'
         run: |
           prefix="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/projectproject"
           docker buildx build --push --provenance=false \
@@ -116,12 +134,13 @@ jobs:
           COPY changelog-media /app/changelog-media
           DOCKERFILE
 
-      - name: Build the pp CLI
-        if: env.ready == 'true'
-        run: sh .github/scripts/build-cli.sh "$TAG" dist/cli
+      - name: Download the pp CLI
+        uses: actions/download-artifact@v4
+        with:
+          name: cli
+          path: dist/cli
 
       - name: Publish prerelease
-        if: env.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

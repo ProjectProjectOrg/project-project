@@ -18,7 +18,7 @@ To install the latest release without signing in to a server yet:
 curl -fsSL https://github.com/ProjectProjectOrg/project-project/releases/latest/download/install.sh | sh
 ```
 
-`pp` runs on macOS (Apple silicon and Intel) and Linux.
+`pp` runs on Apple silicon Macs and Linux (arm64 and x64).
 
 ### Upgrade
 

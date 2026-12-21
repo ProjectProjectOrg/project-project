@@ -21,6 +21,8 @@ case "$(uname -m)" in
   *) fail "pp isn't built for $(uname -m) processors." ;;
 esac
 
+[ "$os-$arch" != darwin-x64 ] || fail "pp runs on Apple silicon Macs, not Intel Macs."
+
 if [ -n "${PP_DOWNLOAD_BASE:-}" ]; then
   base="$PP_DOWNLOAD_BASE"
 elif [ "$VERSION" = "latest" ]; then

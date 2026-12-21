@@ -43,8 +43,16 @@ jobs:
               ref: process.env.REF,
             });
 
-  publish:
+  cli:
     needs: resolve
+    uses: ./.github/workflows/cli.yml
+    with:
+      ref: ${{ needs.resolve.outputs.sha }}
+      version: ${{ needs.resolve.outputs.tag }}
+      reuse: ${{ needs.resolve.outputs.source_tag }}
+
+  publish:
+    needs: [resolve, cli]
     runs-on: ubuntu-latest
     env:
       SHA: ${{ needs.resolve.outputs.sha }}
@@ -106,25 +114,11 @@ jobs:
           COPY changelog-media /app/changelog-media
           DOCKERFILE
 
-      - name: Reuse the nightly's pp CLI
-        id: cli
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          if gh release download "$SOURCE_TAG" --dir dist/cli \
-            --pattern 'pp-*.gz' --pattern SHA256SUMS --pattern install.sh \
-              --pattern 'THIRD_PARTY_LICENSE-*' 2>/dev/null; then
-            echo "reused=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::$SOURCE_TAG has no pp binaries; building them from $SHA."
-            rm -rf dist/cli
-            echo "reused=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Build the pp CLI
-        if: steps.cli.outputs.reused == 'false'
-        run: sh .github/scripts/build-cli.sh "$TAG" dist/cli
+      - name: Download the pp CLI
+        uses: actions/download-artifact@v4
+        with:
+          name: cli
+          path: dist/cli
 
       - name: Publish release
         env:
