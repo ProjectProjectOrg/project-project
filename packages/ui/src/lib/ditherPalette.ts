@@ -13,12 +13,6 @@ import { pick, type Random } from "./orbMath"
 
 export type PaletteTone = "mono" | "multi" | "gray"
 
-export type DitherPalette = Readonly<{
-  palette: ReadonlyArray<string>
-  // Text on the orb, for each theme.
-  ink: Readonly<{ light: string; dark: string }>
-}>
-
 const ACCENT_SHIFTS: ReadonlyArray<number> = [90, 120, 150, 180, 210, 240]
 const DEEP_SHIFTS: ReadonlyArray<number> = [60, 90, 120, 240, 270]
 const INK_LIGHT = { L: 0.3, C: 0.1 }

@@ -23,7 +23,6 @@
   "templates_error_block_stray_close": "Line {line} closes a block that was never opened.",
   "templates_error_block_unclosed": "The block opened on line {line} is never closed.",
   "templates_error_blocks_not_allowed": "A block can't contain other blocks.",
-  "templates_error_invalid_blocks": "The block markup on line {line} isn't valid.",
   "templates_error_key_taken": "That key is already used here. Pick another key.",
   "templates_error_unknown_template": "The template \"{key}\" doesn't exist anymore.",
   "templates_new_create_and_add": "Create and add",

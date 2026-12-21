@@ -53,7 +53,6 @@ export type BranchPickerMode = "link" | "stack"
 type BranchPickerProps = Readonly<{
   ticket: Pick<Ticket, "id" | "type" | "title" | "status">
   github: GithubConnection
-  branchTemplate?: string | null
   mode: BranchPickerMode
 }>
 
@@ -117,7 +116,6 @@ export function BranchPicker(props: BranchPickerProps & BranchPickerPlacement) {
           github={github}
           repoId={repoId}
           repoChoice={choosesRepo ? { repos, onChange: setPickedRepoId } : null}
-          branchTemplate={props.branchTemplate}
           mode={props.mode}
           query={query}
           onDone={() => setOpen(false)}
@@ -137,7 +135,6 @@ function BranchPickerList({
   github,
   repoId,
   repoChoice,
-  branchTemplate = null,
   mode,
   query,
   onDone
@@ -160,12 +157,7 @@ function BranchPickerList({
   const canCreate = mode === "link" && canCreateBranches
   const entries = branchPickerEntries({
     query,
-    suggested: defaultBranchName(
-      branchTemplate,
-      ticket.type,
-      ticket.id,
-      ticket.title
-    ),
+    suggested: defaultBranchName(ticket.type, ticket.id, ticket.title),
     items: results.view?.items ?? [],
     canCreate,
     ticketId: ticket.id,

@@ -28,13 +28,6 @@ export type LibraryLayers = Readonly<{
   project: Layer | null
 }>
 
-export type TypeMerge = Readonly<{
-  body: string
-  added: ReadonlyArray<string>
-}>
-
-export type TicketAsType = Readonly<{ body: string; customized: number }>
-
 export type BlockLookup = (key: string) => BlockDefinition | undefined
 
 type Keyed = Readonly<{ key: string }>

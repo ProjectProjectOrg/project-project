@@ -256,7 +256,6 @@ export function RowPreview({
           members: preview.source.members
         }}
         anchor={preview.row}
-        interactive={false}
       />
     </Popover>
   )

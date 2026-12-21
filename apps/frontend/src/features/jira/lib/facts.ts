@@ -2,8 +2,6 @@ import type { JiraMigrationCounts } from "@pp/shared"
 
 import { m } from "@/paraglide/messages"
 
-export type JiraFact = Readonly<{ label: string; value: number }>
-
 const optional = (
   label: () => string,
   value: number | undefined,

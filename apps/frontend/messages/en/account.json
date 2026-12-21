@@ -238,8 +238,6 @@
   "profile_everhour_api_key_stored": "An API key is stored. Paste a new one to replace it.",
   "profile_everhour_connect_button": "Connect Everhour",
   "profile_everhour_connect_error": "Couldn't connect Everhour.",
-  "profile_everhour_connected_status": "Connected",
-  "profile_everhour_description": "Connect an Everhour API key so ProjectProject can create board projects and tasks for time tracking.",
   "profile_everhour_disconnect_button": "Disconnect",
   "profile_everhour_disconnect_confirm": "Disconnect Everhour?",
   "profile_everhour_disconnect_error": "Couldn't disconnect Everhour.",

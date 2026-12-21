@@ -18,11 +18,6 @@ export const attachmentSkip = (
     : attachment.forcedSkipReason
 }
 
-export type JiraAttachmentSkipCount = Readonly<{
-  skip: JiraAttachmentSkip
-  count: number
-}>
-
 export function attachmentSkipCounts(
   attachments: ReadonlyArray<Pick<Attachment, "byteSize" | "forcedSkipReason">>
 ) {

@@ -37,7 +37,6 @@ export type DropData = typeof DropData.Type
 
 export const isDragData = Schema.is(DragData)
 export const isDropData = Schema.is(DropData)
-export const isColumnDropData = Schema.is(ColumnDropData)
 
 export function boardStatusesFor(statuses: ReadonlyArray<ProjectStatus>) {
   return [...statuses].toSorted(compareStatuses).map((s) => s.slug)

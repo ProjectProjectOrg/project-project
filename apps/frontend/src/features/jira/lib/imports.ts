@@ -7,12 +7,6 @@ import {
   isFinishedJiraImport
 } from "./stages"
 
-export type JiraImportGroups = Readonly<{
-  running: ReadonlyArray<JiraMigrationSummary>
-  setup: ReadonlyArray<JiraMigrationSummary>
-  finished: ReadonlyArray<JiraMigrationSummary>
-}>
-
 const newestFirst = (a: JiraMigrationSummary, b: JiraMigrationSummary) =>
   DateTime.toEpochMillis(b.updatedAt) - DateTime.toEpochMillis(a.updatedAt)
 

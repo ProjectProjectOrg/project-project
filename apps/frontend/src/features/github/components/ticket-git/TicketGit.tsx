@@ -8,19 +8,15 @@ import { useProjectActor } from "@/hooks/useActor"
 
 import { BranchAttemptError } from "./BranchAttemptError"
 import { GitField } from "./GitField"
-import { PANEL_CHROME, type GitPanelFrame } from "./gitPanelFrame"
+import type { GitPanelFrame } from "./gitPanelFrame"
 import { NoBranchPanel } from "./NoBranchPanel"
 
 export function TicketGitPanel({
   ticket,
-  github,
-  branchTemplate,
-  variant = "bordered"
+  github
 }: {
   ticket: TicketDetail
   github: GithubConnection | null
-  branchTemplate: string | null
-  variant?: "bordered" | "ghost"
 }) {
   const { orgSlug, slug } = useProjectRoute()
   const { state, waiting, stack } = useTicketGit(orgSlug, slug, ticket)
@@ -38,7 +34,6 @@ export function TicketGitPanel({
             state.tag === "branch_pending" ||
             state.tag === "pr_pending"
           }
-          variant={variant}
         />
         <BranchAttemptError id={ticket.id} />
       </div>
@@ -46,7 +41,7 @@ export function TicketGitPanel({
   }
   if (state === null) {
     return (
-      <div className={variant === "bordered" ? PANEL_CHROME : undefined}>
+      <div>
         <div className="h-7 w-44 skeleton rounded bg-muted/60" />
       </div>
     )
@@ -58,8 +53,6 @@ export function TicketGitPanel({
         state={state}
         waiting={waiting}
         github={github}
-        branchTemplate={branchTemplate}
-        variant={variant}
       />
       <BranchAttemptError id={ticket.id} />
     </div>
@@ -70,28 +63,21 @@ function PanelForState({
   ticket,
   state,
   waiting,
-  github,
-  branchTemplate,
-  variant
+  github
 }: {
   ticket: TicketDetail
   state: GitState
   waiting: boolean
   github: GithubConnection
-  branchTemplate: string | null
-  variant: "bordered" | "ghost"
 }) {
   const canWrite = useProjectActor().call("tickets", "createBranch")
   const pending = state.tag === "branch_pending" || state.tag === "pr_pending"
   const frame: GitPanelFrame = {
     ticket,
     github,
-    branchTemplate,
-    variant,
     canWrite,
     repoSlug: repoSlug(github),
-    pulse: (waiting || pending) && "animate-pulse",
-    panelChrome: variant === "bordered" ? PANEL_CHROME : undefined
+    pulse: (waiting || pending) && "animate-pulse"
   }
 
   return state.tag === "no_branch" ? (

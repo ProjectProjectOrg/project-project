@@ -54,8 +54,6 @@ export const isOpenMenuShortcut = (event: KeyboardEvent) =>
     altKey: false
   })
 
-export const OPEN_MENU_SHORTCUT = IS_APPLE ? "⌘." : "Ctrl+."
-
 export function registerBlockKeyboard(
   editor: LexicalEditor,
   handlers: BlockKeyboardHandlers

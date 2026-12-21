@@ -16,15 +16,9 @@ const branch = (name: string) =>
   ({ name, isProtected: false }) satisfies BranchListItem
 
 describe("defaultBranchName", () => {
-  it("fills the default template", () => {
-    expect(defaultBranchName(null, "feat", "T-1", "Add Login Page")).toBe(
+  it("joins the type, id and title", () => {
+    expect(defaultBranchName("feat", "T-1", "Add Login Page")).toBe(
       "feat/T-1-add-login-page"
-    )
-  })
-
-  it("fills a project template", () => {
-    expect(defaultBranchName("{id}/{slug}", "fix", "T-2", "Crash!")).toBe(
-      "T-2/crash"
     )
   })
 })

@@ -2,12 +2,9 @@ import {
   GroupId,
   type ActiveTimer,
   type LogTimeInput,
-  type PersonalEverhour,
   type StartSprintTimerInput,
   type StartTimerInput,
-  type TicketId,
-  type TicketTimeSummary,
-  type WorkTypeOption
+  type TicketId
 } from "@pp/shared"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -115,13 +112,6 @@ export const sprintTimeAtom = Atom.family((req: SprintTimerRequest) =>
     reactivityKeys: [Keys.sprintTime(scopeOf(req), req.params.id)]
   })
 )
-
-export type TicketTimePanelValue = Readonly<{
-  profile: PersonalEverhour
-  workTypes: ReadonlyArray<WorkTypeOption>
-  time: TicketTimeSummary
-  activeTimer: ActiveTimer | null
-}>
 
 const ticketTimePanelView = (req: TicketTimeRequest) => {
   const timerReq = activeTimerRequest(req.params.orgSlug)

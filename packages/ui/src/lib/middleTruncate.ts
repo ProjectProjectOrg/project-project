@@ -1,8 +1,6 @@
 const DEFAULT_TAIL = 10
 const MAX_SEGMENT_TAIL = 16
 
-export type MiddleTruncateSplit = Readonly<{ head: string; tail: string }>
-
 const segmentTail = (chars: ReadonlyArray<string>) => {
   const slash = chars.lastIndexOf("/")
   if (slash > 0 && slash < chars.length - 1) {

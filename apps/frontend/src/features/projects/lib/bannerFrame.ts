@@ -6,13 +6,6 @@ export type BannerFrameCrop = {
   readonly zoom: number
 }
 
-export type BannerCropRect = {
-  readonly x: number
-  readonly y: number
-  readonly width: number
-  readonly height: number
-}
-
 export const bannerCropRect = (
   naturalWidth: number,
   naturalHeight: number,

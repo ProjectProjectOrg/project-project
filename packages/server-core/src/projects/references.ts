@@ -4,13 +4,6 @@ import {
   unescapeMarkdown
 } from "@pp/shared"
 
-export type ReferenceCandidate = Readonly<{
-  kind: ReferenceKind
-  target: string
-  label: string
-  snippet: string
-}>
-
 const MENTION = /\[([^\]]*)\]\(mention:(user|ticket)\/([^)\s]+)\)/g
 const LINK = /\[([^\]]*)\]\(((?:\\.|[^)\s\\])+)\)/g
 const SNIPPET_RADIUS = 60

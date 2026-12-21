@@ -15,8 +15,6 @@ export type TypeaheadPlacementInput = Readonly<{
   }>
 }>
 
-export type TypeaheadPlacement = Readonly<{ top: number; left: number }>
-
 export const placeTypeahead = ({
   anchorTop,
   anchorLeft,

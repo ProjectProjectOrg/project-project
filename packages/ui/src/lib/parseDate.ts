@@ -25,12 +25,6 @@ export type ParseOptions = Readonly<{
   allowPast?: boolean
 }>
 
-export type DayRange = Readonly<{
-  from: DateTime.Zoned
-  // None: a start without an end ("fri").
-  to: Option.Option<DateTime.Zoned>
-}>
-
 const MONTHS = [
   "jan",
   "feb",

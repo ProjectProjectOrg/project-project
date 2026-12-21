@@ -62,7 +62,6 @@ export class GitHubApps extends Context.Service<
       organizationId: string,
       appId: string
     ) => Effect.Effect<GitHubAppRow | null>
-    byId: (appId: string) => Effect.Effect<GitHubAppRow | null>
     create: (
       organizationId: string,
       app: NewGitHubApp
@@ -125,18 +124,6 @@ const make = Effect.gen(function* () {
           eq(organizationGithubApp.id, appId)
         )
       )
-      .limit(1)
-      .pipe(
-        Effect.map((rows) => rows[0] ?? null),
-        Effect.orDie
-      )
-  })
-
-  const byId = Effect.fn("GitHubApps.byId")(function* (appId: string) {
-    return yield* db
-      .select(rowColumns)
-      .from(organizationGithubApp)
-      .where(eq(organizationGithubApp.id, appId))
       .limit(1)
       .pipe(
         Effect.map((rows) => rows[0] ?? null),
@@ -362,7 +349,6 @@ const make = Effect.gen(function* () {
   return GitHubApps.of({
     list,
     find,
-    byId,
     create,
     remove,
     auth,

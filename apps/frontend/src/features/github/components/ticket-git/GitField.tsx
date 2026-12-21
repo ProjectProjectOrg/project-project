@@ -37,12 +37,12 @@ export function GitField({
   state,
   frame
 }: Readonly<{ state: LinkedState; frame: GitPanelFrame }>) {
-  const { ticket, github, repoSlug, pulse, panelChrome } = frame
+  const { ticket, github, repoSlug, pulse } = frame
   const view = fieldView(state, repoSlug, github.defaultBaseBranch ?? "main")
   const Icon = view.icon
   const hasPullRequest = "number" in state
   return (
-    <div className={cn(panelChrome, "flex min-w-0 flex-col gap-0.5")}>
+    <div className="flex min-w-0 flex-col gap-0.5">
       <BranchMenu
         ticket={ticket}
         github={github}

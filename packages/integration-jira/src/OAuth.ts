@@ -110,11 +110,6 @@ export const hasRequiredScopes = (scopes: ReadonlyArray<string>) => {
   return [...requiredScopes].every((scope) => granted.has(scope))
 }
 
-export type JiraTokenRejection =
-  | "invalid_grant"
-  | "transient"
-  | "invalid_response"
-
 export const classifyTokenRejection = (payload: Schema.Json) => {
   const result = decodeUnknownJiraTokenErrorResponseExit(payload)
   if (Exit.isFailure(result)) return "invalid_response"

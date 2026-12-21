@@ -677,13 +677,6 @@ export const scanFailure = (
   retryable = false,
   reconnect = false
 ) => new JiraScanFailure({ reason, retryable, reconnect })
-export const transientScanFailure = (reason: string) =>
-  new JiraScanFailure({
-    reason,
-    retryable: true,
-    reconnect: false,
-    transient: true
-  })
 
 const TRANSIENT_JIRA_ERROR_REASONS = new Set([
   "network",

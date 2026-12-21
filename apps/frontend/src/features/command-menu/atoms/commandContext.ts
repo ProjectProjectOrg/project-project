@@ -44,7 +44,6 @@ import {
   type SprintTarget,
   type TicketContext
 } from "../lib/commandMenu"
-import type { CommandContext } from "../lib/commands"
 import { pointedTicket } from "./commandMenu"
 
 export type CommandContextKey = Readonly<{
@@ -53,11 +52,6 @@ export type CommandContextKey = Readonly<{
   ticket: TicketContext | null
   prewarm: boolean
 }>
-
-export type TargetContext = Omit<
-  CommandContext,
-  "routeProjectSlug" | "selection" | "sprint" | "view"
->
 
 const NO_PROJECT_TICKETS: TicketPermissions = {
   create: true,

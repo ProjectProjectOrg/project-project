@@ -216,13 +216,6 @@ export const query = ((...args: Parameters<typeof Api.query>) =>
 export const querySourceOf = (atom: Atom.Atom<unknown>) =>
   retainedSources.get(atom)
 
-export const preloadKey = (atom: Atom.Atom<unknown>) => {
-  const source = sources.get(atom)
-  return source !== undefined && Atom.isSerializable(source)
-    ? source[Atom.SerializableTypeId].key
-    : null
-}
-
 const preloadTimestamp = (options?: Readonly<{ fresh?: boolean }>) =>
   options?.fresh ? DateTime.toEpochMillis(DateTime.nowUnsafe()) : STALE
 

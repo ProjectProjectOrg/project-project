@@ -46,15 +46,3 @@ export function PageHeader({
     />
   )
 }
-
-export function PageActionBar({
-  className,
-  ...props
-}: HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div
-      className={cn("flex items-center justify-end gap-2", className)}
-      {...props}
-    />
-  )
-}

@@ -67,7 +67,7 @@ function CreateTicketBranch({
     Result.isSuccess(viewer) && viewer.value.personalGithub.connected
   const name =
     sanitizeBranchName(query) ||
-    defaultBranchName(null, detail.type, detail.id, detail.title)
+    defaultBranchName(detail.type, detail.id, detail.title)
   const base = github.defaultBaseBranch ?? "main"
   return (
     <CommandFrame

@@ -1,42 +1,25 @@
 import type { ChangelogItem } from "@pp/shared"
-import { cn } from "@pp/ui/lib/utils"
 
 import { m } from "@/paraglide/messages"
 
 import { AREA_ICONS, areaLabel, OTHER_AREA_ICON } from "../lib/changelogAreas"
 import { type AreaRun, groupByArea } from "../lib/releaseView"
 
-export type Density = "full" | "compact"
-
 export function AreaRuns({
   items,
-  repository,
-  density
+  repository
 }: Readonly<{
   items: ReadonlyArray<ChangelogItem>
   repository: string | null
-  density: Density
 }>) {
   const runs = groupByArea(items)
   const [only] = runs
   if (runs.length === 1 && only?.area === null)
-    return (
-      <Lines items={only.items} repository={repository} density={density} />
-    )
+    return <Lines items={only.items} repository={repository} />
   return (
-    <div
-      className={cn(
-        "@container flex flex-col",
-        density === "full" ? "gap-7" : "gap-4"
-      )}
-    >
+    <div className="@container flex flex-col gap-7">
       {runs.map((run) => (
-        <Run
-          key={run.area ?? "other"}
-          run={run}
-          repository={repository}
-          density={density}
-        />
+        <Run key={run.area ?? "other"} run={run} repository={repository} />
       ))}
     </div>
   )
@@ -44,27 +27,14 @@ export function AreaRuns({
 
 function Run({
   run,
-  repository,
-  density
-}: Readonly<{ run: AreaRun; repository: string | null; density: Density }>) {
+  repository
+}: Readonly<{ run: AreaRun; repository: string | null }>) {
   const Icon = run.area === null ? OTHER_AREA_ICON : AREA_ICONS[run.area]
   return (
-    <div
-      className={cn(
-        "grid items-start gap-y-2",
-        density === "full"
-          ? "@[32rem]:grid-cols-[6.5rem_minmax(0,1fr)] @[32rem]:gap-x-4"
-          : "@[32rem]:grid-cols-[6rem_minmax(0,1fr)] @[32rem]:gap-x-3"
-      )}
-    >
+    <div className="grid items-start gap-y-2 @[32rem]:grid-cols-[6.5rem_minmax(0,1fr)] @[32rem]:gap-x-4">
       {/* As tall as a change's first line, so the label and its icon sit
           centred on it. */}
-      <p
-        className={cn(
-          "flex items-center gap-2 text-caption font-semibold text-muted-foreground",
-          density === "full" ? "h-6" : "h-5"
-        )}
-      >
+      <p className="flex h-6 items-center gap-2 text-caption font-semibold text-muted-foreground">
         <Icon aria-hidden className="size-3.5 shrink-0" />
         <span>
           {run.area === null
@@ -72,29 +42,20 @@ function Run({
             : areaLabel(run.area)}
         </span>
       </p>
-      <Lines items={run.items} repository={repository} density={density} />
+      <Lines items={run.items} repository={repository} />
     </div>
   )
 }
 
 function Lines({
   items,
-  repository,
-  density
+  repository
 }: Readonly<{
   items: ReadonlyArray<ChangelogItem>
   repository: string | null
-  density: Density
 }>) {
   return (
-    <ul
-      className={cn(
-        "flex flex-col text-pretty",
-        density === "full"
-          ? "gap-2.5 text-title-compact leading-6"
-          : "gap-1.5 text-body"
-      )}
-    >
+    <ul className="flex flex-col gap-2.5 text-title-compact leading-6 text-pretty">
       {items.map((item) => (
         <li key={item.text}>
           {item.text}
