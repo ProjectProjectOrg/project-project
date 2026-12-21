@@ -154,7 +154,7 @@ export const planDedupe = (input: {
   const repoints: Array<DedupeRepoint> = []
   for (const group of groups.values()) {
     if (group.length < 2) continue
-    const ordered = [...group].sort((left, right) => {
+    const ordered = group.toSorted((left, right) => {
       const byDate = left.createdAt.getTime() - right.createdAt.getTime()
       return byDate === 0 ? left.id.localeCompare(right.id) : byDate
     })
@@ -317,38 +317,38 @@ export const REAPER_INTERVAL_MS = 60 * 60 * 1000
 const mapS3Unavailable = (error: { reason: string }) =>
   new StorageError({ reason: error.reason })
 
+const toAttachment = (row: typeof attachmentIndex.$inferSelect) => ({
+  id: row.id,
+  url: attachmentUrl(row.orgSlug, row.id),
+  filename: row.filename,
+  contentType: row.contentType,
+  byteSize: row.byteSize,
+  status: row.status,
+  uploadedBy: row.uploadedBy,
+  createdAt: row.createdAt
+})
+
+const toAttachmentRow = (
+  row: typeof attachmentIndex.$inferSelect,
+  projectSlug: string | null,
+  tickets: ReadonlyArray<AttachmentTicketRef>,
+  projectImage: boolean
+) =>
+  ({
+    ...toAttachment(row),
+    projectSlug,
+    tickets,
+    projectImage
+  }) satisfies AttachmentRow
+
+const libraryAttachmentIsVisible = () =>
+  or(publishedProject(projectIndex), isNull(projectIndex.slug))!
+
 const make = Effect.gen(function* () {
   const db = yield* Db
   const access = yield* Access.Access
   const orgStorage = yield* OrgStorage.OrgStorage
   const s3 = yield* S3Storage.S3Storage
-
-  const toAttachment = (row: typeof attachmentIndex.$inferSelect) => ({
-    id: row.id,
-    url: attachmentUrl(row.orgSlug, row.id),
-    filename: row.filename,
-    contentType: row.contentType,
-    byteSize: row.byteSize,
-    status: row.status,
-    uploadedBy: row.uploadedBy,
-    createdAt: row.createdAt
-  })
-
-  const toAttachmentRow = (
-    row: typeof attachmentIndex.$inferSelect,
-    projectSlug: string | null,
-    tickets: ReadonlyArray<AttachmentTicketRef>,
-    projectImage: boolean
-  ) =>
-    ({
-      ...toAttachment(row),
-      projectSlug,
-      tickets,
-      projectImage
-    }) satisfies AttachmentRow
-
-  const libraryAttachmentIsVisible = () =>
-    or(publishedProject(projectIndex), isNull(projectIndex.slug))!
 
   const prepare = Effect.fn("Attachments.prepare")(function* (
     input: Omit<PrepareAttachmentInput, "byteSize"> & {
@@ -836,7 +836,7 @@ const make = Effect.gen(function* () {
 
     if (claimed.length === 0) return yield* new Forbidden()
 
-    yield* deleteObjectIfUnshared(connection, row).pipe(
+    return yield* deleteObjectIfUnshared(connection, row).pipe(
       Effect.catchTag("S3Unavailable", (error) =>
         Effect.fail(mapS3Unavailable(error))
       )

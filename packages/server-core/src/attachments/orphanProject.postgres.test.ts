@@ -29,9 +29,16 @@ class RemovalFailed extends Schema.TaggedError<RemovalFailed>()(
   {}
 ) {}
 
+const deleteProject = (db: Db["Service"], projectId: string) =>
+  db
+    .delete(projectIndex)
+    .where(eq(projectIndex.id, projectId))
+    .pipe(Effect.orDie, Effect.asVoid)
+
 describe.skipIf(!databaseUrl)("orphanProject", () => {
   const organizationIds: Array<string> = []
   let organizationId = ""
+  const orgRow = (name: string) => `${organizationId}-${name}`
   let orgSlug = ""
   let doomed = ""
   let survivor = ""
@@ -50,12 +57,6 @@ describe.skipIf(!databaseUrl)("orphanProject", () => {
         ).rows.map((row) => [row.id, row.status])
       )
     )
-
-  const deleteProject = (db: Db["Service"], projectId: string) =>
-    db
-      .delete(projectIndex)
-      .where(eq(projectIndex.id, projectId))
-      .pipe(Effect.orDie, Effect.asVoid)
 
   const insertLive = (id: string, projectId: string) =>
     pool.query(
@@ -245,7 +246,6 @@ describe.skipIf(!databaseUrl)("orphanProject", () => {
     "reaps pending uploads past their ttl and orphans past their grace, sparing the rest",
     () =>
       Effect.gen(function* () {
-        const row = (name: string) => `${organizationId}-${name}`
         yield* Effect.promise(async () => {
           for (const [name, status, createdAgo, orphanedAgo] of [
             ["fresh-pending", "pending", "1 minute", null],
@@ -254,11 +254,11 @@ describe.skipIf(!databaseUrl)("orphanProject", () => {
             ["stale-orphan", "orphaned", "30 days", "8 days"],
             ["unstamped-orphan", "orphaned", "30 days", null]
           ] as const) {
-            objects.add(row(name))
+            objects.add(orgRow(name))
             await pool.query(
               "INSERT INTO attachment_index (id, organization_id, org_slug, project_id, object_key, filename, content_type, byte_size, status, uploaded_by, created_at, orphaned_at) VALUES ($1, $2, $3, $4, $1, $1, 'image/png', 1, $5, 'user-1', now() - $6::interval, now() - $7::interval)",
               [
-                row(name),
+                orgRow(name),
                 organizationId,
                 orgSlug,
                 survivor,
@@ -273,11 +273,11 @@ describe.skipIf(!databaseUrl)("orphanProject", () => {
         yield* attachments.reapOnce()
         const byId = yield* statuses()
         expect([
-          byId[row("fresh-pending")],
-          byId[row("stale-pending")],
-          byId[row("fresh-orphan")],
-          byId[row("stale-orphan")],
-          byId[row("unstamped-orphan")]
+          byId[orgRow("fresh-pending")],
+          byId[orgRow("stale-pending")],
+          byId[orgRow("fresh-orphan")],
+          byId[orgRow("stale-orphan")],
+          byId[orgRow("unstamped-orphan")]
         ]).toStrictEqual([
           "pending",
           undefined,

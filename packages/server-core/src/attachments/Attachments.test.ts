@@ -27,6 +27,8 @@ import { planReferences } from "./references"
 
 const at = (iso: string) => DateTime.toDate(DateTime.makeUnsafe(iso))
 
+type SqlCapture = { where?: string; limit?: number; offset?: number }
+
 describe("validateUploadRequest", () => {
   it("rejects svg", () => {
     expect(
@@ -371,11 +373,7 @@ const listHarness = (input: {
     readonly ticketId: string
   }>
 }) => {
-  const capture: {
-    where?: string
-    limit?: number
-    offset?: number
-  } = {}
+  const capture: SqlCapture = {}
   const rows = input.rows ?? []
   const layer = Attachments.layer.pipe(
     Layer.provide(
@@ -512,32 +510,32 @@ describe("deriveAttachmentEtag", () => {
   })
 })
 
-describe("planDedupe", () => {
-  const row = (input: {
-    id: string
-    key: string
-    hash: string | null
-    size?: number
-    at?: string
-  }) => ({
-    id: input.id,
-    objectKey: input.key,
-    contentHash: input.hash,
-    byteSize: input.size ?? 100,
-    createdAt: at(input.at ?? "2026-09-02T10:00:00.000Z")
-  })
+const dedupeRow = (input: {
+  id: string
+  key: string
+  hash: string | null
+  size?: number
+  at?: string
+}) => ({
+  id: input.id,
+  objectKey: input.key,
+  contentHash: input.hash,
+  byteSize: input.size ?? 100,
+  createdAt: at(input.at ?? "2026-09-02T10:00:00.000Z")
+})
 
+describe("planDedupe", () => {
   it("repoints a later duplicate at the earliest copy's object", () => {
     expect(
       Attachments.planDedupe({
         rows: [
-          row({
+          dedupeRow({
             id: "a",
             key: "k-a",
             hash: "h",
             at: "2026-09-01T00:00:00.000Z"
           }),
-          row({
+          dedupeRow({
             id: "b",
             key: "k-b",
             hash: "h",
@@ -552,8 +550,8 @@ describe("planDedupe", () => {
     expect(
       Attachments.planDedupe({
         rows: [
-          row({ id: "a", key: "k-a", hash: "h1" }),
-          row({ id: "b", key: "k-b", hash: "h2" })
+          dedupeRow({ id: "a", key: "k-a", hash: "h1" }),
+          dedupeRow({ id: "b", key: "k-b", hash: "h2" })
         ]
       })
     ).toEqual([])
@@ -563,8 +561,8 @@ describe("planDedupe", () => {
     expect(
       Attachments.planDedupe({
         rows: [
-          row({ id: "a", key: "k-a", hash: "h", size: 100 }),
-          row({ id: "b", key: "k-b", hash: "h", size: 200 })
+          dedupeRow({ id: "a", key: "k-a", hash: "h", size: 100 }),
+          dedupeRow({ id: "b", key: "k-b", hash: "h", size: 200 })
         ]
       })
     ).toEqual([])
@@ -574,8 +572,8 @@ describe("planDedupe", () => {
     expect(
       Attachments.planDedupe({
         rows: [
-          row({ id: "a", key: "k-a", hash: null }),
-          row({ id: "b", key: "k-b", hash: null })
+          dedupeRow({ id: "a", key: "k-a", hash: null }),
+          dedupeRow({ id: "b", key: "k-b", hash: null })
         ]
       })
     ).toEqual([])
@@ -585,13 +583,13 @@ describe("planDedupe", () => {
     expect(
       Attachments.planDedupe({
         rows: [
-          row({
+          dedupeRow({
             id: "a",
             key: "k-a",
             hash: "h",
             at: "2026-09-01T00:00:00.000Z"
           }),
-          row({
+          dedupeRow({
             id: "b",
             key: "k-a",
             hash: "h",
@@ -605,9 +603,24 @@ describe("planDedupe", () => {
   it("collapses a whole group onto one object", () => {
     const plan = Attachments.planDedupe({
       rows: [
-        row({ id: "a", key: "k-a", hash: "h", at: "2026-09-01T00:00:00.000Z" }),
-        row({ id: "b", key: "k-b", hash: "h", at: "2026-09-02T00:00:00.000Z" }),
-        row({ id: "c", key: "k-c", hash: "h", at: "2026-09-03T00:00:00.000Z" })
+        dedupeRow({
+          id: "a",
+          key: "k-a",
+          hash: "h",
+          at: "2026-09-01T00:00:00.000Z"
+        }),
+        dedupeRow({
+          id: "b",
+          key: "k-b",
+          hash: "h",
+          at: "2026-09-02T00:00:00.000Z"
+        }),
+        dedupeRow({
+          id: "c",
+          key: "k-c",
+          hash: "h",
+          at: "2026-09-03T00:00:00.000Z"
+        })
       ]
     })
     expect(plan.map((entry) => entry.id)).toEqual(["b", "c"])
@@ -635,27 +648,27 @@ describe("summarizeAttachments", () => {
   })
 })
 
-describe("missingIds", () => {
-  const resolvableHarness = (rows: ReadonlyArray<{ id: string }>) => {
-    const capture: { where?: string } = {}
-    return {
-      capture,
-      layer: Attachments.layer.pipe(
-        Layer.provide(
-          databaseLayer(({ sql }) =>
-            Effect.sync(() => {
-              capture.where = sql
-              return rows.map((row) => [row.id])
-            })
-          )
-        ),
-        Layer.provide(stubOrgStorage),
-        Layer.provide(stubS3),
-        Layer.provide(stubAccess("owner"))
-      )
-    }
+const resolvableHarness = (rows: ReadonlyArray<{ id: string }>) => {
+  const capture: SqlCapture = {}
+  return {
+    capture,
+    layer: Attachments.layer.pipe(
+      Layer.provide(
+        databaseLayer(({ sql }) =>
+          Effect.sync(() => {
+            capture.where = sql
+            return rows.map((row) => [row.id])
+          })
+        )
+      ),
+      Layer.provide(stubOrgStorage),
+      Layer.provide(stubS3),
+      Layer.provide(stubAccess("owner"))
+    )
   }
+}
 
+describe("missingIds", () => {
   it.effect("names only the referenced ids that no longer resolve", () =>
     Effect.gen(function* () {
       const { layer } = resolvableHarness([{ id: "a" }, { id: "c" }])

@@ -91,11 +91,8 @@ it("refreshes the org inventory and summary only after upload commit succeeds", 
     projectImage: false
   }
   let committed = false
-  const commitStarted = vi.fn()
-  let finish = (_response: Response) => {}
-  const commit = new Promise<Response>((resolve) => {
-    finish = resolve
-  })
+  const commitStarted = vi.fn<() => void>()
+  const commit = Promise.withResolvers<Response>()
   fetchStub.set(async (input: RequestInfo | URL) => {
     const path = new URL(
       input instanceof Request ? input.url : String(input),
@@ -110,7 +107,7 @@ it("refreshes the org inventory and summary only after upload commit succeeds", 
       })
     if (path.endsWith("/commit")) {
       commitStarted()
-      return commit
+      return commit.promise
     }
     if (path.endsWith("/summary"))
       return Response.json({
@@ -163,7 +160,7 @@ it("refreshes the org inventory and summary only after upload commit succeeds", 
     })
 
     committed = true
-    finish(Response.json(attachment))
+    commit.resolve(Response.json(attachment))
     await vi.waitFor(() => {
       expect(registry.get(upload)).toMatchObject({ _tag: "Success" })
       expect(registry.get(list)).toMatchObject({
@@ -192,15 +189,12 @@ it("updates the attachment list and summary in the same delete tick", async () =
     tickets: [],
     projectImage: false
   }
-  let finish = (_response: Response) => {}
+  const removed = Promise.withResolvers<Response>()
   let attachmentDeleted = false
-  const removed = new Promise<Response>((resolve) => {
-    finish = resolve
-  })
   fetchStub.set(async (input, init) => {
     const request = input instanceof Request ? input : new Request(input, init)
     const path = new URL(request.url, "http://localhost").pathname
-    if (request.method === "DELETE") return removed
+    if (request.method === "DELETE") return removed.promise
     if (path.endsWith("/summary")) {
       return Response.json({
         count: attachmentDeleted ? 0 : 1,
@@ -246,7 +240,7 @@ it("updates the attachment list and summary in the same delete tick", async () =
       value: { count: 0, bytes: 0 }
     })
     attachmentDeleted = true
-    finish(new Response(null, { status: 204 }))
+    removed.resolve(new Response(null, { status: 204 }))
     await vi.waitFor(() => {
       expect(registry.get(remove)).toMatchObject({
         _tag: "Success",

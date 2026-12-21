@@ -64,12 +64,12 @@ const transferAttachment = (input: UploadAttachmentInput, uploadUrl: string) =>
       "content-type",
       attachmentUploadContentType(input.file.name, input.file.type)
     )
-    xhr.upload.onprogress = (event) => {
+    xhr.upload.addEventListener("progress", (event) => {
       if (event.lengthComputable) {
         input.onProgress?.(event.loaded / event.total)
       }
-    }
-    xhr.onload = () =>
+    })
+    xhr.addEventListener("load", () =>
       resume(
         xhr.status >= 200 && xhr.status < 300
           ? Effect.void
@@ -80,10 +80,13 @@ const transferAttachment = (input: UploadAttachmentInput, uploadUrl: string) =>
               })
             )
       )
-    xhr.onerror = () =>
+    )
+    xhr.addEventListener("error", () =>
       resume(Effect.fail(new AttachmentUploadFailed({ reason: "network" })))
-    xhr.onabort = () =>
+    )
+    xhr.addEventListener("abort", () =>
       resume(Effect.fail(new AttachmentUploadFailed({ reason: "abort" })))
+    )
     xhr.send(input.file)
     return Effect.sync(() => {
       signal.removeEventListener("abort", abort)

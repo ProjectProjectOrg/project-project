@@ -24,7 +24,7 @@ import { Pool } from "pg"
 import { ulid } from "ulid"
 import { afterAll, beforeAll, describe, expect } from "vitest"
 
-import { accessLayer, projectScope } from "../access/testing"
+import { accessLayer, projectScope, testUser } from "../access/testing"
 import {
   recordingActivityLayer,
   type RecordedActivity
@@ -220,7 +220,7 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
   ) =>
     effect.pipe(
       Effect.provideService(ProjectScope, source),
-      Effect.provideService(CurrentUser, { id: userId } as never),
+      Effect.provideService(CurrentUser, testUser(userId)),
       Effect.provide(layer)
     )
 

@@ -215,7 +215,11 @@ function TicketCell({
   }
 
   return (
-    <div onClick={(event) => event.stopPropagation()}>
+    <div
+      role="presentation"
+      onClick={(event) => event.stopPropagation()}
+      onKeyDown={(event) => event.stopPropagation()}
+    >
       <Select
         value={null}
         onValueChange={(value) => {

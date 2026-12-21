@@ -41,7 +41,7 @@ export const replaceProjectImageReference = Effect.fn(
     )
       return yield* new NotFound()
   }
-  yield* setReferences(
+  return yield* setReferences(
     db,
     input.projectId,
     { kind: "project_image", id: input.slot },

@@ -448,7 +448,9 @@ describe.skipIf(!databaseUrl)("MCP attachment upload with Postgres", () => {
           secretKeyNonce: "test",
           secretKeyTag: "test"
         })
-        const open = vi.fn(() => Effect.succeed("secret"))
+        const open = vi.fn<SecretCrypto.SecretCrypto["Service"]["open"]>(() =>
+          Effect.succeed("secret")
+        )
         const requireConnection = Effect.gen(function* () {
           const storage = yield* OrgStorage.OrgStorage
           return yield* storage.requireConnection(f.scope.orgSlug)
