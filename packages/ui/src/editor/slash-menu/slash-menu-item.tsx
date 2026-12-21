@@ -31,6 +31,7 @@ const BASIC_LABELS: Record<BasicBlockKind, () => string> = {
   "numbered-list": m.editor_slash_basic_numbered_list,
   code: m.editor_slash_basic_code,
   quote: m.editor_slash_basic_quote,
+  callout: m.editor_slash_basic_callout,
   divider: m.editor_slash_basic_divider,
   table: m.editor_slash_basic_table,
   hint: m.editor_slash_basic_hint

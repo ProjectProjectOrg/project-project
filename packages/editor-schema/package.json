@@ -12,6 +12,7 @@
     "./blocks/ticket-block-extension": "./src/blocks/ticket-block-extension.ts",
     "./blocks/ticket-block-markdown": "./src/blocks/ticket-block-markdown.ts",
     "./blocks/ticket-block-node": "./src/blocks/ticket-block-node.ts",
+    "./callout-node": "./src/callout-node.ts",
     "./checklist-item-node": "./src/checklist-item-node.ts",
     "./doc-nodes": "./src/doc-nodes.ts",
     "./figma/figma-extension": "./src/figma/figma-extension.ts",

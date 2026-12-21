@@ -31,6 +31,7 @@ const BASIC_ALIASES: Record<BasicBlockKind, ReadonlyArray<string>> = {
   "numbered-list": ["ol", "ordered"],
   code: ["fence", "snippet"],
   quote: ["blockquote"],
+  callout: ["note", "tip", "warning", "alert", "admonition"],
   divider: ["hr", "rule", "separator"],
   table: ["grid"],
   hint: ["placeholder", "prompt"]

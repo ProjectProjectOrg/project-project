@@ -10,6 +10,7 @@ import { AttachmentExtension } from "./attachments/attachment-extension"
 import { SyncedBlockExtension } from "./blocks/synced-block-node"
 import { TicketBlockExtension } from "./blocks/ticket-block-extension"
 import { TicketBlockMarkdownExtension } from "./blocks/ticket-block-markdown"
+import { CalloutExtension } from "./callout-node"
 import { ChecklistItemNode } from "./checklist-item-node"
 import { FigmaExtension } from "./figma/figma-extension"
 import { MarkdownExtension } from "./markdown-extension"
@@ -17,13 +18,14 @@ import { MentionExtension } from "./mentions/mention-extension"
 import { PaperExtension } from "./paper/paper-extension"
 
 // Bump it when a node class here or its stored fields change.
-export const DOC_SCHEMA_VERSION = 1
+export const DOC_SCHEMA_VERSION = 2
 
 export const EditorNodesExtension = defineExtension({
   name: "@pp/editor-nodes",
   nodes: [AutoLinkNode, ChecklistItemNode],
   dependencies: [
     MarkdownExtension,
+    CalloutExtension,
     RichTextExtension,
     configExtension(TableExtension, {
       hasCellMerge: false,

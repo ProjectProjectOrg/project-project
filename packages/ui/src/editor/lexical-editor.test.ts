@@ -6,6 +6,7 @@ import {
   $convertToMarkdownString,
   MdastShortcutsExtension
 } from "@lexical/mdast"
+import { ReactProviderExtension } from "@lexical/react/ReactProviderExtension"
 import {
   $createTableSelectionFrom,
   TableNode,
@@ -783,6 +784,13 @@ describe("checklist markers in markdown", () => {
   })
 })
 
+// As LexicalExtensionComposer hosts it, for its React decorators.
+const hosted = (extension: AnyLexicalExtension) =>
+  defineExtension({
+    name: "hosted-body-editor",
+    dependencies: [ReactProviderExtension, extension]
+  })
+
 describe("bodyEditorExtension", () => {
   it("registers no node a doc room's server editor lacks", () => {
     const nodeTypes = (extension: AnyLexicalExtension) => {
@@ -791,20 +799,22 @@ describe("bodyEditorExtension", () => {
       return new Set(editor._nodes.keys())
     }
     const browser = nodeTypes(
-      bodyEditorExtension({
-        markdown: "",
-        collab: {
-          doc: createYDoc(),
-          schemaVersion: DOC_SCHEMA_VERSION,
-          synced: true,
-          onStatus: () => {}
-        },
-        editable: true,
-        autoFocus: false,
-        uploads: true,
-        blockHandles: false,
-        mode: undefined
-      })
+      hosted(
+        bodyEditorExtension({
+          markdown: "",
+          collab: {
+            doc: createYDoc(),
+            schemaVersion: DOC_SCHEMA_VERSION,
+            synced: true,
+            onStatus: () => {}
+          },
+          editable: true,
+          autoFocus: false,
+          uploads: true,
+          blockHandles: false,
+          mode: undefined
+        })
+      )
     )
     expect(browser).toEqual(nodeTypes(DocNodesExtension))
   })
@@ -812,20 +822,22 @@ describe("bodyEditorExtension", () => {
   it("stores a ticked checklist item so the server reads it ticked", () => {
     const doc = createYDoc()
     const editor = buildEditorFromExtensions(
-      bodyEditorExtension({
-        markdown: "",
-        collab: {
-          doc,
-          schemaVersion: DOC_SCHEMA_VERSION,
-          synced: true,
-          onStatus: () => {}
-        },
-        editable: true,
-        autoFocus: false,
-        uploads: true,
-        blockHandles: false,
-        mode: undefined
-      })
+      hosted(
+        bodyEditorExtension({
+          markdown: "",
+          collab: {
+            doc,
+            schemaVersion: DOC_SCHEMA_VERSION,
+            synced: true,
+            onStatus: () => {}
+          },
+          editable: true,
+          autoFocus: false,
+          uploads: true,
+          blockHandles: false,
+          mode: undefined
+        })
+      )
     )
     onTestFinished(() => editor.dispose())
     editor.update(() => $convertFromMarkdownString("- [x] Done\n- [ ] Next"), {

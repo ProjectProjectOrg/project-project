@@ -424,6 +424,61 @@ html.dark .prose-md {
 .prose-md .lexical-underline {
   text-decoration: underline;
 }
+/* A callout (editor-schema callout-node.ts), tinted with its colour, or
+ * grey without one. Its icon and colour buttons sit in the chrome
+ * (callout-editing-extension.tsx); the colour shows on hover. */
+.prose-md .callout {
+  position: relative;
+  padding: 10px 14px 10px 40px;
+  border: 1px solid
+    color-mix(
+      in oklch,
+      var(--callout-tone, var(--muted-foreground)) 24%,
+      transparent
+    );
+  border-radius: 8px;
+  background: color-mix(
+    in oklch,
+    var(--callout-tone, var(--muted-foreground)) 7%,
+    transparent
+  );
+}
+.prose-md .callout > * {
+  margin-top: 0;
+}
+.prose-md .callout > :not([data-callout-chrome]) + * {
+  margin-top: 8px;
+}
+.prose-md [data-callout-icon] {
+  position: absolute;
+  top: calc(10px + (1lh - 32px) / 2);
+  left: 4px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--callout-tone, var(--muted-foreground));
+}
+.prose-md [data-callout-icon] svg {
+  width: 18px;
+  height: 18px;
+}
+.prose-md [data-callout-color] {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  opacity: 0;
+  transition: opacity 120ms;
+}
+.prose-md .callout:is(:hover, :focus-within) [data-callout-color],
+.prose-md [data-callout-color]:has([aria-expanded="true"]) {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .prose-md [data-callout-color] {
+    transition: none;
+  }
+}
 .prose-md blockquote {
   border-left: 2px solid var(--border);
   padding-left: 1em;

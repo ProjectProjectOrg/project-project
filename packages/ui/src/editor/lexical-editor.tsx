@@ -71,6 +71,7 @@ import { hasBlockGutter, type EditorBlocks } from "./blocks/editor-blocks"
 import { EditorBlocksProvider } from "./blocks/editor-blocks-context"
 import { SyncedBlockView } from "./blocks/synced-block-view"
 import { TicketBlocksPlugins } from "./blocks/ticket-blocks-plugins"
+import { CalloutEditingExtension } from "./callout-editing-extension"
 import { CodeLanguagePlugin } from "./code-language-plugin"
 import {
   AUTO_LINK_MATCHERS,
@@ -253,6 +254,7 @@ export const bodyEditorExtension = ({
       collab ? yCollab(collab) : HistoryExtension,
       ...(collab ? [CollabUndoStepsExtension] : []),
       ...(blockHandles ? [DocBlocksExtension] : []),
+      CalloutEditingExtension,
       ChecklistClickExtension,
       ChecklistShortcutExtension,
       MdastShortcutsExtension,

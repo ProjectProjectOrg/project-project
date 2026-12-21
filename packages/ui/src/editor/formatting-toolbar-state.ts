@@ -4,6 +4,7 @@ import { $isListNode, ListNode } from "@lexical/list"
 import { $isHeadingNode, $isQuoteNode } from "@lexical/rich-text"
 import { $isTableCellNode, $isTableSelection } from "@lexical/table"
 import { $getNearestNodeOfType, IS_APPLE } from "@lexical/utils"
+import { $isCalloutNode } from "@pp/editor-schema/callout-node"
 import {
   $getSelection,
   $isParagraphNode,
@@ -91,6 +92,7 @@ export function $blockOf(selection: RangeSelection) {
         h6: "heading-6"
       } satisfies Readonly<Record<string, BasicBlockKind>>
     )[top.getTag()]
+  if ($isCalloutNode(top)) return "callout"
   if ($isQuoteNode(top)) return "quote"
   if ($isCodeNode(top)) return "code"
   return null

@@ -34,6 +34,7 @@ const TURN_INTO: ReadonlyArray<BasicBlockKind> = [
   "bullet-list",
   "numbered-list",
   "quote",
+  "callout",
   "code"
 ]
 

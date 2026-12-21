@@ -13,6 +13,10 @@ import {
 import { $setBlocksType } from "@lexical/selection"
 import { INSERT_TABLE_COMMAND } from "@lexical/table"
 import {
+  $createCalloutNode,
+  $isCalloutNode
+} from "@pp/editor-schema/callout-node"
+import {
   $copyNode,
   $createParagraphNode,
   $getSelection,
@@ -28,6 +32,7 @@ import {
   Heading4,
   Heading5,
   Heading6,
+  Info,
   List,
   ListOrdered,
   ListTodo,
@@ -60,6 +65,7 @@ export type BasicBlockKind =
   | "numbered-list"
   | "code"
   | "quote"
+  | "callout"
   | "divider"
   | "table"
   // A template's {{hint}} placeholder (block definitions only).
@@ -79,6 +85,7 @@ export const BASIC_BLOCK_KINDS: ReadonlyArray<BasicBlockKind> = [
   "numbered-list",
   "code",
   "quote",
+  "callout",
   "divider",
   "table"
 ]
@@ -96,6 +103,7 @@ export const BASIC_BLOCK_ICONS: Readonly<Record<BasicBlockKind, IconType>> = {
   "numbered-list": ListOrdered,
   code: SquareCode,
   quote: TextQuote,
+  callout: Info,
   divider: Minus,
   table: Table2,
   hint: TextCursorInput
@@ -136,6 +144,20 @@ function $toParagraphs() {
   }
 }
 
+// The selected lines, moved into a new callout.
+function $wrapInCallout() {
+  const selection = $getSelection()
+  if (!$isRangeSelection(selection)) return
+  const lines = [
+    ...new Set(selection.getNodes().map((node) => node.getTopLevelElement()))
+  ].filter((line) => line !== null)
+  const [first] = lines
+  if (first === undefined || lines.some($isCalloutNode)) return
+  const callout = $createCalloutNode()
+  first.insertBefore(callout)
+  callout.append(...lines)
+}
+
 // A {{hint}} with its words selected, so typing replaces them.
 function $insertHint(text: string) {
   const selection = $getSelection()
@@ -169,6 +191,9 @@ export function $insertBasicBlock(
     case "quote":
       if ($isRangeSelection(selection))
         $setBlocksType(selection, () => $createQuoteNode())
+      return
+    case "callout":
+      $wrapInCallout()
       return
     case "code":
       if ($isRangeSelection(selection))
