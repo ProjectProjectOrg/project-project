@@ -17,7 +17,7 @@ import { makeSignature } from "better-auth/crypto"
 import { toNodeHandler } from "better-auth/node"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
-import { Layer, Option, Redacted, Schema } from "effect"
+import { DateTime, Layer, Option, Redacted, Schema } from "effect"
 import { HttpRouter } from "effect/http"
 import { Pool } from "pg"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
@@ -75,6 +75,25 @@ const decodeUnknownDeviceCodeSync = Schema.decodeUnknownSync(
     verification_uri: Schema.String
   })
 )
+
+const metadataDocumentFor = (id: string) =>
+  new Response(
+    JSON.stringify({
+      client_id: id,
+      client_name: "CIMD test agent",
+      redirect_uris: ["http://127.0.0.1:15999/callback"],
+      grant_types: ["authorization_code", "refresh_token"],
+      response_types: ["code"],
+      token_endpoint_auth_method: "none"
+    }),
+    {
+      status: 200,
+      headers: {
+        "content-type": "application/json",
+        "cache-control": "public, max-age=0"
+      }
+    }
+  )
 
 describe.skipIf(!databaseUrl)("MCP OAuth provider compatibility", () => {
   let server: Server
@@ -747,6 +766,128 @@ describe.skipIf(!databaseUrl)("MCP OAuth provider compatibility", () => {
     }
   })
 
+  const signInWithMetadataDocument = async (id: string) => {
+    const resource = `${baseUrl}/mcp`
+    const verifier = `${randomUUID()}${randomUUID()}`
+    const query = new URLSearchParams({
+      client_id: id,
+      redirect_uri: "http://127.0.0.1:15999/callback",
+      response_type: "code",
+      scope: "openid profile email offline_access",
+      resource,
+      state: "state",
+      code_challenge_method: "S256",
+      code_challenge: createHash("sha256").update(verifier).digest("base64url")
+    })
+    const authorization = await auth.handler(
+      new Request(`${baseUrl}/api/auth/oauth2/authorize?${query.toString()}`, {
+        headers: {
+          cookie,
+          accept: "text/html",
+          "sec-fetch-mode": "navigate",
+          "sec-fetch-dest": "document"
+        }
+      })
+    )
+    const consentUrl = new URL(authorization.headers.get("location")!, baseUrl)
+    const consent = await httpFetch(`${baseUrl}/api/auth/oauth2/consent`, {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie, origin: baseUrl },
+      body: JSON.stringify({
+        accept: true,
+        oauth_query: consentUrl.search.slice(1)
+      })
+    })
+    const callback = new URL(
+      decodeUnknownRedirectSync(await consent.json()).url
+    )
+    const tokenResponse = await httpFetch(`${baseUrl}/api/auth/oauth2/token`, {
+      method: "POST",
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        client_id: id,
+        code: callback.searchParams.get("code")!,
+        redirect_uri: "http://127.0.0.1:15999/callback",
+        code_verifier: verifier,
+        resource
+      })
+    })
+    expect(tokenResponse.status, await tokenResponse.clone().text()).toBe(200)
+    return decodeUnknownTokenSync(await tokenResponse.json())
+  }
+
+  const refresh = (id: string, refreshToken: string) =>
+    httpFetch(`${baseUrl}/api/auth/oauth2/token`, {
+      method: "POST",
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        client_id: id,
+        refresh_token: refreshToken,
+        resource: `${baseUrl}/mcp`
+      })
+    })
+
+  it("keeps a known client signed in when its metadata document can't be fetched", async () => {
+    const id = "https://unreachable.example/oauth/client.json"
+    const { fetchClientMetadataResource } = await import("./cimdTransport")
+    vi.mocked(fetchClientMetadataResource).mockImplementation(async () =>
+      metadataDocumentFor(id)
+    )
+    const token = await signInWithMetadataDocument(id)
+    vi.mocked(fetchClientMetadataResource).mockImplementation(async () => {
+      throw new TypeError("fetch failed")
+    })
+    const refreshed = await refresh(id, token.refresh_token)
+    expect(refreshed.status, await refreshed.clone().text()).toBe(200)
+  })
+
+  it("gives refreshes that arrive together the same new tokens", async () => {
+    const id = "https://concurrent.example/oauth/client.json"
+    const { fetchClientMetadataResource } = await import("./cimdTransport")
+    vi.mocked(fetchClientMetadataResource).mockImplementation(async () =>
+      metadataDocumentFor(id)
+    )
+    const token = await signInWithMetadataDocument(id)
+    const responses = await Promise.all(
+      Array.from({ length: 4 }, () => refresh(id, token.refresh_token))
+    )
+    const rotated = await Promise.all(
+      responses.map(async (response) =>
+        response.status === 200
+          ? decodeUnknownTokenSync(await response.json()).refresh_token
+          : await response.text()
+      )
+    )
+    expect(new Set(rotated).size, rotated.join("\n")).toBe(1)
+    expect(rotated[0]).not.toBe(token.refresh_token)
+  })
+
+  it("catches up a client whose refresh token was replaced days ago", async () => {
+    const id = "https://stale.example/oauth/client.json"
+    const { fetchClientMetadataResource } = await import("./cimdTransport")
+    vi.mocked(fetchClientMetadataResource).mockImplementation(async () =>
+      metadataDocumentFor(id)
+    )
+    const first = await signInWithMetadataDocument(id)
+    const replaced = [first.refresh_token]
+    for (let rotation = 0; rotation < 3; rotation += 1) {
+      const response = await refresh(id, replaced[replaced.length - 1])
+      replaced.push(decodeUnknownTokenSync(await response.json()).refresh_token)
+    }
+    vi.setSystemTime(
+      DateTime.toDate(DateTime.add(DateTime.nowUnsafe(), { days: 2 }))
+    )
+    try {
+      const late = await refresh(id, first.refresh_token)
+      expect(late.status, await late.clone().text()).toBe(200)
+      expect(replaced).not.toContain(
+        decodeUnknownTokenSync(await late.json()).refresh_token
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it("advertises Client ID Metadata Document support", async () => {
     const response = await httpFetch(
       `${baseUrl}/.well-known/oauth-authorization-server/api/auth`
@@ -760,19 +901,8 @@ describe.skipIf(!databaseUrl)("MCP OAuth provider compatibility", () => {
 
   it("accepts an HTTPS metadata URL as client_id", async () => {
     const { fetchClientMetadataResource } = await import("./cimdTransport")
-    vi.mocked(fetchClientMetadataResource).mockImplementation(
-      async () =>
-        new Response(
-          JSON.stringify({
-            client_id: cimdClientId,
-            client_name: "CIMD test agent",
-            redirect_uris: ["http://127.0.0.1:15999/callback"],
-            grant_types: ["authorization_code", "refresh_token"],
-            response_types: ["code"],
-            token_endpoint_auth_method: "none"
-          }),
-          { status: 200, headers: { "content-type": "application/json" } }
-        )
+    vi.mocked(fetchClientMetadataResource).mockImplementation(async () =>
+      metadataDocumentFor(cimdClientId)
     )
     const verifier = randomUUID()
     const challenge = createHash("sha256").update(verifier).digest("base64url")
