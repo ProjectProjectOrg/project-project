@@ -52,14 +52,6 @@ export function pickEarliestPlannedSprint(
   return [...planned].sort(compareStartsThenCreated)[0]
 }
 
-export function activeAndPlannedCount(
-  groups: ReadonlyArray<Group>,
-  now: Date = nowDate()
-) {
-  return onlySprints(groups).filter((g) => sprintState(g, now) !== "completed")
-    .length
-}
-
 export function backlogSprintSections(
   sprints: ReadonlyArray<Group>,
   selected?: ReadonlyArray<GroupId | "ungrouped">,

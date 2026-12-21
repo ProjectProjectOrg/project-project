@@ -14,8 +14,6 @@ export type T3CodePromptField = (typeof T3CODE_PROMPT_FIELDS)[number]
 
 export type T3CodePromptValues = Readonly<Record<T3CodePromptField, string>>
 
-export const T3CODE_PROMPT_MAX_LENGTH = 20_000
-
 export const DEFAULT_T3CODE_PROMPT_TEMPLATE = `Work on {{ticket.id}}: {{ticket.title}}
 
 Before you start, read {{ticket.id}} with its comments and acceptance criteria through the ProjectProject MCP tools, or the pp CLI (pp tickets get {{ticket.id}}). Keep the ticket up to date as you go. Work on the branch {{branch}} and link it to the ticket.

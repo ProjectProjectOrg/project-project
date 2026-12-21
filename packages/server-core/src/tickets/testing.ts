@@ -821,7 +821,6 @@ export const makeFakeTicketIndex = (
       )
     ) + 1
   const index: FakeTicketIndexShape = {
-    projectsFor: () => Effect.succeed([]),
     assignedTo: () => Effect.succeed([]),
     touchedBy: () => Effect.succeed([]),
     countAssignedByStatus: () => Effect.succeed([]),

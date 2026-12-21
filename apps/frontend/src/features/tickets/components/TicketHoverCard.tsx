@@ -73,26 +73,24 @@ const TicketHoverCardError = () => (
 export function TicketHoverCard({
   ticketId,
   scope,
-  anchor,
-  interactive = true
+  anchor
 }: {
   ticketId: TicketId
   scope: TicketHoverCardScope
   anchor?: ComponentProps<typeof PopoverContent>["anchor"]
-  interactive?: boolean
 }) {
   return (
     <PopoverContent
       surface="hover"
-      className={cn("w-80", !interactive && "pointer-events-none")}
+      className="pointer-events-none w-80"
       align="start"
       anchor={anchor}
-      inert={interactive ? undefined : true}
+      inert
     >
       <TicketPreviewBody
         ticketId={ticketId}
         scope={scope}
-        interactive={interactive}
+        interactive={false}
       />
     </PopoverContent>
   )

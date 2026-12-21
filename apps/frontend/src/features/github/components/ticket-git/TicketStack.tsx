@@ -28,7 +28,6 @@ import { useProjectActor } from "@/hooks/useActor"
 import { m } from "@/paraglide/messages"
 
 import { BranchMenu } from "./BranchMenu"
-import { PANEL_CHROME } from "./gitPanelFrame"
 
 const CHECKS = {
   failing: {
@@ -49,22 +48,20 @@ export function StackedBranches({
   github,
   own,
   stack,
-  pulse,
-  variant
+  pulse
 }: Readonly<{
   ticket: TicketDetail
   github: GithubConnection
   own: GitState
   stack: ReadonlyArray<StackLayerState>
   pulse: boolean
-  variant: "bordered" | "ghost"
 }>) {
   const canWrite = useProjectActor().call("tickets", "stackBranch")
   const bottom = ownLayer(own, ticket, github.defaultBaseBranch ?? "main")
   const rows = bottom === null ? stack : [bottom, ...stack]
   const count = stackPullRequestCount(own, stack)
   return (
-    <div className={variant === "bordered" ? PANEL_CHROME : "pl-2"}>
+    <div className="pl-2">
       <section
         className="flex flex-col gap-1.5"
         aria-label={m.git_stack_heading()}

@@ -11,15 +11,10 @@ export type BranchPickerEntry = Data.TaggedEnum<{
 export const BranchPickerEntry = Data.taggedEnum<BranchPickerEntry>()
 
 export const defaultBranchName = (
-  template: string | null,
   type: string | null,
   id: string,
   title: string
-) =>
-  (template ?? "{type}/{id}-{slug}")
-    .replace("{type}", type ?? "other")
-    .replace("{id}", id)
-    .replace("{slug}", slugify(title))
+) => `${type ?? "other"}/${id}-${slugify(title)}`
 
 export const sanitizeBranchName = (raw: string) =>
   raw.trim().replace(/\s+/g, "-")

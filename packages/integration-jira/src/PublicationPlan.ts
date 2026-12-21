@@ -1269,7 +1269,6 @@ const PlannedInvite = Schema.Struct({
   assigneeTicketIds: Schema.Array(TicketId),
   reporterTicketIds: Schema.Array(TicketId)
 })
-export type JiraPlannedInvite = typeof PlannedInvite.Type
 const PlannedComment = Schema.Struct({
   id: Schema.String,
   sourceCommentId: Schema.String,

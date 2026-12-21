@@ -141,10 +141,6 @@ export class Everhour extends Context.Service<
       sectionId: string,
       input: SectionInput
     ) => Effect.Effect<EverhourSection, EverhourClientError>
-    getTask: (
-      apiKey: string,
-      taskId: string
-    ) => Effect.Effect<EverhourTask, EverhourClientError>
     createTask: (
       apiKey: string,
       projectId: string,
@@ -162,9 +158,6 @@ export class Everhour extends Context.Service<
     stopTimer: (
       apiKey: string
     ) => Effect.Effect<EverhourTimeRecord | null, EverhourClientError>
-    getCurrentTimer: (
-      apiKey: string
-    ) => Effect.Effect<EverhourTimer | null, EverhourClientError>
     addTime: (
       apiKey: string,
       input: AddTimeInput
@@ -688,21 +681,6 @@ const make = Effect.gen(function* () {
     )
   })
 
-  const getTask = Effect.fn("Everhour.getTask")(function* (
-    apiKey: string,
-    taskId: string
-  ) {
-    return yield* withHttp(
-      request(
-        apiKey,
-        "GET",
-        `/tasks/${encodeURIComponent(taskId)}`,
-        undefined,
-        decodeTask
-      )
-    )
-  })
-
   const createTask = Effect.fn("Everhour.createTask")(function* (
     apiKey: string,
     projectId: string,
@@ -742,15 +720,6 @@ const make = Effect.gen(function* () {
     return yield* tracking(
       request(apiKey, "POST", "/timers", input, decodeTimer)
     )
-  })
-
-  const getCurrentTimer = Effect.fn("Everhour.getCurrentTimer")(function* (
-    apiKey: string
-  ) {
-    const timer = yield* withHttp(
-      requestNullable(apiKey, "GET", "/timers/current", undefined, decodeTimer)
-    )
-    return timer && timer.status === "active" && timer.taskId ? timer : null
   })
 
   const stopTimer = Effect.fn("Everhour.stopTimer")(function* (apiKey: string) {
@@ -827,12 +796,10 @@ const make = Effect.gen(function* () {
     assignProjectUsers,
     createSection,
     updateSection,
-    getTask,
     createTask,
     updateTask,
     startTimer,
     stopTimer,
-    getCurrentTimer,
     addTime,
     createWebhook,
     deleteWebhook

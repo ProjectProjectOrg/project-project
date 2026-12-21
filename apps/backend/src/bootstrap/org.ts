@@ -68,17 +68,6 @@ export type BootstrapOrgStore = {
   }) => Effect.Effect<void, BootstrapOrgError>
 }
 
-export type BootstrapOrgResult = {
-  readonly org: BootstrapOrgRecord
-  readonly owner: BootstrapUserRecord
-  readonly membership: BootstrapMemberRecord
-  readonly created: {
-    readonly org: boolean
-    readonly owner: boolean
-    readonly membership: boolean
-  }
-}
-
 export function bootstrapOrg(
   store: BootstrapOrgStore,
   input: BootstrapOrgInput

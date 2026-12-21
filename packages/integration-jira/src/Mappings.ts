@@ -108,8 +108,6 @@ export const JiraMigrationMappings = Schema.Struct({
 })
 export type JiraMigrationMappings = typeof JiraMigrationMappings.Type
 
-export type TicketIdMapping = JiraMigrationMappings["ticketIds"][number]
-
 export type JiraTagSourceKind = "label" | "component"
 
 export type JiraTagCandidate = Readonly<{
@@ -120,27 +118,12 @@ export type JiraTagCandidate = Readonly<{
   changed: boolean
 }>
 
-export type JiraTagCollision = Readonly<{
-  destinationTag: string
-  sourceIds: ReadonlyArray<string>
-}>
-
-export type OpenSprintConflict = Readonly<{
-  sourceIssueId: string
-  candidateGroupIds: ReadonlyArray<string>
-}>
-
 export type JiraStatusCreateOption = Readonly<{
   slug: string
   label: string
   icon: "CircleDashed" | "CircleDot" | "CircleCheck"
   color: string
   isTerminal: false
-}>
-
-export type JiraStatusCreateCandidate = Readonly<{
-  sourceStatusId: string
-  createOption: JiraStatusCreateOption | null
 }>
 
 export function buildJiraStatusCreateOptions(

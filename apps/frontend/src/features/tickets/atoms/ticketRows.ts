@@ -188,12 +188,6 @@ type Page<Item> = Readonly<{
   nextCursor: string | null
 }>
 
-export type LoadedPages<Item> = Readonly<{
-  items: ReadonlyArray<Item>
-  nextCursor: string | null
-  waiting: boolean
-}>
-
 export const readLoadedPages = <Item, E>(
   get: Atom.AtomContext,
   first: Page<Item>,
