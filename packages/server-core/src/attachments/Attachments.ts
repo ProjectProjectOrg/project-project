@@ -11,6 +11,7 @@ import {
   isAllowedAttachmentContentType,
   isRasterImageContentType,
   isVideoContentType,
+  normalizeContentType,
   type Attachment,
   type AttachmentListParams,
   type AttachmentListPage,
@@ -446,7 +447,9 @@ const make = Effect.gen(function* () {
       return yield* new AttachmentNotUploaded()
     }
 
-    const observedContentType = head.contentType ?? row.contentType
+    const observedContentType = normalizeContentType(
+      head.contentType ?? row.contentType
+    )
     const invalid = validateUploadRequest({
       contentType: observedContentType,
       byteSize: head.byteSize

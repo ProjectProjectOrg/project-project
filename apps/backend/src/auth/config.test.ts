@@ -123,6 +123,35 @@ describe("Better Auth plugin wiring", () => {
     }
   })
 
+  it("won't renew the cached session of a user who was signed out", async () => {
+    const { disabledPaths, session } = auth.options
+    const { customFetchImpl, db, testUser } = await getTestInstance({
+      disabledPaths,
+      session
+    })
+    const post = (path: string, body: unknown, cookie = "") =>
+      customFetchImpl(`http://localhost:3000/api/auth${path}`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:3000",
+          cookie
+        },
+        body: JSON.stringify(body)
+      })
+    const signedIn = await post("/sign-in/email", testUser)
+    const cookie = signedIn.headers
+      .getSetCookie()
+      .map((value) => value.split(";")[0])
+      .join("; ")
+    expect(cookie).toContain("session_data=")
+    await db.deleteMany({ model: "session", where: [] })
+
+    const response = await post("/update-user", { name: "Renamed" }, cookie)
+
+    expect(response.headers.getSetCookie()).toEqual([])
+  })
+
   it("rejects invite acceptance when the signed-in recipient email is not verified", async () => {
     const organizationPlugin = testOrganizationPlugin()
     const { client, signInWithTestUser, signInWithUser } =

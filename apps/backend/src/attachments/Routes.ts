@@ -3,6 +3,7 @@ import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
 import {
   attachmentViewParams,
   CurrentUser,
+  normalizeContentType,
   parseAttachmentUrl,
   resolveAttachmentWidthRung,
   UserId
@@ -32,6 +33,12 @@ const immutableHeaders = (etag: string | null) =>
   etag === null
     ? { "cache-control": IMMUTABLE_CACHE_CONTROL }
     : { "cache-control": IMMUTABLE_CACHE_CONTROL, etag }
+
+const contentHeaders = (etag: string | null) => ({
+  ...immutableHeaders(etag),
+  "x-content-type-options": "nosniff",
+  "content-security-policy": "default-src 'none'; sandbox"
+})
 
 const AttachmentDownloadQuery = Schema.fromURLSearchParams(
   Schema.Struct({ download: Schema.optionalKey(Schema.Literal("1")) })
@@ -98,13 +105,13 @@ const serveBytes = (
     ? notModified(variant.etag)
     : HttpServerResponse.uint8Array(variant.bytes, {
         contentType,
-        headers: immutableHeaders(variant.etag)
+        headers: contentHeaders(variant.etag)
       })
 
 const openImage = (bytes: Uint8Array, animated: boolean) =>
   sharp(bytes, {
     limitInputPixels: RESIZE_MAX_PIXELS,
-    ...(animated ? { animated: true } : {})
+    animated
   }).timeout({ seconds: RESIZE_TIMEOUT_SECONDS })
 
 const readMetadata = (bytes: Uint8Array) =>
@@ -127,7 +134,7 @@ const streamOriginal = (
   const etag = Attachments.deriveAttachmentEtag(upstreamEtag, null)
   return HttpServerResponse.stream(response.stream, {
     contentType,
-    headers: immutableHeaders(etag)
+    headers: contentHeaders(etag)
   })
 }
 
@@ -249,7 +256,7 @@ const serveAttachment = Effect.gen(function* () {
 
   return yield* proxyAttachment({
     signed,
-    contentType,
+    contentType: normalizeContentType(contentType),
     width: view.width,
     variantKey: `${ref.orgSlug}/${ref.id}`,
     ifNoneMatch: req.headers["if-none-match"]

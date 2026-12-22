@@ -13,7 +13,7 @@ import { attachmentRoutes } from "./Routes"
 
 const epoch = DateTime.toDate(DateTime.makeUnsafe(0))
 
-const servedImage = (fetched: Array<string>) =>
+const servedImage = (fetched: Array<string>, contentType = "image/png") =>
   Effect.gen(function* () {
     const png = yield* Effect.promise(() =>
       sharp({
@@ -53,7 +53,7 @@ const servedImage = (fetched: Array<string>) =>
               resolveForServing: () =>
                 Effect.succeed({
                   url: "https://storage.example.test/object",
-                  contentType: "image/png"
+                  contentType
                 })
             })
           )
@@ -65,6 +65,23 @@ const etagOf = (response: HttpServerResponse.HttpServerResponse) =>
   response.headers["etag"]
 
 describe("attachmentRoutes", () => {
+  it.effect.each(["", "?w=256"])(
+    "serves a type with smuggled parameters as a plain image that cannot run script (%s)",
+    (query) =>
+      Effect.gen(function* () {
+        const serve = yield* servedImage([], "image/png;,text/html")
+        const response = yield* serve(
+          `/api/attachments/acme/01JBX7Q2K9ZWCVE8MTQ4RXPGHQ${query}`
+        )
+        expect(response.status).toBe(200)
+        expect(
+          HttpServerResponse.toWeb(response).headers.get("content-type")
+        ).toBe("image/png")
+        expect(response.headers["x-content-type-options"]).toBe("nosniff")
+        expect(response.headers["content-security-policy"]).toContain("sandbox")
+      })
+  )
+
   it.effect(
     "answers a matching If-None-Match with 304 instead of resizing",
     () =>

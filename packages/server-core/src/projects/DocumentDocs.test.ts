@@ -24,12 +24,12 @@ import {
 import { testActivityLayer } from "../activity/testing"
 import {
   COMMENTS_END,
-  COMMENTS_START,
   splitDescriptionAndCommentsRegion
 } from "../comments/comments-region"
 import * as GroupDocs from "../groups/GroupDocs"
 import * as KeyedLock from "../locks/KeyedLock"
 import {
+  COMMENTS_START,
   markdownFileContent,
   parseMarkdownFile,
   ticketFileBody

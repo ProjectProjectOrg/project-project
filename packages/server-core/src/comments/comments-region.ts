@@ -8,10 +8,14 @@ import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import type * as Types from "effect/Types"
 
-import { markdownFileContent, parseMarkdownFile } from "../markdown/fileContent"
+import {
+  COMMENTS_START,
+  markdownFileContent,
+  parseMarkdownFile
+} from "../markdown/fileContent"
 
-export const COMMENTS_START = "<!-- comments:start -->"
 export const COMMENTS_END = "<!-- comments:end -->"
 const COMMENT_MARKER = /^<!--\s*comment:([A-Za-z0-9_-]+)\s*-->$/
 const FORBIDDEN_BODY = /<!--\s*comment(s)?:/
@@ -167,30 +171,43 @@ export function parseCommentsRegion(region: string) {
     const decoded = decodeUnknownCommentBlockDataOption(parsed.data)
     if (Option.isSome(decoded)) {
       const data = decoded.value
-      blocks.push({
+      const block: Types.Mutable<CommentBlock> = {
         id,
         author: blockAuthor(data.author),
         origin: "origin" in data ? data.origin : "native",
         createdAt: data.createdAt,
         editedAt: data.editedAt,
-        ...(data.replyTo === null ? {} : { replyTo: data.replyTo }),
-        ...(data.resolvedBy === null || data.resolvedAt === null
-          ? {}
-          : { resolvedBy: data.resolvedBy, resolvedAt: data.resolvedAt }),
-        ...(data.tickets.length === 0 ? {} : { tickets: data.tickets }),
         body: parsed.content.replace(/^\n+/, "").replace(/\s+$/, "")
-      })
+      }
+      if (data.replyTo !== null) block.replyTo = data.replyTo
+      if (data.resolvedBy !== null && data.resolvedAt !== null) {
+        block.resolvedBy = data.resolvedBy
+        block.resolvedAt = data.resolvedAt
+      }
+      if (data.tickets.length > 0) block.tickets = data.tickets
+      blocks.push(block)
     }
     i = end
   }
   return blocks
 }
 
+type CommentFrontmatter = Readonly<{
+  author: CommentBlockAuthor
+  origin: CommentOrigin
+  createdAt: string
+  editedAt?: string
+  replyTo?: string
+  resolvedBy?: string
+  resolvedAt?: string
+  tickets?: ReadonlyArray<string>
+}>
+
 export function serializeCommentsRegion(blocks: ReadonlyArray<CommentBlock>) {
   if (blocks.length === 0) return ""
   const out: string[] = [COMMENTS_START]
   for (const b of blocks) {
-    const fm: Record<string, unknown> = {
+    const fm: Types.Mutable<CommentFrontmatter> = {
       author: b.author,
       origin: b.origin,
       createdAt: b.createdAt.toISOString()

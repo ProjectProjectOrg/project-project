@@ -378,6 +378,7 @@ export const makeAuth = (settings: AuthSettings, db: AuthDb) => {
           microsoftDomainVerified(profile) ? { emailVerified: true } : {}
       }
     },
+    disabledPaths: ["/update-user"],
     session: {
       cookieCache: {
         enabled: true,

@@ -6,11 +6,15 @@ import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Queue from "effect/Queue"
+import * as Schedule from "effect/Schedule"
 import * as Schema from "effect/Schema"
 import * as Socket from "effect/socket/Socket"
 
 import { toWebHeaders } from "../http/toWebHeaders"
+import { LIVE_STREAM_REVALIDATE } from "../tickets/liveStream"
+import { TicketEvents } from "../tickets/TicketEvents"
 
 export const DOC_ROOM_PATH = "/api/orgs/:orgSlug/projects/:slug/docs/:id/room"
 
@@ -19,6 +23,12 @@ const ROOM_URL =
 
 const decodeUserId = Schema.decodeSync(UserId)
 const decodeDocId = Schema.decodeUnknownOption(DocId)
+
+const stillTrue = <E, R>(check: Effect.Effect<boolean, E, R>) =>
+  check.pipe(
+    Effect.timeout("5 seconds"),
+    Effect.orElseSucceed(() => false)
+  )
 
 const refuse = (status: number) => HttpServerResponse.empty({ status })
 
@@ -33,9 +43,10 @@ export const docRoomRoute = Effect.gen(function* () {
   const [, orgSlug = "", slug = ""] = match.map(decodeURIComponent)
 
   const auth = yield* BetterAuth.BetterAuth
-  const session = yield* auth
-    .getSession(toWebHeaders(request.headers))
+  const currentSession = auth
+    .getSession(toWebHeaders(request.headers), { revalidate: true })
     .pipe(Effect.orElseSucceed(() => null))
+  const session = yield* currentSession
   if (session === null) return refuse(401)
   const { id: userId, email, name, username, image, createdAt } = session.user
   const user = {
@@ -47,12 +58,44 @@ export const docRoomRoute = Effect.gen(function* () {
     createdAt
   } satisfies CurrentUser["Service"]
 
-  const scope = yield* (yield* Access.Access).project(orgSlug, slug).pipe(
+  const access = yield* Access.Access
+  const currentScope = access.project(orgSlug, slug).pipe(
     Effect.provideService(CurrentUser, user),
     Effect.orElseSucceed(() => null)
   )
+  const scope = yield* currentScope
   if (scope === null || !scope.permissions.can({ docs: ["read"] }))
     return refuse(404)
+
+  const canWrite = scope.permissions.can({ docs: ["write"] })
+
+  const events = yield* TicketEvents
+  const stillSignedIn = yield* events.revalidating(
+    ["doc-session", session.session.id, user.id].join("/"),
+    stillTrue(
+      Effect.map(
+        currentSession,
+        (current) =>
+          current?.session.id === session.session.id &&
+          current.user.id === session.user.id
+      )
+    )
+  )
+  const stillAllowed = yield* events.revalidating(
+    ["docs", session.session.id, scope.projectId, canWrite].join("/"),
+    stillTrue(
+      Effect.map(
+        currentScope,
+        (current) =>
+          current?.projectId === scope.projectId &&
+          current.permissions.can({ docs: ["read"] }) &&
+          current.permissions.can({ docs: ["write"] }) === canWrite
+      )
+    )
+  )
+  const authorized = Effect.gen(function* () {
+    return (yield* stillSignedIn) && (yield* stillAllowed)
+  })
 
   const rooms = yield* DocRooms.DocRooms
   const socket = yield* request.upgrade
@@ -72,7 +115,7 @@ export const docRoomRoute = Effect.gen(function* () {
       projectId: scope.projectId
     },
     id.value,
-    { userId: user.id, canWrite: scope.permissions.can({ docs: ["write"] }) },
+    { userId: user.id, canWrite },
     {
       send: (frame) => {
         Queue.offerUnsafe(outgoing, frame)
@@ -86,18 +129,23 @@ export const docRoomRoute = Effect.gen(function* () {
 
   const expiresIn =
     session.session.expiresAt.getTime() - (yield* Clock.currentTimeMillis)
-  yield* Effect.forever(
-    reader.pull.pipe(
-      Effect.flatMap((chunks) =>
-        Effect.forEach(
-          chunks,
-          (chunk) =>
-            typeof chunk === "string" ? Effect.void : member.receive(chunk),
-          { discard: true }
-        )
-      )
-    )
-  ).pipe(
+  const untilUnauthorized = authorized.pipe(
+    Effect.repeat({
+      schedule: Schedule.spaced(LIVE_STREAM_REVALIDATE),
+      while: (allowed) => allowed
+    })
+  )
+  yield* Effect.gen(function* () {
+    while (true) {
+      const chunks = yield* reader.pull
+      for (const chunk of chunks) {
+        if (Predicate.isString(chunk)) continue
+        if (!(yield* authorized)) return
+        yield* member.receive(chunk)
+      }
+    }
+  }).pipe(
+    Effect.raceFirst(untilUnauthorized),
     Effect.timeout(Math.max(0, expiresIn)),
     Effect.ignore,
     Effect.ensuring(member.leave)

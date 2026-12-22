@@ -3,10 +3,10 @@ import * as DateTime from "effect/DateTime"
 import * as Result from "effect/Result"
 import { describe, expect, it } from "vitest"
 
+import { COMMENTS_START } from "../markdown/fileContent"
 import type { CommentBlock } from "./comments-region"
 import {
   COMMENTS_END,
-  COMMENTS_START,
   parseCommentsRegion,
   serializeCommentsRegion,
   splitDescriptionAndCommentsRegion,
@@ -61,10 +61,11 @@ describe("splitDescriptionAndCommentsRegion", () => {
 
 describe("serializeCommentsRegion + parseCommentsRegion", () => {
   it("preserves frontmatter-looking comment bodies as text", () => {
-    const blocks = sample().map((block) => ({
-      ...block,
-      body: "---javascript\nthrow new Error('executed')\n---\nExample"
-    }))
+    const blocks = sample().map((block) =>
+      Object.assign(block, {
+        body: "---javascript\nthrow new Error('executed')\n---\nExample"
+      })
+    )
 
     expect(parseCommentsRegion(serializeCommentsRegion(blocks))).toEqual(blocks)
   })
