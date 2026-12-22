@@ -136,8 +136,8 @@ export const resolveSprintForTicket = (
 ) => sprints.find((sprint) => sprint.tickets.includes(ticketId))?.id ?? null
 
 export const workTypeOptions = (config: OrgEverhourConfig) =>
-  [...config.workTypes]
-    .sort((a, b) => a.order - b.order)
+  config.workTypes
+    .toSorted((a, b) => a.order - b.order)
     .map((workType) => ({ key: workType.key, label: workType.label }))
 
 type AttributionContext = Readonly<{
@@ -285,20 +285,33 @@ const make = Effect.gen(function* () {
           updatedAt: now
         })
         .onConflictDoUpdate({
-          target: everhourTimeAttribution.everhourEntryId,
+          target: [
+            everhourTimeAttribution.projectIntegrationLinkId,
+            everhourTimeAttribution.everhourEntryId
+          ],
           set: { ...context, origin: "pp", updatedAt: now },
           setWhere: eq(everhourTimeAttribution.origin, "everhour")
         })
         .pipe(Effect.orDie)
     })
 
-  const recordEverhourEdits = (record: Client.EverhourTimeRecord, now: Date) =>
+  const recordEverhourEdits = (
+    projectIntegrationLinkId: string,
+    record: Client.EverhourTimeRecord,
+    now: Date
+  ) =>
     Effect.gen(function* () {
       const known = yield* db.query.everhourTimeAttribution
         .findMany({
           where: {
             RAW: (table, _operators) =>
-              _operators.eq(table.everhourTimeId, record.id)
+              _operators.and(
+                _operators.eq(
+                  table.projectIntegrationLinkId,
+                  projectIntegrationLinkId
+                ),
+                _operators.eq(table.everhourTimeId, record.id)
+              )!
           }
         })
         .pipe(Effect.orDie)
@@ -307,7 +320,15 @@ const make = Effect.gen(function* () {
       if (record.seconds === 0) {
         yield* db
           .delete(everhourTimeAttribution)
-          .where(eq(everhourTimeAttribution.everhourTimeId, record.id))
+          .where(
+            and(
+              eq(
+                everhourTimeAttribution.projectIntegrationLinkId,
+                projectIntegrationLinkId
+              ),
+              eq(everhourTimeAttribution.everhourTimeId, record.id)
+            )
+          )
           .pipe(Effect.orDie)
         return
       }
@@ -320,7 +341,7 @@ const make = Effect.gen(function* () {
           edits.map((entry) => ({
             everhourEntryId: entry.id,
             everhourTimeId: record.id,
-            projectIntegrationLinkId: template.projectIntegrationLinkId,
+            projectIntegrationLinkId,
             ticketId: null,
             groupId: template.groupId,
             workTypeKey: template.workTypeKey,
@@ -724,7 +745,7 @@ const make = Effect.gen(function* () {
   const applyWebhookTimeEvent = Effect.fn(
     "EverhourTimeTracking.applyWebhookTimeEvent"
   )(function* (
-    _projectIntegrationLinkId: string,
+    projectIntegrationLinkId: string,
     record: Client.EverhourTimeRecord
   ) {
     const now = yield* DateTime.nowAsDate
@@ -737,6 +758,10 @@ const make = Effect.gen(function* () {
               where: {
                 RAW: (table, _operators) =>
                   _operators.and(
+                    _operators.eq(
+                      table.projectIntegrationLinkId,
+                      projectIntegrationLinkId
+                    ),
                     _operators.eq(table.everhourUserId, recordUserId),
                     _operators.eq(table.everhourTaskId, recordTaskId)
                   )!
@@ -748,7 +773,7 @@ const make = Effect.gen(function* () {
       yield* writeAttribution(
         record,
         {
-          projectIntegrationLinkId: matched.projectIntegrationLinkId,
+          projectIntegrationLinkId,
           ticketId: matched.ticketId,
           groupId: matched.groupId,
           workTypeKey: matched.workTypeKey,
@@ -760,7 +785,7 @@ const make = Effect.gen(function* () {
       yield* clearActiveTimer(matched.everhourUserId)
       return
     }
-    yield* recordEverhourEdits(record, now)
+    yield* recordEverhourEdits(projectIntegrationLinkId, record, now)
   }, Effect.ignore())
 
   return EverhourTimeTracking.of({

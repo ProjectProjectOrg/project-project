@@ -323,6 +323,25 @@ const recordFor = (fixture: Fixture) =>
     )
   ).pipe(Effect.map((result) => result.rows.map((row) => row.everhour_time_id)))
 
+const startedTimer = (fixture: Fixture) =>
+  withClient((client) =>
+    client.query(
+      `insert into everhour_active_timer
+           (everhour_user_id, user_id, project_integration_link_id, group_id,
+            work_type_key, everhour_task_id, started_at)
+         values ($1, $1, $2, 'G-1', 'development', 'ev:task-dev', now())`,
+      [fixture.developer, fixture.linkId]
+    )
+  )
+
+const hasTimer = (fixture: Fixture) =>
+  withClient((client) =>
+    client.query(
+      "select 1 from everhour_active_timer where project_integration_link_id = $1",
+      [fixture.linkId]
+    )
+  ).pipe(Effect.map((result) => result.rows.length === 1))
+
 describe.skipIf(!databaseUrl)("Everhour time tracking", () => {
   it.live(
     "keeps two tickets apart when Everhour merges their time into one record",
@@ -424,6 +443,64 @@ describe.skipIf(!databaseUrl)("Everhour time tracking", () => {
         })
         expect(yield* developer(ticketSeconds("T-1"))).toBe(0)
       }).pipe(Effect.provide(servicesLayer(fixture, everhour)))
+    }).pipe(Effect.scoped)
+  )
+
+  it.live("ignores a webhook that names another project's time", () =>
+    Effect.gen(function* () {
+      const fixture = yield* seed
+      const other = yield* seed
+      const everhour = fakeEverhour([fixture.manager, fixture.developer])
+      yield* Effect.gen(function* () {
+        const developer = as(fixture, fixture.developer)
+        yield* developer(logTime("T-1", 600))
+        const [recordId] = yield* recordFor(fixture)
+        yield* startedTimer(fixture)
+        const time = yield* TimeTracking.EverhourTimeTracking
+        const forged = {
+          id: recordId!,
+          taskId: "ev:other",
+          userId: fixture.developer,
+          seconds: 9000,
+          date: "2026-10-23",
+          comment: null,
+          history: [{ id: "5000", seconds: 9000 }]
+        }
+        yield* time.applyWebhookTimeEvent(other.linkId, forged)
+        yield* time.applyWebhookTimeEvent(other.linkId, {
+          ...forged,
+          taskId: "ev:task-dev"
+        })
+        yield* time.applyWebhookTimeEvent(other.linkId, {
+          ...forged,
+          seconds: 0
+        })
+        expect(yield* developer(sprintTime("G-1"))).toEqual({
+          groupId: "G-1",
+          totalSeconds: 600,
+          userSeconds: 600
+        })
+        expect(yield* hasTimer(fixture)).toBe(true)
+      }).pipe(Effect.provide(servicesLayer(fixture, everhour)))
+    }).pipe(Effect.scoped)
+  )
+
+  it.live("logs time when another project already holds its entry ID", () =>
+    Effect.gen(function* () {
+      const fixture = yield* seed
+      const other = yield* seed
+      const logged = (project: Fixture) =>
+        Effect.gen(function* () {
+          const developer = as(project, project.developer)
+          yield* developer(logTime("T-1", 600))
+          return yield* developer(ticketSeconds("T-1"))
+        }).pipe(
+          Effect.provide(
+            servicesLayer(project, fakeEverhour([project.developer]))
+          )
+        )
+      expect(yield* logged(other)).toBe(600)
+      expect(yield* logged(fixture)).toBe(600)
     }).pipe(Effect.scoped)
   )
 

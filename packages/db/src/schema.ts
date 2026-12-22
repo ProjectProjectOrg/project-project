@@ -865,7 +865,7 @@ export const everhourActiveTimer = pgTable(
 export const everhourTimeAttribution = pgTable(
   "everhour_time_attribution",
   {
-    everhourEntryId: text("everhour_entry_id").primaryKey(),
+    everhourEntryId: text("everhour_entry_id").notNull(),
     everhourTimeId: text("everhour_time_id").notNull(),
     projectIntegrationLinkId: uuid("project_integration_link_id").notNull(),
     ticketId: text("ticket_id"),
@@ -881,6 +881,7 @@ export const everhourTimeAttribution = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull()
   },
   (t) => [
+    primaryKey({ columns: [t.projectIntegrationLinkId, t.everhourEntryId] }),
     foreignKey({
       name: "everhour_time_attribution_project_link_fkey",
       columns: [t.projectIntegrationLinkId],
