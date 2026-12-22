@@ -123,6 +123,7 @@ describe.skipIf(!databaseUrl)("Docs", () => {
             content: ""
           })
           const created = yield* docs.create({
+            id: Schema.decodeSync(DocId)("started1"),
             parentId: guides.id,
             title: "Getting started",
             content: "# Hello\n"
@@ -133,7 +134,7 @@ describe.skipIf(!databaseUrl)("Docs", () => {
           expect(file).toBe(
             [
               "---",
-              `id: ${created.id}`,
+              "id: started1",
               "title: Getting started",
               `createdBy: ${scope.userId}`,
               "createdAt: '1970-01-01T00:00:00.000Z'",
