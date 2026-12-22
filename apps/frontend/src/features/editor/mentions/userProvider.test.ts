@@ -32,7 +32,8 @@ it.effect(
             settings: {
               avatarSource: null,
               editorPreference: "github",
-              chipColors: "flat"
+              chipColors: "flat",
+              timeZone: null
             },
             personalGithub: { connected: false },
             personalEverhour: {

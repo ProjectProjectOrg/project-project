@@ -1,4 +1,6 @@
+import { useAtomValue } from "@effect/atom-react"
 import * as DateTime from "effect/DateTime"
+import * as Atom from "effect/reactivity/Atom"
 import { useSyncExternalStore } from "react"
 
 import { isoDay } from "@/lib/isoDay"
@@ -56,6 +58,12 @@ const subscribe = (listener: () => void) => {
 
 export const useNow = () => useSyncExternalStore(subscribe, () => now)
 
-const localDay = () => isoDay(DateTime.toDate(DateTime.nowUnsafe()))
+const dayAt = (millis: number) =>
+  isoDay(DateTime.toDate(DateTime.makeUnsafe(millis)))
 
-export const useToday = () => useSyncExternalStore(subscribe, localDay)
+export const todayAtom = Atom.make(nowMillis).pipe(
+  Atom.withRefresh(TICK_MS),
+  Atom.map(dayAt)
+)
+
+export const useToday = () => useAtomValue(todayAtom)

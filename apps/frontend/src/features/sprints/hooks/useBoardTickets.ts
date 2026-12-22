@@ -4,15 +4,12 @@ import type { Ticket, TicketListQuery } from "@pp/shared"
 import * as Result from "effect/reactivity/AsyncResult"
 import { useMemo } from "react"
 
-import { currentUserId } from "@/features/auth/atoms/auth"
-import {
-  projectEstimation,
-  projectRequest
-} from "@/features/projects/atoms/projects"
+import { projectRequest } from "@/features/projects/atoms/projects"
 import {
   statusesFor,
   statusesRequest
 } from "@/features/projects/atoms/projectStatuses"
+import { ticketViewer } from "@/features/tickets/atoms/ticketViewer"
 import { withoutNestedChildren } from "@/features/tickets/lib/nestedRows"
 
 import { boardStatusesFor } from "../lib/boardUtils"
@@ -31,10 +28,7 @@ export function useBoardTickets(
 ) {
   const statusReq = statusesRequest(orgSlug, slug)
   const statusesResult = useAtomValue(statusesFor(statusReq))
-  const viewerId = useAtomValue(currentUserId)
-  const estimation = useAtomValue(
-    projectEstimation(projectRequest(orgSlug, slug))
-  )
+  const viewer = useAtomValue(ticketViewer(projectRequest(orgSlug, slug)))
 
   const boardQuery = useMemo(() => {
     const {
@@ -50,9 +44,9 @@ export function useBoardTickets(
   const matchingTickets = useMemo(
     () =>
       tickets.filter((ticket) =>
-        matchesTicketQuery(ticket, boardQuery, viewerId, estimation)
+        matchesTicketQuery(ticket, boardQuery, viewer)
       ),
-    [tickets, boardQuery, viewerId, estimation]
+    [tickets, boardQuery, viewer]
   )
 
   const statusSlugs = useMemo(

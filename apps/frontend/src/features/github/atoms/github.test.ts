@@ -117,7 +117,8 @@ const user = {
   settings: {
     avatarSource: null,
     editorPreference: "github",
-    chipColors: "flat"
+    chipColors: "flat",
+    timeZone: null
   },
   personalEverhour: {
     connected: false,

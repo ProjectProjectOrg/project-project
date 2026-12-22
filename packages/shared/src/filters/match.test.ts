@@ -4,12 +4,18 @@ import * as Schema from "effect/Schema"
 import { describe, expect, it } from "vitest"
 
 import { UserId } from "../auth/User"
+import { statusPhaseLookup } from "../statuses/phase"
 import { StatusSlug } from "../statuses/Status"
 import { TagName } from "../tags/Tag"
 import { makeTicket } from "../tickets/testing"
 import type { Ticket } from "../tickets/Ticket"
 import { TicketId } from "../tickets/Ticket"
-import { matchesTicketFilter, matchesTicketQuery } from "./match"
+import {
+  matchesTicketFilter,
+  matchesTicketQuery,
+  type MatchableTicket,
+  type TicketViewer
+} from "./match"
 import type { TicketFilter, TicketListQuery } from "./Ticket"
 
 const decodeTicketId = Schema.decodeUnknownSync(TicketId)
@@ -26,6 +32,19 @@ const baseTicket = (overrides: Partial<Ticket> = {}) =>
     updatedAt: isoDate("2026-05-10T00:00:00.000Z"),
     ...overrides
   })
+
+const viewer: TicketViewer = {
+  id: userId("user-a"),
+  estimation: "off",
+  phaseOf: statusPhaseLookup([{ slug: "shipped", phase: "finished" }]),
+  today: "2026-05-13"
+}
+
+const matchesFilter = (
+  ticket: MatchableTicket,
+  filter: TicketFilter,
+  overrides: Partial<TicketViewer> = {}
+) => matchesTicketFilter(ticket, filter, { ...viewer, ...overrides })
 
 describe("matchesTicketFilter", () => {
   it("estimate filter only counts estimates in the project's current unit", () => {
@@ -44,7 +63,7 @@ describe("matchesTicketFilter", () => {
     for (const [estimate, expected] of cases) {
       expect(
         [points, stale, none].map((t) =>
-          matchesTicketFilter(t, { estimate }, undefined, "points")
+          matchesFilter(t, { estimate }, { estimation: "points" })
         )
       ).toEqual(expected)
     }
@@ -53,26 +72,24 @@ describe("matchesTicketFilter", () => {
   it("status filter ORs across entries", () => {
     const t = baseTicket({ status: s("in_progress") })
     const f: TicketFilter = { status: [s("in_progress"), s("done")] }
-    expect(matchesTicketFilter(t, f)).toBe(true)
-    expect(matchesTicketFilter(baseTicket({ status: s("todo") }), f)).toBe(
-      false
-    )
+    expect(matchesFilter(t, f)).toBe(true)
+    expect(matchesFilter(baseTicket({ status: s("todo") }), f)).toBe(false)
   })
 
   it("empty status array matches nothing", () => {
-    expect(matchesTicketFilter(baseTicket(), { status: [] })).toBe(false)
+    expect(matchesFilter(baseTicket(), { status: [] })).toBe(false)
   })
 
   it("type filter matches custom keys and tickets without a type", () => {
     const custom = baseTicket({ type: TypeKey.make("incident-lite") })
     const untyped = baseTicket({ type: null })
     expect(
-      matchesTicketFilter(custom, { type: [TypeKey.make("incident-lite")] })
+      matchesFilter(custom, { type: [TypeKey.make("incident-lite")] })
     ).toBe(true)
-    expect(matchesTicketFilter(custom, { type: ["none"] })).toBe(false)
-    expect(matchesTicketFilter(untyped, { type: ["none"] })).toBe(true)
+    expect(matchesFilter(custom, { type: ["none"] })).toBe(false)
+    expect(matchesFilter(untyped, { type: ["none"] })).toBe(true)
     expect(
-      matchesTicketFilter(untyped, {
+      matchesFilter(untyped, {
         type: [TypeKey.make("incident-lite"), "none"]
       })
     ).toBe(true)
@@ -83,19 +100,19 @@ describe("matchesTicketFilter", () => {
     const untyped = baseTicket({ type: null })
     const epic = baseTicket({ type: TypeKey.make("epic") })
     const noEpics: TicketFilter = { excludeType: [TypeKey.make("epic")] }
-    expect(matchesTicketFilter(custom, noEpics)).toBe(true)
-    expect(matchesTicketFilter(untyped, noEpics)).toBe(true)
-    expect(matchesTicketFilter(epic, noEpics)).toBe(false)
-    expect(matchesTicketFilter(untyped, { excludeType: ["none"] })).toBe(false)
-    expect(matchesTicketFilter(epic, { excludeType: [] })).toBe(true)
+    expect(matchesFilter(custom, noEpics)).toBe(true)
+    expect(matchesFilter(untyped, noEpics)).toBe(true)
+    expect(matchesFilter(epic, noEpics)).toBe(false)
+    expect(matchesFilter(untyped, { excludeType: ["none"] })).toBe(false)
+    expect(matchesFilter(epic, { excludeType: [] })).toBe(true)
     expect(
-      matchesTicketFilter(epic, {
+      matchesFilter(epic, {
         type: [TypeKey.make("epic"), "none"],
         excludeType: [TypeKey.make("epic")]
       })
     ).toBe(false)
     expect(
-      matchesTicketFilter(untyped, {
+      matchesFilter(untyped, {
         type: [TypeKey.make("epic"), "none"],
         excludeType: [TypeKey.make("epic")]
       })
@@ -106,50 +123,42 @@ describe("matchesTicketFilter", () => {
     const f: TicketFilter = {
       assignee: ["unassigned", userId("alice")]
     }
-    expect(matchesTicketFilter(baseTicket({ assignees: [] }), f)).toBe(true)
-    expect(matchesTicketFilter(baseTicket({ assignees: ["alice"] }), f)).toBe(
-      true
-    )
-    expect(matchesTicketFilter(baseTicket({ assignees: ["bob"] }), f)).toBe(
-      false
-    )
+    expect(matchesFilter(baseTicket({ assignees: [] }), f)).toBe(true)
+    expect(matchesFilter(baseTicket({ assignees: ["alice"] }), f)).toBe(true)
+    expect(matchesFilter(baseTicket({ assignees: ["bob"] }), f)).toBe(false)
   })
 
   it("tags filter ORs across entries (any tag in common wins)", () => {
     const t = baseTicket({
       tags: [decodeTagName("bug"), decodeTagName("perf")]
     })
-    expect(matchesTicketFilter(t, { tags: [decodeTagName("bug")] })).toBe(true)
-    expect(matchesTicketFilter(t, { tags: [decodeTagName("ui")] })).toBe(false)
+    expect(matchesFilter(t, { tags: [decodeTagName("bug")] })).toBe(true)
+    expect(matchesFilter(t, { tags: [decodeTagName("ui")] })).toBe(false)
   })
 
   it("hasBranch true requires non-null branch", () => {
     expect(
-      matchesTicketFilter(baseTicket({ branch: "feat/x" }), { hasBranch: true })
+      matchesFilter(baseTicket({ branch: "feat/x" }), { hasBranch: true })
     ).toBe(true)
     expect(
-      matchesTicketFilter(baseTicket({ branch: null }), { hasBranch: true })
+      matchesFilter(baseTicket({ branch: null }), { hasBranch: true })
     ).toBe(false)
   })
 
   it("hasBranch false requires null branch", () => {
     expect(
-      matchesTicketFilter(baseTicket({ branch: null }), { hasBranch: false })
+      matchesFilter(baseTicket({ branch: null }), { hasBranch: false })
     ).toBe(true)
     expect(
-      matchesTicketFilter(baseTicket({ branch: "feat/x" }), {
+      matchesFilter(baseTicket({ branch: "feat/x" }), {
         hasBranch: false
       })
     ).toBe(false)
   })
 
   it("hasPr mirrors hasBranch against pr", () => {
-    expect(matchesTicketFilter(baseTicket({ pr: 7 }), { hasPr: true })).toBe(
-      true
-    )
-    expect(matchesTicketFilter(baseTicket({ pr: null }), { hasPr: true })).toBe(
-      false
-    )
+    expect(matchesFilter(baseTicket({ pr: 7 }), { hasPr: true })).toBe(true)
+    expect(matchesFilter(baseTicket({ pr: null }), { hasPr: true })).toBe(false)
   })
 
   it("flagged filter matches on whether the ticket has a flag", () => {
@@ -158,27 +167,27 @@ describe("matchesTicketFilter", () => {
     })
     const plain = baseTicket()
     expect(
-      [flagged, plain].map((t) => matchesTicketFilter(t, { flagged: true }))
+      [flagged, plain].map((t) => matchesFilter(t, { flagged: true }))
     ).toEqual([true, false])
     expect(
-      [flagged, plain].map((t) => matchesTicketFilter(t, { flagged: false }))
+      [flagged, plain].map((t) => matchesFilter(t, { flagged: false }))
     ).toEqual([false, true])
   })
 
   it("updatedAfter is strict greater-than", () => {
     const t = baseTicket({ updatedAt: isoDate("2026-05-10T00:00:00.000Z") })
     expect(
-      matchesTicketFilter(t, {
+      matchesFilter(t, {
         updatedAfter: isoDate("2026-05-09T00:00:00.000Z")
       })
     ).toBe(true)
     expect(
-      matchesTicketFilter(t, {
+      matchesFilter(t, {
         updatedAfter: isoDate("2026-05-10T00:00:00.000Z")
       })
     ).toBe(false)
     expect(
-      matchesTicketFilter(t, {
+      matchesFilter(t, {
         updatedAfter: isoDate("2026-05-11T00:00:00.000Z")
       })
     ).toBe(false)
@@ -190,37 +199,82 @@ describe("matchesTicketFilter", () => {
       type: TypeKey.make("bug")
     })
     expect(
-      matchesTicketFilter(t, {
+      matchesFilter(t, {
         status: [s("in_progress")],
         type: [TypeKey.make("bug")]
       })
     ).toBe(true)
     expect(
-      matchesTicketFilter(t, {
+      matchesFilter(t, {
         status: [s("in_progress")],
         type: [TypeKey.make("feat")]
       })
     ).toBe(false)
   })
+
+  it("due filter compares calendar days in weeks that start on Monday", () => {
+    const days = [
+      null,
+      "2026-05-10",
+      "2026-05-11",
+      "2026-05-13",
+      "2026-05-17",
+      "2026-05-18",
+      "2026-05-24",
+      "2026-05-25"
+    ]
+    const matching = (
+      due: NonNullable<TicketFilter["due"]>,
+      today = viewer.today
+    ) =>
+      days.filter((day) =>
+        matchesFilter(baseTicket({ due: day }), { due }, { today })
+      )
+    expect(matching(["overdue"])).toEqual(["2026-05-10", "2026-05-11"])
+    expect(matching(["this_week"])).toEqual([
+      "2026-05-11",
+      "2026-05-13",
+      "2026-05-17"
+    ])
+    expect(matching(["next_week"])).toEqual(["2026-05-18", "2026-05-24"])
+    expect(matching(["this_week"], "2026-05-24")).toEqual([
+      "2026-05-18",
+      "2026-05-24"
+    ])
+    expect(matching(["any"])).toEqual(days.slice(1))
+    expect(matching(["none", "overdue"])).toEqual([
+      null,
+      "2026-05-10",
+      "2026-05-11"
+    ])
+    expect(matching([])).toEqual([])
+  })
+
+  it("overdue leaves out finished and archived tickets", () => {
+    const due = "2026-05-01"
+    const tickets = [
+      baseTicket({ due }),
+      baseTicket({ due, status: s("done") }),
+      baseTicket({ due, status: s("shipped") }),
+      baseTicket({ due, archivedAt: isoDate("2026-05-11T00:00:00.000Z") })
+    ]
+    expect(
+      tickets.map((ticket) => matchesFilter(ticket, { due: ["overdue"] }))
+    ).toEqual([true, false, false, false])
+  })
 })
 
 describe("matchesTicketQuery", () => {
   it("empty query matches everything", () => {
-    expect(matchesTicketQuery(baseTicket(), {}, userId("user-a"), "off")).toBe(
-      true
-    )
+    expect(matchesTicketQuery(baseTicket(), {}, viewer)).toBe(true)
   })
 
   it("hides archived tickets by default", () => {
     const archived = baseTicket({
       archivedAt: isoDate("2026-05-11T00:00:00.000Z")
     })
-    expect(matchesTicketQuery(archived, {}, userId("user-a"), "off")).toBe(
-      false
-    )
-    expect(matchesTicketQuery(baseTicket(), {}, userId("user-a"), "off")).toBe(
-      true
-    )
+    expect(matchesTicketQuery(archived, {}, viewer)).toBe(false)
+    expect(matchesTicketQuery(baseTicket(), {}, viewer)).toBe(true)
   })
 
   it("shows only archived tickets when archived filter is set", () => {
@@ -228,48 +282,38 @@ describe("matchesTicketQuery", () => {
       archivedAt: isoDate("2026-05-11T00:00:00.000Z")
     })
     const active = baseTicket()
-    expect(
-      matchesTicketQuery(archived, { archived: true }, userId("user-a"), "off")
-    ).toBe(true)
-    expect(
-      matchesTicketQuery(active, { archived: true }, userId("user-a"), "off")
-    ).toBe(false)
+    expect(matchesTicketQuery(archived, { archived: true }, viewer)).toBe(true)
+    expect(matchesTicketQuery(active, { archived: true }, viewer)).toBe(false)
   })
 
   it("q matches on title case-insensitively", () => {
     const t = baseTicket({ title: "Hello world" })
-    expect(matchesTicketQuery(t, { q: "HELLO" }, userId("user-a"), "off")).toBe(
-      true
-    )
-    expect(
-      matchesTicketQuery(t, { q: "goodbye" }, userId("user-a"), "off")
-    ).toBe(false)
+    expect(matchesTicketQuery(t, { q: "HELLO" }, viewer)).toBe(true)
+    expect(matchesTicketQuery(t, { q: "goodbye" }, viewer)).toBe(false)
   })
 
   it("q matches on id case-insensitively", () => {
     const t = baseTicket({ id: decodeTicketId("T-1"), title: "Something else" })
-    expect(matchesTicketQuery(t, { q: "t-1" }, userId("user-a"), "off")).toBe(
-      true
-    )
+    expect(matchesTicketQuery(t, { q: "t-1" }, viewer)).toBe(true)
   })
 
   it("'mine' resolves to viewer id in assignee filter", () => {
     const t = baseTicket({ assignees: ["user-a"] })
+    expect(matchesTicketQuery(t, { assignee: ["mine"] }, viewer)).toBe(true)
     expect(
-      matchesTicketQuery(t, { assignee: ["mine"] }, userId("user-a"), "off")
-    ).toBe(true)
-    expect(
-      matchesTicketQuery(t, { assignee: ["mine"] }, userId("user-b"), "off")
+      matchesTicketQuery(
+        t,
+        { assignee: ["mine"] },
+        { ...viewer, id: userId("user-b") }
+      )
     ).toBe(false)
   })
 
   it("a member's T3 Code counts as that member in the assignee filter", () => {
     const t = baseTicket({ assignees: ["agent:t3code:user-a"] })
-    expect(
-      matchesTicketQuery(t, { assignee: ["mine"] }, userId("user-a"), "off")
-    ).toBe(true)
-    expect(matchesTicketFilter(t, { assignee: [userId("user-a")] })).toBe(true)
-    expect(matchesTicketFilter(t, { assignee: [userId("user-b")] })).toBe(false)
+    expect(matchesTicketQuery(t, { assignee: ["mine"] }, viewer)).toBe(true)
+    expect(matchesFilter(t, { assignee: [userId("user-a")] })).toBe(true)
+    expect(matchesFilter(t, { assignee: [userId("user-b")] })).toBe(false)
   })
 
   it("ANDs q and filter — both must match", () => {
@@ -278,43 +322,29 @@ describe("matchesTicketQuery", () => {
       status: [s("in_progress")],
       q: "hello"
     }
-    expect(matchesTicketQuery(ticket, both, userId("user-a"), "off")).toBe(true)
+    expect(matchesTicketQuery(ticket, both, viewer)).toBe(true)
 
     expect(
-      matchesTicketQuery(
-        ticket,
-        { status: [s("todo")], q: "hello" },
-        userId("user-a"),
-        "off"
-      )
+      matchesTicketQuery(ticket, { status: [s("todo")], q: "hello" }, viewer)
     ).toBe(false)
     expect(
       matchesTicketQuery(
         ticket,
         { status: [s("in_progress")], q: "goodbye" },
-        userId("user-a"),
-        "off"
+        viewer
       )
     ).toBe(false)
   })
 
   it("q does not match across title/id boundary", () => {
     const t = baseTicket({ id: decodeTicketId("T-1"), title: "Hello world" })
-    expect(
-      matchesTicketQuery(t, { q: "world T" }, userId("user-a"), "off")
-    ).toBe(false)
-    expect(
-      matchesTicketQuery(t, { q: "world t" }, userId("user-a"), "off")
-    ).toBe(false)
+    expect(matchesTicketQuery(t, { q: "world T" }, viewer)).toBe(false)
+    expect(matchesTicketQuery(t, { q: "world t" }, viewer)).toBe(false)
   })
 
   it("whitespace-only q is a no-op", () => {
     const t = baseTicket({ title: "Hello world" })
-    expect(matchesTicketQuery(t, { q: "   " }, userId("user-a"), "off")).toBe(
-      true
-    )
-    expect(matchesTicketQuery(t, { q: " " }, userId("user-a"), "off")).toBe(
-      true
-    )
+    expect(matchesTicketQuery(t, { q: "   " }, viewer)).toBe(true)
+    expect(matchesTicketQuery(t, { q: " " }, viewer)).toBe(true)
   })
 })

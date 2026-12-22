@@ -1,5 +1,6 @@
 import type {
   AssigneeFilter,
+  DueFilterValue,
   EstimateFilterValue,
   GroupIdFilter,
   ParentFilter,
@@ -19,6 +20,7 @@ export type FilterChoice =
   | Readonly<{ dimension: "sprint"; value: GroupIdFilter }>
   | Readonly<{ dimension: "epic"; value: ParentFilter }>
   | Readonly<{ dimension: "estimate"; value: EstimateFilterValue }>
+  | Readonly<{ dimension: "due"; value: DueFilterValue }>
   | Readonly<{ dimension: "tags"; value: TagName }>
 
 export type FilterChoiceDimension = FilterChoice["dimension"]
@@ -46,6 +48,8 @@ export const isChosen = (filter: TicketFilter, choice: FilterChoice) => {
       return filter.parent?.includes(choice.value) === true
     case "estimate":
       return filter.estimate?.includes(choice.value) === true
+    case "due":
+      return filter.due?.includes(choice.value) === true
     case "tags":
       return filter.tags?.includes(choice.value) === true
   }
@@ -69,6 +73,8 @@ export const toggleChoice = (filter: TicketFilter, choice: FilterChoice) => {
       return { parent: toggled(filter.parent, choice.value) }
     case "estimate":
       return { estimate: toggled(filter.estimate, choice.value) }
+    case "due":
+      return { due: toggled(filter.due, choice.value) }
     case "tags":
       return { tags: toggled(filter.tags, choice.value) }
   }

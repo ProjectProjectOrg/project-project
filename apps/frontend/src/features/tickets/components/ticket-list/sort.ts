@@ -9,7 +9,8 @@ export const SORT_FIELD_LABELS: Readonly<Record<SortKey, () => string>> = {
   created: () => m.tickets_view_options_created(),
   title: () => m.tickets_sort_title(),
   priority: () => m.tickets_view_options_priority(),
-  estimate: () => m.tickets_view_options_estimate()
+  estimate: () => m.tickets_view_options_estimate(),
+  due: () => m.tickets_view_options_property_due()
 }
 
 export const sortKeysFor = (estimation: EstimationMode) =>

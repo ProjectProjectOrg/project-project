@@ -24,7 +24,8 @@ const user: User = {
   settings: {
     avatarSource: null,
     editorPreference: "github",
-    chipColors: "flat"
+    chipColors: "flat",
+    timeZone: null
   },
   avatarOptions: [
     { source: "generated", image: null },
@@ -48,7 +49,8 @@ describe("applySettingsPatch", () => {
     expect(next.settings).toStrictEqual({
       avatarSource: null,
       editorPreference: "cursor",
-      chipColors: "flat"
+      chipColors: "flat",
+      timeZone: null
     })
   })
 })

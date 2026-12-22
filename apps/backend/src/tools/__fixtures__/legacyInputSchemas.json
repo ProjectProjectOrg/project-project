@@ -426,6 +426,20 @@
           }
         ]
       },
+      "due": {
+        "anyOf": [
+          {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["overdue", "this_week", "next_week", "any", "none"]
+            }
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
       "parent": {
         "anyOf": [
           {
@@ -503,7 +517,8 @@
                   "updated",
                   "title",
                   "priority",
-                  "estimate"
+                  "estimate",
+                  "due"
                 ]
               },
               "dir": {

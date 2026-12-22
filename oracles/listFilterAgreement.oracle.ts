@@ -6,6 +6,7 @@ import {
   pass,
   violation
 } from "@tanstack/oracles"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
@@ -29,6 +30,7 @@ const TIMES = [
   "2026-01-01T00:00:00.001Z",
   "2026-01-02T00:00:00.000Z"
 ] as const
+const DUES = [null, -400, 0, 400] as const
 const LETTERS = [
   "a",
   "i",
@@ -66,6 +68,7 @@ type Ticket = Readonly<{
   estimate: "none" | "points" | "tshirt"
   flagged: boolean
   archived: boolean
+  due: (typeof DUES)[number]
   updatedAt: (typeof TIMES)[number]
   blockedBy: Id | null
 }>
@@ -81,6 +84,7 @@ type Query = Readonly<{
   hasPr?: boolean
   parent?: ReadonlyArray<"none" | "T-1">
   estimate?: ReadonlyArray<"none" | "any" | "stale" | "M">
+  due?: ReadonlyArray<"overdue" | "this_week" | "next_week" | "any" | "none">
   flagged?: boolean
   blocked?: boolean
   updatedAfter?: (typeof TIMES)[number]
@@ -121,7 +125,8 @@ const normalized = (history: History) => {
       assignee: unique(q.assignee),
       tags: unique(q.tags),
       parent: unique(q.parent),
-      estimate: unique(q.estimate)
+      estimate: unique(q.estimate),
+      due: unique(q.due)
     }
   }
 }
@@ -150,6 +155,14 @@ const accepts = (
     stale: ticket.estimate !== "none" && !active,
     M: false
   } satisfies Record<NonNullable<Query["estimate"]>[number], boolean>
+  const dueMatches = {
+    overdue:
+      ticket.due === -400 && ticket.status !== "done" && !ticket.archived,
+    this_week: ticket.due === 0,
+    next_week: false,
+    any: ticket.due !== null,
+    none: ticket.due === null
+  } satisfies Record<NonNullable<Query["due"]>[number], boolean>
   return (
     ticket.archived === (query.archived === true) &&
     someOf(query.status, (s) => s === ticket.status) &&
@@ -169,6 +182,7 @@ const accepts = (
     (query.blocked === undefined || query.blocked === blocked) &&
     someOf(query.parent, (p) => p === parent) &&
     someOf(query.estimate, (e) => estimateMatches[e]) &&
+    someOf(query.due, (d) => dueMatches[d]) &&
     (query.updatedAfter === undefined ||
       Date.parse(ticket.updatedAt) > Date.parse(query.updatedAfter)) &&
     (needle === "" ||
@@ -217,6 +231,7 @@ const ticket = record({
   assignees: subarray(PEOPLE),
   parent: boolean(),
   estimate: constantFrom("none" as const, "points" as const, "tshirt" as const),
+  due: constantFrom(...DUES),
   flagged: boolean(),
   archived: boolean(),
   updatedAt: constantFrom(...TIMES),
@@ -241,6 +256,13 @@ const filters = {
     "any" as const,
     "stale" as const,
     "M" as const
+  ),
+  due: list(
+    "overdue" as const,
+    "this_week" as const,
+    "next_week" as const,
+    "any" as const,
+    "none" as const
   ),
   flagged: boolean(),
   blocked: boolean(),
@@ -322,6 +344,7 @@ const plain = {
   assignees: [],
   parent: false,
   estimate: "none",
+  due: null,
   flagged: false,
   archived: false,
   updatedAt: TIMES[0],
@@ -487,7 +510,13 @@ const observeQuery = async (history: History) => {
   )
   try {
     const sort = { key: "id", dir: "asc" } as const
-    const viewer = shared.UserId.make("viewer")
+    const now = DateTime.nowUnsafe()
+    const viewer = {
+      id: shared.UserId.make("viewer"),
+      estimation: "points",
+      phaseOf: shared.statusPhaseLookup([]),
+      today: DateTime.formatIsoDateUtc(now)
+    } satisfies shared.TicketViewer
     const filter = decodeQuery({ ...history.query, sort })
     return await run.runPromise(
       Effect.gen(function* () {
@@ -516,6 +545,11 @@ const observeQuery = async (history: History) => {
                   ? { unit: "points", value: 3 }
                   : { unit: "tshirt", value: "M" }
               )
+            }
+          if (t.due !== null)
+            document = {
+              ...document,
+              due: DateTime.formatIsoDateUtc(DateTime.add(now, { days: t.due }))
             }
           if (t.flagged)
             document = {
@@ -549,7 +583,7 @@ const observeQuery = async (history: History) => {
           server: listed.map((row) => row.entry.id),
           client: every
             .flatMap((row) =>
-              shared.matchesTicketQuery(row.entry, filter, viewer, "points")
+              shared.matchesTicketQuery(row.entry, filter, viewer)
                 ? [row.entry.id]
                 : []
             )

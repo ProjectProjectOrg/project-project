@@ -1,6 +1,7 @@
 import {
   EPIC_TYPE,
   estimateRank,
+  noDueSortValue,
   padNumericIdSort,
   TicketId,
   TicketRank,
@@ -127,6 +128,7 @@ export const patchesSortedField = (
   if (key === "title") return patch.title !== undefined
   if (key === "priority") return patch.priority !== undefined
   if (key === "estimate") return patch.estimate !== undefined
+  if (key === "due") return patch.due !== undefined
   return false
 }
 
@@ -158,6 +160,9 @@ export const localOrderKey = (ticket: Ticket, sort: TicketSort) => {
       value = String(
         ticket.estimate === null ? 0 : estimateRank(ticket.estimate)
       ).padStart(6, "0")
+      break
+    case "due":
+      value = ticket.due ?? noDueSortValue(sort.dir)
       break
   }
   return `${value}\u0000${ticket.id}`

@@ -1,5 +1,6 @@
 import {
   EPIC_SECTION_NONE,
+  statusPhaseLookup,
   TicketId,
   type EpicSectionKey,
   type Ticket,
@@ -50,7 +51,12 @@ const grouped = (sections: ReadonlyArray<EpicSectionValue>) =>
     total: sections.reduce((sum, s) => sum + s.count, 0),
     counts: { total: 1, byStatus: { [ticket.status]: 1 } },
     sections,
-    viewer: { id: undefined, estimation: "off" }
+    viewer: {
+      id: undefined,
+      estimation: "off",
+      phaseOf: statusPhaseLookup([]),
+      today: "2026-05-13"
+    }
   }) satisfies EpicSectionsValue
 
 const idsBySection = (value: EpicSectionsValue) =>

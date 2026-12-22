@@ -116,7 +116,8 @@ const settingsMutation = <Input>(
   name: string,
   toPatch: (input: Input) => UpdateUserSettingsInput,
   publishOthers: (
-    get: Atom.FnContext
+    get: Atom.FnContext,
+    input: Input
   ) => Effect.Effect<void, never, Reactivity.Reactivity> = () => Effect.void
 ) =>
   viewMutation(meAtom, {
@@ -125,7 +126,7 @@ const settingsMutation = <Input>(
     call: (client, input, get) =>
       client.auth
         .updateSettings({ payload: toPatch(input) })
-        .pipe(Effect.tap(() => publishOthers(get))),
+        .pipe(Effect.tap(() => publishOthers(get, input))),
     confirm: (user, settings) => ({ ...user, settings })
   })
 
@@ -143,6 +144,14 @@ export const updateEditorPreference = settingsMutation(
 export const updateChipColors = settingsMutation(
   "updateChipColors",
   (chipColors: ChipColors) => ({ chipColors })
+)
+
+export const saveTimeZone = settingsMutation(
+  "saveTimeZone",
+  ({ timeZone }: Readonly<{ timeZone: string; scope: string }>) => ({
+    timeZone
+  }),
+  (_get, { scope }) => Reactivity.invalidate([Keys.ticketLists(scope)])
 )
 
 export const setActiveOrganization = Api.runtime.fn(

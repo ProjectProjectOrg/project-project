@@ -37,6 +37,7 @@ it("converts all filter fields at the domain boundary while route state stays UR
     tags: ["urgent", "component:api"],
     groupId: ["ungrouped", "G-1"],
     estimate: ["none", "stale"],
+    due: ["overdue", "this_week"],
     parent: ["none", "PP-1"],
     hasBranch: true,
     hasPr: false,
