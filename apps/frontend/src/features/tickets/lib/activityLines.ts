@@ -11,13 +11,11 @@ import type {
   TypeKey
 } from "@pp/shared"
 import * as Data from "effect/Data"
-import * as DateTime from "effect/DateTime"
 import * as Match from "effect/Match"
 
 import { ActivityItem } from "@/features/tickets/lib/activityGroups"
+import { formatDueInFull } from "@/features/tickets/lib/dueDate"
 import { formatEstimate } from "@/features/tickets/lib/estimateMeta"
-import { dateLocale } from "@/lib/dateLocale"
-import { perLocale } from "@/lib/perLocale"
 import { m } from "@/paraglide/messages"
 
 export type ActivityLiteralIcon =
@@ -89,21 +87,9 @@ const estimateValue = (estimate: Estimate | null) =>
         : formatEstimate(estimate)
   })
 
-const dueFormat = perLocale(Intl.DateTimeFormat, {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC"
-})
-
 const dueValue = (due: DueDate | null) =>
   ActivityValue.text({
-    text:
-      due === null
-        ? m.tickets_activity_due_none()
-        : dueFormat(dateLocale()).format(
-            DateTime.toDate(DateTime.makeUnsafe(due))
-          )
+    text: due === null ? m.tickets_activity_due_none() : formatDueInFull(due)
   })
 
 const listLines = (

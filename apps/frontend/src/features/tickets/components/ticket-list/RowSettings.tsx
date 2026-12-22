@@ -20,6 +20,7 @@ function useSettings() {
       shows: card.shows,
       estimation: card.estimation,
       statuses: card.statuses,
+      finished: card.finished,
       failedUpdates: card.failedUpdates,
       locale: card.locale,
       membership: Result.isSuccess(membership) ? membership.value : null

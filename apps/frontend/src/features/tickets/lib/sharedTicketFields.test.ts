@@ -22,6 +22,7 @@ const ticket = (id: string, status: string, tags: ReadonlyArray<string>) => ({
   priority: "med" as const,
   type: TypeKey.make("feat"),
   estimate: null,
+  due: null,
   tags: tags.map((name) => tag(name)),
   assignees: [],
   flag: null,
@@ -47,5 +48,15 @@ describe("applySelectedEdit", () => {
       applySelectedEdit(each, { tags: { add: [tag("ui")] } })
     )
     expect(sharedTicketFields(edited).tags).toEqual(["ui"])
+  })
+
+  it("sets and clears a due date on every ticket", () => {
+    const tickets = [ticket("T-1", "todo", []), ticket("T-2", "todo", [])]
+    const dated = tickets.map((each) =>
+      applySelectedEdit(each, { due: "2027-02-12" })
+    )
+    expect(sharedTicketFields(dated).due).toBe("2027-02-12")
+    const cleared = dated.map((each) => applySelectedEdit(each, { due: null }))
+    expect(sharedTicketFields(cleared).due).toBeNull()
   })
 })

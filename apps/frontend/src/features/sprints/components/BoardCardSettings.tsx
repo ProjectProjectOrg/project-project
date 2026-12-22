@@ -2,6 +2,7 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react"
 import { TicketPolicy } from "@pp/access/policies"
 import {
   estimationUnit,
+  finishedStatusSlugs,
   type EstimationMode,
   type EstimateUnit,
   type ProjectDetail,
@@ -51,6 +52,7 @@ export type BoardCardSettingsValue = Readonly<{
   rich: boolean
   project: ProjectDetail | null
   statuses: ReadonlyArray<ProjectStatus>
+  finished: ReadonlySet<string>
   failedUpdates: ReadonlySet<Atom.Atom<unknown>>
   locale: Locale
 }>
@@ -111,6 +113,7 @@ function useBoardSettings() {
       rich,
       project: projectValue,
       statuses,
+      finished: finishedStatusSlugs(statuses),
       failedUpdates,
       locale
     } satisfies BoardCardSettingsValue

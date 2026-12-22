@@ -63,6 +63,7 @@ const NO_PROJECT_TICKETS: TicketPermissions = {
   create: true,
   edit: false,
   assign: false,
+  schedule: false,
   split: false,
   move: false,
   archive: false,

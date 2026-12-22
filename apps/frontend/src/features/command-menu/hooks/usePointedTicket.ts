@@ -49,9 +49,9 @@ export function usePointedTicket(
     ) {
       registry.set(pointedTicket, {
         ...self,
+        ...actions,
         row,
         patch: stablePatch,
-        ...actions,
         search
       })
     }

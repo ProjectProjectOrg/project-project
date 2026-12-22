@@ -20,6 +20,7 @@ import {
   statusesFor,
   statusesRequest
 } from "@/features/projects/atoms/projectStatuses"
+import { useFinishedStatuses } from "@/features/projects/hooks/useFinishedStatuses"
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
 import { TagEditor } from "@/features/tags/components/TagEditor"
 import {
@@ -31,6 +32,7 @@ import {
 } from "@/features/tickets/atoms/ticketDetail"
 import { ArchiveTicketControl } from "@/features/tickets/components/ticket-list/ArchiveControl"
 import { AssigneePicker } from "@/features/tickets/components/ticket-list/AssigneeField"
+import { DueField } from "@/features/tickets/components/ticket-list/DueField"
 import { EstimateBadgeTrigger } from "@/features/tickets/components/ticket-list/EstimateField"
 import { PriorityBadgeTrigger } from "@/features/tickets/components/ticket-list/PriorityField"
 import { SprintBadgeTrigger } from "@/features/tickets/components/ticket-list/SprintField"
@@ -121,6 +123,7 @@ export function TicketPage({
   const actor = useProjectActor()
   const estimation = useEstimationMode()
   const canEdit = TicketPolicy.canChange(actor, { content: true })
+  const finished = useFinishedStatuses()
   const hierarchy = ticketHierarchy(ticket)
   const blocked = useBlockedTicket(orgSlug, slug, ticket)
   const navigate = useNavigate()
@@ -229,6 +232,14 @@ export function TicketPage({
                   inset="control"
                   label={m.tickets_page_group_planning()}
                 >
+                  <span data-ticket-field="due" className="contents">
+                    <DueField
+                      ticket={ticket}
+                      finished={finished}
+                      editable={TicketPolicy.canChange(actor, { due: true })}
+                      onChange={(due) => updateTicket({ due })}
+                    />
+                  </span>
                   {!isEpic(ticket) && (
                     <span data-ticket-field="sprint" className="contents">
                       <SprintBadgeTrigger ticketId={ticket.id} />

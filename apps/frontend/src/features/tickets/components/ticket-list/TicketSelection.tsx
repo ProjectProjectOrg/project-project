@@ -210,6 +210,7 @@ const selectedFields = Struct.keys({
   priority: true,
   type: true,
   estimate: true,
+  due: true,
   tags: true,
   assignees: true,
   flag: true,

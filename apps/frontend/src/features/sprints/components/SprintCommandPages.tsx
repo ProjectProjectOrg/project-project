@@ -1,25 +1,19 @@
 import { useAtomSet } from "@effect/atom-react"
 import { pickActiveSprint, type Group } from "@pp/shared"
 import { CommandMenuChip, CommandMenuItem } from "@pp/ui/command-menu"
-import { useParseDate } from "@pp/ui/hooks/useParseDate"
 import {
   CalendarDays,
   CalendarX,
-  Check,
   Inbox,
   Pencil,
   Plus,
   Trash2
 } from "@pp/ui/icons"
 import { WEEKDAYS } from "@pp/ui/lib/days"
-import { cn } from "@pp/ui/lib/utils"
-import { useDebouncedValue } from "@tanstack/react-pacer"
 import { useNavigate } from "@tanstack/react-router"
 import * as Cause from "effect/Cause"
-import * as DateTime from "effect/DateTime"
 import * as Exit from "effect/Exit"
-import * as Option from "effect/Option"
-import { useState, type ReactNode } from "react"
+import { useState } from "react"
 
 import { CommandFrame } from "@/features/command-menu/components/CommandFrame"
 import type { SprintContext } from "@/features/command-menu/lib/commandMenu"
@@ -40,12 +34,13 @@ import {
   startSprintPatch,
   type StartPreset
 } from "@/features/sprints/lib/sprintDates"
+import { useTypedDay } from "@/hooks/useTypedDay"
 import { errorMessage } from "@/lib/errorMessage"
 import { m } from "@/paraglide/messages"
 
 import { useCompleteSprint } from "./CompleteSprintMenu"
 import { SprintStateIcon } from "./SprintChip"
-import { DateColumns } from "./SprintDateColumns"
+import { DateColumns, DateRow } from "./SprintDateColumns"
 
 export type SprintPageProps = CommandPageProps &
   Readonly<{ sprint: SprintContext }>
@@ -109,36 +104,6 @@ function useUpdateSprint({ orgSlug, slug, sprint }: SprintContext) {
   )
 }
 
-function DateRow({
-  value,
-  label,
-  detail,
-  current,
-  dimmed
-}: Readonly<{
-  value: string
-  label: string
-  detail: ReactNode
-  current?: boolean
-  dimmed?: boolean
-}>) {
-  return (
-    <CommandMenuItem value={value} dimmed={dimmed}>
-      <span className="min-w-0 flex-1 truncate">{label}</span>
-      <span className="shrink-0 text-body text-muted-foreground tabular-nums">
-        {detail}
-      </span>
-      {current !== undefined && (
-        <Check
-          aria-hidden={!current}
-          className={cn("size-3.5 shrink-0", !current && "invisible")}
-          strokeWidth={1.75}
-        />
-      )}
-    </CommandMenuItem>
-  )
-}
-
 export function SprintSchedulePage({ sprint, onBack, env }: SprintPageProps) {
   const update = useUpdateSprint(sprint)
   const [query, setQuery] = useState("")
@@ -146,24 +111,7 @@ export function SprintSchedulePage({ sprint, onBack, env }: SprintPageProps) {
     sprint.sprints.filter((other) => other.id !== sprint.sprint.id)
   )
   const presets = startPresets({ activeEnd: active?.endsAt ?? null })
-  const parseDate = useParseDate()
-  const parsed =
-    parseDate === null
-      ? null
-      : Option.getOrNull(
-          Option.map(
-            parseDate.parseDayAt(query, DateTime.nowUnsafe()),
-            DateTime.toDateUtc
-          )
-        )
-  const [settled] = useDebouncedValue(query, { wait: 400 })
-  const [lastParsed, setLastParsed] = useState<Date | null>(null)
-  if (parsed !== null && parsed.getTime() !== lastParsed?.getTime()) {
-    setLastParsed(parsed)
-  }
-  if (query.trim() === "" && lastParsed !== null) setLastParsed(null)
-  const stale = parsed === null && lastParsed !== null && settled !== query
-  const typed = parsed ?? (stale ? lastParsed : null)
+  const { typed, stale, settled } = useTypedDay(query)
   const needle = query.trim().toLowerCase()
   const label = (preset: StartPreset) =>
     preset.key === "afterActive"
@@ -200,7 +148,7 @@ export function SprintSchedulePage({ sprint, onBack, env }: SprintPageProps) {
       filter={false}
       onSearchChange={setQuery}
       empty={
-        settled === query
+        settled
           ? {
               icon: CalendarX,
               title: m.sprints_schedule_unreadable(),

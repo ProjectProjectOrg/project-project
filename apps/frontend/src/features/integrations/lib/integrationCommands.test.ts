@@ -44,6 +44,7 @@ const context: CommandContext = {
     create: false,
     edit: false,
     assign: false,
+    schedule: false,
     split: false,
     move: false,
     archive: false,
