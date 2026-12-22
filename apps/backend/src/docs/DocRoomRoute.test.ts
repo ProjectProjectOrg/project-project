@@ -6,6 +6,7 @@ import * as DocRooms from "@pp/server-core/docs/rooms/DocRooms"
 import { NotFound, type Role } from "@pp/shared"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import { HttpServerRequest } from "effect/http"
 import * as Layer from "effect/Layer"
 import * as Queue from "effect/Queue"
@@ -27,7 +28,7 @@ type Live = {
   joined: boolean
 }
 
-const openRoom = Effect.gen(function* () {
+const openRoom = Effect.fnUntraced(function* (reserved = true) {
   const live: Live = {
     role: "developer",
     signedIn: true,
@@ -57,7 +58,7 @@ const openRoom = Effect.gen(function* () {
     "upgrade",
     { value: Effect.succeed(socket) }
   )
-  yield* docRoomRoute.pipe(
+  const route = yield* docRoomRoute.pipe(
     Effect.provideService(HttpServerRequest.HttpServerRequest, request),
     Effect.provide(
       Layer.mergeAll(
@@ -87,7 +88,10 @@ const openRoom = Effect.gen(function* () {
                   : Effect.succeed(projectScope("member", live.role))
             )
         }),
-        Layer.mock(TicketEvents, { revalidating }),
+        Layer.mock(TicketEvents, {
+          reserve: () => Effect.succeed(reserved),
+          revalidating
+        }),
         Layer.mock(DocRooms.DocRooms, {
           join: () =>
             Effect.sync(() => {
@@ -108,9 +112,10 @@ const openRoom = Effect.gen(function* () {
     Effect.forkScoped
   )
   yield* TestClock.adjust("1 second")
-  expect(live.joined).toBe(true)
+  expect(live.joined).toBe(reserved)
   return {
     live,
+    route,
     received,
     send: Queue.offer(incoming, new Uint8Array([0]))
   }
@@ -119,7 +124,7 @@ const openRoom = Effect.gen(function* () {
 describe("docRoomRoute", () => {
   it.effect("keeps a member's room open while their access is unchanged", () =>
     Effect.gen(function* () {
-      const room = yield* openRoom
+      const room = yield* openRoom()
       yield* TestClock.adjust("5 minutes")
       yield* room.send
       yield* TestClock.adjust("1 second")
@@ -137,16 +142,23 @@ describe("docRoomRoute", () => {
     "closes the room of an idle member who was $reason",
     ({ change }) =>
       Effect.gen(function* () {
-        const room = yield* openRoom
+        const room = yield* openRoom()
         Object.assign(room.live, change)
         yield* TestClock.adjust("30 seconds")
         expect(room.live.joined).toBe(false)
       })
   )
 
+  it.effect("refuses a member who already has too many rooms open", () =>
+    Effect.gen(function* () {
+      const { route } = yield* openRoom(false)
+      expect((yield* Fiber.join(route)).status).toBe(429)
+    })
+  )
+
   it.effect("drops an edit sent after access was removed", () =>
     Effect.gen(function* () {
-      const room = yield* openRoom
+      const room = yield* openRoom()
       yield* TestClock.adjust("13 seconds")
       room.live.role = null
       yield* TestClock.adjust("1 second")

@@ -14,7 +14,14 @@ import {
   ResolveCommentInput
 } from "../comments/Comment"
 import { CommentId } from "../comments/CommentId"
-import { Doc, DocId, DocTextHit, DocTitle, DocTree } from "../docs/Doc"
+import {
+  Doc,
+  DocContent,
+  DocId,
+  DocTextHit,
+  DocTitle,
+  DocTree
+} from "../docs/Doc"
 import {
   AttachmentTooLarge,
   AttachmentTypeRejected,
@@ -175,7 +182,7 @@ const docParentId = Schema.NullOr(DocId).annotate({
     "The doc to put this one under, from `list_docs`, or null for a " +
     "top-level doc."
 })
-const docContent = Schema.String.annotate({
+const docContent = DocContent.annotate({
   description: "The doc's body as markdown, without frontmatter."
 })
 const DocBodyEdits = Schema.Array(

@@ -55,7 +55,9 @@ const messages: Messages<ToolError> = {
       ? "Pass edits on its own: it can't be combined with body in one update_ticket call."
       : reason === "edits_with_content"
         ? "Pass edits on its own: it can't be combined with content in one update_doc call."
-        : `Validation error (${reason}).`,
+        : reason === "doc_too_large"
+          ? "A doc can hold at most 5 MB of markdown. Split it into several docs."
+          : `Validation error (${reason}).`,
   UnknownType: ({ key }) =>
     `Unknown type "${key}". Discover the project's type keys via list_types, or pass null for no type.`,
   UnknownStatus: ({ status }) =>

@@ -83,6 +83,7 @@ export class TicketEvents extends Context.Service<
       never,
       Scope.Scope
     >
+    reserve: (account: string) => Effect.Effect<boolean, never, Scope.Scope>
     revalidating: (
       key: string,
       check: Effect.Effect<boolean>
@@ -126,6 +127,23 @@ const make = Effect.gen(function* () {
     return expanded
   })
 
+  const reserve = (account: string) =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        const held = accounts.get(account) ?? 0
+        if (held >= accountLimit) return false
+        accounts.set(account, held + 1)
+        return true
+      }),
+      (reserved) =>
+        Effect.sync(() => {
+          if (!reserved) return
+          const held = accounts.get(account) ?? 1
+          if (held === 1) accounts.delete(account)
+          else accounts.set(account, held - 1)
+        })
+    )
+
   const subscribe = Effect.fn("TicketEvents.subscribe")(function* (
     projectId: string,
     account: string
@@ -135,32 +153,24 @@ const make = Effect.gen(function* () {
       pending: new Map()
     }
     yield* listening.await
-    const registered = yield* Effect.acquireRelease(
+    if (!(yield* reserve(account))) return null
+    yield* Effect.acquireRelease(
       Effect.sync(() => {
-        const streams = accounts.get(account) ?? 0
-        if (streams >= accountLimit) return false
-        accounts.set(account, streams + 1)
         const project = projects.get(projectId) ?? {
           subscribers: new Set<Subscriber>(),
           pending: new Map()
         }
         projects.set(projectId, project)
         project.subscribers.add(subscriber)
-        return true
       }),
-      (registered) =>
+      () =>
         Effect.sync(() => {
-          if (!registered) return
-          const streams = accounts.get(account) ?? 1
-          if (streams === 1) accounts.delete(account)
-          else accounts.set(account, streams - 1)
           const project = projects.get(projectId)
           project?.subscribers.delete(subscriber)
           if (project?.subscribers.size === 0) projects.delete(projectId)
           Queue.shutdownUnsafe(subscriber.wake)
         })
     )
-    if (!registered) return null
     return Stream.fromQueue(subscriber.wake).pipe(
       Stream.map(() => drain(subscriber.pending)),
       Stream.filter((changes) => changes.length > 0)
@@ -238,7 +248,7 @@ const make = Effect.gen(function* () {
     Effect.forkScoped
   )
   yield* listen
-  return TicketEvents.of({ subscribe, revalidating })
+  return TicketEvents.of({ subscribe, reserve, revalidating })
 })
 
 export const layer = Layer.effect(TicketEvents, make)

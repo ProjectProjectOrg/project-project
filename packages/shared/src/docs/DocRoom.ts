@@ -2,6 +2,8 @@ import * as Schema from "effect/Schema"
 
 export const DocRoomFrame = { sync: 0, awareness: 1, control: 2 } as const
 
+export const DOC_ROOM_MESSAGE_MAX_BYTES = 16 * 1024 * 1024
+
 export const DocRoomSnapshot = Schema.Struct({
   state: Schema.Uint8ArrayFromBase64,
   generation: Schema.String
@@ -49,6 +51,7 @@ export const DocRoomServerControl = Schema.fromJsonString(
     }),
     Schema.Struct({ type: Schema.Literal("handoff-stored") }),
     Schema.Struct({ type: Schema.Literal("reload") }),
+    Schema.Struct({ type: Schema.Literal("doc-full") }),
     Schema.Struct({ type: Schema.Literal("deleted") })
   ])
 )

@@ -46,6 +46,17 @@ export const DocTitle = Schema.String.pipe(
 })
 export type DocTitle = typeof DocTitle.Type
 
+const DOC_CONTENT_MAX_BYTES = 5 * 1024 * 1024
+
+export const isDocContent = (content: string) =>
+  encoder.encode(content).length <= DOC_CONTENT_MAX_BYTES
+
+export const DocContent = Schema.String.pipe(
+  Schema.check(
+    Schema.makeFilter(isDocContent, { expected: "a doc of at most 5 MB" })
+  )
+)
+
 const ParentId = Schema.NullOr(DocId).annotate({
   description: "The doc this one sits under, or null for a top-level doc."
 })
@@ -93,11 +104,11 @@ export const CreateDocInput = Schema.Struct({
   }),
   parentId: ParentId,
   title: DocTitle,
-  content: Schema.String
+  content: DocContent
 })
 export type CreateDocInput = typeof CreateDocInput.Type
 
-export const UpdateDocInput = Schema.Struct({ content: Schema.String })
+export const UpdateDocInput = Schema.Struct({ content: DocContent })
 export type UpdateDocInput = typeof UpdateDocInput.Type
 
 export const RenameDocInput = Schema.Struct({ title: DocTitle })

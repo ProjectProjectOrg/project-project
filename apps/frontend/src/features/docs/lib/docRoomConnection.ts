@@ -4,6 +4,7 @@ import {
   type YGeneration
 } from "@lexical/y"
 import {
+  DOC_ROOM_MESSAGE_MAX_BYTES,
   DocRoomClientControl,
   DocRoomFrame,
   DocRoomServerControl
@@ -48,6 +49,7 @@ export const connectDocRoom = (
     initialGeneration?: string | null
     onStatus: (status: DocRoomStatus) => void
     onReload: (unsent: string | null) => void
+    onFull: (unsent: string) => void
   }>
 ) => {
   const { doc, collab } = options
@@ -65,7 +67,16 @@ export const connectDocRoom = (
   let delay = 1000
   let retry: number | undefined
 
+  const refuseEdits = () => {
+    stop()
+    // Yjs is still inside the edit that was too big, so read the text after.
+    queueMicrotask(() => options.onFull(collab.freeze().text))
+  }
   const send = (data: Uint8Array<ArrayBuffer>) => {
+    if (data.byteLength > DOC_ROOM_MESSAGE_MAX_BYTES) {
+      refuseEdits()
+      return
+    }
     if (socket?.readyState === WebSocket.OPEN) socket.send(data)
   }
   const sendControl = (message: typeof DocRoomClientControl.Type) =>
@@ -157,6 +168,9 @@ export const connectDocRoom = (
       case "reload":
         stop()
         options.onReload(null)
+        return
+      case "doc-full":
+        refuseEdits()
         return
       case "deleted":
         stop()

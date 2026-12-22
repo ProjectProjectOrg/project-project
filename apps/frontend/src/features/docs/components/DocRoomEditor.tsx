@@ -33,6 +33,8 @@ import { m } from "@/paraglide/messages"
 
 type Member = Parameters<typeof DocPresence>[0]["members"][number]
 
+type Unsent = Readonly<{ text: string; reason: "changed" | "full" }>
+
 export function DocRoomEditor({
   url,
   created,
@@ -59,11 +61,11 @@ export function DocRoomEditor({
   attachments: ComponentProps<typeof LexicalEditor>["attachments"]
 }>) {
   const [mount, setMount] = useState(0)
-  const [unsent, setUnsent] = useState<string | null>(null)
+  const [unsent, setUnsent] = useState<Unsent | null>(null)
   return (
     <>
       {unsent === null ? null : (
-        <UnsentEdits text={unsent} onDismiss={() => setUnsent(null)} />
+        <UnsentEdits {...unsent} onDismiss={() => setUnsent(null)} />
       )}
       <RoomEditor
         key={mount}
@@ -79,11 +81,15 @@ export function DocRoomEditor({
         makeTicket={makeTicket}
         attachments={attachments}
         onReload={(text) => {
-          if (text !== null) setUnsent(text)
+          if (text !== null) setUnsent({ text, reason: "changed" })
+          setMount((count) => count + 1)
+        }}
+        onFull={(text) => {
+          setUnsent({ text, reason: "full" })
           setMount((count) => count + 1)
         }}
         onSynced={(text) =>
-          setUnsent((current) => (current === text ? null : current))
+          setUnsent((current) => (current?.text === text ? null : current))
         }
       />
     </>
@@ -103,6 +109,7 @@ function RoomEditor({
   makeTicket,
   attachments,
   onReload,
+  onFull,
   onSynced
 }: Readonly<{
   url: string
@@ -117,6 +124,7 @@ function RoomEditor({
   makeTicket: ComponentProps<typeof LexicalEditor>["makeTicket"]
   attachments: ComponentProps<typeof LexicalEditor>["attachments"]
   onReload: (unsent: string | null) => void
+  onFull: (unsent: string) => void
   onSynced: (text: string) => void
 }>) {
   const [initial] = useState(() => ({
@@ -157,6 +165,7 @@ function RoomEditor({
     { target: body, enabled: ticketMaking !== undefined && editor !== null }
   )
   const reload = useEffectEvent(onReload)
+  const full = useEffectEvent(onFull)
   const synced = useEffectEvent(onSynced)
   const edited = useEffectEvent(onEdit)
 
@@ -182,7 +191,8 @@ function RoomEditor({
               ""
           )
         },
-        onReload: reload
+        onReload: reload,
+        onFull: full
       })
     })
     return () => {
@@ -272,11 +282,16 @@ function RoomEditor({
 
 function UnsentEdits({
   text,
+  reason,
   onDismiss
-}: Readonly<{ text: string; onDismiss: () => void }>) {
+}: Unsent & Readonly<{ onDismiss: () => void }>) {
   return (
     <div className="mb-3 rounded-lg border p-3 text-caption">
-      <p className="mb-2">{m.project_docs_room_unsent()}</p>
+      <p className="mb-2">
+        {reason === "full"
+          ? m.project_docs_room_full()
+          : m.project_docs_room_unsent()}
+      </p>
       <pre className="max-h-48 overflow-auto whitespace-pre-wrap text-muted-foreground">
         {text}
       </pre>

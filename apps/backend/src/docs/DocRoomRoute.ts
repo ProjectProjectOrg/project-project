@@ -17,6 +17,7 @@ import { LIVE_STREAM_REVALIDATE } from "../tickets/liveStream"
 import { TicketEvents } from "../tickets/TicketEvents"
 
 export const DOC_ROOM_PATH = "/api/orgs/:orgSlug/projects/:slug/docs/:id/room"
+export const DOC_ROOM_BACKLOG_BYTES = 16 * 1024 * 1024
 
 const ROOM_URL =
   /^\/api\/orgs\/([^/]+)\/projects\/([^/]+)\/docs\/([^/]+)\/room$/u
@@ -70,6 +71,7 @@ export const docRoomRoute = Effect.gen(function* () {
   const canWrite = scope.permissions.can({ docs: ["write"] })
 
   const events = yield* TicketEvents
+  if (!(yield* events.reserve(`docs/${user.id}`))) return refuse(429)
   const stillSignedIn = yield* events.revalidating(
     ["doc-session", session.session.id, user.id].join("/"),
     stillTrue(

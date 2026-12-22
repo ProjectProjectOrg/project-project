@@ -34,6 +34,7 @@ import {
   SprintInvalid,
   GIT_AUTOMATION_EVENTS,
   InboxEntryId,
+  isDocContent,
   isRasterImageContentType,
   parseTicketBlocks,
   permits,
@@ -371,12 +372,15 @@ const contentChange = (
 ) => {
   const { content, edits } = input
   if (edits !== undefined)
-    return Effect.flatMap((saved: string) => {
-      const result = applyTicketBodyEdits(saved, edits)
-      return Result.isFailure(result)
-        ? Effect.fail(new BodyEditFailed(result.failure))
-        : Effect.succeed(result.success)
-    })
+    return (saved: Effect.Effect<string>) =>
+      Effect.gen(function* () {
+        const result = applyTicketBodyEdits(yield* saved, edits)
+        if (Result.isFailure(result))
+          return yield* new BodyEditFailed(result.failure)
+        if (!isDocContent(result.success))
+          return yield* new Validation({ reason: "doc_too_large" })
+        return result.success
+      })
   if (content !== undefined) return () => Effect.succeed(content)
   return undefined
 }
