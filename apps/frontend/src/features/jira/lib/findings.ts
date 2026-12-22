@@ -56,6 +56,10 @@ const kinds = new Map<string, FindingKind>(
       section: "left-out",
       title: m.jira_import_finding_time_estimates_not_imported
     },
+    "due-date-unreadable": {
+      section: "left-out",
+      title: m.jira_import_finding_due_date_unreadable
+    },
     "issue-key-changed": {
       section: "changed",
       title: m.jira_import_finding_issue_key_changed

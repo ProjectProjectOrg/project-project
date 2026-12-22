@@ -811,6 +811,11 @@ const JIRA_FINDING_KINDS: Readonly<Record<string, JiraFindingKindInfo>> = {
     title: "Time estimates not imported",
     guidance: "The original values are in archive.json."
   },
+  "due-date-unreadable": {
+    section: "left-out",
+    title: "Due dates that could not be read",
+    guidance: "Set these due dates by hand if you need them."
+  },
   "issue-key-changed": {
     section: "changed",
     title: "Ticket keys",
