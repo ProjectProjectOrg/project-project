@@ -809,6 +809,35 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
     )
   )
 
+  it.live(
+    "accepts an API edit that can't be saved yet, and saves it while the doc stays open",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const rooms = yield* DocRooms.DocRooms
+          const created = yield* docs.create({
+            parentId: null,
+            title: "Unsaved API edit",
+            content: "Original."
+          })
+          const open = yield* joinAs(created.id)
+          yield* whileSavesFail(
+            "doc_index",
+            created.id,
+            rooms.edit(
+              project,
+              created.id,
+              () => Effect.succeed("Original.\n\nFrom the API."),
+              "agent:test"
+            )
+          )
+          yield* waitForFile(created.id, "Original.\n\nFrom the API.")
+          yield* open.leave
+        })
+      )
+  )
+
   it.effect("keeps a doc's room when the doc index is rebuilt", () =>
     run(
       Effect.gen(function* () {

@@ -329,7 +329,8 @@ const make = Effect.gen(function* () {
       if (!current) evict(room, { type: "reload" }, "room-reset")
     })
 
-  const flushNow = (room: Room) => room.lock.withPermits(1)(flushLocked(room))
+  const flushNow = (room: Room) =>
+    room.lock.withPermits(1)(Effect.uninterruptible(flushLocked(room)))
 
   const flushLogged = (room: Room) =>
     flushNow(room).pipe(
@@ -856,7 +857,7 @@ const make = Effect.gen(function* () {
           yield* Fiber.interrupt(room.flush)
           room.flush = null
         }
-        yield* flushNow(room)
+        yield* flushLogged(room)
       }).pipe(Effect.ensuring(release(room)))
     }).pipe(Effect.withSpan("DocRooms.edit"))
 
