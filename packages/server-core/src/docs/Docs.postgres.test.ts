@@ -32,6 +32,7 @@ import * as Docs from "./Docs"
 
 const databaseUrl = process.env.PROJECTPROJECT_TEST_DATABASE_URL
 const chosen = Schema.decodeSync(DocId)("chosen01")
+const started = Schema.decodeSync(DocId)("started1")
 
 describe.skipIf(!databaseUrl)("Docs", () => {
   const id = randomUUID()
@@ -123,7 +124,7 @@ describe.skipIf(!databaseUrl)("Docs", () => {
             content: ""
           })
           const created = yield* docs.create({
-            id: Schema.decodeSync(DocId)("started1"),
+            id: started,
             parentId: guides.id,
             title: "Getting started",
             content: "# Hello\n"
@@ -134,7 +135,7 @@ describe.skipIf(!databaseUrl)("Docs", () => {
           expect(file).toBe(
             [
               "---",
-              "id: started1",
+              `id: ${started}`,
               "title: Getting started",
               `createdBy: ${scope.userId}`,
               "createdAt: '1970-01-01T00:00:00.000Z'",
