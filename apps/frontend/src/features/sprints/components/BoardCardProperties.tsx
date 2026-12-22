@@ -22,10 +22,12 @@ import {
 } from "react"
 
 import { richChipColors } from "@/features/auth/atoms/auth"
+import { useFinishedStatuses } from "@/features/projects/hooks/useFinishedStatuses"
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
 import { tagColorsFor, tagsRequest } from "@/features/tags/atoms/tags"
 import { TagChip } from "@/features/tags/components/TagChip"
 import { TagMenuBody } from "@/features/tags/components/TagMenuBody"
+import { DueText } from "@/features/tickets/components/ticket-list/DueField"
 import { RowEstimate } from "@/features/tickets/components/ticket-list/EstimateField"
 import { InListRow } from "@/features/tickets/components/ticket-list/inListRow"
 import {
@@ -90,6 +92,7 @@ export function BoardCardProperties(
       estimation={settings.estimation}
       unit={settings.unit}
       shows={settings.shows}
+      finished={settings.finished}
       locale={settings.locale}
     />
   )
@@ -112,6 +115,7 @@ function StandaloneBoardCardProperties(
       estimation={estimation}
       unit={unit}
       shows={shows}
+      finished={useFinishedStatuses()}
     />
   )
 }
@@ -124,6 +128,7 @@ function BoardCardPropertiesView({
   estimation,
   unit,
   shows,
+  finished,
   locale
 }: Readonly<{
   ticket: Ticket
@@ -133,6 +138,7 @@ function BoardCardPropertiesView({
   estimation: BoardCardSettingsValue["estimation"]
   unit: BoardCardSettingsValue["unit"]
   shows: BoardCardSettingsValue["shows"]
+  finished: BoardCardSettingsValue["finished"]
   locale?: Locale
 }>) {
   // One order on every card: the fixed-width chips first, so they stand at
@@ -162,6 +168,7 @@ function BoardCardPropertiesView({
           />
         </fieldset>
       )}
+      {shows("due") && <DueText ticket={ticket} finished={finished} />}
       <SubTicketsChip ticket={ticket} locale={locale} />
       <RelationChipList ticket={ticket} shows={shows} />
       {shows("git") && <BoardCardGit ticket={ticket} />}

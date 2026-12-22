@@ -205,6 +205,7 @@ export const PROPERTY_LABELS: Readonly<Record<DisplayProperty, () => string>> =
     tags: m.tickets_view_options_property_tags,
     git: m.tickets_view_options_property_git,
     estimate: m.tickets_view_options_estimate,
+    due: m.tickets_view_options_property_due,
     sprint: m.tickets_view_options_property_sprint,
     assignee: m.tickets_view_options_property_assignee
   }

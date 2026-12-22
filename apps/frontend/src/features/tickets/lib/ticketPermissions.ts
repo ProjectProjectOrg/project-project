@@ -7,6 +7,7 @@ export const ticketPermissions = (actor: ProjectActor) => {
     create: actor.call("tickets", "create"),
     edit,
     assign: TicketPolicy.canChange(actor, { assignees: true }),
+    schedule: TicketPolicy.canChange(actor, { due: true }),
     split: edit && actor.call("tickets", "split"),
     move: actor.call("tickets", "move"),
     archive: actor.call("tickets", "archive"),

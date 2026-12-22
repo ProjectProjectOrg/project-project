@@ -5,7 +5,6 @@ import { DatePicker } from "@pp/ui/date-picker"
 import { Input } from "@pp/ui/input"
 import * as DateTime from "effect/DateTime"
 import * as Exit from "effect/Exit"
-import * as Option from "effect/Option"
 
 import {
   logTicketTimeAtom,
@@ -17,30 +16,13 @@ import { WorkTypeSelect } from "@/features/everhour/components/WorkTypeSelect"
 import { dateLabels } from "@/lib/dateLabels"
 import { dateLocale } from "@/lib/dateLocale"
 import { useAppForm } from "@/lib/form"
+import { dayOfIso, isoDay } from "@/lib/isoDay"
 import { mutationErrorText } from "@/lib/mutationError"
 import { m } from "@/paraglide/messages"
 
 import { logTimeFormOpts, toLogTimeInput } from "./opts"
 
-const isoDay = (date: Date) => {
-  const month = `${date.getMonth() + 1}`.padStart(2, "0")
-  const day = `${date.getDate()}`.padStart(2, "0")
-  return `${date.getFullYear()}-${month}-${day}`
-}
-
 const todayIso = () => isoDay(DateTime.toDate(DateTime.nowUnsafe()))
-
-// The form keeps the day as "YYYY-MM-DD"; the picker works in Dates.
-const dayOfIso = (iso: string) =>
-  Option.getOrUndefined(
-    Option.map(
-      DateTime.makeZoned(iso, {
-        timeZone: DateTime.zoneMakeLocal(),
-        adjustForTimeZone: true
-      }),
-      DateTime.toDateUtc
-    )
-  )
 
 export function LogTimeForm({
   orgSlug,

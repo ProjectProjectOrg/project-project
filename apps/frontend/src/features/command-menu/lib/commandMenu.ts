@@ -47,6 +47,7 @@ export type SelectedTicket = Pick<
   | "priority"
   | "type"
   | "estimate"
+  | "due"
   | "tags"
   | "assignees"
   | "flag"
@@ -94,6 +95,7 @@ export type CommandPage =
   | "ticketMove"
   | "ticketMarkAs"
   | "ticketEstimate"
+  | "ticketDue"
   | "ticketType"
   | "ticketTags"
   | "ticketParent"
@@ -166,6 +168,7 @@ const SELECTION_PAGES: ReadonlySet<CommandPage> = new Set<CommandPage>([
   "ticketAssignee",
   "ticketSprint",
   "ticketEstimate",
+  "ticketDue",
   "ticketType",
   "ticketTags",
   "ticketArchive",

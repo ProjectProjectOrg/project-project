@@ -18,6 +18,7 @@ export const DISPLAY_PROPERTIES = [
   "duplicates",
   "epic",
   "estimate",
+  "due",
   "sprint",
   "assignee"
 ] as const

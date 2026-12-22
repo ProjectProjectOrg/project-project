@@ -43,6 +43,7 @@ import { hotkeyKeys } from "@/lib/appHotkeys"
 import { m } from "@/paraglide/messages"
 
 import { AssigneeRowButton } from "./AssigneeField"
+import { DueText } from "./DueField"
 import { RowEstimate } from "./EstimateField"
 import { InListRow } from "./inListRow"
 import { ParentPrefix } from "./ParentPrefix"
@@ -231,6 +232,7 @@ function RowImpl({
                     }
                   />
                 )}
+              <RowDue ticket={ticket} />
               {project === undefined ? null : (
                 <ProjectChip orgSlug={orgSlug} project={project} />
               )}
@@ -262,6 +264,11 @@ function RowImpl({
       </InListRow>
     </div>
   )
+}
+
+function RowDue({ ticket }: Readonly<{ ticket: Ticket }>) {
+  const { shows, finished } = useRowSettings()
+  return shows("due") ? <DueText ticket={ticket} finished={finished} /> : null
 }
 
 function RowStatus({

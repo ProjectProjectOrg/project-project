@@ -6,6 +6,7 @@ import {
   Bell,
   BellOff,
   Bot,
+  CalendarDays,
   CircleDot,
   CircleSlash,
   Copy,
@@ -280,6 +281,17 @@ export const ticketCommands: ReadonlyArray<Command> = [
       context.project !== null &&
       context.project.estimation !== "off",
     page: "ticketEstimate"
+  }),
+  Command.page({
+    id: "ticket.due",
+    bulk: true,
+    group: "ticket",
+    label: m.tickets_command_set_due,
+    icon: CalendarDays,
+    keywords: ["deadline"],
+    tool: "update_ticket",
+    when: (context) => onLiveTicket(context) && context.tickets.schedule,
+    page: "ticketDue"
   }),
   Command.page({
     id: "ticket.type",

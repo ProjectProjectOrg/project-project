@@ -1,6 +1,7 @@
 import * as DateTime from "effect/DateTime"
 import { useSyncExternalStore } from "react"
 
+import { isoDay } from "@/lib/isoDay"
 import { perLocale } from "@/lib/perLocale"
 import { m } from "@/paraglide/messages"
 import { getLocale } from "@/paraglide/runtime"
@@ -54,3 +55,7 @@ const subscribe = (listener: () => void) => {
 }
 
 export const useNow = () => useSyncExternalStore(subscribe, () => now)
+
+const localDay = () => isoDay(DateTime.toDate(DateTime.nowUnsafe()))
+
+export const useToday = () => useSyncExternalStore(subscribe, localDay)

@@ -12,6 +12,7 @@ import {
   DropdownMenuSubTrigger
 } from "@pp/ui/dropdown-menu"
 import {
+  CalendarDays,
   CircleDot,
   Gauge,
   Shapes,
@@ -77,6 +78,7 @@ export function TicketPropertySubmenus({
   members,
   editable,
   canAssign,
+  canSchedule,
   onPatch
 }: Readonly<{
   ticket: Pick<
@@ -88,6 +90,7 @@ export function TicketPropertySubmenus({
   members: ReadonlyArray<Member>
   editable: boolean
   canAssign: boolean
+  canSchedule: boolean
   onPatch: (patch: TicketEdit) => void
 }>) {
   const { orgSlug, slug } = useProjectRoute()
@@ -261,6 +264,15 @@ export function TicketPropertySubmenus({
         >
           <Gauge className="size-4" strokeWidth={1.75} />
           {m.tickets_command_set_estimate()}
+        </DropdownMenuItem>
+      )}
+      {canSchedule && (
+        <DropdownMenuItem
+          onClick={() => openPage("ticketDue")}
+          className="cursor-pointer"
+        >
+          <CalendarDays className="size-4" strokeWidth={1.75} />
+          {m.tickets_command_set_due()}
         </DropdownMenuItem>
       )}
     </>

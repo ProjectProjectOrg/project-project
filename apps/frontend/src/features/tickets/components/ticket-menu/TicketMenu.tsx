@@ -255,48 +255,50 @@ function TicketMenuItems({
     ? ticket
     : { ...sharedTicketFields(selectedTickets), id: ticket.id }
   const sections = [
-    !archived && (can.edit || can.assign || canPlan || can.move) && (
-      <Fragment key="properties">
-        <TicketPropertySubmenus
-          ticket={checks}
-          assigneeLists={(single ? [ticket] : selectedTickets).map(
-            (each) => each.assignees
-          )}
-          members={members}
-          editable={can.edit}
-          canAssign={can.assign}
-          onPatch={onPatch}
-        />
-        <MoveToSubmenu
-          onSprint={canPlan ? () => openPage("ticketSprint") : undefined}
-          onProject={
-            single && can.move ? () => openPage("ticketMove") : undefined
-          }
-        />
-        {single && canPlan && <RemoveFromSprintItem ticketId={ticket.id} />}
-        {!single && can.edit && (
-          <DropdownMenuItem
-            onClick={() => onFlow("flag")}
-            className="cursor-pointer"
-          >
-            <Flag className="size-4" strokeWidth={1.75} />
-            {m.tickets_menu_flag_many({ count })}
-          </DropdownMenuItem>
-        )}
-        {!single &&
-          can.edit &&
-          selectedTickets.some((each) => each.flag !== null) && (
+    !archived &&
+      (can.edit || can.assign || can.schedule || canPlan || can.move) && (
+        <Fragment key="properties">
+          <TicketPropertySubmenus
+            ticket={checks}
+            assigneeLists={(single ? [ticket] : selectedTickets).map(
+              (each) => each.assignees
+            )}
+            members={members}
+            editable={can.edit}
+            canAssign={can.assign}
+            canSchedule={can.schedule}
+            onPatch={onPatch}
+          />
+          <MoveToSubmenu
+            onSprint={canPlan ? () => openPage("ticketSprint") : undefined}
+            onProject={
+              single && can.move ? () => openPage("ticketMove") : undefined
+            }
+          />
+          {single && canPlan && <RemoveFromSprintItem ticketId={ticket.id} />}
+          {!single && can.edit && (
             <DropdownMenuItem
-              onClick={() => onPatch({ flag: null })}
+              onClick={() => onFlow("flag")}
               className="cursor-pointer"
             >
-              <FlagOff className="size-4" strokeWidth={1.75} />
-              {m.tickets_menu_unflag_many()}
+              <Flag className="size-4" strokeWidth={1.75} />
+              {m.tickets_menu_flag_many({ count })}
             </DropdownMenuItem>
           )}
-        {single && can.edit && <MorePropertiesSubmenu ticket={ticket} />}
-      </Fragment>
-    ),
+          {!single &&
+            can.edit &&
+            selectedTickets.some((each) => each.flag !== null) && (
+              <DropdownMenuItem
+                onClick={() => onPatch({ flag: null })}
+                className="cursor-pointer"
+              >
+                <FlagOff className="size-4" strokeWidth={1.75} />
+                {m.tickets_menu_unflag_many()}
+              </DropdownMenuItem>
+            )}
+          {single && can.edit && <MorePropertiesSubmenu ticket={ticket} />}
+        </Fragment>
+      ),
     single && ((!archived && (can.edit || can.create)) || detachable) && (
       <Fragment key="relations">
         {!archived && can.create && (

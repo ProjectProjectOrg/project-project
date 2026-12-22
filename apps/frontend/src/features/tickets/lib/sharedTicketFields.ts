@@ -3,7 +3,7 @@ import { applyListEdit } from "@pp/shared"
 import type { SelectedTicket } from "@/features/command-menu/lib/commandMenu"
 import type { TicketEdit } from "@/features/tickets/lib/ticketPatch"
 
-type Single = "status" | "priority" | "type" | "estimate"
+type Single = "status" | "priority" | "type" | "estimate" | "due"
 
 export type SharedTicketFields = Partial<Pick<SelectedTicket, Single>> &
   Pick<SelectedTicket, "tags" | "assignees"> &
@@ -32,6 +32,7 @@ export const sharedTicketFields = (tickets: ReadonlyArray<SelectedTicket>) =>
     priority: sameFor(tickets, "priority"),
     type: sameFor(tickets, "type"),
     estimate: sameFor(tickets, "estimate"),
+    due: sameFor(tickets, "due"),
     tags: commonTo(tickets.map((ticket) => ticket.tags)),
     assignees: commonTo(tickets.map((ticket) => ticket.assignees)),
     parent: undefined
@@ -47,6 +48,7 @@ export const applySelectedEdit = (
   type: edit.type === undefined ? ticket.type : edit.type,
   flag: edit.flag === undefined ? ticket.flag : edit.flag,
   estimate: edit.estimate === undefined ? ticket.estimate : edit.estimate,
+  due: edit.due === undefined ? ticket.due : edit.due,
   tags:
     edit.tags === undefined
       ? ticket.tags

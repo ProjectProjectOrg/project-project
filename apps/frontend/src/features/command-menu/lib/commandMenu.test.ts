@@ -105,6 +105,7 @@ const selected = (id: string) => ({
   priority: "med" as const,
   type: TypeKey.make("feat"),
   estimate: null,
+  due: null,
   tags: [],
   assignees: [],
   flag: null,

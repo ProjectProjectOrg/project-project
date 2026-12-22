@@ -51,6 +51,11 @@ export function restoreOf(
       (ticket) => ticket.priority,
       (priority) => ({ priority })
     )
+  if (change.due !== undefined)
+    return back(
+      (ticket) => ticket.due,
+      (due) => ({ due })
+    )
   if (change.assignees !== undefined)
     return back(
       (ticket) => ticket.assignees.toSorted(),

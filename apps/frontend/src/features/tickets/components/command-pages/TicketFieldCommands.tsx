@@ -12,7 +12,16 @@ import {
   CommandMenuShortcut
 } from "@pp/ui/command-menu"
 import { blockIconComponent } from "@pp/ui/editor/blocks/block-icons"
-import { Archive, CircleSlash, Flag, Layers, Plus, Trash2 } from "@pp/ui/icons"
+import {
+  Archive,
+  CalendarDays,
+  CalendarX,
+  CircleSlash,
+  Flag,
+  Layers,
+  Plus,
+  Trash2
+} from "@pp/ui/icons"
 import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Exit from "effect/Exit"
@@ -40,6 +49,8 @@ import {
   projectActor,
   projectRequest
 } from "@/features/projects/atoms/projects"
+import { DateRow } from "@/features/sprints/components/SprintDateColumns"
+import { addDays, nowDate } from "@/features/sprints/lib/sprintDates"
 import { createTag, tagsFor, tagsRequest } from "@/features/tags/atoms/tags"
 import { bulkUpdateTickets } from "@/features/tickets/atoms/bulkTickets"
 import { newTicketRequest } from "@/features/tickets/atoms/createTicket"
@@ -53,6 +64,7 @@ import {
 import { TicketIdText } from "@/features/tickets/components/TicketIdText"
 import { NoTypeIcon } from "@/features/tickets/components/TypeGlyph"
 import { useTicketTypes } from "@/features/tickets/hooks/useTicketTypes"
+import { formatDue } from "@/features/tickets/lib/dueDate"
 import {
   formatEstimate,
   parseEstimateMinutes,
@@ -66,7 +78,9 @@ import {
   typeOptions,
   typeOptionValue
 } from "@/features/tickets/lib/ticketTypes"
+import { useTypedDay } from "@/hooks/useTypedDay"
 import { errorMessage } from "@/lib/errorMessage"
+import { isoDay } from "@/lib/isoDay"
 import { keyLabels } from "@/lib/keyLabels"
 import { m } from "@/paraglide/messages"
 
@@ -184,6 +198,109 @@ export function TicketEstimatePage({
               label={m.chrome_command_menu_selected()}
             />
           </CommandMenuItem>
+        )
+      }}
+    />
+  )
+}
+
+const DUE_TYPED = "typed"
+
+export function TicketDuePage({
+  ticket,
+  context,
+  chip,
+  onBack,
+  env
+}: TicketPageProps) {
+  const { current, update } = useTicketMutation(ticket, context.selection)
+  const [query, setQuery] = useState("")
+  const { typed, stale, settled } = useTypedDay(query)
+  const today = nowDate()
+  const presets = [
+    { value: "today", label: m.tickets_history_group_today(), date: today },
+    {
+      value: "tomorrow",
+      label: m.sprints_schedule_tomorrow(),
+      date: addDays(today, 1)
+    },
+    {
+      value: "week",
+      label: m.tickets_command_due_week(),
+      date: addDays(today, 7)
+    },
+    {
+      value: "twoWeeks",
+      label: m.tickets_command_due_two_weeks(),
+      date: addDays(today, 14)
+    }
+  ]
+  const typedIsListed =
+    typed !== null && presets.some(({ date }) => isoDay(date) === isoDay(typed))
+  const options = [
+    ...(typed === null || typedIsListed
+      ? []
+      : [
+          {
+            value: DUE_TYPED,
+            label: m.tickets_command_due_typed(),
+            date: typed,
+            prefiltered: true
+          }
+        ]),
+    ...presets
+  ]
+  const clearable = (
+    context.selection.length > 1 ? context.selection : [current]
+  ).some((each) => (each?.due ?? null) !== null)
+  return (
+    <CommandFrame
+      chip={chip}
+      placeholder={m.tickets_command_due_placeholder()}
+      onBack={onBack}
+      onSearchChange={setQuery}
+      empty={
+        settled
+          ? {
+              icon: CalendarX,
+              title: m.sprints_schedule_unreadable(),
+              description: m.sprints_schedule_hint()
+            }
+          : {
+              icon: CalendarDays,
+              title: m.sprints_schedule_hint(),
+              description: ""
+            }
+      }
+      items={[
+        ...options,
+        ...(clearable
+          ? [
+              {
+                value: CLEAR,
+                label: m.tickets_due_clear(),
+                icon: CircleSlash
+              }
+            ]
+          : [])
+      ]}
+      onSelect={(item) => {
+        const option = options.find((entry) => entry.value === item.value)
+        if (item.value === CLEAR) update({ due: null })
+        else if (option !== undefined) update({ due: isoDay(option.date) })
+        env.close()
+      }}
+      renderItem={(item) => {
+        const option = options.find((entry) => entry.value === item.value)
+        const due = option === undefined ? null : isoDay(option.date)
+        return (
+          <DateRow
+            value={item.value}
+            label={item.label}
+            detail={due === null ? null : formatDue(due, isoDay(today))}
+            current={due !== null && current?.due === due}
+            dimmed={item.value === DUE_TYPED && stale}
+          />
         )
       }}
     />

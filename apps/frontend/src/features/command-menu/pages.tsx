@@ -29,6 +29,7 @@ import { TicketAssigneeCommands } from "@/features/tickets/components/command-pa
 import {
   TicketArchivePage,
   TicketDeletePage,
+  TicketDuePage,
   TicketEstimatePage,
   TicketFlagPage,
   TicketParentPage,
@@ -156,6 +157,7 @@ const COMMAND_PAGES: Readonly<
   ticketMove: ticketPage(TicketMovePage),
   ticketMarkAs: MarkAsCommands,
   ticketEstimate: ticketPage(TicketEstimatePage),
+  ticketDue: ticketPage(TicketDuePage),
   ticketType: ticketPage(TicketTypePage),
   ticketTags: ticketPage(TicketTagsPage),
   ticketParent: ticketPage(TicketParentPage),
