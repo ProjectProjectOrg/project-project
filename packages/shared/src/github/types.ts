@@ -3,6 +3,7 @@ import type { ChecksStatus } from "./GitState"
 export type RawBranchEntry = Readonly<{
   headRefName: string
   baseRefName: string
+  stackBaseRefName?: string | null
   state: "open" | "closed" | "merged"
   draft: boolean
   number: number

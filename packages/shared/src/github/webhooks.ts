@@ -12,6 +12,7 @@ export type GitHubPullRequestWebhookChange = Readonly<{
   updatedAt: Date | null
   mergedAt?: Date | null
   baseBranch: string
+  stackBaseBranch?: string | null
   defaultBranch: string | null
   landed?: boolean
 }>

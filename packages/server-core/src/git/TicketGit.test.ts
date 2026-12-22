@@ -856,9 +856,13 @@ it.effect(
   }
 )
 
-const mergedPullRequest = (baseRefName: string) => ({
+const mergedPullRequest = (
+  baseRefName: string,
+  stackBaseRefName: string | null = null
+) => ({
   headRefName: "feat/T-1",
   baseRefName,
+  stackBaseRefName,
   state: "merged" as const,
   draft: false,
   number: 42,
@@ -870,7 +874,8 @@ const mergedPullRequest = (baseRefName: string) => ({
 
 const mergedSnapshotLayer = (
   docs: ReturnType<typeof makeFakeTicketDocs>,
-  baseRefName: string
+  baseRefName: string,
+  stackBaseRefName: string | null = null
 ) =>
   makeTicketsLayer("T", docs.layer, {
     projects: makeFakeProjects("T"),
@@ -887,7 +892,9 @@ const mergedSnapshotLayer = (
           fetchedAt: isoDate("2026-04-01T00:00:00Z"),
           mergedPrsByBranch: new Map(),
           existingBranches: new Set(["feat/T-1"]),
-          prByBranch: new Map([["feat/T-1", mergedPullRequest(baseRefName)]])
+          prByBranch: new Map([
+            ["feat/T-1", mergedPullRequest(baseRefName, stackBaseRefName)]
+          ])
         })
     })
   })
@@ -939,6 +946,33 @@ it.effect(
       })
       expect(result.transitioned).toEqual([])
     }).pipe(Effect.provide(mergedSnapshotLayer(docs, "feat/stack-base")))
+  }
+)
+
+it.effect(
+  "syncGitStates moves a ticket already recorded as merged once GitHub's stack shows where it landed",
+  () => {
+    const docs = makeFakeTicketDocs(["T-1"])
+    docs.documents.set(
+      "T-1",
+      makeTicketDocument("T-1", {
+        status: ticketStatus("in_progress"),
+        branch: "feat/T-1",
+        pr: 42,
+        prState: "merged",
+        prBase: "feat/stack-base"
+      })
+    )
+    return Effect.gen(function* () {
+      const git = yield* TicketGit.TicketGit
+      yield* git.syncGitStates()
+      expect(docs.documents.get("T-1")).toMatchObject({
+        status: ticketStatus("done"),
+        lastTransitionedPr: 42
+      })
+    }).pipe(
+      Effect.provide(mergedSnapshotLayer(docs, "feat/stack-base", "release"))
+    )
   }
 )
 
@@ -1830,6 +1864,35 @@ it.effect("attachBranch rejects a branch stacked on another ticket", () => {
     ).toEqual(new BranchLinkConflict({ kind: "on_other_ticket" }))
     expect(docs.documents.get("T-2")?.branch).toBeNull()
   }).pipe(Effect.provide(stackLayer(docs)))
+})
+
+it.effect("stackBranch records that a merged GitHub stack landed", () => {
+  const docs = makeFakeTicketDocs(["T-1"])
+  docs.documents.set("T-1", makeTicketDocument("T-1", { branch: "feat/T-1" }))
+  return Effect.gen(function* () {
+    const git = yield* TicketGit.TicketGit
+    yield* git.stackBranch("T-1", { name: "feat/T-1-ui" })
+
+    expect(docs.documents.get("T-1")?.stack).toMatchObject([
+      { branch: "feat/T-1-ui", prState: "merged", landed: true }
+    ])
+  }).pipe(
+    Effect.provide(
+      stackLayer(docs, {
+        fetchInstallationProjectStates: () =>
+          Effect.succeed({
+            defaultBranch: "main",
+            openPullRequestText: new Map(),
+            fetchedAt: isoDate("2026-04-01T00:00:00Z"),
+            mergedPrsByBranch: new Map(),
+            existingBranches: new Set(["feat/T-1-ui"]),
+            prByBranch: new Map([
+              ["feat/T-1-ui", mergedPullRequest("feat/T-1", "main")]
+            ])
+          })
+      })
+    )
+  )
 })
 
 it.effect("stackBranch refuses branches that can't be stacked", () => {

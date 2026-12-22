@@ -45,6 +45,7 @@ const pr = (
   isDraft: false,
   headRefName: branch,
   baseRefName: "main",
+  stack: null,
   headRepository: { id: "repo-1" },
   baseRepository: { id: "repo-1" },
   mergedAt: null,
@@ -332,6 +333,8 @@ describe("projectState", () => {
               nodes: [
                 {
                   ...pr("api", "MERGED", "SUCCESS", 40),
+                  baseRefName: "schema",
+                  stack: { baseRefName: "main" },
                   mergedAt: "2026-05-01T10:00:00Z"
                 },
                 {
@@ -360,6 +363,8 @@ describe("projectState", () => {
         {
           number: 40,
           state: "merged",
+          baseRefName: "schema",
+          stackBaseRefName: "main",
           mergedAt: DateTime.toDate(DateTime.makeUnsafe("2026-05-01T10:00:00Z"))
         }
       ])

@@ -41,3 +41,18 @@ it.each([
     expect(result.defaultBranch).toBe("develop")
   }
 )
+
+it("lands a merge from a GitHub stack whose lower branch merged first", () => {
+  const lowerBranch = {
+    branch: "release",
+    base: "develop",
+    mergedAt: DateTime.toDateUtc(DateTime.makeUnsafe("2026-10-19T08:59:59Z"))
+  }
+  expect(
+    reconcilePullRequestChange(
+      { ...change, stackBaseBranch: "develop" },
+      "develop",
+      [lowerBranch]
+    ).landed
+  ).toBe(true)
+})

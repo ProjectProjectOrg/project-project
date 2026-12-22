@@ -161,7 +161,12 @@ const PullRequestPayload = Schema.Struct({
     }),
     base: Schema.Struct({
       ref: Schema.String
-    })
+    }),
+    stack: Schema.optional(
+      Schema.NullOr(
+        Schema.Struct({ base: Schema.Struct({ ref: Schema.String }) })
+      )
+    )
   })
 })
 
@@ -467,6 +472,7 @@ const handlePullRequest = (
         updatedAt: payload.pull_request.updated_at ?? null,
         mergedAt: payload.pull_request.merged_at ?? null,
         baseBranch: payload.pull_request.base.ref,
+        stackBaseBranch: payload.pull_request.stack?.base.ref ?? null,
         defaultBranch: payload.repository.default_branch ?? null
       },
       delivery.deliveryId

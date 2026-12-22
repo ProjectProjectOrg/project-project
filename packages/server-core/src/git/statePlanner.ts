@@ -222,7 +222,7 @@ export const planStackPullRequests = (
 
 type MergeCandidate = Pick<
   GitHub.RawBranchEntry,
-  "state" | "baseRefName" | "mergedAt"
+  "state" | "baseRefName" | "stackBaseRefName" | "mergedAt"
 >
 
 type LandingContext<T extends MergeCandidate = MergeCandidate> = Readonly<{
@@ -246,11 +246,12 @@ export const pullRequestLanded = (
     )
       continue
     visited.add(current)
-    if (current.baseRefName === context.defaultBranch) return true
+    const target = current.stackBaseRefName ?? current.baseRefName
+    if (target === context.defaultBranch) return true
     if (current.mergedAt === null) continue
-    const selectedBase = context.prByBranch.get(current.baseRefName)
+    const selectedBase = context.prByBranch.get(target)
     const bases = [
-      ...(context.mergedPrsByBranch?.get(current.baseRefName) ?? []),
+      ...(context.mergedPrsByBranch?.get(target) ?? []),
       ...(selectedBase ? [selectedBase] : [])
     ]
     for (const base of bases) {

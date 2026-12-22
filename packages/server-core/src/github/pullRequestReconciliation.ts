@@ -137,6 +137,7 @@ export const reconcilePullRequestChange = (
       {
         state: change.state,
         baseRefName: change.baseBranch,
+        stackBaseRefName: change.stackBaseBranch,
         mergedAt: change.mergedAt ?? null
       },
       {

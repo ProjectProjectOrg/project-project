@@ -165,6 +165,7 @@ const PullRequestSchema = Schema.Struct({
   isDraft: Schema.Boolean,
   headRefName: Schema.String,
   baseRefName: Schema.String,
+  stack: Schema.NullOr(Schema.Struct({ baseRefName: Schema.String })),
   headRepository: Schema.NullOr(Schema.Struct({ id: Schema.String })),
   baseRepository: Schema.NullOr(Schema.Struct({ id: Schema.String })),
   mergedAt: Schema.NullOr(Schema.DateFromString),
@@ -315,6 +316,7 @@ const rawPullRequest = (pr: PullRequestNode) =>
   ({
     headRefName: pr.headRefName,
     baseRefName: pr.baseRefName,
+    stackBaseRefName: pr.stack?.baseRefName ?? null,
     state: Match.value(pr.state).pipe(
       Match.withReturnType<RawBranchEntry["state"]>(),
       Match.when("MERGED", () => "merged"),
@@ -358,6 +360,9 @@ export const buildProjectStateBatchQuery = (
           isDraft
           headRefName
           baseRefName
+          stack {
+            baseRefName
+          }
           headRepository {
             id
           }

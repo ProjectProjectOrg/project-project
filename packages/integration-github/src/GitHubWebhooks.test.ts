@@ -239,6 +239,14 @@ it.effect("dispatches handled pull_request actions", () =>
         draft: false,
         prState: "closed",
         expectedState: "merged"
+      },
+      {
+        action: "closed",
+        merged: true,
+        draft: false,
+        base: "feat/T-83",
+        stack: { base: { ref: "main" } },
+        expectedState: "merged"
       }
     ]
     for (const input of cases) {
@@ -257,7 +265,8 @@ it.effect("dispatches handled pull_request actions", () =>
             merged: input.merged,
             draft: input.draft,
             head: { ref: "feat/T-84-pr-webhook-lifecycle", repo: { id: 456 } },
-            base: { ref: "main" }
+            base: { ref: input.base ?? "main" },
+            stack: input.stack ?? null
           }
         })
       )
@@ -278,7 +287,8 @@ it.effect("dispatches handled pull_request actions", () =>
           mergedAt: null,
           state: input.expectedState,
           draft: input.draft,
-          baseBranch: "main",
+          baseBranch: input.base ?? "main",
+          stackBaseBranch: input.stack?.base.ref ?? null,
           defaultBranch: "main"
         }
       }))
