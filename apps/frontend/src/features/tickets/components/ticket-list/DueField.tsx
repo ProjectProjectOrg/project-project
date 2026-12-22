@@ -1,8 +1,10 @@
-import type { DueDate } from "@pp/shared"
+import { DUE_REASON_MAX_LENGTH, type UpdateTicketInput } from "@pp/shared"
 import { DatePicker } from "@pp/ui/date-picker"
 import { CalendarDays } from "@pp/ui/icons"
+import { Input } from "@pp/ui/input"
 import { cn } from "@pp/ui/lib/utils"
 import { PickerFieldValue } from "@pp/ui/picker-field"
+import { useState } from "react"
 
 import { addDays, nowDate } from "@/features/sprints/lib/sprintDates"
 import { describeDue, type DueTicket } from "@/features/tickets/lib/dueDate"
@@ -49,8 +51,9 @@ export function DueField({
 }: DueProps &
   Readonly<{
     editable: boolean
-    onChange: (due: DueDate | null) => void
+    onChange: (edit: Pick<UpdateTicketInput, "due" | "dueReason">) => void
   }>) {
+  const [reason, setReason] = useState("")
   const due = describeDue(ticket, { today: useToday(), finished })
   const icon = <CalendarDays className="size-3.5" strokeWidth={1.75} />
   if (!editable) {
@@ -71,7 +74,26 @@ export function DueField({
     <DatePicker
       mode="single"
       value={ticket.due === null ? undefined : dayOfIso(ticket.due)}
-      onChange={(date) => onChange(date === undefined ? null : isoDay(date))}
+      onChange={(date) => {
+        const next = date === undefined ? null : isoDay(date)
+        const dueReason = reason.trim()
+        onChange(dueReason === "" ? { due: next } : { due: next, dueReason })
+      }}
+      onOpenChange={(open) => {
+        if (!open) setReason("")
+      }}
+      hint={
+        ticket.due === null ? undefined : (
+          <Input
+            size="sm"
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            maxLength={DUE_REASON_MAX_LENGTH}
+            placeholder={m.tickets_due_reason_placeholder()}
+            aria-label={m.tickets_due_reason_label()}
+          />
+        )
+      }
       locale={dateLocale()}
       labels={dateLabels(
         "single",

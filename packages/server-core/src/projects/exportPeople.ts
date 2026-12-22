@@ -1,4 +1,9 @@
-import { assigneeOwner, extractMentionLinks, TicketFlag } from "@pp/shared"
+import {
+  assigneeOwner,
+  DueChange,
+  extractMentionLinks,
+  TicketFlag
+} from "@pp/shared"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 
@@ -10,6 +15,9 @@ const PeopleFrontmatter = Schema.Struct({
   assignees: Schema.optional(Schema.Array(Schema.NonEmptyString)),
   flag: Schema.optional(
     Schema.NullOr(Schema.Struct({ by: TicketFlag.fields.by }))
+  ),
+  dueHistory: Schema.optional(
+    Schema.Array(Schema.Struct({ by: DueChange.fields.by }))
   )
 })
 
@@ -18,11 +26,18 @@ const decodePeopleFrontmatter = Schema.decodeUnknownOption(PeopleFrontmatter)
 const frontmatterUserIds = (content: string) =>
   Option.match(decodePeopleFrontmatter(parseMarkdownFile(content).data), {
     onNone: () => [],
-    onSome: ({ createdBy, updatedBy, assignees = [], flag }) => [
+    onSome: ({
+      createdBy,
+      updatedBy,
+      assignees = [],
+      flag,
+      dueHistory = []
+    }) => [
       ...(createdBy === undefined ? [] : [createdBy]),
       ...(updatedBy === undefined ? [] : [updatedBy]),
       ...assignees.map(assigneeOwner),
-      ...(flag === undefined || flag === null ? [] : [flag.by])
+      ...(flag === undefined || flag === null ? [] : [flag.by]),
+      ...dueHistory.map(({ by }) => by)
     ]
   })
 

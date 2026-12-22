@@ -116,6 +116,7 @@ function documentToTicket(
   const {
     body: _body,
     commentsRegion: _commentsRegion,
+    dueHistory: _dueHistory,
     repo,
     ...ticket
   } = document
@@ -205,6 +206,14 @@ export function documentToDetail(
     body: document.body
   } satisfies TicketDetail
 }
+
+export const visibleDueHistory = (
+  scope: ProjectScope["Service"],
+  document: TicketDocs.TicketDocument
+) =>
+  scope.permissions.can({ ticket: ["read_due_history"] })
+    ? { dueHistory: document.dueHistory ?? [] }
+    : {}
 
 export const requirePolicy = (
   allowed: (scope: ProjectScope["Service"]) => boolean

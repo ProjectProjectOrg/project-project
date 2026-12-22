@@ -1,6 +1,7 @@
 import type { TicketPolicy } from "@pp/access/policies"
 import {
   applyListEdit,
+  type DueChange,
   isEpic,
   type TicketFlag,
   type UpdateTicketInput
@@ -38,6 +39,47 @@ const flagOf = (
     : { reason, by: actor, at: now }
 }
 
+const DUE_CORRECTION_WINDOW_MS = 10 * 60 * 1000
+
+const dueHistoryOf = (
+  existing: Omit<TicketDocs.TicketDocument, "flag">,
+  { due, dueReason }: TicketPatch,
+  actor: string,
+  now: Date
+) => {
+  const from = existing.due ?? null
+  const history = existing.dueHistory ?? []
+  if (due === undefined || due === from) return existing.dueHistory
+  const setOnCreation: ReadonlyArray<DueChange> =
+    from === null
+      ? []
+      : [
+          {
+            from: null,
+            to: from,
+            by: existing.createdBy,
+            at: existing.createdAt
+          }
+        ]
+  const last = (history.length === 0 ? setOnCreation : history).at(-1)
+  const corrected =
+    last !== undefined &&
+    last.by === actor &&
+    now.getTime() - last.at.getTime() <= DUE_CORRECTION_WINDOW_MS
+      ? last
+      : null
+  const start = corrected === null ? from : corrected.from
+  const reason =
+    start === null ? undefined : dueReason?.trim() || corrected?.reason
+  const kept = corrected === null ? history : history.slice(0, -1)
+  if (start === due) return uniqueOrUndefined(kept)
+  const change = { from: start, to: due, by: actor, at: now }
+  return [
+    ...kept,
+    reason === undefined ? change : { ...change, reason }
+  ] satisfies ReadonlyArray<DueChange>
+}
+
 export const clearFlagWhenFinished = (
   current: TicketDocs.TicketDocument,
   next: TicketDocs.TicketDocument,
@@ -70,6 +112,7 @@ export const applyTicketPatch = (
         ? existing.estimate
         : (patch.estimate ?? undefined),
     due: patch.due === undefined ? existing.due : (patch.due ?? undefined),
+    dueHistory: dueHistoryOf(existing, patch, actor, now),
     tags:
       patch.tags === undefined
         ? existing.tags
@@ -153,6 +196,7 @@ const patchableKeys = [
   "parent",
   "estimate",
   "due",
+  "dueHistory",
   "tags",
   "assignees",
   "body",
@@ -167,13 +211,7 @@ const sameField = (
   key: PatchableKey,
   left: TicketDocs.TicketDocument,
   right: TicketDocs.TicketDocument
-) => {
-  const a = left[key]
-  const b = right[key]
-  return Array.isArray(a) && Array.isArray(b)
-    ? !listChanged(a, b)
-    : Equal.equals(a, b)
-}
+) => Equal.equals(left[key], right[key])
 
 export const revertTicketPatch = (
   original: TicketDocs.TicketDocument,
@@ -207,6 +245,7 @@ export const revertTicketPatch = (
     parent: pick("parent"),
     estimate: pick("estimate"),
     due: pick("due"),
+    dueHistory: pick("dueHistory"),
     tags: pick("tags"),
     assignees: pick("assignees"),
     body: pick("body"),
@@ -251,6 +290,7 @@ export const rebaseTicketPatch = (
     parent: pick("parent"),
     estimate: pick("estimate"),
     due: pick("due"),
+    dueHistory: pick("dueHistory"),
     tags: pick("tags"),
     assignees: pick("assignees"),
     body: pick("body"),

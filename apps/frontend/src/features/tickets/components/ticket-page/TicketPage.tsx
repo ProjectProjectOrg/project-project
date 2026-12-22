@@ -44,6 +44,7 @@ import {
   TicketMenuButton
 } from "@/features/tickets/components/ticket-menu/TicketMenu"
 import { DescriptionField } from "@/features/tickets/components/ticket-page/DescriptionField"
+import { DueHistory } from "@/features/tickets/components/ticket-page/DueHistory"
 import { EpicField } from "@/features/tickets/components/ticket-page/EpicField"
 import { FlagNote } from "@/features/tickets/components/ticket-page/FlagNote"
 import { MetaRow } from "@/features/tickets/components/ticket-page/MetaRow"
@@ -237,8 +238,9 @@ export function TicketPage({
                       ticket={ticket}
                       finished={finished}
                       editable={TicketPolicy.canChange(actor, { due: true })}
-                      onChange={(due) => updateTicket({ due })}
+                      onChange={updateTicket}
                     />
+                    <DueHistory history={ticket.dueHistory} members={members} />
                   </span>
                   {!isEpic(ticket) && (
                     <span data-ticket-field="sprint" className="contents">

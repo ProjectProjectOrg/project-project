@@ -230,3 +230,16 @@ it("remaps a flag author and the structured references in its reason", () => {
     reason: "Ask [Ada](mention:user/new-ada) about [PP-3](mention:ticket/PP-3)."
   })
 })
+
+it("remaps who moved the due date", () => {
+  const moved = transformImportedFile(mapping, identity, {
+    path: "tickets/T-12.md",
+    content: ticket.replace(
+      "createdBy: old-ada",
+      "createdBy: old-ada\ndueHistory:\n  - by: old-ada\n    reason: Copy came late"
+    )
+  })
+  expect(parseMarkdownFile(moved.content).data.dueHistory).toEqual([
+    { by: "new-ada", reason: "Copy came late" }
+  ])
+})

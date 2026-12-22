@@ -1,4 +1,5 @@
-import { GroupId, TagName, TypeKey } from "@pp/shared"
+import { GroupId, summarizeDueHistory, TagName, TypeKey } from "@pp/shared"
+import * as DateTime from "effect/DateTime"
 import * as Schema from "effect/Schema"
 import { describe, expect, it } from "vitest"
 
@@ -78,6 +79,112 @@ describe("applyTicketPatch flag", () => {
     expect(
       applyTicketPatch(flagged, { flag: null }, "user-2", now).flag
     ).toBeUndefined()
+  })
+})
+
+const change = (
+  document: TicketDocs.TicketDocument,
+  patch: TicketPatch,
+  at: Date,
+  by = "user-1"
+) => applyTicketPatch(document, patch, by, at)
+
+describe("applyTicketPatch due history", () => {
+  const minutes = (count: number) =>
+    DateTime.toDate(
+      DateTime.add(DateTime.fromDateUnsafe(now), { minutes: count })
+    )
+  const promised = change(existing, { due: "2027-02-12" }, now)
+
+  it("doesn't count the first date as a move, nor keep a reason for it", () => {
+    const first = change(
+      existing,
+      { due: "2027-02-12", dueReason: "Kickoff" },
+      now
+    )
+    expect(first.dueHistory).toEqual([
+      { from: null, to: "2027-02-12", by: "user-1", at: now }
+    ])
+    expect(summarizeDueHistory(first.dueHistory ?? [])).toBeNull()
+  })
+
+  it("records a later change with its reason", () => {
+    const moved = change(
+      promised,
+      { due: "2027-02-26", dueReason: " Copy came late " },
+      minutes(11)
+    )
+    expect(summarizeDueHistory(moved.dueHistory ?? [])).toEqual({
+      first: "2027-02-12",
+      moves: 1,
+      changes: [
+        {
+          from: "2027-02-12",
+          to: "2027-02-26",
+          by: "user-1",
+          at: minutes(11),
+          reason: "Copy came late"
+        }
+      ]
+    })
+  })
+
+  it("updates your last move within ten minutes and keeps its reason", () => {
+    const moved = change(
+      promised,
+      { due: "2027-02-26", dueReason: "Copy came late" },
+      minutes(20)
+    )
+    const corrected = change(moved, { due: "2027-02-27" }, minutes(30))
+    expect(corrected.dueHistory?.slice(1)).toEqual([
+      {
+        from: "2027-02-12",
+        to: "2027-02-27",
+        by: "user-1",
+        at: minutes(30),
+        reason: "Copy came late"
+      }
+    ])
+  })
+
+  it("adds a move when someone else changes the date right after", () => {
+    const moved = change(promised, { due: "2027-02-26" }, minutes(1), "user-2")
+    expect(summarizeDueHistory(moved.dueHistory ?? [])?.moves).toBe(1)
+  })
+
+  it("drops a move that is put back within ten minutes", () => {
+    const moved = change(promised, { due: "2027-02-26" }, minutes(20))
+    const back = change(moved, { due: "2027-02-12" }, minutes(21))
+    expect(back.dueHistory).toEqual(promised.dueHistory)
+  })
+
+  it("treats a date set on creation as the first one", () => {
+    const createdWithDue = { ...existing, due: "2027-02-12", createdAt: now }
+    expect(
+      summarizeDueHistory(
+        change(createdWithDue, { due: "2027-02-13" }, minutes(5)).dueHistory ??
+          []
+      )
+    ).toBeNull()
+    expect(
+      summarizeDueHistory(
+        change(createdWithDue, { due: "2027-02-26" }, minutes(11)).dueHistory ??
+          []
+      )
+    ).toMatchObject({ first: "2027-02-12", moves: 1 })
+  })
+
+  it("keeps the first date when a due date is cleared and set again", () => {
+    const cleared = change(promised, { due: null }, minutes(20))
+    const again = change(cleared, { due: "2027-03-01" }, minutes(40))
+    expect(summarizeDueHistory(cleared.dueHistory ?? [])).toMatchObject({
+      first: "2027-02-12",
+      moves: 0
+    })
+    expect(summarizeDueHistory(again.dueHistory ?? [])).toMatchObject({
+      first: "2027-02-12",
+      moves: 1
+    })
   })
 })
 
@@ -309,6 +416,26 @@ describe("revertTicketPatch", () => {
     expect(revertTicketPatch(existing, estimated, reread)?.estimate).toEqual(
       existing.estimate
     )
+  })
+
+  it("reverts a due date and its move when read back from disk", () => {
+    const moved = applyTicketPatch(
+      { ...existing, due: "2027-02-12" },
+      { due: "2027-02-26" },
+      "user-2",
+      now
+    )
+    const reread = {
+      ...moved,
+      dueHistory: moved.dueHistory?.map((entry) => ({ ...entry }))
+    }
+    const reverted = revertTicketPatch(
+      { ...existing, due: "2027-02-12" },
+      moved,
+      reread
+    )
+    expect(reverted?.due).toBe("2027-02-12")
+    expect(reverted?.dueHistory).toBeUndefined()
   })
 
   it("keeps type and parent together when someone changed one of them", () => {

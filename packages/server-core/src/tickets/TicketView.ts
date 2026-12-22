@@ -17,6 +17,7 @@ import * as TicketIndex from "./TicketIndex"
 import {
   parentOfEntry,
   documentToDetail,
+  visibleDueHistory,
   type GitView,
   type TicketReadError
 } from "./ticketPresentation"
@@ -92,15 +93,18 @@ const make = Effect.gen(function* () {
       ],
       { concurrency: "unbounded" }
     )
-    return documentToDetail(
-      document,
-      view,
-      byId.get(document.createdBy) ?? null,
-      byId.get(document.updatedBy) ?? null,
-      hierarchy,
-      branchDeletedAt,
-      relations
-    )
+    return {
+      ...documentToDetail(
+        document,
+        view,
+        byId.get(document.createdBy) ?? null,
+        byId.get(document.updatedBy) ?? null,
+        hierarchy,
+        branchDeletedAt,
+        relations
+      ),
+      ...visibleDueHistory(scope, document)
+    }
   })
 
   const readTicket = Effect.fn("TicketView.readTicket")(function* (

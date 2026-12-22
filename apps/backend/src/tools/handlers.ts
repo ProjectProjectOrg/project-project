@@ -874,7 +874,7 @@ export const ToolHandlersLive = Tools.toLayer(
       ),
       get_group_doc: run.project({ ticket: ["read"] }, get_group_doc),
       get_ticket_doc: run.project(
-        { ticket: ["read"], github: ["read"] },
+        { ticket: ["read", "read_due_history"], github: ["read"] },
         get_ticket_doc
       ),
       list_docs: run.project({ docs: ["read"] }, list_docs),

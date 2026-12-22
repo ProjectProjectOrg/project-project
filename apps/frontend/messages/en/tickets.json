@@ -187,6 +187,25 @@
   "tickets_due": "Due {date}",
   "tickets_due_clear": "Clear due date",
   "tickets_due_empty": "No due date",
+  "tickets_due_history_change": "{from} → {to}",
+  "tickets_due_history_first": "First due {date}",
+  "tickets_due_history_moved": [
+    {
+      "declarations": [
+        "input count",
+        "input date",
+        "local countPlural = count: plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Moved once, first {date}",
+        "countPlural=*": "Moved {count} times, first {date}"
+      }
+    }
+  ],
+  "tickets_due_history_title": "Due date changes",
+  "tickets_due_reason_label": "Reason for the new due date",
+  "tickets_due_reason_placeholder": "Why is it moving? (optional)",
   "tickets_due_overdue": "Was due {date}",
   "tickets_duplicate_archived": "This ticket is already archived.",
   "tickets_duplicate_current": "Currently viewing",
