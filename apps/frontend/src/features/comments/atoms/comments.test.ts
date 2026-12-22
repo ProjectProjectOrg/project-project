@@ -37,7 +37,8 @@ it("inserts a comment placeholder immediately and swaps in the response", async 
         settings: {
           avatarSource: null,
           editorPreference: "cursor",
-          chipColors: "flat"
+          chipColors: "flat",
+          timeZone: null
         },
         personalEverhour: {
           connected: false,
@@ -89,7 +90,8 @@ it("inserts a comment placeholder immediately and swaps in the response", async 
       settings: {
         avatarSource: null,
         editorPreference: "cursor",
-        chipColors: "flat"
+        chipColors: "flat",
+        timeZone: null
       },
       personalEverhour: {
         connected: false,

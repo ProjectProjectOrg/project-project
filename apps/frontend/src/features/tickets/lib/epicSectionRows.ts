@@ -2,7 +2,6 @@ import {
   EPIC_SECTION_NONE,
   matchesTicketQuery,
   type EpicSectionKey,
-  type EstimationMode,
   type Ticket,
   type TicketCounts,
   type TicketId,
@@ -10,7 +9,7 @@ import {
   type TicketParent,
   type TicketSort,
   type TicketStatus,
-  type UserId
+  type TicketViewer
 } from "@pp/shared"
 
 import type { TicketPrediction } from "@/features/tickets/lib/ticketPatch"
@@ -33,10 +32,7 @@ export type EpicSectionsValue = Readonly<{
   total: number
   counts: TicketCounts
   sections: ReadonlyArray<EpicSectionValue>
-  viewer: Readonly<{
-    id: UserId | undefined
-    estimation: EstimationMode
-  }>
+  viewer: TicketViewer
 }>
 
 const sectionOf = (ticket: Ticket) => ticket.parent?.id ?? EPIC_SECTION_NONE
@@ -105,15 +101,9 @@ export const patchEpicSectionsRow = (
       staysCounted = matchesTicketQuery(
         found.ticket,
         { ...query, status: undefined },
-        value.viewer.id,
-        value.viewer.estimation
+        value.viewer
       )
-      staysVisible = matchesTicketQuery(
-        found.ticket,
-        query,
-        value.viewer.id,
-        value.viewer.estimation
-      )
+      staysVisible = matchesTicketQuery(found.ticket, query, value.viewer)
     }
     if (found === undefined) return section
     return {

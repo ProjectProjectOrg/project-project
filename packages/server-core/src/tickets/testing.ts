@@ -3,6 +3,8 @@ import {
   EPIC_SECTION_NONE,
   Group,
   matchesTicketQuery,
+  noDueSortValue,
+  statusPhaseLookup,
   NotFound,
   padNumericIdSort,
   paginateSorted,
@@ -587,6 +589,8 @@ export const ticketSortValue = (
       return document.title.toLowerCase()
     case "priority":
       return String(priorityOrdinal[document.priority]).padStart(2, "0")
+    case "due":
+      return document.due ?? noDueSortValue(query.sort.dir)
   }
   throw new Error("unsupported ticket sort key")
 }
@@ -621,11 +625,16 @@ export const matchingDocuments = (
         {
           ...document,
           estimate: document.estimate ?? null,
+          due: document.due ?? null,
           parent: document.parent ? { id: document.parent } : null
         },
         query,
-        userId(viewerId),
-        "points"
+        {
+          id: userId(viewerId),
+          estimation: "points",
+          phaseOf: statusPhaseLookup([]),
+          today: DateTime.formatIsoDateUtc(DateTime.nowUnsafe())
+        }
       )
   )
 }

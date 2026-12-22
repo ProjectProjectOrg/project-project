@@ -2,10 +2,8 @@ import {
   matchesTicketQuery,
   SPRINT_SECTION_UNSCHEDULED,
   sprintSectionKey,
-  statusPhaseLookup,
   summarizeEstimates,
   type EstimateSummary,
-  type EstimationMode,
   type StatusPhaseOf,
   type SprintSectionKey,
   type Ticket,
@@ -14,7 +12,7 @@ import {
   type TicketListQuery,
   type TicketSort,
   TicketStatus,
-  type UserId
+  type TicketViewer
 } from "@pp/shared"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -25,19 +23,12 @@ import { Api } from "@/api/Api"
 import { Keys, projectScope } from "@/api/keys"
 import { query } from "@/api/query"
 import { viewMutation } from "@/api/viewMutation"
-import { currentUserId } from "@/features/auth/atoms/auth"
-import {
-  projectEstimation,
-  projectRequest
-} from "@/features/projects/atoms/projects"
-import {
-  statusesFor,
-  statusesRequest
-} from "@/features/projects/atoms/projectStatuses"
+import { projectRequest } from "@/features/projects/atoms/projects"
 import {
   createInSprint,
   sprintAssignmentKeys
 } from "@/features/sprints/atoms/sprintList"
+import { createdTicketShows } from "@/features/sprints/lib/inlineCreate"
 import { ticketRowActions } from "@/features/tickets/atoms/markRowRelation"
 import {
   removeFromSections,
@@ -67,6 +58,7 @@ import {
   readLoadedPages,
   recordCreatedKey
 } from "./ticketRows"
+import { ticketViewer } from "./ticketViewer"
 
 export type SprintSectionsRequest = ReturnType<typeof sprintSectionsRequest>
 
@@ -98,11 +90,7 @@ export type SprintSectionsValue = Readonly<{
   total: number
   counts: TicketCounts
   sections: ReadonlyArray<SprintSectionValue>
-  viewer: Readonly<{
-    id: UserId | undefined
-    estimation: EstimationMode
-    phaseOf: StatusPhaseOf
-  }>
+  viewer: TicketViewer
 }>
 
 const groupIdFilter = (key: SprintSectionKey) =>
@@ -145,21 +133,6 @@ const pageQuery = (
     ]
   })
 
-const viewerOf = (get: Atom.AtomContext, req: SprintSectionsRequest) => {
-  const statuses = get(
-    statusesFor(statusesRequest(req.params.orgSlug, req.params.slug))
-  )
-  return {
-    id: get(currentUserId),
-    estimation: get(
-      projectEstimation(projectRequest(req.params.orgSlug, req.params.slug))
-    ),
-    phaseOf: statusPhaseLookup(
-      AsyncResult.isSuccess(statuses) ? statuses.value : []
-    )
-  }
-}
-
 const emptySprintSections = (viewer: SprintSectionsValue["viewer"]) => {
   const empty: SprintSectionsValue = {
     total: 0,
@@ -174,7 +147,9 @@ const sprintSectionsView = (req: SprintSectionsRequest) =>
   Atom.readable(
     (get) => {
       const base = get(snapshotQuery(req))
-      const viewer = viewerOf(get, req)
+      const viewer = get(
+        ticketViewer(projectRequest(req.params.orgSlug, req.params.slug))
+      )
       if (!AsyncResult.isSuccess(base)) {
         return AsyncResult.map(base, () => emptySprintSections(viewer))
       }
@@ -377,17 +352,10 @@ const patchRow = (
         matchesTicketQuery(
           found.ticket,
           { ...query, status: undefined },
-          value.viewer.id,
-          value.viewer.estimation
+          value.viewer
         )
       staysVisible =
-        !leaves &&
-        matchesTicketQuery(
-          found.ticket,
-          query,
-          value.viewer.id,
-          value.viewer.estimation
-        )
+        !leaves && matchesTicketQuery(found.ticket, query, value.viewer)
     }
     if (found === undefined || before === undefined) return section
     return {
@@ -563,12 +531,8 @@ const insertCreated = (
   const existing = value.sections.find((section) => section.key === key)
   const page = existing?.page ?? { items: [], nextCursor: null }
   const status = input.payload.status ?? TicketStatus.make("todo")
-  const row = placeholderRow(
-    input,
-    page.items,
-    status,
-    DateTime.toDate(DateTime.nowUnsafe())
-  )
+  const now = DateTime.toDate(DateTime.nowUnsafe())
+  const row = placeholderRow(input, page.items, status, now)
   const estimates = shiftEstimates(
     existing?.estimates ?? null,
     null,
@@ -581,15 +545,7 @@ const insertCreated = (
       section.key === key ? { ...section, estimates } : section
     )
   }
-  if (
-    !matchesTicketQuery(
-      row.ticket,
-      { ...req.query, status: undefined },
-      undefined,
-      input.prediction.estimation
-    )
-  )
-    return estimated
+  if (!createdTicketShows(req.query, input, now)) return estimated
   const isVisible =
     !req.query.status?.length || req.query.status.includes(status)
   const counts = {

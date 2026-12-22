@@ -77,7 +77,8 @@ const user: User = {
   settings: {
     avatarSource: null,
     editorPreference: "vscode",
-    chipColors: "flat"
+    chipColors: "flat",
+    timeZone: null
   },
   personalEverhour: {
     connected: false,

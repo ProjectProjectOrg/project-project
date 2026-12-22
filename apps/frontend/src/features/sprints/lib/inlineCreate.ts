@@ -1,6 +1,7 @@
 import {
   GroupId,
   matchesTicketQuery,
+  statusPhaseLookup,
   TicketId,
   TicketStatus,
   type TicketListQuery
@@ -11,6 +12,7 @@ import {
   predictedTicket,
   type QuickCreateInput
 } from "@/features/tickets/lib/ticketRows"
+import { isoDay } from "@/lib/isoDay"
 
 export const createdTicketShows = (
   query: TicketListQuery,
@@ -25,8 +27,12 @@ export const createdTicketShows = (
       now
     ),
     { ...query, status: undefined },
-    undefined,
-    input.prediction.estimation
+    {
+      id: undefined,
+      estimation: input.prediction.estimation,
+      phaseOf: statusPhaseLookup([]),
+      today: isoDay(now)
+    }
   )
 
 export const filtersBySprint = (query: TicketListQuery) =>

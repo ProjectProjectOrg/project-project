@@ -716,6 +716,7 @@ export const userSettings = pgTable(
     avatarSource: text("avatar_source").$type<AvatarSource>(),
     editorPreference: text("editor_preference").$type<EditorPreference>(),
     chipColors: text("chip_colors").$type<ChipColors>(),
+    timeZone: text("time_zone"),
     t3codePromptTemplate: text("t3code_prompt_template"),
     t3codeModelSelection: jsonb("t3code_model_selection").$type<
       Readonly<{

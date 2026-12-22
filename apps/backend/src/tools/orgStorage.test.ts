@@ -59,7 +59,8 @@ const user = Schema.decodeSync(User)({
   settings: {
     avatarSource: null,
     editorPreference: "vscode",
-    chipColors: "flat"
+    chipColors: "flat",
+    timeZone: null
   },
   personalEverhour: {
     connected: false,

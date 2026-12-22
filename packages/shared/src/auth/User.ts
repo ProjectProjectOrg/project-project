@@ -83,14 +83,18 @@ export type AvatarOption = typeof AvatarOption.Type
 export const UserSettings = Schema.Struct({
   avatarSource: Schema.NullOr(AvatarSource),
   editorPreference: EditorPreference,
-  chipColors: ChipColors
+  chipColors: ChipColors,
+  timeZone: Schema.NullOr(Schema.String)
 })
 export type UserSettings = typeof UserSettings.Type
 
 export const UpdateUserSettingsInput = Schema.Struct({
   avatarSource: Schema.optional(AvatarSource),
   editorPreference: Schema.optional(EditorPreference),
-  chipColors: Schema.optional(ChipColors)
+  chipColors: Schema.optional(ChipColors),
+  timeZone: Schema.optional(
+    Schema.String.pipe(Schema.check(Schema.isMaxLength(64)))
+  )
 })
 export type UpdateUserSettingsInput = typeof UpdateUserSettingsInput.Type
 

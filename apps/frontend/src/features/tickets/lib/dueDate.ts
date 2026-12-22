@@ -1,4 +1,4 @@
-import type { DueDate, Ticket } from "@pp/shared"
+import type { DueDate, DueFilterValue, Ticket } from "@pp/shared"
 import * as DateTime from "effect/DateTime"
 
 import { shortDateFormatter } from "@/features/sprints/lib/sprintDates"
@@ -8,6 +8,14 @@ import { perLocale } from "@/lib/perLocale"
 import { m } from "@/paraglide/messages"
 
 export type DueTicket = Pick<Ticket, "due" | "status" | "archivedAt">
+
+export const DUE_FILTER_LABELS = {
+  overdue: m.tickets_filters_due_overdue,
+  this_week: m.tickets_filters_due_this_week,
+  next_week: m.tickets_filters_due_next_week,
+  any: m.tickets_filters_due_any,
+  none: m.tickets_due_empty
+} satisfies Readonly<Record<DueFilterValue, () => string>>
 
 const withYear = perLocale(Intl.DateTimeFormat, {
   day: "numeric",

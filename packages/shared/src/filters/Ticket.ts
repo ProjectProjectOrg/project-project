@@ -19,7 +19,8 @@ export const SortKey = Schema.Literals([
   "updated",
   "title",
   "priority",
-  "estimate"
+  "estimate",
+  "due"
 ])
 export type SortKey = typeof SortKey.Type
 
@@ -46,8 +47,11 @@ export const NATURAL_SORT_DIR: Record<SortKey, SortDir> = {
   updated: "desc",
   title: "asc",
   priority: "desc",
-  estimate: "desc"
+  estimate: "desc",
+  due: "asc"
 }
+
+export const noDueSortValue = (dir: SortDir) => (dir === "asc" ? "none" : "0")
 
 export const AssigneeFilter = Schema.Union([
   Schema.Literals(["mine", "unassigned"]),
@@ -69,6 +73,15 @@ export type GroupIdFilter = typeof GroupIdFilter.Type
 
 export const ParentFilter = Schema.Union([Schema.Literal("none"), TicketId])
 export type ParentFilter = typeof ParentFilter.Type
+
+export const DueFilterValue = Schema.Literals([
+  "overdue",
+  "this_week",
+  "next_week",
+  "any",
+  "none"
+])
+export type DueFilterValue = typeof DueFilterValue.Type
 
 export const SubTicketsMode = Schema.Literals(["nested", "flat"])
 export type SubTicketsMode = typeof SubTicketsMode.Type
@@ -108,6 +121,10 @@ const TicketFilterFields = {
     description:
       "`none`, `any`, `stale` (estimated in a unit the project no longer uses) or t-shirt sizes."
   }),
+  due: Schema.optional(Schema.Array(DueFilterValue)).annotate({
+    description:
+      "`overdue` (before today, not finished or archived), `this_week`, `next_week` (Monday to Sunday), `any` or `none`. Judged on today in your own time zone."
+  }),
   parent: Schema.optional(Schema.Array(ParentFilter)).annotate({
     description: "Parent ticket ids, or `none` for tickets without one."
   }),
@@ -138,7 +155,7 @@ export const TicketListQuery = TicketFilter.pipe(
   Schema.fieldsAssign({
     sort: TicketSort.annotate({
       description:
-        "`{ key, dir }` with `key` one of `manual`, `id`, `created`, `updated`, `title`, `priority` or `estimate` and `dir` `asc` or `desc`. The default is `manual`: the project's hand-ranked order, top first."
+        "`{ key, dir }` with `key` one of `manual`, `id`, `created`, `updated`, `title`, `priority`, `estimate` or `due` and `dir` `asc` or `desc`. Tickets without a due date come last in both directions. The default is `manual`: the project's hand-ranked order, top first."
     }).pipe(
       Schema.withDecodingDefaultType(Effect.succeed(DEFAULT_TICKET_SORT))
     ),

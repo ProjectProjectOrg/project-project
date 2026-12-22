@@ -7,6 +7,7 @@ export type FilterDimension =
   | "sprint"
   | "epic"
   | "estimate"
+  | "due"
   | "archived"
   | "blocked"
   | "flagged"
@@ -18,6 +19,7 @@ const FILTER_KEYS: Readonly<Record<FilterDimension, keyof TicketFilter>> = {
   sprint: "groupId",
   epic: "parent",
   estimate: "estimate",
+  due: "due",
   archived: "archived",
   blocked: "blocked",
   flagged: "flagged"
@@ -48,8 +50,17 @@ export function filtersFor(
 ) {
   const scopeFilters: ReadonlyArray<FilterDimension> = groupId
     ? isBoard
-      ? ["flagged", "blocked", "type", "assignee", "epic", "tags"]
-      : ["flagged", "blocked", "archived", "type", "assignee", "epic", "tags"]
+      ? ["flagged", "blocked", "type", "assignee", "epic", "due", "tags"]
+      : [
+          "flagged",
+          "blocked",
+          "archived",
+          "type",
+          "assignee",
+          "epic",
+          "due",
+          "tags"
+        ]
     : [
         "flagged",
         "blocked",
@@ -58,6 +69,7 @@ export function filtersFor(
         "assignee",
         "sprint",
         "epic",
+        "due",
         "tags"
       ]
   return !hasEstimates

@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react"
 import {
+  DueFilterValue,
   sprintState,
   type AssigneeFilter,
   type EstimationMode,
@@ -24,6 +25,7 @@ import {
 } from "@pp/ui/dropdown-menu"
 import {
   Archive,
+  CalendarDays,
   CircleDot,
   Flag,
   Gauge,
@@ -70,6 +72,7 @@ import { TagMenuItem } from "@/features/tags/components/TagMenuItem"
 import { epicsRequest, projectEpics } from "@/features/tickets/atoms/epics"
 import { TypeGlyph } from "@/features/tickets/components/TypeGlyph"
 import { useTicketTypes } from "@/features/tickets/hooks/useTicketTypes"
+import { DUE_FILTER_LABELS } from "@/features/tickets/lib/dueDate"
 import {
   estimateFilterLabel,
   estimateFilterValues
@@ -473,6 +476,30 @@ function FilterEstimate({
   )
 }
 
+function FilterDue({
+  value,
+  onChange
+}: Readonly<{
+  value: TicketFilter["due"]
+  onChange: (value: TicketFilter["due"]) => void
+}>) {
+  return (
+    <FilterSubmenu
+      icon={CalendarDays}
+      label={m.tickets_view_options_property_due()}
+    >
+      <CheckboxOptions
+        selected={value}
+        onChange={onChange}
+        options={DueFilterValue.literals.map((option) => {
+          const label = DUE_FILTER_LABELS[option]()
+          return { value: option, label, content: text(label) }
+        })}
+      />
+    </FilterSubmenu>
+  )
+}
+
 function FilterSprint({
   value,
   onChange
@@ -687,6 +714,9 @@ function FilterChoices({
           onChange={(estimate) => onChange({ estimate })}
           estimation={estimation}
         />
+      )}
+      {filters.includes("due") && (
+        <FilterDue value={value.due} onChange={(due) => onChange({ due })} />
       )}
       {filters.includes("tags") && (
         <FilterTags

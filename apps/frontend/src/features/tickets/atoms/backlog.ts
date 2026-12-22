@@ -1,5 +1,4 @@
 import {
-  matchesTicketQuery,
   type BulkDeleteTicketsInput,
   type Ticket,
   type TicketCounts,
@@ -24,7 +23,8 @@ import {
 } from "@/features/sprints/atoms/sprintList"
 import {
   createdRowInPlace,
-  filtersBySprint
+  filtersBySprint,
+  createdTicketShows
 } from "@/features/sprints/lib/inlineCreate"
 import { ticketRowActions } from "@/features/tickets/atoms/markRowRelation"
 import {
@@ -388,21 +388,9 @@ const insertCreated = (
 ) => {
   const status = input.payload.status ?? TicketStatus.make("todo")
   const section = value.sections[status] ?? { items: [], nextCursor: null }
-  const row = placeholderRow(
-    input,
-    section.items,
-    status,
-    DateTime.toDate(DateTime.nowUnsafe())
-  )
-  if (
-    !matchesTicketQuery(
-      row.ticket,
-      { ...req.query, status: undefined },
-      undefined,
-      input.prediction.estimation
-    ) ||
-    filtersBySprint(req.query)
-  )
+  const now = DateTime.toDate(DateTime.nowUnsafe())
+  const row = placeholderRow(input, section.items, status, now)
+  if (!createdTicketShows(req.query, input, now) || filtersBySprint(req.query))
     return value
   return {
     counts: {

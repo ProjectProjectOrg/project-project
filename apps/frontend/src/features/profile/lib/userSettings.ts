@@ -17,7 +17,8 @@ export const applySettingsPatch = <U extends User>(
       avatarSource: patch.avatarSource ?? user.settings.avatarSource,
       editorPreference:
         patch.editorPreference ?? user.settings.editorPreference,
-      chipColors: patch.chipColors ?? user.settings.chipColors
+      chipColors: patch.chipColors ?? user.settings.chipColors,
+      timeZone: patch.timeZone ?? user.settings.timeZone
     }
   } satisfies U
 }

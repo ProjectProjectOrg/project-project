@@ -1,5 +1,4 @@
 import {
-  matchesTicketQuery,
   type EpicSectionKey,
   type Ticket,
   type TicketId,
@@ -14,11 +13,8 @@ import { Api } from "@/api/Api"
 import { Keys, projectScope } from "@/api/keys"
 import { query } from "@/api/query"
 import { viewMutation } from "@/api/viewMutation"
-import { currentUserId } from "@/features/auth/atoms/auth"
-import {
-  projectEstimation,
-  projectRequest
-} from "@/features/projects/atoms/projects"
+import { projectRequest } from "@/features/projects/atoms/projects"
+import { createdTicketShows } from "@/features/sprints/lib/inlineCreate"
 import { ticketRowActions } from "@/features/tickets/atoms/markRowRelation"
 import type { ParentGrouping } from "@/features/tickets/lib/backlogGrouping"
 import {
@@ -50,6 +46,7 @@ import {
   readLoadedPages,
   recordCreatedKey
 } from "./ticketRows"
+import { ticketViewer } from "./ticketViewer"
 
 export type EpicSectionsRequest = ReturnType<typeof epicSectionsRequest>
 
@@ -107,13 +104,6 @@ const pageQuery = (
     ]
   })
 
-const viewerOf = (get: Atom.AtomContext, req: EpicSectionsRequest) => ({
-  id: get(currentUserId),
-  estimation: get(
-    projectEstimation(projectRequest(req.params.orgSlug, req.params.slug))
-  )
-})
-
 const emptyEpicSections = (viewer: EpicSectionsValue["viewer"]) => {
   const empty: EpicSectionsValue = {
     total: 0,
@@ -128,7 +118,9 @@ const epicSectionsView = (req: EpicSectionsRequest) =>
   Atom.readable(
     (get) => {
       const base = get(snapshotQuery(req))
-      const viewer = viewerOf(get, req)
+      const viewer = get(
+        ticketViewer(projectRequest(req.params.orgSlug, req.params.slug))
+      )
       if (!AsyncResult.isSuccess(base)) {
         return AsyncResult.map(base, () => emptyEpicSections(viewer))
       }
@@ -286,21 +278,9 @@ const insertCreated = (
   const existing = value.sections.find((section) => section.key === key)
   if (existing === undefined) return value
   const status = input.payload.status ?? TicketStatus.make("todo")
-  const row = placeholderRow(
-    input,
-    existing.page.items,
-    status,
-    DateTime.toDate(DateTime.nowUnsafe())
-  )
-  if (
-    !matchesTicketQuery(
-      row.ticket,
-      { ...req.query, status: undefined },
-      undefined,
-      input.prediction.estimation
-    )
-  )
-    return value
+  const now = DateTime.toDate(DateTime.nowUnsafe())
+  const row = placeholderRow(input, existing.page.items, status, now)
+  if (!createdTicketShows(req.query, input, now)) return value
   const counts = {
     total: value.counts.total + 1,
     byStatus: {

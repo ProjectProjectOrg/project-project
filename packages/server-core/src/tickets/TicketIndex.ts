@@ -7,7 +7,8 @@ import {
   projectStatus,
   ticketBranch,
   ticketIndex,
-  ticketRelationIndex
+  ticketRelationIndex,
+  userSettings
 } from "@pp/db/schema"
 import {
   type ChecksStatus,
@@ -33,7 +34,9 @@ import {
   TicketLinks,
   TicketRank,
   tryDecodeCursor,
+  type DueFilterValue,
   type EstimateFilterValue,
+  noDueSortValue,
   type TicketCountQuery,
   type TicketFilter,
   type TicketListQuery,
@@ -662,6 +665,29 @@ const estimateFilterCondition = (value: EstimateFilterValue) => {
   }
 }
 
+const viewerToday = (viewerId: string) =>
+  drizzleSql`(now() at time zone coalesce((select ${userSettings.timeZone} from ${userSettings} where ${userSettings.userId} = ${viewerId}), 'UTC'))::date`
+
+const dueInWeek = (viewerId: string, weeksLater: number) => {
+  const monday = drizzleSql`date_trunc('week', ${viewerToday(viewerId)}::timestamp)::date`
+  return drizzleSql`(${ticketIndex.due} >= ${monday} + ${7 * weeksLater}::int and ${ticketIndex.due} < ${monday} + ${7 * (weeksLater + 1)}::int)`
+}
+
+const dueFilterCondition = (value: DueFilterValue, viewerId: string) => {
+  switch (value) {
+    case "overdue":
+      return drizzleSql`(${ticketIndex.due} < ${viewerToday(viewerId)} and ${ticketIndex.archivedAt} is null and not ${finishedStatus(parentRow)})`
+    case "this_week":
+      return dueInWeek(viewerId, 0)
+    case "next_week":
+      return dueInWeek(viewerId, 1)
+    case "any":
+      return isNotNull(ticketIndex.due)
+    case "none":
+      return isNull(ticketIndex.due)
+  }
+}
+
 export const ticketSortExpression = (sort: TicketSort) => {
   switch (sort.key) {
     case "manual":
@@ -678,6 +704,8 @@ export const ticketSortExpression = (sort: TicketSort) => {
       return ticketPrioritySortExpression
     case "estimate":
       return ticketEstimateSortExpression
+    case "due":
+      return drizzleSql<string>`coalesce(to_char(${ticketIndex.due}, 'YYYY-MM-DD'), ${noDueSortValue(sort.dir)}::text) collate "C"`
   }
   throw new Error("unsupported ticket sort key")
 }
@@ -1126,6 +1154,15 @@ const ticketWhereConditions = (
   if (filter?.estimate !== undefined) {
     conditions.push(
       or(...filter.estimate.map(estimateFilterCondition)) ?? drizzleSql`false`
+    )
+  }
+  if (filter?.due !== undefined) {
+    conditions.push(
+      or(
+        ...filter.due.map((value) =>
+          dueFilterCondition(value, options.viewerId)
+        )
+      ) ?? drizzleSql`false`
     )
   }
   const search = searchCondition(query.q)

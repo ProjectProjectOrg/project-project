@@ -6,6 +6,10 @@ import { it } from "@effect/vitest"
 import { DbLive, PgLive } from "@pp/db"
 import {
   CommentId,
+  DueFilterValue,
+  matchesTicketQuery,
+  statusPhaseLookup,
+  type TicketViewer,
   GroupId,
   UserId,
   encodeCursor,
@@ -2393,6 +2397,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
           title: "ab 1",
           priority: "med",
           estimate: { unit: "points", value: 13 },
+          due: "2026-03-02",
           createdAt: earlier,
           updatedAt: later
         }),
@@ -2400,6 +2405,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
           title: "ab",
           priority: "med",
           estimate: { unit: "points", value: 3 },
+          due: "2026-03-01",
           createdAt: earlier,
           updatedAt: later
         }),
@@ -2447,7 +2453,9 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
         { key: "priority", dir: "asc" },
         { key: "priority", dir: "desc" },
         { key: "estimate", dir: "asc" },
-        { key: "estimate", dir: "desc" }
+        { key: "estimate", dir: "desc" },
+        { key: "due", dir: "asc" },
+        { key: "due", dir: "desc" }
       ]
 
       yield* Effect.forEach(sorts, (sort) =>
@@ -2491,6 +2499,17 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
             })
           }
           expect(walked).toEqual(rows.map((row) => row.entry.id))
+          if (sort.key === "due") {
+            expect(rows.map((row) => row.entry.due)).toEqual([
+              ...(sort.dir === "asc"
+                ? ["2026-03-01", "2026-03-02"]
+                : ["2026-03-02", "2026-03-01"]),
+              null,
+              null,
+              null,
+              null
+            ])
+          }
         })
       )
     }).pipe(Effect.provide(TestLayer))
@@ -2608,6 +2627,110 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
         Object.fromEntries(listed.map((entry) => [entry.id, entry.due]))
       ).toEqual({ "T-1": "2027-02-12", "T-2": null })
       expect(touched.map(({ entry }) => entry.due)).toEqual(["2027-02-12"])
+    }).pipe(Effect.provide(TestLayer))
+  )
+
+  it.effect("judges due filters on the viewer's own day", () =>
+    Effect.gen(function* () {
+      const suffix = randomUUID()
+      const name = `ticket-index-due-filter-${suffix}`
+      const projectId = randomUUID()
+      const viewers = [
+        { id: `east-${suffix}`, timeZone: "Pacific/Kiritimati" },
+        { id: `west-${suffix}`, timeZone: "Pacific/Pago_Pago" },
+        { id: `unknown-${suffix}`, timeZone: null }
+      ]
+      yield* withClient(async (client) => {
+        await client.query(
+          `insert into organization (id, name, slug, created_at)
+               values ($1, $1, $1, now())`,
+          [name]
+        )
+        await client.query(
+          `insert into project_index
+                 (id, slug, organization_id, key, name, icon, color, created_by, created_at)
+               values ($1, $2, $2, 'T', $2, 'folder', 'blue', 'test-user', now())`,
+          [projectId, name]
+        )
+        for (const { id, timeZone } of viewers) {
+          await client.query(
+            `insert into "user" (id, name, email, email_verified, created_at, updated_at)
+                 values ($1, $1, $1, true, now(), now())`,
+            [id]
+          )
+          await client.query(
+            "insert into user_settings (user_id, time_zone) values ($1, $2)",
+            [id, timeZone]
+          )
+        }
+        await client.query(
+          `insert into project_status (project_id, slug, label, icon, color, phase, order_key, created_by)
+               values ($1, 'shipped', 'Shipped', 'circle-check', 'green', 'finished', 'a0', $2)`,
+          [projectId, viewers[0].id]
+        )
+      })
+      yield* Effect.addFinalizer(() =>
+        withClient(async (client) => {
+          await client.query("delete from organization where id = $1", [name])
+          await client.query('delete from "user" where id = any($1)', [
+            viewers.map(({ id }) => id)
+          ])
+        })
+      )
+
+      const index = yield* TicketIndex.TicketIndex
+      const project = yield* index.projectFor(name, name)
+      const today = DateTime.nowUnsafe()
+      const statuses = ["todo", "done", "shipped"]
+      yield* Effect.forEach(
+        Array.from({ length: 30 }, (_, day) => day - 12),
+        (days, position) =>
+          index.upsertTicket(
+            project,
+            indexedDocument(`T-${position + 1}`, {
+              status: ticketStatus(statuses[position % 4] ?? "todo"),
+              due: DateTime.formatIsoDateUtc(DateTime.add(today, { days }))
+            })
+          )
+      )
+      yield* index.upsertTicket(project, indexedDocument("T-31"))
+      yield* index.upsertTicket(
+        project,
+        indexedDocument("T-32", {
+          due: "2020-01-01",
+          archivedAt: isoDate("2026-01-01T00:00:00.000Z")
+        })
+      )
+      const entries = yield* index.list(project)
+
+      for (const { id, timeZone } of viewers) {
+        const viewer = {
+          id: userIdSchema(id),
+          estimation: "off",
+          phaseOf: statusPhaseLookup([{ slug: "shipped", phase: "finished" }]),
+          today: new Intl.DateTimeFormat("sv-SE", {
+            timeZone: timeZone ?? "UTC"
+          }).format(DateTime.toDate(today))
+        } satisfies TicketViewer
+        for (const value of DueFilterValue.literals) {
+          for (const archived of [false, true]) {
+            const query = { due: [value], archived }
+            const rows = yield* index.query(
+              project,
+              { sort: { key: "id", dir: "asc" }, ...query },
+              { viewerId: id, limit: 100 }
+            )
+            expect(
+              rows.map((row) => row.entry.id),
+              `${value} in ${timeZone}`
+            ).toEqual(
+              entries
+                .filter((entry) => matchesTicketQuery(entry, query, viewer))
+                .map((entry) => entry.id)
+            )
+          }
+        }
+      }
     }).pipe(Effect.provide(TestLayer))
   )
 

@@ -205,6 +205,9 @@ const COMMAND_PAGES: Readonly<
   "filter:estimate": (props) => (
     <ViewFilterDimensionPage {...props} dimension="estimate" />
   ),
+  "filter:due": (props) => (
+    <ViewFilterDimensionPage {...props} dimension="due" />
+  ),
   "filter:tags": (props) => (
     <ViewFilterDimensionPage {...props} dimension="tags" />
   ),

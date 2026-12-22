@@ -10,11 +10,7 @@ import type { BacklogGrouping } from "@pp/shared"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
-import { currentUserId } from "@/features/auth/atoms/auth"
-import {
-  projectEstimation,
-  projectRequest
-} from "@/features/projects/atoms/projects"
+import { projectRequest } from "@/features/projects/atoms/projects"
 import {
   boardRequest,
   sprintBoard,
@@ -32,6 +28,7 @@ import {
   sprintSectionsRequest,
   type SprintSectionsRequest
 } from "./sprintSections"
+import { ticketViewer } from "./ticketViewer"
 
 export type ViewCountsSource = Readonly<{
   orgSlug: string
@@ -72,15 +69,12 @@ const sprintBoardCounts = Atom.family(
       ...filter
     } = query
     return Atom.make((get) => {
-      const viewerId = get(currentUserId)
-      const estimation = get(
-        projectEstimation(projectRequest(req.params.orgSlug, req.params.slug))
+      const viewer = get(
+        ticketViewer(projectRequest(req.params.orgSlug, req.params.slug))
       )
       return AsyncResult.map(get(sprintBoard(req)), ({ tickets }) =>
         countTickets(
-          tickets.filter((ticket) =>
-            matchesTicketQuery(ticket, filter, viewerId, estimation)
-          )
+          tickets.filter((ticket) => matchesTicketQuery(ticket, filter, viewer))
         )
       )
     })

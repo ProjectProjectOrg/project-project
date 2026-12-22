@@ -1,8 +1,9 @@
 import { useAtomValue } from "@effect/atom-react"
-import type { TicketFilter } from "@pp/shared"
+import { DueFilterValue, type TicketFilter } from "@pp/shared"
 import { blockIconComponent } from "@pp/ui/editor/blocks/block-icons"
 import {
   Archive,
+  CalendarDays,
   Flag,
   Gauge,
   Layers,
@@ -32,6 +33,7 @@ import { epicsRequest, projectEpics } from "@/features/tickets/atoms/epics"
 import type { FilterDimension } from "@/features/tickets/components/ticket-list/toolbar/model"
 import { NoTypeIcon } from "@/features/tickets/components/TypeGlyph"
 import { useTicketTypes } from "@/features/tickets/hooks/useTicketTypes"
+import { DUE_FILTER_LABELS } from "@/features/tickets/lib/dueDate"
 import {
   estimateFilterLabel,
   estimateFilterValues
@@ -67,6 +69,7 @@ export const FILTER_DIMENSION_META: Readonly<
   sprint: { label: m.tickets_filters_section_sprint, icon: Timer },
   epic: { label: m.tickets_filters_section_epic, icon: Layers },
   estimate: { label: m.tickets_filters_section_estimate, icon: Gauge },
+  due: { label: m.tickets_view_options_property_due, icon: CalendarDays },
   tags: { label: m.tickets_filters_section_tags, icon: Tag }
 }
 
@@ -189,6 +192,12 @@ export function useFilterOptions(
           choice: { dimension, value },
           label: estimateFilterLabel(value),
           icon: Gauge
+        })) satisfies ReadonlyArray<Draft>
+      case "due":
+        return DueFilterValue.literals.map((value) => ({
+          choice: { dimension, value },
+          label: DUE_FILTER_LABELS[value](),
+          icon: CalendarDays
         })) satisfies ReadonlyArray<Draft>
       case "tags":
         return tags.map((tag) => ({

@@ -31,7 +31,7 @@ import {
   type InviteMemberInput
 } from "@pp/shared"
 import { APIError } from "better-auth/api"
-import { and, eq, inArray, isNull } from "drizzle-orm"
+import { and, eq, inArray, isNull, sql } from "drizzle-orm"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -341,7 +341,8 @@ export const BetterAuthLive = Layer.effect(
           columns: {
             avatarSource: true,
             editorPreference: true,
-            chipColors: true
+            chipColors: true,
+            timeZone: true
           },
           where: { userId }
         })
@@ -349,7 +350,8 @@ export const BetterAuthLive = Layer.effect(
       return yield* decodeUserSettings({
         avatarSource: row?.avatarSource ?? null,
         editorPreference: row?.editorPreference ?? defaultEditorPreference,
-        chipColors: row?.chipColors ?? defaultChipColors
+        chipColors: row?.chipColors ?? defaultChipColors,
+        timeZone: row?.timeZone ?? null
       }).pipe(Effect.orDie)
     })
 
@@ -416,15 +418,13 @@ export const BetterAuthLive = Layer.effect(
         return yield* new AvatarSourceUnavailable({ source: avatarSource })
       }
       const changes = {
-        ...(input.avatarSource === undefined
-          ? {}
-          : { avatarSource: input.avatarSource }),
-        ...(input.editorPreference === undefined
-          ? {}
-          : { editorPreference: input.editorPreference }),
-        ...(input.chipColors === undefined
-          ? {}
-          : { chipColors: input.chipColors })
+        avatarSource: input.avatarSource,
+        editorPreference: input.editorPreference,
+        chipColors: input.chipColors,
+        timeZone:
+          input.timeZone === undefined
+            ? undefined
+            : sql`(select name from pg_timezone_names where name = ${input.timeZone})`
       }
       const updatedAt = DateTime.toDate(yield* DateTime.now)
       yield* attempt(() =>

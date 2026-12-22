@@ -29,7 +29,8 @@ export const testUser = (id: string) =>
     settings: {
       avatarSource: null,
       editorPreference: "github",
-      chipColors: "flat"
+      chipColors: "flat",
+      timeZone: null
     },
     personalEverhour: {
       connected: false,
