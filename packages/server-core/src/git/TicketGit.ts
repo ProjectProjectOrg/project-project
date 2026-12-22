@@ -63,7 +63,8 @@ import {
   planClosingBranchLinks,
   planAutomaticStacks,
   planStackPullRequests,
-  planTicketGitStates
+  planTicketGitStates,
+  stackPullRequest
 } from "./statePlanner"
 import { snapshotBranches, snapshotsOf, storedGitState } from "./storedGitState"
 import { SYNC_PRIORITY, type TicketLoad } from "./syncSchedule"
@@ -779,14 +780,12 @@ const make = Effect.gen(function* () {
         const layer: TicketBranchEntry =
           pr === undefined
             ? { branch: input.name }
-            : stackLayerFor({
-                branch: input.name,
-                base: pr.baseRefName,
-                number: pr.number,
-                state: pr.state,
-                draft: pr.draft,
-                landed: pr.baseRefName === projectGithub.defaultBaseBranch
-              })
+            : stackLayerFor(
+                stackPullRequest(input.name, pr, {
+                  ...snapshot,
+                  defaultBranch: projectGithub.defaultBaseBranch
+                })
+              )
         const next = yield* withRepositoryBranchLock(
           projectGithub.repoId,
           Effect.gen(function* () {

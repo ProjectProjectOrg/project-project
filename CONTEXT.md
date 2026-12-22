@@ -137,7 +137,7 @@ One GitHub App installed on one GitHub account. It grants access to that account
 A GitHub repository a project is connected to through an installation. A project can connect several; the first is its **default repository**. A repository is connected to at most one project per organization.
 
 **Linked branch**:
-A branch recorded on a ticket, with its base, PR number, PR state and whether it has **landed** (merged into the default branch). A ticket's branches all live in one connected repository.
+A branch recorded on a ticket, with its base, PR number, PR state and whether it has **landed** (merged into the default branch, directly, through its base's later merge or as part of a GitHub stack). A ticket's branches all live in one connected repository.
 
 **Stack** / **stack layer**:
 A chain of branches where each one's base is the branch before it. Each branch in the chain is a layer; a ticket's own branch is the bottom layer.
