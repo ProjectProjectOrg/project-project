@@ -276,8 +276,10 @@ export function ListHoverScope({
     <div
       ref={ref}
       data-slot="list-hover-scope"
-      onMouseEnter={() => {
+      onMouseEnter={(event) => {
         if (!targetRow.current) sessionRef.current += 1
+        point.current = { x: event.clientX, y: event.clientY }
+        schedule()
       }}
       onMouseMove={(event) => {
         // Menus and cards opened from a row are portaled, but React still
