@@ -1112,7 +1112,7 @@ type CalendarProps = Readonly<
     | Readonly<{
         mode: "single"
         selected?: Date
-        onSelect: (date: Date | undefined) => void
+        onSelect: (date: Date) => void
       }>
     | Readonly<{
         mode: "range"
@@ -1202,8 +1202,9 @@ function Calendar(props: CalendarProps) {
           <DayPicker
             {...shared}
             mode="single"
+            required
             selected={props.selected}
-            onSelect={(next: Date | undefined) => props.onSelect(next)}
+            onSelect={(next: Date) => props.onSelect(next)}
           />
         )}
       </div>

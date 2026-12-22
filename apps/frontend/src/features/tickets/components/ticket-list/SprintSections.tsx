@@ -57,6 +57,7 @@ import { m } from "@/paraglide/messages"
 import { useListRowAutoScroll } from "./ListRowDrag"
 import { sprintCollapseKey, useCollapsedInRecord } from "./sectionCollapse"
 import { SectionList, TicketPagination } from "./SectionList"
+import { queryHasActiveFilter } from "./toolbar/model"
 
 const defaultCreateStatus = Schema.decodeSync(TicketStatus)("todo")
 const EMPTY_PAGE: TicketRowPage = { items: [], nextCursor: null }
@@ -69,22 +70,6 @@ type Props = Readonly<{
   onQueryChange: (query: TicketListQuery) => void
   members: ReadonlyArray<Member>
 }>
-
-export const queryHasActiveFilter = (query: TicketListQuery) =>
-  (query.q !== undefined && query.q.length > 0) ||
-  (query.status?.length ?? 0) > 0 ||
-  (query.type?.length ?? 0) > 0 ||
-  (query.assignee?.length ?? 0) > 0 ||
-  (query.tags?.length ?? 0) > 0 ||
-  (query.groupId?.length ?? 0) > 0 ||
-  (query.estimate?.length ?? 0) > 0 ||
-  (query.parent?.length ?? 0) > 0 ||
-  query.blocked !== undefined ||
-  query.flagged !== undefined ||
-  query.hasBranch !== undefined ||
-  query.hasPr !== undefined ||
-  query.updatedAfter !== undefined ||
-  query.archived !== undefined
 
 export function SprintSections(props: Props) {
   const { orgSlug, slug } = useProjectRoute()

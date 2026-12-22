@@ -1,4 +1,4 @@
-import type { GroupId, TicketFilter } from "@pp/shared"
+import type { GroupId, TicketFilter, TicketListQuery } from "@pp/shared"
 
 export type FilterDimension =
   | "type"
@@ -34,6 +34,20 @@ export function activeFilterCount(
     return Array.isArray(value) ? value.length > 0 : value === true
   }).length
 }
+
+export const queryHasActiveFilter = ({
+  sort: _sort,
+  cursor: _cursor,
+  subTickets: _subTickets,
+  excludeType: _excludeType,
+  ...filters
+}: TicketListQuery) =>
+  Object.values(filters).some(
+    (value) =>
+      value !== undefined &&
+      value !== "" &&
+      !(Array.isArray(value) && value.length === 0)
+  )
 
 export function clearedFilters(dimensions: ReadonlyArray<FilterDimension>) {
   return Object.fromEntries(

@@ -8,6 +8,7 @@ import { ErrorPage } from "@/components/shell/ErrorPage"
 import { NotFoundPage } from "@/components/shell/NotFoundPage"
 import { orgDetail, orgRequest } from "@/features/organizations/atoms/orgs"
 import { DeletedOrgPage } from "@/features/organizations/components/DeletedOrgPage"
+import { useSaveTimeZone } from "@/features/profile/hooks/useSaveTimeZone"
 import { TicketActionFailures } from "@/features/tickets/components/TicketActionFailures"
 
 // Gates everything under an org, in the app and in its settings, on the
@@ -15,6 +16,7 @@ import { TicketActionFailures } from "@/features/tickets/components/TicketAction
 export function OrgLayout({ orgSlug }: Readonly<{ orgSlug: string }>) {
   const result = useAtomValue(orgDetail(orgRequest(orgSlug)))
   const refresh = useAtomRefresh(orgDetail(orgRequest(orgSlug)))
+  useSaveTimeZone(orgSlug)
 
   return Result.matchWithError(result, {
     onInitial: () => <DitherShell animated>{null}</DitherShell>,
