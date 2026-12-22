@@ -23,6 +23,7 @@ const nextDay = DateTime.toDate(DateTime.makeUnsafe(86_400_000))
 type Live = {
   role: Role | null
   signedIn: boolean
+  stalled: boolean
   joined: boolean
 }
 
@@ -30,6 +31,7 @@ const openRoom = Effect.gen(function* () {
   const live: Live = {
     role: "developer",
     signedIn: true,
+    stalled: false,
     joined: false
   }
   const received: Array<Uint8Array> = []
@@ -78,9 +80,11 @@ const openRoom = Effect.gen(function* () {
         Layer.mock(Access.Access, {
           project: () =>
             Effect.suspend(() =>
-              live.role === null
-                ? Effect.fail(new NotFound())
-                : Effect.succeed(projectScope("member", live.role))
+              live.stalled
+                ? Effect.never
+                : live.role === null
+                  ? Effect.fail(new NotFound())
+                  : Effect.succeed(projectScope("member", live.role))
             )
         }),
         Layer.mock(TicketEvents, { revalidating }),
@@ -127,7 +131,8 @@ describe("docRoomRoute", () => {
   it.effect.each([
     { reason: "removed from the project", change: { role: null } },
     { reason: "made a read-only client", change: { role: "client" } },
-    { reason: "signed out", change: { signedIn: false } }
+    { reason: "signed out", change: { signedIn: false } },
+    { reason: "impossible to check", change: { stalled: true } }
   ] as const)(
     "closes the room of an idle member who was $reason",
     ({ change }) =>

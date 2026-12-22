@@ -24,6 +24,12 @@ const ROOM_URL =
 const decodeUserId = Schema.decodeSync(UserId)
 const decodeDocId = Schema.decodeUnknownOption(DocId)
 
+const stillTrue = <E, R>(check: Effect.Effect<boolean, E, R>) =>
+  check.pipe(
+    Effect.timeout("5 seconds"),
+    Effect.orElseSucceed(() => false)
+  )
+
 const refuse = (status: number) => HttpServerResponse.empty({ status })
 
 // @effect-diagnostics-next-line unstableApiUsage:off
@@ -66,21 +72,25 @@ export const docRoomRoute = Effect.gen(function* () {
   const events = yield* TicketEvents
   const stillSignedIn = yield* events.revalidating(
     ["doc-session", session.session.id, user.id].join("/"),
-    Effect.map(
-      currentSession,
-      (current) =>
-        current?.session.id === session.session.id &&
-        current.user.id === session.user.id
+    stillTrue(
+      Effect.map(
+        currentSession,
+        (current) =>
+          current?.session.id === session.session.id &&
+          current.user.id === session.user.id
+      )
     )
   )
   const stillAllowed = yield* events.revalidating(
     ["docs", session.session.id, scope.projectId, canWrite].join("/"),
-    Effect.map(
-      currentScope,
-      (current) =>
-        current?.projectId === scope.projectId &&
-        current.permissions.can({ docs: ["read"] }) &&
-        current.permissions.can({ docs: ["write"] }) === canWrite
+    stillTrue(
+      Effect.map(
+        currentScope,
+        (current) =>
+          current?.projectId === scope.projectId &&
+          current.permissions.can({ docs: ["read"] }) &&
+          current.permissions.can({ docs: ["write"] }) === canWrite
+      )
     )
   )
   const authorized = Effect.gen(function* () {
