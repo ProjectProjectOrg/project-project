@@ -20,6 +20,7 @@ import {
   NO_TYPE_FILTER,
   ESTIMATE_SIZES,
   EPIC_SECTION_NONE,
+  type DueDate,
   Estimate,
   GroupId,
   estimateRank,
@@ -146,6 +147,7 @@ export type TicketIndexEntry = Readonly<{
   priority: TicketPriority
   rank: TicketRank
   estimate: Estimate | null
+  due: DueDate | null
   tags: ReadonlyArray<TagName>
   repoId: string | null
   branch: string | null
@@ -535,6 +537,7 @@ export const ticketIndexRowFor = (
   rank: document.rank,
   estimateUnit: document.estimate?.unit ?? null,
   estimateValue: document.estimate ? estimateRank(document.estimate) : null,
+  due: document.due ?? null,
   tags: [...document.tags],
   assignees: [...document.assignees],
   parent: document.parent ?? null,
@@ -1182,6 +1185,7 @@ const make = Effect.gen(function* () {
     priority: row.priority,
     rank: TicketRank.make(row.rank),
     estimate: estimateFromIndex(row.estimateUnit, row.estimateValue),
+    due: row.due,
     tags: row.tags.map((tag) => makeTagName(tag)),
     repoId: row.repoId,
     branch: row.branch,
@@ -2095,6 +2099,7 @@ const make = Effect.gen(function* () {
     t.rank,
     t.estimate_unit as "estimateUnit",
     t.estimate_value as "estimateValue",
+    t.due::text as "due",
     t.tags,
     t.assignees,
     t.parent,

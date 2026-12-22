@@ -1,6 +1,7 @@
 import type {
   ActivityCause,
   AgentStartError,
+  DueDate,
   RelationSide,
   Estimate,
   GroupKind,
@@ -10,10 +11,13 @@ import type {
   TypeKey
 } from "@pp/shared"
 import * as Data from "effect/Data"
+import * as DateTime from "effect/DateTime"
 import * as Match from "effect/Match"
 
 import { ActivityItem } from "@/features/tickets/lib/activityGroups"
 import { formatEstimate } from "@/features/tickets/lib/estimateMeta"
+import { dateLocale } from "@/lib/dateLocale"
+import { perLocale } from "@/lib/perLocale"
 import { m } from "@/paraglide/messages"
 
 export type ActivityLiteralIcon =
@@ -85,6 +89,23 @@ const estimateValue = (estimate: Estimate | null) =>
         : formatEstimate(estimate)
   })
 
+const dueFormat = perLocale(Intl.DateTimeFormat, {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC"
+})
+
+const dueValue = (due: DueDate | null) =>
+  ActivityValue.text({
+    text:
+      due === null
+        ? m.tickets_activity_due_none()
+        : dueFormat(dateLocale()).format(
+            DateTime.toDate(DateTime.makeUnsafe(due))
+          )
+  })
+
 const listLines = (
   added: ReadonlyArray<string>,
   removed: ReadonlyArray<string>,
@@ -151,6 +172,14 @@ const changeBodies = (change: TicketActivityChange) => {
           m.tickets_activity_field_estimate(),
           estimateValue(change.from),
           estimateValue(change.to)
+        )
+      ]
+    case "due_changed":
+      return [
+        field(
+          m.tickets_activity_field_due(),
+          dueValue(change.from),
+          dueValue(change.to)
         )
       ]
     case "assignees_changed":

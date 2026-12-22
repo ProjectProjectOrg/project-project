@@ -814,7 +814,8 @@ const make = Effect.gen(function* () {
     yield* requireTicketChange({
       content: false,
       status: input.status !== undefined && input.status !== DEFAULT_STATUS,
-      assignees: (input.assignees ?? []).length > 0
+      assignees: (input.assignees ?? []).length > 0,
+      due: input.due !== undefined && input.due !== null
     })
     const type = input.type ?? null
     const [, startsAgents, , expansion, projectKey, view] = yield* Effect.all(
@@ -865,6 +866,7 @@ const make = Effect.gen(function* () {
         priority: input.priority ?? expansion?.priority ?? "med",
         rank,
         ...(input.estimate ? { estimate: input.estimate } : {}),
+        ...(input.due ? { due: input.due } : {}),
         tags: [...tags],
         branch: null,
         pr: null,
@@ -1335,6 +1337,7 @@ const make = Effect.gen(function* () {
                     type: result.type,
                     priority: result.priority,
                     rank: ranks[index],
+                    due: original.due,
                     tags: original.tags,
                     branch: null,
                     branchAutoLinkDisabled: true,

@@ -215,6 +215,7 @@ export const predictedTicket = (
     priority: input.prediction.priority ?? "med",
     rank: PREDICTED_TOP_RANK,
     estimate: null,
+    due: null,
     flag: null,
     tags: input.prediction.tags ?? [],
     branch: null,

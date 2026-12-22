@@ -69,6 +69,7 @@ export const applyTicketPatch = (
       patch.estimate === undefined
         ? existing.estimate
         : (patch.estimate ?? undefined),
+    due: patch.due === undefined ? existing.due : (patch.due ?? undefined),
     tags:
       patch.tags === undefined
         ? existing.tags
@@ -108,11 +109,12 @@ export const fieldChangesOf = (
     listChanged(next.blockedBy ?? [], existing.blockedBy ?? []) ||
     listChanged(next.relatedTo ?? [], existing.relatedTo ?? []),
   status: next.status !== existing.status,
-  assignees: listChanged(next.assignees, existing.assignees)
+  assignees: listChanged(next.assignees, existing.assignees),
+  due: next.due !== existing.due
 })
 
 export const isUnchanged = (change: TicketPolicy.Change) =>
-  !change.content && !change.status && !change.assignees
+  !change.content && !change.status && !change.assignees && !change.due
 
 export const ticketChangeOf = (
   existing: TicketDocs.TicketDocument,
@@ -125,11 +127,12 @@ export const ticketChangeOf = (
 export const batchChangeOf = (changes: ReadonlyArray<TicketPolicy.Change>) => {
   const changed = changes.filter((change) => !isUnchanged(change))
   return changed.length === 0
-    ? { content: true, status: false, assignees: false }
+    ? { content: true, status: false, assignees: false, due: false }
     : {
         content: changed.some((change) => change.content === true),
         status: changed.some((change) => change.status === true),
-        assignees: changed.some((change) => change.assignees === true)
+        assignees: changed.some((change) => change.assignees === true),
+        due: changed.some((change) => change.due === true)
       }
 }
 
@@ -149,6 +152,7 @@ const patchableKeys = [
   "priority",
   "parent",
   "estimate",
+  "due",
   "tags",
   "assignees",
   "body",
@@ -202,6 +206,7 @@ export const revertTicketPatch = (
     priority: pick("priority"),
     parent: pick("parent"),
     estimate: pick("estimate"),
+    due: pick("due"),
     tags: pick("tags"),
     assignees: pick("assignees"),
     body: pick("body"),
@@ -245,6 +250,7 @@ export const rebaseTicketPatch = (
     priority: pick("priority"),
     parent: pick("parent"),
     estimate: pick("estimate"),
+    due: pick("due"),
     tags: pick("tags"),
     assignees: pick("assignees"),
     body: pick("body"),

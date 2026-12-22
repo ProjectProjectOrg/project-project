@@ -234,6 +234,7 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
           tags: [tagName("ui"), tagName("inbox-only")],
           assignees: [userId, outsiderId],
           estimate: { unit: "points", value: 3 },
+          due: "2027-02-12",
           branch: "feat/T-1-thing",
           body: "See [T-2](mention:ticket/T-2) and [T-3](mention:ticket/T-3)",
           commentsRegion: "about [the other](mention:ticket/T-3)"
@@ -286,6 +287,7 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
             assignees: [userId],
             branch: null,
             movedFrom: ["inbox/T-1"],
+            due: "2027-02-12",
             body: `See [${child}](mention:ticket/${child}) and [T-3](mention:ticket/inbox/T-3)`,
             commentsRegion: "about [the other](mention:ticket/inbox/T-3)"
           })

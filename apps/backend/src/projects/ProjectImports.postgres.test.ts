@@ -353,7 +353,7 @@ describe.skipIf(!databaseUrl)("project import", () => {
     )
     yield* fs.writeFileString(
       path.join(dir, "tickets", "T-2.md"),
-      `---\nid: T-2\ntitle: Second\nstatus: todo\ntype: bug\nrank: a1\npriority: med\ntags: []\ncreatedBy: ${ada}\ncreatedAt: '2026-01-01T00:00:00.000Z'\nupdatedAt: '2026-01-01T00:00:00.000Z'\n---\n`
+      `---\nid: T-2\ntitle: Second\nstatus: todo\ntype: bug\nrank: a1\npriority: med\ndue: '2027-02-12'\ntags: []\ncreatedBy: ${ada}\ncreatedAt: '2026-01-01T00:00:00.000Z'\nupdatedAt: '2026-01-01T00:00:00.000Z'\n---\n`
     )
     yield* Effect.promise(() =>
       pool.query(
@@ -507,11 +507,14 @@ describe.skipIf(!databaseUrl)("project import", () => {
               { key: "T", current: false }
             ])
             expect(
-              (yield* q<{ ticket_id: string }>(
-                "SELECT ticket_id FROM ticket_index WHERE project_id = $1 ORDER BY ticket_id",
+              yield* q<{ ticket_id: string; due: string | null }>(
+                "SELECT ticket_id, due::text FROM ticket_index WHERE project_id = $1 ORDER BY ticket_id",
                 [project.id]
-              )).map((r) => r.ticket_id)
-            ).toEqual(["PP-1", "PP-2"])
+              )
+            ).toEqual([
+              { ticket_id: "PP-1", due: null },
+              { ticket_id: "PP-2", due: "2027-02-12" }
+            ])
             expect(
               yield* q<{ user_id: string; role_id: string }>(
                 "SELECT user_id, role_id FROM project_member WHERE project_id = $1 ORDER BY user_id",

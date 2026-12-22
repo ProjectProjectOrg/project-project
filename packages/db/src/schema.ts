@@ -71,6 +71,7 @@ import { defineRelations, sql } from "drizzle-orm"
 import {
   bigint,
   boolean,
+  date,
   check,
   customType,
   foreignKey,
@@ -915,6 +916,7 @@ export const ticketIndex = pgTable(
       enum: ["points", "tshirt", "time"]
     }),
     estimateValue: integer("estimate_value"),
+    due: date("due", { mode: "string" }),
     tags: text("tags")
       .array()
       .notNull()

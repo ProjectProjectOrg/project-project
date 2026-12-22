@@ -184,6 +184,7 @@ export function applyTicketPatch(ticket: Ticket, patch: TicketPrediction) {
     priority: patch.priority ?? ticket.priority,
     rank: patch.position?.rank ?? ticket.rank,
     estimate: patch.estimate !== undefined ? patch.estimate : ticket.estimate,
+    due: patch.due !== undefined ? patch.due : ticket.due,
     tags:
       patch.tags === undefined
         ? ticket.tags

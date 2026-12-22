@@ -9,6 +9,7 @@ import { Estimate } from "../estimates/Estimate"
 import { GroupKind } from "../groups/Group"
 import { GroupId } from "../groups/GroupId"
 import { TagName } from "../tags/Tag"
+import { DueDate } from "./DueDate"
 import {
   StoredTicketType,
   TicketId,
@@ -79,6 +80,7 @@ export const TicketActivityChange = Schema.Union([
   valueChange("priority_changed", TicketPriority),
   valueChange("type_changed", StoredTicketType),
   valueChange("estimate_changed", Schema.NullOr(Estimate)),
+  valueChange("due_changed", Schema.NullOr(DueDate)),
   listChange("assignees_changed", UserId),
   listChange("tags_changed", TagName),
   Schema.Struct({

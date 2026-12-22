@@ -18,6 +18,7 @@ import { TypeKey } from "../library/LibraryKey"
 import { ProjectKey } from "../projects/Project"
 import { StatusSlug } from "../statuses/Status"
 import { TagName } from "../tags/Tag"
+import { DueDate } from "./DueDate"
 import { ListEdit } from "./listEdit"
 
 const isProjectKey = Schema.is(ProjectKey)
@@ -135,6 +136,9 @@ export const Ticket = Schema.Struct({
   priority: TicketPriority,
   rank: TicketRank,
   estimate: Schema.NullOr(Estimate).pipe(
+    Schema.withDecodingDefaultTypeKey(Effect.succeed(null))
+  ),
+  due: Schema.NullOr(DueDate).pipe(
     Schema.withDecodingDefaultTypeKey(Effect.succeed(null))
   ),
   flag: Schema.NullOr(TicketFlag).pipe(
@@ -258,6 +262,9 @@ const ticketFieldDocs = {
     "An estimate in the project's estimation unit (`estimation` in `get_project`): " +
     '`{ unit: "points", value: 1-999 }`, `{ unit: "tshirt", value: "XS" | "S" | "M" | "L" | "XL" }` ' +
     `or \`{ unit: "time", minutes: 1-${ESTIMATE_MAX_MINUTES} }\`; \`null\` clears it.`,
+  due:
+    "The day the ticket is due, as `YYYY-MM-DD` without a time or time zone. " +
+    "Clients can't set it. `null` clears it.",
   tags: "Tag names; each must exist on the project (`list_tags`).",
   assignees:
     "User ids of project members (`list_members`). `agent:t3code:<your user id>` assigns your own connected T3 Code, " +
@@ -288,6 +295,9 @@ export const CreateTicketInput = Schema.Struct({
   }),
   estimate: Schema.optional(Schema.NullOr(Estimate)).annotate({
     description: ticketFieldDocs.estimate
+  }),
+  due: Schema.optional(Schema.NullOr(DueDate)).annotate({
+    description: ticketFieldDocs.due
   }),
   tags: Schema.optional(Schema.Array(TagName)).annotate({
     description: ticketFieldDocs.tags
@@ -360,6 +370,9 @@ export const UpdateTicketInput = Schema.Struct({
   }),
   estimate: Schema.optional(Schema.NullOr(Estimate)).annotate({
     description: ticketFieldDocs.estimate
+  }),
+  due: Schema.optional(Schema.NullOr(DueDate)).annotate({
+    description: ticketFieldDocs.due
   }),
   tags: Schema.optional(ListEdit(TagName)).annotate({
     description: `${ticketFieldDocs.tags} A list replaces the tags (an empty list clears them); \`{ add, remove }\` changes the current tags.`

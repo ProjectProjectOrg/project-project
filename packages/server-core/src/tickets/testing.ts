@@ -545,6 +545,7 @@ export const entryFromDocument = (
     ...entry,
     repoId: entry.branch === null ? null : (repo ?? null),
     estimate: entry.estimate ?? null,
+    due: entry.due ?? null,
     flag: entry.flag ?? null,
     parent:
       parent === undefined

@@ -35,6 +35,21 @@ const lines = (change: TicketActivityChangeEncoded) =>
   activityLines(changeItem(change))
 
 describe("activityLines", () => {
+  it("names both days of a due date change", () => {
+    expect(
+      lines({ kind: "due_changed", from: "2027-02-12", to: null })
+    ).toEqual([
+      {
+        body: ActivityLineBody.field({
+          label: m.tickets_activity_field_due(),
+          from: ActivityValue.text({ text: "12 Feb 2027" }),
+          to: ActivityValue.text({ text: m.tickets_activity_due_none() })
+        }),
+        cause: null
+      }
+    ])
+  })
+
   it("gives added and removed assignees a line each, skipping empty sides", () => {
     expect(
       lines({ kind: "assignees_changed", added: ["u1", "u2"], removed: ["u3"] })

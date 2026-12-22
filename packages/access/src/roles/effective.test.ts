@@ -18,7 +18,7 @@ const grantsOf = (
   )
 
 const orgAdminExtras: Grants = {
-  ticket: ["read"],
+  ticket: ["read", "read_due_history"],
   docs: ["read"],
   github: ["read"],
   time: ["read"],

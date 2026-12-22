@@ -58,6 +58,20 @@ describe("ticketChanges", () => {
     ).toEqual([])
   })
 
+  it("records setting, moving and clearing the due date", () => {
+    const first = { ...base, due: "2027-02-12" }
+    const second = { ...base, due: "2027-02-26" }
+    expect(ticketChanges(base, first)).toEqual([
+      { kind: "due_changed", from: null, to: "2027-02-12" }
+    ])
+    expect(ticketChanges(first, second)).toEqual([
+      { kind: "due_changed", from: "2027-02-12", to: "2027-02-26" }
+    ])
+    expect(ticketChanges(second, base)).toEqual([
+      { kind: "due_changed", from: "2027-02-26", to: null }
+    ])
+  })
+
   it("records estimate value and unit changes", () => {
     const first = { ...base, estimate: { unit: "points", value: 3 } as const }
     const second = { ...base, estimate: { unit: "points", value: 5 } as const }

@@ -88,42 +88,47 @@ describe("ticketChangeOf", () => {
     [
       "no change counts as a content edit",
       {},
-      { content: true, status: false, assignees: false }
+      { content: true, status: false, assignees: false, due: false }
     ],
     [
       "a field set to its current value is no change",
       { title: "Checkout", status: ticketStatus("todo") },
-      { content: true, status: false, assignees: false }
+      { content: true, status: false, assignees: false, due: false }
     ],
     [
       "a status change alone",
       { status: ticketStatus("done") },
-      { content: false, status: true, assignees: false }
+      { content: false, status: true, assignees: false, due: false }
     ],
     [
       "an assignee change alone",
       { assignees: ["user-2"] },
-      { content: false, status: false, assignees: true }
+      { content: false, status: false, assignees: true, due: false }
     ],
     [
       "a status change with an equal estimate",
       { status: ticketStatus("done"), estimate: { unit: "points", value: 3 } },
-      { content: false, status: true, assignees: false }
+      { content: false, status: true, assignees: false, due: false }
     ],
     [
       "a cleared estimate",
       { status: ticketStatus("done"), estimate: null },
-      { content: true, status: true, assignees: false }
+      { content: true, status: true, assignees: false, due: false }
+    ],
+    [
+      "a due date alone",
+      { due: "2027-02-12" },
+      { content: false, status: false, assignees: false, due: true }
     ],
     [
       "a cleared parent",
       { assignees: [], parent: null },
-      { content: true, status: false, assignees: true }
+      { content: true, status: false, assignees: true, due: false }
     ],
     [
       "a tag edit",
       { status: ticketStatus("done"), tags: [tagName("core"), tagName("ui")] },
-      { content: true, status: true, assignees: false }
+      { content: true, status: true, assignees: false, due: false }
     ]
   ]
 
@@ -135,7 +140,7 @@ describe("ticketChangeOf", () => {
 })
 
 describe("batchChangeOf", () => {
-  const none = { content: false, status: false, assignees: false }
+  const none = { content: false, status: false, assignees: false, due: false }
   const cases: ReadonlyArray<
     readonly [
       string,
@@ -146,21 +151,22 @@ describe("batchChangeOf", () => {
     [
       "a batch where nothing changes counts as a content edit",
       [none, none],
-      { content: true, status: false, assignees: false }
+      { content: true, status: false, assignees: false, due: false }
     ],
     [
       "unchanged tickets add nothing to the tickets that change",
       [none, { ...none, status: true }],
-      { content: false, status: true, assignees: false }
+      { content: false, status: true, assignees: false, due: false }
     ],
     [
       "each kind of change across the batch is required",
       [
         { ...none, status: true },
-        { ...none, assignees: true },
-        { ...none, content: true }
+        { ...none, assignees: true, due: false },
+        { ...none, content: true },
+        { ...none, due: true }
       ],
-      { content: true, status: true, assignees: true }
+      { content: true, status: true, assignees: true, due: true }
     ]
   ]
 
