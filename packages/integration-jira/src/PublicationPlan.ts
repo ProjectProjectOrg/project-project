@@ -6,6 +6,7 @@ import {
   attachmentUrl,
   BASELINE_STATUS_SEED,
   deriveProjectIdentity,
+  DueDate,
   Estimate,
   ESTIMATE_MAX_MINUTES,
   ESTIMATE_MAX_POINTS,
@@ -38,6 +39,7 @@ import { groupBy } from "./collections"
 import {
   attachmentFailedFinding,
   buildJiraFindings,
+  decodeJiraDueDate,
   jiraIssueUrl,
   type JiraEstimateDrop
 } from "./Findings"
@@ -1259,6 +1261,7 @@ const PlannedTicket = Schema.Struct({
   createdBy: Schema.optional(Schema.NullOr(Schema.String)),
   parent: Schema.optional(Schema.NullOr(TicketId)),
   estimate: Schema.optional(Estimate),
+  due: Schema.optional(DueDate),
   body: Schema.String,
   createdAt: Timestamp,
   updatedAt: Timestamp
@@ -1336,6 +1339,7 @@ const TicketRow = Schema.Struct({
   sprintId: Schema.optional(Schema.NullOr(GroupId)),
   estimateUnit: Schema.optional(Schema.NullOr(EstimateUnit)),
   estimateValue: Schema.optional(Schema.NullOr(Schema.Int)),
+  due: Schema.optional(Schema.NullOr(DueDate)),
   branch: Schema.Null,
   pr: Schema.Null,
   prState: Schema.Null,
@@ -1553,14 +1557,12 @@ export function jiraImportNote(
     key: string
     assignee: string | null
     reporter: string | null
-    dueDate: string | null
     resolution: string | null
     resolvedAt: string | null
   }>
 ) {
   const url = jiraIssueUrl(input.siteUrl, input.key)
   const resolvedOn = isoDay(input.resolvedAt)
-  const dueDate = isoDay(input.dueDate)
   return [
     `Imported from Jira [${escapeMarkdownText(input.key)}](${url})`,
     ...(input.assignee === null
@@ -1569,7 +1571,6 @@ export function jiraImportNote(
     ...(input.reporter === null
       ? []
       : [`Reporter in Jira: ${escapeMarkdownText(input.reporter)}`]),
-    ...(dueDate === null ? [] : [`Due: ${dueDate}`]),
     ...(input.resolution === null
       ? []
       : [
@@ -1763,10 +1764,12 @@ export const finalizeJiraPublication = Effect.fn("finalizeJiraPublication")(
     const tickets = draft.plan.tickets.map((ticket) => {
       const issue = manifestIssues.get(ticket.sourceIssueId)!
       const estimate = estimates.byIssue.get(ticket.sourceIssueId)
+      const due = Option.getOrUndefined(decodeJiraDueDate(issue.dueDate))
       return {
         ...ticket,
         rank: requireMapped(ranks, ticket.id),
         ...(estimate === undefined ? {} : { estimate }),
+        ...(due === undefined ? {} : { due }),
         body: withImportNote(
           ticket.body,
           jiraImportNote({
@@ -1774,7 +1777,6 @@ export const finalizeJiraPublication = Effect.fn("finalizeJiraPublication")(
             key: issue.key,
             assignee: unlinkedName(issue.assigneeAccountId),
             reporter: unlinkedName(issue.reporterAccountId),
-            dueDate: issue.dueDate ?? null,
             resolution: issue.resolution ?? null,
             resolvedAt: issue.resolvedAt ?? null
           })
@@ -1842,6 +1844,7 @@ export const finalizeJiraPublication = Effect.fn("finalizeJiraPublication")(
             ...(ticket.estimate
               ? { estimate: estimateToken(ticket.estimate) }
               : {}),
+            ...(ticket.due ? { due: ticket.due } : {}),
             branch: null,
             pr: null,
             prState: null,
@@ -2094,6 +2097,7 @@ export const finalizeJiraPublication = Effect.fn("finalizeJiraPublication")(
           sprintId: sprintOf.get(ticket.id) ?? null,
           estimateUnit: ticket.estimate?.unit ?? null,
           estimateValue: ticket.estimate ? estimateRank(ticket.estimate) : null,
+          due: ticket.due ?? null,
           branch: null,
           pr: null,
           prState: null,

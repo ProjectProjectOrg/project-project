@@ -1,8 +1,11 @@
 import {
   ATTACHMENT_MAX_BYTES,
+  DueDate,
   isAllowedAttachmentContentType,
   type JiraMigrationFinding
 } from "@pp/shared"
+import * as Option from "effect/Option"
+import * as Schema from "effect/Schema"
 
 import { countBy, groupBy } from "./collections"
 import type { JiraParentDrop } from "./Hierarchy"
@@ -46,6 +49,8 @@ export type JiraFindingsInput = Readonly<{
   estimateDrops: ReadonlyArray<JiraEstimateDrop>
   ignoredTimeEstimates: number
 }>
+
+export const decodeJiraDueDate = Schema.decodeUnknownOption(DueDate)
 
 export const jiraIssueUrl = (siteUrl: string, key: string) =>
   `${siteUrl.replace(/\/$/, "")}/browse/${encodeURIComponent(key)}`
@@ -451,15 +456,20 @@ export function buildJiraFindings(input: JiraFindingsInput) {
     )
 
   const importedIssues = manifest.issues.filter((issue) => imported(issue.id))
-  const dueDates = importedIssues.filter((issue) => issue.dueDate).length
-  if (dueDates > 0)
+  for (const issue of importedIssues) {
+    if (!issue.dueDate || Option.isSome(decodeJiraDueDate(issue.dueDate)))
+      continue
     findings.push(
       jiraFinding(
-        "due-date-as-text",
-        plural(dueDates, "ticket"),
-        "ProjectProject has no due date field, so each Jira due date is written in the ticket's import note instead."
+        "due-date-unreadable",
+        issue.key,
+        `Its due date "${issue.dueDate}" is not a day ProjectProject can read, so the ticket has none. The value is in the archive.`,
+        issue.id,
+        ticketOf(issue.id),
+        urlOf(issue.id)
       )
     )
+  }
   const resolutions = importedIssues.filter((issue) => issue.resolution).length
   if (resolutions > 0)
     findings.push(

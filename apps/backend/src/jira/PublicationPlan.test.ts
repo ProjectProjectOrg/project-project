@@ -1974,7 +1974,8 @@ it.effect(
       expect(plan.indexes.project.estimation).toBe("points")
       expect(plan.indexes.tickets[0]).toMatchObject({
         estimateUnit: "points",
-        estimateValue: 3
+        estimateValue: 3,
+        due: "2026-10-01"
       })
       const ticket = plan.documents.find(
         ({ path }) => path === "tickets/OTHER-4.md"
@@ -1985,7 +1986,8 @@ it.effect(
         "Imported from Jira [APP-4](https://example.atlassian.net/browse/APP-4)"
       )
       expect(ticket).toContain("Assignee in Jira: Former User")
-      expect(ticket).toContain("Due: 2026-10-01")
+      expect(ticket).toContain('"due":"2026-10-01"')
+      expect(ticket).not.toContain("Due:")
       expect(
         plan.findings?.map(({ kind, subject }) => `${kind}:${subject}`)
       ).toEqual(
@@ -1993,13 +1995,42 @@ it.effect(
           "issue-key-changed:APP → OTHER",
           "issue-excluded:APP-1",
           "parent-dropped:APP-4",
-          "assignee-unlinked:Former User",
-          "due-date-as-text:1 ticket"
+          "assignee-unlinked:Former User"
         ])
       )
       expect(plan.report.markdown).toContain("Restricted issues left out")
       expect(plan.report.markdown).toMatch(/\| Issues \| 2 \| 1 \|/)
     })
+)
+
+it.effect("imports a ticket without its unreadable due date and names it", () =>
+  Effect.gen(function* () {
+    const input = preparationInput()
+    const { plan } = yield* finalizeJiraPublication(
+      yield* prepareJiraPublication({
+        ...input,
+        manifest: {
+          ...input.manifest,
+          issues: input.manifest.issues.map((issue) =>
+            issue.id === "issue-4" ? { ...issue, dueDate: "2026-02-30" } : issue
+          )
+        }
+      }),
+      []
+    )
+    expect(
+      plan.indexes.tickets.find(({ ticketId }) => ticketId === "APP-4")?.due
+    ).toBeNull()
+    expect(plan.findings).toContainEqual(
+      expect.objectContaining({
+        kind: "due-date-unreadable",
+        subject: "APP-4",
+        ticketId: "APP-4",
+        consequence: expect.stringContaining('"2026-02-30"')
+      })
+    )
+    expect(plan.report.markdown).toContain("Due dates that could not be read")
+  })
 )
 
 it.effect("leaves a skipped label off every ticket and reports it", () =>

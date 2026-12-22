@@ -228,6 +228,7 @@
   "jira_import_finding_comment_author_unlinked": "Comment authors kept as Jira names",
   "jira_import_finding_comment_excluded": "Restricted comments left out",
   "jira_import_finding_due_date_as_text": "Due dates",
+  "jira_import_finding_due_date_unreadable": "Due dates that could not be read",
   "jira_import_finding_embedded_file_unresolved": "Embedded files that could not be matched",
   "jira_import_finding_estimate_not_representable": "Estimates that could not be kept",
   "jira_import_finding_issue_excluded": "Restricted issues left out",
