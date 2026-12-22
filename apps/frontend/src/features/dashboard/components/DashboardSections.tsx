@@ -41,6 +41,7 @@ import { m } from "@/paraglide/messages"
 
 import { DashboardCard, DashboardRows } from "./DashboardTicket"
 import {
+  DueSoonFirst,
   ProjectGroupedList,
   StatusGroupedList,
   type DashboardGrouping
@@ -107,9 +108,19 @@ function MyTicketsList({
     loading: <RowsSkeleton count={4} />,
     empty: <EmptyTickets q={scope.q} />
   }
-  if (grouping === "project") return <ProjectGroupedList {...grouped} />
-  if (grouping === "status") return <StatusGroupedList {...grouped} />
-  return <FlatTicketList req={myTicketsRequest(orgSlug, scope)} />
+  if (grouping === "none")
+    return <FlatTicketList req={myTicketsRequest(orgSlug, scope)} />
+  return (
+    <DueSoonFirst {...grouped}>
+      {(rest) =>
+        grouping === "project" ? (
+          <ProjectGroupedList {...rest} />
+        ) : (
+          <StatusGroupedList {...rest} />
+        )
+      }
+    </DueSoonFirst>
+  )
 }
 
 function FlatTicketList({ req: asked }: Readonly<{ req: MyTicketsRequest }>) {
