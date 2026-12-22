@@ -2,6 +2,7 @@ import {
   assigneeCountsAs,
   type AssignedStatusCount,
   type BulkDeleteTicketsInput,
+  type MyTicketsSearchQuery,
   type OrgTicketRow,
   type Project,
   type RecentTicketActivity,
@@ -47,6 +48,8 @@ import {
   type TicketUpdates
 } from "./ticketRows"
 
+type MyTicketsDue = NonNullable<MyTicketsSearchQuery["due"]>
+
 type OrgTicketsView = "myTickets" | "myTicketsByProject" | "recentTickets"
 
 export type OrgTicketsRequest<View extends OrgTicketsView = OrgTicketsView> =
@@ -55,17 +58,26 @@ export type OrgTicketsRequest<View extends OrgTicketsView = OrgTicketsView> =
     params: Readonly<{ orgSlug: string }>
     q?: string
     finished?: true
+    due?: MyTicketsDue
   }>
 
 export type MyTicketsRequest = OrgTicketsRequest<"myTickets">
 export type MyTicketsByProjectRequest = OrgTicketsRequest<"myTicketsByProject">
 export type RecentTicketsRequest = OrgTicketsRequest<"recentTickets">
 
-export type MyTicketsScope = Readonly<{ q?: string; finished?: boolean }>
+export type MyTicketsScope = Readonly<{
+  q?: string
+  finished?: boolean
+  due?: MyTicketsDue
+}>
 
-const scopeOf = ({ q = "", finished = false }: MyTicketsScope) => ({
+export const dueSoonScope = ({ q }: MyTicketsScope) =>
+  ({ q, due: "soon" }) satisfies MyTicketsScope
+
+const scopeOf = ({ q = "", finished = false, due }: MyTicketsScope) => ({
   ...(q.trim() === "" ? {} : { q: q.trim() }),
-  ...(finished ? { finished: true as const } : {})
+  ...(finished ? { finished: true as const } : {}),
+  ...(due === undefined ? {} : { due })
 })
 
 export const myTicketsRequest = (orgSlug: string, scope: MyTicketsScope = {}) =>
@@ -87,7 +99,8 @@ export const myTicketsByProjectRequest = (
 
 const searchQuery = (req: OrgTicketsRequest) => ({
   ...(req.q === undefined ? {} : { q: req.q }),
-  ...(req.finished ? { finished: "include" as const } : {})
+  ...(req.finished ? { finished: "include" as const } : {}),
+  ...(req.due === undefined ? {} : { due: req.due })
 })
 
 export const recentTicketsRequest = (orgSlug: string) =>

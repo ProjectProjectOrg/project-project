@@ -191,6 +191,9 @@ const touchedActorIds = (
   )
 ]
 
+const DUE_FIRST: TicketSort = { key: "due", dir: "asc" }
+const RECENTLY_UPDATED_FIRST: TicketSort = { key: "updated", dir: "desc" }
+
 function ticketPage(
   entries: ReadonlyArray<TicketIndex.TicketIndexQueryEntry>,
   query: TicketListQuery,
@@ -471,7 +474,8 @@ const make = Effect.gen(function* () {
               DateTime.subtract(now, { days: MY_TICKETS_DONE_WINDOW_DAYS })
             )
           : null,
-      q: query.q
+      q: query.q,
+      due: query.due
     }))
 
   const mine = Effect.fn("TicketQueries.mine")(function* (
@@ -480,10 +484,12 @@ const make = Effect.gen(function* () {
     const { userId } = yield* OrgScope
     const { projects: visible } = yield* readableProjects
     const scope = yield* assignedScope(userId, query)
+    const sort = query.due === "soon" ? DUE_FIRST : RECENTLY_UPDATED_FIRST
     const [entries, counts, views] = yield* Effect.all(
       [
         ticketIndex.assignedTo(visible, {
           ...scope,
+          sort,
           cursor: query.cursor,
           limit: MY_TICKETS_PAGE_SIZE + 1
         }),
@@ -497,7 +503,7 @@ const make = Effect.gen(function* () {
       limit: MY_TICKETS_PAGE_SIZE,
       sortKey: (row) => row.sortValue,
       id: (row) => row.entry.id,
-      dir: "desc"
+      dir: sort.dir
     })
     const items = page.items.map(
       ({ project, entry }) =>

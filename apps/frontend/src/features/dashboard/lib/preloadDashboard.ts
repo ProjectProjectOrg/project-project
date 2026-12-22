@@ -8,6 +8,7 @@ import {
   statusesRequest
 } from "@/features/projects/atoms/projectStatuses"
 import {
+  dueSoonScope,
   myTicketBoard,
   myTickets,
   myTicketsByProject,
@@ -71,11 +72,15 @@ export const warmMyTickets = (
   view: "list" | "board",
   grouping: "project" | "status" | "none"
 ) => {
+  const sectioned = view === "list" && grouping !== "none"
+  if (sectioned)
+    registry.mount(myTickets(myTicketsRequest(orgSlug, dueSoonScope(scope))))()
+  const listed = sectioned ? { ...scope, due: "rest" as const } : scope
   const read =
     view === "list" && grouping === "project"
       ? Registry.getResult(
           registry,
-          myTicketsByProject(myTicketsByProjectRequest(orgSlug, scope))
+          myTicketsByProject(myTicketsByProjectRequest(orgSlug, listed))
         )
       : view === "list" && grouping === "none"
         ? Registry.getResult(
@@ -84,7 +89,7 @@ export const warmMyTickets = (
           )
         : Registry.getResult(
             registry,
-            myTicketBoard(myTicketsRequest(orgSlug, scope))
+            myTicketBoard(myTicketsRequest(orgSlug, listed))
           )
   void Effect.runPromise(read.pipe(Effect.ignore))
 }

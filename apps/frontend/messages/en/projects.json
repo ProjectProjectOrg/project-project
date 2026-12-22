@@ -259,6 +259,7 @@
   "org_danger_delete_error": "Couldn't delete the organization. Try again.",
   "org_danger_delete_heading": "Delete this organization",
   "org_danger_delete_in_progress": "Deleting…",
+  "org_dashboard_due_soon": "Due soon",
   "org_dashboard_my_tickets_empty_body": "Tickets assigned to you in any project in this organization show up here.",
   "org_dashboard_my_tickets_empty_title": "Nothing assigned to you",
   "org_dashboard_my_tickets_no_match_body": "Search looks at ticket titles and ids.",

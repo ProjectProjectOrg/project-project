@@ -2630,6 +2630,90 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
     }).pipe(Effect.provide(TestLayer))
   )
 
+  it.effect(
+    "splits assigned tickets into due soon, soonest first, and the rest",
+    () =>
+      Effect.gen(function* () {
+        const suffix = randomUUID()
+        const name = `ticket-index-due-soon-${suffix}`
+        const viewerId = `viewer-${suffix}`
+        yield* withClient(async (client) => {
+          await client.query(
+            `insert into organization (id, name, slug, created_at)
+               values ($1, $1, $1, now())`,
+            [name]
+          )
+          await client.query(
+            `insert into project_index
+                 (id, slug, organization_id, key, name, icon, color, created_by, created_at)
+               values ($1, $2, $2, 'T', $2, 'folder', 'blue', 'test-user', now())`,
+            [randomUUID(), name]
+          )
+        })
+        yield* Effect.addFinalizer(() =>
+          withClient((client) =>
+            client.query("delete from organization where id = $1", [name])
+          )
+        )
+
+        const index = yield* TicketIndex.TicketIndex
+        const project = yield* index.projectFor(name, name)
+        const inDays = (days: number) =>
+          DateTime.formatIsoDateUtc(
+            DateTime.add(DateTime.nowUnsafe(), { days })
+          )
+        yield* Effect.forEach(
+          [
+            indexedDocument("T-1", { due: inDays(7) }),
+            indexedDocument("T-2", { due: inDays(8) }),
+            indexedDocument("T-3", { due: inDays(-30) }),
+            indexedDocument("T-4", {
+              due: inDays(0),
+              status: ticketStatus("done")
+            }),
+            indexedDocument("T-5"),
+            indexedDocument("T-6", { due: inDays(0) })
+          ],
+          (document) =>
+            index.upsertTicket(project, { ...document, assignees: [viewerId] })
+        )
+
+        const scope = {
+          viewerId,
+          doneAfter: isoDate("2020-01-01T00:00:00.000Z")
+        }
+        const sort = { key: "due", dir: "asc" } as const
+        const soon = yield* index.assignedTo([project], {
+          ...scope,
+          due: "soon",
+          sort,
+          limit: 2
+        })
+        expect(soon.map(({ entry }) => entry.id)).toEqual(["T-3", "T-6"])
+        const next = yield* index.assignedTo([project], {
+          ...scope,
+          due: "soon",
+          sort,
+          cursor: encodeCursor({
+            id: soon[1].entry.id,
+            sort: soon[1].sortValue
+          }),
+          limit: 10
+        })
+        expect(next.map(({ entry }) => entry.id)).toEqual(["T-1"])
+        const rest = yield* index.assignedTo([project], {
+          ...scope,
+          due: "rest",
+          limit: 10
+        })
+        expect(rest.map(({ entry }) => entry.id).toSorted()).toEqual([
+          "T-2",
+          "T-4",
+          "T-5"
+        ])
+      }).pipe(Effect.provide(TestLayer))
+  )
+
   it.effect("judges due filters on the viewer's own day", () =>
     Effect.gen(function* () {
       const suffix = randomUUID()

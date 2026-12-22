@@ -43,6 +43,7 @@ import {
   type TicketSequenceEntry,
   type TicketPageQuery,
   type TicketSection,
+  type MyTicketsSearchQuery,
   type TicketSort,
   type TicketRelations,
   type TicketTitle,
@@ -270,12 +271,14 @@ export type TicketIndexTouchedEntry = TicketIndexOrgEntry &
 
 export type TicketIndexAssignedOptions = TicketIndexAssignedScope &
   Readonly<{
+    sort?: TicketSort
     cursor?: string
     limit: number
   }>
 
 export type TicketIndexAssignedScope = Readonly<{
   viewerId: string
+  due?: MyTicketsSearchQuery["due"]
   doneAfter: Date | null
   q?: string
 }>
@@ -664,6 +667,8 @@ const estimateFilterCondition = (value: EstimateFilterValue) => {
       return activeEstimateSizeCondition(ESTIMATE_SIZES.indexOf(value) + 1)
   }
 }
+
+const DUE_SOON_DAYS = 7
 
 const viewerToday = (viewerId: string) =>
   drizzleSql`(now() at time zone coalesce((select ${userSettings.timeZone} from ${userSettings} where ${userSettings.userId} = ${viewerId}), 'UTC'))::date`
@@ -1953,23 +1958,30 @@ const make = Effect.gen(function* () {
   const queryAcross = Effect.fnUntraced(function* (
     projects: ReadonlyArray<TicketProject>,
     conditions: ReadonlyArray<SQL | undefined>,
+    sort: TicketSort,
     limit: number
   ) {
     if (projects.length === 0) return []
+    const expression = ticketSortExpression(sort)
+    const inDirection = sort.dir === "asc" ? asc : desc
     const rows = yield* db
-      .select(baseEntryColumns)
+      .select({ ...baseEntryColumns, sortValue: expression })
       .from(ticketIndex)
       .where(acrossProjects(projects, conditions))
-      .orderBy(desc(ticketIndex.updatedAt), desc(ticketIndex.ticketId))
+      .orderBy(inDirection(expression), inDirection(ticketIndex.ticketId))
       .limit(Math.max(1, limit))
       .pipe(Effect.orDie)
     const entries = yield* hydrateEntries(rows)
-    return orgEntriesOf(projects, rows, entries).map(
-      ({ row: _row, ...entry }) => entry
-    )
+    return orgEntriesOf(projects, rows, entries).map(({ row, ...entry }) => ({
+      ...entry,
+      sortValue: sortValueText(row.sortValue)
+    }))
   })
 
   const finishedTicket = finishedStatus(parentRow)
+
+  const dueSoon = (viewerId: string) =>
+    drizzleSql`(${ticketIndex.due} <= ${viewerToday(viewerId)} + ${DUE_SOON_DAYS}::int and not ${finishedTicket})`
 
   const assignedConditions = (scope: TicketIndexAssignedScope) => [
     arrayOverlaps(ticketIndex.assignees, viewerAssignees(scope.viewerId)),
@@ -1979,6 +1991,11 @@ const make = Effect.gen(function* () {
           drizzleSql`not ${finishedTicket}`,
           gt(ticketIndex.updatedAt, scope.doneAfter)
         ),
+    scope.due === undefined
+      ? undefined
+      : scope.due === "soon"
+        ? dueSoon(scope.viewerId)
+        : drizzleSql`${dueSoon(scope.viewerId)} is not true`,
     searchCondition(scope.q)
   ]
 
@@ -2087,15 +2104,17 @@ const make = Effect.gen(function* () {
     projects: ReadonlyArray<TicketProject>,
     options: TicketIndexAssignedOptions
   ) {
+    const sort = options.sort ?? UPDATED_DESC
     return yield* queryAcross(
       projects,
       [
         ...assignedConditions(options),
         ticketCursorCondition(
-          { sort: UPDATED_DESC, cursor: options.cursor },
-          ticketSortExpression(UPDATED_DESC)
+          { sort, cursor: options.cursor },
+          ticketSortExpression(sort)
         )
       ],
+      sort,
       options.limit
     )
   })

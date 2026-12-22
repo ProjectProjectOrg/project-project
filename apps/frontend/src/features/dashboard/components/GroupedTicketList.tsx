@@ -1,6 +1,6 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import { Button } from "@pp/ui/button"
-import { ArrowRight } from "@pp/ui/icons"
+import { ArrowRight, CalendarClock } from "@pp/ui/icons"
 import { ListSectionBody } from "@pp/ui/list-section"
 import { Link } from "@tanstack/react-router"
 import type { ReactNode } from "react"
@@ -10,7 +10,9 @@ import { ReadFailure } from "@/components/shell/ReadFailure"
 import { ProjectIconTile } from "@/features/projects/components/ProjectIconTile"
 import { getStatusIcon } from "@/features/statuses/lib/statusIcons"
 import {
+  dueSoonScope,
   myTicketBoard,
+  myTickets,
   myTicketsByProject,
   myTicketsByProjectRequest,
   myTicketsRequest,
@@ -49,6 +51,58 @@ type Group = Readonly<{
   tickets: ReadonlyArray<OrgTicket>
   footer?: ReactNode
 }>
+
+export function DueSoonFirst({
+  children,
+  ...props
+}: GroupedListProps &
+  Readonly<{ children: (rest: GroupedListProps) => ReactNode }>) {
+  const asked = myTicketsRequest(props.orgSlug, dueSoonScope(props.scope))
+  const { req, result } = useHeldView(asked, useAtomValue(myTickets(asked)))
+  const refresh = useAtomRefresh(myTickets(asked))
+  const rest = { ...props, scope: { ...props.scope, due: "rest" as const } }
+  return (
+    <AsyncView
+      result={result}
+      onFailure={(failure) => (
+        <ReadFailure failure={failure} onRetry={refresh} />
+      )}
+      onInitial={() => props.loading}
+      onSuccess={({ value }) => (
+        <div className="flex flex-col gap-1">
+          <GroupedSections
+            {...props}
+            empty={null}
+            showProject
+            update={myTicketUpdates(req)}
+            groups={[
+              {
+                id: "due-soon",
+                heading: {
+                  label: m.org_dashboard_due_soon(),
+                  icon: <CalendarClock className="size-4" strokeWidth={1.75} />
+                },
+                count: value.total,
+                tickets: value.tickets,
+                footer: (
+                  <MyTicketsPagination
+                    req={req}
+                    nextCursor={value.nextCursor}
+                    loaded={value.tickets.length}
+                    total={value.total}
+                  />
+                )
+              }
+            ]}
+          />
+          {children(
+            value.tickets.length === 0 ? rest : { ...rest, empty: null }
+          )}
+        </div>
+      )}
+    />
+  )
+}
 
 export function ProjectGroupedList(props: GroupedListProps) {
   const asked = myTicketsByProjectRequest(props.orgSlug, props.scope)
