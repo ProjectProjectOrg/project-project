@@ -362,7 +362,7 @@ function DatePicker(props: DatePickerProps) {
             selected={shown instanceof Date ? shown : undefined}
             onSelect={(date) => {
               props.onChange(date)
-              if (date !== undefined) close()
+              close()
             }}
             disabled={disabled}
             month={visibleMonth}

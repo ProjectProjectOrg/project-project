@@ -9,7 +9,6 @@ import { ErrorPage } from "@/components/shell/ErrorPage"
 import { NotFoundPage } from "@/components/shell/NotFoundPage"
 import { PageContainer } from "@/components/shell/Page"
 import { useProjectGitStatePolling } from "@/features/github/hooks/useProjectGitStatePolling"
-import { useSaveTimeZone } from "@/features/profile/hooks/useSaveTimeZone"
 import {
   project,
   projectRequest,
@@ -36,7 +35,6 @@ export function ProjectLayout({ orgSlug, slug }: ProjectParams) {
   )
   useWarmProjectViews(orgSlug, slug)
   useProjectChanges(orgSlug, slug)
-  useSaveTimeZone(orgSlug, slug)
   return (
     <ProjectScope orgSlug={orgSlug} slug={slug}>
       {(value, waiting) => (

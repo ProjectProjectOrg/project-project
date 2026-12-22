@@ -45,7 +45,7 @@ import { m } from "@/paraglide/messages"
 import { useListRowAutoScroll } from "./ListRowDrag"
 import { parentCollapseKey, useCollapsedInRecord } from "./sectionCollapse"
 import { SectionList, TicketPagination } from "./SectionList"
-import { queryHasActiveFilter } from "./SprintSections"
+import { queryHasActiveFilter } from "./toolbar/model"
 
 const defaultCreateStatus = Schema.decodeSync(TicketStatus)("todo")
 

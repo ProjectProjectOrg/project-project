@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as Reactivity from "effect/reactivity/Reactivity"
+import * as Schedule from "effect/Schedule"
 
 import { Api } from "@/api/Api"
 import { Keys } from "@/api/keys"
@@ -116,8 +117,7 @@ const settingsMutation = <Input>(
   name: string,
   toPatch: (input: Input) => UpdateUserSettingsInput,
   publishOthers: (
-    get: Atom.FnContext,
-    input: Input
+    get: Atom.FnContext
   ) => Effect.Effect<void, never, Reactivity.Reactivity> = () => Effect.void
 ) =>
   viewMutation(meAtom, {
@@ -126,7 +126,7 @@ const settingsMutation = <Input>(
     call: (client, input, get) =>
       client.auth
         .updateSettings({ payload: toPatch(input) })
-        .pipe(Effect.tap(() => publishOthers(get, input))),
+        .pipe(Effect.tap(() => publishOthers(get))),
     confirm: (user, settings) => ({ ...user, settings })
   })
 
@@ -146,13 +146,23 @@ export const updateChipColors = settingsMutation(
   (chipColors: ChipColors) => ({ chipColors })
 )
 
-export const saveTimeZone = settingsMutation(
-  "saveTimeZone",
-  ({ timeZone }: Readonly<{ timeZone: string; scope: string }>) => ({
-    timeZone
-  }),
-  (_get, { scope }) => Reactivity.invalidate([Keys.ticketLists(scope)])
-)
+export const saveTimeZone = viewMutation(meAtom, {
+  name: "saveTimeZone",
+  predict: (
+    user,
+    {
+      timeZone
+    }: Readonly<{ timeZone: string; projectScopes: ReadonlyArray<string> }>
+  ) => applySettingsPatch(user, { timeZone }),
+  call: (client, { timeZone, projectScopes }) =>
+    client.auth.updateSettings({ payload: { timeZone } }).pipe(
+      Effect.retry({ times: 3, schedule: Schedule.exponential("1 second") }),
+      Effect.tap(() =>
+        Reactivity.invalidate(projectScopes.map(Keys.ticketLists))
+      )
+    ),
+  confirm: (user, settings) => ({ ...user, settings })
+})
 
 export const setActiveOrganization = Api.runtime.fn(
   Effect.fn("setActiveOrganization")(function* (organizationSlug: string) {

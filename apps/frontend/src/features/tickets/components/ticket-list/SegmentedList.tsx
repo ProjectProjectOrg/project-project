@@ -44,28 +44,10 @@ import { m } from "@/paraglide/messages"
 import { useListRowAutoScroll } from "./ListRowDrag"
 import { statusCollapseKey, useCollapsedInSet } from "./sectionCollapse"
 import { SectionList } from "./SectionList"
+import { queryHasActiveFilter } from "./toolbar/model"
 
 const EMPTY_STATUSES: ReadonlyArray<ProjectStatus> = []
 const EMPTY_PAGE: TicketRowPage = { items: [], nextCursor: null }
-
-function hasSectionFilter(query: TicketListQuery, includeGroup: boolean) {
-  return (
-    (query.q !== undefined && query.q.length > 0) ||
-    (query.status?.length ?? 0) > 0 ||
-    (query.type?.length ?? 0) > 0 ||
-    (query.assignee?.length ?? 0) > 0 ||
-    (query.tags?.length ?? 0) > 0 ||
-    (includeGroup && (query.groupId?.length ?? 0) > 0) ||
-    (query.estimate?.length ?? 0) > 0 ||
-    (query.parent?.length ?? 0) > 0 ||
-    query.blocked !== undefined ||
-    query.flagged !== undefined ||
-    query.hasBranch !== undefined ||
-    query.hasPr !== undefined ||
-    query.updatedAfter !== undefined ||
-    query.archived !== undefined
-  )
-}
 
 export function SegmentedList({
   query,
@@ -123,7 +105,9 @@ export function SegmentedList({
 
   const { counts, sections } = snapshot
   const byStatus = counts.byStatus
-  const hasActiveFilter = hasSectionFilter(query, empty === undefined)
+  const hasActiveFilter = queryHasActiveFilter(
+    empty === undefined ? query : { ...query, groupId: undefined }
+  )
 
   const filteredStatuses: ReadonlyArray<TicketStatus> = useMemo(() => {
     const requested = query.status
