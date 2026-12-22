@@ -643,6 +643,52 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
       )
   )
 
+  it.effect("stores only someone's five newest sets of unsent edits", () =>
+    run(
+      Effect.gen(function* () {
+        const docs = yield* Docs.Docs
+        const created = yield* docs.create({
+          parentId: null,
+          title: "Many handoffs",
+          content: "Original."
+        })
+        const first = yield* joinAs(created.id)
+        const generation = generationOf(first.controls)
+        yield* first.leave
+        yield* Effect.promise(() =>
+          pool.query("DELETE FROM doc_room WHERE doc_id = $1", [created.id])
+        )
+        const stale = yield* joinAs(created.id, { doc: first.doc, generation })
+        for (let i = 1; i <= 7; i++) {
+          yield* stale.sendControl({
+            type: "handshake",
+            handshake: createYHandshake({ generation, hasLocalEdits: true })
+          })
+          yield* stale.sendControl({
+            type: "handoff",
+            text: `Edit ${i}`,
+            state: new Uint8Array([i])
+          })
+        }
+        yield* stale.leave
+
+        const stored = yield* Effect.promise(() =>
+          pool.query(
+            "SELECT text FROM doc_room_record WHERE doc_id = $1 ORDER BY received_at",
+            [created.id]
+          )
+        )
+        expect(stored.rows.map((row) => row.text)).toEqual([
+          "Edit 3",
+          "Edit 4",
+          "Edit 5",
+          "Edit 6",
+          "Edit 7"
+        ])
+      })
+    )
+  )
+
   it.effect(
     "lets a client carry on after a server restart with the edits it made meanwhile",
     () =>
@@ -683,6 +729,84 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
           })
         )
       })
+  )
+
+  const whileSavesFail = <A, E, R>(
+    table: "doc_index" | "doc_room",
+    docId: DocId,
+    effect: Effect.Effect<A, E, R>
+  ) =>
+    Effect.acquireUseRelease(
+      Effect.promise(() =>
+        pool.query(`
+          CREATE FUNCTION fail_save() RETURNS trigger LANGUAGE plpgsql
+            AS $$ BEGIN RAISE EXCEPTION 'save failed'; END $$;
+          CREATE TRIGGER fail_save BEFORE UPDATE ON ${table}
+            FOR EACH ROW WHEN (OLD.doc_id = '${docId}')
+            EXECUTE FUNCTION fail_save();`)
+      ),
+      () => effect,
+      () => Effect.promise(() => pool.query("DROP FUNCTION fail_save CASCADE"))
+    )
+
+  it.effect.each(["doc_index", "doc_room"] as const)(
+    "keeps edits exactly once when saving to %s fails as the last person leaves",
+    (table) =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const created = yield* docs.create({
+            parentId: null,
+            title: `Failed save ${table}`,
+            content: "Original."
+          })
+          const editor = yield* joinAs(created.id)
+          const typed = "Original.\n\nTyped while saving failed."
+          yield* whileSavesFail(
+            table,
+            created.id,
+            editor.type(typed).pipe(Effect.andThen(editor.leave))
+          )
+
+          const back = yield* joinAs(created.id, {
+            doc: editor.doc,
+            generation: generationOf(editor.controls)
+          })
+          expect(yield* back.markdown).toBe(typed)
+          yield* back.leave
+          expect((yield* docs.get(created.id)).content).toBe(typed)
+        })
+      )
+  )
+
+  it.live("saves by itself once saving works again, with the doc closed", () =>
+    run(
+      Effect.gen(function* () {
+        const docs = yield* Docs.Docs
+        const created = yield* docs.create({
+          parentId: null,
+          title: "Retried save",
+          content: "Original."
+        })
+        const editor = yield* joinAs(created.id)
+        yield* whileSavesFail(
+          "doc_room",
+          created.id,
+          editor.type("Edited.").pipe(Effect.andThen(editor.leave))
+        )
+        const savedVersion = Effect.promise(() =>
+          pool.query("SELECT version FROM doc_room WHERE doc_id = $1", [
+            created.id
+          ])
+        ).pipe(Effect.map((result) => result.rows))
+        expect(yield* savedVersion).toEqual([{ version: 1 }])
+        for (let i = 0; i < 40; i++) {
+          yield* Effect.sleep(100)
+          if ((yield* savedVersion)[0]?.version === 2) return
+        }
+        expect(yield* savedVersion).toEqual([{ version: 2 }])
+      })
+    )
   )
 
   it.effect("keeps a doc's room when the doc index is rebuilt", () =>

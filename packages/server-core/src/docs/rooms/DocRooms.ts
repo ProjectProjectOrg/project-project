@@ -22,7 +22,7 @@ import {
 import * as awarenessProtocol from "@y/protocols/awareness"
 import * as syncProtocol from "@y/protocols/sync"
 import * as Y from "@y/y"
-import { and, eq, sql } from "drizzle-orm"
+import { and, desc, eq, notInArray, sql } from "drizzle-orm"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import { SecureRandom } from "effect/crypto"
@@ -39,7 +39,9 @@ import type * as Markdown from "../../markdown/Markdown"
 import { Docs, type DocBody, type DocProject } from "../Docs"
 
 const FLUSH_MS = 1000
+const FLUSH_RETRY_MS = 2000
 const FILE_CHECK_MS = 2000
+const HANDOFFS_KEPT = 5
 
 export class DocRoomEditor extends Context.Service<
   DocRoomEditor,
@@ -302,7 +304,12 @@ const make = Effect.gen(function* () {
         room.unwritten = false
         const deleted = yield* writeBack(room).pipe(
           Effect.as(false),
-          Effect.catchTag("NotFound", () => Effect.succeed(true))
+          Effect.catchTag("NotFound", () => Effect.succeed(true)),
+          Effect.onError(() =>
+            Effect.sync(() => {
+              room.unwritten = true
+            })
+          )
         )
         if (deleted) {
           evict(room, { type: "deleted" }, "deleted")
@@ -312,7 +319,14 @@ const make = Effect.gen(function* () {
       }
       if (!room.unpersisted) return
       room.unpersisted = false
-      if (!(yield* persist(room))) evict(room, { type: "reload" }, "room-reset")
+      const current = yield* persist(room).pipe(
+        Effect.onError(() =>
+          Effect.sync(() => {
+            room.unpersisted = true
+          })
+        )
+      )
+      if (!current) evict(room, { type: "reload" }, "room-reset")
     })
 
   const flushNow = (room: Room) => room.lock.withPermits(1)(flushLocked(room))
@@ -320,20 +334,39 @@ const make = Effect.gen(function* () {
   const flushLogged = (room: Room) =>
     flushNow(room).pipe(
       Effect.catchCause((cause) =>
-        Effect.logError("[DocRooms] flush failed", room.key, cause)
+        Effect.logError("[DocRooms] flush failed", room.key, cause).pipe(
+          Effect.andThen(Effect.sync(() => scheduleFlush(room, FLUSH_RETRY_MS)))
+        )
       )
     )
 
-  const scheduleFlush = (room: Room) => {
+  const closeIfDone = (room: Room) =>
+    opening.withPermits(1)(
+      Effect.sync(() => {
+        if (room.holds > 0 || room.closed || room.unwritten || room.unpersisted)
+          return
+        room.closed = true
+        rooms.delete(room.key)
+        room.awareness.destroy()
+        room.doc.destroy()
+      })
+    )
+
+  const scheduleFlush = (room: Room, delay = FLUSH_MS) => {
     if (room.flush !== null) return
     room.flush = fork(
-      Effect.sleep(FLUSH_MS).pipe(
+      Effect.sleep(delay).pipe(
         Effect.andThen(
           Effect.sync(() => {
             room.flush = null
           })
         ),
-        Effect.andThen(flushLogged(room))
+        Effect.andThen(flushLogged(room)),
+        Effect.andThen(
+          Effect.suspend(() =>
+            room.holds > 0 ? Effect.void : closeIfDone(room)
+          )
+        )
       )
     )
   }
@@ -503,15 +536,7 @@ const make = Effect.gen(function* () {
         room.flush = null
       }
       yield* flushLogged(room)
-      yield* opening.withPermits(1)(
-        Effect.sync(() => {
-          if (room.holds > 0 || room.closed) return
-          room.closed = true
-          rooms.delete(room.key)
-          room.awareness.destroy()
-          room.doc.destroy()
-        })
-      )
+      yield* closeIfDone(room)
     })
 
   const admit = (room: Room, session: Session) => {
@@ -578,6 +603,28 @@ const make = Effect.gen(function* () {
         text,
         state
       })
+      .pipe(Effect.orDie)
+    const own = and(
+      eq(docRoomRecord.projectId, room.project.projectId),
+      eq(docRoomRecord.docId, room.id),
+      eq(docRoomRecord.userId, session.member.userId)
+    )
+    yield* db
+      .delete(docRoomRecord)
+      .where(
+        and(
+          own,
+          notInArray(
+            docRoomRecord.id,
+            db
+              .select({ id: docRoomRecord.id })
+              .from(docRoomRecord)
+              .where(own)
+              .orderBy(desc(docRoomRecord.receivedAt))
+              .limit(HANDOFFS_KEPT)
+          )
+        )
+      )
       .pipe(Effect.orDie)
     session.connection.send(controlFrame({ type: "handoff-stored" }))
   })

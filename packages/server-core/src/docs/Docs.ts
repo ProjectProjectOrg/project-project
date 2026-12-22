@@ -617,7 +617,6 @@ const make = Effect.gen(function* () {
           },
           content
         )
-        yield* writeFile(file, raw)
         yield* db
           .update(docIndex)
           .set({ updatedAt: now })
@@ -628,6 +627,7 @@ const make = Effect.gen(function* () {
             )
           )
           .pipe(Effect.orDie)
+        yield* writeFile(file, raw)
         yield* reconcileMarkdown(db, project, { kind: "doc", id }, content)
         const body = descriptionContent(content)
         return { content: body, fileHash: sha256Hex(body) } satisfies DocBody
