@@ -1,0 +1,2 @@
+ALTER TABLE "everhour_time_attribution" DROP CONSTRAINT "everhour_time_attribution_pkey";--> statement-breakpoint
+ALTER TABLE "everhour_time_attribution" ADD PRIMARY KEY ("project_integration_link_id","everhour_entry_id");

@@ -1,0 +1,44 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "1a82dff5-36f7-4076-a28f-96adc63d98bd",
+  "prevIds": [
+    "998ac185-4da8-417b-9973-2df7472ac92e"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_pk",
+      "statementTarget": [
+        "table",
+        "public",
+        "everhour_time_attribution"
+      ],
+      "writes": [
+        "s|pk|public.everhour_time_attribution"
+      ],
+      "reads": [
+        "n|tbl|public.everhour_time_attribution",
+        "n|sch|public",
+        "n|col|public.everhour_time_attribution.project_integration_link_id",
+        "n|col|public.everhour_time_attribution.everhour_entry_id"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.everhour_time_attribution.everhour_entry_id"
+      ],
+      "sqlHash": "680d53bf14957037"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "pks\u0000[\"public\",\"everhour_time_attribution\",\"everhour_time_attribution_pkey\"]",
+      "set": {
+        "columns": [
+          "project_integration_link_id",
+          "everhour_entry_id"
+        ]
+      }
+    }
+  ]
+}
