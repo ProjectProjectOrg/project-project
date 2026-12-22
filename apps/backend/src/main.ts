@@ -72,7 +72,11 @@ import { LibraryMigrationLive } from "@pp/server-core/library/LibraryMigrationLi
 import * as ProjectImports from "@pp/server-core/projects/ProjectImports"
 import { TicketIndexReconcilerLive } from "@pp/server-core/tickets/TicketIndexReconcilerLive"
 import { TicketRankBackfillLive } from "@pp/server-core/tickets/TicketRankBackfill"
-import { AppApi, PROJECT_IMPORT_MAX_BYTES } from "@pp/shared"
+import {
+  AppApi,
+  DOC_ROOM_MESSAGE_MAX_BYTES,
+  PROJECT_IMPORT_MAX_BYTES
+} from "@pp/shared"
 import { count } from "drizzle-orm"
 import * as Config from "effect/Config"
 import { Mac } from "effect/crypto"
@@ -104,7 +108,11 @@ import { ChangelogMediaRouteLive } from "./changelog/mediaRoute"
 import { ChangelogHandlerLive } from "./changelog/readChangelog"
 import { CliInstallRouteLive } from "./cli/InstallRoutes"
 import { CommentsHandlerLive } from "./comments/Handlers"
-import { DOC_ROOM_PATH, docRoomRoute } from "./docs/DocRoomRoute"
+import {
+  DOC_ROOM_BACKLOG_BYTES,
+  DOC_ROOM_PATH,
+  docRoomRoute
+} from "./docs/DocRoomRoute"
 import { DocsHandlerLive } from "./docs/DocsHandlers"
 import { EverhourHandlerLive } from "./everhour/Handlers"
 import { everhourWebhookRoutes } from "./everhour/WebhookRoutes"
@@ -690,6 +698,12 @@ export const serve = async () => {
                 port,
                 hostname,
                 idleTimeout: 40,
+                websocket: {
+                  backpressureLimit: DOC_ROOM_BACKLOG_BYTES,
+                  closeOnBackpressureLimit: true,
+                  maxPayloadLength: DOC_ROOM_MESSAGE_MAX_BYTES,
+                  highWaterMark: DOC_ROOM_MESSAGE_MAX_BYTES
+                },
                 maxRequestBodySize: PROJECT_IMPORT_MAX_BYTES
               })
             })

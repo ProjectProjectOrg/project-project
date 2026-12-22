@@ -31,6 +31,7 @@ export const ValidationReason = Schema.Literals([
   "split_needs_two_results",
   "edits_with_body",
   "edits_with_content",
+  "doc_too_large",
   "invalid_cursor",
   "remove_self",
   "role_not_found",

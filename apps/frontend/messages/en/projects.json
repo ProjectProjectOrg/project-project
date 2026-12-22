@@ -565,6 +565,7 @@
   "project_docs_placeholder": "Write something…",
   "project_docs_room_deleted": "This document was deleted.",
   "project_docs_presence_jump": "Go to {name}'s cursor",
+  "project_docs_room_full": "This document is too big to add more, so your last edits weren't saved. This is how it looked with them; copy what you need into another document.",
   "project_docs_room_offline": "Offline. Your edits stay here and sync when you reconnect.",
   "project_docs_room_refused": "This document was saved by a newer version of the app. Reload the page to open it.",
   "project_docs_room_unsent": "This document changed while you were away, so these edits couldn't be merged. They're saved; copy them back in where you want them.",

@@ -24,6 +24,7 @@ import * as syncProtocol from "@y/protocols/sync"
 import * as Y from "@y/y"
 import { and, desc, eq, notInArray, sql } from "drizzle-orm"
 import * as Cause from "effect/Cause"
+import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import { SecureRandom } from "effect/crypto"
 import * as Effect from "effect/Effect"
@@ -42,6 +43,11 @@ const FLUSH_MS = 1000
 const FLUSH_RETRY_MS = 2000
 const FILE_CHECK_MS = 2000
 const HANDOFFS_KEPT = 5
+const SYNCS_PER_CONNECTION = 2
+const PRESENCE_MAX_BYTES = 4096
+const STATE_MAX_BYTES = 16 * 1024 * 1024
+const HISTORY_KEPT_BYTES = 256 * 1024
+const HISTORY_QUIET_MS = 24 * 60 * 60 * 1000
 
 export class DocRoomEditor extends Context.Service<
   DocRoomEditor,
@@ -73,14 +79,15 @@ export type RoomMember = Readonly<{
 }>
 
 const decodePresence = Schema.decodeUnknownOption(
-  Schema.NullOr(Schema.Struct({ userId: Schema.String }))
+  Schema.fromJsonString(Schema.NullOr(Schema.Struct({ userId: Schema.String })))
 )
 
 type Session = {
   readonly member: RoomMember
   readonly connection: RoomConnection
   phase: "waiting" | "bootstrapping" | "stale" | "admitted"
-  readonly awarenessClients: Set<number>
+  syncs: number
+  presenceClient: number | null
 }
 
 type Room = {
@@ -96,6 +103,7 @@ type Room = {
   version: number
   fileHash: string
   base: Uint8Array
+  stateBytes: number
   holds: number
   unpersisted: boolean
   unwritten: boolean
@@ -155,6 +163,35 @@ const storedSnapshot = (
   }
 }
 
+// A stored room as the server serves it, and whether its file changed on
+// disk since it was saved.
+const fromRow = (
+  row: typeof docRoom.$inferSelect,
+  body: Readonly<{ content: string; fileHash: string }>
+) => {
+  const prepared = prepareYRoom(row.state, { incarnation: row.incarnation })
+  return {
+    state: prepared.changed ? prepared.write.state : row.state,
+    incarnation: row.incarnation,
+    seedContract: row.seedContract,
+    version: row.version,
+    fileHash: row.fileHash,
+    changedOnDisk: body.fileHash === row.fileHash ? null : body
+  }
+}
+
+// Worth checking for old history: most docs take up to twice their text, but
+// one with many small blocks (a big table) takes more.
+const hasOutgrown = (
+  row: typeof docRoom.$inferSelect,
+  body: DocBody,
+  now: number
+) =>
+  row.fileHash === body.fileHash &&
+  now - row.updatedAt.getTime() > HISTORY_QUIET_MS &&
+  row.state.byteLength >
+    HISTORY_KEPT_BYTES + 4 * Buffer.byteLength(body.content)
+
 export class DocRooms extends Context.Service<
   DocRooms,
   Readonly<{
@@ -188,7 +225,7 @@ const make = Effect.gen(function* () {
   const docs = yield* Docs
   const random = yield* SecureRandom.SecureRandom
   const editor = yield* DocRoomEditor
-  const services = yield* Effect.context<never>()
+  const services = yield* Effect.context()
   const fork = Effect.runForkWith(services)
   const rooms = new Map<string, Room>()
   const opening = yield* Semaphore.make(1)
@@ -226,10 +263,12 @@ const make = Effect.gen(function* () {
   }
 
   const persist = Effect.fn("DocRooms.persist")(function* (room: Room) {
+    const state = Y.encodeStateAsUpdate(room.doc)
+    room.stateBytes = state.byteLength
     const [row] = yield* db
       .update(docRoom)
       .set({
-        state: Y.encodeStateAsUpdate(room.doc),
+        state,
         version: room.version + 1,
         fileHash: room.fileHash,
         updatedAt: sql`now()`
@@ -380,23 +419,6 @@ const make = Effect.gen(function* () {
       )
       .pipe(Effect.orDie)
 
-  // A stored room as the server serves it, and whether its file changed on
-  // disk since it was saved.
-  const fromRow = (
-    row: typeof docRoom.$inferSelect,
-    body: Readonly<{ content: string; fileHash: string }>
-  ) => {
-    const prepared = prepareYRoom(row.state, { incarnation: row.incarnation })
-    return {
-      state: prepared.changed ? prepared.write.state : row.state,
-      incarnation: row.incarnation,
-      seedContract: row.seedContract,
-      version: row.version,
-      fileHash: row.fileHash,
-      changedOnDisk: body.fileHash === row.fileHash ? null : body
-    }
-  }
-
   const seedRoom = Effect.fn("DocRooms.seedRoom")(function* (
     project: DocProject,
     id: DocId,
@@ -433,6 +455,40 @@ const make = Effect.gen(function* () {
     }
   })
 
+  // Only for a doc nobody has open, inside `opening`. Someone who was offline
+  // with unsent edits all this time gets them back to copy in by hand.
+  const withoutHistory = Effect.fn("DocRooms.withoutHistory")(function* (
+    row: typeof docRoom.$inferSelect,
+    body: DocBody
+  ) {
+    if (!hasOutgrown(row, body, yield* Clock.currentTimeMillis)) return row
+    // The file can be behind the stored doc after a failed save.
+    const matches = (yield* editor.read(row.state)) === body.content
+    const state = matches ? yield* editor.seed(body.content) : row.state
+    const rebuild = {
+      state,
+      incarnation: yield* random.uuidV4(),
+      seedContract: SEED_LAYOUT,
+      version: row.version + 1
+    }
+    const [checked] = yield* db
+      .update(docRoom)
+      .set({
+        ...(state.byteLength * 2 < row.state.byteLength ? rebuild : null),
+        updatedAt: sql`now()`
+      })
+      .where(
+        and(
+          eq(docRoom.projectId, row.projectId),
+          eq(docRoom.docId, row.docId),
+          eq(docRoom.version, row.version)
+        )
+      )
+      .returning()
+      .pipe(Effect.orDie)
+    return checked ?? row
+  })
+
   const load = Effect.fn("DocRooms.load")(function* (
     project: DocProject,
     id: DocId
@@ -440,7 +496,7 @@ const make = Effect.gen(function* () {
     const body = yield* docs.readBody(project, id)
     const [row] = yield* storedRoom(project, id)
     if (row === undefined) return yield* seedRoom(project, id, body)
-    return fromRow(row, body)
+    return fromRow(yield* withoutHistory(row, body), body)
   })
 
   const open = (project: DocProject, id: DocId) =>
@@ -467,6 +523,7 @@ const make = Effect.gen(function* () {
           version: loaded.version,
           fileHash: loaded.fileHash,
           base: loaded.state,
+          stateBytes: loaded.state.byteLength,
           holds: 1,
           unpersisted: false,
           unwritten: false,
@@ -636,6 +693,15 @@ const make = Effect.gen(function* () {
     session.connection.send(controlFrame({ type: "handoff-stored" }))
   })
 
+  const fits = (room: Room, update: Uint8Array) => {
+    if (room.stateBytes + update.byteLength <= STATE_MAX_BYTES) return true
+    room.stateBytes = Y.encodeStateAsUpdate(room.doc).byteLength
+    return (
+      room.stateBytes + update.byteLength <= STATE_MAX_BYTES ||
+      Y.decodeUpdate(update).structs.length === 0
+    )
+  }
+
   const receiveSync = (
     room: Room,
     session: Session,
@@ -643,6 +709,11 @@ const make = Effect.gen(function* () {
   ) => {
     const kind = decoding.readVarUint(decoder)
     if (kind === syncProtocol.messageYjsSyncStep1) {
+      session.syncs++
+      if (session.syncs > SYNCS_PER_CONNECTION) {
+        session.connection.close(4004, "too-many-syncs")
+        return
+      }
       session.connection.send(
         frame(DocRoomFrame.sync, (encoder) =>
           syncProtocol.writeSyncStep2(
@@ -657,6 +728,12 @@ const make = Effect.gen(function* () {
     if (session.phase !== "admitted" || !session.member.canWrite) return
     const update = decoding.readVarUint8Array(decoder)
     try {
+      if (!fits(room, update)) {
+        session.connection.send(controlFrame({ type: "doc-full" }))
+        session.connection.close(4005, "doc-full")
+        return
+      }
+      room.stateBytes += update.byteLength
       Y.applyUpdate(room.doc, update, session)
     } catch {
       session.connection.send(controlFrame({ type: "reload" }))
@@ -692,29 +769,23 @@ const make = Effect.gen(function* () {
       if (kind === DocRoomFrame.sync) receiveSync(room, session, decoder)
       if (kind === DocRoomFrame.awareness && session.phase === "admitted") {
         const update = decoding.readVarUint8Array(decoder)
+        if (update.byteLength > PRESENCE_MAX_BYTES) return Effect.void
         const changes = new decoding.Decoder(update)
-        const clients = Array.from(
-          { length: decoding.readVarUint(changes) },
-          () => {
-            const client = decoding.readVarUint(changes)
-            decoding.readVarUint(changes)
-            const state = decodePresence(
-              JSON.parse(decoding.readVarString(changes))
-            )
-            return { client, state }
-          }
-        )
-        const owned = clients.every(
-          ({ client, state }) =>
-            Option.isSome(state) &&
-            (state.value === null ||
-              state.value.userId === session.member.userId) &&
-            ![...room.sessions].some(
-              (other) => other !== session && other.awarenessClients.has(client)
-            )
-        )
+        if (decoding.readVarUint(changes) !== 1) return Effect.void
+        const client = decoding.readVarUint(changes)
+        decoding.readVarUint(changes)
+        const state = decodePresence(decoding.readVarString(changes))
+        const owned =
+          Option.isSome(state) &&
+          (state.value === null
+            ? session.presenceClient === client
+            : state.value.userId === session.member.userId &&
+              (session.presenceClient ?? client) === client) &&
+          ![...room.sessions].some(
+            (other) => other !== session && other.presenceClient === client
+          )
         if (!owned) return Effect.void
-        for (const { client } of clients) session.awarenessClients.add(client)
+        session.presenceClient = client
         awarenessProtocol.applyAwarenessUpdate(room.awareness, update, session)
       }
       return Effect.void
@@ -735,37 +806,24 @@ const make = Effect.gen(function* () {
       member,
       connection,
       phase: "waiting",
-      awarenessClients: new Set()
+      syncs: 0,
+      presenceClient: null
     }
     room.sessions.add(session)
     return {
       receive: (data: Uint8Array) => receive(room, session, data),
       leave: Effect.suspend(() => {
         room.sessions.delete(session)
-        if (!room.closed)
+        if (!room.closed && session.presenceClient !== null)
           awarenessProtocol.removeAwarenessStates(
             room.awareness,
-            [...session.awarenessClients],
+            [session.presenceClient],
             null
           )
         return release(room)
       })
     }
   })
-
-  const storedRow = (project: DocProject, id: DocId) =>
-    db
-      .select({
-        state: docRoom.state,
-        incarnation: docRoom.incarnation,
-        seedContract: docRoom.seedContract,
-        fileHash: docRoom.fileHash
-      })
-      .from(docRoom)
-      .where(
-        and(eq(docRoom.projectId, project.projectId), eq(docRoom.docId, id))
-      )
-      .pipe(Effect.orDie)
 
   const liveSnapshot = (project: DocProject, id: DocId) => {
     const live = rooms.get(roomKey(project, id))
@@ -816,13 +874,14 @@ const make = Effect.gen(function* () {
   ) {
     const live = liveSnapshot(project, id)
     if (live !== undefined) return live
-    const [existing] = yield* storedRow(project, id)
+    const [existing] = yield* storedRoom(project, id)
     if (existing !== undefined) {
       const body = yield* docs
         .readBody(project, id)
         .pipe(Effect.catchTag("NotFound", () => Effect.succeed(null)))
       if (body === null) return null
-      return yield* storedFor(project, id, existing, body)
+      if (!hasOutgrown(existing, body, yield* Clock.currentTimeMillis))
+        return yield* storedFor(project, id, existing, body)
     }
     return yield* opening.withPermits(1)(
       Effect.gen(function* () {
@@ -832,8 +891,14 @@ const make = Effect.gen(function* () {
           .readBody(project, id)
           .pipe(Effect.catchTag("NotFound", () => Effect.succeed(null)))
         if (body === null) return null
-        const [row] = yield* storedRow(project, id)
-        if (row !== undefined) return yield* storedFor(project, id, row, body)
+        const [row] = yield* storedRoom(project, id)
+        if (row !== undefined)
+          return yield* storedFor(
+            project,
+            id,
+            yield* withoutHistory(row, body),
+            body
+          )
         const seeded = yield* seedRoom(project, id, body)
         return storedSnapshot(
           seeded.state,

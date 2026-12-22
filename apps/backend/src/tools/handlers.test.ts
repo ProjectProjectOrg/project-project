@@ -318,6 +318,37 @@ const TestLayer = Layer.mergeAll(
   ProjectGitAutomationStub
 )
 
+describe("MCP handlers → update_doc", () => {
+  it.effect("refuses edits that would make a doc too big", () =>
+    Effect.gen(function* () {
+      const runtime = yield* Effect.context<HandlerServices>()
+      const result = yield* Effect.suspend(() =>
+        withFakeUser(() =>
+          register(runtime).get("update_doc")!({
+            orgSlug: "acme",
+            projectSlug: "demo",
+            id: "abcd1234",
+            edits: [{ kind: "append", text: "One line too many." }]
+          })
+        )
+      )
+
+      expect(result.isError).toBe(true)
+      expect(result.content[0].text).toContain("at most 5 MB")
+    }).pipe(
+      Effect.provide(
+        Layer.merge(
+          TestLayer,
+          Layer.mock(DocRooms.DocRooms, {
+            edit: (_project, _id, change) =>
+              Effect.asVoid(change(Effect.succeed("a".repeat(5 * 1024 * 1024))))
+          })
+        )
+      )
+    )
+  )
+})
+
 describe("MCP handlers → list_tickets", () => {
   it.effect("threads the requested limit through to TicketQueries.list", () =>
     Effect.gen(function* () {

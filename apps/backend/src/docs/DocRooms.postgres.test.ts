@@ -63,6 +63,38 @@ const frame = (kind: number, write: (encoder: encoding.Encoder) => void) => {
   return encoding.toUint8Array(encoder)
 }
 
+const verdictOf = (controls: ReadonlyArray<typeof DocRoomServerControl.Type>) =>
+  controls.find((control) => control.type === "verdict")
+
+const padding = (doc: Y.Doc) => doc.get("padding")
+
+const changed = (doc: Y.Doc, change: () => void) => {
+  const before = Y.encodeStateVector(doc)
+  change()
+  return frame(DocRoomFrame.sync, (encoder) =>
+    syncProtocol.writeUpdate(encoder, Y.encodeStateAsUpdate(doc, before))
+  )
+}
+
+const generationOf = (
+  controls: ReadonlyArray<typeof DocRoomServerControl.Type>
+) => {
+  const verdict = verdictOf(controls)
+  return verdict?.type === "verdict"
+    ? parseYGeneration(verdict.generation)
+    : null
+}
+
+const waitForFile = (docId: DocId, content: string) =>
+  Effect.gen(function* () {
+    const docs = yield* Docs.Docs
+    for (let i = 0; i < 50; i++) {
+      if ((yield* docs.get(docId)).content === content) return
+      yield* Effect.sleep(100)
+    }
+    expect((yield* docs.get(docId)).content).toBe(content)
+  })
+
 describe.skipIf(!databaseUrl)("DocRooms", () => {
   const id = randomUUID()
   const scope = projectScope("member", "pm", {
@@ -264,29 +296,6 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
         })
     }
   })
-
-  const verdictOf = (
-    controls: ReadonlyArray<typeof DocRoomServerControl.Type>
-  ) => controls.find((control) => control.type === "verdict")
-
-  const generationOf = (
-    controls: ReadonlyArray<typeof DocRoomServerControl.Type>
-  ) => {
-    const verdict = verdictOf(controls)
-    return verdict?.type === "verdict"
-      ? parseYGeneration(verdict.generation)
-      : null
-  }
-
-  const waitForFile = (docId: DocId, content: string) =>
-    Effect.gen(function* () {
-      const docs = yield* Docs.Docs
-      for (let i = 0; i < 50; i++) {
-        if ((yield* docs.get(docId)).content === content) return
-        yield* Effect.sleep(100)
-      }
-      expect((yield* docs.get(docId)).content).toBe(content)
-    })
 
   it.effect(
     "sends an edit made through the API to everyone in the room and writes the file",
@@ -506,7 +515,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
     )
   )
 
-  it.effect("shares presence only under the member's own user id", () =>
+  it.effect("shares one small presence, under the member's own user id", () =>
     run(
       Effect.gen(function* () {
         const docs = yield* Docs.Docs
@@ -518,8 +527,8 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
         const watcher = yield* joinAs(created.id)
         const sender = yield* joinAs(created.id)
         const awareness = new awarenessProtocol.Awareness(sender.doc)
-        const share = (userId: string) => {
-          awareness.setLocalState({ userId, cursor: null })
+        const share = (userId: string, cursor: string | null = null) => {
+          awareness.setLocalState({ userId, cursor })
           return sender.send(
             frame(DocRoomFrame.awareness, (encoder) =>
               encoding.writeVarUint8Array(
@@ -537,8 +546,200 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
         expect(watcher.presence.length).toBe(before)
         yield* share(id)
         expect(watcher.presence.length).toBe(before + 1)
+        yield* share(id, "x".repeat(5000))
+        awareness.clientID++
+        yield* share(id)
+        expect(watcher.presence.length).toBe(before + 1)
         yield* sender.leave
         yield* watcher.leave
+      })
+    )
+  )
+
+  it.effect("closes a connection that keeps asking for the whole doc", () =>
+    run(
+      Effect.gen(function* () {
+        const docs = yield* Docs.Docs
+        const created = yield* docs.create({
+          parentId: null,
+          title: "Repeated sync",
+          content: "Original."
+        })
+        const editor = yield* joinAs(created.id)
+        expect(editor.closed).toEqual([])
+        yield* editor.send(
+          frame(DocRoomFrame.sync, (encoder) =>
+            syncProtocol.writeSyncStep1(encoder, new Y.Doc())
+          )
+        )
+        expect(editor.closed).toEqual([4004])
+        yield* editor.leave
+      })
+    )
+  )
+
+  it.effect(
+    "refuses to grow a full doc, but lets someone make it smaller",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const created = yield* docs.create({
+            parentId: null,
+            title: "Full",
+            content: "Original."
+          })
+          const big = yield* joinAs(created.id)
+          yield* big.send(
+            changed(big.doc, () =>
+              padding(big.doc).insert(0, "a".repeat(16_700_000))
+            )
+          )
+          expect(big.closed).toEqual([])
+          yield* big.send(
+            changed(big.doc, () =>
+              padding(big.doc).insert(0, "b".repeat(300_000))
+            )
+          )
+          expect(big.closed).toEqual([4005])
+          expect(big.controls).toContainEqual({ type: "doc-full" })
+
+          const next = yield* joinAs(created.id)
+          expect(padding(next.doc).length).toBe(16_700_000)
+          yield* next.send(
+            changed(next.doc, () => padding(next.doc).delete(0, 16_700_000))
+          )
+          yield* next.send(
+            changed(next.doc, () =>
+              padding(next.doc).insert(0, "b".repeat(300_000))
+            )
+          )
+          expect(next.closed).toEqual([])
+          yield* big.leave
+          yield* next.leave
+        })
+      )
+  )
+
+  const quietForADay = (docId: DocId) =>
+    Effect.promise(() =>
+      pool.query(
+        "UPDATE doc_room SET updated_at = now() - interval '25 hours' WHERE doc_id = $1",
+        [docId]
+      )
+    )
+
+  it.live(
+    "clears a doc's old history once it has been quiet, and not before",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const rooms = yield* DocRooms.DocRooms
+          const created = yield* docs.create({
+            parentId: null,
+            title: "Long history",
+            content: "Original."
+          })
+          const stored = Effect.promise(() =>
+            pool.query<{ size: number }>(
+              "SELECT length(state) AS size FROM doc_room WHERE doc_id = $1",
+              [created.id]
+            )
+          ).pipe(Effect.map((result) => result.rows[0]?.size ?? 0))
+          const editor = yield* joinAs(created.id)
+          yield* editor.send(
+            changed(editor.doc, () => {
+              for (let i = 0; i < 40_000; i++)
+                padding(editor.doc).insert(0, [i])
+            })
+          )
+          yield* editor.leave
+          expect(yield* stored).toBeGreaterThan(300_000)
+
+          const soon = yield* rooms.snapshot(project, created.id)
+          expect(soon?.generation).toBe(
+            generationOf(editor.controls)?.toString()
+          )
+
+          yield* quietForADay(created.id)
+          const later = yield* rooms.snapshot(project, created.id)
+          expect(yield* stored).toBeLessThan(5_000)
+
+          const back = yield* joinAs(created.id, {
+            doc: createYDoc(later?.state),
+            generation: parseYGeneration(later?.generation)
+          })
+          expect(verdictOf(back.controls)).toMatchObject({ verdict: "admit" })
+          expect(yield* back.markdown).toBe("Original.")
+          yield* back.leave
+        })
+      )
+  )
+
+  it.live.each([
+    { why: "it is big without any old history", divider: " --- |" },
+    { why: "its file is written differently", divider: " - |" }
+  ])("keeps the stored doc when $why, and checks once a day", ({ divider }) =>
+    run(
+      Effect.gen(function* () {
+        const docs = yield* Docs.Docs
+        const rooms = yield* DocRooms.DocRooms
+        const row = `|${" a |".repeat(10)}\n`
+        const created = yield* docs.create({
+          parentId: null,
+          title: `Big table ${divider.length}`,
+          content: `${row}|${divider.repeat(10)}\n${row.repeat(500)}`
+        })
+        const first = yield* rooms.snapshot(project, created.id)
+        yield* quietForADay(created.id)
+        const later = yield* rooms.snapshot(project, created.id)
+        expect(later?.generation).toBe(first?.generation)
+        const checked = yield* Effect.promise(() =>
+          pool.query(
+            "SELECT updated_at > now() - interval '1 hour' AS today FROM doc_room WHERE doc_id = $1",
+            [created.id]
+          )
+        )
+        expect(checked.rows).toEqual([{ today: true }])
+      })
+    )
+  )
+
+  it.live("keeps the stored doc when its file is missing edits", () =>
+    run(
+      Effect.gen(function* () {
+        const docs = yield* Docs.Docs
+        const rooms = yield* DocRooms.DocRooms
+        const created = yield* docs.create({
+          parentId: null,
+          title: "File behind",
+          content: "Original."
+        })
+        const editor = yield* joinAs(created.id)
+        yield* editor.send(
+          changed(editor.doc, () => {
+            for (let i = 0; i < 40_000; i++) padding(editor.doc).insert(0, [i])
+          })
+        )
+        yield* editor.type("Only in the stored doc.")
+        yield* editor.leave
+        const { fileHash } = yield* docs.writeBody(
+          project,
+          created.id,
+          "Original."
+        )
+        yield* Effect.promise(() =>
+          pool.query("UPDATE doc_room SET file_hash = $2 WHERE doc_id = $1", [
+            created.id,
+            fileHash
+          ])
+        )
+        yield* quietForADay(created.id)
+        yield* rooms.snapshot(project, created.id)
+        const back = yield* joinAs(created.id)
+        expect(yield* back.markdown).toBe("Only in the stored doc.")
+        yield* back.leave
       })
     )
   )

@@ -117,7 +117,7 @@ type FakeEvent = Readonly<{ data?: ArrayBuffer }>
 
 const installFakeWebSocket = (
   room: ReturnType<typeof createRoom>,
-  options: Readonly<{ canWrite?: boolean }> = {}
+  options: Readonly<{ canWrite?: boolean; full?: boolean }> = {}
 ) => {
   const canWrite = options.canWrite ?? true
   const original = globalThis.WebSocket
@@ -243,6 +243,10 @@ const installFakeWebSocket = (
         return
       }
       if (this.phase !== "admitted" || !canWrite) return
+      if (options.full === true) {
+        this.deliver(controlFrame({ type: "doc-full" }))
+        return
+      }
       Y.applyUpdate(room.doc, decoding.readVarUint8Array(decoder), this)
     }
 
@@ -303,6 +307,7 @@ const createClient = (
   ).output
   const statuses: Array<DocRoomStatus> = []
   const reloads: Array<string | null> = []
+  const refused: Array<string> = []
   const disconnect = connectDocRoom({
     url: "wss://example.test/room",
     doc,
@@ -314,7 +319,8 @@ const createClient = (
       if (status.kind === "synced")
         editor.setEditable(status.canWrite && canEdit)
     },
-    onReload: (unsent) => reloads.push(unsent)
+    onReload: (unsent) => reloads.push(unsent),
+    onFull: (unsent) => refused.push(unsent)
   })
 
   const read = () => editor.read(() => $convertToMarkdownString())
@@ -325,6 +331,7 @@ const createClient = (
     collab,
     statuses,
     reloads,
+    refused,
     read,
     dispose: () => {
       disconnect()
@@ -556,6 +563,36 @@ describe("connectDocRoom pre-connect editing", () => {
     expect(fakeWs.handoffs[0]?.text).toBe("Original. Typed before reset.")
     expect(client.reloads).toEqual(["Original. Typed before reset."])
     expect(newRoom.read()).toBe("Reset doc.")
+  })
+
+  it.each([
+    { why: "the doc is full", full: true, typed: " One more line." },
+    {
+      why: "the edit is too big to send",
+      full: false,
+      typed: "a".repeat(16_800_000)
+    }
+  ])("hands back what someone wrote when $why", async ({ full, typed }) => {
+    const room = track(createRoom("Original."))
+    const snapshot = room.snapshot()
+    const fakeWs = installFakeWebSocket(room, { full })
+    cleanups.push(fakeWs.restore)
+    const client = track(createClient(snapshot))
+    if (!full) fakeWs.sockets[0]?.open()
+    client.editor.update(
+      () => {
+        const first = $getRoot().getFirstChild()
+        if ($isParagraphNode(first)) first.append($createTextNode(typed))
+      },
+      { discrete: true }
+    )
+    if (full) fakeWs.sockets[0]?.open()
+    await Promise.resolve()
+
+    expect(client.refused.map((text) => text === `Original.${typed}`)).toEqual([
+      true
+    ])
+    expect(room.read()).toBe("Original.")
   })
 
   it("reloads without a handoff when the room changed incarnation and nobody typed", () => {
