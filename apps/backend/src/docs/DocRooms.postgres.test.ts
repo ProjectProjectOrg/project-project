@@ -36,7 +36,9 @@ import * as Y from "@y/y"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import * as ConfigProvider from "effect/ConfigProvider"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Redacted from "effect/Redacted"
@@ -833,6 +835,39 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
             )
           )
           yield* waitForFile(created.id, "Original.\n\nFrom the API.")
+          yield* open.leave
+        })
+      )
+  )
+
+  it.live(
+    "saves an API edit whose request was cancelled while it waited to save",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const rooms = yield* DocRooms.DocRooms
+          const created = yield* docs.create({
+            parentId: null,
+            title: "Cancelled API edit",
+            content: "Original."
+          })
+          const open = yield* joinAs(created.id)
+          const edit = (change: Effect.Effect<string, "refused">) =>
+            Effect.forkChild(
+              rooms.edit(project, created.id, () => change, "agent:test")
+            )
+          const refuse = yield* Deferred.make<string, "refused">()
+          const cancelled = yield* edit(Effect.as(Effect.sleep(200), "Edited."))
+          yield* Effect.sleep(50)
+          const blocking = yield* edit(Deferred.await(refuse))
+          yield* Effect.sleep(500)
+          const cancel = yield* Effect.forkChild(Fiber.interrupt(cancelled))
+          yield* Effect.sleep(50)
+          yield* Deferred.fail(refuse, "refused")
+          yield* Fiber.await(blocking)
+          yield* Fiber.await(cancel)
+          yield* waitForFile(created.id, "Edited.")
           yield* open.leave
         })
       )

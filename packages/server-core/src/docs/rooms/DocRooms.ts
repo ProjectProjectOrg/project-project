@@ -329,8 +329,7 @@ const make = Effect.gen(function* () {
       if (!current) evict(room, { type: "reload" }, "room-reset")
     })
 
-  const flushNow = (room: Room) =>
-    room.lock.withPermits(1)(Effect.uninterruptible(flushLocked(room)))
+  const flushNow = (room: Room) => room.lock.withPermits(1)(flushLocked(room))
 
   const flushLogged = (room: Room) =>
     flushNow(room).pipe(
@@ -528,15 +527,22 @@ const make = Effect.gen(function* () {
       })
     )
 
+  const flushAtOnce = (room: Room) =>
+    Effect.uninterruptible(
+      Effect.gen(function* () {
+        if (room.flush !== null) {
+          yield* Fiber.interrupt(room.flush)
+          room.flush = null
+        }
+        yield* flushLogged(room)
+      })
+    )
+
   const release = (room: Room) =>
     Effect.gen(function* () {
       room.holds--
       if (room.holds > 0 || room.closed) return
-      if (room.flush !== null) {
-        yield* Fiber.interrupt(room.flush)
-        room.flush = null
-      }
-      yield* flushLogged(room)
+      yield* flushAtOnce(room)
       yield* closeIfDone(room)
     })
 
@@ -853,11 +859,7 @@ const make = Effect.gen(function* () {
             (markdown) => applyMarkdown(room, markdown, author)
           )
         )
-        if (room.flush !== null) {
-          yield* Fiber.interrupt(room.flush)
-          room.flush = null
-        }
-        yield* flushLogged(room)
+        yield* flushAtOnce(room)
       }).pipe(Effect.ensuring(release(room)))
     }).pipe(Effect.withSpan("DocRooms.edit"))
 
