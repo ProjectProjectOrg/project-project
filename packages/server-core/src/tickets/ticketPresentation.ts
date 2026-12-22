@@ -123,6 +123,7 @@ function documentToTicket(
     ...ticket,
     repoId: document.branch === null ? null : (repo ?? null),
     estimate: document.estimate ?? null,
+    due: document.due ?? null,
     flag: document.flag ?? null,
     parent,
     gitState: pendingGitState(

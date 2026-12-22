@@ -14,9 +14,9 @@ import { TicketActivityChange } from "./TicketActivity"
 const decodeTicketId = Schema.decodeUnknownExit(TicketId)
 
 describe("TicketDetail", () => {
-  it("decodes a response without estimate, flag, parent state or relations", () => {
+  it("decodes a response without estimate, due, flag, parent state or relations", () => {
     const ticket = makeTicketDetail()
-    const { estimate, flag, parentState, relations, ...older } =
+    const { estimate, due, flag, parentState, relations, ...older } =
       Schema.encodeSync(TicketDetail)(ticket)
 
     expect(Schema.decodeUnknownSync(TicketDetail)(older)).toEqual(ticket)

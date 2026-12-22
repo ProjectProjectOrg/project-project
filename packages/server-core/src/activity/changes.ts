@@ -26,6 +26,7 @@ export type TicketChangeSource = Pick<
   | "priority"
   | "type"
   | "estimate"
+  | "due"
   | "assignees"
   | "tags"
   | "body"
@@ -137,6 +138,11 @@ export const ticketChanges = (
       from: fromEstimate,
       to: toEstimate
     })
+  }
+  const fromDue = before.due ?? null
+  const toDue = after.due ?? null
+  if (fromDue !== toDue) {
+    changes.push({ kind: "due_changed", from: fromDue, to: toDue })
   }
   const assignees = listDiff(before.assignees, after.assignees)
   if (assignees !== null) {

@@ -77,6 +77,7 @@ describe("ticketIndexRowsFor", () => {
             rank: "a0",
             estimateUnit: "tshirt",
             estimateValue: 4,
+            due: null,
             tags: [tagName("backend"), tagName("urgent")],
             assignees: ["user-2", "user-3"],
             parent: ticketId("T-9"),

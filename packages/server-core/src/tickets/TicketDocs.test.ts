@@ -429,6 +429,49 @@ describe("TicketDocs estimate persistence", () => {
   )
 })
 
+describe("TicketDocs due date persistence", () => {
+  it.effect("writes the day into frontmatter and drops it once cleared", () =>
+    Effect.gen(function* () {
+      const docs = yield* TicketDocs.TicketDocs
+      yield* docs.create("acme", "project", {
+        ...ticketDocument("T-17"),
+        due: "2027-02-12"
+      })
+      const filed = yield* docs.read("acme", "project", "T-17")
+      const filedRaw = yield* docs.readRaw("acme", "project", "T-17")
+      yield* docs.write("acme", "project", "T-17", ticketDocument("T-17"))
+      const clearedRaw = yield* docs.readRaw("acme", "project", "T-17")
+
+      expect(filed.due).toBe("2027-02-12")
+      expect(filedRaw.content).toMatch(/^due: ['"]?2027-02-12['"]?$/m)
+      expect(clearedRaw.content).not.toContain("due:")
+    }).pipe(Effect.provide(TestLayer))
+  )
+
+  it.effect.each([
+    ["2027-02-12", "2027-02-12"],
+    ["'2027-02-12'", "2027-02-12"],
+    ["'2027-02-30'", undefined],
+    ["", undefined],
+    ["soon", undefined]
+  ] as const)("reads a hand-written due: %s as %s", ([written, due]) =>
+    Effect.gen(function* () {
+      const docs = yield* TicketDocs.TicketDocs
+      const fs = yield* FileSystem.FileSystem
+      const markdown = yield* Markdown.Markdown
+      yield* docs.create("acme", "project", ticketDocument("T-18"))
+      const path = `${markdown.projectDir("acme", "project")}/tickets/T-18.md`
+      const content = yield* fs.readFileString(path)
+      yield* fs.writeFileString(
+        path,
+        content.replace("---\n", `---\ndue: ${written}\n`)
+      )
+      const document = yield* docs.read("acme", "project", "T-18")
+      expect(document.due).toBe(due)
+    }).pipe(Effect.provide(TestLayer))
+  )
+})
+
 describe("TicketDocs epic parent persistence", () => {
   it.effect(
     "writes the parent into frontmatter and drops it once cleared",

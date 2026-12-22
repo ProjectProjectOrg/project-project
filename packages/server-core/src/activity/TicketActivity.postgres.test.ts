@@ -5,7 +5,14 @@ import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { it } from "@effect/vitest"
 import { DbLive, PgLive } from "@pp/db"
-import { ActivityActor, ProjectScope, TicketId, TicketStatus } from "@pp/shared"
+import {
+  ActivityActor,
+  GIT_ACTIVITY_KINDS,
+  ProjectScope,
+  type TicketActivityKind,
+  TicketId,
+  TicketStatus
+} from "@pp/shared"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
@@ -211,7 +218,7 @@ describe.skipIf(!databaseUrl)("TicketActivity outbox", () => {
       yield* Deferred.succeed(gate, undefined)
       yield* Fiber.await(interrupt)
       expect(
-        yield* activity.page(project.projectId, "T-1", null, 10, true)
+        yield* activity.page(project.projectId, "T-1", null, 10, [])
       ).toHaveLength(1)
     }).pipe(Effect.scoped, Effect.provide(TestLayer))
   )
@@ -250,7 +257,7 @@ describe.skipIf(!databaseUrl)("TicketActivity outbox", () => {
             { kind: "ticket", id: "T-1" },
             outcome
           )
-        const page = activity.page(project.projectId, "T-1", null, 10, true)
+        const page = activity.page(project.projectId, "T-1", null, 10, [])
 
         yield* write("Held", true)
         yield* write("Later", false)
@@ -330,13 +337,7 @@ describe.skipIf(!databaseUrl)("TicketActivity outbox", () => {
           )
         )
 
-      const page = yield* activity.page(
-        project.projectId,
-        "T-1",
-        null,
-        10,
-        true
-      )
+      const page = yield* activity.page(project.projectId, "T-1", null, 10, [])
       expect(page).toHaveLength(1)
       expect(page[0]).toMatchObject({
         actor: {
@@ -378,7 +379,7 @@ describe.skipIf(!databaseUrl)("TicketActivity outbox", () => {
             )
         const rows = (projectId: string) =>
           Effect.map(
-            activity.page(projectId, "T-1", null, 10, true),
+            activity.page(projectId, "T-1", null, 10, []),
             (page) => page.length
           )
 
@@ -439,7 +440,7 @@ describe.skipIf(!databaseUrl)("TicketActivity outbox", () => {
           "T-1",
           null,
           10,
-          true
+          []
         )
         expect(
           page.find((entry) => entry.change.kind === "status_changed")?.actor
@@ -470,7 +471,7 @@ describe.skipIf(!databaseUrl)("TicketActivity outbox", () => {
 
       expect(Exit.isFailure(exit)).toBe(true)
       expect(
-        yield* activity.page(project.projectId, "T-1", null, 10, true)
+        yield* activity.page(project.projectId, "T-1", null, 10, [])
       ).toEqual([])
       expect(yield* outboxCount(project.projectId)).toBe(0)
     }).pipe(Effect.scoped, Effect.provide(TestLayer))
@@ -501,7 +502,7 @@ describe.skipIf(!databaseUrl)("TicketActivity outbox", () => {
         yield* activity.recover()
 
         expect(
-          yield* activity.page(project.projectId, "T-1", null, 10, true)
+          yield* activity.page(project.projectId, "T-1", null, 10, [])
         ).toHaveLength(1)
         expect(yield* outboxCount(project.projectId)).toBe(0)
       }).pipe(Effect.scoped, Effect.provide(TestLayer))
@@ -537,7 +538,7 @@ describe.skipIf(!databaseUrl)("TicketActivity outbox", () => {
       yield* activity.recover()
 
       expect(
-        yield* activity.page(project.projectId, "T-1", null, 10, true)
+        yield* activity.page(project.projectId, "T-1", null, 10, [])
       ).toHaveLength(2)
     }).pipe(Effect.scoped, Effect.provide(TestLayer))
   )
@@ -576,14 +577,14 @@ describe.skipIf(!databaseUrl)("TicketActivity outbox", () => {
           "T-1",
           null,
           2,
-          true
+          []
         )
         const second = yield* activity.page(
           project.projectId,
           "T-1",
           { occurredAt: first[1].occurredAt, seq: first[1].seq },
           2,
-          true
+          []
         )
         expect(
           [...first, ...second].map((entry) =>
@@ -593,7 +594,7 @@ describe.skipIf(!databaseUrl)("TicketActivity outbox", () => {
 
         yield* activity.removeTicket(project.orgSlug, project.slug, "T-1")
         expect(
-          yield* activity.page(project.projectId, "T-1", null, 10, true)
+          yield* activity.page(project.projectId, "T-1", null, 10, [])
         ).toEqual([])
       }).pipe(Effect.scoped, Effect.provide(TestLayer))
   )
@@ -630,7 +631,7 @@ describe.skipIf(!databaseUrl)("TicketActivity outbox", () => {
         )
 
       expect(
-        (yield* activity.page(project.projectId, "T-1", null, 10, true)).map(
+        (yield* activity.page(project.projectId, "T-1", null, 10, [])).map(
           (entry) => entry.change.kind
         )
       ).toEqual(["status_changed", "description_edited"])
@@ -638,7 +639,7 @@ describe.skipIf(!databaseUrl)("TicketActivity outbox", () => {
     }).pipe(Effect.scoped, Effect.provide(TestLayer))
   )
 
-  it.live("can leave git activity out of a page", () =>
+  it.live("can leave kinds of activity out of a page", () =>
     Effect.gen(function* () {
       const project = yield* seedProject
       const activity = yield* TicketActivity.TicketActivity
@@ -665,16 +666,16 @@ describe.skipIf(!databaseUrl)("TicketActivity outbox", () => {
           Effect.provideService(ActivityActor, ActivityActor.system("github"))
         )
 
-      const kinds = (includeGit: boolean) =>
+      const kinds = (hidden: ReadonlyArray<TicketActivityKind>) =>
         activity
-          .page(project.projectId, "T-1", null, 10, includeGit)
+          .page(project.projectId, "T-1", null, 10, hidden)
           .pipe(Effect.map((page) => page.map((entry) => entry.change.kind)))
-      expect(yield* kinds(true)).toEqual([
+      expect(yield* kinds([])).toEqual([
         "branch_linked",
         "pr_merged",
         "status_changed"
       ])
-      expect(yield* kinds(false)).toEqual(["status_changed"])
+      expect(yield* kinds([...GIT_ACTIVITY_KINDS])).toEqual(["status_changed"])
     }).pipe(Effect.scoped, Effect.provide(TestLayer))
   )
 

@@ -14,9 +14,9 @@ import {
   ProjectEvent,
   activityActorUserId,
   ActivityActor,
-  GIT_ACTIVITY_KINDS,
   ProjectScope,
   TicketActivityChange,
+  type TicketActivityKind,
   type ActivityCause
 } from "@pp/shared"
 import {
@@ -120,7 +120,7 @@ export class TicketActivity extends Context.Service<
       ticketId: string,
       before: ActivityPageCursor | null,
       limit: number,
-      includeGit: boolean
+      hiddenKinds: ReadonlyArray<TicketActivityKind>
     ) => Effect.Effect<ReadonlyArray<StoredTicketActivity>>
     descriptionEdits: (
       projectId: string,
@@ -664,7 +664,7 @@ const make = Effect.gen(function* () {
     ticketId: string,
     before: ActivityPageCursor | null,
     limit: number,
-    includeGit: boolean
+    hiddenKinds: ReadonlyArray<TicketActivityKind>
   ) {
     return yield* db
       .select()
@@ -674,11 +674,9 @@ const make = Effect.gen(function* () {
           eq(ticketActivity.projectId, projectId),
           eq(ticketActivity.ticketId, ticketId),
           before === null ? undefined : olderThan(before),
-          includeGit
-            ? undefined
-            : notInArray(sql<string>`${ticketActivity.change}->>'kind'`, [
-                ...GIT_ACTIVITY_KINDS
-              ])
+          notInArray(sql<string>`${ticketActivity.change}->>'kind'`, [
+            ...hiddenKinds
+          ])
         )
       )
       .orderBy(desc(ticketActivity.occurredAt), desc(ticketActivity.seq))

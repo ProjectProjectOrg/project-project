@@ -2,9 +2,11 @@ import { it } from "@effect/vitest"
 import {
   ActivityActor,
   decodeCursor,
+  GIT_ACTIVITY_KINDS,
   NotFound,
   ProjectScope,
   TICKET_ACTIVITY_PAGE_SIZE,
+  type TicketActivityKind,
   TicketStatus
 } from "@pp/shared"
 import * as DateTime from "effect/DateTime"
@@ -66,7 +68,7 @@ const history: ReadonlyArray<TicketActivity.StoredTicketActivity> = [
   stored(1, "2026-10-01T10:00:00Z", { kind: "description_edited" })
 ]
 
-const gitRequests: Array<boolean> = []
+const hiddenRequests: Array<ReadonlyArray<TicketActivityKind>> = []
 
 const feedLayer = (
   scope: ProjectScope["Service"],
@@ -81,8 +83,8 @@ const feedLayer = (
           recover: () => unexpected("TicketActivity.recover"),
           release: () => unexpected("TicketActivity.release"),
           removeTicket: () => unexpected("TicketActivity.removeTicket"),
-          page: (_projectId, _ticketId, _before, limit, includeGit) => {
-            gitRequests.push(includeGit)
+          page: (_projectId, _ticketId, _before, limit, hiddenKinds) => {
+            hiddenRequests.push(hiddenKinds)
             return Effect.succeed(rows.slice(0, limit))
           },
           descriptionEdits: () => unexpected("TicketActivity.descriptionEdits"),
@@ -172,16 +174,23 @@ describe("TicketActivityFeed", () => {
     })
   )
 
-  it.effect("asks for git activity only when the viewer can read GitHub", () =>
+  it.effect("hides git activity and due date changes from clients only", () =>
     Effect.gen(function* () {
-      gitRequests.length = 0
+      hiddenRequests.length = 0
       yield* list().pipe(
         Effect.provide(feedLayer(projectScope("guest", "client"), history))
       )
       yield* list().pipe(
         Effect.provide(feedLayer(projectScope("member", "pm"), history))
       )
-      expect(gitRequests).toEqual([false, true])
+      yield* list().pipe(
+        Effect.provide(feedLayer(projectScope("admin", null), history))
+      )
+      expect(hiddenRequests).toEqual([
+        [...GIT_ACTIVITY_KINDS, "due_changed"],
+        [],
+        []
+      ])
     })
   )
 

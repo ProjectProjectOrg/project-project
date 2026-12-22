@@ -9,7 +9,9 @@ export const projectStatement = Statement.make({
     "update",
     "delete",
     "transition",
-    "assign"
+    "assign",
+    "schedule",
+    "read_due_history"
   ]),
   comment: Schema.Literals(["create", "update_own", "delete_own", "moderate"]),
   sprint: Schema.Literals(["manage", "add_ticket", "remove_ticket"]),
@@ -32,7 +34,15 @@ export type ProjectResources = typeof projectStatement.resources
 export const pm = projectStatement.role(projectStatement.all)
 
 export const developer = projectStatement.role({
-  ticket: ["read", "create", "update", "transition", "assign"],
+  ticket: [
+    "read",
+    "create",
+    "update",
+    "transition",
+    "assign",
+    "schedule",
+    "read_due_history"
+  ],
   comment: ["create", "update_own", "delete_own"],
   sprint: ["add_ticket"],
   epic: ["manage"],

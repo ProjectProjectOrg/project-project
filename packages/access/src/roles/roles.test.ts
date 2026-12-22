@@ -81,6 +81,11 @@ const projectMatrix: ReadonlyArray<
     { ticket: ["transition", "assign"] },
     ["pm", "developer", "tester", "client"]
   ],
+  [
+    "set due dates and see how they moved",
+    { ticket: ["schedule", "read_due_history"] },
+    ["pm", "developer", "tester"]
+  ],
   ["delete tickets", { ticket: ["delete"] }, ["pm"]],
   ["comment", { comment: ["create"] }, ["pm", "developer", "tester", "client"]],
   [

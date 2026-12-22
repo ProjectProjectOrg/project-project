@@ -54,6 +54,9 @@ const startingFrom = (
   if (newer.kind === "estimate_changed" && older.kind === "estimate_changed") {
     return { ...newer, from: older.from }
   }
+  if (newer.kind === "due_changed" && older.kind === "due_changed") {
+    return { ...newer, from: older.from }
+  }
   if (
     newer.kind === "description_edited" &&
     older.kind === "description_edited"

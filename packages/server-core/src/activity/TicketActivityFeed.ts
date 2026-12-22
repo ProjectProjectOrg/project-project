@@ -12,6 +12,7 @@ import {
   TICKET_ACTIVITY_PAGE_SIZE,
   Validation,
   type TicketActivityEntry,
+  type TicketActivityKind,
   type TicketActivityPage,
   type UserSummary
 } from "@pp/shared"
@@ -84,6 +85,14 @@ const cursorOf = (entry: TicketActivity.StoredTicketActivity) =>
   })
 
 const decodeChange = Schema.decodeUnknownSync(TicketActivityChange)
+
+const hiddenKindsFor = (scope: ProjectScope["Service"]) =>
+  [
+    ...(scope.permissions.can({ github: ["read"] }) ? [] : GIT_ACTIVITY_KINDS),
+    ...(scope.permissions.can({ ticket: ["read_due_history"] })
+      ? []
+      : ["due_changed" as const])
+  ] satisfies ReadonlyArray<TicketActivityKind>
 
 const firstPage = (
   rows: ReadonlyArray<TicketActivity.StoredTicketActivity>
@@ -173,7 +182,7 @@ const make = Effect.gen(function* () {
               ticketId,
               before,
               TICKET_ACTIVITY_PAGE_SIZE + 1,
-              scope.permissions.can({ github: ["read"] })
+              hiddenKindsFor(scope)
             )
           )
         )
@@ -190,7 +199,7 @@ const make = Effect.gen(function* () {
   const firstPages = (
     projectId: string,
     ticketIds: ReadonlyArray<string>,
-    includeGit: boolean
+    hiddenKinds: ReadonlyArray<TicketActivityKind>
   ) => {
     const ranked = db
       .select({
@@ -205,11 +214,9 @@ const make = Effect.gen(function* () {
         and(
           eq(ticketActivity.projectId, projectId),
           inArray(ticketActivity.ticketId, [...ticketIds]),
-          includeGit
-            ? undefined
-            : notInArray(sql<string>`${ticketActivity.change}->>'kind'`, [
-                ...GIT_ACTIVITY_KINDS
-              ])
+          notInArray(sql<string>`${ticketActivity.change}->>'kind'`, [
+            ...hiddenKinds
+          ])
         )
       )
       .as("ranked")
@@ -261,11 +268,7 @@ const make = Effect.gen(function* () {
           ? Effect.succeed(
               new Map<string, Array<TicketActivity.StoredTicketActivity>>()
             )
-          : firstPages(
-              scope.projectId,
-              ticketIds,
-              scope.permissions.can({ github: ["read"] })
-            ),
+          : firstPages(scope.projectId, ticketIds, hiddenKindsFor(scope)),
         Effect.forEach(
           ticketIds,
           (ticketId) =>

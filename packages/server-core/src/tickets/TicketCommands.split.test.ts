@@ -595,34 +595,44 @@ it.effect("split ranks the new tickets directly below the original", () =>
   }).pipe(Effect.provide(TestLayer))
 )
 
-it.effect("split keeps the new tickets in the original's epic", () =>
-  Effect.gen(function* () {
-    yield* resetFakes
-    const tickets = yield* TicketCommands.TicketCommands
-    const docs = yield* TicketDocs.TicketDocs
-    const original = yield* seedOriginal
-    const epicId = decodeTicketId("T-99")
-    const stored = yield* docs.read("org", "p", original.id)
-    indexed.set(epicId, {
-      ...stored,
-      id: epicId,
-      title: "Launch",
-      type: TypeKey.make("epic")
-    })
-    yield* docs.write("org", "p", original.id, { ...stored, parent: epicId })
+it.effect(
+  "split keeps the new tickets in the original's epic, with its due date",
+  () =>
+    Effect.gen(function* () {
+      yield* resetFakes
+      const tickets = yield* TicketCommands.TicketCommands
+      const docs = yield* TicketDocs.TicketDocs
+      const original = yield* seedOriginal
+      const epicId = decodeTicketId("T-99")
+      const stored = yield* docs.read("org", "p", original.id)
+      indexed.set(epicId, {
+        ...stored,
+        id: epicId,
+        title: "Launch",
+        type: TypeKey.make("epic")
+      })
+      yield* docs.write("org", "p", original.id, {
+        ...stored,
+        parent: epicId,
+        due: "2027-02-12"
+      })
 
-    const outcome = yield* tickets.split(original.id, {
-      results: [
-        result("Detail page layout", "feat"),
-        result("Sidebar API", "feat")
-      ]
-    })
+      const outcome = yield* tickets.split(original.id, {
+        results: [
+          result("Detail page layout", "feat"),
+          result("Sidebar API", "feat")
+        ]
+      })
 
-    expect(outcome.retained.parent?.id).toBe(epicId)
-    expect(outcome.created.map((created) => created.parent?.id)).toEqual([
-      epicId
-    ])
-  }).pipe(Effect.provide(TestLayer))
+      expect(outcome.retained.parent?.id).toBe(epicId)
+      expect(outcome.created.map((created) => created.parent?.id)).toEqual([
+        epicId
+      ])
+      expect(outcome.retained.due).toBe("2027-02-12")
+      expect(outcome.created.map((created) => created.due)).toEqual([
+        "2027-02-12"
+      ])
+    }).pipe(Effect.provide(TestLayer))
 )
 
 it.effect("split rejects fewer than two results", () =>

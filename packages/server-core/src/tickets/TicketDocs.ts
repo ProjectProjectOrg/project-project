@@ -1,6 +1,7 @@
 import {
   ActivityActor,
   activityActorUserId,
+  DueDate,
   Estimate,
   estimateToken,
   parseEstimateToken,
@@ -20,6 +21,7 @@ import {
 } from "@pp/shared"
 import * as Context from "effect/Context"
 import * as Data from "effect/Data"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
@@ -53,6 +55,9 @@ const TicketFrontmatterOnDisk = Schema.Struct({
   ),
   rank: TicketRank,
   estimate: Schema.optionalKey(Schema.Union([Schema.Finite, Schema.String])),
+  due: Schema.optionalKey(
+    Schema.NullOr(Schema.Union([Schema.Date, Schema.String]))
+  ),
   tags: Schema.Array(TagName).pipe(
     Schema.withDecodingDefaultTypeKey(Effect.succeed([]))
   ),
@@ -122,6 +127,7 @@ const TicketFrontmatterValue = Schema.Struct({
     Struct.omit(TicketFrontmatterOnDisk.fields, ["assignee", ...gitKeysOnDisk]),
     {
       estimate: () => Schema.optional(Estimate),
+      due: () => Schema.optional(DueDate),
       assignees: () => Schema.Array(Schema.String),
       parent: () => Schema.optional(TicketId),
       sprint: () => Schema.optional(GroupId),
@@ -238,6 +244,21 @@ const decodedEstimate = (token: number | string | undefined) => {
   return (estimate === null ? {} : { estimate }) satisfies DecodedEstimate
 }
 
+const decodeDue = Schema.decodeUnknownOption(DueDate)
+
+const decodedDue = (value: typeof TicketFrontmatterOnDisk.Type.due) =>
+  Option.match(
+    decodeDue(
+      value instanceof Date
+        ? DateTime.formatIsoDateUtc(DateTime.fromDateUnsafe(value))
+        : value
+    ),
+    {
+      onNone: () => ({}),
+      onSome: (due) => ({ due })
+    }
+  )
+
 export const TicketFrontmatter = TicketFrontmatterOnDisk.pipe(
   Schema.decodeTo(
     Schema.toType(TicketFrontmatterValue),
@@ -255,6 +276,7 @@ export const TicketFrontmatter = TicketFrontmatterOnDisk.pipe(
             "relatedTo",
             "duplicateOf",
             "estimate",
+            "due",
             ...gitKeysOnDisk
           ]),
           {
@@ -272,7 +294,8 @@ export const TicketFrontmatter = TicketFrontmatterOnDisk.pipe(
             ...(input.duplicateOf ? { duplicateOf: input.duplicateOf } : {})
           },
           gitFromDisk(input),
-          decodedEstimate(input.estimate)
+          decodedEstimate(input.estimate),
+          decodedDue(input.due)
         ),
       encode: (input) =>
         Object.assign(
@@ -284,6 +307,7 @@ export const TicketFrontmatter = TicketFrontmatterOnDisk.pipe(
             "relatedTo",
             "duplicateOf",
             "estimate",
+            "due",
             ...gitKeysInMemory
           ]),
           gitToDisk(input),
@@ -293,7 +317,8 @@ export const TicketFrontmatter = TicketFrontmatterOnDisk.pipe(
           input.blockedBy?.length ? { blockedBy: input.blockedBy } : {},
           input.relatedTo?.length ? { relatedTo: input.relatedTo } : {},
           input.duplicateOf ? { duplicateOf: input.duplicateOf } : {},
-          input.estimate ? { estimate: estimateToken(input.estimate) } : {}
+          input.estimate ? { estimate: estimateToken(input.estimate) } : {},
+          input.due ? { due: input.due } : {}
         )
     })
   )

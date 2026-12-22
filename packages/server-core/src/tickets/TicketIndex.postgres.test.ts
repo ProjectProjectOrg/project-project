@@ -2567,6 +2567,50 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
     }).pipe(Effect.provide(TestLayer))
   )
 
+  it.effect("keeps a due date the same calendar day in every read", () =>
+    Effect.gen(function* () {
+      const suffix = randomUUID()
+      const name = `ticket-index-due-${suffix}`
+      const projectId = randomUUID()
+      yield* withClient(async (client) => {
+        await client.query(
+          `insert into organization (id, name, slug, created_at)
+               values ($1, $1, $1, now())`,
+          [name]
+        )
+        await client.query(
+          `insert into project_index
+                 (id, slug, organization_id, key, name, icon, color, created_by, created_at)
+               values ($1, $2, $2, 'T', $2, 'folder', 'blue', 'test-user', now())`,
+          [projectId, name]
+        )
+      })
+      yield* Effect.addFinalizer(() =>
+        withClient((client) =>
+          client.query("delete from organization where id = $1", [name])
+        )
+      )
+      const index = yield* TicketIndex.TicketIndex
+      const project = yield* index.projectFor(name, name)
+      yield* index.upsertTicket(
+        project,
+        indexedDocument("T-1", { due: "2027-02-12", createdBy: "viewer" })
+      )
+      yield* index.upsertTicket(project, indexedDocument("T-2"))
+
+      const listed = yield* index.list(project)
+      const touched = yield* index.touchedBy([project], {
+        viewerId: "viewer",
+        gitProjectIds: [],
+        limit: 10
+      })
+      expect(
+        Object.fromEntries(listed.map((entry) => [entry.id, entry.due]))
+      ).toEqual({ "T-1": "2027-02-12", "T-2": null })
+      expect(touched.map(({ entry }) => entry.due)).toEqual(["2027-02-12"])
+    }).pipe(Effect.provide(TestLayer))
+  )
+
   it.effect("sorts titles by code point, not by the server's locale", () =>
     Effect.gen(function* () {
       const suffix = randomUUID()

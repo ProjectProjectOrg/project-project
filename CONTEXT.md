@@ -51,7 +51,7 @@ One `.tar.gz` file holding a project's markdown, its Postgres rows, the people i
 _Avoid_: Backup, dump
 
 **Ticket**:
-A unit of work, stored as one markdown file. Has a ticket type or no type, a status, a priority (`low`, `med`, `high`), tags, assignees and an optional estimate.
+A unit of work, stored as one markdown file. Has a ticket type or no type, a status, a priority (`low`, `med`, `high`), tags, assignees, an optional estimate and an optional due date.
 _Avoid_: Issue, task, card (except for the board's visual card)
 
 **Epic**:
@@ -97,6 +97,10 @@ _Avoid_: Label
 
 **Estimate**:
 A ticket's size in the project's **estimation mode**: `points`, `tshirt`, `time`, or `off`. An estimate in a unit the project no longer uses is **stale**.
+
+**Due date**:
+The calendar day a ticket or epic was promised for, without a time or time zone. Independent of sprint dates. On an epic it is the milestone.
+_Avoid_: Target date, end date
 
 ### Planning
 

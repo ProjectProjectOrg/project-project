@@ -75,6 +75,26 @@ describe("coalesceActivity", () => {
     ])
   })
 
+  it("merges a corrected due date into one change", () => {
+    const first = entry(0, {
+      kind: "due_changed",
+      from: null,
+      to: "2027-02-12"
+    })
+    const second = entry(30, {
+      kind: "due_changed",
+      from: "2027-02-12",
+      to: "2027-02-26"
+    })
+    expect(coalesceActivity(newestFirst([first, second]))).toEqual([
+      {
+        ...second,
+        id: first.id,
+        change: { kind: "due_changed", from: null, to: "2027-02-26" }
+      }
+    ])
+  })
+
   it("drops reverted estimate changes using their values", () => {
     const first = entry(0, {
       kind: "estimate_changed",

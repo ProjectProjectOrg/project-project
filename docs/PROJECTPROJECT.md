@@ -162,7 +162,7 @@ movedFrom:
   - feedback/FB-12 # <project-slug>/<ticket-id>
 ```
 
-The ticket index mirrors `movedFrom`, so an old URL redirects to the ticket and an old mention still resolves. Status, tags, assignees and the estimate are kept where the destination has them, and the branch link is kept when both projects use the same repository. Only a PM of the ticket's project can move it, into a project where they can create tickets.
+The ticket index mirrors `movedFrom`, so an old URL redirects to the ticket and an old mention still resolves. The due date is kept. Status, tags, assignees and the estimate are kept where the destination has them, and the branch link is kept when both projects use the same repository. Only a PM of the ticket's project can move it, into a project where they can create tickets.
 
 A ticket mention is `mention:ticket/<id>` inside its own project and `mention:ticket/<project-slug>/<id>` across projects. A comment mention adds the comment id after the ticket part, as in `mention:comment/<id>/<comment-id>`, and links to that comment on the ticket. A move rewrites the ticket part of both kinds in the moved ticket and the mentions of it in its old project.
 
@@ -269,6 +269,7 @@ The parts the code doesn't make obvious:
 - Org owners and admins can see every project. Without a project role they can read its content and manage its members and lifecycle, but not change its content. They can add themselves as PM.
 - A project always keeps at least one PM. Leaving the org removes all project access.
 - Without `github` read access, tickets and the project come back with their git data stripped. Clients never see it.
+- A due date (`due: YYYY-MM-DD` in the ticket's frontmatter, mirrored as a Postgres `date`) is a calendar day without a time zone. Changing it needs `ticket: schedule`, which clients don't have. They see the current date, but activity leaves out `due_changed` without `ticket: read_due_history`.
 - A caller who isn't in the org, or has no access to the project, gets `NotFound`, not `Forbidden`.
 - **Instance admins** are the verified emails in `INSTANCE_ADMINS`, read at startup; there is no role for it in the database. An unverified account with a listed address (a Microsoft sign-in without `xms_edov`) is not an admin. They get `/instance` and the `/api/instance/*` endpoints (`InstanceAdminAccess`), which list every account with its orgs, sign-in methods and sessions, but never project content. Everyone else gets `NotFound` there. They can change an account's email (it becomes unverified, and the next Google or GitHub sign-in on that address links to the account); each change is logged with the admin and both addresses. A server admin's own email can't be changed this way: freeing a listed address would let whoever claims it next become an admin. They can remove a Google, GitHub or Microsoft sign-in so it can be connected to another account; the email magic link always stays. They can sign an account out everywhere (its sessions plus every MCP and CLI grant), and disable it: that sets Better Auth's `banned` flag, which blocks new sessions and bearer tokens, and signs it out. Server admins can't be disabled, so an admin can't lock themselves out. Session cookies are cached for 5 minutes, so an open tab can outlive a sign-out by that long.
 

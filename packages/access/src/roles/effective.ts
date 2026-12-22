@@ -11,7 +11,7 @@ type ProjectGrants = Statement.Grants<Project.ProjectResources>
 
 const grantedOnEveryProjectBy = {
   read_all: {
-    ticket: ["read"],
+    ticket: ["read", "read_due_history"],
     docs: ["read"],
     github: ["read"],
     time: ["read"],

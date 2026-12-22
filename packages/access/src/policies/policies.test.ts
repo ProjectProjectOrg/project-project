@@ -44,6 +44,7 @@ describe("TicketPolicy.canChange", () => {
     ["the content", { content: true }, ["pm", "developer", "client", "editor"]],
     ["the status", { status: true }, ["pm", "developer", "client"]],
     ["the assignees", { assignees: true }, ["pm", "developer", "client"]],
+    ["the due date", { due: true }, ["pm", "developer"]],
     [
       "the content and the status",
       { content: true, status: true },

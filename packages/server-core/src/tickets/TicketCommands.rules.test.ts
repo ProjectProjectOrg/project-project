@@ -1330,6 +1330,58 @@ it.effect("only accepts estimates in the project's estimation unit", () => {
   }).pipe(Effect.provide(layer))
 })
 
+it.effect("clients edit tickets but can't touch the due date", () => {
+  const { docs, layer } = makeRulesFixture([
+    makeTicketDocument("T-1", { due: "2027-02-12" }),
+    makeTicketDocument("T-2")
+  ])
+  const client = as(scopeAs("guest", "client", "client-1"))
+  const developer = as(scopeAs("member", "developer", "user-1"))
+  return Effect.gen(function* () {
+    const tickets = yield* TicketCommands.TicketCommands
+    const attempts = [
+      tickets
+        .create({ title: "New", due: "2027-02-12" })
+        .pipe(client, Effect.asVoid),
+      tickets.update("T-2", { due: "2027-02-12" }).pipe(client, Effect.asVoid),
+      tickets.update("T-1", { due: null }).pipe(client, Effect.asVoid),
+      tickets
+        .bulkUpdate({
+          tickets: [ticketId("T-1"), ticketId("T-2")],
+          patch: { due: "2027-03-01" }
+        })
+        .pipe(client, Effect.asVoid)
+    ]
+    const refused = yield* Effect.forEach(attempts, (attempt) =>
+      Effect.flip(attempt)
+    )
+    expect(refused.map((error) => error._tag)).toEqual([
+      "Forbidden",
+      "Forbidden",
+      "Forbidden",
+      "Forbidden"
+    ])
+
+    const edited = yield* tickets
+      .update("T-1", { title: "Renamed" })
+      .pipe(client)
+    expect(edited.ticket).toMatchObject({
+      title: "Renamed",
+      due: "2027-02-12"
+    })
+
+    yield* tickets
+      .bulkUpdate({
+        tickets: [ticketId("T-1"), ticketId("T-2")],
+        patch: { due: "2027-03-01" }
+      })
+      .pipe(developer)
+    yield* tickets.update("T-1", { due: null }).pipe(developer)
+    expect(docs.documents.get("T-1")?.due).toBeUndefined()
+    expect(docs.documents.get("T-2")?.due).toBe("2027-03-01")
+  }).pipe(Effect.provide(layer))
+})
+
 it.effect("keeps org admins without a role from editing", () => {
   const { docs, layer } = permissionFixture()
   return Effect.gen(function* () {

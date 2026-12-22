@@ -20,6 +20,7 @@ export const makeTicket = (overrides: Partial<Ticket> = {}) =>
     priority: "med",
     rank: TicketRank.make("a0"),
     estimate: null,
+    due: null,
     flag: null,
     tags: [],
     branch: null,

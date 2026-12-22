@@ -268,7 +268,7 @@ describe.skipIf(!databaseUrl)("project members", () => {
         const detail = yield* run(admin)((projects) => projects.get())
         expect(detail.members.map((member) => member.id)).not.toContain(admin)
         expect(detail.permissions).toMatchObject({
-          ticket: ["read"],
+          ticket: ["read", "read_due_history"],
           members: ["manage"]
         })
         yield* run(admin)((projects) =>

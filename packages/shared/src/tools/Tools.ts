@@ -537,7 +537,7 @@ export const Tools = Toolkit.make(
     description:
       "Read a ticket's change history, newest first, including status, " +
       "property and relation changes. Git activity is included only when " +
-      "you can read GitHub data. Returns up to 50 stored events per page, " +
+      "you can read GitHub data, and clients don't get due date changes. Returns up to 50 stored events per page, " +
       "with consecutive changes coalesced, actors and referenced people. " +
       "Pass `nextCursor` back as `cursor` for older history. Comments are " +
       "separate: use `list_comments` to read the discussion.",

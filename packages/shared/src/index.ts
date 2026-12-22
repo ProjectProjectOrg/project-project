@@ -102,6 +102,7 @@ export * from "./tags/Tag"
 export type { TagUsageCounts } from "./tags/TagsApi"
 
 export * from "./tickets/BulkTickets"
+export * from "./tickets/DueDate"
 export * from "./tickets/Ticket"
 export * from "./tickets/TicketActivity"
 export * from "./tickets/TicketDescriptionHistory"

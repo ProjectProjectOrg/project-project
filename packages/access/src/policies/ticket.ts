@@ -4,6 +4,7 @@ export type Change = Readonly<{
   content?: boolean
   status?: boolean
   assignees?: boolean
+  due?: boolean
 }>
 
 type Fields = Readonly<{ status: string; assignees: ReadonlyArray<string> }>
@@ -20,7 +21,8 @@ export type Query = Readonly<{ hasBranch?: boolean; hasPr?: boolean }>
 export const canChange = (actor: PolicyActor, change: Change) =>
   (!change.content || actor.permissions.can({ ticket: ["update"] })) &&
   (!change.status || actor.permissions.can({ ticket: ["transition"] })) &&
-  (!change.assignees || actor.permissions.can({ ticket: ["assign"] }))
+  (!change.assignees || actor.permissions.can({ ticket: ["assign"] })) &&
+  (!change.due || actor.permissions.can({ ticket: ["schedule"] }))
 
 const splitChange = (split: Split) => {
   const sourceAssignees = new Set(split.source.assignees)
