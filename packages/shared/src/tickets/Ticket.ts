@@ -18,7 +18,7 @@ import { TypeKey } from "../library/LibraryKey"
 import { ProjectKey } from "../projects/Project"
 import { StatusSlug } from "../statuses/Status"
 import { TagName } from "../tags/Tag"
-import { DueDate } from "./DueDate"
+import { DueChange, DueDate, DueReason } from "./DueDate"
 import { ListEdit } from "./listEdit"
 
 const isProjectKey = Schema.is(ProjectKey)
@@ -224,6 +224,10 @@ export const TicketDetail = Schema.Struct({
   ...Ticket.fields,
   stack: Schema.optional(Schema.Array(StackLayerState)),
   splitFrom: Schema.optional(Schema.NullOr(TicketId)),
+  dueHistory: Schema.optional(Schema.Array(DueChange)).annotate({
+    description:
+      "Every change of the due date, oldest first, with who made it, when and why. Left out for clients. An entry without a `from` set a date; the others moved or cleared it."
+  }),
   parentState: Schema.NullOr(TicketParentState).pipe(
     Schema.withDecodingDefaultTypeKey(Effect.succeed(null))
   ),
@@ -373,6 +377,10 @@ export const UpdateTicketInput = Schema.Struct({
   }),
   due: Schema.optional(Schema.NullOr(DueDate)).annotate({
     description: ticketFieldDocs.due
+  }),
+  dueReason: Schema.optional(DueReason).annotate({
+    description:
+      "Why the due date moves, in a sentence. Kept with the change in the ticket's due date history, which clients can't see. Only used when `due` changes an existing date."
   }),
   tags: Schema.optional(ListEdit(TagName)).annotate({
     description: `${ticketFieldDocs.tags} A list replaces the tags (an empty list clears them); \`{ add, remove }\` changes the current tags.`

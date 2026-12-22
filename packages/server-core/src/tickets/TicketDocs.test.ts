@@ -472,6 +472,33 @@ describe("TicketDocs due date persistence", () => {
   )
 })
 
+describe("TicketDocs due date history persistence", () => {
+  it.effect("keeps the moves and their reasons in frontmatter", () =>
+    Effect.gen(function* () {
+      const docs = yield* TicketDocs.TicketDocs
+      const dueHistory = [
+        {
+          from: "2027-02-12",
+          to: "2027-02-26",
+          by: "user-1",
+          at: DateTime.toDate(DateTime.makeUnsafe("2027-02-10T09:00:00.000Z")),
+          reason: "Client delivered copy late"
+        }
+      ]
+      yield* docs.create("acme", "project", {
+        ...ticketDocument("T-19"),
+        due: "2027-02-26",
+        dueHistory
+      })
+      const filed = yield* docs.read("acme", "project", "T-19")
+      const raw = yield* docs.readRaw("acme", "project", "T-19")
+
+      expect(filed.dueHistory).toEqual(dueHistory)
+      expect(raw.content).toContain("reason: Client delivered copy late")
+    }).pipe(Effect.provide(TestLayer))
+  )
+})
+
 describe("TicketDocs epic parent persistence", () => {
   it.effect(
     "writes the parent into frontmatter and drops it once cleared",

@@ -1382,6 +1382,31 @@ it.effect("clients edit tickets but can't touch the due date", () => {
   }).pipe(Effect.provide(layer))
 })
 
+it.effect("shows due date moves to the team but not to clients", () => {
+  const { layer } = makeRulesFixture([
+    makeTicketDocument("T-1", { due: "2027-02-12" })
+  ])
+  const client = as(scopeAs("guest", "client", "client-1"))
+  const developer = as(scopeAs("member", "developer", "user-2"))
+  return Effect.gen(function* () {
+    const tickets = yield* TicketCommands.TicketCommands
+    const queries = yield* TicketQueries.TicketQueries
+    const moved = yield* tickets
+      .update("T-1", { due: "2027-02-26", dueReason: "Copy came late" })
+      .pipe(developer)
+    expect(moved.ticket.dueHistory).toMatchObject([
+      { from: "2027-02-12", to: "2027-02-26", reason: "Copy came late" }
+    ])
+
+    const read = yield* queries.get("T-1").pipe(client)
+    const renamed = yield* tickets
+      .update("T-1", { title: "Renamed" })
+      .pipe(client)
+    expect(read).not.toHaveProperty("dueHistory")
+    expect(renamed.ticket).not.toHaveProperty("dueHistory")
+  }).pipe(Effect.provide(layer))
+})
+
 it.effect("keeps org admins without a role from editing", () => {
   const { docs, layer } = permissionFixture()
   return Effect.gen(function* () {

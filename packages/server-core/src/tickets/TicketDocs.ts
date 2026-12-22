@@ -1,6 +1,7 @@
 import {
   ActivityActor,
   activityActorUserId,
+  DueChange,
   DueDate,
   Estimate,
   estimateToken,
@@ -58,6 +59,7 @@ const TicketFrontmatterOnDisk = Schema.Struct({
   due: Schema.optionalKey(
     Schema.NullOr(Schema.Union([Schema.Date, Schema.String]))
   ),
+  dueHistory: Schema.optionalKey(Schema.Array(DueChange)),
   tags: Schema.Array(TagName).pipe(
     Schema.withDecodingDefaultTypeKey(Effect.succeed([]))
   ),
@@ -128,6 +130,7 @@ const TicketFrontmatterValue = Schema.Struct({
     {
       estimate: () => Schema.optional(Estimate),
       due: () => Schema.optional(DueDate),
+      dueHistory: () => Schema.optional(Schema.Array(DueChange)),
       assignees: () => Schema.Array(Schema.String),
       parent: () => Schema.optional(TicketId),
       sprint: () => Schema.optional(GroupId),
@@ -308,6 +311,7 @@ export const TicketFrontmatter = TicketFrontmatterOnDisk.pipe(
             "duplicateOf",
             "estimate",
             "due",
+            "dueHistory",
             ...gitKeysInMemory
           ]),
           gitToDisk(input),
@@ -318,7 +322,8 @@ export const TicketFrontmatter = TicketFrontmatterOnDisk.pipe(
           input.relatedTo?.length ? { relatedTo: input.relatedTo } : {},
           input.duplicateOf ? { duplicateOf: input.duplicateOf } : {},
           input.estimate ? { estimate: estimateToken(input.estimate) } : {},
-          input.due ? { due: input.due } : {}
+          input.due ? { due: input.due } : {},
+          input.dueHistory?.length ? { dueHistory: input.dueHistory } : {}
         )
     })
   )

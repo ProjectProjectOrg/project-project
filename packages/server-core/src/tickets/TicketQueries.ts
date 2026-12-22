@@ -81,6 +81,7 @@ import * as TicketDocs from "./TicketDocs"
 import * as TicketIndex from "./TicketIndex"
 import {
   documentToDetail,
+  visibleDueHistory,
   type GitView,
   indexEntryToTicket,
   parentOfEntry,
@@ -1384,6 +1385,7 @@ const make = Effect.gen(function* () {
         orgSlug,
         {
           ...detail,
+          ...visibleDueHistory(scope, document),
           body,
           subTicketCount: entry?.subTicketCount ?? 0,
           subTicketDoneCount: entry?.subTicketDoneCount ?? 0

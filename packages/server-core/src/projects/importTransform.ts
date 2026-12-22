@@ -182,6 +182,16 @@ const transformTicket = (mapping: ImportMapping, content: string) => {
       ...(reason === undefined ? {} : { reason: rewriteText(mapping, reason) })
     }
   }
+  if (Array.isArray(data.dueHistory)) {
+    const history: ReadonlyArray<unknown> = data.dueHistory
+    frontmatter.dueHistory = history.map((change) =>
+      Predicate.isObject(change) &&
+      "by" in change &&
+      Predicate.isString(change.by)
+        ? { ...change, by: mapping.users.get(change.by) ?? change.by }
+        : change
+    )
+  }
   if (Array.isArray(data.assignees))
     frontmatter.assignees = stringsIn(data.assignees).flatMap((id) => {
       const target = importedAssignee(mapping, id)
