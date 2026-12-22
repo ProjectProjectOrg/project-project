@@ -292,14 +292,13 @@ export function TicketDuePage({
       }}
       renderItem={(item) => {
         const option = options.find((entry) => entry.value === item.value)
-        if (option === undefined) return undefined
-        const due = isoDay(option.date)
+        const due = option === undefined ? null : isoDay(option.date)
         return (
           <DateRow
             value={item.value}
             label={item.label}
-            detail={formatDue(due, isoDay(today))}
-            current={current?.due === due}
+            detail={due === null ? null : formatDue(due, isoDay(today))}
+            current={due !== null && current?.due === due}
             dimmed={item.value === DUE_TYPED && stale}
           />
         )
