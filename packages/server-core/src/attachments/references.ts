@@ -1,9 +1,11 @@
-import type { Db } from "@pp/db"
+import { Db } from "@pp/db"
 import { attachmentIndex, attachmentReference } from "@pp/db/schema"
 import { extractAttachmentRefs } from "@pp/shared"
-import { and, eq, inArray, sql } from "drizzle-orm"
+import { and, eq, inArray, notExists, sql } from "drizzle-orm"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+
+import type { TicketRef } from "../tickets/ticketRef"
 
 export type AttachmentHolder = Readonly<{
   kind: (typeof attachmentReference.$inferSelect)["holderKind"]
@@ -138,3 +140,70 @@ export const reconcileMarkdown = Effect.fn("attachments.reconcileMarkdown")(
       )
     )
 )
+
+export const moveTicketReferences = (from: TicketRef, to: TicketRef) =>
+  Effect.gen(function* () {
+    const db = yield* Db
+    const references = yield* db
+      .delete(attachmentReference)
+      .where(
+        and(
+          eq(attachmentReference.projectId, from.projectId),
+          eq(attachmentReference.holderKind, "ticket"),
+          eq(attachmentReference.holderId, from.ticketId)
+        )
+      )
+      .returning({ attachmentId: attachmentReference.attachmentId })
+    if (references.length === 0) return
+    yield* db
+      .insert(attachmentReference)
+      .values(
+        references.map(({ attachmentId }) => ({
+          attachmentId,
+          projectId: to.projectId,
+          holderKind: "ticket" as const,
+          holderId: to.ticketId
+        }))
+      )
+      .onConflictDoNothing()
+  })
+
+export const moveUnsharedAttachments = (
+  fromProjectId: string,
+  toProjectId: string,
+  ticketIds: ReadonlyArray<string>
+) =>
+  Effect.flatMap(Db, (db) =>
+    db
+      .update(attachmentIndex)
+      .set({ projectId: toProjectId })
+      .where(
+        and(
+          eq(attachmentIndex.projectId, fromProjectId),
+          inArray(
+            attachmentIndex.id,
+            db
+              .select({ id: attachmentReference.attachmentId })
+              .from(attachmentReference)
+              .where(
+                and(
+                  eq(attachmentReference.projectId, toProjectId),
+                  eq(attachmentReference.holderKind, "ticket"),
+                  inArray(attachmentReference.holderId, [...ticketIds])
+                )
+              )
+          ),
+          notExists(
+            db
+              .select({ id: attachmentReference.attachmentId })
+              .from(attachmentReference)
+              .where(
+                and(
+                  eq(attachmentReference.attachmentId, attachmentIndex.id),
+                  eq(attachmentReference.projectId, fromProjectId)
+                )
+              )
+          )
+        )
+      )
+  )
