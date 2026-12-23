@@ -1,4 +1,6 @@
 import {
+  DEFAULT_TICKET_SORT,
+  TicketId,
   ProjectScope,
   type TicketDetail,
   type UserSummary,
@@ -7,6 +9,7 @@ import {
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Schema from "effect/Schema"
 
 import * as Attachments from "../attachments/Attachments"
 import * as ProjectGithub from "../github/ProjectGithub"
@@ -22,6 +25,8 @@ import {
   type TicketReadError
 } from "./ticketPresentation"
 import type { TicketProject } from "./ticketProject"
+
+const makeTicketId = Schema.decodeUnknownSync(TicketId)
 
 export type TicketDocumentReader = (
   id: string
@@ -41,6 +46,11 @@ export class TicketView extends Context.Service<
       view: GitView,
       branchDeletedAt?: Date | null
     ) => Effect.Effect<TicketDetail, never, ProjectScope>
+    childIds: (
+      project: TicketProject,
+      viewerId: string,
+      id: string
+    ) => Effect.Effect<ReadonlyArray<string>>
     withMissingAttachments: (
       orgSlug: string,
       detail: TicketDetail,
@@ -114,6 +124,32 @@ const make = Effect.gen(function* () {
     return yield* ticketDocs.read(project.orgSlug, project.slug, id)
   })
 
+  const childIds = Effect.fn("TicketView.childIds")(function* (
+    project: TicketProject,
+    viewerId: string,
+    id: string
+  ) {
+    const pages = yield* Effect.forEach(
+      [false, true],
+      (archived) =>
+        Effect.gen(function* () {
+          const filter = { parent: [makeTicketId(id)], archived }
+          const { total } = yield* ticketIndex.count(project, filter, {
+            viewerId
+          })
+          if (total === 0) return []
+          const entries = yield* ticketIndex.query(
+            project,
+            { ...filter, sort: DEFAULT_TICKET_SORT },
+            { viewerId, limit: total }
+          )
+          return entries.map(({ entry }) => entry.id)
+        }),
+      { concurrency: 2 }
+    )
+    return pages.flat()
+  })
+
   const withMissingAttachments = Effect.fn("TicketView.withMissingAttachments")(
     function* (orgSlug: string, detail: TicketDetail, commentsRegion: string) {
       const missingAttachments = yield* attachments.missingIds(
@@ -131,6 +167,7 @@ const make = Effect.gen(function* () {
     gitView,
     readTicket,
     detailOf,
+    childIds,
     withMissingAttachments
   })
 })

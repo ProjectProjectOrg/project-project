@@ -1,6 +1,5 @@
 import { GroupPolicy, TicketPolicy } from "@pp/access/policies"
 import { Db } from "@pp/db"
-import * as schema from "@pp/db/schema"
 import {
   type BulkArchiveTicketsInput,
   type BulkDeleteTicketsInput,
@@ -47,27 +46,14 @@ import {
   type TicketUpdateResult,
   type UpdateTicketInput,
   Forbidden,
-  formatMovedFrom,
-  planTicketMove,
-  rewriteMentionsInMovedTicket,
-  rewriteMentionsOfMovedTickets,
-  Slug,
-  type CurrentUser,
-  type MovedTicket,
-  type MoveDestination,
-  type MoveMentionContext,
-  type MoveTicketInput,
-  type MoveTicketResult,
   isEpic,
   EstimationOff,
   HierarchyInvalid,
   TicketArchiveConflict,
   TicketChanged,
-  TicketMoveRejected,
   personAssignees,
   type AgentAssigneeRefused
 } from "@pp/shared"
-import { eq } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -75,30 +61,18 @@ import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
 
-import * as Access from "../access/Access"
-import { moveTicketActivity } from "../activity/activityRows"
 import { ticketChanges } from "../activity/changes"
 import * as TicketActivity from "../activity/TicketActivity"
-import {
-  moveTicketReferences,
-  moveUnsharedAttachments
-} from "../attachments/references"
 import { validateBodyMentionsWithLookups } from "../comments/BodyMentions"
-import { moveTicketComments } from "../comments/commentRows"
 import * as Groups from "../groups/Groups"
 import { openSprintOf, type SprintFiles } from "../groups/sprintMembership"
-import { lockTickets, moveTicketInbox } from "../inbox/inboxEntries"
 import * as Library from "../library/Library"
 import type * as Markdown from "../markdown/Markdown"
-import { moveTicketPins } from "../pins/pinRows"
 import { FinishedStatuses } from "../projects/FinishedStatuses"
-import { moveTicketImportReferences } from "../projects/importReferences"
 import * as ProjectDocs from "../projects/ProjectDocs"
 import * as ProjectMembers from "../projects/ProjectMembers"
 import * as Projects from "../projects/Projects"
 import { readProjectDocument } from "../projects/readProjectDocument"
-import { statusOrder } from "../projects/statusOrder"
-import { moveTicketSubscriptions } from "../subscriptions/subscriptionRows"
 import { checkAgentAssignees, startAssignedAgents } from "./AgentAssignees"
 import { compareByRank, rankBetween, ranksBetween } from "./ranks"
 import * as TicketDocs from "./TicketDocs"
@@ -142,10 +116,6 @@ import {
 import * as TicketView from "./TicketView"
 
 const makeTicketId = Schema.decodeUnknownSync(TicketId)
-const makeOptionalTicketId = (id: string | undefined) =>
-  id === undefined ? undefined : makeTicketId(id)
-const makeTicketStatus = Schema.decodeSync(TicketStatus)
-const makeSlug = Schema.decodeSync(Slug)
 const DEFAULT_STATUS = Schema.decodeSync(TicketStatus)("todo")
 const BULK_WRITE_CONCURRENCY = 8
 
@@ -267,18 +237,6 @@ export class TicketCommands extends Context.Service<
       Markdown.MarkdownError,
       ProjectScope | ActivityActor
     >
-    move: (
-      id: string,
-      input: MoveTicketInput
-    ) => Effect.Effect<
-      MoveTicketResult,
-      | TicketChanged
-      | TicketMoveRejected
-      | UnknownStatus
-      | Forbidden
-      | TicketReadError,
-      ProjectScope | ActivityActor | CurrentUser
-    >
     remove: (
       id: string,
       options?: DeleteTicketQuery
@@ -326,35 +284,23 @@ export class TicketCommands extends Context.Service<
   }>
 >()("@pp/server-core/tickets/TicketCommands") {}
 
-const withoutGitLink = (document: TicketDocs.TicketDocument) => ({
-  ...document,
-  branch: null,
-  branchAutoLinkDisabled: undefined,
-  pr: null,
-  prState: null,
-  prDraft: undefined,
-  prBase: undefined,
-  lastTransitionedPr: null,
-  stack: undefined,
-  ignoredBranches: undefined
-})
-
 const make = Effect.gen(function* () {
   const ticketDocs = yield* TicketDocs.TicketDocs
   const finishedStatuses = yield* FinishedStatuses
   const ticketActivity = yield* TicketActivity.TicketActivity
-  const { withTicketDocumentLock, withTicketWriteLocks } =
-    yield* TicketDocumentLock.TicketDocumentLock
   const projects = yield* Projects.Projects
   const projectMembers = yield* ProjectMembers.ProjectMembers
   const projectDocs = yield* ProjectDocs.ProjectDocs
   const ticketIndex = yield* TicketIndex.TicketIndex
   const groups = yield* Groups.Groups
   const db = yield* Db
-  const access = yield* Access.Access
   const library = yield* Library.Library
-  const { withTicketRelationsLock, withTicketRanksLock } =
-    yield* TicketDocumentLock.TicketDocumentLock
+  const {
+    withTicketDocumentLock,
+    withTicketDocumentLocks,
+    withTicketRelationsLock,
+    withTicketRanksLock
+  } = yield* TicketDocumentLock.TicketDocumentLock
 
   const withRanksLock = <A, E, R>(
     project: Readonly<{ orgSlug: string; slug: string }>,
@@ -405,7 +351,7 @@ const make = Effect.gen(function* () {
       yield* failure === null ? Effect.void : Effect.fail(failure)
     })
 
-  const { gitView, detailOf, readTicket, withMissingAttachments } =
+  const { childIds, gitView, detailOf, readTicket, withMissingAttachments } =
     yield* TicketView.TicketView
 
   const validateTagsExist = (
@@ -526,26 +472,6 @@ const make = Effect.gen(function* () {
       parent,
       parentChanged: parent !== undefined
     })
-
-  const childIds = (project: TicketProject, viewerId: string, id: string) =>
-    Effect.forEach(
-      [false, true],
-      (archived) =>
-        Effect.gen(function* () {
-          const filter = { parent: [makeTicketId(id)], archived }
-          const { total } = yield* ticketIndex.count(project, filter, {
-            viewerId
-          })
-          if (total === 0) return []
-          const entries = yield* ticketIndex.query(
-            project,
-            { ...filter, sort: DEFAULT_TICKET_SORT },
-            { viewerId, limit: total }
-          )
-          return entries.map(({ entry }) => entry.id)
-        }),
-      { concurrency: 2 }
-    ).pipe(Effect.map((pages) => pages.flat()))
 
   const hasChildren = (project: TicketProject, viewerId: string, id: string) =>
     Effect.forEach(
@@ -1400,421 +1326,6 @@ const make = Effect.gen(function* () {
     )
   })
 
-  const moveDestinationOf = Effect.fnUntraced(function* (
-    source: ProjectScope["Service"],
-    destination: ProjectScope["Service"]
-  ) {
-    const [
-      statuses,
-      types,
-      tags,
-      memberIds,
-      sourceDoc,
-      destinationDoc,
-      projectKey
-    ] = yield* Effect.all(
-      [
-        db
-          .select({ slug: schema.projectStatus.slug })
-          .from(schema.projectStatus)
-          .where(eq(schema.projectStatus.projectId, destination.projectId))
-          .orderBy(...statusOrder)
-          .pipe(Effect.orDie),
-        library.typeKeys(destination.orgSlug, destination.slug),
-        db.query.projectTag
-          .findMany({
-            columns: { name: true },
-            where: { projectId: destination.projectId }
-          })
-          .pipe(Effect.orDie),
-        projectMembers.memberIds(),
-        readProjectDocument({ db, docs: projectDocs, project: source }),
-        readProjectDocument({ db, docs: projectDocs, project: destination }),
-        projects.key()
-      ],
-      { concurrency: 7 }
-    ).pipe(Effect.provideService(ProjectScope, destination))
-    const sameRepository =
-      sourceDoc.github !== null &&
-      destinationDoc.github !== null &&
-      sourceDoc.github.repoOwner.toLowerCase() ===
-        destinationDoc.github.repoOwner.toLowerCase() &&
-      sourceDoc.github.repoName.toLowerCase() ===
-        destinationDoc.github.repoName.toLowerCase()
-    return {
-      projectKey,
-      sameRepository,
-      plan: {
-        statuses: statuses.map((row) => row.slug),
-        types,
-        tags: tags.map((row) => row.name),
-        memberIds,
-        estimation: destinationDoc.estimation
-      } satisfies MoveDestination
-    }
-  })
-
-  const reserveFreeTicketId = (
-    project: TicketProject,
-    projectKey: ProjectKey
-  ) =>
-    Effect.gen(function* () {
-      while (true) {
-        const candidate = makeTicketId(
-          `${projectKey}-${yield* ticketIndex.reserveTicketNumber(project)}`
-        )
-        const taken = yield* ticketDocs
-          .readRaw(project.orgSlug, project.slug, candidate)
-          .pipe(
-            Effect.as(true),
-            Effect.catchTag("NotFound", () => Effect.succeed(false))
-          )
-        if (!taken) return candidate
-      }
-    })
-
-  const moveTicketRows = (
-    source: TicketProject,
-    destination: TicketProject,
-    moved: ReadonlyArray<MovedTicket>,
-    mentions: MoveMentionContext,
-    historyHashes: ReadonlyMap<string, string>
-  ) =>
-    db
-      .transaction(() =>
-        Effect.gen(function* () {
-          yield* lockTickets(
-            db,
-            source.projectId,
-            moved.map(({ from }) => from)
-          )
-          for (const ids of moved) {
-            const from = { projectId: source.projectId, ticketId: ids.from }
-            const to = { projectId: destination.projectId, ticketId: ids.to }
-            yield* moveTicketImportReferences(from, to, mentions)
-            yield* moveTicketReferences(from, to)
-            yield* moveTicketComments(from, to)
-            yield* moveTicketActivity(from, to, historyHashes)
-            yield* moveTicketSubscriptions(from, to)
-            yield* moveTicketInbox(from, to)
-            yield* moveTicketPins(from, to)
-          }
-          yield* moveUnsharedAttachments(
-            source.projectId,
-            destination.projectId,
-            moved.map(({ to }) => to)
-          )
-        }).pipe(Effect.provideService(Db, db))
-      )
-      .pipe(Effect.orDie)
-
-  const repointMentionsOfMovedTickets = (
-    source: TicketProject,
-    context: MoveMentionContext
-  ) =>
-    Effect.gen(function* () {
-      const ids = yield* ticketDocs.listIds(source.orgSlug, source.slug)
-      const needles = [...context.moved.keys()].flatMap((id) => [
-        `](${formatMentionHref("ticket", id)})`,
-        `](${formatMentionHref("comment", id)}/`,
-        `](${formatMentionHref("comment", `${source.slug}/${id}`)}/`
-      ])
-      yield* Effect.forEach(
-        ids,
-        (id) =>
-          Effect.gen(function* () {
-            const raw = yield* ticketDocs.readRaw(
-              source.orgSlug,
-              source.slug,
-              id
-            )
-            if (!needles.some((needle) => raw.content.includes(needle))) return
-            yield* withTicketDocumentLock(
-              source.orgSlug,
-              source.slug,
-              id,
-              ticketDocs.update(
-                source,
-                id,
-                (existing) => {
-                  const body = rewriteMentionsOfMovedTickets(
-                    existing.body,
-                    context,
-                    source.slug
-                  )
-                  const commentsRegion = rewriteMentionsOfMovedTickets(
-                    existing.commentsRegion,
-                    context,
-                    source.slug
-                  )
-                  return Effect.succeed(
-                    body === existing.body &&
-                      commentsRegion === existing.commentsRegion
-                      ? existing
-                      : { ...existing, body, commentsRegion }
-                  )
-                },
-                { silent: true }
-              )
-            )
-          }).pipe(
-            Effect.catchCause((cause) =>
-              Effect.logError("move: repointing a mention failed", {
-                orgSlug: source.orgSlug,
-                slug: source.slug,
-                ticketId: id,
-                cause
-              })
-            )
-          ),
-        { concurrency: 8, discard: true }
-      )
-    }).pipe(
-      Effect.catchCause((cause) =>
-        Effect.logError("move: repointing mentions failed", cause)
-      )
-    )
-
-  const move = Effect.fn("TicketCommands.move")(function* (
-    id: string,
-    input: MoveTicketInput
-  ) {
-    const source = yield* ProjectScope
-    const { orgSlug, userId } = source
-    if (input.toProject === source.slug) {
-      return yield* new TicketMoveRejected({ kind: "same_project" })
-    }
-    const destination = yield* access.project(orgSlug, input.toProject)
-    if (!destination.permissions.can({ ticket: ["create"] })) {
-      return yield* new Forbidden()
-    }
-    const { projectKey, sameRepository, plan } = yield* moveDestinationOf(
-      source,
-      destination
-    )
-    if (plan.statuses.length === 0) {
-      return yield* new TicketMoveRejected({ kind: "destination_no_statuses" })
-    }
-    if (input.status !== undefined && !plan.statuses.includes(input.status)) {
-      return yield* new UnknownStatus({ status: input.status })
-    }
-
-    const rootId = makeTicketId(id)
-    const root = yield* readTicket(source, id)
-    const children = yield* childIds(source, userId, id)
-    if (isEpic(root) && children.length > 0) {
-      return yield* new TicketMoveRejected({ kind: "epic_has_tickets" })
-    }
-    const sourceIds = [rootId, ...children.map((child) => makeTicketId(child))]
-
-    const result = yield* withRanksLock(
-      destination,
-      withTicketLocks(
-        source,
-        sourceIds,
-        Effect.gen(function* () {
-          const originals = yield* Effect.forEach(sourceIds, (sourceId) =>
-            ticketDocs.read(orgSlug, source.slug, sourceId)
-          )
-          const childrenNow = yield* childIds(source, userId, id)
-          if (
-            childrenNow.length !== children.length ||
-            childrenNow.some((child) => !children.includes(child))
-          ) {
-            return yield* new TicketChanged({ kind: "move_ticket_changed" })
-          }
-          if (isEpic(originals[0]) && children.length > 0) {
-            return yield* new TicketMoveRejected({ kind: "epic_has_tickets" })
-          }
-          const fieldsOf = originals.map((original) =>
-            planTicketMove(
-              original,
-              plan,
-              original.id === rootId ? input.status : undefined
-            )
-          )
-          const moved: Array<MovedTicket> = []
-          for (const [index, original] of originals.entries()) {
-            const { dropped } = fieldsOf[index]
-            moved.push({
-              from: original.id,
-              to: yield* reserveFreeTicketId(destination, projectKey),
-              dropped
-            })
-          }
-          const mentions: MoveMentionContext = {
-            fromProject: source.slug,
-            toProject: destination.slug,
-            moved: new Map(moved.map(({ from, to }) => [from, to]))
-          }
-          const newIdOf = (sourceId: TicketId | undefined) =>
-            sourceId === undefined ? undefined : mentions.moved.get(sourceId)
-          const movedAlong = (ids: ReadonlyArray<TicketId> | undefined) =>
-            (ids ?? []).flatMap((sourceId) => {
-              const next = mentions.moved.get(sourceId)
-              return next === undefined ? [] : [makeTicketId(next)]
-            })
-          const now = yield* DateTime.nowAsDate
-          const topRanks = ranksBetween(
-            { lower: null, upper: yield* ticketIndex.topRank(destination) },
-            originals.length
-          )
-          const byRank = originals.toSorted(compareByRank)
-          const documents = originals.map((original, index) => {
-            const fields = fieldsOf[index]
-            const linked = sameRepository ? original : withoutGitLink(original)
-            return {
-              ...linked,
-              id: moved[index].to,
-              type: fields.type,
-              status: makeTicketStatus(fields.status ?? plan.statuses[0]),
-              rank: topRanks[byRank.indexOf(original)],
-              tags: fields.tags,
-              assignees: [...fields.assignees],
-              estimate: fields.keepsEstimate ? original.estimate : undefined,
-              sprint: undefined,
-              parent:
-                original.id === rootId
-                  ? undefined
-                  : makeOptionalTicketId(newIdOf(original.parent)),
-              splitFrom: makeOptionalTicketId(newIdOf(original.splitFrom)),
-              blockedBy: movedAlong(original.blockedBy),
-              relatedTo: movedAlong(original.relatedTo),
-              duplicateOf: makeOptionalTicketId(newIdOf(original.duplicateOf)),
-              movedFrom: [
-                ...(original.movedFrom ?? []),
-                formatMovedFrom(source.slug, original.id)
-              ],
-              updatedBy: userId,
-              updatedAt: now,
-              body: rewriteMentionsInMovedTicket(original.body, mentions),
-              commentsRegion: rewriteMentionsInMovedTicket(
-                original.commentsRegion,
-                mentions
-              )
-            } satisfies TicketDocs.TicketDocument
-          })
-
-          const historyHashes = yield* ticketActivity.copyDescriptionHistory(
-            source,
-            destination,
-            sourceIds,
-            (body) => rewriteMentionsInMovedTicket(body, mentions)
-          )
-
-          const created: Array<TicketDocs.TicketDocument> = []
-          yield* Effect.forEach(
-            documents,
-            (document) =>
-              ticketDocs
-                .create(destination, document, {
-                  autoSubscribe: false,
-                  onSaved: (saved) => created.push(saved)
-                })
-                .pipe(
-                  Effect.catchTag("TicketIdTaken", () =>
-                    Effect.fail(new TicketChanged({ kind: "move_id_taken" }))
-                  )
-                ),
-            { discard: true }
-          ).pipe(
-            Effect.onError(() =>
-              Effect.forEach(
-                created,
-                (document) => ticketDocs.discard(destination, document.id),
-                { discard: true }
-              )
-            )
-          )
-
-          yield* Effect.forEach(
-            sourceIds,
-            (sourceId) => groups.removeTicketFromAllGroups(source, sourceId),
-            { discard: true }
-          ).pipe(
-            Effect.andThen(
-              moveTicketRows(
-                source,
-                destination,
-                moved,
-                mentions,
-                historyHashes
-              )
-            ),
-            Effect.onError(() =>
-              Effect.forEach(
-                created,
-                (document) => ticketDocs.discard(destination, document.id),
-                { discard: true }
-              )
-            )
-          )
-
-          yield* Effect.gen(function* () {
-            yield* Effect.forEach(
-              documents,
-              (document, index) =>
-                ticketActivity.record(
-                  orgSlug,
-                  destination.slug,
-                  {
-                    kind: "ticket",
-                    id: document.id,
-                    content: TicketDocs.ticketFileContent(document)
-                  },
-                  [
-                    {
-                      ticketId: document.id,
-                      change: {
-                        kind: "moved" as const,
-                        fromProject: source.slug,
-                        fromId: moved[index].from
-                      }
-                    }
-                  ],
-                  null,
-                  Effect.void
-                ),
-              { discard: true }
-            )
-          }).pipe(
-            Effect.catchCause((cause) =>
-              Effect.logError("move: recording the move failed", {
-                orgSlug,
-                from: source.slug,
-                to: destination.slug,
-                moved,
-                cause
-              })
-            )
-          )
-          yield* Effect.forEach(
-            originals,
-            (original) =>
-              ticketDocs.discard(source, original.id, { writeLockHeld: true }),
-            { discard: true }
-          )
-
-          return { moved, mentions }
-        }).pipe(
-          (effect) =>
-            groups.withSprints(() =>
-              withTicketWriteLocks(orgSlug, source.slug, sourceIds, effect)
-            ),
-          Effect.uninterruptible
-        )
-      )
-    )
-
-    yield* repointMentionsOfMovedTickets(source, result.mentions)
-
-    return {
-      projectSlug: makeSlug(destination.slug),
-      id: result.moved[0].to,
-      moved: result.moved
-    } satisfies MoveTicketResult
-  })
-
   const removeOne = (project: TicketProject, id: string) =>
     Effect.gen(function* () {
       const { orgSlug, slug } = project
@@ -1891,19 +1402,6 @@ const make = Effect.gen(function* () {
         { concurrency: 4, discard: true }
       )
     })
-
-  const withTicketLocks = <A, E, R>(
-    project: TicketProject,
-    ids: ReadonlyArray<string>,
-    effect: Effect.Effect<A, E, R>
-  ) =>
-    ids
-      .toSorted()
-      .reduceRight(
-        (inner, id) =>
-          withTicketDocumentLock(project.orgSlug, project.slug, id, inner),
-        effect
-      )
 
   const bulkUpdate = Effect.fn("TicketCommands.bulkUpdate")(function* (
     input: BulkUpdateTicketsInput
@@ -2077,8 +1575,9 @@ const make = Effect.gen(function* () {
         ).pipe(Effect.onError(() => revertWritten))
         return { originals, nexts, startsAgents }
       })
-    const writeAll = withTicketLocks(
-      scope,
+    const writeAll = withTicketDocumentLocks(
+      scope.orgSlug,
+      scope.slug,
       ids,
       sprint === undefined && fields.type === undefined
         ? write(null)
@@ -2389,7 +1888,6 @@ const make = Effect.gen(function* () {
     update,
     clearStaleEstimates,
     split,
-    move,
     remove,
     archive,
     bulkArchive,

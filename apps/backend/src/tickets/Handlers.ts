@@ -1,10 +1,11 @@
-// Thin handlers for the `tickets` HttpApi group. All logic in TicketQueries, TicketCommands and TicketGit.
+// Thin handlers for the `tickets` HttpApi group. All logic in TicketQueries, TicketCommands, TicketMoves and TicketGit.
 
 import * as Access from "@pp/server-core/access/Access"
 import * as TicketDescriptionHistory from "@pp/server-core/activity/TicketDescriptionHistory"
 import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
 import * as TicketGit from "@pp/server-core/git/TicketGit"
 import * as TicketCommands from "@pp/server-core/tickets/TicketCommands"
+import * as TicketMoves from "@pp/server-core/tickets/TicketMoves"
 import * as TicketQueries from "@pp/server-core/tickets/TicketQueries"
 import {
   AppApi,
@@ -249,8 +250,8 @@ export const TicketsHandlerLive = HttpApiBuilder.group(
         ).pipe(dieOnMarkdown)
       )
       .handle("move", ({ params, payload }) =>
-        Effect.flatMap(TicketCommands.TicketCommands, (commands) =>
-          commands.move(params.id, payload)
+        Effect.flatMap(TicketMoves.TicketMoves, (moves) =>
+          moves.move(params.id, payload)
         ).pipe(dieOnMarkdown)
       )
       .handle("movedTo", ({ params }) =>

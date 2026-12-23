@@ -22,6 +22,7 @@ import * as TicketCommands from "@pp/server-core/tickets/TicketCommands"
 import * as TicketDocs from "@pp/server-core/tickets/TicketDocs"
 import * as TicketIndex from "@pp/server-core/tickets/TicketIndex"
 import * as TicketIndexMaintenance from "@pp/server-core/tickets/TicketIndexMaintenance"
+import * as TicketMoves from "@pp/server-core/tickets/TicketMoves"
 import * as TicketQueries from "@pp/server-core/tickets/TicketQueries"
 import {
   ActivityActor,
@@ -572,8 +573,8 @@ const restore_ticket = (
   )
 
 const move_ticket = (input: Tool.Parameters<typeof Tools.tools.move_ticket>) =>
-  Effect.flatMap(TicketCommands.TicketCommands, (commands) =>
-    commands.move(input.id, {
+  Effect.flatMap(TicketMoves.TicketMoves, (moves) =>
+    moves.move(input.id, {
       toProject: input.toProject,
       status: input.status
     })

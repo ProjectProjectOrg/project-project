@@ -32,6 +32,7 @@ import * as TicketDocs from "@pp/server-core/tickets/TicketDocs"
 import * as TicketDocumentLock from "@pp/server-core/tickets/ticketDocumentLock"
 import * as TicketIndex from "@pp/server-core/tickets/TicketIndex"
 import * as TicketIndexMaintenance from "@pp/server-core/tickets/TicketIndexMaintenance"
+import * as TicketMoves from "@pp/server-core/tickets/TicketMoves"
 import * as TicketQueries from "@pp/server-core/tickets/TicketQueries"
 import * as TicketRewrites from "@pp/server-core/tickets/TicketRewrites"
 import * as Users from "@pp/server-core/users/Users"
@@ -64,6 +65,13 @@ import { OrgAccessLive, ProjectAccessLive } from "./AccessMiddleware"
 
 const databaseUrl = process.env.PROJECTPROJECT_TEST_DATABASE_URL
 
+const dbLayer = () =>
+  DbLive.pipe(
+    Layer.provideMerge(
+      PgClient.layer({ url: Redacted.make(databaseUrl!), maxConnections: 1 })
+    )
+  )
+
 describe.skipIf(!databaseUrl)("published project visibility", () => {
   const userId = randomUUID()
   const organizationId = randomUUID()
@@ -75,13 +83,6 @@ describe.skipIf(!databaseUrl)("published project visibility", () => {
     TicketIndex.TicketIndex | TicketIndexMaintenance.TicketIndexMaintenance
   >
   let reconciledSlugs: ReadonlyArray<string> = []
-
-  const dbLayer = () =>
-    DbLive.pipe(
-      Layer.provideMerge(
-        PgClient.layer({ url: Redacted.make(databaseUrl!), maxConnections: 1 })
-      )
-    )
 
   const ownerScope = orgScope("owner", {
     userId,
@@ -124,6 +125,7 @@ describe.skipIf(!databaseUrl)("published project visibility", () => {
       Layer.provideMerge(
         Layer.mergeAll(
           Layer.mock(TicketCommands.TicketCommands, {}),
+          Layer.mock(TicketMoves.TicketMoves, {}),
           Layer.mock(Comments.Comments, {}),
           Layer.mock(TicketActivityFeed.TicketActivityFeed, {}),
           Layer.mock(

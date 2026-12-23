@@ -24,6 +24,7 @@ import * as TicketCommands from "@pp/server-core/tickets/TicketCommands"
 import * as TicketDocs from "@pp/server-core/tickets/TicketDocs"
 import * as TicketIndex from "@pp/server-core/tickets/TicketIndex"
 import * as TicketIndexMaintenance from "@pp/server-core/tickets/TicketIndexMaintenance"
+import * as TicketMoves from "@pp/server-core/tickets/TicketMoves"
 import * as TicketQueries from "@pp/server-core/tickets/TicketQueries"
 import * as Users from "@pp/server-core/users/Users"
 import {
@@ -95,6 +96,7 @@ const unused = Layer.mergeAll(
   Layer.mock(ProjectMembers.ProjectMembers, {}),
   Layer.mergeAll(
     Layer.mock(TicketCommands.TicketCommands, {}),
+    Layer.mock(TicketMoves.TicketMoves, {}),
     Layer.mock(TicketGit.TicketGit, {}),
     Layer.mock(TicketQueries.TicketQueries, {})
   ),

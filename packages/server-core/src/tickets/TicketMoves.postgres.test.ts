@@ -50,9 +50,9 @@ import {
   ticketId,
   ticketStatus
 } from "./testing"
-import * as TicketCommands from "./TicketCommands"
 import * as TicketDocs from "./TicketDocs"
 import * as TicketDocumentLock from "./ticketDocumentLock"
+import * as TicketMoves from "./TicketMoves"
 import * as TicketView from "./TicketView"
 
 const databaseUrl = process.env.PROJECTPROJECT_TEST_DATABASE_URL
@@ -148,7 +148,7 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
       }
     }
     const recorded: Array<RecordedActivity> = []
-    const layer = TicketCommands.layer.pipe(
+    const layer = TicketMoves.layer.pipe(
       Layer.provide(TicketView.layer),
       Layer.provide(
         Layer.mock(ProjectDocs.ProjectDocs, {
@@ -221,7 +221,7 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
     effect: Effect.Effect<
       A,
       E,
-      TicketCommands.TicketCommands | ProjectScope | ActivityActor | CurrentUser
+      TicketMoves.TicketMoves | ProjectScope | ActivityActor | CurrentUser
     >
   ) =>
     effect.pipe(
@@ -272,8 +272,8 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
               [sourceId]
             )
           )
-          const commands = yield* TicketCommands.TicketCommands
-          const result = yield* commands.move("T-1", {
+          const moves = yield* TicketMoves.TicketMoves
+          const result = yield* moves.move("T-1", {
             toProject: slug("product"),
             status: ticketStatus("doing")
           })
@@ -359,8 +359,8 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
             [sourceId, userId, outsiderId]
           )
         })
-        const commands = yield* TicketCommands.TicketCommands
-        const result = yield* commands.move("T-1", {
+        const moves = yield* TicketMoves.TicketMoves
+        const result = yield* moves.move("T-1", {
           toProject: slug("product")
         })
         const subscriptions = yield* Effect.promise(() =>
@@ -388,8 +388,8 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
             [userId, orgId, sourceId, destinationId]
           )
         })
-        const commands = yield* TicketCommands.TicketCommands
-        const result = yield* commands.move("T-1", {
+        const moves = yield* TicketMoves.TicketMoves
+        const result = yield* moves.move("T-1", {
           toProject: slug("product")
         })
         const pins = yield* Effect.promise(() =>
@@ -412,8 +412,8 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
     return run(
       layer,
       Effect.gen(function* () {
-        const commands = yield* TicketCommands.TicketCommands
-        const result = yield* commands.move("T-1", {
+        const moves = yield* TicketMoves.TicketMoves
+        const result = yield* moves.move("T-1", {
           toProject: slug("product")
         })
         expect(documents.get(result.id)?.status).toBe("todo")
@@ -457,8 +457,8 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
       return run(
         layer,
         Effect.gen(function* () {
-          const commands = yield* TicketCommands.TicketCommands
-          const result = yield* commands.move("T-1", {
+          const moves = yield* TicketMoves.TicketMoves
+          const result = yield* moves.move("T-1", {
             toProject: slug("product")
           })
           const movedFrom = new Map(
@@ -492,8 +492,8 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
     return run(
       layer,
       Effect.gen(function* () {
-        const commands = yield* TicketCommands.TicketCommands
-        const result = yield* commands.move("T-1", {
+        const moves = yield* TicketMoves.TicketMoves
+        const result = yield* moves.move("T-1", {
           toProject: slug("product")
         })
         expect(documents.get(result.id)?.type).toBe("epic")
@@ -509,9 +509,9 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
     return run(
       layer,
       Effect.gen(function* () {
-        const commands = yield* TicketCommands.TicketCommands
+        const moves = yield* TicketMoves.TicketMoves
         const error = yield* Effect.flip(
-          commands.move("T-1", { toProject: slug("product") })
+          moves.move("T-1", { toProject: slug("product") })
         )
         expect(error).toMatchObject({
           _tag: "TicketMoveRejected",
@@ -535,9 +535,9 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
       return run(
         layer,
         Effect.gen(function* () {
-          const commands = yield* TicketCommands.TicketCommands
+          const moves = yield* TicketMoves.TicketMoves
           const exit = yield* Effect.exit(
-            commands.move("T-1", { toProject: slug("product") })
+            moves.move("T-1", { toProject: slug("product") })
           )
           expect(Exit.isFailure(exit)).toBe(true)
           expect([...documents.keys()]).toEqual(["T-1"])
@@ -556,9 +556,9 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
       return run(
         layer,
         Effect.gen(function* () {
-          const commands = yield* TicketCommands.TicketCommands
+          const moves = yield* TicketMoves.TicketMoves
           const error = yield* Effect.flip(
-            commands.move("T-1", { toProject: slug("product") })
+            moves.move("T-1", { toProject: slug("product") })
           )
           expect(error._tag).toBe("Forbidden")
           expect([...documents.keys()]).toEqual(["T-1"])
@@ -587,8 +587,8 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
               [own, shared, sourceId]
             )
           )
-          const commands = yield* TicketCommands.TicketCommands
-          yield* commands.move("T-1", { toProject: slug("product") })
+          const moves = yield* TicketMoves.TicketMoves
+          yield* moves.move("T-1", { toProject: slug("product") })
           const rows = yield* Effect.promise(() =>
             pool.query<{ id: string; project_id: string }>(
               "SELECT id, project_id FROM attachment_index WHERE id = ANY($1)",
