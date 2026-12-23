@@ -51,9 +51,6 @@ export const menuSeparatorClass =
 export const menuChoiceItemClass =
   "data-[checked]:bg-menu-active data-[checked]:text-foreground data-[selected]:bg-menu-active data-[selected]:text-foreground"
 
-export const menuChoiceIndicatorClass =
-  "invisible ml-auto flex size-4 shrink-0 items-center justify-center [[data-checked]>&]:visible [[data-menu-meta]+&]:ml-2 [[data-selected]>&]:visible"
-
 export const menuItemMetaClass =
   "ml-auto text-micro text-muted-foreground tabular-nums"
 

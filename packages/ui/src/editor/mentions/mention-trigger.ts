@@ -1,10 +1,3 @@
-export type MentionTriggerMatch = Readonly<{
-  trigger: string
-  leadOffset: number
-  matchingString: string
-  replaceableString: string
-}>
-
 export const MENTION_QUERY_MAX_LENGTH = 48
 
 const isQuery = (query: string) =>

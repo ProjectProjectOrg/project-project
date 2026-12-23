@@ -19,12 +19,6 @@ export type CutoutCheck = {
   readonly passed: boolean
 }
 
-export type CutoutResult = {
-  readonly alpha: Uint8ClampedArray
-  readonly checks: ReadonlyArray<CutoutCheck>
-  readonly clean: boolean
-}
-
 const CORNER_PATCH = 16
 const CORNER_AGREEMENT = 24
 const CORNER_CONSENSUS = 3

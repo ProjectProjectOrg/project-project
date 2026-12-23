@@ -266,12 +266,7 @@ export function TicketPage({
               </fieldset>
               {github && (
                 <MetaRow inset="control" label={m.tickets_page_meta_git()}>
-                  <TicketGitPanel
-                    ticket={ticket}
-                    github={github}
-                    branchTemplate={null}
-                    variant="ghost"
-                  />
+                  <TicketGitPanel ticket={ticket} github={github} />
                 </MetaRow>
               )}
               <TicketAgents

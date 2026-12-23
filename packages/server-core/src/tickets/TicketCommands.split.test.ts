@@ -222,7 +222,6 @@ const FakeUsers = Layer.succeed(Users.Users, {
 } satisfies Users.Users["Service"])
 
 const FakeTicketIndex = Layer.succeed(TicketIndex.TicketIndex, {
-  projectsFor: () => Effect.succeed([]),
   assignedTo: () => Effect.succeed([]),
   touchedBy: () => Effect.succeed([]),
   countAssignedByStatus: () => Effect.succeed([]),

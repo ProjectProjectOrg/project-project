@@ -76,7 +76,6 @@ const FakeProjects = Layer.merge(
 )
 
 const FakeTicketIndex = Layer.succeed(TicketIndex.TicketIndex, {
-  projectsFor: () => unexpected("TicketIndex.projectsFor"),
   assignedTo: () => unexpected("TicketIndex.assignedTo"),
   touchedBy: () => unexpected("TicketIndex.touchedBy"),
   countAssignedByStatus: () => unexpected("TicketIndex.countAssignedByStatus"),

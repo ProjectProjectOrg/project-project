@@ -22,12 +22,6 @@ const WORD_LABELS: ReadonlyMap<string, () => string> = new Map([
 
 const MAC_WORDS: ReadonlySet<string> = new Set(["Escape", "Space"])
 
-export type KeyCap = Readonly<{
-  key: string
-  label: string
-  sequenceStart: boolean
-}>
-
 export function hotkeyCaps(hotkey: Hotkey, platform: HotkeyPlatform) {
   const steps = [hotkey].flat()
   return steps.flatMap((chord, step) => {

@@ -39,8 +39,6 @@ export const canEditDefinition = (
   canEdit: LayerPermissions
 ) => EDITABLE_FROM[origin](canEdit)
 
-export type SyncedEditAction = "edit" | "managed" | "none"
-
 export const syncedEditAction = (
   library: Library,
   origin: LibraryOrigin,

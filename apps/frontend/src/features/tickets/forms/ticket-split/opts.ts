@@ -8,7 +8,6 @@ import {
   type TicketStatus,
   type TypeKey
 } from "@pp/shared"
-import type { ReactFormType } from "@tanstack/react-form"
 import * as Schema from "effect/Schema"
 
 import { appFormOptions } from "@/lib/form"
@@ -62,5 +61,3 @@ export const splitTicketFormOpts = appFormOptions({
     { run: Schema.toStandardSchemaV1(SplitTicketFormSchema), triggers: [] }
   ]
 })
-
-export type SplitTicketForm = ReactFormType<typeof splitTicketFormOpts>

@@ -11,8 +11,7 @@ import {
   bannerImageReducer,
   initialBannerImageState,
   shouldLoadBannerImage,
-  type BannerImageSize,
-  type BannerImageState
+  type BannerImageSize
 } from "@/features/projects/lib/bannerImageState"
 import {
   peekBannerRender,
@@ -22,15 +21,6 @@ import {
   type BannerRenderIdentity,
   type BannerRenderKey
 } from "@/features/projects/lib/bannerRenderCache"
-
-export type BannerImage = BannerImageState<HTMLImageElement> &
-  Readonly<{
-    initiallyReady: boolean
-    onPainted: () => void
-    onRenderStarted: () => void
-    onRenderReady: (url: string) => void
-    onPlaceholderFailed: () => void
-  }>
 
 export function useBannerImage(
   source: string,

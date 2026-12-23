@@ -73,15 +73,6 @@ export const advanceFence = (line: string, fence: string | null) => {
   return match === null ? null : match[1]
 }
 
-export const isInsideFenceOrComment = (
-  lines: ReadonlyArray<string>,
-  index: number
-) => {
-  let fence: string | null = null
-  for (let i = 0; i < index; i++) fence = advanceFence(lines[i], fence)
-  return fence !== null
-}
-
 export const findTicketBlockEnd = (
   lines: ReadonlyArray<string>,
   openIndex: number

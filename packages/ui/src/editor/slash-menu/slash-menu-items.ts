@@ -164,12 +164,6 @@ const blockItems = (input: SlashMenuInput) => {
   )
 }
 
-export type AddSectionGroups = Readonly<{
-  suggestedFor: string | null
-  suggested: ReadonlyArray<BlockDefinition>
-  all: ReadonlyArray<BlockDefinition>
-}>
-
 export const addSectionGroups = (
   input: Pick<SlashMenuInput, "library" | "lookup" | "ticketType" | "body">
 ) => {

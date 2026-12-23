@@ -7,15 +7,14 @@ import { m } from "@/paraglide/messages"
 import type { GitPanelFrame } from "./gitPanelFrame"
 
 export function NoBranchPanel({ frame }: Readonly<{ frame: GitPanelFrame }>) {
-  const { ticket, github, branchTemplate, canWrite, panelChrome } = frame
+  const { ticket, github, canWrite } = frame
   return (
-    <div className={panelChrome}>
+    <div>
       {canWrite ? (
         <BranchPicker
           mode="link"
           ticket={ticket}
           github={github}
-          branchTemplate={branchTemplate}
           align="start"
           trigger={
             <Button variant="ghost">

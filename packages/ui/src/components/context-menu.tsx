@@ -16,11 +16,10 @@ import { tookOverFromHover } from "./tooltip"
 const InstantContext = React.createContext(false)
 
 function ContextMenu({
-  actionsRef: givenActions,
   onOpenChange,
   ...props
 }: React.ComponentProps<typeof ContextMenuPrimitive.Root>) {
-  const root = useMenuRoot(givenActions, onOpenChange)
+  const root = useMenuRoot(onOpenChange)
   const [instant, setInstant] = React.useState(false)
   return (
     <MenuControlProvider value={root.control}>

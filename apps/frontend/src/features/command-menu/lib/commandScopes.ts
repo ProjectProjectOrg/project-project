@@ -64,11 +64,6 @@ export const scopeCommands = (scopes: ReadonlyArray<CommandScope>) =>
 export const scopeView = (scopes: ReadonlyArray<CommandScope>) =>
   scopes.findLast((scope) => scope.view !== undefined)?.view ?? null
 
-export type CommandTarget = Readonly<{
-  ticket: TicketContext | null
-  selection: ReadonlyArray<SelectedTicket>
-}>
-
 export const commandTarget = (
   orgSlug: string,
   scopes: ReadonlyArray<CommandScope>,

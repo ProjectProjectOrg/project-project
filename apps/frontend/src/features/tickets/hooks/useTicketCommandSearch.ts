@@ -17,10 +17,7 @@ import {
   ticketTextSearch,
   ticketTitles
 } from "@/features/tickets/atoms/ticketSearch"
-import {
-  ticketCommandValue,
-  type TicketTarget
-} from "@/features/tickets/lib/ticketCommandTargets"
+import { ticketCommandValue } from "@/features/tickets/lib/ticketCommandTargets"
 
 type ShownText = Readonly<{
   query: string
@@ -42,11 +39,6 @@ const PROJECT_BONUS = 20
 const TITLE_LIMIT = 20
 const TEXT_SEARCH_MIN = 3
 const TEXT_SEARCH_WAIT_MS = 150
-
-export type TicketCommandSearch = Readonly<{
-  recent: ReadonlyArray<TicketTarget>
-  found: ReadonlyArray<TicketTarget>
-}>
 
 const titleScore = (
   ticket: Readonly<{ id: string; title: string }>,

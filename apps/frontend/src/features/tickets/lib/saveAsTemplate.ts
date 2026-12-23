@@ -26,12 +26,6 @@ export type SaveAsTemplateTicket = Readonly<{
   body: string
 }>
 
-export type SaveAsTemplateSummary = Readonly<{
-  body: string
-  blocks: number
-  customized: number
-}>
-
 const FALLBACK_KEY = "template"
 
 export const lookupForLayer = (lookup: BlockLookup, layer: LibraryLayer) =>

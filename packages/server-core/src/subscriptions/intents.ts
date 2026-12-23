@@ -20,14 +20,6 @@ export type SubscriptionSource = Pick<
   "id" | "createdBy" | "assignees" | "body" | "commentsRegion"
 >
 
-export type CommentChange = Readonly<{
-  commentId: string
-  authorId: string | null
-  native: boolean
-  isNew: boolean
-  mentioned: ReadonlyArray<string>
-}>
-
 export const overridesUnsubscribe = (reason: SubscriptionReason) =>
   reason === "assigned" || reason === "mentioned"
 

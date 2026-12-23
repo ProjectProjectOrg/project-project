@@ -174,7 +174,6 @@ const MarkdownWithFailingWrites = Layer.effect(
 const FakeTicketIndex = Layer.sync(TicketIndex.TicketIndex, () => {
   let reserved = 0
   return {
-    projectsFor: () => Effect.succeed([]),
     assignedTo: () => Effect.succeed([]),
     touchedBy: () => Effect.succeed([]),
     countAssignedByStatus: () => Effect.succeed([]),

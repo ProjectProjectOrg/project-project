@@ -356,10 +356,6 @@ export class TicketIndex extends Context.Service<
       orgSlug: string,
       slug: string
     ) => Effect.Effect<TicketProject, NotFound>
-    projectsFor: (
-      orgSlug: string,
-      slugs: ReadonlyArray<string>
-    ) => Effect.Effect<ReadonlyArray<TicketProject>>
     assignedTo: (
       projects: ReadonlyArray<TicketProject>,
       options: TicketIndexAssignedOptions
@@ -1899,29 +1895,6 @@ const make = Effect.gen(function* () {
       )
   })
 
-  const projectsFor = Effect.fn("TicketIndex.projectsFor")(function* (
-    orgSlug: string,
-    slugs: ReadonlyArray<string>
-  ) {
-    if (slugs.length === 0) return []
-    return yield* db
-      .select({
-        orgSlug: organization.slug,
-        organizationId: projectIndex.organizationId,
-        projectId: projectIndex.id,
-        slug: projectIndex.slug
-      })
-      .from(projectIndex)
-      .innerJoin(organization, eq(organization.id, projectIndex.organizationId))
-      .where(
-        and(
-          eq(organization.slug, orgSlug),
-          inArray(projectIndex.slug, [...slugs])
-        )
-      )
-      .pipe(Effect.orDie)
-  })
-
   const acrossProjects = (
     projects: ReadonlyArray<TicketProject>,
     conditions: ReadonlyArray<SQL | undefined>
@@ -3034,7 +3007,6 @@ const make = Effect.gen(function* () {
     relationsOfMany,
     relationEdges,
     projectFor,
-    projectsFor,
     assignedTo,
     countAssignedByStatus,
     assignedPerProject,

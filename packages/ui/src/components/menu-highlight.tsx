@@ -80,7 +80,6 @@ const ownedAt = (
 // highlight clears instead of holding on the row the pointer came from.
 const measureHighlight = (
   container: HTMLElement,
-  selector: string,
   pointer: Point | null,
   restOnFirst: boolean,
   shown: boolean
@@ -89,11 +88,9 @@ const measureHighlight = (
     pointer === null ? null : document.elementFromPoint(pointer.x, pointer.y)
   if (ownedAt(container, NO_HIGHLIGHT, hit)) return null
   const active =
-    firstOwned(container, selector) ??
-    (selector === HIGHLIGHTED
-      ? (firstOwned(container, OPEN_SUBMENU_TRIGGER) ??
-        ownedAt(container, MENU_ROW, hit))
-      : undefined)
+    firstOwned(container, HIGHLIGHTED) ??
+    firstOwned(container, OPEN_SUBMENU_TRIGGER) ??
+    ownedAt(container, MENU_ROW, hit)
   if (active === undefined && hit !== null && ownerOf(hit) === container)
     return "hold" as const
   const resting =
@@ -189,7 +186,6 @@ function observeHighlight(
 function useHighlightRect(
   anchorRef: RefObject<HTMLElement | null>,
   placeRef: RefObject<Place | null>,
-  selector: string,
   restOnFirst: boolean
 ) {
   const [state, setState] = useState<HighlightState>({
@@ -208,7 +204,6 @@ function useHighlightRect(
     const stop = observeHighlight(container, (pointer) => {
       const next = measureHighlight(
         container,
-        selector,
         pointer,
         restOnFirst,
         lit !== undefined
@@ -226,7 +221,7 @@ function useHighlightRect(
       stop()
       lit?.removeAttribute(HELD)
     }
-  }, [anchorRef, placeRef, selector, restOnFirst])
+  }, [anchorRef, placeRef, restOnFirst])
 
   return state
 }
@@ -235,10 +230,9 @@ function useHighlightRect(
 // match the ghost and destructive buttons.
 
 export function MenuHighlight({
-  selector = HIGHLIGHTED,
   restOnFirst = false,
   className
-}: Readonly<{ selector?: string; restOnFirst?: boolean; className?: string }>) {
+}: Readonly<{ restOnFirst?: boolean; className?: string }>) {
   const anchorRef = useRef<HTMLSpanElement>(null)
   const [engaged, setEngaged] = useState(restOnFirst)
 
@@ -246,7 +240,7 @@ export function MenuHighlight({
     if (engaged) return undefined
     const container = anchorRef.current?.parentElement
     if (!container) return undefined
-    if (container.querySelector(selector) !== null) {
+    if (container.querySelector(HIGHLIGHTED) !== null) {
       setEngaged(true)
       return undefined
     }
@@ -254,7 +248,7 @@ export function MenuHighlight({
     container.addEventListener("pointerenter", engage, { passive: true })
     container.addEventListener("focusin", engage, { passive: true })
     const highlighted = new MutationObserver(() => {
-      if (container.querySelector(selector) !== null) engage()
+      if (container.querySelector(HIGHLIGHTED) !== null) engage()
     })
     highlighted.observe(container, {
       subtree: true,
@@ -266,7 +260,7 @@ export function MenuHighlight({
       container.removeEventListener("focusin", engage)
       highlighted.disconnect()
     }
-  }, [engaged, selector])
+  }, [engaged])
 
   if (!engaged) {
     return (
@@ -277,7 +271,6 @@ export function MenuHighlight({
   return (
     <ActiveMenuHighlight
       anchorRef={anchorRef}
-      selector={selector}
       restOnFirst={restOnFirst}
       className={className}
     />
@@ -286,22 +279,15 @@ export function MenuHighlight({
 
 function ActiveMenuHighlight({
   anchorRef,
-  selector,
   restOnFirst,
   className
 }: Readonly<{
   anchorRef: RefObject<HTMLSpanElement | null>
-  selector: string
   restOnFirst: boolean
   className?: string
 }>) {
   const placeRef = useRef<Place | null>(null)
-  const { rect, session } = useHighlightRect(
-    anchorRef,
-    placeRef,
-    selector,
-    restOnFirst
-  )
+  const { rect, session } = useHighlightRect(anchorRef, placeRef, restOnFirst)
   const reduceMotion = useReducedMotion() ?? false
 
   return (

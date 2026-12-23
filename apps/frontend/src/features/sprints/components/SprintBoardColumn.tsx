@@ -64,9 +64,7 @@ export const SprintBoardColumn = memo(function SprintBoardColumn({
   count: countOverride,
   members,
   isDraggable,
-  pendingId = null,
   ordered = true,
-  overlay,
   inertTicketIds,
   lastFlash,
   reorderMode,
@@ -86,9 +84,7 @@ export const SprintBoardColumn = memo(function SprintBoardColumn({
   count?: number
   members: ReadonlyArray<Member>
   isDraggable: boolean
-  pendingId?: TicketId | null
   ordered?: boolean
-  overlay?: ReadonlyMap<TicketId, string>
   inertTicketIds?: ReadonlySet<TicketId>
   lastFlash: { id: TicketId; tick: number } | null
   // A column is being dragged: cards take no drops meanwhile.
@@ -136,7 +132,6 @@ export const SprintBoardColumn = memo(function SprintBoardColumn({
         members={members}
         isDraggable={cardDraggable}
         inert={inertTicketIds?.has(ticket.id) ?? false}
-        pending={ticket.id === pendingId || (overlay?.has(ticket.id) ?? false)}
         flashKey={lastFlash?.id === ticket.id ? lastFlash.tick : undefined}
         created={created?.id === ticket.id ? created : null}
         onCreatedShown={clearCreated}
@@ -149,8 +144,6 @@ export const SprintBoardColumn = memo(function SprintBoardColumn({
       members,
       cardDraggable,
       inertTicketIds,
-      pendingId,
-      overlay,
       lastFlash,
       created,
       clearCreated
@@ -258,7 +251,6 @@ const CardSlot = memo(function CardSlot({
   isDraggable,
   ordered,
   inert,
-  pending,
   flashKey,
   created,
   onCreatedShown
@@ -270,7 +262,6 @@ const CardSlot = memo(function CardSlot({
   isDraggable: boolean
   ordered: boolean
   inert: boolean
-  pending: boolean
   flashKey: number | undefined
   created: JustCreatedTicket | null
   onCreatedShown: () => void
@@ -305,11 +296,7 @@ const CardSlot = memo(function CardSlot({
       <RowEnter enter={created !== null && isFresh(created.at)}>
         <div
           ref={cardRef}
-          className={cn(
-            "relative rounded-lg",
-            dragging && "opacity-40",
-            pending && "animate-pulse"
-          )}
+          className={cn("relative rounded-lg", dragging && "opacity-40")}
         >
           {created !== null && (
             <CreatedFlash

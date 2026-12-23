@@ -86,12 +86,11 @@ function DeferredDropdownMenus({ children }: { children: React.ReactNode }) {
 
 function DropdownMenu({
   filterable = false,
-  actionsRef: givenActions,
   onOpenChange,
   ...rest
 }: DropdownMenuProps) {
   const defer = React.useContext(DeferMenusContext)
-  const root = useMenuRoot(givenActions, onOpenChange)
+  const root = useMenuRoot(onOpenChange)
   const props = {
     ...rest,
     actionsRef: root.ref,
@@ -386,24 +385,16 @@ function DropdownMenuGroup({
 
 function DropdownMenuItem({
   className,
-  inset,
   variant = "default",
   ...props
 }: React.ComponentProps<typeof MenuPrimitive.Item> & {
-  inset?: boolean
   variant?: "default" | "destructive"
 }) {
   return (
     <MenuPrimitive.Item
       data-slot="dropdown-menu-item"
-      data-inset={inset}
       data-variant={variant}
-      className={cn(
-        menuItemClass,
-        "data-[inset]:pl-8",
-        destructiveItemClass,
-        className
-      )}
+      className={cn(menuItemClass, destructiveItemClass, className)}
       {...props}
     />
   )
@@ -598,17 +589,15 @@ function DropdownMenuCheckboxItem({
   children,
   checked,
   mixed = false,
-  separated = false,
   ...props
 }: React.ComponentProps<typeof MenuPrimitive.CheckboxItem> & {
-  separated?: boolean
   // A third state, for a pick over several things at once (labels on a
   // selection of tickets): on some of them. It shows a dash where the
   // check goes, keeps its icon at full strength, and reads as "mixed".
   // `checked` stays false while it's mixed.
   mixed?: boolean
 }) {
-  const item = (
+  return (
     <MenuPrimitive.CheckboxItem
       data-slot="dropdown-menu-checkbox-item"
       data-mixed={mixed ? "" : undefined}
@@ -641,14 +630,6 @@ function DropdownMenuCheckboxItem({
       </MenuPrimitive.CheckboxItemIndicator>
       {children}
     </MenuPrimitive.CheckboxItem>
-  )
-  return separated ? (
-    <>
-      {item}
-      <DropdownMenuSeparator />
-    </>
-  ) : (
-    item
   )
 }
 
@@ -852,16 +833,12 @@ function DropdownMenuEmpty({
 
 function DropdownMenuLabel({
   className,
-  inset,
   ...props
-}: React.ComponentProps<typeof MenuPrimitive.GroupLabel> & {
-  inset?: boolean
-}) {
+}: React.ComponentProps<typeof MenuPrimitive.GroupLabel>) {
   return (
     <MenuPrimitive.GroupLabel
       data-slot="dropdown-menu-label"
-      data-inset={inset}
-      className={cn(menuLabelClass, "data-[inset]:pl-8", className)}
+      className={cn(menuLabelClass, className)}
       {...props}
     />
   )
@@ -934,7 +911,6 @@ type SubTriggerHotkey =
 
 function DropdownMenuSubTrigger({
   className,
-  inset,
   hotkey,
   keyLabels,
   children,
@@ -942,17 +918,14 @@ function DropdownMenuSubTrigger({
   ...props
 }: React.ComponentProps<typeof MenuPrimitive.SubmenuTrigger> &
   SubTriggerHotkey & {
-    inset?: boolean
     variant?: "default" | "destructive"
   }) {
   return (
     <MenuPrimitive.SubmenuTrigger
       data-slot="dropdown-menu-sub-trigger"
-      data-inset={inset}
       data-variant={variant}
       className={cn(
         menuItemClass,
-        "data-[inset]:pl-8",
         destructiveItemClass,
         "data-[variant=destructive]:data-[popup-open]:text-destructive",
         className
@@ -971,14 +944,6 @@ function DropdownMenuSubTrigger({
   )
 }
 
-type DropdownMenuSubContentProps = React.ComponentProps<
-  typeof MenuPrimitive.Popup
-> &
-  Pick<
-    React.ComponentProps<typeof MenuPrimitive.Positioner>,
-    "align" | "alignOffset" | "side" | "sideOffset"
-  >
-
 // Base UI keeps a closing popup mounted until its exit transition ends, so
 // the submenu being left fades out while the next one opens beside it and
 // the menu never shows a frame without one. Escape and keyboard closes are
@@ -988,21 +953,15 @@ const submenuExitClass =
 
 function DropdownMenuSubContent({
   className,
-  align,
-  alignOffset = SUBMENU_ALIGN_OFFSET,
-  side,
-  sideOffset = SUBMENU_SIDE_OFFSET,
   children,
   ...props
-}: DropdownMenuSubContentProps) {
+}: React.ComponentProps<typeof MenuPrimitive.Popup>) {
   return (
     <DropdownMenuPortal>
       <MenuPrimitive.Positioner
         data-slot="dropdown-menu-sub-positioner"
-        align={align}
-        alignOffset={alignOffset}
-        side={side}
-        sideOffset={sideOffset}
+        alignOffset={SUBMENU_ALIGN_OFFSET}
+        sideOffset={SUBMENU_SIDE_OFFSET}
       >
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-sub-content"

@@ -9,12 +9,7 @@ import { cn } from "../lib/utils"
 import { bareFieldClass } from "./input"
 import { itemSurfaceClass } from "./item-link"
 import { menuItemClass } from "./menu-styles"
-import {
-  TicketLine,
-  TicketLines,
-  useRowHighlight,
-  type TicketLineProps
-} from "./ticket-lines"
+import { TicketLine, TicketLines, useRowHighlight } from "./ticket-lines"
 import { HoverSide } from "./tooltip"
 
 /*
@@ -153,7 +148,6 @@ export function BoardCardSubTickets({
 
 // A sub-ticket on the card: a TicketLine.
 export const BoardCardSubTicket = TicketLine
-export type BoardCardSubTicketProps = TicketLineProps
 
 // How many sub-tickets a collapsed list shows: the first `preview`, unless
 // that would hide just one; a "Show 1 more" line is as tall as the ticket it

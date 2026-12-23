@@ -1,14 +1,7 @@
 import { agentAssignee } from "@pp/shared"
-import {
-  AnimatePresence,
-  m as motion,
-  useIsPresent,
-  useReducedMotion
-} from "motion/react"
 import { useMemo } from "react"
 
 import { avatarInitials, orbAvatarInk, orbAvatarUrl } from "../lib/orbAvatar"
-import { transitions } from "../lib/springs"
 import { cn } from "../lib/utils"
 import {
   Avatar,
@@ -117,59 +110,22 @@ export function AvatarStack({
   subjects,
   size = 24,
   max = 4,
-  countTooltip = true,
-  animated = false,
-  overlap,
   className
 }: {
   subjects: ReadonlyArray<AvatarSubject>
   size?: number
   max?: number
-  // The "+N" names the people it stands for in a tooltip. Turn it off when
-  // the stack sits inside a control that has a tooltip of its own (a
-  // selection bar field): a trigger can't nest in a button.
-  countTooltip?: boolean
-  // People joining or leaving the stack grow and fade in and out instead
-  // of popping (a selection bar, where the stack follows the selection).
-  animated?: boolean
-  // How far each avatar tucks under the one before it, in px (8 unless the
-  // className sets --avatar-overlap).
-  overlap?: number
   className?: string
 }) {
   const visible = subjects.slice(0, max)
   const overflow = subjects.length - visible.length
   const style: React.CSSProperties = { "--avatar-size": `${size}px` }
-  if (overlap !== undefined) style["--avatar-overlap"] = `${overlap}px`
   return (
-    <AvatarGroup
-      className={className}
-      style={style}
-      data-animated={animated || undefined}
-    >
-      {animated ? (
-        <AnimatedStackedAvatars
-          visible={visible}
-          size={size}
-          overlap={overlap}
-        />
-      ) : (
-        visible.map((subject) => (
-          <MemberAvatar key={subject.id} member={subject} size={size} />
-        ))
-      )}
-      {overflow > 0 && !countTooltip && (
-        <AvatarGroupCount
-          style={{
-            width: size,
-            height: size,
-            fontSize: Math.max(10, Math.round(size * 0.42))
-          }}
-        >
-          +{overflow}
-        </AvatarGroupCount>
-      )}
-      {overflow > 0 && countTooltip && (
+    <AvatarGroup className={className} style={style}>
+      {visible.map((subject) => (
+        <MemberAvatar key={subject.id} member={subject} size={size} />
+      ))}
+      {overflow > 0 && (
         // The count names the people it stands for on hover and focus.
         <Tooltip>
           <TooltipTrigger
@@ -199,56 +155,5 @@ export function AvatarStack({
         </Tooltip>
       )}
     </AvatarGroup>
-  )
-}
-
-function AnimatedStackedAvatars({
-  visible,
-  size,
-  overlap
-}: Readonly<{
-  visible: ReadonlyArray<AvatarSubject>
-  size: number
-  overlap?: number
-}>) {
-  const scale = (useReducedMotion() ?? false) ? 1 : 0.6
-  return (
-    <AnimatePresence initial={false}>
-      {visible.map((subject, index) => (
-        <StackedAvatar
-          key={subject.id}
-          subject={subject}
-          size={size}
-          offset={index === 0 ? 0 : -(overlap ?? 8)}
-          scale={scale}
-        />
-      ))}
-    </AnimatePresence>
-  )
-}
-
-function StackedAvatar({
-  subject,
-  size,
-  offset,
-  scale
-}: Readonly<{
-  subject: AvatarSubject
-  size: number
-  offset: number
-  scale: number
-}>) {
-  const present = useIsPresent()
-  return (
-    <motion.span
-      data-leaving={present ? undefined : ""}
-      initial={{ opacity: 0, scale, width: 0, marginInlineStart: 0 }}
-      animate={{ opacity: 1, scale: 1, width: size, marginInlineStart: offset }}
-      exit={{ opacity: 0, scale, width: 0, marginInlineStart: 0 }}
-      transition={transitions.morph}
-      className="flex shrink-0"
-    >
-      <MemberAvatar member={subject} size={size} />
-    </motion.span>
   )
 }

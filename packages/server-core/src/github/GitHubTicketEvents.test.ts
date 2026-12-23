@@ -87,7 +87,6 @@ type FakeIndexShape = TicketIndex.TicketIndex["Service"] &
 const makeFakeIndex = (overrides: Partial<FakeIndexShape> = {}) => {
   const upserts: Array<{ projectId: string; ticketId: string }> = []
   const shape: FakeIndexShape = {
-    projectsFor: () => Effect.succeed([]),
     assignedTo: () => Effect.succeed([]),
     touchedBy: () => Effect.succeed([]),
     countAssignedByStatus: () => Effect.succeed([]),

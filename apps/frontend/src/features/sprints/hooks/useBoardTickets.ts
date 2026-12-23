@@ -14,12 +14,6 @@ import { withoutNestedChildren } from "@/features/tickets/lib/nestedRows"
 
 import { boardStatusesFor } from "../lib/boardUtils"
 
-export type BoardTickets = Readonly<{
-  matchingTickets: ReadonlyArray<Ticket>
-  visibleTickets: ReadonlyArray<Ticket>
-  counts: Readonly<Record<string, number>>
-}>
-
 export function useBoardTickets(
   orgSlug: string,
   slug: string,
