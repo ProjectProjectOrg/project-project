@@ -33,6 +33,11 @@ const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))
 
 const databaseUrl = process.env.PROJECTPROJECT_TEST_DATABASE_URL
 
+const hasSleepWithin = (clock: TestClock.TestClock, millis: number) => {
+  const { timestamp, sleeps } = clock.stateUnsafe()
+  return sleeps.some(([wakesAt]) => wakesAt <= timestamp + millis)
+}
+
 describe.skipIf(!databaseUrl)("JiraCredentials Postgres", () => {
   const userIds: Array<string> = []
   const previousEncryptionKey = process.env.USER_SECRET_ENCRYPTION_KEY
@@ -77,12 +82,11 @@ describe.skipIf(!databaseUrl)("JiraCredentials Postgres", () => {
   const makeTestLayer = Effect.fnUntraced(function* (
     input?: Readonly<{
       scopes?: ReadonlyArray<string>
-      refreshDelay?: string
+      onRefresh?: Effect.Effect<void>
     }>
   ) {
     if (!databaseUrl) return yield* Effect.die("Test database URL is required")
     const refreshCalls = yield* Ref.make(0)
-    const refreshEntered = yield* Deferred.make<void>()
     const now = yield* DateTime.now
     const grant = (accessToken: string, refreshToken: string) => ({
       accessToken,
@@ -95,8 +99,7 @@ describe.skipIf(!databaseUrl)("JiraCredentials Postgres", () => {
       refresh: () =>
         Effect.gen(function* () {
           yield* Ref.update(refreshCalls, (value) => value + 1)
-          yield* Deferred.succeed(refreshEntered, undefined)
-          if (input?.refreshDelay) yield* Effect.sleep(50)
+          if (input?.onRefresh) yield* input.onRefresh
           return grant("access-rotated", "refresh-rotated")
         })
     })
@@ -120,7 +123,7 @@ describe.skipIf(!databaseUrl)("JiraCredentials Postgres", () => {
       Layer.provide(BunCrypto.layer),
       Layer.provide(database)
     )
-    return { layer, refreshCalls, refreshEntered }
+    return { layer, refreshCalls }
   })
 
   it.effect(
@@ -213,9 +216,24 @@ describe.skipIf(!databaseUrl)("JiraCredentials Postgres", () => {
     () =>
       Effect.gen(function* () {
         const userId = yield* Effect.promise(() => insertUser())
-        const { layer, refreshCalls, refreshEntered } = yield* makeTestLayer({
-          refreshDelay: "50 millis"
+        const refreshEntered = yield* Deferred.make<void>()
+        const releaseRefresh = yield* Deferred.make<void>()
+        const { layer, refreshCalls } = yield* makeTestLayer({
+          onRefresh: Deferred.succeed(refreshEntered, undefined).pipe(
+            Effect.andThen(Deferred.await(releaseRefresh))
+          )
         })
+        const contentionWaitMillis = 1_000
+        const secondCallerWaitsOrRefreshes = TestClock.testClockWith((clock) =>
+          Effect.gen(function* () {
+            while (
+              !hasSleepWithin(clock, contentionWaitMillis) &&
+              (yield* Ref.get(refreshCalls)) === 1
+            ) {
+              yield* clock.withLive(Effect.sleep("1 millis"))
+            }
+          })
+        )
         yield* Effect.gen(function* () {
           const credentials = yield* Credentials.JiraCredentials
           const { authorizeUrl } = yield* credentials.beginConnect(
@@ -247,9 +265,10 @@ describe.skipIf(!databaseUrl)("JiraCredentials Postgres", () => {
           const second = yield* Effect.forkChild(
             credentials.accessTokenFor(userId)
           )
-          yield* TestClock.adjust("50 millis")
+          yield* secondCallerWaitsOrRefreshes
+          yield* Deferred.succeed(releaseRefresh, undefined)
           const firstToken = yield* Fiber.join(first)
-          yield* TestClock.adjust("1 second")
+          yield* TestClock.adjust(contentionWaitMillis)
           return [firstToken, yield* Fiber.join(second)]
         }).pipe(Effect.provide(layer))
         expect(tokens.map((token) => Redacted.value(token.token))).toEqual([
