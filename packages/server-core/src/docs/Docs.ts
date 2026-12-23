@@ -48,12 +48,8 @@ import {
   parseMarkdownFile
 } from "../markdown/fileContent"
 import * as Markdown from "../markdown/Markdown"
+import { matchText, rawTextFilter, searchWords } from "../search/textMatch"
 import type { TicketProject } from "../tickets/ticketProject"
-import {
-  matchTicketText,
-  rawTextFilter,
-  searchWords
-} from "../tickets/ticketTextSearch"
 import { docTitleFromName, parentPath, renamedUnder } from "./docPaths"
 
 export type DocProject = Pick<TicketProject, "orgSlug" | "slug" | "projectId">
@@ -466,10 +462,7 @@ const make = Effect.gen(function* () {
           if (!mayMatch(raw)) return []
           const { data, content } = yield* parse(file, raw)
           if (data.id !== row.docId) return []
-          const match = matchTicketText(
-            { title: row.title, body: content },
-            words
-          )
+          const match = matchText({ title: row.title, body: content }, words)
           return match === null ? [] : [{ row, match }]
         }).pipe(Effect.orElseSucceed(() => [])),
       { concurrency: SEARCH_CONCURRENCY }

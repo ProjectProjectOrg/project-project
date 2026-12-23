@@ -75,6 +75,13 @@ import { FinishedStatuses } from "../projects/FinishedStatuses"
 import { githubIntegrationsByProject } from "../projects/ProjectDetails"
 import * as ProjectDocs from "../projects/ProjectDocs"
 import { readProjectDocument } from "../projects/readProjectDocument"
+import {
+  matchText,
+  rawTextFilter,
+  searchWords,
+  tryParseTicketTextFast,
+  type TextMatch
+} from "../search/textMatch"
 import * as Users from "../users/Users"
 import { compareByRank } from "./ranks"
 import * as TicketDocs from "./TicketDocs"
@@ -88,13 +95,6 @@ import {
   requirePolicy,
   type TicketReadError
 } from "./ticketPresentation"
-import {
-  matchTicketText,
-  rawTextFilter,
-  searchWords,
-  tryParseTicketTextFast,
-  type TicketTextMatch
-} from "./ticketTextSearch"
 import * as TicketView from "./TicketView"
 
 const makeUserId = Schema.decodeUnknownSync(UserId)
@@ -343,6 +343,59 @@ const decodeTextFrontmatter = Schema.decodeUnknownOption(
   })
 )
 
+const openSprintIds = (documents: ReadonlyArray<GroupDocs.GroupDocument>) =>
+  documents.flatMap((group) =>
+    group.kind === "sprint" && group.completedAt === null ? [group.id] : []
+  )
+
+const assignedScope = (userId: string, query: MyTicketsSearchQuery) =>
+  Effect.map(DateTime.now, (now) => ({
+    viewerId: userId,
+    doneAfter:
+      query.finished === "include"
+        ? DateTime.toDate(
+            DateTime.subtract(now, { days: MY_TICKETS_DONE_WINDOW_DAYS })
+          )
+        : null,
+    q: query.q,
+    due: query.due
+  }))
+
+const parentSectionQuery = (query: TicketListQuery) => ({
+  ...query,
+  type: query.type?.length ? query.type : undefined,
+  excludeType: [...(query.excludeType ?? []), EPIC_TYPE],
+  parent: undefined,
+  groupId: undefined,
+  cursor: undefined
+})
+
+const byTitle = (entries: ReadonlyArray<TicketIndex.TicketIndexQueryEntry>) =>
+  entries
+    .map(({ entry }) => ({
+      key: entry.id,
+      parent: { id: entry.id, title: entry.title, type: entry.type }
+    }))
+    .toSorted((a, b) => a.parent.title.localeCompare(b.parent.title))
+
+const groupMembers = (
+  documents: ReadonlyArray<GroupDocs.GroupDocument>,
+  groupIds: ReadonlyArray<GroupIdFilter>
+) => {
+  const selected = documents.filter((group) => groupIds.includes(group.id))
+  return {
+    sprints: selected.flatMap((group) =>
+      group.kind === "sprint" ? [group.id] : []
+    ),
+    tickets: selected.flatMap((group) =>
+      group.kind === "sprint" ? [] : group.tickets
+    ),
+    outsideSprints: groupIds.includes("ungrouped")
+      ? openSprintIds(documents)
+      : null
+  }
+}
+
 const make = Effect.gen(function* () {
   const ticketIndex = yield* TicketIndex.TicketIndex
   const groups = yield* Groups.Groups
@@ -369,29 +422,6 @@ const make = Effect.gen(function* () {
     }
     return scope
   })
-
-  const openSprintIds = (documents: ReadonlyArray<GroupDocs.GroupDocument>) =>
-    documents.flatMap((group) =>
-      group.kind === "sprint" && group.completedAt === null ? [group.id] : []
-    )
-
-  const groupMembers = (
-    documents: ReadonlyArray<GroupDocs.GroupDocument>,
-    groupIds: ReadonlyArray<GroupIdFilter>
-  ) => {
-    const selected = documents.filter((group) => groupIds.includes(group.id))
-    return {
-      sprints: selected.flatMap((group) =>
-        group.kind === "sprint" ? [group.id] : []
-      ),
-      tickets: selected.flatMap((group) =>
-        group.kind === "sprint" ? [] : group.tickets
-      ),
-      outsideSprints: groupIds.includes("ungrouped")
-        ? openSprintIds(documents)
-        : null
-    }
-  }
 
   const resolveGroupMembers = (
     groupIds: ReadonlyArray<GroupIdFilter> | undefined
@@ -464,19 +494,6 @@ const make = Effect.gen(function* () {
       )
     )
   })
-
-  const assignedScope = (userId: string, query: MyTicketsSearchQuery) =>
-    Effect.map(DateTime.now, (now) => ({
-      viewerId: userId,
-      doneAfter:
-        query.finished === "include"
-          ? DateTime.toDate(
-              DateTime.subtract(now, { days: MY_TICKETS_DONE_WINDOW_DAYS })
-            )
-          : null,
-      q: query.q,
-      due: query.due
-    }))
 
   const mine = Effect.fn("TicketQueries.mine")(function* (
     query: MyTicketsQuery
@@ -559,9 +576,9 @@ const make = Effect.gen(function* () {
       [
         ticketIndex.touchedBy(visible, {
           viewerId: userId,
-          gitProjectIds: [...scopeOf.values()]
-            .filter((scope) => scope.permissions.can({ github: ["read"] }))
-            .map((scope) => scope.projectId),
+          gitProjectIds: [...scopeOf.values()].flatMap((scope) =>
+            scope.permissions.can({ github: ["read"] }) ? [scope.projectId] : []
+          ),
           limit: RECENT_TICKETS_LIMIT
         }),
         gitViewsFor(visible)
@@ -653,7 +670,7 @@ const make = Effect.gen(function* () {
   const ticketIdCollator = new Intl.Collator(undefined, { numeric: true })
 
   type RankedTextMatch = Readonly<
-    TicketTitle & { match: TicketTextMatch; position: number }
+    TicketTitle & { match: TextMatch; position: number }
   >
 
   const textSearch = Effect.fn("TicketQueries.textSearch")(function* (
@@ -680,10 +697,7 @@ const make = Effect.gen(function* () {
         const fast = tryParseTicketTextFast(raw)
         if (fast !== null) {
           if (fast.archived) return null
-          const match = matchTicketText(
-            { title: fast.title, body: fast.body },
-            words
-          )
+          const match = matchText({ title: fast.title, body: fast.body }, words)
           if (match === null) return null
           const frontmatter = decodeTextFrontmatter({
             title: fast.title,
@@ -710,7 +724,7 @@ const make = Effect.gen(function* () {
           return null
         }
         const { title, status, type } = frontmatter.value
-        const match = matchTicketText({ title, body: content }, words)
+        const match = matchText({ title, body: content }, words)
         return match === null
           ? null
           : { id, title, status, type, match, position: positions.get(id) ?? 0 }
@@ -1004,15 +1018,6 @@ const make = Effect.gen(function* () {
     }
   })
 
-  const parentSectionQuery = (query: TicketListQuery) => ({
-    ...query,
-    type: query.type?.length ? query.type : undefined,
-    excludeType: [...(query.excludeType ?? []), EPIC_TYPE],
-    parent: undefined,
-    groupId: undefined,
-    cursor: undefined
-  })
-
   const parentSectionsOf = Effect.fn("TicketQueries.parentSectionsOf")(
     function* (
       scope: Effect.Success<ReturnType<typeof queryable>>,
@@ -1072,7 +1077,9 @@ const make = Effect.gen(function* () {
         byStatus[status] = (byStatus[status] ?? 0) + count
       }
     }
-    const sections = pages.map(({ section }) => section).filter(keep)
+    const sections = pages.flatMap(({ section }) =>
+      keep(section) ? [section] : []
+    )
     return {
       total: sections.reduce((sum, section) => sum + section.count, 0),
       counts: {
@@ -1082,14 +1089,6 @@ const make = Effect.gen(function* () {
       sections
     }
   }
-
-  const byTitle = (entries: ReadonlyArray<TicketIndex.TicketIndexQueryEntry>) =>
-    entries
-      .map(({ entry }) => ({
-        key: entry.id,
-        parent: { id: entry.id, title: entry.title, type: entry.type }
-      }))
-      .toSorted((a, b) => a.parent.title.localeCompare(b.parent.title))
 
   const NO_PARENT_SECTION = { key: EPIC_SECTION_NONE, parent: null } as const
 
@@ -1276,6 +1275,8 @@ const make = Effect.gen(function* () {
           within
         })
       }
+      default:
+        return source.grouping satisfies never
     }
   })
 

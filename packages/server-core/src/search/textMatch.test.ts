@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { parseMarkdownFile } from "../markdown/fileContent"
-import { matchTicketText, rawTextFilter, searchWords } from "./ticketTextSearch"
+import { matchText, rawTextFilter, searchWords } from "./textMatch"
 
 const body = [
   "## Context",
@@ -22,7 +22,7 @@ const body = [
 ].join("\n")
 
 const match = (query: string, title = "Header polish") =>
-  matchTicketText({ title, body }, searchWords(query))
+  matchText({ title, body }, searchWords(query))
 
 const markup = [
   '<block type="context">',
@@ -33,12 +33,12 @@ const markup = [
 ].join("\n")
 
 const matchMarkup = (query: string) =>
-  matchTicketText({ title: "Header polish", body: markup }, searchWords(query))
+  matchText({ title: "Header polish", body: markup }, searchWords(query))
 
 const code = (body: string) =>
-  matchTicketText({ title: "Header polish", body }, searchWords("__init__"))
+  matchText({ title: "Header polish", body }, searchWords("__init__"))
 
-describe("matchTicketText", () => {
+describe("matchText", () => {
   it("prefers a body line over a heading with the same words", () => {
     expect(match("context")).toMatchObject({
       where: "description",
@@ -92,7 +92,7 @@ describe("matchTicketText", () => {
   })
 
   it("finds a ticket by a link url written with markdown escapes", () => {
-    const result = matchTicketText(
+    const result = matchText(
       { title: "Header polish", body: "[PR](https://x.example/a?b=1\\&c=2)" },
       searchWords("https://x.example/a?b=1&c=2")
     )
@@ -101,7 +101,7 @@ describe("matchTicketText", () => {
 
   it("ranks visible text above a link url", () => {
     const url = "https://github.com/x"
-    const result = matchTicketText(
+    const result = matchText(
       {
         title: "Header polish",
         body: `[PR](${url})\n\nMirrored at ${url} too.`
@@ -121,7 +121,7 @@ describe("matchTicketText", () => {
       snippet: { text: "def __init__(self):" }
     })
     expect(
-      matchTicketText(
+      matchText(
         { title: "", body: "prefix`__init__`suffix" },
         searchWords("prefix__init__suffix")
       )
@@ -139,10 +139,7 @@ describe("matchTicketText", () => {
 
   it("centres long lines on the first match", () => {
     const long = `${"word ".repeat(60)}needle ${"tail ".repeat(30)}`
-    const result = matchTicketText(
-      { title: "", body: long },
-      searchWords("needle")
-    )
+    const result = matchText({ title: "", body: long }, searchWords("needle"))
     expect(result).toMatchObject({ where: "description" })
     if (result?.where !== "description") return
     const [[from, to]] = result.snippet.ranges
@@ -151,9 +148,10 @@ describe("matchTicketText", () => {
   })
 })
 
+const file = (title: string, content: string) =>
+  `---\nid: T-1\ntitle: ${title}\nstatus: todo\ntype: null\n---\n${content}`
+
 describe("rawTextFilter", () => {
-  const file = (title: string, content: string) =>
-    `---\nid: T-1\ntitle: ${title}\nstatus: todo\ntype: null\n---\n${content}`
   const cases: ReadonlyArray<readonly [string, string]> = [
     [file("Formatting", "**perf**authentication"), "perfauthentication"],
     [file("Mention", "Ask [Luuk](mention:user/u_1)."), "@luuk"],
@@ -200,7 +198,7 @@ describe("rawTextFilter", () => {
     (raw, query) => {
       const words = searchWords(query)
       const { data, content } = parseMarkdownFile(raw)
-      const match = matchTicketText(
+      const match = matchText(
         { title: String(data.title), body: content },
         words
       )
