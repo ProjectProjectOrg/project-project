@@ -1,10 +1,17 @@
-import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
+import {
+  RegistryContext,
+  useAtomRefresh,
+  useAtomValue
+} from "@effect/atom-react"
 import { GroupPolicy } from "@pp/access/policies"
 import type { GroupId, TicketListQuery } from "@pp/shared"
 import type { BacklogGrouping } from "@pp/shared"
+import { Button } from "@pp/ui/button"
+import { useTouchPrimary } from "@pp/ui/hooks/useTouchPrimary"
 import { ItemList } from "@pp/ui/item-list"
+import { PopoverClose } from "@pp/ui/popover"
 import * as Result from "effect/reactivity/AsyncResult"
-import { Activity, type ReactNode } from "react"
+import { Activity, use, useState, type ReactNode } from "react"
 
 import { ErrorPage } from "@/components/shell/ErrorPage"
 import { PageContainer } from "@/components/shell/Page"
@@ -39,6 +46,7 @@ import { BacklogGroupingControl } from "./BacklogGroupingControl"
 import { BacklogTicketCreator } from "./BacklogTicketCreator"
 import { ListDragOverlay } from "./ListDragOverlay"
 import { ListKeyboardProvider } from "./ListKeyboard"
+import { createSelectionStore, type SelectionStore } from "./selectionStore"
 import { SprintTicketCreator } from "./SprintTicketCreator"
 import { TicketSelectionProvider } from "./TicketSelection"
 import { filtersFor, TicketToolbar, useViewTicketCounts } from "./toolbar"
@@ -99,6 +107,7 @@ export function ProjectTicketLayout({
   } as const
   const { counts, refreshCounts, countError } = useToolbarCounts(countsSource)
   const savedView = useSavedViewState({ groupId, view, grouping, query })
+  const [selection] = useState(createSelectionStore)
   const { saveActions, discard } = useSaveViewActions(savedView)
   return (
     <>
@@ -148,6 +157,9 @@ export function ProjectTicketLayout({
                     )}
                   </>
                 }
+                viewActions={
+                  !isBoard && <SelectTicketsButton store={selection} />
+                }
               />
               {groupId && isBoard && countError && (
                 <ErrorPage
@@ -161,6 +173,7 @@ export function ProjectTicketLayout({
         </ItemList.Toolbar>
         <div className="flex flex-col gap-3">
           <TicketSelectionProvider
+            store={selection}
             resetKey={`${orgSlug}/${slug}:${scope}:${view}:${grouping}:${encodeTicketListQuery(query)}`}
           >
             <ListKeyboardProvider>
@@ -172,6 +185,25 @@ export function ProjectTicketLayout({
         </div>
       </PageContainer>
     </>
+  )
+}
+
+// Touch only, where a long press is the other way to start selecting.
+function SelectTicketsButton({ store }: Readonly<{ store: SelectionStore }>) {
+  const registry = use(RegistryContext)
+  if (!useTouchPrimary()) return null
+  return (
+    <PopoverClose
+      render={
+        <Button
+          variant="tertiary"
+          className="w-full"
+          onClick={() => registry.set(store.picking, true)}
+        />
+      }
+    >
+      {m.tickets_selection_start()}
+    </PopoverClose>
   )
 }
 

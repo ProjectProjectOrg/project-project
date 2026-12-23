@@ -366,6 +366,8 @@ export function ListRow({
         {...props}
         className={cn(
           "group/reveal relative col-span-full grid grid-cols-subgrid items-center gap-x-(--list-row-gap) py-2 pr-3 pl-(--list-pad-start) text-left outline-none",
+          "pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]",
+          lead !== undefined && "pointer-coarse:not-in-data-selecting:pl-px",
           itemSurfaceClass,
           variant === "standalone" && surface,
           rowLinkReachClass,
@@ -376,7 +378,10 @@ export function ListRow({
         <span
           className={cn(
             itemLayerClass,
-            "box-content flex w-(--list-lead) justify-center pr-[calc(var(--list-lead-gap)-var(--list-row-gap))]"
+            "box-content flex w-(--list-lead) justify-center pr-[calc(var(--list-lead-gap)-var(--list-row-gap))]",
+            // Touch has no hover to reveal it: it folds away until the list
+            // is selecting (`data-selecting` on an ancestor).
+            "duration-150 ease-standard pointer-coarse:not-in-data-selecting:invisible pointer-coarse:not-in-data-selecting:w-0 pointer-coarse:not-in-data-selecting:pr-0 pointer-coarse:not-in-data-selecting:opacity-0 motion-safe:pointer-coarse:transition-[width,padding,opacity]"
           )}
         >
           {lead}

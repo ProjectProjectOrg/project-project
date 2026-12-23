@@ -357,12 +357,20 @@ export function DraggableRow({
     const element = ref.current
     if (!element || section === undefined || pending) return undefined
     let stopDrag: (() => void) | null = null
+    // On touch a long press selects the row, and drags it once it's selected.
+    let selects = false
+    const onPointerDown = (event: PointerEvent) => {
+      selects =
+        event.pointerType === "touch" &&
+        element.querySelector("[data-selected]") === null
+    }
     const arm = () => {
       if (stopDrag !== null) return
       element.removeEventListener("pointerenter", arm)
       element.removeEventListener("pointerdown", arm)
       stopDrag = draggable({
         element,
+        canDrag: () => !selects,
         getInitialData: () => {
           const { ticket: current, selected } = latest.current
           return RowDragData.make({
@@ -398,7 +406,9 @@ export function DraggableRow({
     }
     element.addEventListener("pointerenter", arm, { once: true })
     element.addEventListener("pointerdown", arm, { once: true })
+    element.addEventListener("pointerdown", onPointerDown)
     return () => {
+      element.removeEventListener("pointerdown", onPointerDown)
       element.removeEventListener("pointerenter", arm)
       element.removeEventListener("pointerdown", arm)
       stopDrag?.()

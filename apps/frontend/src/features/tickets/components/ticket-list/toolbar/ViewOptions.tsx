@@ -39,6 +39,7 @@ import { OptionPicker, ToolbarChevron } from "./shared"
 export function ViewOptions({ showSort }: Readonly<{ showSort: boolean }>) {
   const {
     viewControls,
+    viewActions,
     boardScope,
     searchActive: compact,
     saveActions = [],
@@ -114,6 +115,7 @@ export function ViewOptions({ showSort }: Readonly<{ showSort: boolean }>) {
             </>
           )}
           <DisplayProperties />
+          {viewActions}
         </div>
         <PopoverFooter show={changed || saveActions.length > 0}>
           {discardViewChanges !== undefined ? (

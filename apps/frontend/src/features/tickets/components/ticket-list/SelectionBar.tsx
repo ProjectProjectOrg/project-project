@@ -146,7 +146,7 @@ export function SelectionBar({
               : undefined
       }
     >
-      <SelectionFields store={store} />
+      {count > 0 && <SelectionFields store={store} />}
     </Bar>
   )
 }

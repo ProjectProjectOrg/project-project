@@ -51,8 +51,12 @@ export const createSelectionStore = () => {
   const selection = Atom.make<TicketSelection>(emptySelection).pipe(
     Atom.keepAlive
   )
+  const picking = Atom.make(false).pipe(Atom.keepAlive)
   return {
     selection,
+    // Selecting was asked for before any ticket is selected (touch only).
+    picking,
+    selecting: Atom.make((get) => get(picking) || get(selection).keys.size > 0),
     count: Atom.map(selection, ({ keys }) => keys.size),
     isSelected: Atom.family((key: string) =>
       Atom.map(selection, ({ keys }) => keys.has(key))
@@ -113,12 +117,20 @@ export const orderContaining = (
       entries.some((entry) => entry.key === key && entry.remove === view)
     )
 
-export const resetSelection = (
+export const stopSelecting = (
   registry: AtomRegistry,
   store: SelectionStore
 ) => {
   if (registry.get(store.selection) !== emptySelection)
     registry.set(store.selection, emptySelection)
+  if (registry.get(store.picking)) registry.set(store.picking, false)
+}
+
+export const resetSelection = (
+  registry: AtomRegistry,
+  store: SelectionStore
+) => {
+  stopSelecting(registry, store)
   if (registry.get(store.failure) !== null) registry.set(store.failure, null)
   if (registry.get(store.outcome) !== null) registry.set(store.outcome, null)
 }

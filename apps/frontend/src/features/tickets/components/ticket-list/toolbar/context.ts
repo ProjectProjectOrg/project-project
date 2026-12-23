@@ -27,6 +27,7 @@ export type TicketToolbarProps = Readonly<{
   estimation: EstimationMode
   scopeKey?: string
   viewControls?: ReactNode
+  viewActions?: ReactNode
   onResetViewControls?: () => void
   showSort?: boolean
   boardScope?: BoardScope

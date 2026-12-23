@@ -544,6 +544,7 @@
   "tickets_selection_choose": "Choose",
   "tickets_selection_toggle": "Toggle",
   "tickets_selection_actions": "Actions",
+  "tickets_selection_start": "Select tickets",
   "tickets_selection_suggested": "Suggested",
   "tickets_selection_move_to": "Move to {status}",
   "tickets_selection_next_hotkey": "Take the suggested next step for the selection",

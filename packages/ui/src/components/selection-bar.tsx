@@ -268,7 +268,7 @@ export function SelectionBar({
                         </motion.span>
                       )}
                     </AnimatePresence>
-                    <SelectionBarSeparator />
+                    {children ? <SelectionBarSeparator /> : null}
                     {children}
                   </Freeze>
                 </motion.div>
