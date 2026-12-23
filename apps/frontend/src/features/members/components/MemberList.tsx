@@ -190,7 +190,7 @@ export function MemberRowLayout({
       <div className="min-w-0 flex-1 leading-tight">
         <div
           className={cn(
-            "truncate text-body font-semibold",
+            "text-body font-semibold max-sm:line-clamp-2 max-sm:wrap-anywhere sm:truncate",
             titleMuted && "text-muted-foreground"
           )}
         >
@@ -201,7 +201,7 @@ export function MemberRowLayout({
             </span>
           )}
         </div>
-        <div className="truncate text-caption text-muted-foreground">
+        <div className="text-caption text-muted-foreground max-sm:wrap-anywhere sm:truncate">
           {subtitle}
         </div>
         {error ? (
@@ -239,7 +239,7 @@ export function PendingInviteRow({
       subtitle={m.members_pending_detail()}
       pulsing={pulsing}
     >
-      <Badge tone="muted" size="sm">
+      <Badge tone="muted" size="sm" className="max-sm:hidden">
         {m.members_pending_badge()}
       </Badge>
       <RoleBadge meta={role} />
