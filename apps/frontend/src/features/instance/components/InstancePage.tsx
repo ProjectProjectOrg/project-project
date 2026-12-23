@@ -36,7 +36,7 @@ const route = getRouteApi("/_authed/instance")
 export function InstancePage() {
   const viewer = useAtomValue(me())
   if (AsyncResult.isSuccess(viewer) && !viewer.value.instanceAdmin) {
-    return <NotFoundPage />
+    return <NotFoundPage contained />
   }
   return (
     <PageFill className="gap-3">
@@ -44,7 +44,7 @@ export function InstancePage() {
         <h1>{m.instance_accounts_title()}</h1>
         <p>{m.instance_accounts_description()}</p>
       </PageHeader>
-      <div className="-mx-6 -mb-6 flex min-h-0 flex-1 flex-col">
+      <div className="-mx-(--page-gutter) -mb-(--page-gutter) flex min-h-0 flex-1 flex-col">
         <Panes />
       </div>
     </PageFill>
@@ -61,7 +61,7 @@ function Panes() {
     return detail === null ? (
       list
     ) : (
-      <div className="flex flex-col gap-2 px-6">
+      <div className="flex flex-col gap-2 px-(--page-gutter)">
         <Button
           variant="ghost"
           size="sm"

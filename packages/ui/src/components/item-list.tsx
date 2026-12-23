@@ -420,6 +420,9 @@ function AutoLoad({
   )
 }
 
+const pinnedHeight = (bar: HTMLElement) =>
+  getComputedStyle(bar).position === "sticky" ? bar.offsetHeight : 0
+
 function Toolbar({
   className,
   children
@@ -431,7 +434,7 @@ function Toolbar({
     const root = bar?.closest<HTMLElement>("[data-scroll-root]")
     if (!bar || !scope || !root) return undefined
     let frame = 0
-    let written = bar.offsetHeight
+    let written = pinnedHeight(bar)
     let seen = written
     let overridden = false
     scope.style.setProperty("--list-sticky-top", `${written}px`)
@@ -439,7 +442,7 @@ function Toolbar({
       scope.querySelectorAll<HTMLElement>("[data-slot=list-section-header]")
     const update = () => {
       frame = 0
-      const height = bar.offsetHeight
+      const height = pinnedHeight(bar)
       // The variable restyles the whole list, so while the bar resizes only the headers follow it.
       if (height !== seen) {
         seen = height
@@ -477,7 +480,7 @@ function Toolbar({
     <div
       ref={ref}
       className={cn(
-        "sticky top-0 z-20 -mx-6 -mt-3 -mb-3 flex flex-col gap-3 surface-page px-6 py-3",
+        "relative z-20 -mx-(--page-gutter) -mt-3 -mb-3 flex flex-col gap-3 surface-page px-(--page-gutter) py-3 sm:sticky sm:top-0",
         className
       )}
     >

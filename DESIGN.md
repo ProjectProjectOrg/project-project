@@ -423,6 +423,7 @@ Shared rules, all from `packages/ui/src/components/menu-styles.ts`:
 - **Project rows** are places, never items: Backlog, Sprints, then About. While a sprint is running, Sprints has one sub-row beside a guide line: Current, the running sprint's board with its countdown. A ticket page lights the row it was opened from: a ticket link from a sprint (board or list) carries `sprint` in its search, which also puts the sprint in the breadcrumb; any other ticket lights Backlog.
 - **Settings** is a sidebar mode, not a page rail: on any settings route the panel swaps to `SettingsSidebar` (`components/shell/settings/SettingsSidebar.tsx`), built from `SettingsRailNav` / `SettingsRailLink` in `SettingsRail.tsx`, sliding forward in and back out. The rail stays. Settings pages render no nav of their own.
 - **Account menu:** the avatar at the foot of the rail opens the one user menu: Settings, Theme, Send feedback, Copy version, Sign out. There is no top-right avatar menu.
+- **Below 1024px** both columns move into a drawer. One 48px bar holds the menu button, the breadcrumbs (the page and its parent), a running timer and search, and the page runs edge to edge with a `--page-gutter` of 16px instead of sitting in a frame.
 - **Press:** `active:scale-[0.97]` like every other clickable.
 
 ### Settings Pages

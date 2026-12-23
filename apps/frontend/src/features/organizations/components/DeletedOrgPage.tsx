@@ -94,7 +94,7 @@ function DeletedBody({ orgSlug, org }: { orgSlug: string; org: OrgDetail }) {
       </div>
 
       {canRestore ? (
-        <div className="relative flex w-full max-w-xs flex-col gap-2 px-8 pt-4 pb-8">
+        <div className="relative mx-auto flex w-full max-w-xs flex-col gap-2 px-8 pt-4 pb-8">
           <Button
             variant="primary"
             size="lg"

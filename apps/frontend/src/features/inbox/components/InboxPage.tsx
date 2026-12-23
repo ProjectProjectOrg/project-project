@@ -1,5 +1,5 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
-import type { InboxEntry, InboxEntryId } from "@pp/shared"
+import { InboxEntryId, type InboxEntry } from "@pp/shared"
 import { Button } from "@pp/ui/button"
 import {
   Empty,
@@ -101,7 +101,7 @@ function NothingOpen() {
 
 function useInboxFailure(req: InboxRequest) {
   const acted = useAtomValue(actedInboxEntry(req))
-  const key = { req, id: acted ?? ("" as InboxEntryId) }
+  const key = { req, id: acted ?? InboxEntryId.make("") }
   const failures = [
     useAtomValue(readAllInboxEntries(req)),
     useAtomValue(readInboxEntry(key)),
@@ -402,7 +402,7 @@ export function InboxPage() {
               : 0
           }
         />
-        <div className="-mx-6 -mb-6 flex min-h-0 flex-1 flex-col">
+        <div className="-mx-(--page-gutter) -mb-(--page-gutter) flex min-h-0 flex-1 flex-col">
           <AsyncView
             result={viewResult}
             reset={refresh}
@@ -413,7 +413,7 @@ export function InboxPage() {
                 key={orgSlug}
                 req={viewReq}
                 latest={value}
-                selectedId={(entry ?? null) as InboxEntryId | null}
+                selectedId={entry ? InboxEntryId.make(entry) : null}
                 older={
                   value.length < viewReq.pages * INBOX_PAGE ||
                   viewReq.pages >= MAX_PAGES

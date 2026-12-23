@@ -164,7 +164,7 @@ export function ProjectBanner({
     <div
       ref={containerRef}
       aria-hidden="true"
-      className={`pointer-events-none absolute overflow-hidden rounded-t-[inherit] ${backdrop ? "inset-x-0 top-0" : variant === "header" ? "-inset-x-6 -top-6 -z-10" : "inset-x-0 top-0 -z-10"} ${waiting ? "animate-pulse" : ""}`}
+      className={`pointer-events-none absolute overflow-hidden rounded-t-[inherit] ${backdrop ? "inset-x-0 top-0" : variant === "header" ? "-inset-x-(--page-gutter) -top-(--page-gutter) -z-10" : "inset-x-0 top-0 -z-10"} ${waiting ? "animate-pulse" : ""}`}
       style={{
         height: Match.value(variant).pipe(
           Match.when("header", () => bannerDefaults.height),
