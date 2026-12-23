@@ -238,6 +238,82 @@ const requireGroupPolicy = (
 const requireGroupAction = (kind: GroupKind, action: GroupPolicy.Action) =>
   requireGroupPolicy((scope) => GroupPolicy.can(scope, kind, action))
 
+const assignable = (sprints: SprintFiles, sprintIds: ReadonlyArray<GroupId>) =>
+  Effect.gen(function* () {
+    yield* requireGroupAction("sprint", "add_ticket")
+    for (const sprintId of sprintIds) {
+      const sprint = sprints.get(sprintId)
+      if (sprint === undefined) return yield* new NotFound()
+      if (sprint.completedAt !== null) {
+        return yield* new SprintCompletedImmutable()
+      }
+    }
+    return yield* Effect.void
+  })
+
+const snapshotOf = (
+  members: ReadonlyArray<TicketIndex.TicketIndexSprintTicket>
+) =>
+  members.map(
+    ({ id, status, estimate }) =>
+      ({ id, status, estimate }) satisfies SprintSnapshotTicket
+  )
+
+const rejectEpics = (tickets: ReadonlyArray<TicketDocs.TicketDocument>) =>
+  tickets.some((ticket) => isEpic(ticket))
+    ? Effect.fail(new HierarchyInvalid({ kind: "epic_in_sprint" }))
+    : Effect.void
+
+const paginateGroups = (
+  sorted: ReadonlyArray<Group>,
+  cursor: CursorPayload | undefined,
+  limit: number
+) =>
+  paginateSorted(sorted, {
+    cursor,
+    limit,
+    sortKey: (g) => padNumericIdSort(g.id) ?? "",
+    id: (g) => g.id
+  })
+
+const matchesGroupFilter = (
+  group: Group,
+  filter: GroupFilter | undefined,
+  now: Date
+) => {
+  if (!filter) return true
+  if (filter.kind !== undefined) {
+    if (filter.kind.length === 0) return false
+    if (!filter.kind.includes(group.kind)) return false
+  }
+  if (filter.active !== undefined) {
+    if (group.kind !== "sprint") return false
+    const isActive = sprintState(group, now) === "active"
+    if (filter.active !== isActive) return false
+  }
+  return true
+}
+
+const validateCompletion = (
+  completedAt: Date | null,
+  startsAt: Date | null,
+  now: Date
+) => {
+  if (completedAt === null) return Effect.void
+  if (completedAt > now) {
+    return Effect.fail(new SprintInvalid({ kind: "completed_in_future" }))
+  }
+  if (startsAt !== null && completedAt < startsAt) {
+    return Effect.fail(new SprintInvalid({ kind: "completed_before_start" }))
+  }
+  return Effect.void
+}
+
+const validateInterval = (startsAt: Date | null, endsAt: Date | null) =>
+  startsAt !== null && endsAt !== null && endsAt < startsAt
+    ? Effect.fail(new SprintInvalid({ kind: "invalid_interval" }))
+    : Effect.void
+
 const make = Effect.gen(function* () {
   const groupDocs = yield* GroupDocs.GroupDocs
   const ticketDocs = yield* TicketDocs.TicketDocs
@@ -380,35 +456,13 @@ const make = Effect.gen(function* () {
     ticketIds: ReadonlyArray<string>
   ) =>
     Effect.gen(function* () {
-      if (ticketIds.length === 0) return
+      if (ticketIds.length === 0) return yield* Effect.void
       const existing = yield* ticketDocs.listIds(orgSlug, slug)
       const set = new Set<string>(existing)
-      for (const id of ticketIds) {
-        if (!set.has(id)) {
-          return yield* new NotFound()
-        }
-      }
+      return yield* ticketIds.every((id) => set.has(id))
+        ? Effect.void
+        : new NotFound()
     })
-
-  const validateInterval = (startsAt: Date | null, endsAt: Date | null) =>
-    startsAt !== null && endsAt !== null && endsAt < startsAt
-      ? Effect.fail(new SprintInvalid({ kind: "invalid_interval" }))
-      : Effect.void
-
-  const validateCompletion = (
-    completedAt: Date | null,
-    startsAt: Date | null,
-    now: Date
-  ) => {
-    if (completedAt === null) return Effect.void
-    if (completedAt > now) {
-      return Effect.fail(new SprintInvalid({ kind: "completed_in_future" }))
-    }
-    if (startsAt !== null && completedAt < startsAt) {
-      return Effect.fail(new SprintInvalid({ kind: "completed_before_start" }))
-    }
-    return Effect.void
-  }
 
   const documents = Effect.fn("Groups.documents")(function* () {
     const { orgSlug, slug } = yield* ProjectScope
@@ -425,24 +479,6 @@ const make = Effect.gen(function* () {
       .map(documentToGroup)
       .toSorted((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
   })
-
-  const matchesGroupFilter = (
-    group: Group,
-    filter: GroupFilter | undefined,
-    now: Date
-  ) => {
-    if (!filter) return true
-    if (filter.kind !== undefined) {
-      if (filter.kind.length === 0) return false
-      if (!filter.kind.includes(group.kind)) return false
-    }
-    if (filter.active !== undefined) {
-      if (group.kind !== "sprint") return false
-      const isActive = sprintState(group, now) === "active"
-      if (filter.active !== isActive) return false
-    }
-    return true
-  }
 
   const loadFilteredGroups = (
     predicate: (group: Group, now: Date) => boolean
@@ -468,18 +504,6 @@ const make = Effect.gen(function* () {
                 ? 1
                 : 0
       })
-    })
-
-  const paginateGroups = (
-    sorted: ReadonlyArray<Group>,
-    cursor: CursorPayload | undefined,
-    limit: number
-  ) =>
-    paginateSorted(sorted, {
-      cursor,
-      limit,
-      sortKey: (g) => padNumericIdSort(g.id) ?? "",
-      id: (g) => g.id
     })
 
   const listPaged = Effect.fn("Groups.listPaged")(function* (
@@ -521,11 +545,6 @@ const make = Effect.gen(function* () {
       yield* groupDocs.read(scope.orgSlug, scope.slug, id)
     )
   })
-
-  const rejectEpics = (tickets: ReadonlyArray<TicketDocs.TicketDocument>) =>
-    tickets.some((ticket) => isEpic(ticket))
-      ? Effect.fail(new HierarchyInvalid({ kind: "epic_in_sprint" }))
-      : Effect.void
 
   const create = Effect.fn("Groups.create")(function* (
     input: CreateGroupInput
@@ -616,14 +635,6 @@ const make = Effect.gen(function* () {
       })
     )
   })
-
-  const snapshotOf = (
-    members: ReadonlyArray<TicketIndex.TicketIndexSprintTicket>
-  ) =>
-    members.map(
-      ({ id, status, estimate }) =>
-        ({ id, status, estimate }) satisfies SprintSnapshotTicket
-    )
 
   const update = Effect.fn("Groups.update")(function* (
     id: string,
@@ -975,21 +986,6 @@ const make = Effect.gen(function* () {
       })
     )
   })
-
-  const assignable = (
-    sprints: SprintFiles,
-    sprintIds: ReadonlyArray<GroupId>
-  ) =>
-    Effect.gen(function* () {
-      yield* requireGroupAction("sprint", "add_ticket")
-      for (const sprintId of sprintIds) {
-        const sprint = sprints.get(sprintId)
-        if (sprint === undefined) return yield* new NotFound()
-        if (sprint.completedAt !== null) {
-          return yield* new SprintCompletedImmutable()
-        }
-      }
-    })
 
   const ensureSprintAssignable = Effect.fn("Groups.ensureSprintAssignable")(
     function* (sprintIds: ReadonlyArray<GroupId>) {

@@ -347,6 +347,57 @@ export class TicketGit extends Context.Service<
   }>
 >()("@pp/server-core/git/TicketGit") {}
 
+const unavailable = (ticket: StackedTicketEntry) => ({
+  ticketId: ticket.id,
+  load: ticket.branch === null ? ("settled" as const) : ("branch" as const),
+  changed: false,
+  failed: false,
+  retryAt: null
+})
+
+const statusOnly = (status: SyncStatus) =>
+  ({ states: {}, transitioned: [], ...status }) satisfies GitStatesResponse
+
+const githubFailure = <A>(
+  effect: Effect.Effect<A, RepoGone | RateLimited | GitHubError>
+) =>
+  effect.pipe(
+    Effect.map((value) => ({ ok: true as const, value })),
+    Effect.catchTags({
+      RepoGone: () =>
+        Effect.succeed({
+          ok: false as const,
+          tokenStatus: "ok" as const,
+          repoStatus: "gone" as const
+        }),
+      RateLimited: (error) =>
+        Effect.succeed({
+          ok: false as const,
+          tokenStatus: "ok" as const,
+          repoStatus: "ok" as const,
+          refreshStatus: "rate_limited" as const,
+          retryAt: error.resetAt
+        }),
+      GitHubError: () =>
+        Effect.succeed({
+          ok: false as const,
+          tokenStatus: "ok" as const,
+          repoStatus: "ok" as const,
+          refreshStatus: "stale" as const
+        })
+    })
+  )
+
+const orUser = <A>(
+  first: Effect.Effect<A, GitHubReadFailure>,
+  second: Effect.Effect<A, GitHubReadFailure | GitHubTokenExpired>
+) =>
+  first.pipe(
+    Effect.catchTag("RateLimited", (limited) =>
+      second.pipe(Effect.mapError(() => limited))
+    )
+  )
+
 const make = Effect.gen(function* () {
   const ticketDocs = yield* TicketDocs.TicketDocs
   const { withTicketDocumentLock, withRepositoryBranchLock } =
@@ -511,15 +562,6 @@ const make = Effect.gen(function* () {
   ) => {
     const installation = installationReads(repository)
     const user = userFirst(repository, userId)
-    const orUser = <A>(
-      first: Effect.Effect<A, GitHubReadFailure>,
-      second: Effect.Effect<A, GitHubReadFailure | GitHubTokenExpired>
-    ) =>
-      first.pipe(
-        Effect.catchTag("RateLimited", (limited) =>
-          second.pipe(Effect.mapError(() => limited))
-        )
-      )
     const userFetch = (branches: ReadonlyArray<string>) =>
       github.fetchUserProjectStates(
         repository.repoOwner,
@@ -891,36 +933,6 @@ const make = Effect.gen(function* () {
     }
   )
 
-  const githubFailure = <A>(
-    effect: Effect.Effect<A, RepoGone | RateLimited | GitHubError>
-  ) =>
-    effect.pipe(
-      Effect.map((value) => ({ ok: true as const, value })),
-      Effect.catchTags({
-        RepoGone: () =>
-          Effect.succeed({
-            ok: false as const,
-            tokenStatus: "ok" as const,
-            repoStatus: "gone" as const
-          }),
-        RateLimited: (error) =>
-          Effect.succeed({
-            ok: false as const,
-            tokenStatus: "ok" as const,
-            repoStatus: "ok" as const,
-            refreshStatus: "rate_limited" as const,
-            retryAt: error.resetAt
-          }),
-        GitHubError: () =>
-          Effect.succeed({
-            ok: false as const,
-            tokenStatus: "ok" as const,
-            repoStatus: "ok" as const,
-            refreshStatus: "stale" as const
-          })
-      })
-    )
-
   const fetchGitSnapshot = Effect.fn("TicketGit.fetchGitSnapshot")(function* (
     projectGithub: ProjectGithub.ProjectGithubIntegration,
     tickets: ReadonlyArray<StackedTicketEntry>,
@@ -1089,12 +1101,11 @@ const make = Effect.gen(function* () {
       )
       for (const branch of vanishedBranches) {
         const deletedAt = yield* DateTime.nowAsDate
-        const ticketIds = tickets
-          .filter(
-            (ticket) =>
-              ticket.branch === branch && ticket.branchDeletedAt === null
-          )
-          .map((ticket) => ticket.id)
+        const ticketIds = tickets.flatMap((ticket) =>
+          ticket.branch === branch && ticket.branchDeletedAt === null
+            ? [ticket.id]
+            : []
+        )
         for (const ticketId of ticketIds) {
           changedTicketIds.add(makeTicketId(ticketId))
           deleted.add(makeTicketId(ticketId))
@@ -1342,9 +1353,6 @@ const make = Effect.gen(function* () {
     })
   })
 
-  const statusOnly = (status: SyncStatus) =>
-    ({ states: {}, transitioned: [], ...status }) satisfies GitStatesResponse
-
   const refreshTickets = Effect.fn("TicketGit.refreshTickets")(function* (
     ticketIds: ReadonlyArray<string>,
     background: boolean
@@ -1356,13 +1364,6 @@ const make = Effect.gen(function* () {
     const tickets = (yield* stackedTickets(scope)).filter((ticket) =>
       wanted.has(ticket.id)
     )
-    const unavailable = (ticket: StackedTicketEntry) => ({
-      ticketId: ticket.id,
-      load: ticket.branch === null ? ("settled" as const) : ("branch" as const),
-      changed: false,
-      failed: false,
-      retryAt: null
-    })
     yield* ticketSchedule.forget(
       scope.projectId,
       tickets.flatMap((ticket) =>
@@ -1759,11 +1760,7 @@ const make = Effect.gen(function* () {
     )
     const linked = results.flatMap((result) => result.linked)
     const merged = mergeGitStates(
-      results.map((result) => ({
-        states: {},
-        transitioned: [],
-        ...result.status
-      }))
+      results.map((result) => statusOnly(result.status))
     )
     const status = Struct.pick(merged, [
       "tokenStatus",

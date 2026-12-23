@@ -518,7 +518,7 @@ const make = Effect.gen(function* () {
           if (Result.isFailure(validation)) {
             return yield* new CommentBodyInvalid({ kind: validation.failure })
           }
-          yield* validateBody(scope, comment.body)
+          return yield* validateBody(scope, comment.body)
         }),
       { concurrency: 8, discard: true }
     )
@@ -745,7 +745,7 @@ const make = Effect.gen(function* () {
         }
       })
     )
-    if (!found) return yield* new NotFound()
+    return yield* found ? Effect.void : new NotFound()
   })
 
   const remove: Comments["Service"]["remove"] = Effect.fn("Comments.remove")(

@@ -144,6 +144,12 @@ const openChange: GitHubPullRequestWebhookChange = {
   defaultBranch: "main"
 }
 
+const stackedTicket = (layer: TicketBranchEntry) =>
+  baseDocument({ stack: [{ branch: "feat/T-1-docs" }, layer] })
+
+const unlinked = (overrides: Partial<TicketDocs.TicketDocument> = {}) =>
+  baseDocument({ branch: null, ...overrides })
+
 layer(TicketDocumentLock.layer)("pull request webhooks", (it) => {
   it.effect(
     "applyPullRequestWebhookToTicket writes the pull request on opened",
@@ -527,9 +533,6 @@ layer(TicketDocumentLock.layer)("pull request webhooks", (it) => {
       return docs
     })
 
-  const unlinked = (overrides: Partial<TicketDocs.TicketDocument> = {}) =>
-    baseDocument({ branch: null, ...overrides })
-
   for (const { name, change } of [
     { name: "its branch name", change: { branch: "feat/T-1-login" } },
     { name: "its title", change: { title: "T-1: fix login" } },
@@ -849,8 +852,6 @@ layer(TicketDocumentLock.layer)("pull request webhooks", (it) => {
     baseBranch: "feat/T-1",
     number: 81
   }
-  const stackedTicket = (layer: TicketBranchEntry) =>
-    baseDocument({ stack: [{ branch: "feat/T-1-docs" }, layer] })
 
   const applyToLayer = (
     document: TicketDocs.TicketDocument,
@@ -1058,33 +1059,25 @@ layer(TicketDocumentLock.layer)("pull request webhooks", (it) => {
           )
         ])
         const awaiting = (base: string) =>
-          [...docs.documents.values()].flatMap((document) => [
-            ...(document.prBase === base &&
-            document.prState === "merged" &&
-            document.branch !== null &&
-            document.lastTransitionedPr !== document.pr
-              ? [
-                  {
-                    ...baseMatch({
-                      ticketId: document.id,
-                      branch: document.branch
-                    }),
-                    stacked: false
-                  }
-                ]
-              : []),
-            ...(document.stack ?? [])
-              .filter(
-                (layer) =>
-                  layer.base === base &&
-                  layer.prState === "merged" &&
-                  layer.landed !== true
-              )
-              .map((layer) => ({
-                ...baseMatch({ ticketId: document.id, branch: layer.branch }),
-                stacked: true
-              }))
-          ])
+          [...docs.documents.values()].flatMap((document) => {
+            const match = (branch: string, stacked: boolean) =>
+              Object.assign(baseMatch({ ticketId: document.id, branch }), {
+                stacked
+              })
+            const layers = (document.stack ?? []).flatMap((layer) =>
+              layer.base === base &&
+              layer.prState === "merged" &&
+              layer.landed !== true
+                ? [match(layer.branch, true)]
+                : []
+            )
+            return document.prBase === base &&
+              document.prState === "merged" &&
+              document.branch !== null &&
+              document.lastTransitionedPr !== document.pr
+              ? [match(document.branch, false)].concat(layers)
+              : layers
+          })
         const index = makeFakeIndex({
           findMergesAwaiting: (_projectId, _repository, base) =>
             Effect.sync(() => awaiting(base))

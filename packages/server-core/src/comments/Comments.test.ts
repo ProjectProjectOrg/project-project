@@ -16,7 +16,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
-import pg from "pg"
+import { Client, Pool } from "pg"
 import { beforeAll, describe, expect } from "vitest"
 
 import { databaseLayer } from "../../test/database"
@@ -256,14 +256,15 @@ it.effect("creates comments through TicketDocs", () => {
   }).pipe(Effect.provide(layer))
 })
 
+const attachmentImage = (id: string) =>
+  `![shot.png](/api/attachments/org/01M86XCQF6DNXKW6G3NPABJ7${id})`
+
 it.effect(
   "keeps the ticket's files linked: in its text, its comments and older descriptions",
   () => {
     const attachments = makeRecordingAttachments()
-    const image = (id: string) =>
-      `![shot.png](/api/attachments/org/01M86XCQF6DNXKW6G3NPABJ7${id})`
-    const inComment = image("9H")
-    const inHistory = image("9J")
+    const inComment = attachmentImage("9H")
+    const inHistory = attachmentImage("9J")
     const layer = Layer.unwrap(
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem
@@ -859,7 +860,7 @@ it.effect(
 
 describe.skipIf(!databaseUrl)("comment persistence failure", () => {
   beforeAll(async () => {
-    const pool = new pg.Pool({ connectionString: databaseUrl })
+    const pool = new Pool({ connectionString: databaseUrl })
     await migrate(drizzle({ client: pool }), { migrationsFolder })
     await pool.end()
   })
@@ -871,7 +872,7 @@ describe.skipIf(!databaseUrl)("comment persistence failure", () => {
         Effect.gen(function* () {
           const client = yield* Effect.acquireRelease(
             Effect.promise(async () => {
-              const client = new pg.Client({
+              const client = new Client({
                 connectionString: databaseUrl
               })
               await client.connect()
@@ -947,12 +948,13 @@ describe.skipIf(!databaseUrl)("comment persistence failure", () => {
 
 const moderatedComment = Schema.decodeUnknownSync(CommentId)("c_moderation")
 
+const authoredBy = (authorId: string) =>
+  databaseLayer(({ sql }) =>
+    Effect.succeed(sql.startsWith("select") ? [commentRow({ authorId })] : [])
+  )
+
 describe("comment moderation", () => {
   const commentId = moderatedComment
-  const authoredBy = (authorId: string) =>
-    databaseLayer(({ sql }) =>
-      Effect.succeed(sql.startsWith("select") ? [commentRow({ authorId })] : [])
-    )
 
   const attempt = (
     operation: "edit" | "remove",

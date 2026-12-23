@@ -100,15 +100,19 @@ export const projectsOnPostgres = (
       Layer.succeed(Users.Users, {
         findByEmail: (email) =>
           Effect.succeed(
-            userIds
-              .filter((id) => `${id}@example.test` === email)
-              .map((id) => ({
-                id: userId(id),
-                email,
-                name: id,
-                username: null,
-                image: null
-              }))[0] ?? null
+            userIds.flatMap((id) =>
+              `${id}@example.test` === email
+                ? [
+                    {
+                      id: userId(id),
+                      email,
+                      name: id,
+                      username: null,
+                      image: null
+                    }
+                  ]
+                : []
+            )[0] ?? null
           ),
         findManyByIds: unused,
         identitiesByIds: unused

@@ -54,6 +54,8 @@ type PendingInvitationRow = Readonly<{ role: string; grants: number }>
 
 const decodeTicketId = Schema.decodeUnknownSync(TicketId)
 
+const outsider = () => `${randomUUID()}@example.test`
+
 describe.skipIf(!databaseUrl)("project members", () => {
   const organizationIds: Array<string> = []
   const userIds: Array<string> = []
@@ -325,8 +327,6 @@ describe.skipIf(!databaseUrl)("project members", () => {
       expect(detail.permissions.github).toBeUndefined()
     })
   )
-
-  const outsider = () => `${randomUUID()}@example.test`
 
   const invitationsFor = (email: string) =>
     Effect.promise(async () => {

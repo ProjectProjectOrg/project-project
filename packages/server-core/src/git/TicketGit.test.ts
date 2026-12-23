@@ -1655,12 +1655,15 @@ it.effect(
         ticketIndex: makeFakeTicketIndex(docs.documents, {
           list: () =>
             Effect.sync(() =>
-              [...docs.documents.values()].map((document) => ({
-                ...entryFromDocument(document),
-                branchDeletedAt: stale.has(document.id)
-                  ? DateTime.toDate(DateTime.makeUnsafe("2026-06-01T00:00:00Z"))
-                  : null
-              }))
+              [...docs.documents.values()].map((document) =>
+                Object.assign(entryFromDocument(document), {
+                  branchDeletedAt: stale.has(document.id)
+                    ? DateTime.toDate(
+                        DateTime.makeUnsafe("2026-06-01T00:00:00Z")
+                      )
+                    : null
+                })
+              )
             ),
           markBranchStale: (_projectId, _repository, branch) =>
             Effect.sync(() =>
@@ -1955,6 +1958,27 @@ it.effect("clearBranch drops the stack and the pull request base", () => {
   }).pipe(Effect.provide(stackLayer(docs)))
 })
 
+const pullRequestRow = (
+  headRefName: string,
+  baseRefName: string,
+  number: number,
+  state: "open" | "merged" = "open"
+) =>
+  [
+    headRefName,
+    {
+      headRefName,
+      baseRefName,
+      state,
+      draft: false,
+      number,
+      url: `https://github.com/acme/app/pull/${number}`,
+      title: headRefName,
+      mergedAt: null,
+      checks: "passing" as const
+    }
+  ] as const
+
 it.effect(
   "syncGitStates stacks a discovered pull request and follows stacked ones",
   () => {
@@ -1970,26 +1994,6 @@ it.effect(
       })
     )
     const requested: Array<ReadonlyArray<string>> = []
-    const pr = (
-      headRefName: string,
-      baseRefName: string,
-      number: number,
-      state: "open" | "merged" = "open"
-    ) =>
-      [
-        headRefName,
-        {
-          headRefName,
-          baseRefName,
-          state,
-          draft: false,
-          number,
-          url: `https://github.com/acme/app/pull/${number}`,
-          title: headRefName,
-          mergedAt: null,
-          checks: "passing" as const
-        }
-      ] as const
     const layer = stackLayer(docs, {
       fetchInstallationProjectStates: (_i, _o, _r, branches) => {
         if (branches.length > 0) requested.push(branches)
@@ -2003,9 +2007,9 @@ it.effect(
             "checkout-ui"
           ]),
           prByBranch: new Map([
-            pr("feat/T-1", "main", 41),
-            pr("feat/T-1-api", "feat/T-1", 42, "merged"),
-            pr("checkout-ui", "feat/T-1-api", 43)
+            pullRequestRow("feat/T-1", "main", 41),
+            pullRequestRow("feat/T-1-api", "feat/T-1", 42, "merged"),
+            pullRequestRow("checkout-ui", "feat/T-1-api", 43)
           ]),
           openPullRequestText: new Map([
             ["checkout-ui", { title: "T-1: checkout UI", body: "" }]
@@ -2081,6 +2085,27 @@ it.effect(
   }
 )
 
+const mergedPullRequestRow = (
+  headRefName: string,
+  baseRefName: string,
+  number: number,
+  mergedAt: string
+) =>
+  [
+    headRefName,
+    {
+      headRefName,
+      baseRefName,
+      state: "merged" as const,
+      draft: false,
+      number,
+      url: `https://github.com/acme/app/pull/${number}`,
+      title: headRefName,
+      mergedAt: DateTime.toDate(DateTime.makeUnsafe(mergedAt)),
+      checks: "passing" as const
+    }
+  ] as const
+
 it.effect(
   "syncGitStates lands a merge once the branch it went into reaches the default branch",
   () => {
@@ -2096,26 +2121,6 @@ it.effect(
       })
     )
     const requested: Array<ReadonlyArray<string>> = []
-    const merged = (
-      headRefName: string,
-      baseRefName: string,
-      number: number,
-      mergedAt: string
-    ) =>
-      [
-        headRefName,
-        {
-          headRefName,
-          baseRefName,
-          state: "merged" as const,
-          draft: false,
-          number,
-          url: `https://github.com/acme/app/pull/${number}`,
-          title: headRefName,
-          mergedAt: DateTime.toDate(DateTime.makeUnsafe(mergedAt)),
-          checks: "passing" as const
-        }
-      ] as const
     const layer = stackLayer(docs, {
       fetchInstallationProjectStates: (_i, _o, _r, branches) => {
         if (branches.length > 0) requested.push(branches)
@@ -2126,8 +2131,18 @@ it.effect(
           fetchedAt: isoDate("2026-04-01T00:00:00Z"),
           existingBranches: new Set(["api"]),
           prByBranch: new Map([
-            merged("api", "feat/base", 41, "2026-05-01T09:00:00Z"),
-            merged("feat/base", "main", 50, "2026-05-01T10:00:00Z")
+            mergedPullRequestRow(
+              "api",
+              "feat/base",
+              41,
+              "2026-05-01T09:00:00Z"
+            ),
+            mergedPullRequestRow(
+              "feat/base",
+              "main",
+              50,
+              "2026-05-01T10:00:00Z"
+            )
           ])
         })
       }
@@ -2663,10 +2678,11 @@ it.effect(
       ticketIndex: makeFakeTicketIndex(docs.documents, {
         list: () =>
           Effect.sync(() =>
-            [...docs.documents.values()].map((document) => ({
-              ...entryFromDocument(document),
-              branchDeletedAt: isoDate("2026-03-01T00:00:00Z")
-            }))
+            [...docs.documents.values()].map((document) =>
+              Object.assign(entryFromDocument(document), {
+                branchDeletedAt: isoDate("2026-03-01T00:00:00Z")
+              })
+            )
           )
       }),
       gitTicketSchedule: gitTicketScheduleTestLayer([], checks),

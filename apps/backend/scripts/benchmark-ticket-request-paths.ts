@@ -58,14 +58,13 @@ import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
 import * as Schema from "effect/Schema"
 import matter from "gray-matter"
-import pg from "pg"
+import { Client } from "pg"
 
 import type {
   BenchmarkReport,
   BenchmarkResult
 } from "./ticket-benchmark-report"
 
-const { Client } = pg
 const decodeProjectKey = Schema.decodeUnknownSync(ProjectKey)
 const decodeProjectDetail = Schema.decodeUnknownSync(ProjectDetail)
 const decodeGroupDetail = Schema.decodeUnknownSync(GroupDetail)
