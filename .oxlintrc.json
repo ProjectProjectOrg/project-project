@@ -83,6 +83,7 @@
     "vitest/no-standalone-expect": "off",
     "vitest/require-mock-type-parameters": "warn",
     "workspace/no-relative-packages": "error",
+    "workspace/table-writes": "error",
     "oxc/no-accumulating-spread": "error",
     "anti-slop/no-array-filter-map": "warn",
     "anti-slop/no-reduce-accumulator-copy": "error",

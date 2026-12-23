@@ -1,5 +1,7 @@
 import path from "node:path"
 
+import { tableWrites } from "./table-writes.js"
+
 const workspaceNamePattern =
   /(?:^|[/\\])(apps|packages)[/\\]([^/\\]+)(?:[/\\]|$)/
 
@@ -94,6 +96,7 @@ function reportTypeScale(context, node, text) {
 
 export default {
   rules: {
+    "table-writes": tableWrites,
     "type-scale": {
       meta: {
         type: "problem",

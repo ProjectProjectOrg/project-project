@@ -252,6 +252,7 @@ apps/backend/src/http/  helpers shared by several domains' handlers
 
 - **Naming.** Modules that export a service, layer or handler group are PascalCase (`TicketGit.ts`, `Handlers.ts`); modules of pure functions and types are camelCase (`statePlanner.ts`). Drop the prefix the folder already carries: `tickets/blocks.ts`, not `tickets/ticketBlocks.ts`. Server-side folders are camelCase (`linkPreviews/`).
 - **Service keys follow the path:** `@pp/<package>/<domain>/<Module>/<Name>`. The `deterministicKeys` diagnostic fails typecheck when a moved service keeps its old key.
+- **A table is written by its own domain.** Other code calls a function there, like `moveTicketPins` in `pins/pinRows.ts`. The `workspace/table-writes` lint rule checks this against `tools/oxlint/table-owners.js`; a new table needs an entry there. The rule sees Drizzle writes, not raw SQL.
 - **Moves** update every consumer; no re-export shims.
 - Git and pull-request logic that isn't specific to GitHub lives in `git/`. GitHub-specific code (the client, webhooks, repo connections) lives in `github/`.
 
