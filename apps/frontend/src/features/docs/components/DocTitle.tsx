@@ -19,7 +19,9 @@ export function DocTitle({
   return canEdit ? (
     <EditableTitle key={doc.title} doc={doc} />
   ) : (
-    <h1 className="min-w-0 truncate text-display font-semibold">{doc.title}</h1>
+    <h1 className="min-w-0 text-display font-semibold wrap-anywhere">
+      {doc.title}
+    </h1>
   )
 }
 
@@ -31,7 +33,7 @@ function EditableTitle({ doc }: Readonly<{ doc: Doc }>) {
     { mode: "promiseExit" }
   )
   const focusId = useAtomValue(focusDocTitle)
-  const input = useRef<HTMLInputElement>(null)
+  const input = useRef<HTMLTextAreaElement>(null)
   const cancelled = useRef(false)
   const [draft, setDraft] = useState(doc.title)
   const [error, setError] = useState<string | null>(null)
@@ -70,13 +72,14 @@ function EditableTitle({ doc }: Readonly<{ doc: Doc }>) {
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <h1 className="min-w-0 text-display font-semibold">
-        <input
+        <textarea
           ref={input}
+          rows={1}
           data-doc-title
           aria-label={m.project_docs_rename()}
           value={draft}
           onChange={(event) => {
-            setDraft(event.currentTarget.value)
+            setDraft(event.currentTarget.value.replace(/\r?\n/g, " "))
             setError(null)
           }}
           onBlur={commit}
@@ -98,7 +101,7 @@ function EditableTitle({ doc }: Readonly<{ doc: Doc }>) {
               event.currentTarget.blur()
             }
           }}
-          className="w-full min-w-0 truncate bg-transparent outline-none"
+          className="block field-sizing-content w-full min-w-0 resize-none overflow-hidden bg-transparent wrap-anywhere outline-none"
         />
       </h1>
       {error === null ? null : (

@@ -5,6 +5,7 @@
   font-size: var(--fs-body);
   line-height: var(--lh-body);
   color: var(--prose-body);
+  overflow-wrap: anywhere;
 }
 /* Block spacing — applied to non-first siblings. We avoid `margin: 0` on
    block types (.prose-md p, .lexical-paragraph, etc) because that has higher
@@ -687,6 +688,8 @@ html.dark .prose-md {
 }
 .prose-md th,
 .prose-md td {
+  min-width: 5rem;
+  overflow-wrap: break-word;
   border: 0;
   border-bottom: 1px solid var(--border);
   padding: 0.625rem 0.75rem;
