@@ -467,9 +467,10 @@ const runtime = (async () => {
     listIds: unexpected,
     read: unexpected,
     create: unexpected,
-    write: unexpected,
+    restore: unexpected,
     update: unexpected,
     remove: unexpected,
+    discard: unexpected,
     scanRaw: () => Effect.succeed([]),
     readRaw: unexpected
   })

@@ -6,7 +6,6 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import { expect } from "vitest"
 
-import { projectScope } from "../access/testing"
 import type * as Groups from "../groups/Groups"
 import * as ProjectDocs from "../projects/ProjectDocs"
 import {
@@ -19,8 +18,6 @@ import {
   makeFakeTicketDocs,
   makeFakeGroups,
   makeSprintGroups,
-  makeRecordingFigmaLinks,
-  makeRecordingAttachments,
   entryFromDocument,
   fakeRanks,
   makeFakeTicketIndex,
@@ -34,95 +31,6 @@ import {
 import * as TicketCommands from "./TicketCommands"
 import * as TicketDocs from "./TicketDocs"
 import * as TicketQueries from "./TicketQueries"
-
-it.effect(
-  "remove reconciles with an empty body so the deleted ticket's attachments are orphaned",
-  () => {
-    const docs = makeFakeTicketDocs(["T-1"])
-    const attachments = makeRecordingAttachments()
-    const figmaLinks = makeRecordingFigmaLinks()
-    const layer = makeTicketsLayer("T", docs.layer, {
-      attachments: attachments.layer,
-      figmaLinks: figmaLinks.layer,
-      ticketIndex: makeFakeTicketIndex(docs.documents),
-      scope: projectScope("member", "pm", {
-        orgSlug: "org",
-        slug: "p",
-        projectId: "p",
-        organizationId: "org"
-      })
-    })
-
-    return Effect.gen(function* () {
-      const tickets = yield* TicketCommands.TicketCommands
-      yield* tickets.remove("T-1")
-
-      expect(attachments.calls).toEqual([
-        { orgSlug: "org", slug: "p", ticketId: "T-1", body: "" }
-      ])
-      expect(figmaLinks.calls).toEqual([
-        { orgSlug: "org", slug: "p", ticketId: "T-1", title: "", body: "" }
-      ])
-    }).pipe(Effect.provide(layer))
-  }
-)
-
-const linkReconcileFixture = (body: string) => {
-  const docs = makeFakeTicketDocs([])
-  docs.documents.set("T-1", makeTicketDocument("T-1", { body }))
-  const attachments = makeRecordingAttachments()
-  const figmaLinks = makeRecordingFigmaLinks()
-  const layer = makeTicketsLayer("T", docs.layer, {
-    attachments: attachments.layer,
-    figmaLinks: figmaLinks.layer,
-    ticketIndex: makeFakeTicketIndex(docs.documents)
-  })
-  return { attachments, figmaLinks, layer }
-}
-
-it.effect(
-  "update skips link reconciliation when neither the old nor the new body has links",
-  () => {
-    const { attachments, figmaLinks, layer } = linkReconcileFixture("Before")
-    return Effect.gen(function* () {
-      const tickets = yield* TicketCommands.TicketCommands
-      yield* tickets.update("T-1", { body: "After" })
-
-      expect(attachments.calls).toEqual([])
-      expect(figmaLinks.calls).toEqual([])
-    }).pipe(Effect.provide(layer))
-  }
-)
-
-it.effect("update reconciles Figma links the old body referenced", () => {
-  const { attachments, figmaLinks, layer } = linkReconcileFixture(
-    "See https://www.figma.com/design/FILEKEY123/Spec"
-  )
-  return Effect.gen(function* () {
-    const tickets = yield* TicketCommands.TicketCommands
-    yield* tickets.update("T-1", { body: "After" })
-
-    expect(attachments.calls).toEqual([])
-    expect(figmaLinks.calls).toMatchObject([{ ticketId: "T-1", body: "After" }])
-  }).pipe(Effect.provide(layer))
-})
-
-it.effect("create propagates ticket index write failures", () => {
-  const docs = makeFakeTicketDocs([])
-  const layer = makeTicketsLayer("T", docs.layer, {
-    ticketIndex: makeFakeTicketIndex(docs.documents, {
-      getBranchDeletedAt: () => Effect.succeed(null),
-      upsertTicket: () => Effect.die(new Error("index failed"))
-    })
-  })
-
-  return Effect.gen(function* () {
-    const tickets = yield* TicketCommands.TicketCommands
-    const exit = yield* tickets.create({ title: "Indexed" }).pipe(Effect.exit)
-
-    expect(exit._tag).toBe("Failure")
-  }).pipe(Effect.provide(layer))
-})
 
 it.effect("create allocates the next id from the project key", () => {
   const { documents, layer } = makeTicketsFixture("FOO", ["FOO-1", "FOO-3"])
@@ -568,47 +476,6 @@ it.effect(
     }).pipe(Effect.provide(layer))
   }
 )
-
-it.effect("bulk publication preserves a later sprint write", () => {
-  const docs = makeFakeTicketDocs(["T-1"])
-  const indexed = new Map(docs.documents)
-  const layer = makeTicketsLayer(
-    "T",
-    Layer.succeed(TicketDocs.TicketDocs, {
-      ...docs.service,
-      update: (...args) =>
-        docs.service.update(...args).pipe(
-          Effect.tap(() =>
-            Effect.sync(() => {
-              const current = docs.documents.get("T-1")
-              if (current !== undefined) {
-                const moved = { ...current, sprint: groupId("G-2") }
-                docs.documents.set("T-1", moved)
-                indexed.set("T-1", moved)
-              }
-            })
-          )
-        )
-    }),
-    {
-      ticketIndex: makeFakeTicketIndex(docs.documents, {
-        upsertTicket: (_project, document) =>
-          Effect.sync(() => {
-            indexed.set(document.id, document)
-          })
-      })
-    }
-  )
-  return Effect.gen(function* () {
-    const tickets = yield* TicketCommands.TicketCommands
-    yield* tickets.bulkUpdate({
-      tickets: [ticketId("T-1")],
-      patch: { priority: "high" }
-    })
-    expect(docs.documents.get("T-1")?.sprint).toBe("G-2")
-    expect(indexed.get("T-1")?.sprint).toBe("G-2")
-  }).pipe(Effect.provide(layer))
-})
 
 it.effect("bulkUpdate patches every ticket and plans them in one call", () => {
   const { docs, layer } = makeBulkFixture()

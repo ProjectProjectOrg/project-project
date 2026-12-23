@@ -16,7 +16,6 @@ import type { BranchRepository } from "./TicketBranchIndex"
 
 export type GitAutomationDeps = Readonly<{
   ticketDocs: TicketDocs.TicketDocs["Service"]
-  ticketIndex: TicketIndex.TicketIndex["Service"]
   gitAutomation: ProjectGitAutomation.ProjectGitAutomation["Service"]
 }>
 
@@ -33,8 +32,7 @@ export const moveByGitAutomation = (
     if (target === null) return ticket
     return yield* deps.ticketDocs
       .update(
-        project.orgSlug,
-        project.slug,
+        project,
         ticket.id,
         (current) =>
           current.status !== ticket.status
@@ -46,7 +44,6 @@ export const moveByGitAutomation = (
                   updatedAt
                 }))
               ),
-        (next) => deps.ticketIndex.upsertTicket(project, next),
         { cause: "git_automation" }
       )
       .pipe(

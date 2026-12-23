@@ -111,8 +111,7 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         let replaced = false
         yield* ticketDocs.update(
-          project.orgSlug,
-          project.slug,
+          project,
           id,
           (existing) => {
             const next = change(existing)
@@ -120,8 +119,6 @@ const make = Effect.gen(function* () {
             replaced = true
             return next
           },
-          (next) =>
-            replaced ? ticketIndex.upsertTicket(project, next) : Effect.void,
           activity
         )
         return replaced
@@ -302,8 +299,7 @@ const make = Effect.gen(function* () {
         (id) =>
           ticketDocs
             .update(
-              project.orgSlug,
-              project.slug,
+              project,
               id,
               (ticket) => {
                 if (
@@ -322,7 +318,6 @@ const make = Effect.gen(function* () {
                   }))
                 )
               },
-              (next) => ticketIndex.upsertTicket(project, next),
               { cause: "member_removed" }
             )
             .pipe(

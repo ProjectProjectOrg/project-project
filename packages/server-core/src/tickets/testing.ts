@@ -169,45 +169,33 @@ export function makeFakeTicketDocs(initialIds: ReadonlyArray<string>) {
       const document = documents.get(id)
       return document ? Effect.succeed(document) : Effect.fail(new NotFound())
     },
-    create: (
-      _org: string,
-      _slug: string,
-      document: TicketDocs.TicketDocument,
-      onPersist
-    ) => {
+    create: (_project, document, options) => {
       if (documents.has(document.id))
         return Effect.fail(new Markdown.TicketIdTaken())
       documents.set(document.id, document)
-      return onPersist ? onPersist(document) : Effect.void
-    },
-    write: (
-      _org: string,
-      _slug: string,
-      id: string,
-      document: TicketDocs.TicketDocument
-    ) => {
-      documents.set(id, document)
+      options?.onSaved?.(document)
       return Effect.void
     },
-    update: (org: string, slug: string, id: string, transform, onPersist) =>
-      service.read(org, slug, id).pipe(
+    restore: (_project, document) =>
+      Effect.sync(() => {
+        documents.set(document.id, document)
+      }),
+    update: (project, id, transform, options) =>
+      service.read(project.orgSlug, project.slug, id).pipe(
         Effect.flatMap(transform),
         Effect.tap((document) =>
           Effect.sync(() => documents.set(id, document))
         ),
-        Effect.tap((document) =>
-          onPersist ? onPersist(document) : Effect.void
-        )
+        Effect.tap((document) => options?.onSaved?.(document) ?? Effect.void)
       ),
-    remove: (
-      _org: string,
-      _slug: string,
-      id: string,
-      onPersist = Effect.void
-    ) => {
-      documents.delete(id)
-      return onPersist
-    },
+    remove: (_project, id) =>
+      Effect.sync(() => {
+        documents.delete(id)
+      }),
+    discard: (_project, id) =>
+      Effect.sync(() => {
+        documents.delete(id)
+      }),
     readRaw: (_org: string, _slug: string, id: string) =>
       documents.has(id)
         ? Effect.succeed({ path: `tickets/${id}.md`, content: "" })
@@ -1090,36 +1078,11 @@ export const makeFakeTicketIndex = (
   )
 }
 
-export const makeRecordingTicketIndex = (
-  documents: Map<string, TicketDocs.TicketDocument>
-) => {
-  const calls: Array<
-    | {
-        readonly type: "upsert"
-        readonly ticketId: string
-      }
-    | {
-        readonly type: "clearTicket"
-        readonly ticketId: string
-      }
-  > = []
-  return {
-    calls,
-    layer: makeFakeTicketIndex(documents, {
-      getBranchDeletedAt: () => Effect.succeed(null),
-      upsertTicket: (_project, document) =>
-        Effect.sync(() => {
-          documents.set(document.id, document)
-          calls.push({ type: "upsert", ticketId: document.id })
-        }),
-      deleteTicket: (_project, ticketId) =>
-        Effect.sync(() => {
-          documents.delete(ticketId)
-          calls.push({ type: "clearTicket", ticketId })
-        })
-    })
-  }
-}
+export const FakeTicketPublishing = Layer.mergeAll(
+  makeFakeAttachments(),
+  makeFakeFigmaLinks(),
+  makeFakeTicketIndex(new Map())
+)
 
 export const PassthroughLibrary = Layer.mock(Library.Library, {
   syncedResolver: () => Effect.succeed((body) => Effect.succeed(body)),

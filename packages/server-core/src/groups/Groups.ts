@@ -333,8 +333,7 @@ const make = Effect.gen(function* () {
     ) =>
       ticketDocs
         .update(
-          project.orgSlug,
-          project.slug,
+          project,
           id,
           (document) =>
             Effect.sync(() => {
@@ -345,7 +344,6 @@ const make = Effect.gen(function* () {
               if (record) moved.push({ id, previous: document.sprint })
               return { ...document, sprint: target }
             }),
-          (next) => ticketIndex.upsertTicket(project, next),
           options.cause === undefined ? {} : { cause: options.cause }
         )
         .pipe(
@@ -1026,26 +1024,21 @@ const make = Effect.gen(function* () {
         Effect.gen(function* () {
           if (sprintId !== null) yield* assignable(sprints, [sprintId])
           return yield* ticketDocs
-            .update(
-              scope.orgSlug,
-              scope.slug,
-              ticketId,
-              (document) =>
-                Effect.gen(function* () {
-                  if (
-                    options?.from !== undefined &&
-                    (document.sprint ?? null) !== options.from
-                  ) {
-                    return yield* new TicketChanged({
-                      kind: "sprint_membership_changed"
-                    })
-                  }
-                  const sprint = sprintId ?? undefined
-                  return sprint === document.sprint
-                    ? document
-                    : { ...document, sprint }
-                }),
-              (next) => ticketIndex.upsertTicket(scope, next)
+            .update(scope, ticketId, (document) =>
+              Effect.gen(function* () {
+                if (
+                  options?.from !== undefined &&
+                  (document.sprint ?? null) !== options.from
+                ) {
+                  return yield* new TicketChanged({
+                    kind: "sprint_membership_changed"
+                  })
+                }
+                const sprint = sprintId ?? undefined
+                return sprint === document.sprint
+                  ? document
+                  : { ...document, sprint }
+              })
             )
             .pipe(
               Effect.asVoid,

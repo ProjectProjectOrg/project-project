@@ -288,13 +288,6 @@ describe.skipIf(!databaseUrl)("project GitHub connection", () => {
       ])
       expect(ticketDocs.documents.get("GH-1")?.repo).toBe("app-repo")
       expect(ticketDocs.documents.get("GH-2")?.repo).toBeUndefined()
-      const indexed = yield* Effect.promise(() =>
-        pool.query(
-          "SELECT ticket_id, repo_id FROM ticket_index WHERE project_id=$1",
-          [projectId]
-        )
-      )
-      expect(indexed.rows).toEqual([{ ticket_id: "GH-1", repo_id: "app-repo" }])
     })
   )
 
@@ -368,13 +361,6 @@ describe.skipIf(!databaseUrl)("project GitHub connection", () => {
       expect(yield* run((github) => github.integration())).toBeNull()
       yield* run((github) => github.connect(repo("replacement")))
       expect(ticketDocs.documents.get("GH-3")?.repo).toBe("api-repo")
-      const indexed = yield* Effect.promise(() =>
-        pool.query(
-          "SELECT repo_id FROM ticket_index WHERE project_id=$1 AND ticket_id='GH-3'",
-          [projectId]
-        )
-      )
-      expect(indexed.rows).toEqual([{ repo_id: "api-repo" }])
     })
   )
 

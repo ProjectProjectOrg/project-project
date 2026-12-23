@@ -53,12 +53,8 @@ const makeFakeDocs = (initial: ReadonlyArray<TicketDocs.TicketDocument>) => {
       return doc ? Effect.succeed(doc) : Effect.fail(new NotFound())
     },
     create: () => Effect.die(new Error("unexpected TicketDocs.create call")),
-    write: (_org, _slug, id, document) =>
-      Effect.sync(() => {
-        documents.set(id, document)
-        writes.push({ id, document })
-      }),
-    update: (_org, _slug, id, transform, onPersist) => {
+    restore: () => Effect.die(new Error("unexpected TicketDocs.restore call")),
+    update: (_project, id, transform) => {
       reads.push(id)
       const document = documents.get(id)
       if (!document) return Effect.fail(new NotFound())
@@ -70,11 +66,11 @@ const makeFakeDocs = (initial: ReadonlyArray<TicketDocs.TicketDocument>) => {
                 documents.set(id, next)
                 writes.push({ id, document: next })
               })
-        ),
-        Effect.tap((next) => (onPersist ? onPersist(next) : Effect.void))
+        )
       )
     },
     remove: () => Effect.die(new Error("unexpected TicketDocs.remove call")),
+    discard: () => Effect.die(new Error("unexpected TicketDocs.discard call")),
     scanRaw: () => Effect.succeed([]),
     readRaw: () => Effect.die(new Error("unexpected TicketDocs.readRaw call"))
   }
@@ -85,7 +81,6 @@ type FakeIndexShape = TicketIndex.TicketIndex["Service"] &
   TicketBranchIndex.TicketBranchIndex["Service"]
 
 const makeFakeIndex = (overrides: Partial<FakeIndexShape> = {}) => {
-  const upserts: Array<{ projectId: string; ticketId: string }> = []
   const shape: FakeIndexShape = {
     projectsFor: () => Effect.succeed([]),
     assignedTo: () => Effect.succeed([]),
@@ -123,10 +118,7 @@ const makeFakeIndex = (overrides: Partial<FakeIndexShape> = {}) => {
     findMergesAwaiting: () => Effect.succeed([]),
     isRepositoryBranchAttached: () => Effect.succeed(false),
     getBranchDeletedAt: () => Effect.succeed(null),
-    upsertTicket: (project, document) =>
-      Effect.sync(() => {
-        upserts.push({ projectId: project.projectId, ticketId: document.id })
-      }),
+    upsertTicket: () => Effect.void,
     markBranchStale: () => Effect.succeed([]),
     clearBranchStale: () => Effect.void,
     relationsOf: () => Effect.succeed(EMPTY_TICKET_RELATIONS),
@@ -135,7 +127,7 @@ const makeFakeIndex = (overrides: Partial<FakeIndexShape> = {}) => {
     deleteTicket: () => Effect.void,
     ...overrides
   }
-  return { upserts, shape }
+  return { shape }
 }
 
 const openChange: GitHubPullRequestWebhookChange = {
@@ -154,7 +146,7 @@ const openChange: GitHubPullRequestWebhookChange = {
 
 layer(TicketDocumentLock.layer)("pull request webhooks", (it) => {
   it.effect(
-    "applyPullRequestWebhookToTicket writes markdown and upserts the index on opened",
+    "applyPullRequestWebhookToTicket writes the pull request on opened",
     () =>
       Effect.gen(function* () {
         const docs = makeFakeDocs([baseDocument()])
@@ -177,37 +169,6 @@ layer(TicketDocumentLock.layer)("pull request webhooks", (it) => {
         expect(docs.writes[0].document.pr).toBe(80)
         expect(docs.writes[0].document.prState).toBe("open")
         expect(docs.writes[0].document.status).toBe("in_progress")
-        expect(index.upserts).toEqual([
-          { projectId: "project-1", ticketId: "T-1" }
-        ])
-      })
-  )
-
-  it.effect(
-    "applyPullRequestWebhookToTicket propagates index write failures",
-    () =>
-      Effect.gen(function* () {
-        const docs = makeFakeDocs([baseDocument()])
-        const index = makeFakeIndex({
-          getBranchDeletedAt: () => Effect.succeed(null),
-          upsertTicket: () => Effect.die(new Error("index failed"))
-        })
-
-        const exit = yield* GitHubTicketEvents.applyPullRequestWebhookToTicket(
-          {
-            ticketDocs: docs.shape,
-            ticketIndex: index.shape,
-            ticketBranchIndex: index.shape,
-            ticketDocumentLock: yield* TicketDocumentLock.TicketDocumentLock,
-            gitAutomation: gitAutomationTestService()
-          },
-          baseMatch(),
-          openChange,
-          "delivery-1"
-        ).pipe(Effect.exit)
-
-        expect(exit._tag).toBe("Failure")
-        expect(docs.writes).toHaveLength(1)
       })
   )
 
@@ -221,18 +182,12 @@ layer(TicketDocumentLock.layer)("pull request webhooks", (it) => {
         let maxActiveUpdates = 0
         const serialDocs: TicketDocs.TicketDocs["Service"] = {
           ...docs.shape,
-          update: (org, slug, id, transform, onPersist) =>
+          update: (project, id, transform, options) =>
             Effect.gen(function* () {
               activeUpdates += 1
               maxActiveUpdates = Math.max(maxActiveUpdates, activeUpdates)
               yield* Effect.yieldNow
-              return yield* docs.shape.update(
-                org,
-                slug,
-                id,
-                transform,
-                onPersist
-              )
+              return yield* docs.shape.update(project, id, transform, options)
             }).pipe(
               Effect.ensuring(
                 Effect.sync(() => {
@@ -276,7 +231,6 @@ layer(TicketDocumentLock.layer)("pull request webhooks", (it) => {
 
         expect(maxActiveUpdates).toBe(1)
         expect(docs.writes).toHaveLength(1)
-        expect(index.upserts).toHaveLength(1)
       })
   )
 
@@ -303,7 +257,6 @@ layer(TicketDocumentLock.layer)("pull request webhooks", (it) => {
         )
 
         expect(docs.writes).toEqual([])
-        expect(index.upserts).toEqual([])
       })
   )
 
@@ -328,7 +281,6 @@ layer(TicketDocumentLock.layer)("pull request webhooks", (it) => {
         )
         expect(docs.documents.get("T-1")).toEqual(original)
         expect(docs.writes).toEqual([])
-        expect(index.upserts).toEqual([])
       })
   )
 
@@ -367,7 +319,6 @@ layer(TicketDocumentLock.layer)("pull request webhooks", (it) => {
         )
 
         expect(docs.writes).toEqual([])
-        expect(index.upserts).toEqual([])
       })
   )
 
@@ -392,7 +343,6 @@ layer(TicketDocumentLock.layer)("pull request webhooks", (it) => {
         )
 
         expect(docs.writes).toEqual([])
-        expect(index.upserts).toEqual([])
       })
   )
 
@@ -437,7 +387,6 @@ layer(TicketDocumentLock.layer)("pull request webhooks", (it) => {
         )
 
         expect(docs.writes).toHaveLength(1)
-        expect(index.upserts).toHaveLength(1)
       })
   )
 

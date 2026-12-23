@@ -41,7 +41,7 @@ import {
   makeFakeGitHub,
   entryFromDocument,
   makeFakeTicketIndex,
-  makeRecordingTicketIndex,
+  ticketIndexProject,
   PassthroughLibrary,
   makeTicketsLayer
 } from "../tickets/testing"
@@ -1166,16 +1166,11 @@ it.effect(
         Layer.succeed(TicketDocs.TicketDocs, {
           ...docs.service,
           read: (_org, slug) => Effect.succeed(documents.get(slug)!),
-          update: (_org, slug, _id, transform, onPersist) =>
+          update: ({ slug }, _id, transform) =>
             Effect.gen(function* () {
               const next = yield* transform(documents.get(slug)!)
               documents.set(slug, next)
-              if (onPersist) yield* onPersist(next)
               return next
-            }),
-          write: (_org, slug, _id, document) =>
-            Effect.sync(() => {
-              documents.set(slug, document)
             })
         }),
         {
@@ -1267,10 +1262,9 @@ it.effect("manual unlink waits for a webhook write and remains unlinked", () =>
     docs.documents.set("T-1", makeTicketDocument("T-1", { branch: "feat/T-1" }))
     const coordinatedDocs: TicketDocs.TicketDocs["Service"] = {
       ...docs.service,
-      update: (org, slug, id, transform, onPersist) =>
+      update: (project, id, transform, options) =>
         docs.service.update(
-          org,
-          slug,
+          project,
           id,
           (document) =>
             Effect.gen(function* () {
@@ -1281,7 +1275,7 @@ it.effect("manual unlink waits for a webhook write and remains unlinked", () =>
               }
               return next
             }),
-          onPersist
+          options
         )
     }
     const indexLayer = makeFakeTicketIndex(docs.documents)
@@ -1505,13 +1499,13 @@ it.effect(
   }
 )
 
-it.effect("createBranch writes markdown and upserts the ticket index", () => {
+it.effect("createBranch writes the branch to markdown", () => {
   const docs = makeFakeTicketDocs(["T-1"])
   docs.documents.set(
     "T-1",
     makeTicketDocument("T-1", { branchAutoLinkDisabled: true })
   )
-  const index = makeRecordingTicketIndex(docs.documents)
+  const index = makeFakeTicketIndex(docs.documents)
   const createdBranches: Array<{
     readonly owner: string
     readonly repo: string
@@ -1531,7 +1525,7 @@ it.effect("createBranch writes markdown and upserts the ticket index", () => {
           return { name: branch, sha: "sha-1" }
         })
     }),
-    ticketIndex: index.layer
+    ticketIndex: index
   })
 
   return Effect.gen(function* () {
@@ -1552,44 +1546,29 @@ it.effect("createBranch writes markdown and upserts the ticket index", () => {
         userId: "user-1"
       }
     ])
-    expect(index.calls).toEqual([
-      {
-        type: "upsert",
-        ticketId: "T-1"
-      }
-    ])
   }).pipe(Effect.provide(layer))
 })
 
-it.effect(
-  "clearBranch clears markdown and upserts the ticket index row",
-  () => {
-    const docs = makeFakeTicketDocs(["T-1"])
-    docs.documents.set("T-1", makeTicketDocument("T-1", { branch: "feat/T-1" }))
-    const index = makeRecordingTicketIndex(docs.documents)
-    const layer = makeTicketsLayer("T", docs.layer, {
-      projects: makeFakeProjects("T"),
-      projectGithub: makeFakeProjectGithub({
-        integration: () => Effect.succeed(githubIntegration)
-      }),
-      ticketIndex: index.layer
-    })
+it.effect("clearBranch clears the branch in markdown", () => {
+  const docs = makeFakeTicketDocs(["T-1"])
+  docs.documents.set("T-1", makeTicketDocument("T-1", { branch: "feat/T-1" }))
+  const index = makeFakeTicketIndex(docs.documents)
+  const layer = makeTicketsLayer("T", docs.layer, {
+    projects: makeFakeProjects("T"),
+    projectGithub: makeFakeProjectGithub({
+      integration: () => Effect.succeed(githubIntegration)
+    }),
+    ticketIndex: index
+  })
 
-    return Effect.gen(function* () {
-      const git = yield* TicketGit.TicketGit
-      const updated = yield* git.clearBranch("T-1")
+  return Effect.gen(function* () {
+    const git = yield* TicketGit.TicketGit
+    const updated = yield* git.clearBranch("T-1")
 
-      expect(updated.branch).toBeNull()
-      expect(docs.documents.get("T-1")?.branch).toBeNull()
-      expect(index.calls).toEqual([
-        {
-          type: "upsert",
-          ticketId: "T-1"
-        }
-      ])
-    }).pipe(Effect.provide(layer))
-  }
-)
+    expect(updated.branch).toBeNull()
+    expect(docs.documents.get("T-1")?.branch).toBeNull()
+  }).pipe(Effect.provide(layer))
+})
 
 it.effect(
   "creating a branch preserves comments added during the GitHub request",
@@ -1604,7 +1583,7 @@ it.effect(
       github: makeFakeGitHub({
         createBranchAsUser: () =>
           docs.service
-            .update("org", "p", "T-1", (document) =>
+            .update(ticketIndexProject, "T-1", (document) =>
               Effect.succeed({
                 ...document,
                 commentsRegion: "Concurrent comment"
@@ -1650,10 +1629,9 @@ it.effect(
     let failMove = true
     const failingDocs: TicketDocs.TicketDocs["Service"] = {
       ...docs.service,
-      update: (org, slug, id, transform, onPersist, activity) =>
+      update: (project, id, transform, options) =>
         docs.service.update(
-          org,
-          slug,
+          project,
           id,
           (current) =>
             transform(current).pipe(
@@ -1663,8 +1641,7 @@ it.effect(
                 return Effect.fail(diskFull)
               })
             ),
-          onPersist,
-          activity
+          options
         )
     }
     const layer = makeTicketsLayer(

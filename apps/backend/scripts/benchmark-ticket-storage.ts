@@ -19,6 +19,7 @@ import {
 import * as KeyedLock from "@pp/server-core/locks/KeyedLock"
 import * as Markdown from "@pp/server-core/markdown/Markdown"
 import { FinishedStatuses } from "@pp/server-core/projects/FinishedStatuses"
+import { FakeTicketPublishing } from "@pp/server-core/tickets/testing"
 import * as TicketDocs from "@pp/server-core/tickets/TicketDocs"
 import { TicketId, TicketStatus, TypeKey, TicketRank } from "@pp/shared"
 import * as Cause from "effect/Cause"
@@ -33,6 +34,12 @@ import * as Schema from "effect/Schema"
 const benchmarkPrefix = "projectproject-ticket-storage-bench-"
 const orgSlug = "benchmark"
 const projectSlug = "ticket-storage"
+const project = {
+  orgSlug,
+  organizationId: orgSlug,
+  projectId: projectSlug,
+  slug: projectSlug
+}
 const decodeTicketId = Schema.decodeUnknownSync(TicketId)
 const decodeTicketStatus = Schema.decodeUnknownSync(TicketStatus)
 
@@ -262,7 +269,7 @@ const benchmarkProgram = (options: Options, scratchRoot: string) =>
     const seedStartedAt = yield* Clock.currentTimeNanos
     yield* Effect.forEach(
       documents,
-      (document) => ticketDocs.create(orgSlug, projectSlug, document),
+      (document) => ticketDocs.create(project, document),
       { concurrency: Math.min(32, options.ticketCount), discard: true }
     )
     const seedFinishedAt = yield* Clock.currentTimeNanos
@@ -307,7 +314,7 @@ const benchmarkProgram = (options: Options, scratchRoot: string) =>
     yield* measure("ticket-docs-update-atomic", (sample) => {
       const id = `T-${(sample % options.ticketCount) + 1}`
       return ticketDocs
-        .update(orgSlug, projectSlug, id, (document) =>
+        .update(project, id, (document) =>
           Effect.succeed({
             ...document,
             updatedAt: new Date(document.updatedAt.getTime() + 1)
@@ -356,6 +363,7 @@ const benchmarkProgram = (options: Options, scratchRoot: string) =>
   }).pipe(
     Effect.provide(
       TicketDocs.layer.pipe(
+        Layer.provide(FakeTicketPublishing),
         Layer.provide(KeyedLock.layer),
         Layer.provide(FinishedStatuses.baseline),
         Layer.provide(passthroughTicketActivity),

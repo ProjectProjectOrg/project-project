@@ -344,6 +344,13 @@ const PassthroughLibrary = Layer.mock(Library.Library, {
   expandForCreate: () => Effect.succeed({ body: "", priority: null, tags: [] })
 })
 
+const project = {
+  orgSlug: "org",
+  slug: "p",
+  projectId: "p",
+  organizationId: "org"
+}
+
 const TestLayer = Layer.unwrap(
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
@@ -368,15 +375,7 @@ const TestLayer = Layer.unwrap(
       Layer.provide(TicketDocumentLock.layer),
       Layer.provide(Layer.mergeAll(KeyedLock.layer, FinishedStatuses.baseline)),
       Layer.merge(
-        Layer.succeed(
-          ProjectScope,
-          projectScope("member", "pm", {
-            orgSlug: "org",
-            slug: "p",
-            projectId: "p",
-            organizationId: "org"
-          })
-        )
+        Layer.succeed(ProjectScope, projectScope("member", "pm", project))
       ),
       Layer.provide(Markdown.layer),
       Layer.provideMerge(
@@ -432,7 +431,7 @@ const putInSprint = (id: string, sprintId: GroupId) =>
   Effect.gen(function* () {
     const docs = yield* TicketDocs.TicketDocs
     const document = yield* docs.read("org", "p", id)
-    yield* docs.write("org", "p", id, { ...document, sprint: sprintId })
+    yield* docs.restore(project, { ...document, sprint: sprintId })
     sprintMemberships.set(id, sprintId)
   })
 
@@ -458,7 +457,7 @@ it.effect(
       const docs = yield* TicketDocs.TicketDocs
       const original = yield* seedOriginal
       const theirs = "agent:t3code:user-2"
-      yield* docs.write("org", "p", original.id, {
+      yield* docs.restore(project, {
         ...(yield* docs.read("org", "p", original.id)),
         assignees: [theirs]
       })
@@ -611,7 +610,7 @@ it.effect(
         title: "Launch",
         type: TypeKey.make("epic")
       })
-      yield* docs.write("org", "p", original.id, {
+      yield* docs.restore(project, {
         ...stored,
         parent: epicId,
         due: "2027-02-12"
@@ -801,7 +800,7 @@ it.effect(
         Effect.gen(function* () {
           const current = yield* docs.read("org", "p", id)
           const next = { ...current, sprint: sprint ?? undefined }
-          yield* docs.write("org", "p", id, next)
+          yield* docs.restore(project, next)
           indexed.set(id, next)
         }).pipe(Effect.orDie)
       failSprintAssignmentAt = 2
@@ -836,16 +835,8 @@ it.effect("split rollback preserves concurrent sprint carryover", () =>
       const carryoverSprint = decodeGroupId("G-2")
       yield* putInSprint(original.id, sourceSprint)
       beforeSprintAssignment = docs
-        .update(
-          "org",
-          "p",
-          original.id,
-          (current) => Effect.succeed({ ...current, sprint: carryoverSprint }),
-          (next) =>
-            Effect.sync(() => {
-              sprintMemberships.set(original.id, carryoverSprint)
-              indexed.set(original.id, next)
-            })
+        .update(project, original.id, (current) =>
+          Effect.succeed({ ...current, sprint: carryoverSprint })
         )
         .pipe(Effect.asVoid, Effect.orDie)
       failSprintAssignmentAt = 1
@@ -975,7 +966,7 @@ it.effect(
           Effect.gen(function* () {
             const current = yield* docs.read("org", "p", id)
             const next = { ...current, sprint: sprintId ?? undefined }
-            yield* docs.write("org", "p", id, next)
+            yield* docs.restore(project, next)
             indexed.set(id, next)
           }).pipe(Effect.orDie)
         yield* tickets
@@ -1035,7 +1026,7 @@ it.effect(
       const tickets = yield* TicketCommands.TicketCommands
       const docs = yield* TicketDocs.TicketDocs
       const { ticket: original } = yield* seedClientTicket
-      yield* docs.update("org", "p", original.id, (existing) =>
+      yield* docs.update(project, original.id, (existing) =>
         Effect.succeed({
           ...existing,
           status: decodeStatus("todo"),

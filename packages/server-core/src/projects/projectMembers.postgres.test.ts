@@ -184,7 +184,7 @@ describe.skipIf(!databaseUrl)("project members", () => {
 
     projectsLayer = projectsOnPostgres(databaseUrl!, [...users, admin], {
       listIds: () => Effect.succeed([...ticketFiles]),
-      update: (orgSlug, projectSlug, ticketId) =>
+      update: ({ orgSlug, slug: projectSlug }, ticketId) =>
         Effect.suspend(() => {
           unassignAttempts.push(ticketId)
           unassignedProjects.push(projectSlug)

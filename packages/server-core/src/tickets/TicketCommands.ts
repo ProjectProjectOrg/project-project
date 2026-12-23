@@ -2,8 +2,6 @@ import { GroupPolicy, TicketPolicy } from "@pp/access/policies"
 import { Db } from "@pp/db"
 import * as schema from "@pp/db/schema"
 import {
-  extractAttachmentRefs,
-  extractFigmaRefs,
   type BulkArchiveTicketsInput,
   type BulkDeleteTicketsInput,
   type BulkTicketsResult,
@@ -81,19 +79,16 @@ import * as Access from "../access/Access"
 import { moveTicketActivity } from "../activity/activityRows"
 import { ticketChanges } from "../activity/changes"
 import * as TicketActivity from "../activity/TicketActivity"
-import * as Attachments from "../attachments/Attachments"
 import {
   moveTicketReferences,
   moveUnsharedAttachments
 } from "../attachments/references"
 import { validateBodyMentionsWithLookups } from "../comments/BodyMentions"
 import { moveTicketComments } from "../comments/commentRows"
-import * as FigmaLinks from "../figma/FigmaLinks"
 import * as Groups from "../groups/Groups"
 import { openSprintOf, type SprintFiles } from "../groups/sprintMembership"
 import { lockTickets, moveTicketInbox } from "../inbox/inboxEntries"
 import * as Library from "../library/Library"
-import { ticketFileBody } from "../markdown/fileContent"
 import type * as Markdown from "../markdown/Markdown"
 import { moveTicketPins } from "../pins/pinRows"
 import { FinishedStatuses } from "../projects/FinishedStatuses"
@@ -153,13 +148,6 @@ const makeTicketStatus = Schema.decodeSync(TicketStatus)
 const makeSlug = Schema.decodeSync(Slug)
 const DEFAULT_STATUS = Schema.decodeSync(TicketStatus)("todo")
 const BULK_WRITE_CONCURRENCY = 8
-
-const hasAttachmentRefs = (document: TicketDocs.TicketDocument) =>
-  extractAttachmentRefs(ticketFileBody(document.body, document.commentsRegion))
-    .length > 0
-
-const hasFigmaRefs = (document: TicketDocs.TicketDocument) =>
-  extractFigmaRefs(document.body).length > 0
 
 const requireTicketChange = (change: TicketPolicy.Change) =>
   requirePolicy((scope) => TicketPolicy.canChange(scope, change))
@@ -363,9 +351,7 @@ const make = Effect.gen(function* () {
   const ticketIndex = yield* TicketIndex.TicketIndex
   const groups = yield* Groups.Groups
   const db = yield* Db
-  const attachments = yield* Attachments.Attachments
   const access = yield* Access.Access
-  const figmaLinks = yield* FigmaLinks.FigmaLinks
   const library = yield* Library.Library
   const { withTicketRelationsLock, withTicketRanksLock } =
     yield* TicketDocumentLock.TicketDocumentLock
@@ -577,7 +563,7 @@ const make = Effect.gen(function* () {
     project: TicketProject,
     projectKey: ProjectKey,
     buildDocument: (id: TicketId) => TicketDocs.TicketDocument,
-    onFileWritten?: (document: TicketDocs.TicketDocument) => void
+    onSaved?: (document: TicketDocs.TicketDocument) => void
   ) =>
     Effect.gen(function* () {
       while (true) {
@@ -586,31 +572,7 @@ const make = Effect.gen(function* () {
         )
         const document = buildDocument(candidate)
         const result = yield* ticketDocs
-          .create(project.orgSlug, project.slug, document, (created) =>
-            Effect.sync(() => onFileWritten?.(created)).pipe(
-              Effect.andThen(
-                Effect.all(
-                  [
-                    attachments.reconcile(
-                      project.orgSlug,
-                      project.slug,
-                      { kind: "ticket", id: created.id },
-                      ticketFileBody(created.body, created.commentsRegion)
-                    ),
-                    figmaLinks.reconcileTicket(
-                      project.orgSlug,
-                      project.slug,
-                      created.id,
-                      created.title,
-                      created.body
-                    )
-                  ],
-                  { concurrency: 2, discard: true }
-                )
-              ),
-              Effect.andThen(ticketIndex.upsertTicket(project, created))
-            )
-          )
+          .create(project, document, { onSaved })
           .pipe(
             Effect.map(() => "ok" as const),
             Effect.catchTag("TicketIdTaken", () =>
@@ -620,46 +582,6 @@ const make = Effect.gen(function* () {
         if (result === "ok") return document
       }
     })
-
-  const reconcileBodyLinks = (
-    project: TicketProject,
-    previous: TicketDocs.TicketDocument,
-    document: TicketDocs.TicketDocument
-  ) => {
-    const either = (has: (document: TicketDocs.TicketDocument) => boolean) =>
-      has(previous) || has(document)
-    return Effect.all(
-      [
-        either(hasAttachmentRefs)
-          ? ticketActivity
-              .descriptionSnapshotTexts(project, document.id)
-              .pipe(
-                Effect.flatMap((snapshots) =>
-                  attachments.reconcile(
-                    project.orgSlug,
-                    project.slug,
-                    { kind: "ticket", id: document.id },
-                    [
-                      ticketFileBody(document.body, document.commentsRegion),
-                      ...snapshots
-                    ].join("\n\n")
-                  )
-                )
-              )
-          : Effect.void,
-        either(hasFigmaRefs)
-          ? figmaLinks.reconcileTicket(
-              project.orgSlug,
-              project.slug,
-              document.id,
-              document.title,
-              document.body
-            )
-          : Effect.void
-      ],
-      { concurrency: 2, discard: true }
-    )
-  }
 
   const rankAtTop = (project: TicketProject) =>
     ticketIndex
@@ -965,8 +887,6 @@ const make = Effect.gen(function* () {
           { concurrency: "unbounded" }
         )
 
-        let bodyChanged = input.body !== undefined
-        let previous: TicketDocs.TicketDocument | undefined
         let startsAgents = false
         const checkExpected = Effect.fnUntraced(function* (
           existing: TicketDocs.TicketDocument
@@ -983,88 +903,72 @@ const make = Effect.gen(function* () {
             : new TicketChanged({ kind: "body_changed" })
         })
         const write = (sprints: SprintFiles | null) =>
-          ticketDocs.update(
-            orgSlug,
-            slug,
-            id,
-            (existing) =>
-              Effect.gen(function* () {
-                previous = existing
-                yield* checkExpected(existing)
-                if (body !== undefined)
-                  yield* validateBody(body, scope, existing.body)
-                const nextSprint =
-                  sprint === undefined || sprints === null
-                    ? existing.sprint
-                    : (sprint ?? undefined)
-                if (
-                  existing.sprint !== undefined &&
-                  existing.sprint !== nextSprint
-                ) {
-                  yield* requirePolicy((scope) =>
-                    GroupPolicy.can(scope, "sprint", "remove_ticket")
-                  )
-                }
-                if (!touchesTicket) {
-                  const next =
-                    nextSprint === existing.sprint
-                      ? existing
-                      : { ...existing, sprint: nextSprint }
-                  if (
-                    sprints !== null &&
-                    breaksEpicSprintRule(existing, next, sprints)
-                  ) {
-                    return yield* new HierarchyInvalid({
-                      kind: "epic_in_sprint"
-                    })
-                  }
-                  return next
-                }
-                const now = yield* DateTime.nowAsDate
-                const patched = {
-                  ...applyTicketPatch(
-                    existing,
-                    { ...input, body },
-                    userId,
-                    now
-                  ),
-                  rank: rank ?? existing.rank,
-                  sprint: nextSprint
-                }
-                yield* requireTicketChange(ticketChangeOf(existing, patched))
-                const retyped =
-                  patched.type === existing.type
-                    ? null
-                    : yield* bodyAfterTypeChange(scope, patched.type)
-                const next =
-                  retyped === null || input.body !== undefined
-                    ? patched
-                    : { ...patched, body: retyped(existing.body) }
-                if (next.body !== existing.body) bodyChanged = true
-                if (input.assignees !== undefined) {
-                  startsAgents = yield* validateAssigneeChange(
-                    userId,
-                    existing.assignees,
-                    next.assignees
-                  )
-                }
-                yield* validateHierarchy(
-                  hierarchyLookups(scope, userId),
-                  hierarchyChangeOf(existing, next)
+          ticketDocs.update(scope, id, (existing) =>
+            Effect.gen(function* () {
+              yield* checkExpected(existing)
+              if (body !== undefined)
+                yield* validateBody(body, scope, existing.body)
+              const nextSprint =
+                sprint === undefined || sprints === null
+                  ? existing.sprint
+                  : (sprint ?? undefined)
+              if (
+                existing.sprint !== undefined &&
+                existing.sprint !== nextSprint
+              ) {
+                yield* requirePolicy((scope) =>
+                  GroupPolicy.can(scope, "sprint", "remove_ticket")
                 )
+              }
+              if (!touchesTicket) {
+                const next =
+                  nextSprint === existing.sprint
+                    ? existing
+                    : { ...existing, sprint: nextSprint }
                 if (
                   sprints !== null &&
                   breaksEpicSprintRule(existing, next, sprints)
                 ) {
-                  return yield* new HierarchyInvalid({ kind: "epic_in_sprint" })
+                  return yield* new HierarchyInvalid({
+                    kind: "epic_in_sprint"
+                  })
                 }
                 return next
-              }),
-            (next) =>
-              (!bodyChanged
-                ? Effect.void
-                : reconcileBodyLinks(scope, previous ?? next, next)
-              ).pipe(Effect.andThen(ticketIndex.upsertTicket(scope, next)))
+              }
+              const now = yield* DateTime.nowAsDate
+              const patched = {
+                ...applyTicketPatch(existing, { ...input, body }, userId, now),
+                rank: rank ?? existing.rank,
+                sprint: nextSprint
+              }
+              yield* requireTicketChange(ticketChangeOf(existing, patched))
+              const retyped =
+                patched.type === existing.type
+                  ? null
+                  : yield* bodyAfterTypeChange(scope, patched.type)
+              const next =
+                retyped === null || input.body !== undefined
+                  ? patched
+                  : { ...patched, body: retyped(existing.body) }
+              if (input.assignees !== undefined) {
+                startsAgents = yield* validateAssigneeChange(
+                  userId,
+                  existing.assignees,
+                  next.assignees
+                )
+              }
+              yield* validateHierarchy(
+                hierarchyLookups(scope, userId),
+                hierarchyChangeOf(existing, next)
+              )
+              if (
+                sprints !== null &&
+                breaksEpicSprintRule(existing, next, sprints)
+              ) {
+                return yield* new HierarchyInvalid({ kind: "epic_in_sprint" })
+              }
+              return next
+            })
           )
         const next =
           sprint === undefined && input.type === undefined
@@ -1151,8 +1055,7 @@ const make = Effect.gen(function* () {
             Effect.gen(function* () {
               let changed = false
               yield* ticketDocs.update(
-                scope.orgSlug,
-                scope.slug,
+                scope,
                 entry.id,
                 Effect.fnUntraced(function* (current) {
                   const latest = yield* projectDocs.read(
@@ -1174,8 +1077,7 @@ const make = Effect.gen(function* () {
                     updatedBy: scope.userId,
                     updatedAt: yield* DateTime.nowAsDate
                   }
-                }),
-                (next) => ticketIndex.upsertTicket(scope, next)
+                })
               )
               if (changed) cleared++
             })
@@ -1193,50 +1095,12 @@ const make = Effect.gen(function* () {
   ) =>
     ticketDocs
       .update(
-        project.orgSlug,
-        project.slug,
+        project,
         id,
         (current) => Effect.succeed({ ...original, sprint: current.sprint }),
-        (next) => ticketIndex.upsertTicket(project, next),
         { silent: true }
       )
       .pipe(Effect.asVoid)
-
-  const removeTicketFile = (
-    project: TicketProject,
-    id: string,
-    options?: TicketDocs.TicketRemoveOptions
-  ) =>
-    ticketDocs.remove(
-      project.orgSlug,
-      project.slug,
-      id,
-      Effect.all(
-        [
-          attachments.reconcile(
-            project.orgSlug,
-            project.slug,
-            { kind: "ticket", id },
-            ""
-          ),
-          figmaLinks.reconcileTicket(project.orgSlug, project.slug, id, "", "")
-        ],
-        { concurrency: 2, discard: true }
-      ).pipe(Effect.andThen(ticketIndex.deleteTicket(project, id))),
-      options
-    )
-
-  const discardSplitResult = (
-    project: TicketProject,
-    document: TicketDocs.TicketDocument,
-    options?: TicketDocs.TicketRemoveOptions
-  ) =>
-    removeTicketFile(project, document.id, options).pipe(
-      Effect.andThen(
-        ticketActivity.removeTicket(project.orgSlug, project.slug, document.id)
-      ),
-      Effect.ignore
-    )
 
   const restoreSplitDocuments = (
     project: TicketProject,
@@ -1246,7 +1110,7 @@ const make = Effect.gen(function* () {
   ) =>
     Effect.forEach(
       created,
-      (document) => discardSplitResult(project, document),
+      (document) => ticketDocs.discard(project, document.id),
       { discard: true }
     ).pipe(Effect.andThen(restoreTicket(project, id, original)))
 
@@ -1381,8 +1245,7 @@ const make = Effect.gen(function* () {
             }
 
             const retained = yield* ticketDocs.update(
-              orgSlug,
-              slug,
+              scope,
               id,
               (existing) =>
                 Effect.succeed({
@@ -1395,7 +1258,6 @@ const make = Effect.gen(function* () {
                   updatedBy: userId,
                   updatedAt: now
                 }),
-              (next) => ticketIndex.upsertTicket(scope, next),
               { silent: true }
             )
 
@@ -1453,8 +1315,7 @@ const make = Effect.gen(function* () {
               ? groups
                   .withSprints(() =>
                     ticketDocs.update(
-                      orgSlug,
-                      slug,
+                      scope,
                       originalId,
                       (current) =>
                         Effect.succeed(
@@ -1463,7 +1324,6 @@ const make = Effect.gen(function* () {
                             ? { ...current, sprint: written.original.sprint }
                             : current
                         ),
-                      (next) => ticketIndex.upsertTicket(scope, next),
                       { silent: true }
                     )
                   )
@@ -1674,8 +1534,7 @@ const make = Effect.gen(function* () {
               source.slug,
               id,
               ticketDocs.update(
-                source.orgSlug,
-                source.slug,
+                source,
                 id,
                 (existing) => {
                   const body = rewriteMentionsOfMovedTickets(
@@ -1695,7 +1554,6 @@ const make = Effect.gen(function* () {
                       : { ...existing, body, commentsRegion }
                   )
                 },
-                undefined,
                 { silent: true }
               )
             )
@@ -1849,41 +1707,10 @@ const make = Effect.gen(function* () {
             documents,
             (document) =>
               ticketDocs
-                .create(
-                  orgSlug,
-                  destination.slug,
-                  document,
-                  (persisted) =>
-                    Effect.sync(() => created.push(persisted)).pipe(
-                      Effect.andThen(
-                        Effect.all(
-                          [
-                            attachments.reconcile(
-                              orgSlug,
-                              destination.slug,
-                              { kind: "ticket", id: persisted.id },
-                              ticketFileBody(
-                                persisted.body,
-                                persisted.commentsRegion
-                              )
-                            ),
-                            figmaLinks.reconcileTicket(
-                              orgSlug,
-                              destination.slug,
-                              persisted.id,
-                              persisted.title,
-                              persisted.body
-                            )
-                          ],
-                          { concurrency: 2, discard: true }
-                        )
-                      ),
-                      Effect.andThen(
-                        ticketIndex.upsertTicket(destination, persisted)
-                      )
-                    ),
-                  { autoSubscribe: false }
-                )
+                .create(destination, document, {
+                  autoSubscribe: false,
+                  onSaved: (saved) => created.push(saved)
+                })
                 .pipe(
                   Effect.catchTag("TicketIdTaken", () =>
                     Effect.fail(new TicketChanged({ kind: "move_id_taken" }))
@@ -1894,7 +1721,7 @@ const make = Effect.gen(function* () {
             Effect.onError(() =>
               Effect.forEach(
                 created,
-                (document) => discardSplitResult(destination, document),
+                (document) => ticketDocs.discard(destination, document.id),
                 { discard: true }
               )
             )
@@ -1917,7 +1744,7 @@ const make = Effect.gen(function* () {
             Effect.onError(() =>
               Effect.forEach(
                 created,
-                (document) => discardSplitResult(destination, document),
+                (document) => ticketDocs.discard(destination, document.id),
                 { discard: true }
               )
             )
@@ -1964,7 +1791,7 @@ const make = Effect.gen(function* () {
           yield* Effect.forEach(
             originals,
             (original) =>
-              discardSplitResult(source, original, { writeLockHeld: true }),
+              ticketDocs.discard(source, original.id, { writeLockHeld: true }),
             { discard: true }
           )
 
@@ -1998,19 +1825,7 @@ const make = Effect.gen(function* () {
         orgSlug,
         slug,
         id,
-        withTicketWriteLocks(
-          orgSlug,
-          slug,
-          [id],
-          ticketActivity
-            .removeTicket(orgSlug, slug, id)
-            .pipe(
-              Effect.andThen(
-                removeTicketFile(project, id, { writeLockHeld: true })
-              ),
-              Effect.uninterruptible
-            )
-        )
+        ticketDocs.remove(project, id)
       )
     })
 
@@ -2054,18 +1869,13 @@ const make = Effect.gen(function* () {
             project.orgSlug,
             project.slug,
             childId,
-            ticketDocs.update(
-              project.orgSlug,
-              project.slug,
-              childId,
-              (existing) =>
-                Effect.succeed({
-                  ...existing,
-                  parent: undefined,
-                  updatedBy: userId,
-                  updatedAt: now
-                }),
-              (next) => ticketIndex.upsertTicket(project, next)
+            ticketDocs.update(project, childId, (existing) =>
+              Effect.succeed({
+                ...existing,
+                parent: undefined,
+                updatedBy: userId,
+                updatedAt: now
+              })
             )
           ).pipe(
             Effect.catchCause((cause) =>
@@ -2133,9 +1943,8 @@ const make = Effect.gen(function* () {
             const current = yield* ticketDocs.read(orgSlug, slug, next.id)
             const reverted = revertTicketPatch(original, next, current)
             if (reverted !== null) {
-              yield* ticketDocs.write(orgSlug, slug, next.id, reverted)
+              yield* ticketDocs.restore(scope, reverted)
               restored.add(next.id)
-              yield* ticketIndex.upsertTicket(scope, reverted)
             }
           }).pipe(Effect.ignore),
         { concurrency: BULK_WRITE_CONCURRENCY, discard: true }
@@ -2237,9 +2046,8 @@ const make = Effect.gen(function* () {
             Effect.gen(function* () {
               const original = originals[index]
               if (next === original) return
-              const saved = yield* ticketDocs.update(
-                orgSlug,
-                slug,
+              yield* ticketDocs.update(
+                scope,
                 next.id,
                 (current) => {
                   const rebased = rebaseTicketPatch(original, next, current)
@@ -2249,23 +2057,21 @@ const make = Effect.gen(function* () {
                       : { ...rebased, sprint: next.sprint }
                   )
                 },
-                (saved) =>
-                  Effect.gen(function* () {
-                    nexts[index] = saved
-                    written.push({
-                      original:
-                        sprint === undefined
-                          ? { ...original, sprint: saved.sprint }
-                          : original,
-                      next: saved
+                {
+                  settleLater: true,
+                  onSaved: (saved) =>
+                    Effect.sync(() => {
+                      nexts[index] = saved
+                      written.push({
+                        original:
+                          sprint === undefined
+                            ? { ...original, sprint: saved.sprint }
+                            : original,
+                        next: saved
+                      })
                     })
-                    yield* ticketIndex.upsertTicket(scope, saved)
-                  }),
-                { settleLater: true }
+                }
               )
-              if (saved.body !== original.body) {
-                yield* reconcileBodyLinks(scope, original, saved)
-              }
             }),
           { concurrency: BULK_WRITE_CONCURRENCY, discard: true }
         ).pipe(Effect.onError(() => revertWritten))
@@ -2378,8 +2184,7 @@ const make = Effect.gen(function* () {
           trimmed ||
           (original === undefined ? undefined : `duplicate of ${original}`)
         const next = yield* ticketDocs.update(
-          orgSlug,
-          slug,
+          scope,
           id,
           (existing) =>
             DateTime.nowAsDate.pipe(
@@ -2390,7 +2195,6 @@ const make = Effect.gen(function* () {
                 updatedAt: now
               }))
             ),
-          (next) => ticketIndex.upsertTicket(scope, next),
           reason ? { archiveReason: reason } : {}
         )
         return yield* detailOf(next, yield* gitView)
@@ -2446,18 +2250,13 @@ const make = Effect.gen(function* () {
         if (current.archivedAt === null) {
           return yield* new TicketArchiveConflict({ kind: "not_archived" })
         }
-        const next = yield* ticketDocs.update(
-          orgSlug,
-          slug,
-          id,
-          (existing) =>
-            DateTime.nowAsDate.pipe(
-              Effect.map((updatedAt) => {
-                const { duplicateOf: _duplicateOf, ...rest } = existing
-                return { ...rest, archivedAt: null, updatedAt }
-              })
-            ),
-          (next) => ticketIndex.upsertTicket(scope, next)
+        const next = yield* ticketDocs.update(scope, id, (existing) =>
+          DateTime.nowAsDate.pipe(
+            Effect.map((updatedAt) => {
+              const { duplicateOf: _duplicateOf, ...rest } = existing
+              return { ...rest, archivedAt: null, updatedAt }
+            })
+          )
         )
         return yield* detailOf(next, yield* gitView)
       })
@@ -2507,30 +2306,25 @@ const make = Effect.gen(function* () {
       project.orgSlug,
       project.slug,
       write.owner,
-      ticketDocs.update(
-        project.orgSlug,
-        project.slug,
-        write.owner,
-        (existing) =>
-          Effect.gen(function* () {
-            const edited = yield* withoutDeletedTargets(project, {
-              ...existing,
-              [write.field]: apply(existing[write.field], write.id)
-            })
-            const unchanged =
-              (edited.blockedBy ?? []).join() ===
-                (existing.blockedBy ?? []).join() &&
-              (edited.relatedTo ?? []).join() ===
-                (existing.relatedTo ?? []).join()
-            if (unchanged) return existing
-            yield* requireTicketChange({
-              content: true,
-              status: false,
-              assignees: false
-            })
-            return { ...edited, updatedAt: yield* DateTime.nowAsDate }
-          }),
-        (next) => ticketIndex.upsertTicket(project, next)
+      ticketDocs.update(project, write.owner, (existing) =>
+        Effect.gen(function* () {
+          const edited = yield* withoutDeletedTargets(project, {
+            ...existing,
+            [write.field]: apply(existing[write.field], write.id)
+          })
+          const unchanged =
+            (edited.blockedBy ?? []).join() ===
+              (existing.blockedBy ?? []).join() &&
+            (edited.relatedTo ?? []).join() ===
+              (existing.relatedTo ?? []).join()
+          if (unchanged) return existing
+          yield* requireTicketChange({
+            content: true,
+            status: false,
+            assignees: false
+          })
+          return { ...edited, updatedAt: yield* DateTime.nowAsDate }
+        })
       )
     )
 

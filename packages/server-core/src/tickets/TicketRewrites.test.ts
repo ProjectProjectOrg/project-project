@@ -40,7 +40,6 @@ const fixture = (malformed: ReadonlyArray<string> = []) => {
     id: string
     options: TicketDocs.TicketActivityOptions
   }> = []
-  const upserts: Array<string> = []
   const index = new Map(docs.documents)
   const ticketDocs = Layer.succeed(TicketDocs.TicketDocs, {
     ...docs.service,
@@ -48,12 +47,12 @@ const fixture = (malformed: ReadonlyArray<string> = []) => {
       docs.service
         .listIds("org", "p")
         .pipe(Effect.map((ids) => [...ids, ...malformed.map(ticketIdOf)])),
-    update: (org, slug, id, transform, onPersist, options = {}) =>
+    update: (project, id, transform, options = {}) =>
       malformed.includes(id)
         ? Effect.fail(
             new TicketDocs.MalformedTicketDocument({
-              orgSlug: org,
-              slug,
+              orgSlug: project.orgSlug,
+              slug: project.slug,
               ticketId: id,
               path: `${id}.md`,
               reason: "frontmatter",
@@ -61,7 +60,7 @@ const fixture = (malformed: ReadonlyArray<string> = []) => {
             })
           )
         : docs.service
-            .update(org, slug, id, transform, onPersist, options)
+            .update(project, id, transform, options)
             .pipe(
               Effect.tap(() =>
                 Effect.sync(() => activity.push({ id, options }))
@@ -88,17 +87,12 @@ const fixture = (malformed: ReadonlyArray<string> = []) => {
   )
   const layer = TicketRewrites.layer.pipe(
     Layer.provide(ticketDocs),
-    Layer.provide(
-      makeFakeTicketIndex(index, {
-        upsertTicket: (_project, document) =>
-          Effect.sync(() => upserts.push(document.id))
-      })
-    ),
+    Layer.provide(makeFakeTicketIndex(index)),
     Layer.provide(FinishedStatuses.baseline),
     Layer.provide(TicketDocumentLock.layer),
     Layer.provide(indexedAssignments)
   )
-  return { documents: docs.documents, activity, upserts, layer }
+  return { documents: docs.documents, activity, layer }
 }
 
 const ticketIdOf = (id: string) => makeTicketDocument(id).id
@@ -114,7 +108,7 @@ const unassign = (layer: Layer.Layer<TicketRewrites.TicketRewrites>) =>
 describe("unassigning a removed member from a project's tickets", () => {
   it.effect("takes them off unfinished tickets and leaves the rest", () =>
     Effect.gen(function* () {
-      const { documents, activity, upserts, layer } = fixture()
+      const { documents, activity, layer } = fixture()
       yield* unassign(layer)
 
       expect(documents.get("T-1")?.assignees).toEqual([kept])
@@ -123,7 +117,6 @@ describe("unassigning a removed member from a project's tickets", () => {
       expect(documents.get("T-2")?.updatedAt).toEqual(before)
       expect(documents.get("T-3")?.updatedAt).toEqual(before)
       expect(documents.get("T-4")?.assignees).toEqual([])
-      expect(upserts).toEqual(expect.arrayContaining(["T-1", "T-4", "T-5"]))
       expect(
         activity.every(({ options }) => options.cause === "member_removed")
       ).toBe(true)
@@ -146,7 +139,7 @@ describe("stamping a project's tickets with their repository", () => {
     "marks tickets that have a branch and no repository, and skips the rest",
     () =>
       Effect.gen(function* () {
-        const { documents, activity, upserts, layer } = fixture(["T-9"])
+        const { documents, activity, layer } = fixture(["T-9"])
         documents.set("T-1", makeTicketDocument("T-1", { branch: "feat/T-1" }))
         documents.set(
           "T-2",
@@ -181,7 +174,6 @@ describe("stamping a project's tickets with their repository", () => {
         })
         expect(documents.get("T-2")?.repo).toBe("repo-2")
         expect(documents.get("T-3")?.repo).toBeUndefined()
-        expect(upserts).toEqual(["T-1"])
         expect(activity.every(({ options }) => options.silent === true)).toBe(
           true
         )

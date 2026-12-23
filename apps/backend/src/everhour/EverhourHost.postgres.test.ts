@@ -19,6 +19,7 @@ import * as Markdown from "@pp/server-core/markdown/Markdown"
 import { FinishedStatuses } from "@pp/server-core/projects/FinishedStatuses"
 import * as SecretCrypto from "@pp/server-core/storage/SecretCrypto"
 import * as TicketIndexServices from "@pp/server-core/tickets/indexLayer"
+import { FakeTicketPublishing } from "@pp/server-core/tickets/testing"
 import * as TicketDocs from "@pp/server-core/tickets/TicketDocs"
 import * as TicketIndex from "@pp/server-core/tickets/TicketIndex"
 import { CurrentUser, OrgScope, ProjectScope } from "@pp/shared"
@@ -141,6 +142,7 @@ describe.skipIf(!databaseUrl)("Everhour backend composition", () => {
           Layer.provideMerge(TicketIndexServices.layer),
           Layer.provideMerge(GroupDocs.layer),
           Layer.provideMerge(TicketDocs.layer),
+          Layer.provide(FakeTicketPublishing),
           Layer.provideMerge(FinishedStatuses.layer),
           Layer.provideMerge(KeyedLock.layer),
           Layer.provideMerge(TicketActivity.layer),

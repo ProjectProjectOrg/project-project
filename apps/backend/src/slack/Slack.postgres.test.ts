@@ -22,7 +22,10 @@ import * as KeyedLock from "@pp/server-core/locks/KeyedLock"
 import * as Markdown from "@pp/server-core/markdown/Markdown"
 import { FinishedStatuses } from "@pp/server-core/projects/FinishedStatuses"
 import * as SecretCrypto from "@pp/server-core/storage/SecretCrypto"
-import { makeTicketDocument } from "@pp/server-core/tickets/testing"
+import {
+  FakeTicketPublishing,
+  makeTicketDocument
+} from "@pp/server-core/tickets/testing"
 import * as TicketDocs from "@pp/server-core/tickets/TicketDocs"
 import * as Users from "@pp/server-core/users/Users"
 import {
@@ -223,6 +226,7 @@ describe.skipIf(!databaseUrl)("Slack integration", () => {
       Layer.provideMerge(Users.layer),
       Layer.provideMerge(GroupDocs.layer),
       Layer.provideMerge(TicketDocs.layer),
+      Layer.provide(FakeTicketPublishing),
       Layer.provideMerge(FinishedStatuses.layer),
       Layer.provideMerge(KeyedLock.layer),
       Layer.provideMerge(TicketActivity.layer),
@@ -326,7 +330,7 @@ describe.skipIf(!databaseUrl)("Slack integration", () => {
     const create = () =>
       Effect.provide(
         Effect.flatMap(TicketDocs.TicketDocs, (docs) =>
-          docs.create(orgId, "project", document)
+          docs.create(projectScope, document)
         ),
         instance.context
       )
@@ -389,6 +393,7 @@ describe.skipIf(!databaseUrl)("Slack integration", () => {
       orgId,
       userId,
       projectId,
+      projectScope,
       calls,
       response,
       create,
@@ -893,7 +898,7 @@ describe.skipIf(!databaseUrl)("Slack integration", () => {
       for (const status of ["done", "todo"]) {
         yield* Effect.provide(
           Effect.flatMap(TicketDocs.TicketDocs, (docs) =>
-            docs.update(f.orgId, "project", "T-1", (current) =>
+            docs.update(f.projectScope, "T-1", (current) =>
               Effect.succeed({ ...current, status: decodeStatus(status) })
             )
           ).pipe(

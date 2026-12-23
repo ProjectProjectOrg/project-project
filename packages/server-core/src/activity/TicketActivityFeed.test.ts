@@ -102,9 +102,10 @@ const feedLayer = (
               ? Effect.succeed(ticket)
               : Effect.fail(new NotFound()),
           create: () => unexpected("TicketDocs.create"),
-          write: () => unexpected("TicketDocs.write"),
+          restore: () => unexpected("TicketDocs.restore"),
           update: () => unexpected("TicketDocs.update"),
           remove: () => unexpected("TicketDocs.remove"),
+          discard: () => unexpected("TicketDocs.discard"),
           scanRaw: () => Effect.succeed([]),
           readRaw: () => unexpected("TicketDocs.readRaw")
         } satisfies TicketDocs.TicketDocs["Service"]),

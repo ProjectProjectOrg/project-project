@@ -74,9 +74,10 @@ const FakeTicketDocs = Layer.succeed(TicketDocs.TicketDocs, {
   listIds: () => unexpected("TicketDocs.listIds"),
   read: () => unexpected("TicketDocs.read"),
   create: () => unexpected("TicketDocs.create"),
-  write: () => unexpected("TicketDocs.write"),
+  restore: () => unexpected("TicketDocs.restore"),
   update: () => unexpected("TicketDocs.update"),
   remove: () => unexpected("TicketDocs.remove"),
+  discard: () => unexpected("TicketDocs.discard"),
   scanRaw: () => Effect.succeed([]),
   readRaw: () => unexpected("TicketDocs.readRaw")
 } satisfies TicketDocs.TicketDocs["Service"])
@@ -108,9 +109,10 @@ const RebuildTicketDocs = Layer.succeed(TicketDocs.TicketDocs, {
   listIds: () => Effect.succeed([rebuiltDocument.id]),
   read: () => Effect.succeed(rebuiltDocument),
   create: () => unexpected("TicketDocs.create"),
-  write: () => unexpected("TicketDocs.write"),
+  restore: () => unexpected("TicketDocs.restore"),
   update: () => unexpected("TicketDocs.update"),
   remove: () => unexpected("TicketDocs.remove"),
+  discard: () => unexpected("TicketDocs.discard"),
   scanRaw: () => Effect.succeed([]),
   readRaw: () => unexpected("TicketDocs.readRaw")
 } satisfies TicketDocs.TicketDocs["Service"])
@@ -133,9 +135,10 @@ const StackRebuildTestLayer = TicketIndexServices.layer.pipe(
       listIds: () => Effect.succeed([stackedDocument.id]),
       read: () => Effect.succeed(stackedDocument),
       create: () => unexpected("TicketDocs.create"),
-      write: () => unexpected("TicketDocs.write"),
+      restore: () => unexpected("TicketDocs.restore"),
       update: () => unexpected("TicketDocs.update"),
       remove: () => unexpected("TicketDocs.remove"),
+      discard: () => unexpected("TicketDocs.discard"),
       scanRaw: () => Effect.succeed([]),
       readRaw: () => unexpected("TicketDocs.readRaw")
     } satisfies TicketDocs.TicketDocs["Service"])
@@ -272,9 +275,10 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
         listIds: () => Effect.succeed([rebuiltDocument.id]),
         read: () => Effect.succeed(rebuiltDocument),
         create: () => unexpected("create"),
-        write: () => unexpected("write"),
+        restore: () => unexpected("restore"),
         update: () => unexpected("update"),
         remove: () => unexpected("remove"),
+        discard: () => unexpected("discard"),
         scanRaw: () => Effect.succeed([]),
         readRaw: () => unexpected("readRaw")
       } satisfies TicketDocs.TicketDocs["Service"])
@@ -319,9 +323,10 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
         listIds: () => Effect.succeed([onDisk.id]),
         read: () => Effect.succeed(onDisk),
         create: () => unexpected("create"),
-        write: () => unexpected("write"),
+        restore: () => unexpected("restore"),
         update: () => unexpected("update"),
         remove: () => unexpected("remove"),
+        discard: () => unexpected("discard"),
         scanRaw: () => Effect.succeed([]),
         readRaw: () => unexpected("readRaw")
       } satisfies TicketDocs.TicketDocs["Service"])
@@ -381,9 +386,10 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
             return rebuiltDocument
           }),
         create: () => unexpected("create"),
-        write: () => unexpected("write"),
+        restore: () => unexpected("restore"),
         update: () => unexpected("update"),
         remove: () => unexpected("remove"),
+        discard: () => unexpected("discard"),
         scanRaw: () => Effect.succeed([]),
         readRaw: () => unexpected("readRaw")
       } satisfies TicketDocs.TicketDocs["Service"])
@@ -865,9 +871,10 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
                     : indexedDocument(id)
                 ),
               create: () => unexpected("TicketDocs.create"),
-              write: () => unexpected("TicketDocs.write"),
+              restore: () => unexpected("TicketDocs.restore"),
               update: () => unexpected("TicketDocs.update"),
               remove: () => unexpected("TicketDocs.remove"),
+              discard: () => unexpected("TicketDocs.discard"),
               scanRaw: () => Effect.succeed([]),
               readRaw: () => unexpected("TicketDocs.readRaw")
             } satisfies TicketDocs.TicketDocs["Service"])
@@ -932,9 +939,10 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
                   })
                 ),
               create: () => unexpected("TicketDocs.create"),
-              write: () => unexpected("TicketDocs.write"),
+              restore: () => unexpected("TicketDocs.restore"),
               update: () => unexpected("TicketDocs.update"),
               remove: () => unexpected("TicketDocs.remove"),
+              discard: () => unexpected("TicketDocs.discard"),
               scanRaw: () => Effect.succeed([]),
               readRaw: () => unexpected("TicketDocs.readRaw")
             } satisfies TicketDocs.TicketDocs["Service"])
@@ -1011,9 +1019,10 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
       listIds: () => Effect.succeed([rebuildDocument.id]),
       read: () => Effect.succeed(rebuildDocument),
       create: () => unexpected("TicketDocs.create"),
-      write: () => unexpected("TicketDocs.write"),
+      restore: () => unexpected("TicketDocs.restore"),
       update: () => unexpected("TicketDocs.update"),
       remove: () => unexpected("TicketDocs.remove"),
+      discard: () => unexpected("TicketDocs.discard"),
       scanRaw: () => Effect.succeed([]),
       readRaw: () => unexpected("TicketDocs.readRaw")
     } satisfies TicketDocs.TicketDocs["Service"])
@@ -1246,9 +1255,10 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
             listIds: () => Effect.succeed([document.id]),
             read: () => Effect.succeed(document),
             create: () => unexpected("TicketDocs.create"),
-            write: () => unexpected("TicketDocs.write"),
+            restore: () => unexpected("TicketDocs.restore"),
             update: () => unexpected("TicketDocs.update"),
             remove: () => unexpected("TicketDocs.remove"),
+            discard: () => unexpected("TicketDocs.discard"),
             scanRaw: () => Effect.succeed([]),
             readRaw: () => unexpected("TicketDocs.readRaw")
           } satisfies TicketDocs.TicketDocs["Service"])

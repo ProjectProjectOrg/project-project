@@ -21,6 +21,7 @@ import { tarGz } from "@pp/server-core/projects/tarGz"
 import * as OrgStorage from "@pp/server-core/storage/OrgStorage"
 import * as S3Storage from "@pp/server-core/storage/S3Storage"
 import * as TicketIndexServices from "@pp/server-core/tickets/indexLayer"
+import { FakeTicketPublishing } from "@pp/server-core/tickets/testing"
 import * as TicketDocs from "@pp/server-core/tickets/TicketDocs"
 import * as Users from "@pp/server-core/users/Users"
 import {
@@ -113,6 +114,7 @@ describe.skipIf(!databaseUrl)("project import", () => {
       })
     )
     const ticketDocs = TicketDocs.layer.pipe(
+      Layer.provide(FakeTicketPublishing),
       Layer.provide(markdown),
       Layer.provide(KeyedLock.layer),
       Layer.provide(passthroughTicketActivity),

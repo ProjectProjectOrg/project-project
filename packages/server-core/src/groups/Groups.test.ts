@@ -166,17 +166,9 @@ function makeFakeDocs(initial?: {
       return ticket ? Effect.succeed(ticket) : Effect.fail(new NotFound())
     },
     create: () => unexpectedTicketDocsCall("create"),
-    write: (
-      _org: string,
-      _slug: string,
-      id: string,
-      document: TicketDocs.TicketDocument
-    ) => {
-      ticketsById.set(id, document)
-      return Effect.void
-    },
-    update: (org: string, slug: string, id: string, transform, onPersist) =>
-      ticketService.read(org, slug, id).pipe(
+    restore: () => unexpectedTicketDocsCall("restore"),
+    update: (project, id, transform) =>
+      ticketService.read(project.orgSlug, project.slug, id).pipe(
         Effect.flatMap(transform),
         Effect.tap((document) =>
           initial?.failingTicketWrites?.includes(id)
@@ -190,12 +182,10 @@ function makeFakeDocs(initial?: {
                 ticketWrites.push({ id })
                 ticketsById.set(id, document)
               })
-        ),
-        Effect.tap((document) =>
-          onPersist ? onPersist(document) : Effect.void
         )
       ),
     remove: () => unexpectedTicketDocsCall("remove"),
+    discard: () => unexpectedTicketDocsCall("discard"),
     scanRaw: () => Effect.succeed([]),
     readRaw: () => unexpectedTicketDocsCall("readRaw")
   }
