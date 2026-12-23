@@ -79,7 +79,7 @@ export function PickerFieldOpen({
             render={render}
             onClick={onClick}
             className={cn(
-              "bg-[color-mix(in_oklab,var(--hover)_45%,transparent)] opacity-0 transition-[opacity,scale,background-color,color] duration-150 group-focus-within/picker-field:opacity-100 group-hover/picker-field:opacity-100 group-hover/picker-field:duration-0 group-has-[[data-popup-open]]/picker-field:pointer-events-none group-has-[[data-popup-open]]/picker-field:opacity-0",
+              "bg-[color-mix(in_oklab,var(--hover)_45%,transparent)] opacity-0 transition-[opacity,scale,background-color,color] duration-150 group-focus-within/picker-field:opacity-100 group-hover/picker-field:opacity-100 group-hover/picker-field:duration-0 group-has-[[data-popup-open]]/picker-field:pointer-events-none group-has-[[data-popup-open]]/picker-field:opacity-0 pointer-coarse:opacity-100",
               className
             )}
           />

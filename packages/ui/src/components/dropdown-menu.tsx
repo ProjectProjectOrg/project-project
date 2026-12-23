@@ -22,7 +22,6 @@ import {
   usePopupAnchor,
   useTriggerAnchorRef
 } from "../lib/popupAnchor"
-import { fieldTouchClass } from "../lib/typeScale"
 import { cn } from "../lib/utils"
 import { ChevronRightIcon, CircleAlert } from "./icons"
 import {
@@ -791,7 +790,6 @@ function DropdownMenuInput({
       className={cn(
         "h-9 w-full shrink-0 rounded-md bg-transparent px-2 text-foreground outline-none placeholder:text-muted-foreground",
         "text-body",
-        fieldTouchClass,
         shortcut !== undefined && "pr-16",
         className
       )}

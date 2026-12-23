@@ -1,6 +1,5 @@
 import * as React from "react"
 
-import { fieldTouchClass } from "../lib/typeScale"
 import { cn } from "../lib/utils"
 
 function InputGroup({
@@ -66,7 +65,6 @@ function InputGroupInput({
       className={cn(
         "min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed",
         "text-body",
-        fieldTouchClass,
         className
       )}
       {...props}

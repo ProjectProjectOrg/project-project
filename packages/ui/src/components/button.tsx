@@ -24,6 +24,10 @@ import {
 } from "./button-dither"
 import { LogoLoader } from "./logo"
 
+// Small buttons take taps 4px above and below their edge on a touch screen.
+const touchTargetClass =
+  "pointer-coarse:before:absolute pointer-coarse:before:inset-x-0 pointer-coarse:before:-inset-y-1 pointer-coarse:before:content-['']"
+
 const buttonVariants = cva(
   [
     "group relative inline-flex cursor-pointer items-center justify-center whitespace-nowrap outline-none",
@@ -83,21 +87,21 @@ const buttonVariants = cva(
         "image-strip": "h-12 w-full p-0",
         "banner-add": "h-12 w-full justify-start gap-1.5 px-4 text-body",
         step: "h-auto min-h-8 gap-3 px-3 text-body",
-        xs: "h-5 gap-1 px-1.5 text-micro",
-        compact: "h-6 gap-0.5 px-1.5 text-caption",
-        sm: "h-7 gap-1 px-3 text-caption",
+        xs: cn("h-5 gap-1 px-1.5 text-micro", touchTargetClass),
+        compact: cn("h-6 gap-0.5 px-1.5 text-caption", touchTargetClass),
+        sm: cn("h-7 gap-1 px-3 text-caption", touchTargetClass),
         // A row in an aside list (Go to, links, repositories): sm height
         // with tight padding, so the label lines up with the text above it.
         inline: "h-7 gap-2 px-1.5 text-caption",
         md: "h-8 gap-1.5 px-4 text-body",
         lg: "h-9 gap-1.5 px-5 text-body",
-        "icon-xs": "h-5 w-5 p-0 [&_svg]:h-3 [&_svg]:w-3",
+        "icon-xs": cn("h-5 w-5 p-0 [&_svg]:h-3 [&_svg]:w-3", touchTargetClass),
         "block-grip": "size-5 p-0",
         "icon-sm": "h-8 w-8 p-0 [&_svg]:h-3.5 [&_svg]:w-3.5",
         icon: "h-9 w-9 p-0 [&_svg]:h-4 [&_svg]:w-4",
         "icon-lg": "h-10 w-10 p-0 [&_svg]:h-5 [&_svg]:w-5",
         "square-6": "size-6 shrink-0 p-0",
-        "square-7": "size-7 shrink-0 p-0",
+        "square-7": cn("size-7 shrink-0 p-0", touchTargetClass),
         "square-8": "size-8 shrink-0 p-0",
         "square-9": "size-9 shrink-0 p-0"
       },

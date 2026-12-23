@@ -55,6 +55,10 @@
   --lh-body: 24px;
   --text-body: 15px;
   --text-body--line-height: 24px;
+  @media (pointer: coarse) {
+    --fs-body: 16px;
+    --text-body: 16px;
+  }
 }
 .ticket-page main .prose-md {
   font-weight: 450;
