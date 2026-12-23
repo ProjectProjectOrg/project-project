@@ -208,7 +208,10 @@ export function makeFakeTicketDocs(initialIds: ReadonlyArray<string>) {
       documents.delete(id)
       return onPersist
     },
-    readRaw: () => unexpected("TicketDocs.readRaw")
+    readRaw: (_org: string, _slug: string, id: string) =>
+      documents.has(id)
+        ? Effect.succeed({ path: `tickets/${id}.md`, content: "" })
+        : Effect.fail(new NotFound())
   }
 
   return {

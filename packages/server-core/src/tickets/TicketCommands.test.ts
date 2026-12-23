@@ -21,8 +21,10 @@ import {
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as DateTime from "effect/DateTime"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
@@ -35,6 +37,7 @@ import {
   deferringTicketActivity,
   type RecordedActivity
 } from "../activity/testing"
+import * as TicketActivity from "../activity/TicketActivity"
 import * as Attachments from "../attachments/Attachments"
 import * as FigmaLinks from "../figma/FigmaLinks"
 import { gitAutomationTestLayer } from "../git/automationTesting"
@@ -256,6 +259,16 @@ const FakeDb = databaseLayer(({ sql }) =>
   })
 )
 
+const removingActivity: { run: Effect.Effect<void> } = { run: Effect.void }
+
+const ActivityWithRemoval = Layer.effect(
+  TicketActivity.TicketActivity,
+  Effect.map(TicketActivity.TicketActivity, (activity) => ({
+    ...activity,
+    removeTicket: () => Effect.suspend(() => removingActivity.run)
+  }))
+)
+
 const recordedActivity: Array<RecordedActivity> = []
 const recordedSubscriptions: Array<SubscriptionIntent> = []
 
@@ -296,7 +309,11 @@ const TestLayer = Layer.unwrap(
         ),
         Layer.provideMerge(TicketDocs.layer),
         Layer.provideMerge(
-          deferringTicketActivity(recordedActivity, recordedSubscriptions)
+          ActivityWithRemoval.pipe(
+            Layer.provide(
+              deferringTicketActivity(recordedActivity, recordedSubscriptions)
+            )
+          )
         ),
         Layer.provideMerge(
           Layer.succeed(ActivityActor, ActivityActor.user("user-1"))
@@ -374,6 +391,67 @@ it.effect("deleting a ticket removes its markdown file from disk", () =>
     yield* tickets.remove(created.id)
 
     expect(yield* fs.exists(filePath)).toBe(false)
+  }).pipe(Effect.provide(TestLayer))
+)
+
+const whileRemovingActivity = <A, E, R>(
+  run: Effect.Effect<void>,
+  effect: Effect.Effect<A, E, R>
+) =>
+  Effect.acquireUseRelease(
+    Effect.sync(() => {
+      removingActivity.run = run
+    }),
+    () => effect,
+    () =>
+      Effect.sync(() => {
+        removingActivity.run = Effect.void
+      })
+  )
+
+it.effect(
+  "a delete that couldn't clear the ticket's activity can be retried",
+  () =>
+    Effect.gen(function* () {
+      const tickets = yield* TicketCommands.TicketCommands
+      const docs = yield* TicketDocs.TicketDocs
+      const created = yield* tickets.quickCreate({ title: "first" })
+
+      const failed = yield* whileRemovingActivity(
+        Effect.die(new Error("database down")),
+        Effect.exit(tickets.remove(created.id))
+      )
+      expect(Exit.isFailure(failed)).toBe(true)
+
+      yield* tickets.remove(created.id)
+      expect(yield* docs.listIds("org", "p")).toEqual([])
+    }).pipe(Effect.provide(TestLayer))
+)
+
+it.effect("a delete finishes when its request is cancelled halfway", () =>
+  Effect.gen(function* () {
+    const tickets = yield* TicketCommands.TicketCommands
+    const docs = yield* TicketDocs.TicketDocs
+    const created = yield* tickets.quickCreate({ title: "first" })
+    const reached = yield* Deferred.make<void>()
+    const proceed = yield* Deferred.make<void>()
+
+    yield* whileRemovingActivity(
+      Deferred.succeed(reached, undefined).pipe(
+        Effect.andThen(Deferred.await(proceed))
+      ),
+      Effect.gen(function* () {
+        const removing = yield* Effect.forkChild(tickets.remove(created.id))
+        yield* Deferred.await(reached)
+        const cancelling = yield* Effect.forkChild(Fiber.interrupt(removing), {
+          startImmediately: true
+        })
+        yield* Deferred.succeed(proceed, undefined)
+        yield* Fiber.join(cancelling)
+      })
+    )
+
+    expect(yield* docs.listIds("org", "p")).toEqual([])
   }).pipe(Effect.provide(TestLayer))
 )
 

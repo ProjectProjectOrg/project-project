@@ -762,10 +762,7 @@ const make = Effect.gen(function* () {
   ) {
     const removal = markdown
       .removeTicketFile(orgSlug, slug, id)
-      .pipe(
-        Effect.andThen(ticketActivity.removeTicket(orgSlug, slug, id)),
-        Effect.andThen(onPersist)
-      )
+      .pipe(Effect.andThen(onPersist))
     return yield* annotateTicketDoc(
       "remove",
       orgSlug,
