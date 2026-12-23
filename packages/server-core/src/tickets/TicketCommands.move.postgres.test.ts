@@ -384,7 +384,7 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
       Effect.gen(function* () {
         yield* Effect.promise(async () => {
           await pool.query(
-            "INSERT INTO sidebar_pin (user_id,organization_id,project_id,kind,ref,order_key) VALUES ($1,$2,$3,'ticket','T-1','a0'), ($1,$2,$4,'ticket','PRD-900','a0')",
+            "INSERT INTO sidebar_pin (user_id,organization_id,project_id,kind,ref,order_key) VALUES ($1,$2,$3,'ticket','T-1','a1'), ($1,$2,$4,'ticket','PRD-900','a0')",
             [userId, orgId, sourceId, destinationId]
           )
         })
