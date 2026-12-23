@@ -23,6 +23,7 @@ import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as TestClock from "effect/testing/TestClock"
 import { Pool } from "pg"
 import { afterAll, beforeAll, describe, expect } from "vitest"
 
@@ -31,6 +32,11 @@ import { JiraHostLive } from "./HostLive"
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))
 
 const databaseUrl = process.env.PROJECTPROJECT_TEST_DATABASE_URL
+
+const hasSleepWithin = (clock: TestClock.TestClock, millis: number) => {
+  const { timestamp, sleeps } = clock.stateUnsafe()
+  return sleeps.some(([wakesAt]) => wakesAt <= timestamp + millis)
+}
 
 describe.skipIf(!databaseUrl)("JiraCredentials Postgres", () => {
   const userIds: Array<string> = []
@@ -76,12 +82,11 @@ describe.skipIf(!databaseUrl)("JiraCredentials Postgres", () => {
   const makeTestLayer = Effect.fnUntraced(function* (
     input?: Readonly<{
       scopes?: ReadonlyArray<string>
-      refreshDelay?: string
+      onRefresh?: Effect.Effect<void>
     }>
   ) {
     if (!databaseUrl) return yield* Effect.die("Test database URL is required")
     const refreshCalls = yield* Ref.make(0)
-    const refreshEntered = yield* Deferred.make<void>()
     const now = yield* DateTime.now
     const grant = (accessToken: string, refreshToken: string) => ({
       accessToken,
@@ -94,8 +99,7 @@ describe.skipIf(!databaseUrl)("JiraCredentials Postgres", () => {
       refresh: () =>
         Effect.gen(function* () {
           yield* Ref.update(refreshCalls, (value) => value + 1)
-          yield* Deferred.succeed(refreshEntered, undefined)
-          if (input?.refreshDelay) yield* Effect.sleep(50)
+          if (input?.onRefresh) yield* input.onRefresh
           return grant("access-rotated", "refresh-rotated")
         })
     })
@@ -119,7 +123,7 @@ describe.skipIf(!databaseUrl)("JiraCredentials Postgres", () => {
       Layer.provide(BunCrypto.layer),
       Layer.provide(database)
     )
-    return { layer, refreshCalls, refreshEntered }
+    return { layer, refreshCalls }
   })
 
   it.effect(
@@ -207,47 +211,72 @@ describe.skipIf(!databaseUrl)("JiraCredentials Postgres", () => {
     })
   )
 
-  it.live("serializes concurrent refresh and persists the rotated token", () =>
-    Effect.gen(function* () {
-      const userId = yield* Effect.promise(() => insertUser())
-      const { layer, refreshCalls, refreshEntered } = yield* makeTestLayer({
-        refreshDelay: "50 millis"
+  it.effect(
+    "serializes concurrent refresh and persists the rotated token",
+    () =>
+      Effect.gen(function* () {
+        const userId = yield* Effect.promise(() => insertUser())
+        const refreshEntered = yield* Deferred.make<void>()
+        const releaseRefresh = yield* Deferred.make<void>()
+        const { layer, refreshCalls } = yield* makeTestLayer({
+          onRefresh: Deferred.succeed(refreshEntered, undefined).pipe(
+            Effect.andThen(Deferred.await(releaseRefresh))
+          )
+        })
+        const contentionWaitMillis = 1_000
+        const secondCallerWaitsOrRefreshes = TestClock.testClockWith((clock) =>
+          Effect.gen(function* () {
+            while (
+              !hasSleepWithin(clock, contentionWaitMillis) &&
+              (yield* Ref.get(refreshCalls)) === 1
+            ) {
+              yield* clock.withLive(Effect.sleep("1 millis"))
+            }
+          })
+        )
+        yield* Effect.gen(function* () {
+          const credentials = yield* Credentials.JiraCredentials
+          const { authorizeUrl } = yield* credentials.beginConnect(
+            userId,
+            "/profile"
+          )
+          const state = Option.getOrThrow(
+            Option.fromNullishOr(
+              new URL(authorizeUrl).searchParams.get("state")
+            )
+          )
+          yield* credentials.completeConnect(userId, "code", state)
+        }).pipe(Effect.provide(layer))
+        const expiredAt = DateTime.toDate(
+          DateTime.subtract(yield* DateTime.now, { minutes: 1 })
+        )
+        yield* Effect.promise(() =>
+          pool.query(
+            "update user_jira_integration set expires_at = $2 where user_id = $1",
+            [userId, expiredAt]
+          )
+        )
+        const tokens = yield* Effect.gen(function* () {
+          const credentials = yield* Credentials.JiraCredentials
+          const first = yield* Effect.forkChild(
+            credentials.accessTokenFor(userId)
+          )
+          yield* Deferred.await(refreshEntered)
+          const second = yield* Effect.forkChild(
+            credentials.accessTokenFor(userId)
+          )
+          yield* secondCallerWaitsOrRefreshes
+          yield* Deferred.succeed(releaseRefresh, undefined)
+          const firstToken = yield* Fiber.join(first)
+          yield* TestClock.adjust(contentionWaitMillis)
+          return [firstToken, yield* Fiber.join(second)]
+        }).pipe(Effect.provide(layer))
+        expect(tokens.map((token) => Redacted.value(token.token))).toEqual([
+          "access-rotated",
+          "access-rotated"
+        ])
+        expect(yield* Ref.get(refreshCalls)).toBe(1)
       })
-      yield* Effect.gen(function* () {
-        const credentials = yield* Credentials.JiraCredentials
-        const { authorizeUrl } = yield* credentials.beginConnect(
-          userId,
-          "/profile"
-        )
-        const state = Option.getOrThrow(
-          Option.fromNullishOr(new URL(authorizeUrl).searchParams.get("state"))
-        )
-        yield* credentials.completeConnect(userId, "code", state)
-      }).pipe(Effect.provide(layer))
-      const expiredAt = DateTime.toDate(
-        DateTime.subtract(yield* DateTime.now, { minutes: 1 })
-      )
-      yield* Effect.promise(() =>
-        pool.query(
-          "update user_jira_integration set expires_at = $2 where user_id = $1",
-          [userId, expiredAt]
-        )
-      )
-      const tokens = yield* Effect.gen(function* () {
-        const credentials = yield* Credentials.JiraCredentials
-        const first = yield* Effect.forkChild(
-          credentials.accessTokenFor(userId)
-        )
-        yield* Deferred.await(refreshEntered)
-        const second = yield* credentials.accessTokenFor(userId)
-        return [yield* Fiber.join(first), second]
-      }).pipe(Effect.provide(layer))
-      expect(tokens.map((token) => Redacted.value(token.token))).toEqual([
-        "access-rotated",
-        "access-rotated"
-      ])
-      expect(yield* Ref.get(refreshCalls)).toBe(1)
-    })
   )
 
   it.effect("marks a grant with missing scopes reconnect-required", () =>
