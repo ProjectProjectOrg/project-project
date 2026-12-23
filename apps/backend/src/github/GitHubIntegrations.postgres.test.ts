@@ -45,6 +45,7 @@ import { afterAll, beforeAll, describe, expect } from "vitest"
 
 import { GitHubHostLive } from "./HostLive"
 
+const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
 const databaseUrl = process.env.PROJECTPROJECT_TEST_DATABASE_URL
 const date = (value: string) => DateTime.toDate(DateTime.makeUnsafe(value))
 const accessibleInstallations: Array<GitHubInstallationAccount> = []
@@ -101,6 +102,18 @@ const fakeSecrets = Layer.succeed(SecretCrypto.SecretCrypto, {
   open: (sealed) =>
     Effect.succeed(Buffer.from(sealed.ciphertext, "base64").toString("utf8"))
 })
+
+const asMember = (
+  fixture: Readonly<{ userId: string; organizationId: string }>
+) =>
+  Effect.provideService(OrgScope, {
+    userId: fixture.userId,
+    organizationId: fixture.organizationId,
+    orgSlug: `github-${fixture.organizationId}`,
+    role: "owner",
+    deletedAt: null,
+    permissions: Org.orgRoles.owner
+  })
 
 describe.skipIf(!databaseUrl)("GitHub integration callback", () => {
   const userIds: Array<string> = []
@@ -303,18 +316,6 @@ describe.skipIf(!databaseUrl)("GitHub integration callback", () => {
     Effect.flatMap(GitHubIntegrations.GitHubIntegrations, (integrations) =>
       integrations.completeCallback(state, code)
     ).pipe(Effect.provide(integrationLayer))
-
-  const asMember = (
-    fixture: Readonly<{ userId: string; organizationId: string }>
-  ) =>
-    Effect.provideService(OrgScope, {
-      userId: fixture.userId,
-      organizationId: fixture.organizationId,
-      orgSlug: `github-${fixture.organizationId}`,
-      role: "owner",
-      deletedAt: null,
-      permissions: Org.orgRoles.owner
-    })
 
   const insertConnectedElsewhere = async (installationId: string) => {
     const organizationId = randomUUID()
@@ -701,9 +702,7 @@ describe.skipIf(!databaseUrl)("GitHub integration callback", () => {
           yield* webhooks.handle({
             event: "installation",
             deliveryId: "removed",
-            body: yield* Schema.encodeEffect(
-              Schema.fromJsonString(Schema.Unknown)
-            )({
+            body: yield* encodeJson({
               action: "deleted",
               installation: { id: fixture.installationId }
             })
@@ -760,9 +759,7 @@ describe.skipIf(!databaseUrl)("GitHub integration callback", () => {
             } satisfies RawProjectStates
           })
           yield* cache.cachedProjectStates("repo", "123", "repo", fetch)
-          const body = yield* Schema.encodeEffect(
-            Schema.fromJsonString(Schema.Unknown)
-          )({
+          const body = yield* encodeJson({
             action: "opened",
             installation: { id: "123" },
             repository: { id: "456", default_branch: "main" },

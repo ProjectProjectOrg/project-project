@@ -537,31 +537,31 @@ describe("TicketDocs epic parent persistence", () => {
   )
 })
 
+const captureActivity = <A, E>(
+  run: (
+    docs: TicketDocs.TicketDocs["Service"]
+  ) => Effect.Effect<A, E, ActivityActor>,
+  actor: ActivityActor["Service"] = ActivityActor.user("user-2")
+) => {
+  const recorded: Array<RecordedActivity> = []
+  return Effect.gen(function* () {
+    const docs = yield* TicketDocs.TicketDocs
+    yield* docs.create(project, ticketDocument("T-1"))
+    const result = yield* run(docs).pipe(
+      Effect.provideService(ActivityActor, actor)
+    )
+    return { recorded, result }
+  }).pipe(Effect.provide(testLayer(recordingTicketActivity(recorded))))
+}
+
 describe("TicketDocs activity capture", () => {
   const later = DateTime.toDate(DateTime.makeUnsafe("2026-09-08T10:00:00Z"))
-
-  const capture = <A, E>(
-    run: (
-      docs: TicketDocs.TicketDocs["Service"]
-    ) => Effect.Effect<A, E, ActivityActor>,
-    actor: ActivityActor["Service"] = ActivityActor.user("user-2")
-  ) => {
-    const recorded: Array<RecordedActivity> = []
-    return Effect.gen(function* () {
-      const docs = yield* TicketDocs.TicketDocs
-      yield* docs.create(project, ticketDocument("T-1"))
-      const result = yield* run(docs).pipe(
-        Effect.provideService(ActivityActor, actor)
-      )
-      return { recorded, result }
-    }).pipe(Effect.provide(testLayer(recordingTicketActivity(recorded))))
-  }
 
   it.effect("captures estimate-only additions, changes and removals", () =>
     Effect.gen(function* () {
       const initial: Estimate = { unit: "points", value: 3 }
       const changed: Estimate = { unit: "time", minutes: 90 }
-      const { recorded } = yield* capture((docs) =>
+      const { recorded } = yield* captureActivity((docs) =>
         Effect.gen(function* () {
           for (const estimate of [
             initial,
@@ -644,7 +644,7 @@ describe("TicketDocs activity capture", () => {
 
   it.effect("records a relation change on both tickets from one write", () =>
     Effect.gen(function* () {
-      const { recorded, result } = yield* capture((docs) =>
+      const { recorded, result } = yield* captureActivity((docs) =>
         Effect.gen(function* () {
           yield* docs.update(project, "T-1", (ticket) =>
             Effect.succeed({
@@ -704,7 +704,7 @@ describe("TicketDocs activity capture", () => {
 
   it.effect("records the diff as the acting user and stamps updatedBy", () =>
     Effect.gen(function* () {
-      const { recorded, result } = yield* capture((docs) =>
+      const { recorded, result } = yield* captureActivity((docs) =>
         docs.update(project, "T-1", (ticket) =>
           Effect.succeed({
             ...ticket,
@@ -736,7 +736,7 @@ describe("TicketDocs activity capture", () => {
 
   it.effect("keeps updatedBy for system actors", () =>
     Effect.gen(function* () {
-      const { recorded, result } = yield* capture(
+      const { recorded, result } = yield* captureActivity(
         (docs) =>
           docs.update(project, "T-1", (ticket) =>
             Effect.succeed({
@@ -759,7 +759,7 @@ describe("TicketDocs activity capture", () => {
     "records nothing for comment-region writes or unchanged tickets",
     () =>
       Effect.gen(function* () {
-        const { recorded, result } = yield* capture((docs) =>
+        const { recorded, result } = yield* captureActivity((docs) =>
           docs
             .update(project, "T-1", (ticket) =>
               Effect.succeed({
@@ -780,7 +780,7 @@ describe("TicketDocs activity capture", () => {
 
   it.effect("gives status changes their own cause in the same write", () =>
     Effect.gen(function* () {
-      const { recorded } = yield* capture((docs) =>
+      const { recorded } = yield* captureActivity((docs) =>
         docs.update(
           project,
           "T-1",
@@ -809,7 +809,7 @@ describe("TicketDocs activity capture", () => {
   it.effect("clears the flag when the ticket moves to a finished status", () =>
     Effect.gen(function* () {
       const flag = { reason: "Needs a decision", by: "user-1", at: later }
-      const { recorded, result } = yield* capture((docs) =>
+      const { recorded, result } = yield* captureActivity((docs) =>
         Effect.gen(function* () {
           yield* docs.update(project, "T-1", (ticket) =>
             Effect.succeed({ ...ticket, flag, updatedAt: later })
@@ -844,7 +844,7 @@ describe("TicketDocs activity capture", () => {
 
   it.effect("passes the cause, appends extra changes, and honours silent", () =>
     Effect.gen(function* () {
-      const { recorded } = yield* capture((docs) =>
+      const { recorded } = yield* captureActivity((docs) =>
         docs
           .update(
             project,
@@ -987,42 +987,42 @@ describe("TicketDocs activity capture", () => {
   )
 })
 
+const editTicket = (change: Partial<TicketDocs.TicketDocument>) =>
+  Effect.flatMap(TicketDocs.TicketDocs, (docs) =>
+    docs.update(project, "T-1", (ticket) =>
+      Effect.succeed({ ...ticket, ...change })
+    )
+  ).pipe(Effect.provideService(ActivityActor, ActivityActor.user("user-1")))
+
+const makeFixture = () => {
+  const attachments = makeRecordingAttachments()
+  const figmaLinks = makeRecordingFigmaLinks()
+  const indexed = new Map<string, TicketDocs.TicketDocument>()
+  const layer = testLayer(
+    passthroughTicketActivity,
+    Layer.mergeAll(
+      attachments.layer,
+      figmaLinks.layer,
+      makeFakeTicketIndex(indexed)
+    )
+  )
+  return { attachments, figmaLinks, indexed, layer }
+}
+
 describe("TicketDocs publishing", () => {
   const image = "![shot.png](/api/attachments/acme/01M86XCQF6DNXKW6G3NPABJ79H)"
   const design = "https://www.figma.com/design/FILEKEY123/Spec"
 
-  const fixture = () => {
-    const attachments = makeRecordingAttachments()
-    const figmaLinks = makeRecordingFigmaLinks()
-    const indexed = new Map<string, TicketDocs.TicketDocument>()
-    const layer = testLayer(
-      passthroughTicketActivity,
-      Layer.mergeAll(
-        attachments.layer,
-        figmaLinks.layer,
-        makeFakeTicketIndex(indexed)
-      )
-    )
-    return { attachments, figmaLinks, indexed, layer }
-  }
-
-  const edit = (change: Partial<TicketDocs.TicketDocument>) =>
-    Effect.flatMap(TicketDocs.TicketDocs, (docs) =>
-      docs.update(project, "T-1", (ticket) =>
-        Effect.succeed({ ...ticket, ...change })
-      )
-    ).pipe(Effect.provideService(ActivityActor, ActivityActor.user("user-1")))
-
   it.effect(
     "puts every saved ticket in the index and takes it out again",
     () => {
-      const { indexed, layer } = fixture()
+      const { indexed, layer } = makeFixture()
       return Effect.gen(function* () {
         const docs = yield* TicketDocs.TicketDocs
         yield* docs.create(project, ticketDocument("T-1"))
         expect(indexed.get("T-1")?.title).toBe(ticketDocument("T-1").title)
 
-        yield* edit({ title: "Renamed" })
+        yield* editTicket({ title: "Renamed" })
         expect(indexed.get("T-1")?.title).toBe("Renamed")
 
         yield* docs.restore(project, ticketDocument("T-1"))
@@ -1039,17 +1039,17 @@ describe("TicketDocs publishing", () => {
   )
 
   it.effect("updates links only when a save adds or drops one", () => {
-    const { attachments, figmaLinks, layer } = fixture()
+    const { attachments, figmaLinks, layer } = makeFixture()
     return Effect.gen(function* () {
       const docs = yield* TicketDocs.TicketDocs
       yield* docs.create(project, ticketDocument("T-1"))
-      yield* edit({ body: "No links" })
+      yield* editTicket({ body: "No links" })
       expect(attachments.calls).toEqual([])
       expect(figmaLinks.calls).toEqual([])
 
-      yield* edit({ body: `${image} ${design}` })
-      yield* edit({ title: "Renamed" })
-      yield* edit({ body: "After" })
+      yield* editTicket({ body: `${image} ${design}` })
+      yield* editTicket({ title: "Renamed" })
+      yield* editTicket({ body: "After" })
       expect(attachments.calls.map(({ body }) => body.includes(image))).toEqual(
         [true, false]
       )
@@ -1060,7 +1060,7 @@ describe("TicketDocs publishing", () => {
   })
 
   it.effect("drops a removed ticket's links", () => {
-    const { attachments, figmaLinks, layer } = fixture()
+    const { attachments, figmaLinks, layer } = makeFixture()
     return Effect.gen(function* () {
       const docs = yield* TicketDocs.TicketDocs
       yield* docs.create(project, ticketDocument("T-1"))

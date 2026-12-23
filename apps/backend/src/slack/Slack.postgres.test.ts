@@ -87,7 +87,7 @@ describe.skipIf(!databaseUrl)("Slack integration", () => {
     pool = new Pool({ connectionString: databaseUrl })
   })
   afterEach(async () => {
-    for (const run of cleanup.splice(0).reverse()) await run()
+    for (const run of cleanup.splice(0).toReversed()) await run()
   })
   afterAll(async () => {
     await pool.end()

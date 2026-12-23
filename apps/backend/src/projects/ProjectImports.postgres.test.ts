@@ -46,7 +46,7 @@ import * as Schedule from "effect/Schedule"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import { WorkflowEngine } from "effect/workflow"
-import { Pool } from "pg"
+import { Pool, type QueryResultRow } from "pg"
 import { afterAll, beforeAll, beforeEach, describe, expect } from "vitest"
 
 const databaseUrl = process.env.PROJECTPROJECT_TEST_DATABASE_URL
@@ -66,6 +66,14 @@ describe.skipIf(!databaseUrl)("project import", () => {
   const attachmentId = "01K0000000000000000000000A"
   const objects = new Map<string, Uint8Array>()
   let pool: Pool
+
+  const queryRows = <T extends QueryResultRow>(
+    text: string,
+    values: ReadonlyArray<unknown>
+  ) =>
+    Effect.promise(() => pool.query<T>(text, [...values])).pipe(
+      Effect.map((r) => r.rows)
+    )
   let root: string
 
   const connection: S3Storage.S3Connection = {
@@ -457,11 +465,7 @@ describe.skipIf(!databaseUrl)("project import", () => {
               status: "succeeded",
               destination: { slug: "moved" }
             })
-            const q = <T>(text: string, values: ReadonlyArray<unknown>) =>
-              Effect.promise(() =>
-                pool.query<T & Record<string, unknown>>(text, [...values])
-              ).pipe(Effect.map((r) => r.rows))
-            const [project] = yield* q<{
+            const [project] = yield* queryRows<{
               id: string
               published_at: Date | null
               key: string
@@ -474,7 +478,7 @@ describe.skipIf(!databaseUrl)("project import", () => {
             expect(project.key).toBe("PP")
             expect(project.next_ticket_number).toBe(3)
             expect(
-              yield* q(
+              yield* queryRows(
                 "SELECT ticket_id, kind, target FROM project_import_reference WHERE project_id = $1 ORDER BY kind",
                 [project.id]
               )
@@ -487,19 +491,19 @@ describe.skipIf(!databaseUrl)("project import", () => {
               { ticket_id: "PP-1", kind: "ticket", target: "OLD-99" }
             ])
             expect(
-              yield* q(
+              yield* queryRows(
                 "SELECT references_scanned FROM project_import WHERE id = $1",
                 [uploaded.id]
               )
             ).toEqual([{ references_scanned: true }])
             expect(
-              yield* q(
+              yield* queryRows(
                 "SELECT sprint_id FROM ticket_index WHERE project_id = $1 AND ticket_id = 'PP-1'",
                 [project.id]
               )
             ).toEqual([{ sprint_id: "G-1" }])
             expect(
-              yield* q<{ key: string; current: boolean }>(
+              yield* queryRows<{ key: string; current: boolean }>(
                 "SELECT key, current FROM project_key WHERE project_id = $1 ORDER BY key",
                 [project.id]
               )
@@ -509,7 +513,7 @@ describe.skipIf(!databaseUrl)("project import", () => {
               { key: "T", current: false }
             ])
             expect(
-              yield* q<{ ticket_id: string; due: string | null }>(
+              yield* queryRows<{ ticket_id: string; due: string | null }>(
                 "SELECT ticket_id, due::text FROM ticket_index WHERE project_id = $1 ORDER BY ticket_id",
                 [project.id]
               )
@@ -518,7 +522,7 @@ describe.skipIf(!databaseUrl)("project import", () => {
               { ticket_id: "PP-2", due: "2027-02-12" }
             ])
             expect(
-              yield* q<{ user_id: string; role_id: string }>(
+              yield* queryRows<{ user_id: string; role_id: string }>(
                 "SELECT user_id, role_id FROM project_member WHERE project_id = $1 ORDER BY user_id",
                 [project.id]
               )
@@ -529,7 +533,7 @@ describe.skipIf(!databaseUrl)("project import", () => {
               ].toSorted((a, b) => a.user_id.localeCompare(b.user_id))
             )
             expect(
-              yield* q(
+              yield* queryRows(
                 "SELECT author_kind, imported_name, imported_source, imported_id, origin FROM comment_index WHERE project_id = $1",
                 [project.id]
               )
@@ -543,7 +547,7 @@ describe.skipIf(!databaseUrl)("project import", () => {
               }
             ])
             expect(
-              yield* q(
+              yield* queryRows(
                 "SELECT actor_kind, imported_name, ticket_id FROM ticket_activity WHERE project_id = $1",
                 [project.id]
               )
@@ -554,7 +558,7 @@ describe.skipIf(!databaseUrl)("project import", () => {
                 ticket_id: "PP-1"
               }
             ])
-            const [attachment] = yield* q<{
+            const [attachment] = yield* queryRows<{
               id: string
               status: string
               object_key: string
@@ -908,7 +912,7 @@ describe.skipIf(!databaseUrl)("project import", () => {
             }),
             Effect.timeout("2 seconds")
           )
-          const id = staged[0]!.split("/imports/")[1]!.split("/")[0]!
+          const id = staged[0].split("/imports/")[1].split("/")[0]
           yield* imports.cancel(id).pipe(asImporter)
           yield* Deferred.succeed(finish, undefined)
           expect(yield* Effect.flip(Fiber.join(upload))).toMatchObject({

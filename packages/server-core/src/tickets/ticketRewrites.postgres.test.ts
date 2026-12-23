@@ -38,6 +38,61 @@ const tagName = Schema.decodeSync(TagName)
 const label = Schema.decodeSync(StatusLabel)
 const statusSlug = Schema.decodeSync(StatusSlug)
 
+const makeFixture = () => {
+  const docs = makeFakeTicketDocs([])
+  const indexed = new Map(docs.documents)
+  const before = makeTicketDocument("T-1")
+  const put = (document: typeof before) => {
+    docs.documents.set(document.id, document)
+    indexed.set(document.id, document)
+  }
+  put(
+    makeTicketDocument("T-1", {
+      tags: [tagName("core"), tagName("ui")],
+      status: ticketStatus("in_review")
+    })
+  )
+  put(makeTicketDocument("T-2", { tags: [tagName("ui")] }))
+  indexed.set(
+    "T-9",
+    makeTicketDocument("T-9", {
+      tags: [tagName("core")],
+      status: ticketStatus("in_review")
+    })
+  )
+  const activity: Array<
+    readonly [string, TicketDocs.TicketActivityOptions | undefined]
+  > = []
+  const recordingDocs = Layer.succeed(TicketDocs.TicketDocs, {
+    ...docs.service,
+    update: (project, ticketId, transform, options) =>
+      docs.service
+        .update(project, ticketId, transform, options)
+        .pipe(
+          Effect.tap(() =>
+            Effect.sync(() => activity.push([ticketId, options]))
+          )
+        )
+  })
+  const index = makeFakeTicketIndex(indexed)
+  const db = DbLive.pipe(
+    Layer.provide(PgClient.layer({ url: Redacted.make(databaseUrl ?? "") }))
+  )
+  const layer = Layer.mergeAll(Tags.layer, ProjectStatuses.layer).pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        makeTicketsLayer("T", recordingDocs, { ticketIndex: index }),
+        recordingDocs,
+        index,
+        TicketDocumentLock.layer,
+        db
+      )
+    ),
+    Layer.orDie
+  )
+  return { documents: docs.documents, activity, before, layer }
+}
+
 describe.skipIf(!databaseUrl)("tag and status rewrites", () => {
   const id = randomUUID()
   const scope = projectScope("member", "pm", {
@@ -95,61 +150,6 @@ describe.skipIf(!databaseUrl)("tag and status rewrites", () => {
       )
     })
 
-  const fixture = () => {
-    const docs = makeFakeTicketDocs([])
-    const indexed = new Map(docs.documents)
-    const before = makeTicketDocument("T-1")
-    const put = (document: typeof before) => {
-      docs.documents.set(document.id, document)
-      indexed.set(document.id, document)
-    }
-    put(
-      makeTicketDocument("T-1", {
-        tags: [tagName("core"), tagName("ui")],
-        status: ticketStatus("in_review")
-      })
-    )
-    put(makeTicketDocument("T-2", { tags: [tagName("ui")] }))
-    indexed.set(
-      "T-9",
-      makeTicketDocument("T-9", {
-        tags: [tagName("core")],
-        status: ticketStatus("in_review")
-      })
-    )
-    const activity: Array<
-      readonly [string, TicketDocs.TicketActivityOptions | undefined]
-    > = []
-    const recordingDocs = Layer.succeed(TicketDocs.TicketDocs, {
-      ...docs.service,
-      update: (project, ticketId, transform, options) =>
-        docs.service
-          .update(project, ticketId, transform, options)
-          .pipe(
-            Effect.tap(() =>
-              Effect.sync(() => activity.push([ticketId, options]))
-            )
-          )
-    })
-    const index = makeFakeTicketIndex(indexed)
-    const db = DbLive.pipe(
-      Layer.provide(PgClient.layer({ url: Redacted.make(databaseUrl ?? "") }))
-    )
-    const layer = Layer.mergeAll(Tags.layer, ProjectStatuses.layer).pipe(
-      Layer.provide(
-        Layer.mergeAll(
-          makeTicketsLayer("T", recordingDocs, { ticketIndex: index }),
-          recordingDocs,
-          index,
-          TicketDocumentLock.layer,
-          db
-        )
-      ),
-      Layer.orDie
-    )
-    return { documents: docs.documents, activity, before, layer }
-  }
-
   const run = <A, E>(
     layer: Layer.Layer<Tags.Tags | ProjectStatuses.ProjectStatuses>,
     effect: Effect.Effect<
@@ -168,7 +168,7 @@ describe.skipIf(!databaseUrl)("tag and status rewrites", () => {
   it.effect(
     "renaming a tag renames it on the tickets that have it, silently, and skips a ticket whose file is gone",
     () => {
-      const { documents, activity, before, layer } = fixture()
+      const { documents, activity, before, layer } = makeFixture()
       return run(
         layer,
         Effect.gen(function* () {
@@ -188,7 +188,7 @@ describe.skipIf(!databaseUrl)("tag and status rewrites", () => {
   it.effect(
     "removing a tag takes it off the tickets that have it and records why",
     () => {
-      const { documents, activity, layer } = fixture()
+      const { documents, activity, layer } = makeFixture()
       return run(
         layer,
         Effect.gen(function* () {
@@ -209,7 +209,7 @@ describe.skipIf(!databaseUrl)("tag and status rewrites", () => {
   it.effect(
     "renaming a status moves its tickets to the new slug silently and skips a ticket whose file is gone",
     () => {
-      const { documents, activity, layer } = fixture()
+      const { documents, activity, layer } = makeFixture()
       return run(
         layer,
         Effect.gen(function* () {
@@ -230,7 +230,7 @@ describe.skipIf(!databaseUrl)("tag and status rewrites", () => {
   it.effect(
     "removing a status moves its tickets to the chosen status and records why",
     () => {
-      const { documents, activity, layer } = fixture()
+      const { documents, activity, layer } = makeFixture()
       return run(
         layer,
         Effect.gen(function* () {

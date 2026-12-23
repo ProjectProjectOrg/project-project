@@ -29,7 +29,7 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
-import pg from "pg"
+import { Client } from "pg"
 import { describe, expect } from "vitest"
 
 import { projectScope } from "../access/testing"
@@ -52,7 +52,6 @@ import * as TicketDocs from "./TicketDocs"
 import * as TicketIndex from "./TicketIndex"
 import * as TicketIndexMaintenance from "./TicketIndexMaintenance"
 
-const { Client } = pg
 const databaseUrl = process.env.PROJECTPROJECT_TEST_DATABASE_URL
 
 if (databaseUrl) {
@@ -146,7 +145,7 @@ const StackRebuildTestLayer = TicketIndexServices.layer.pipe(
   Layer.provide(DatabaseLive)
 )
 
-const withClient = <A>(use: (client: pg.Client) => Promise<A>) =>
+const withClient = <A>(use: (client: Client) => Promise<A>) =>
   Effect.tryPromise(async () => {
     const client = new Client({ connectionString: databaseUrl })
     await client.connect()
@@ -175,6 +174,31 @@ const seedRebuildProject = Effect.gen(function* () {
     )
   )
   return organizationId
+})
+
+const inDays = (days: number) =>
+  DateTime.formatIsoDateUtc(DateTime.add(DateTime.nowUnsafe(), { days }))
+
+const idsOf = (list: ReadonlyArray<{ readonly id: string }>) =>
+  list.map((ticket) => ticket.id)
+
+const summarize = (sections: TicketIndex.TicketIndexSections) =>
+  Object.fromEntries(
+    [...sections].map(([key, section]) => [
+      key,
+      {
+        ...section.counts,
+        ids: section.entries.map(({ entry }) => entry.id)
+      }
+    ])
+  )
+
+const ticketIds = (matches: ReadonlyArray<Readonly<{ ticketId: string }>>) =>
+  matches.map((match) => match.ticketId).toSorted()
+
+const sprintSection = (id: string) => ({
+  key: id,
+  members: { sprints: [id], tickets: [], outsideSprints: null }
 })
 
 describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
@@ -227,25 +251,22 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
         const organizationId = yield* seedRebuildProject
         const index = yield* TicketIndex.TicketIndex
         const project = yield* index.projectFor(organizationId, organizationId)
-        const sprintOf = { "T-1": "G-1", "T-2": "G-2", "T-4": "G-9" } as const
+        const sprintOf = new Map([
+          ["T-1", GroupId.make("G-1")],
+          ["T-2", GroupId.make("G-2")],
+          ["T-4", GroupId.make("G-9")]
+        ])
         yield* Effect.forEach(
           ["T-1", "T-2", "T-3", "T-4"],
           (id) =>
             index.upsertTicket(
               project,
               indexedDocument(id, {
-                sprint:
-                  id in sprintOf
-                    ? GroupId.make(sprintOf[id as keyof typeof sprintOf])
-                    : undefined
+                sprint: sprintOf.get(id)
               })
             ),
           { discard: true }
         )
-        const sprint = (id: string) => ({
-          key: id,
-          members: { sprints: [id], tickets: [], outsideSprints: null }
-        })
 
         const sections = yield* index.querySections(
           project,
@@ -253,7 +274,11 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
           {
             viewerId: "viewer",
             limit: 10,
-            sections: [sprint("G-1"), { key: "ungrouped" }, sprint("G-2")]
+            sections: [
+              sprintSection("G-1"),
+              { key: "ungrouped" },
+              sprintSection("G-2")
+            ]
           }
         )
 
@@ -419,7 +444,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
         expect(
           rows
             .map(({ id, title }) => [id, title])
-            .sort((a, b) => a[0].localeCompare(b[0]))
+            .toSorted((a, b) => a[0].localeCompare(b[0]))
         ).toEqual([
           ["T-41", "Newer"],
           ["T-42", "Created"]
@@ -722,9 +747,6 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
         )
         const repoA = { repoId: "repo-a", isDefault: true }
         const repoB = { repoId: "repo-b", isDefault: false }
-        const ticketIds = (
-          matches: ReadonlyArray<Readonly<{ ticketId: string }>>
-        ) => matches.map((match) => match.ticketId).toSorted()
 
         expect(
           ticketIds(
@@ -1578,17 +1600,6 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
         byStatus: { todo: 1, in_progress: 1 }
       })
 
-      const summarize = (sections: TicketIndex.TicketIndexSections) =>
-        Object.fromEntries(
-          [...sections].map(([key, section]) => [
-            key,
-            {
-              ...section.counts,
-              ids: section.entries.map(({ entry }) => entry.id)
-            }
-          ])
-        )
-
       const titleSort = { key: "title", dir: "asc" } as const
       const byStatus = yield* index.querySections(
         project,
@@ -2203,8 +2214,6 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
               { viewerId: "viewer", limit: 10 }
             )
             .pipe(Effect.map((rows) => rows.map(({ entry }) => entry.id)))
-        const ids = (list: ReadonlyArray<{ readonly id: string }>) =>
-          list.map((ticket) => ticket.id)
 
         expect(yield* blocked(true)).toEqual(["T-1"])
         expect(yield* blocked(false)).toEqual(["T-2", "T-3", "T-5", "T-7"])
@@ -2230,11 +2239,11 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
         expect(t5?.relatedCount).toBe(1)
 
         const relations = yield* index.relationsOf(project, "T-1")
-        expect(ids(relations.blockedBy)).toEqual(["T-2", "T-3", "T-4"])
-        expect(ids(relations.related)).toEqual(["T-5"])
-        expect(ids(relations.duplicates)).toEqual(["T-6"])
+        expect(idsOf(relations.blockedBy)).toEqual(["T-2", "T-3", "T-4"])
+        expect(idsOf(relations.related)).toEqual(["T-5"])
+        expect(idsOf(relations.duplicates)).toEqual(["T-6"])
         expect(
-          ids((yield* index.relationsOf(project, "T-2")).blocking)
+          idsOf((yield* index.relationsOf(project, "T-2")).blocking)
         ).toEqual(["T-1"])
         expect((yield* index.relationsOf(project, "T-7")).blockedBy).toEqual([])
 
@@ -2485,7 +2494,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
             )
           }
 
-          const byOrderKey = [...orderKeys].sort((a, b) =>
+          const byOrderKey = orderKeys.toSorted((a, b) =>
             a < b ? -1 : a > b ? 1 : 0
           )
           expect(orderKeys).toEqual(
@@ -2668,10 +2677,6 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
 
         const index = yield* TicketIndex.TicketIndex
         const project = yield* index.projectFor(name, name)
-        const inDays = (days: number) =>
-          DateTime.formatIsoDateUtc(
-            DateTime.add(DateTime.nowUnsafe(), { days })
-          )
         yield* Effect.forEach(
           [
             indexedDocument("T-1", { due: inDays(7) }),
@@ -2884,8 +2889,8 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
         "T-2"
       ])
 
-      const byCodePoint = [...documents]
-        .sort((a, b) => {
+      const byCodePoint = documents
+        .toSorted((a, b) => {
           const left = a.title.toLowerCase()
           const right = b.title.toLowerCase()
           return left < right ? -1 : left > right ? 1 : 0
@@ -3018,6 +3023,71 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
   )
 })
 
+const sortedById = <A extends Readonly<{ id: string }>>(
+  entries: ReadonlyArray<A>
+) => entries.toSorted((a, b) => a.id.localeCompare(b.id))
+
+const seedStatusProject = (ranks: Readonly<Record<string, string>> = {}) =>
+  Effect.gen(function* () {
+    const organizationId = `neighbors-${randomUUID()}`
+    const projectId = randomUUID()
+    const viewerId = `neighbors-viewer-${randomUUID()}`
+    yield* withClient(async (client) => {
+      await client.query(
+        "insert into organization (id, name, slug, created_at) values ($1, $1, $1, now())",
+        [organizationId]
+      )
+      await client.query(
+        "insert into project_index (id, slug, organization_id, key, name, icon, color, created_by, created_at) values ($1, $2, $2, 'T', 'Test', 'folder', 'blue', 'test-user', now())",
+        [projectId, organizationId]
+      )
+      await client.query(
+        `insert into "user" (id, name, email, created_at, updated_at)
+         values ($1, 'Viewer', $2, now(), now())`,
+        [viewerId, `${viewerId}@example.com`]
+      )
+      await client.query(
+        `insert into project_status (project_id, slug, label, icon, color, phase, order_key, created_by)
+         values ($1, 'in_progress', 'In progress', 'Circle', '#e0a03b', 'started', 'a1', $2),
+                ($1, 'todo', 'Todo', 'Circle', '#a3a3a3', 'unstarted', 'a0', $2)`,
+        [projectId, viewerId]
+      )
+    })
+    yield* Effect.addFinalizer(() =>
+      withClient(async (client) => {
+        await client.query("delete from organization where id = $1", [
+          organizationId
+        ])
+        await client.query('delete from "user" where id = $1', [viewerId])
+      })
+    )
+    const index = yield* TicketIndex.TicketIndex
+    const project = yield* index.projectFor(organizationId, organizationId)
+    yield* Effect.forEach(
+      [
+        indexedDocument("T-1", { status: ticketStatus("in_progress") }),
+        indexedDocument("T-2", { status: ticketStatus("todo") }),
+        indexedDocument("T-3", { status: ticketStatus("todo") }),
+        indexedDocument("T-4", { status: ticketStatus("in_progress") })
+      ],
+      (document) =>
+        index.upsertTicket(project, {
+          ...document,
+          rank: TicketRank.make(ranks[document.id] ?? "a0")
+        })
+    )
+    return { index, project }
+  })
+
+const projectEntryIds = (
+  rows: ReadonlyArray<{
+    entry: { id: string }
+    project: { slug: string }
+  }>
+) => rows.map(({ project, entry }) => `${project.slug}:${entry.id}`)
+
+const dateAt = (iso: string) => DateTime.toDate(DateTime.makeUnsafe(iso))
+
 describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
   it.effect(
     "finds a viewer's assigned and touched tickets across projects",
@@ -3072,14 +3142,13 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
           [alphaSlug, betaSlug, hiddenSlug],
           (slug) => index.projectFor(orgSlug, slug)
         )
-        const at = (iso: string) => DateTime.toDate(DateTime.makeUnsafe(iso))
         yield* Effect.forEach(
           [
             [
               alpha,
               indexedDocument("AL-1", {
                 assignees: [viewerId],
-                updatedAt: at("2026-03-05T00:00:00.000Z")
+                updatedAt: dateAt("2026-03-05T00:00:00.000Z")
               })
             ],
             [
@@ -3087,22 +3156,22 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
               indexedDocument("AL-2", {
                 status: ticketStatus("done"),
                 assignees: [viewerId],
-                updatedAt: at("2026-02-01T00:00:00.000Z")
+                updatedAt: dateAt("2026-02-01T00:00:00.000Z")
               })
             ],
             [
               alpha,
               indexedDocument("AL-3", {
                 createdBy: viewerId,
-                updatedAt: at("2026-03-02T00:00:00.000Z")
+                updatedAt: dateAt("2026-03-02T00:00:00.000Z")
               })
             ],
             [
               alpha,
               indexedDocument("AL-4", {
                 assignees: [viewerId],
-                archivedAt: at("2026-03-01T00:00:00.000Z"),
-                updatedAt: at("2026-03-06T00:00:00.000Z")
+                archivedAt: dateAt("2026-03-01T00:00:00.000Z"),
+                updatedAt: dateAt("2026-03-06T00:00:00.000Z")
               })
             ],
             [
@@ -3110,26 +3179,26 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
               indexedDocument("BE-1", {
                 status: ticketStatus("done"),
                 assignees: ["someone-else", viewerId],
-                updatedAt: at("2026-03-04T00:00:00.000Z")
+                updatedAt: dateAt("2026-03-04T00:00:00.000Z")
               })
             ],
             [
               beta,
               indexedDocument("BE-2", {
-                updatedAt: at("2026-03-03T00:00:00.000Z")
+                updatedAt: dateAt("2026-03-03T00:00:00.000Z")
               })
             ],
             [
               beta,
               indexedDocument("BE-3", {
-                updatedAt: at("2026-03-07T00:00:00.000Z")
+                updatedAt: dateAt("2026-03-07T00:00:00.000Z")
               })
             ],
             [
               hidden,
               indexedDocument("HI-1", {
                 assignees: [viewerId],
-                updatedAt: at("2026-03-08T00:00:00.000Z")
+                updatedAt: dateAt("2026-03-08T00:00:00.000Z")
               })
             ]
           ] as const,
@@ -3148,50 +3217,46 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
           betaSlug,
           "not-a-project"
         ])
-        expect(visible.map((project) => project.slug).sort()).toEqual(
-          [alphaSlug, betaSlug].sort()
+        expect(visible.map((project) => project.slug).toSorted()).toEqual(
+          [alphaSlug, betaSlug].toSorted()
         )
-
-        const idsOf = (
-          rows: ReadonlyArray<{
-            entry: { id: string }
-            project: { slug: string }
-          }>
-        ) => rows.map(({ project, entry }) => `${project.slug}:${entry.id}`)
 
         const assigned = yield* index.assignedTo(visible, {
           viewerId,
-          doneAfter: at("2026-03-01T00:00:00.000Z"),
+          doneAfter: dateAt("2026-03-01T00:00:00.000Z"),
           limit: 10
         })
-        expect(idsOf(assigned)).toEqual([
+        expect(projectEntryIds(assigned)).toEqual([
           `${alphaSlug}:AL-1`,
           `${betaSlug}:BE-1`
         ])
 
         const firstPage = yield* index.assignedTo(visible, {
           viewerId,
-          doneAfter: at("2026-01-01T00:00:00.000Z"),
+          doneAfter: dateAt("2026-01-01T00:00:00.000Z"),
           limit: 1
         })
-        expect(idsOf(firstPage)).toEqual([`${alphaSlug}:AL-1`])
+        expect(projectEntryIds(firstPage)).toEqual([`${alphaSlug}:AL-1`])
         const rest = yield* index.assignedTo(visible, {
           viewerId,
-          doneAfter: at("2026-01-01T00:00:00.000Z"),
+          doneAfter: dateAt("2026-01-01T00:00:00.000Z"),
           cursor: encodeCursor({
             id: firstPage[0].entry.id,
             sort: firstPage[0].sortValue
           }),
           limit: 10
         })
-        expect(idsOf(rest)).toEqual([`${betaSlug}:BE-1`, `${alphaSlug}:AL-2`])
+        expect(projectEntryIds(rest)).toEqual([
+          `${betaSlug}:BE-1`,
+          `${alphaSlug}:AL-2`
+        ])
 
         const touched = yield* index.touchedBy(visible, {
           viewerId,
           gitProjectIds: [],
           limit: 10
         })
-        expect(idsOf(touched)).toEqual([
+        expect(projectEntryIds(touched)).toEqual([
           `${betaSlug}:BE-2`,
           `${alphaSlug}:AL-3`,
           `${alphaSlug}:AL-1`,
@@ -3220,7 +3285,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
           gitProjectIds: [],
           limit: 10
         })
-        expect(idsOf(withoutGit)).toEqual([
+        expect(projectEntryIds(withoutGit)).toEqual([
           `${alphaSlug}:AL-2`,
           `${betaSlug}:BE-2`,
           `${alphaSlug}:AL-3`,
@@ -3243,7 +3308,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
           gitProjectIds: [beta.projectId],
           limit: 10
         })
-        expect(idsOf(withGit).slice(0, 2)).toEqual([
+        expect(projectEntryIds(withGit).slice(0, 2)).toEqual([
           `${betaSlug}:BE-1`,
           `${alphaSlug}:AL-2`
         ])
@@ -3255,7 +3320,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
 
         const allTime = {
           viewerId,
-          doneAfter: at("2026-01-01T00:00:00.000Z")
+          doneAfter: dateAt("2026-01-01T00:00:00.000Z")
         }
         const statusCounts = yield* index.countAssignedByStatus(
           visible,
@@ -3295,7 +3360,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
         )
 
         expect(
-          idsOf(
+          projectEntryIds(
             yield* index.assignedTo(visible, {
               viewerId,
               doneAfter: null,
@@ -3306,7 +3371,9 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
 
         const searched = { ...allTime, q: "al-2" }
         expect(
-          idsOf(yield* index.assignedTo(visible, { ...searched, limit: 10 }))
+          projectEntryIds(
+            yield* index.assignedTo(visible, { ...searched, limit: 10 })
+          )
         ).toEqual([`${alphaSlug}:AL-2`])
         expect(
           (yield* index.countAssignedByStatus(visible, searched)).map(
@@ -3332,7 +3399,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
         expect(
           yield* index.assignedTo([], {
             viewerId,
-            doneAfter: at("2026-01-01T00:00:00.000Z"),
+            doneAfter: dateAt("2026-01-01T00:00:00.000Z"),
             limit: 10
           })
         ).toEqual([])
@@ -3351,22 +3418,22 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
             indexedDocument("AL-5", {
               status: ticketStatus("wont_do"),
               assignees: [viewerId],
-              updatedAt: at("2026-02-15T00:00:00.000Z")
+              updatedAt: dateAt("2026-02-15T00:00:00.000Z")
             }),
             indexedDocument("AL-6", {
               status: ticketStatus("review"),
               assignees: [viewerId],
-              updatedAt: at("2026-02-16T00:00:00.000Z")
+              updatedAt: dateAt("2026-02-16T00:00:00.000Z")
             })
           ],
           (document) => index.upsertTicket(alpha, document)
         )
         const withPhases = yield* index.assignedTo(visible, {
           viewerId,
-          doneAfter: at("2026-03-01T00:00:00.000Z"),
+          doneAfter: dateAt("2026-03-01T00:00:00.000Z"),
           limit: 10
         })
-        expect(idsOf(withPhases)).toEqual([
+        expect(projectEntryIds(withPhases)).toEqual([
           `${alphaSlug}:AL-1`,
           `${betaSlug}:BE-1`,
           `${alphaSlug}:AL-6`
@@ -3374,62 +3441,8 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
       }).pipe(Effect.provide(TestLayer))
   )
   describe("sequence", () => {
-    const seedStatusProject = (ranks: Readonly<Record<string, string>> = {}) =>
-      Effect.gen(function* () {
-        const organizationId = `neighbors-${randomUUID()}`
-        const projectId = randomUUID()
-        const viewerId = `neighbors-viewer-${randomUUID()}`
-        yield* withClient(async (client) => {
-          await client.query(
-            "insert into organization (id, name, slug, created_at) values ($1, $1, $1, now())",
-            [organizationId]
-          )
-          await client.query(
-            "insert into project_index (id, slug, organization_id, key, name, icon, color, created_by, created_at) values ($1, $2, $2, 'T', 'Test', 'folder', 'blue', 'test-user', now())",
-            [projectId, organizationId]
-          )
-          await client.query(
-            `insert into "user" (id, name, email, created_at, updated_at)
-             values ($1, 'Viewer', $2, now(), now())`,
-            [viewerId, `${viewerId}@example.com`]
-          )
-          await client.query(
-            `insert into project_status (project_id, slug, label, icon, color, phase, order_key, created_by)
-             values ($1, 'in_progress', 'In progress', 'Circle', '#e0a03b', 'started', 'a1', $2),
-                    ($1, 'todo', 'Todo', 'Circle', '#a3a3a3', 'unstarted', 'a0', $2)`,
-            [projectId, viewerId]
-          )
-        })
-        yield* Effect.addFinalizer(() =>
-          withClient(async (client) => {
-            await client.query("delete from organization where id = $1", [
-              organizationId
-            ])
-            await client.query('delete from "user" where id = $1', [viewerId])
-          })
-        )
-        const index = yield* TicketIndex.TicketIndex
-        const project = yield* index.projectFor(organizationId, organizationId)
-        yield* Effect.forEach(
-          [
-            indexedDocument("T-1", { status: ticketStatus("in_progress") }),
-            indexedDocument("T-2", { status: ticketStatus("todo") }),
-            indexedDocument("T-3", { status: ticketStatus("todo") }),
-            indexedDocument("T-4", { status: ticketStatus("in_progress") })
-          ],
-          (document) =>
-            index.upsertTicket(project, {
-              ...document,
-              rank: TicketRank.make(ranks[document.id] ?? "a0")
-            })
-        )
-        return { index, project }
-      })
-
     const byId = { sort: { key: "id", dir: "asc" } } as const
     const sortById = { sort: byId.sort }
-    const ids = (tickets: ReadonlyArray<Readonly<{ id: string }>>) =>
-      tickets.map((ticket) => ticket.id)
 
     it.effect(
       "orders status sections in status order, then the view's sort",
@@ -3466,7 +3479,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
           }),
           within: sortById
         })
-        expect(ids(found)).toEqual(["T-3", "T-1", "T-2", "T-4"])
+        expect(idsOf(found)).toEqual(["T-3", "T-1", "T-2", "T-4"])
       }).pipe(Effect.provide(TestLayer))
     )
 
@@ -3483,7 +3496,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
             sections: TicketIndex.TicketIndexSectionOrder.status(),
             within: { sort: { key: "manual", dir: "asc" } }
           })
-          expect(ids(found)).toEqual(["T-2", "T-3", "T-4", "T-1"])
+          expect(idsOf(found)).toEqual(["T-2", "T-3", "T-4", "T-1"])
         }).pipe(Effect.provide(TestLayer))
     )
 
@@ -3520,8 +3533,8 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
                 }
               }
             )
-          expect(ids(yield* find())).toEqual(["T-2", "T-3", "T-1", "T-4"])
-          expect(ids(yield* find([ticketStatus("todo")]))).toEqual([
+          expect(idsOf(yield* find())).toEqual(["T-2", "T-3", "T-1", "T-4"])
+          expect(idsOf(yield* find([ticketStatus("todo")]))).toEqual([
             "T-5",
             "T-2",
             "T-3"
@@ -3577,7 +3590,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
             within: sortById
           }
         )
-        expect(ids(found)).toEqual(["T-2", "T-3"])
+        expect(idsOf(found)).toEqual(["T-2", "T-3"])
       }).pipe(Effect.provide(TestLayer))
     )
   })
@@ -3719,7 +3732,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
 
       expect(yield* index.archivedIds(project)).toEqual(["T-3"])
       const titles = yield* index.titles(project)
-      expect([...titles].sort((a, b) => a.id.localeCompare(b.id))).toEqual([
+      expect(titles.toSorted((a, b) => a.id.localeCompare(b.id))).toEqual([
         { id: "T-1", title: "Typed", status: "done", type: "bug" },
         { id: "T-2", title: "Untyped", status: "todo", type: null }
       ])
@@ -3859,11 +3872,8 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
         (document) => index.upsertTicket(project, document)
       )
 
-      const byId = <A extends Readonly<{ id: string }>>(
-        entries: ReadonlyArray<A>
-      ) => [...entries].sort((a, b) => a.id.localeCompare(b.id))
-      const full = byId(yield* index.list(project))
-      const git = byId(yield* index.gitEntries(project))
+      const full = sortedById(yield* index.list(project))
+      const git = sortedById(yield* index.gitEntries(project))
       expect(git).toEqual(
         full.map(
           ({

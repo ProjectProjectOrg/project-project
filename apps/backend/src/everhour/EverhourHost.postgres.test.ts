@@ -105,7 +105,7 @@ describe.skipIf(!databaseUrl)("Everhour backend composition", () => {
           )
           await pool.query(
             "insert into project_integration_link (id,project_id,organization_id,organization_integration_id,provider,status) values ($1,$2,$3,$4,'everhour','active')",
-            [linkId, projectId, orgId, integration.rows[0]!.id]
+            [linkId, projectId, orgId, integration.rows[0].id]
           )
           await pool.query(
             "insert into project_everhour_integration (project_integration_link_id,organization_id,status,everhour_project_id,everhour_project_name) values ($1,$2,'active','ev:project','Website')",

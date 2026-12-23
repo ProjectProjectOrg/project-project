@@ -376,8 +376,9 @@ export const makeSprintGroups = (
           Effect.gen(function* () {
             const file = files.get(sprintId)
             if (file === undefined) return yield* new NotFound()
-            if (file.completedAt !== null)
-              return yield* new SprintCompletedImmutable()
+            return yield* file.completedAt === null
+              ? Effect.void
+              : new SprintCompletedImmutable()
           }),
         { discard: true }
       ),
@@ -831,11 +832,11 @@ export const makeFakeTicketIndex = (
     list: (_project, ticketIds) =>
       Effect.sync(() => {
         const wanted = ticketIds === undefined ? null : new Set(ticketIds)
-        return [...documents.values()]
-          .filter((document) => wanted === null || wanted.has(document.id))
-          .map((document) =>
-            entryFromDocument(document, (id) => documents.get(id))
-          )
+        return [...documents.values()].flatMap((document) =>
+          wanted === null || wanted.has(document.id)
+            ? [entryFromDocument(document, (id) => documents.get(id))]
+            : []
+        )
       }),
     archivedIds: () =>
       Effect.sync(() =>
@@ -845,14 +846,18 @@ export const makeFakeTicketIndex = (
       ),
     titles: () =>
       Effect.sync(() =>
-        [...documents.values()]
-          .filter((document) => document.archivedAt === undefined)
-          .map(({ id, title, status, type }) => ({
-            id,
-            title,
-            status,
-            type: type ?? null
-          }))
+        [...documents.values()].flatMap((document) =>
+          document.archivedAt === undefined
+            ? [
+                {
+                  id: document.id,
+                  title: document.title,
+                  status: document.status,
+                  type: document.type ?? null
+                }
+              ]
+            : []
+        )
       ),
     query: (_project, query, options) =>
       Effect.sync(() => {
@@ -960,15 +965,15 @@ export const makeFakeTicketIndex = (
       }),
     findTicketIdsByTag: (_project, tag) =>
       Effect.sync(() =>
-        [...documents.values()]
-          .filter((document) => document.tags.some((t) => t === tag))
-          .map((document) => document.id)
+        [...documents.values()].flatMap((document) =>
+          document.tags.some((t) => t === tag) ? [document.id] : []
+        )
       ),
     findTicketIdsByStatus: (_project, status) =>
       Effect.sync(() =>
-        [...documents.values()]
-          .filter((document) => document.status === status)
-          .map((document) => document.id)
+        [...documents.values()].flatMap((document) =>
+          document.status === status ? [document.id] : []
+        )
       ),
     findTicketsByBranch: (projectId, repository, branch) =>
       Effect.sync(() =>

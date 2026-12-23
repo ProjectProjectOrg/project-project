@@ -208,9 +208,11 @@ function makeFakeDocs(initial?: {
       Effect.sync(() => {
         const requested =
           requestedIds === undefined ? null : new Set(requestedIds)
-        return [...ticketsById.values()]
-          .filter((ticket) => requested === null || requested.has(ticket.id))
-          .map((ticket) => entryFromDocument(ticket))
+        return [...ticketsById.values()].flatMap((ticket) =>
+          requested === null || requested.has(ticket.id)
+            ? [entryFromDocument(ticket)]
+            : []
+        )
       }),
     gitEntries: () =>
       Effect.die(new Error("unexpected TicketIndex.gitEntries")),
@@ -1132,7 +1134,7 @@ it.effect("addTickets serializes concurrent calls on the same project", () =>
       { concurrency: "unbounded" }
     )
     const after = yield* groups.get(sprint.id)
-    expect([...after.tickets].sort()).toEqual(["T-1", "T-2", "T-3"])
+    expect(after.tickets.toSorted()).toEqual(["T-1", "T-2", "T-3"])
   }).pipe(
     Effect.provide(
       makeGroupsLayer({ ticketIds: ["T-1", "T-2", "T-3"] }, { role: "pm" })
@@ -1176,7 +1178,7 @@ it.effect("removeTickets serializes with concurrent addTickets", () =>
       { concurrency: "unbounded" }
     )
     const after = yield* groups.get(sprint.id)
-    expect([...after.tickets].sort()).toEqual(["T-2", "T-3"])
+    expect(after.tickets.toSorted()).toEqual(["T-2", "T-3"])
   }).pipe(
     Effect.provide(
       makeGroupsLayer({ ticketIds: ["T-1", "T-2", "T-3"] }, { role: "pm" })

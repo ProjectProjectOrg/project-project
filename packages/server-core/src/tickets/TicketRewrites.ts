@@ -89,6 +89,16 @@ export class TicketRewrites extends Context.Service<
   }>
 >()("@pp/server-core/tickets/TicketRewrites") {}
 
+const skipUnreadable = (
+  effect: Effect.Effect<boolean, TicketReadError, ActivityActor>
+) =>
+  effect.pipe(
+    Effect.catchTags({
+      NotFound: () => Effect.succeed(false),
+      MalformedTicketDocument: () => Effect.succeed(false)
+    })
+  )
+
 const make = Effect.gen(function* () {
   const db = yield* Db
   const ticketDocs = yield* TicketDocs.TicketDocs
@@ -172,16 +182,6 @@ const make = Effect.gen(function* () {
       reason === "renamed" ? { silent: true } : { cause: "status_removed" }
     )
   })
-
-  const skipUnreadable = (
-    effect: Effect.Effect<boolean, TicketReadError, ActivityActor>
-  ) =>
-    effect.pipe(
-      Effect.catchTags({
-        NotFound: () => Effect.succeed(false),
-        MalformedTicketDocument: () => Effect.succeed(false)
-      })
-    )
 
   const renameTag = Effect.fn("TicketRewrites.renameTag")(function* (
     orgSlug: string,

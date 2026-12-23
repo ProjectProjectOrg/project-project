@@ -230,19 +230,22 @@ const FakeTicketIndex = Layer.succeed(TicketIndex.TicketIndex, {
   projectFor: () => Effect.succeed(ticketIndexProject),
   list: (_project, ids) =>
     Effect.sync(() =>
-      [...indexed.values()]
-        .filter((document) => ids === undefined || ids.includes(document.id))
-        .map((document) => entryFromDocument(document, (id) => indexed.get(id)))
+      [...indexed.values()].flatMap((document) =>
+        ids === undefined || ids.includes(document.id)
+          ? [entryFromDocument(document, (id) => indexed.get(id))]
+          : []
+      )
     ),
   detailMeta: (_project, ids) =>
     Effect.sync(
       () =>
         new Map(
-          [...indexed.values()]
-            .filter((document) => ids.includes(document.id))
-            .map((document) => {
-              const entry = entryFromDocument(document, (id) => indexed.get(id))
-              return [
+          [...indexed.values()].flatMap((document) => {
+            if (!ids.includes(document.id)) return []
+
+            const entry = entryFromDocument(document, (id) => indexed.get(id))
+            return [
+              [
                 entry.id,
                 {
                   id: entry.id,
@@ -254,7 +257,8 @@ const FakeTicketIndex = Layer.succeed(TicketIndex.TicketIndex, {
                   subTicketDoneCount: entry.subTicketDoneCount
                 }
               ] as const
-            })
+            ]
+          })
         )
     ),
   gitEntries: () => Effect.succeed([]),
