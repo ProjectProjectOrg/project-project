@@ -2800,7 +2800,9 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
           archivedAt: isoDate("2026-01-01T00:00:00.000Z")
         })
       )
-      const entries = yield* index.list(project)
+      const entries = (yield* index.list(project)).toSorted((a, b) =>
+        a.id.localeCompare(b.id, "en", { numeric: true })
+      )
 
       for (const { id, timeZone } of viewers) {
         const viewer = {
