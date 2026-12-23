@@ -38,7 +38,6 @@ type TicketToolbarContextValue = Omit<TicketToolbarProps, "showSort"> &
   Readonly<{
     search: ReturnType<typeof useTicketSearch>
     searchActive: boolean
-    controlsCompact: boolean
     setFocused: (focused: boolean) => void
     patchFilter: (patch: Partial<TicketFilter>) => void
   }>

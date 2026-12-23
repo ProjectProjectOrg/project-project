@@ -27,7 +27,9 @@ import { useProjectRoute } from "@/features/projects/hooks/useProject"
 import { useOrgActor } from "@/hooks/useActor"
 import { m } from "@/paraglide/messages"
 
-export function ConnectMenu() {
+export function ConnectMenu({
+  iconOnPhones = false
+}: Readonly<{ iconOnPhones?: boolean }>) {
   const { orgSlug, slug } = useProjectRoute()
   const connectError = useConnectGithubError(orgSlug, slug)
   const [open, setOpen] = useState(false)
@@ -51,7 +53,9 @@ export function ConnectMenu() {
             title={connectError ?? undefined}
             tone={connectError ? "warning" : undefined}
           >
-            {m.github_chip_connect_repo_button()}
+            <span className={iconOnPhones ? "max-sm:sr-only" : undefined}>
+              {m.github_chip_connect_repo_button()}
+            </span>
           </Button>
         }
       />

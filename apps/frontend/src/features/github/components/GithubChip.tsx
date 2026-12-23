@@ -26,9 +26,11 @@ import { m } from "@/paraglide/messages"
 
 function RepoName({ owner, name }: Readonly<{ owner: string; name: string }>) {
   return (
-    <span className="min-w-0 truncate">
-      <span className="text-muted-foreground">{owner}/</span>
-      <span className="text-foreground">{name}</span>
+    <span className="flex min-w-0">
+      <span className="min-w-4 truncate text-muted-foreground">{owner}/</span>
+      <span className="max-w-[calc(100%-1rem)] shrink-0 truncate text-foreground">
+        {name}
+      </span>
     </span>
   )
 }
@@ -42,7 +44,7 @@ export function GithubChip({
 
   const github = repos[0]
   if (github === undefined) {
-    return canManage ? <ConnectMenu /> : null
+    return canManage ? <ConnectMenu iconOnPhones /> : null
   }
   const more = repos.length - 1
 
@@ -57,14 +59,17 @@ export function GithubChip({
             leadingIcon={warning ? AlertTriangle : GithubIcon}
             trailingIcon={ChevronDown}
             title={warning ?? undefined}
+            aria-label={`${github.repoOwner}/${github.repoName}`}
             tone={warning ? "warning" : undefined}
           >
-            <RepoName owner={github.repoOwner} name={github.repoName} />
-            {more > 0 ? (
-              <span className="shrink-0 text-muted-foreground tabular-nums">
-                {m.github_chip_more_repos({ count: more })}
-              </span>
-            ) : null}
+            <span className="flex min-w-0 gap-1 max-sm:hidden">
+              <RepoName owner={github.repoOwner} name={github.repoName} />
+              {more > 0 ? (
+                <span className="shrink-0 text-muted-foreground tabular-nums">
+                  {m.github_chip_more_repos({ count: more })}
+                </span>
+              ) : null}
+            </span>
           </Button>
         }
       />

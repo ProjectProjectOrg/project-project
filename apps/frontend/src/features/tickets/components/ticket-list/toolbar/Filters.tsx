@@ -43,7 +43,11 @@ import { cn } from "@pp/ui/lib/utils"
 import { MemberAvatar } from "@pp/ui/member-avatar"
 import { menuItemMetaClass } from "@pp/ui/menu-styles"
 import { TextSwap } from "@pp/ui/text-swap"
-import { ToolbarButton, ToolbarClearButton } from "@pp/ui/toolbar-button"
+import {
+  ToolbarButton,
+  ToolbarClearButton,
+  ToolbarLabel
+} from "@pp/ui/toolbar-button"
 import * as DateTime from "effect/DateTime"
 import * as Result from "effect/reactivity/AsyncResult"
 import {
@@ -156,9 +160,9 @@ export function Filters() {
               }
             >
               <ListFilter className="size-4" strokeWidth={1.75} />
-              <CollapsingLabel show={!compact}>
+              <ToolbarLabel show={!compact}>
                 {m.tickets_filters_label()}
-              </CollapsingLabel>{" "}
+              </ToolbarLabel>{" "}
               <CollapsingLabel show={active}>
                 <Badge variant="count" active>
                   <TextSwap speed="fast">{String(shownCount)}</TextSwap>
