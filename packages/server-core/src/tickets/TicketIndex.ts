@@ -2860,6 +2860,33 @@ const make = Effect.gen(function* () {
         .onConflictDoNothing()
     })
 
+  const publishing =
+    (project: TicketProject, ticketId: string) =>
+    <E, R>(write: Effect.Effect<unknown, E, R>) =>
+      write.pipe(
+        Effect.asVoid,
+        Effect.retry({
+          schedule: Schedule.exponential(TICKET_INDEX_PUBLISH_RETRY_BASE).pipe(
+            Schedule.upTo({ duration: TICKET_INDEX_PUBLISH_RETRY_BUDGET })
+          )
+        }),
+        Effect.catchCause((cause) =>
+          Effect.logError(
+            "ticket index publication failed; queued for reconcile",
+            cause
+          ).pipe(
+            Effect.annotateLogs({
+              module: "TicketIndex",
+              orgSlug: project.orgSlug,
+              slug: project.slug,
+              projectId: project.projectId,
+              ticketId
+            }),
+            Effect.andThen(repairs.markUnpublished(project))
+          )
+        )
+      )
+
   const upsertTicket = Effect.fn("TicketIndex.upsertTicket")(function* (
     project: TicketProject,
     document: TicketDocs.TicketDocument
@@ -2878,29 +2905,7 @@ const make = Effect.gen(function* () {
           yield* syncTicketRelations(project, document)
         })
       )
-      .pipe(
-        Effect.asVoid,
-        Effect.retry({
-          schedule: Schedule.exponential(TICKET_INDEX_PUBLISH_RETRY_BASE).pipe(
-            Schedule.upTo({ duration: TICKET_INDEX_PUBLISH_RETRY_BUDGET })
-          )
-        }),
-        Effect.catchCause((cause) =>
-          Effect.logError(
-            "ticket index publication failed; queued for reconcile",
-            cause
-          ).pipe(
-            Effect.annotateLogs({
-              module: "TicketIndex",
-              orgSlug: project.orgSlug,
-              slug: project.slug,
-              projectId: project.projectId,
-              ticketId: document.id
-            }),
-            Effect.andThen(repairs.markUnpublished(project))
-          )
-        )
-      )
+      .pipe(publishing(project, document.id))
   })
 
   const deleteTicket = Effect.fn("TicketIndex.deleteTicket")(function* (
@@ -2915,7 +2920,7 @@ const make = Effect.gen(function* () {
           eq(ticketIndex.ticketId, ticketId)
         )
       )
-      .pipe(Effect.asVoid, Effect.orDie)
+      .pipe(publishing(project, ticketId))
   })
 
   const relationsOfMany = Effect.fn("TicketIndex.relationsOfMany")(function* (
