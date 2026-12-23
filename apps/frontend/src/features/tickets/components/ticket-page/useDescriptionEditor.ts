@@ -92,12 +92,12 @@ export function useDescriptionEditor(
   const notifyMounted = useRef<
     ((loaded: DescriptionEditor | null) => void) | null
   >(null)
-  useEffect(() => {
-    if (editorRef.current !== null && editor !== null) {
-      notifyMounted.current?.(editor)
-      notifyMounted.current = null
-    }
-  }, [editor])
+  const attachEditor = (instance: LexicalEditor | null) => {
+    editorRef.current = instance
+    if (instance === null) return
+    notifyMounted.current?.(editor)
+    notifyMounted.current = null
+  }
   const pendingEdit = useRef<AbortController | null>(null)
   useEffect(
     () => () => {
@@ -227,6 +227,7 @@ export function useDescriptionEditor(
   return {
     editor,
     editorRef,
+    attachEditor,
     loadState,
     ensureEditor,
     editing: activeEditing,
