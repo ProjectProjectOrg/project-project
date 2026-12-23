@@ -30,6 +30,7 @@ import * as ProjectMembers from "@pp/server-core/projects/ProjectMembers"
 import * as Projects from "@pp/server-core/projects/Projects"
 import * as TicketIndexServices from "@pp/server-core/tickets/indexLayer"
 import * as TicketServices from "@pp/server-core/tickets/layer"
+import { FakeTicketPublishing } from "@pp/server-core/tickets/testing"
 import * as TicketCommands from "@pp/server-core/tickets/TicketCommands"
 import * as TicketDocs from "@pp/server-core/tickets/TicketDocs"
 import * as TicketDocumentLock from "@pp/server-core/tickets/ticketDocumentLock"
@@ -473,6 +474,7 @@ const PassthroughLibrary = Layer.mock(Library.Library, {
 })
 
 const DocsLive = TicketDocs.layer.pipe(
+  Layer.provide(FakeTicketPublishing),
   Layer.provide(KeyedLock.layer),
   Layer.provide(FinishedStatuses.baseline),
   Layer.provide(passthroughTicketActivity),

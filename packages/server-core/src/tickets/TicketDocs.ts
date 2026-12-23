@@ -1,6 +1,8 @@
 import {
   ActivityActor,
   activityActorUserId,
+  extractAttachmentRefs,
+  extractFigmaRefs,
   DueChange,
   DueDate,
   Estimate,
@@ -38,13 +40,17 @@ import {
 } from "../activity/changes"
 import { ticketCreatedEvents, ticketEvents } from "../activity/projectEvents"
 import * as TicketActivity from "../activity/TicketActivity"
+import * as Attachments from "../attachments/Attachments"
+import * as FigmaLinks from "../figma/FigmaLinks"
 import { inboxNotices } from "../inbox/events"
 import * as KeyedLock from "../locks/KeyedLock"
 import { markdownFileContent, ticketFileBody } from "../markdown/fileContent"
 import * as Markdown from "../markdown/Markdown"
 import { FinishedStatuses } from "../projects/FinishedStatuses"
 import { commentChanges, subscriptionIntents } from "../subscriptions/intents"
+import * as TicketIndex from "./TicketIndex"
 import { clearFlagWhenFinished } from "./ticketPatch"
+import type { TicketProject } from "./ticketProject"
 
 const TicketFrontmatterOnDisk = Schema.Struct({
   id: TicketId,
@@ -363,9 +369,17 @@ export type TicketActivityOptions = Readonly<{
   settleLater?: boolean
 }>
 
-export type TicketRemoveOptions = Readonly<{ writeLockHeld?: boolean }>
+export type TicketUpdateOptions<E = never, R = never> = TicketActivityOptions &
+  Readonly<{
+    onSaved?: (document: TicketDocument) => Effect.Effect<void, E, R>
+  }>
 
-export type TicketCreateOptions = Readonly<{ autoSubscribe?: boolean }>
+export type TicketCreateOptions = Readonly<{
+  autoSubscribe?: boolean
+  onSaved?: (document: TicketDocument) => void
+}>
+
+export type TicketDiscardOptions = Readonly<{ writeLockHeld?: boolean }>
 
 export class TicketDocs extends Context.Service<
   TicketDocs,
@@ -383,39 +397,35 @@ export class TicketDocs extends Context.Service<
       NotFound | Markdown.MarkdownError | MalformedTicketDocument
     >
     create: (
-      orgSlug: string,
-      slug: string,
+      project: TicketProject,
       document: TicketDocument,
-      onPersist?: (document: TicketDocument) => Effect.Effect<void>,
       options?: TicketCreateOptions
     ) => Effect.Effect<void, Markdown.MarkdownError | Markdown.TicketIdTaken>
-    write: (
-      orgSlug: string,
-      slug: string,
-      id: string,
+    restore: (
+      project: TicketProject,
       document: TicketDocument
     ) => Effect.Effect<void, Markdown.MarkdownError>
     update: <E, R>(
-      orgSlug: string,
-      slug: string,
+      project: TicketProject,
       id: string,
       transform: (
         document: TicketDocument
       ) => Effect.Effect<TicketDocument, E, R>,
-      onPersist?: (document: TicketDocument) => Effect.Effect<void, E, R>,
-      activity?: TicketActivityOptions
+      options?: TicketUpdateOptions<E, R>
     ) => Effect.Effect<
       TicketDocument,
       NotFound | Markdown.MarkdownError | MalformedTicketDocument | E,
       R | ActivityActor
     >
     remove: (
-      orgSlug: string,
-      slug: string,
-      id: string,
-      onPersist?: Effect.Effect<void>,
-      options?: TicketRemoveOptions
+      project: TicketProject,
+      id: string
     ) => Effect.Effect<void, NotFound | Markdown.MarkdownError>
+    discard: (
+      project: TicketProject,
+      id: string,
+      options?: TicketDiscardOptions
+    ) => Effect.Effect<void>
     scanRaw: <Id extends string, A>(
       orgSlug: string,
       slug: string,
@@ -472,11 +482,97 @@ const annotateTicketDoc = <A, E, R>(
   )
 }
 
+const linkedText = (document: TicketDocument) =>
+  ticketFileBody(document.body, document.commentsRegion)
+
+const hasAttachmentRefs = (document: TicketDocument) =>
+  extractAttachmentRefs(linkedText(document)).length > 0
+
+const hasFigmaRefs = (document: TicketDocument) =>
+  extractFigmaRefs(document.body).length > 0
+
 const make = Effect.gen(function* () {
   const markdown = yield* Markdown.Markdown
   const keyedLock = yield* KeyedLock.KeyedLock
   const ticketActivity = yield* TicketActivity.TicketActivity
   const finishedStatuses = yield* FinishedStatuses
+  const attachments = yield* Attachments.Attachments
+  const figmaLinks = yield* FigmaLinks.FigmaLinks
+  const ticketIndex = yield* TicketIndex.TicketIndex
+
+  const syncAttachments = (project: TicketProject, document: TicketDocument) =>
+    ticketActivity.descriptionSnapshotTexts(project, document.id).pipe(
+      Effect.flatMap((snapshots) =>
+        attachments.reconcile(
+          project.orgSlug,
+          project.slug,
+          { kind: "ticket", id: document.id },
+          [linkedText(document), ...snapshots].join("\n\n")
+        )
+      ),
+      Effect.catchCause((cause) =>
+        Effect.logError("ticket attachment sync failed", cause)
+      )
+    )
+
+  const syncFigmaLinks = (project: TicketProject, document: TicketDocument) =>
+    figmaLinks.reconcileTicket(
+      project.orgSlug,
+      project.slug,
+      document.id,
+      document.title,
+      document.body
+    )
+
+  const publish = (
+    project: TicketProject,
+    previous: TicketDocument | null,
+    document: TicketDocument
+  ) => {
+    const either = (has: (document: TicketDocument) => boolean) =>
+      has(document) || (previous !== null && has(previous))
+    const bodyChanged = previous?.body !== document.body
+    const textChanged =
+      bodyChanged || previous.commentsRegion !== document.commentsRegion
+    return Effect.all(
+      [
+        textChanged && either(hasAttachmentRefs)
+          ? syncAttachments(project, document)
+          : Effect.void,
+        bodyChanged && either(hasFigmaRefs)
+          ? syncFigmaLinks(project, document)
+          : Effect.void
+      ],
+      { concurrency: 2, discard: true }
+    ).pipe(Effect.andThen(ticketIndex.upsertTicket(project, document)))
+  }
+
+  const removeFile = (project: TicketProject, id: string) =>
+    markdown
+      .removeTicketFile(project.orgSlug, project.slug, id)
+      .pipe(
+        Effect.andThen(
+          Effect.all(
+            [
+              attachments.reconcile(
+                project.orgSlug,
+                project.slug,
+                { kind: "ticket", id },
+                ""
+              ),
+              figmaLinks.reconcileTicket(
+                project.orgSlug,
+                project.slug,
+                id,
+                "",
+                ""
+              )
+            ],
+            { concurrency: 2, discard: true }
+          )
+        ),
+        Effect.andThen(ticketIndex.deleteTicket(project, id))
+      )
 
   const withMutationLock = <A, E, R>(
     orgSlug: string,
@@ -551,12 +647,11 @@ const make = Effect.gen(function* () {
   })
 
   const create = Effect.fn("TicketDocs.create")(function* (
-    orgSlug: string,
-    slug: string,
+    project: TicketProject,
     document: TicketDocument,
-    onPersist?: (document: TicketDocument) => Effect.Effect<void>,
     options: TicketCreateOptions = {}
   ) {
+    const { orgSlug, slug } = project
     return yield* annotateTicketDoc(
       "create",
       orgSlug,
@@ -599,11 +694,8 @@ const make = Effect.gen(function* () {
             )
           )
           .pipe(
-            Effect.andThen(
-              Effect.suspend(() =>
-                onPersist ? onPersist(document) : Effect.void
-              )
-            ),
+            Effect.andThen(Effect.sync(() => options.onSaved?.(document))),
+            Effect.andThen(publish(project, null, document)),
             Effect.uninterruptible
           )
       )
@@ -625,23 +717,34 @@ const make = Effect.gen(function* () {
     )
   })
 
-  const write = (
-    orgSlug: string,
-    slug: string,
-    id: string,
-    document: TicketDocument
-  ) => writeContent(orgSlug, slug, id, ticketFileContent(document))
+  const restore = (project: TicketProject, document: TicketDocument) =>
+    writeContent(
+      project.orgSlug,
+      project.slug,
+      document.id,
+      ticketFileContent(document)
+    ).pipe(
+      Effect.andThen(
+        Effect.all(
+          [
+            syncAttachments(project, document),
+            syncFigmaLinks(project, document)
+          ],
+          { concurrency: 2, discard: true }
+        )
+      ),
+      Effect.andThen(ticketIndex.upsertTicket(project, document))
+    )
 
   const update = Effect.fn("TicketDocs.update")(function* <E, R>(
-    orgSlug: string,
-    slug: string,
+    project: TicketProject,
     id: string,
     transform: (
       document: TicketDocument
     ) => Effect.Effect<TicketDocument, E, R>,
-    onPersist?: (document: TicketDocument) => Effect.Effect<void, E, R>,
-    activity: TicketActivityOptions = {}
+    { onSaved, ...activity }: TicketUpdateOptions<E, R> = {}
   ) {
+    const { orgSlug, slug } = project
     return yield* annotateTicketDoc(
       "update",
       orgSlug,
@@ -655,7 +758,7 @@ const make = Effect.gen(function* () {
           const current = yield* read(orgSlug, slug, id)
           const transformed = yield* transform(current)
           if (transformed === current) {
-            if (onPersist) yield* onPersist(current)
+            if (onSaved) yield* onSaved(current)
             return current
           }
           const actor = yield* ActivityActor
@@ -745,7 +848,8 @@ const make = Effect.gen(function* () {
               yield* ticketActivity
                 .pruneDescriptionHistory(orgSlug, slug, next.id)
                 .pipe(Effect.ignore)
-            if (onPersist) yield* onPersist(next)
+            if (onSaved) yield* onSaved(next)
+            yield* publish(project, current, next)
             return next
           }).pipe(Effect.uninterruptible)
         })
@@ -754,17 +858,38 @@ const make = Effect.gen(function* () {
   })
 
   const remove = Effect.fn("TicketDocs.remove")(function* (
-    orgSlug: string,
-    slug: string,
-    id: string,
-    onPersist: Effect.Effect<void> = Effect.void,
-    options: TicketRemoveOptions = {}
+    project: TicketProject,
+    id: string
   ) {
-    const removal = markdown
-      .removeTicketFile(orgSlug, slug, id)
-      .pipe(Effect.andThen(onPersist))
+    const { orgSlug, slug } = project
     return yield* annotateTicketDoc(
       "remove",
+      orgSlug,
+      slug,
+      { ticketId: id },
+      withMutationLock(
+        orgSlug,
+        slug,
+        id,
+        ticketActivity
+          .removeTicket(orgSlug, slug, id)
+          .pipe(Effect.andThen(removeFile(project, id)), Effect.uninterruptible)
+      )
+    )
+  })
+
+  const discard = Effect.fn("TicketDocs.discard")(function* (
+    project: TicketProject,
+    id: string,
+    options: TicketDiscardOptions = {}
+  ) {
+    const { orgSlug, slug } = project
+    const removal = removeFile(project, id).pipe(
+      Effect.andThen(ticketActivity.removeTicket(orgSlug, slug, id)),
+      Effect.ignore
+    )
+    return yield* annotateTicketDoc(
+      "discard",
       orgSlug,
       slug,
       { ticketId: id },
@@ -810,9 +935,10 @@ const make = Effect.gen(function* () {
     listIds,
     read,
     create,
-    write,
+    restore,
     update,
     remove,
+    discard,
     readRaw,
     scanRaw
   })

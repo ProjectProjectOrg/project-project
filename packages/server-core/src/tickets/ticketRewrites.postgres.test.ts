@@ -120,25 +120,18 @@ describe.skipIf(!databaseUrl)("tag and status rewrites", () => {
     const activity: Array<
       readonly [string, TicketDocs.TicketActivityOptions | undefined]
     > = []
-    const upserts: Array<string> = []
     const recordingDocs = Layer.succeed(TicketDocs.TicketDocs, {
       ...docs.service,
-      update: (org, slug, ticketId, transform, onPersist, options) =>
+      update: (project, ticketId, transform, options) =>
         docs.service
-          .update(org, slug, ticketId, transform, onPersist, options)
+          .update(project, ticketId, transform, options)
           .pipe(
             Effect.tap(() =>
               Effect.sync(() => activity.push([ticketId, options]))
             )
           )
     })
-    const index = makeFakeTicketIndex(indexed, {
-      upsertTicket: (_project, document) =>
-        Effect.sync(() => {
-          indexed.set(document.id, document)
-          upserts.push(document.id)
-        })
-    })
+    const index = makeFakeTicketIndex(indexed)
     const db = DbLive.pipe(
       Layer.provide(PgClient.layer({ url: Redacted.make(databaseUrl ?? "") }))
     )
@@ -154,7 +147,7 @@ describe.skipIf(!databaseUrl)("tag and status rewrites", () => {
       ),
       Layer.orDie
     )
-    return { documents: docs.documents, activity, upserts, before, layer }
+    return { documents: docs.documents, activity, before, layer }
   }
 
   const run = <A, E>(
@@ -175,7 +168,7 @@ describe.skipIf(!databaseUrl)("tag and status rewrites", () => {
   it.effect(
     "renaming a tag renames it on the tickets that have it, silently, and skips a ticket whose file is gone",
     () => {
-      const { documents, activity, upserts, before, layer } = fixture()
+      const { documents, activity, before, layer } = fixture()
       return run(
         layer,
         Effect.gen(function* () {
@@ -187,7 +180,6 @@ describe.skipIf(!databaseUrl)("tag and status rewrites", () => {
           expect(documents.get("T-2")?.tags).toEqual(["ui"])
           expect(documents.has("T-9")).toBe(false)
           expect(activity).toEqual([["T-1", { silent: true }]])
-          expect(upserts).toEqual(["T-1"])
         })
       )
     }
@@ -196,7 +188,7 @@ describe.skipIf(!databaseUrl)("tag and status rewrites", () => {
   it.effect(
     "removing a tag takes it off the tickets that have it and records why",
     () => {
-      const { documents, activity, upserts, layer } = fixture()
+      const { documents, activity, layer } = fixture()
       return run(
         layer,
         Effect.gen(function* () {
@@ -209,7 +201,6 @@ describe.skipIf(!databaseUrl)("tag and status rewrites", () => {
             ["T-1", { cause: "tag_deleted" }],
             ["T-2", { cause: "tag_deleted" }]
           ])
-          expect(upserts).toEqual(["T-1", "T-2"])
         })
       )
     }
@@ -218,7 +209,7 @@ describe.skipIf(!databaseUrl)("tag and status rewrites", () => {
   it.effect(
     "renaming a status moves its tickets to the new slug silently and skips a ticket whose file is gone",
     () => {
-      const { documents, activity, upserts, layer } = fixture()
+      const { documents, activity, layer } = fixture()
       return run(
         layer,
         Effect.gen(function* () {
@@ -231,7 +222,6 @@ describe.skipIf(!databaseUrl)("tag and status rewrites", () => {
           expect(documents.get("T-2")?.status).toBe("todo")
           expect(documents.has("T-9")).toBe(false)
           expect(activity).toEqual([["T-1", { silent: true }]])
-          expect(upserts).toEqual(["T-1"])
         })
       )
     }
@@ -240,7 +230,7 @@ describe.skipIf(!databaseUrl)("tag and status rewrites", () => {
   it.effect(
     "removing a status moves its tickets to the chosen status and records why",
     () => {
-      const { documents, activity, upserts, layer } = fixture()
+      const { documents, activity, layer } = fixture()
       return run(
         layer,
         Effect.gen(function* () {
@@ -251,7 +241,6 @@ describe.skipIf(!databaseUrl)("tag and status rewrites", () => {
 
           expect(documents.get("T-1")?.status).toBe("done")
           expect(activity).toEqual([["T-1", { cause: "status_removed" }]])
-          expect(upserts).toEqual(["T-1"])
         })
       )
     }

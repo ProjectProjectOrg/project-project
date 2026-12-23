@@ -970,13 +970,6 @@ describe.skipIf(!databaseUrl)("GitHub integration callback", () => {
         )
         expect(result.rows.map((row) => row.status)).toEqual(["disconnected"])
         expect(ticketDocs.documents.get(ticketId)?.repo).toBe("legacy-repo")
-        const indexed = yield* Effect.promise(() =>
-          pool.query(
-            "SELECT repo_id FROM ticket_index WHERE project_id=$1 AND ticket_id=$2",
-            [projectId, ticketId]
-          )
-        )
-        expect(indexed.rows).toEqual([{ repo_id: "legacy-repo" }])
         ticketDocs.documents.delete(ticketId)
         ticketProjectSlugs.delete(projectId)
       }).pipe(

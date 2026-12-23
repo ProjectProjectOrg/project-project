@@ -74,10 +74,12 @@ import * as S3Storage from "@pp/server-core/storage/S3Storage"
 import * as SecretCrypto from "@pp/server-core/storage/SecretCrypto"
 import * as TicketSubscriptions from "@pp/server-core/subscriptions/TicketSubscriptions"
 import * as Tags from "@pp/server-core/tags/Tags"
-import * as TicketIndexServices from "@pp/server-core/tickets/indexLayer"
 import * as TicketServices from "@pp/server-core/tickets/layer"
 import * as TicketDocs from "@pp/server-core/tickets/TicketDocs"
 import * as TicketDocumentLock from "@pp/server-core/tickets/ticketDocumentLock"
+import * as TicketIndex from "@pp/server-core/tickets/TicketIndex"
+import * as TicketIndexMaintenance from "@pp/server-core/tickets/TicketIndexMaintenance"
+import * as TicketIndexRepairs from "@pp/server-core/tickets/TicketIndexRepairs"
 import * as TicketRewrites from "@pp/server-core/tickets/TicketRewrites"
 import * as Users from "@pp/server-core/users/Users"
 import * as Views from "@pp/server-core/views/Views"
@@ -206,10 +208,8 @@ export const makeBackendServicesLive = <TE, TR, EE, ER, CE, CR>(
       Layer.provideMerge(Layer.mergeAll(Library.layer, Views.layer)),
       Layer.provideMerge(LibraryMigration.layer),
       Layer.provideMerge(AttachmentUploads.layer),
-      Layer.provideMerge(FigmaLinks.layer),
       Layer.provideMerge(LinkPreviews.layer),
       Layer.provideMerge(Comments.layer),
-      Layer.provideMerge(Attachments.layer),
       Layer.provideMerge(Groups.layer),
       Layer.provideMerge(ProjectServices.layer),
       Layer.provideMerge(ProjectExport.layer),
@@ -225,7 +225,6 @@ export const makeBackendServicesLive = <TE, TR, EE, ER, CE, CR>(
     )
     .pipe(
       Layer.provideMerge(Org.layer),
-      Layer.provideMerge(Access.layer),
       Layer.provideMerge(GitHubLive),
       Layer.provideMerge(GitHubTicketEvents.layer),
       Layer.provideMerge(ProjectGitAutomation.layer),
@@ -233,13 +232,12 @@ export const makeBackendServicesLive = <TE, TR, EE, ER, CE, CR>(
     )
     .pipe(
       Layer.provideMerge(EverhourIntegrationLive),
-      Layer.provideMerge(
-        FigmaIntegrations.layer.pipe(Layer.provideMerge(Figma.layer))
-      ),
       Layer.provideMerge(BannerPlaceholders.layer),
       Layer.provideMerge(Users.layer),
       Layer.provideMerge(
-        TicketRewrites.layer.pipe(Layer.provideMerge(TicketIndexServices.layer))
+        TicketRewrites.layer.pipe(
+          Layer.provideMerge(TicketIndexMaintenance.layer)
+        )
       ),
       Layer.provideMerge(
         Layer.mergeAll(
@@ -255,7 +253,19 @@ export const makeBackendServicesLive = <TE, TR, EE, ER, CE, CR>(
       Layer.provideMerge(JiraDurableServicesLive),
       Layer.provideMerge(JiraWorkflowsLive),
       Layer.provideMerge(ProjectDocs.layer),
-      Layer.provideMerge(TicketDocs.layer),
+      Layer.provideMerge(
+        TicketDocs.layer.pipe(
+          Layer.provideMerge(
+            Layer.mergeAll(Attachments.layer, FigmaLinks.layer)
+          ),
+          Layer.provideMerge(
+            FigmaIntegrations.layer.pipe(Layer.provideMerge(Figma.layer))
+          ),
+          Layer.provideMerge(Access.layer),
+          Layer.provideMerge(TicketIndex.layer),
+          Layer.provideMerge(TicketIndexRepairs.layer)
+        )
+      ),
       Layer.provideMerge(FinishedStatuses.layer),
       Layer.provideMerge(GroupDocs.layer),
       Layer.provideMerge(TicketActivity.layer),

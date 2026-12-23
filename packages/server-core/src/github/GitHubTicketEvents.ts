@@ -151,8 +151,7 @@ const writePullRequestWebhook = (
     let changed = false
     const next = yield* deps.ticketDocs
       .update(
-        match.orgSlug,
-        match.slug,
+        match,
         match.ticketId,
         (ticket) =>
           Effect.gen(function* () {
@@ -174,8 +173,6 @@ const writePullRequestWebhook = (
               { ...ticket, ...patch, updatedAt: yield* DateTime.nowAsDate }
             )
           }),
-        (next) =>
-          changed ? deps.ticketIndex.upsertTicket(match, next) : Effect.void,
         gitAutomationActivity
       )
       .pipe(
@@ -803,7 +800,6 @@ const make = Effect.gen(function* () {
               moveForDeletedBranch(
                 {
                   ticketDocs,
-                  ticketIndex,
                   ticketDocumentLock,
                   gitAutomation
                 },

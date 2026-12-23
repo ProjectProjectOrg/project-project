@@ -35,10 +35,11 @@ export const projectsOnPostgres = (
   const docs = Layer.succeed(TicketDocs.TicketDocs, {
     listIds: () => Effect.succeed([]),
     read: unused,
-    write: unused,
+    restore: unused,
     update: unused,
     create: unused,
     remove: unused,
+    discard: unused,
     scanRaw: () => Effect.succeed([]),
     readRaw: unused,
     ...ticketDocs

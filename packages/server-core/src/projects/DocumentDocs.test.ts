@@ -35,6 +35,7 @@ import {
   ticketFileBody
 } from "../markdown/fileContent"
 import * as Markdown from "../markdown/Markdown"
+import { FakeTicketPublishing } from "../tickets/testing"
 import * as TicketDocs from "../tickets/TicketDocs"
 import { FinishedStatuses } from "./FinishedStatuses"
 import * as ProjectDocs from "./ProjectDocs"
@@ -107,6 +108,13 @@ function makeMarkdown(overrides: Partial<Markdown.Markdown["Service"]>) {
   return Layer.succeed(Markdown.Markdown, service)
 }
 
+const project = {
+  orgSlug: "org",
+  organizationId: "org",
+  projectId: "project",
+  slug: "project"
+}
+
 it.effect("TicketDocs reads ticket frontmatter as a typed document", () =>
   Effect.gen(function* () {
     const docs = yield* TicketDocs.TicketDocs
@@ -133,6 +141,7 @@ it.effect("TicketDocs reads ticket frontmatter as a typed document", () =>
   }).pipe(
     Effect.provide(
       TicketDocs.layer.pipe(
+        Layer.provide(FakeTicketPublishing),
         Layer.provideMerge(testActivityLayer()),
         Layer.provide(
           Layer.mergeAll(KeyedLock.layer, FinishedStatuses.baseline)
@@ -170,7 +179,7 @@ it.effect(
 
     return Effect.gen(function* () {
       const docs = yield* TicketDocs.TicketDocs
-      yield* docs.create("org", "project", {
+      yield* docs.create(project, {
         id: ticketId("T-2"),
         title: "Write tests",
         status: ticketStatus("todo"),
@@ -198,6 +207,7 @@ it.effect(
     }).pipe(
       Effect.provide(
         TicketDocs.layer.pipe(
+          Layer.provide(FakeTicketPublishing),
           Layer.provideMerge(testActivityLayer()),
           Layer.provide(
             Layer.mergeAll(KeyedLock.layer, FinishedStatuses.baseline)
@@ -229,7 +239,7 @@ it.effect(
 
     return Effect.gen(function* () {
       const docs = yield* TicketDocs.TicketDocs
-      yield* docs.write("org", "project", "T-2", {
+      yield* docs.restore(project, {
         id: ticketId("T-2"),
         title: "Write tests",
         status: ticketStatus("in_progress"),
@@ -281,6 +291,7 @@ it.effect(
     }).pipe(
       Effect.provide(
         TicketDocs.layer.pipe(
+          Layer.provide(FakeTicketPublishing),
           Layer.provideMerge(testActivityLayer()),
           Layer.provide(
             Layer.mergeAll(KeyedLock.layer, FinishedStatuses.baseline)
@@ -343,24 +354,24 @@ it.effect(
 
       const first = yield* docs
         .update(
-          "org",
-          "project",
+          project,
           "T-1",
           (document) =>
             Effect.succeed({ ...document, body: "# Updated body\n" }),
-          (document) =>
-            Effect.gen(function* () {
-              yield* Deferred.succeed(firstEntered, undefined)
-              yield* Deferred.await(releaseFirst)
-              published.push(document.body)
-            })
+          {
+            onSaved: (document) =>
+              Effect.gen(function* () {
+                yield* Deferred.succeed(firstEntered, undefined)
+                yield* Deferred.await(releaseFirst)
+                published.push(document.body)
+              })
+          }
         )
         .pipe(Effect.forkChild)
       yield* Deferred.await(firstEntered)
       const second = yield* docs
         .update(
-          "org",
-          "project",
+          project,
           "T-1",
           (document) =>
             Effect.succeed({
@@ -368,10 +379,12 @@ it.effect(
               body: "# Second update\n",
               commentsRegion: `${COMMENTS_START}\ncomment\n${COMMENTS_END}`
             }),
-          (document) =>
-            Effect.sync(() => {
-              published.push(document.body)
-            })
+          {
+            onSaved: (document) =>
+              Effect.sync(() => {
+                published.push(document.body)
+              })
+          }
         )
         .pipe(Effect.forkChild)
 
@@ -388,6 +401,7 @@ it.effect(
     }).pipe(
       Effect.provide(
         TicketDocs.layer.pipe(
+          Layer.provide(FakeTicketPublishing),
           Layer.provideMerge(testActivityLayer()),
           Layer.provide(
             Layer.mergeAll(KeyedLock.layer, FinishedStatuses.baseline)

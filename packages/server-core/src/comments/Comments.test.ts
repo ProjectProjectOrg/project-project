@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto"
 
 import * as BunCrypto from "@effect/platform-bun/BunCrypto"
+import * as BunServices from "@effect/platform-bun/BunServices"
 import { it } from "@effect/vitest"
 import { DbLive, migrationsFolder, PgLive } from "@pp/db"
 import { commentIndex } from "@pp/db/schema"
@@ -9,8 +10,10 @@ import { EMPTY_TICKET_RELATIONS } from "@pp/shared"
 import { ActivityActor, CommentId, NotFound, ProjectScope } from "@pp/shared"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
 import pg from "pg"
@@ -18,12 +21,16 @@ import { beforeAll, describe, expect } from "vitest"
 
 import { databaseLayer } from "../../test/database"
 import { projectScope } from "../access/testing"
+import * as TicketActivity from "../activity/TicketActivity"
 import * as TicketBranchIndex from "../git/TicketBranchIndex"
+import * as KeyedLock from "../locks/KeyedLock"
 import * as Markdown from "../markdown/Markdown"
+import { FinishedStatuses } from "../projects/FinishedStatuses"
 import * as ProjectMembers from "../projects/ProjectMembers"
 import * as Projects from "../projects/Projects"
 import {
-  makeFakeAttachments,
+  makeFakeFigmaLinks,
+  makeFakeTicketIndex,
   makeRecordingAttachments,
   makeTicketDocument,
   ticketId,
@@ -175,14 +182,12 @@ const scopeFor = (
 
 const makeLayer = (
   ticketDocs: TicketDocs.TicketDocs["Service"],
-  database = FakeDb,
-  attachments = makeFakeAttachments()
+  database = FakeDb
 ) =>
   Comments.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
         Layer.succeed(TicketDocs.TicketDocs, ticketDocs),
-        attachments,
         FakeProjects,
         FakeTicketIndex,
         FakeTicketBranchIndex,
@@ -202,13 +207,14 @@ const makeTicketDocs = (
     listIds: () => unexpected("TicketDocs.listIds"),
     read: () => Effect.succeed(document),
     create: () => unexpected("TicketDocs.create"),
-    write: () => unexpected("TicketDocs.write"),
-    update: (orgSlug, slug, id, transform, onPersist) =>
-      service.read(orgSlug, slug, id).pipe(
+    restore: () => unexpected("TicketDocs.restore"),
+    update: (project, id, transform, options) =>
+      service.read(project.orgSlug, project.slug, id).pipe(
         Effect.flatMap(transform),
-        Effect.tap((next) => (onPersist ? onPersist(next) : Effect.void))
+        Effect.tap((next) => options?.onSaved?.(next) ?? Effect.void)
       ),
     remove: () => unexpected("TicketDocs.remove"),
+    discard: () => unexpected("TicketDocs.discard"),
     scanRaw: () => Effect.succeed([]),
     readRaw: () => unexpected("TicketDocs.readRaw"),
     ...overrides
@@ -220,7 +226,7 @@ it.effect("creates comments through TicketDocs", () => {
   let written: TicketDocs.TicketDocument | undefined
   const layer = makeLayer(
     makeTicketDocs({
-      update: (_orgSlug, _slug, _ticketId, transform) =>
+      update: (_project, _ticketId, transform) =>
         transform(document).pipe(
           Effect.tap((next) =>
             Effect.sync(() => {
@@ -250,21 +256,75 @@ it.effect("creates comments through TicketDocs", () => {
   }).pipe(Effect.provide(layer))
 })
 
-it.effect("keeps files a comment points to referenced by its ticket", () => {
-  const attachments = makeRecordingAttachments()
-  const image = "![shot.png](/api/attachments/org/01M86XCQF6DNXKW6G3NPABJ79H)"
-  const layer = makeLayer(makeTicketDocs(), FakeDb, attachments.layer)
+it.effect(
+  "keeps the ticket's files linked: in its text, its comments and older descriptions",
+  () => {
+    const attachments = makeRecordingAttachments()
+    const image = (id: string) =>
+      `![shot.png](/api/attachments/org/01M86XCQF6DNXKW6G3NPABJ7${id})`
+    const inComment = image("9H")
+    const inHistory = image("9J")
+    const layer = Layer.unwrap(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        const root = yield* fs.makeTempDirectoryScoped()
+        const docs = TicketDocs.layer.pipe(
+          Layer.provide(
+            Layer.mock(TicketActivity.TicketActivity, {
+              record: (_orgSlug, _slug, _document, _changes, _cause, write) =>
+                write,
+              descriptionSnapshotTexts: () => Effect.succeed([inHistory])
+            })
+          ),
+          Layer.provide(
+            Layer.mergeAll(
+              attachments.layer,
+              makeFakeFigmaLinks(),
+              makeFakeTicketIndex(new Map()),
+              KeyedLock.layer,
+              FinishedStatuses.baseline
+            )
+          ),
+          Layer.provide(Markdown.layer),
+          Layer.provide(
+            ConfigProvider.layer(
+              ConfigProvider.fromUnknown({ PROJECTS_DIR: root })
+            )
+          )
+        )
+        return Comments.layer.pipe(
+          Layer.provideMerge(docs),
+          Layer.provide(
+            Layer.mergeAll(
+              FakeProjects,
+              FakeTicketIndex,
+              FakeTicketBranchIndex,
+              FakeUsers,
+              FakeDb
+            )
+          )
+        )
+      })
+    ).pipe(
+      Layer.provide(Layer.merge(BunServices.layer, BunCrypto.layer)),
+      Layer.merge(Layer.succeed(ProjectScope, scopeFor("user-1"))),
+      Layer.merge(Layer.succeed(ActivityActor, ActivityActor.user("user-1")))
+    )
 
-  return Effect.gen(function* () {
-    const comments = yield* Comments.Comments
-    yield* comments.create(ticketId("T-1"), { body: `Look ${image}` })
+    return Effect.gen(function* () {
+      const docs = yield* TicketDocs.TicketDocs
+      yield* docs.create(scopeFor("user-1"), document)
+      const comments = yield* Comments.Comments
+      yield* comments.create(ticketId("T-1"), { body: `Look ${inComment}` })
 
-    expect(attachments.calls).toHaveLength(1)
-    expect(attachments.calls[0]?.ticketId).toBe("T-1")
-    expect(attachments.calls[0]?.body).toContain(document.body.trim())
-    expect(attachments.calls[0]?.body).toContain(image)
-  }).pipe(Effect.provide(layer))
-})
+      const linked = attachments.calls.at(-1)
+      expect(linked?.ticketId).toBe("T-1")
+      expect(linked?.body).toContain(document.body.trim())
+      expect(linked?.body).toContain(inComment)
+      expect(linked?.body).toContain(inHistory)
+    }).pipe(Effect.provide(layer))
+  }
+)
 
 it.effect("adds a reply to a reply to the first comment's thread", () => {
   const at = DateTime.toDate(DateTime.makeUnsafe("2026-05-07T10:00:00.000Z"))
@@ -293,7 +353,7 @@ it.effect("adds a reply to a reply to the first comment's thread", () => {
   const layer = makeLayer(
     makeTicketDocs({
       read: () => Effect.succeed(current),
-      update: (_orgSlug, _slug, _ticketId, transform) =>
+      update: (_project, _ticketId, transform) =>
         transform(current).pipe(
           Effect.tap((next) =>
             Effect.sync(() => {
@@ -337,7 +397,7 @@ it.effect("lists a ticket created from a comment under that comment", () => {
   const layer = makeLayer(
     makeTicketDocs({
       read: () => Effect.succeed(current),
-      update: (_orgSlug, _slug, _ticketId, transform) =>
+      update: (_project, _ticketId, transform) =>
         transform(current).pipe(
           Effect.tap((next) =>
             Effect.sync(() => {
@@ -387,7 +447,7 @@ it.effect(
     const layer = makeLayer(
       makeTicketDocs({
         read: () => Effect.succeed(open),
-        update: (_orgSlug, _slug, _ticketId, transform) =>
+        update: (_project, _ticketId, transform) =>
           transform(resolved).pipe(
             Effect.tap((next) =>
               Effect.sync(() => {
@@ -444,7 +504,7 @@ it.effect(
     const layer = makeLayer(
       makeTicketDocs({
         read: () => Effect.succeed(current),
-        update: (_orgSlug, _slug, _ticketId, transform) =>
+        update: (_project, _ticketId, transform) =>
           transform(current).pipe(
             Effect.tap((next) =>
               Effect.sync(() => {
@@ -556,18 +616,18 @@ it.effect(
     )
     const docs = makeTicketDocs({
       read: () => Effect.succeed(current),
-      write: (_orgSlug, _slug, _ticketId, next) =>
+      restore: (_project, next) =>
         Effect.sync(() => {
           current = next
         }),
-      update: (_orgSlug, _slug, _ticketId, transform, onPersist) =>
+      update: (_project, _ticketId, transform, options) =>
         transform(current).pipe(
           Effect.tap((next) =>
             Effect.sync(() => {
               current = next
             })
           ),
-          Effect.tap((next) => (onPersist ? onPersist(next) : Effect.void))
+          Effect.tap((next) => options?.onSaved?.(next) ?? Effect.void)
         )
     })
     const layer = makeLayer(docs, database)
@@ -718,18 +778,18 @@ it.effect("restores markdown when an edit index update fails", () => {
   const original = current.commentsRegion
   const docs = makeTicketDocs({
     read: () => Effect.succeed(current),
-    write: (_orgSlug, _slug, _ticketId, next) =>
+    restore: (_project, next) =>
       Effect.sync(() => {
         current = next
       }),
-    update: (_orgSlug, _slug, _ticketId, transform, onPersist) =>
+    update: (_project, _ticketId, transform, options) =>
       transform(current).pipe(
         Effect.tap((next) =>
           Effect.sync(() => {
             current = next
           })
         ),
-        Effect.tap((next) => (onPersist ? onPersist(next) : Effect.void))
+        Effect.tap((next) => options?.onSaved?.(next) ?? Effect.void)
       )
   })
   const database = databaseLayer(({ sql }) =>

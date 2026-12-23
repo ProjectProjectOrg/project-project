@@ -384,8 +384,7 @@ const make = Effect.gen(function* () {
     }
   ) =>
     ticketDocs.update(
-      project.orgSlug,
-      project.slug,
+      project,
       existing.id,
       (current) =>
         DateTime.nowAsDate.pipe(
@@ -399,7 +398,6 @@ const make = Effect.gen(function* () {
             })
           )
         ),
-      (next) => ticketIndex.upsertTicket(project, next),
       gitAutomationActivity
     )
 
@@ -1103,7 +1101,6 @@ const make = Effect.gen(function* () {
           yield* moveForDeletedBranch(
             {
               ticketDocs,
-              ticketIndex,
               gitAutomation,
               ticketDocumentLock: { withTicketDocumentLock }
             },
