@@ -162,7 +162,7 @@ movedFrom:
   - feedback/FB-12 # <project-slug>/<ticket-id>
 ```
 
-The ticket index mirrors `movedFrom`, so an old URL redirects to the ticket and an old mention still resolves. The due date is kept. Status, tags, assignees and the estimate are kept where the destination has them, and the branch link is kept when both projects use the same repository. Only a PM of the ticket's project can move it, into a project where they can create tickets.
+The ticket index mirrors `movedFrom`, so an old URL redirects to the ticket and an old mention still resolves. The due date is kept. Status, tags, assignees and the estimate are kept where the destination has them, and the branch link is kept when both projects use the same repository. Only a PM of the ticket's project can move it, into a project where they can create tickets. Code in `packages/server-core/src/tickets/TicketMoves.ts`.
 
 A ticket mention is `mention:ticket/<id>` inside its own project and `mention:ticket/<project-slug>/<id>` across projects. A comment mention adds the comment id after the ticket part, as in `mention:comment/<id>/<comment-id>`, and links to that comment on the ticket. A move rewrites the ticket part of both kinds in the moved ticket and the mentions of it in its old project.
 

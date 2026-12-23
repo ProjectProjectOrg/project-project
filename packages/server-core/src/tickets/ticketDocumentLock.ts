@@ -13,6 +13,12 @@ export class TicketDocumentLock extends Context.Service<
       ticketId: string,
       effect: Effect.Effect<A, E, R>
     ) => Effect.Effect<A, E, R>
+    readonly withTicketDocumentLocks: <A, E, R>(
+      orgSlug: string,
+      projectSlug: string,
+      ticketIds: ReadonlyArray<string>,
+      effect: Effect.Effect<A, E, R>
+    ) => Effect.Effect<A, E, R>
     readonly withTicketRelationsLock: <A, E, R>(
       orgSlug: string,
       projectSlug: string,
@@ -43,6 +49,17 @@ export const make = (lock: KeyedLock.KeyedLock["Service"]) =>
         KeyedLock.LockKey.ticketDocument(orgSlug, projectSlug, ticketId),
         effect
       ),
+    withTicketDocumentLocks: (orgSlug, projectSlug, ticketIds, effect) =>
+      [...new Set(ticketIds)]
+        .toSorted()
+        .reduceRight(
+          (inner, ticketId) =>
+            lock.withLock(
+              KeyedLock.LockKey.ticketDocument(orgSlug, projectSlug, ticketId),
+              inner
+            ),
+          effect
+        ),
     withTicketRelationsLock: (orgSlug, projectSlug, effect) =>
       lock.withLock(
         KeyedLock.LockKey.ticketRelations(orgSlug, projectSlug),

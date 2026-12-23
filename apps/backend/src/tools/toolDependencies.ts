@@ -23,6 +23,7 @@ import * as TicketCommands from "@pp/server-core/tickets/TicketCommands"
 import * as TicketDocs from "@pp/server-core/tickets/TicketDocs"
 import * as TicketIndex from "@pp/server-core/tickets/TicketIndex"
 import * as TicketIndexMaintenance from "@pp/server-core/tickets/TicketIndexMaintenance"
+import * as TicketMoves from "@pp/server-core/tickets/TicketMoves"
 import * as TicketQueries from "@pp/server-core/tickets/TicketQueries"
 
 export const toolDependencies = [
@@ -51,7 +52,8 @@ export const toolDependencies = [
   TicketIndex.TicketIndex,
   TicketIndexMaintenance.TicketIndexMaintenance,
   TicketQueries.TicketQueries,
-  TicketCommands.TicketCommands
+  TicketCommands.TicketCommands,
+  TicketMoves.TicketMoves
 ] as const
 
 export type ToolServices = (typeof toolDependencies)[number]["Identifier"]

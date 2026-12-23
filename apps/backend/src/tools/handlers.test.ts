@@ -29,6 +29,7 @@ import * as TicketCommands from "@pp/server-core/tickets/TicketCommands"
 import * as TicketDocs from "@pp/server-core/tickets/TicketDocs"
 import * as TicketIndex from "@pp/server-core/tickets/TicketIndex"
 import * as TicketIndexMaintenance from "@pp/server-core/tickets/TicketIndexMaintenance"
+import * as TicketMoves from "@pp/server-core/tickets/TicketMoves"
 import type { TicketProject } from "@pp/server-core/tickets/ticketProject"
 import * as TicketQueries from "@pp/server-core/tickets/TicketQueries"
 import * as Users from "@pp/server-core/users/Users"
@@ -142,6 +143,7 @@ const capturedListQueries: Array<TicketListQuery> = []
 
 const TicketsStub = Layer.mergeAll(
   Layer.mock(TicketCommands.TicketCommands, {}),
+  Layer.mock(TicketMoves.TicketMoves, {}),
   Layer.mock(TicketGit.TicketGit, {}),
   Layer.mock(TicketQueries.TicketQueries, {
     list: (query: TicketListQuery, limit?: number) => {
@@ -1137,6 +1139,29 @@ describe("MCP handlers → ticket types and edits", () => {
   )
 })
 
+const groupToolsLayer = (groupsLayer: Layer.Layer<Groups.Groups>) =>
+  Layer.mergeAll(
+    TestLayer,
+    Layer.mergeAll(
+      Layer.mock(TicketCommands.TicketCommands, {}),
+      Layer.mock(TicketMoves.TicketMoves, {}),
+      Layer.mock(TicketGit.TicketGit, {}),
+      Layer.mock(TicketQueries.TicketQueries, {})
+    ),
+    groupsLayer
+  )
+
+const registerAndCall = (
+  name: string,
+  runtime: Context.Context<HandlerServices>,
+  input: Schema.Json
+) => {
+  const registered = register(runtime)
+  return {
+    call: () => withFakeUser(() => registered.get(name)!(input))
+  }
+}
+
 describe("MCP handlers → add_tickets_to_group", () => {
   const decodeGroupId = Schema.decodeUnknownSync(GroupId)
 
@@ -1178,33 +1203,12 @@ describe("MCP handlers → add_tickets_to_group", () => {
     return { stub, captured }
   }
 
-  const makeLayer = (groupsLayer: Layer.Layer<Groups.Groups>) =>
-    Layer.mergeAll(
-      TestLayer,
-      Layer.mergeAll(
-        Layer.mock(TicketCommands.TicketCommands, {}),
-        Layer.mock(TicketGit.TicketGit, {}),
-        Layer.mock(TicketQueries.TicketQueries, {})
-      ),
-      groupsLayer
-    )
-
-  const registerAndCall = (
-    runtime: Context.Context<HandlerServices>,
-    input: Schema.Json
-  ) => {
-    const registered = register(runtime)
-    return {
-      call: () =>
-        withFakeUser(() => registered.get("add_tickets_to_group")!(input))
-    }
-  }
-
   const { stub: addTicketsStub, captured: addTicketsCaptured } =
     makeGroupsStub()
   it.effect("delegates to groups.addTickets with the supplied path + ids", () =>
     Effect.gen(function* () {
       const { call } = registerAndCall(
+        "add_tickets_to_group",
         yield* Effect.context<HandlerServices>(),
         {
           orgSlug: "acme",
@@ -1224,7 +1228,7 @@ describe("MCP handlers → add_tickets_to_group", () => {
       // dedup, merge, and write atomicity. Those are tested at the service
       // layer (see Layers/Groups-addTickets.test.ts).
       expect(addTicketsCaptured.ticketIds).toEqual(["T-2", "T-2", "T-3"])
-    }).pipe(Effect.provide(makeLayer(addTicketsStub)))
+    }).pipe(Effect.provide(groupToolsLayer(addTicketsStub)))
   )
 })
 
@@ -1293,28 +1297,6 @@ describe("MCP handlers → sprint writes", () => {
     return { stub, captured }
   }
 
-  const makeLayer = (groupsLayer: Layer.Layer<Groups.Groups>) =>
-    Layer.mergeAll(
-      TestLayer,
-      Layer.mergeAll(
-        Layer.mock(TicketCommands.TicketCommands, {}),
-        Layer.mock(TicketGit.TicketGit, {}),
-        Layer.mock(TicketQueries.TicketQueries, {})
-      ),
-      groupsLayer
-    )
-
-  const registerAndCall = (
-    name: string,
-    runtime: Context.Context<HandlerServices>,
-    input: Schema.Json
-  ) => {
-    const registered = register(runtime)
-    return {
-      call: () => withFakeUser(() => registered.get(name)!(input))
-    }
-  }
-
   const createSprint = makeGroupsStub()
   it.effect(
     "create_sprint forces kind: 'sprint' regardless of agent input",
@@ -1334,7 +1316,7 @@ describe("MCP handlers → sprint writes", () => {
         expect(result.isError).toBeUndefined()
         expect(createSprint.captured.createInput?.kind).toBe("sprint")
         expect(createSprint.captured.createInput?.name).toBe("Sprint 5")
-      }).pipe(Effect.provide(makeLayer(createSprint.stub)))
+      }).pipe(Effect.provide(groupToolsLayer(createSprint.stub)))
   )
 
   const nonSprintUpdate = makeGroupsStub({ kind: "epic" })
@@ -1355,7 +1337,7 @@ describe("MCP handlers → sprint writes", () => {
       expect(result.isError).toBe(true)
       expect(result.content[0].text.toLowerCase()).toContain("not_a_sprint")
       expect(nonSprintUpdate.captured.updateInput).toBeUndefined()
-    }).pipe(Effect.provide(makeLayer(nonSprintUpdate.stub)))
+    }).pipe(Effect.provide(groupToolsLayer(nonSprintUpdate.stub)))
   )
 
   const nonSprintComplete = makeGroupsStub({ kind: "milestone" })
@@ -1376,7 +1358,7 @@ describe("MCP handlers → sprint writes", () => {
       expect(result.isError).toBe(true)
       expect(result.content[0].text.toLowerCase()).toContain("not_a_sprint")
       expect(nonSprintComplete.captured.completeInput).toBeUndefined()
-    }).pipe(Effect.provide(makeLayer(nonSprintComplete.stub)))
+    }).pipe(Effect.provide(groupToolsLayer(nonSprintComplete.stub)))
   )
 })
 
