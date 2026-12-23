@@ -1,5 +1,6 @@
-import type { Db } from "@pp/db"
+import { Db } from "@pp/db"
 import { projectImportReference } from "@pp/db/schema"
+import { movedTicketMentionTarget, type MoveMentionContext } from "@pp/shared"
 import { and, eq, gt, inArray } from "drizzle-orm"
 import * as Arr from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -7,6 +8,7 @@ import * as Effect from "effect/Effect"
 import * as TicketDocs from "../tickets/TicketDocs"
 import * as TicketIndex from "../tickets/TicketIndex"
 import type { TicketProject } from "../tickets/ticketProject"
+import type { TicketRef } from "../tickets/ticketRef"
 import * as Users from "../users/Users"
 import { referenceCandidates } from "./references"
 
@@ -162,3 +164,36 @@ export const pruneResolvedImportReferences = Effect.fn(
     afterId = last.id
   }
 })
+
+export const moveTicketImportReferences = (
+  from: TicketRef,
+  to: TicketRef,
+  mentions: MoveMentionContext
+) =>
+  Effect.gen(function* () {
+    const db = yield* Db
+    const references = yield* db
+      .select({
+        id: projectImportReference.id,
+        kind: projectImportReference.kind,
+        target: projectImportReference.target
+      })
+      .from(projectImportReference)
+      .where(
+        and(
+          eq(projectImportReference.projectId, from.projectId),
+          eq(projectImportReference.ticketId, from.ticketId)
+        )
+      )
+    for (const { id, kind, target } of references)
+      yield* db
+        .update(projectImportReference)
+        .set({
+          ...to,
+          target:
+            kind === "ticket"
+              ? movedTicketMentionTarget(target, mentions)
+              : target
+        })
+        .where(eq(projectImportReference.id, id))
+  })

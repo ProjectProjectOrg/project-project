@@ -7,6 +7,7 @@ import {
 import { and, eq, inArray, sql } from "drizzle-orm"
 import * as Effect from "effect/Effect"
 
+import type { TicketRef } from "../tickets/ticketRef"
 import { overridesUnsubscribe, type SubscriptionIntent } from "./intents"
 
 export type StagedSubscription =
@@ -41,18 +42,11 @@ export const applySubscriptions = (
       )
     const memberIds = new Set(members.map((member) => member.userId))
     const rowsOf = (overrides: boolean) =>
-      subscriptions
-        .filter(
-          (subscribe) =>
-            memberIds.has(subscribe.userId) &&
-            subscribe.overridesUnsubscribe === overrides
-        )
-        .map((subscribe) => ({
-          projectId,
-          ticketId: subscribe.ticketId,
-          userId: subscribe.userId,
-          subscribed: true
-        }))
+      subscriptions.flatMap(({ ticketId, userId, overridesUnsubscribe }) =>
+        memberIds.has(userId) && overridesUnsubscribe === overrides
+          ? [{ projectId, ticketId, userId, subscribed: true }]
+          : []
+      )
     const overriding = rowsOf(true)
     const joining = rowsOf(false)
     const target = [
@@ -90,3 +84,25 @@ export const removeTicketSubscriptions = (
         )
       )
   )
+
+export const moveTicketSubscriptions = (from: TicketRef, to: TicketRef) =>
+  Effect.gen(function* () {
+    const db = yield* Db
+    yield* db
+      .update(ticketSubscription)
+      .set(to)
+      .where(
+        and(
+          eq(ticketSubscription.projectId, from.projectId),
+          eq(ticketSubscription.ticketId, from.ticketId),
+          inArray(
+            ticketSubscription.userId,
+            db
+              .select({ userId: projectMember.userId })
+              .from(projectMember)
+              .where(eq(projectMember.projectId, to.projectId))
+          )
+        )
+      )
+    yield* removeTicketSubscriptions(from.projectId, from.ticketId)
+  })

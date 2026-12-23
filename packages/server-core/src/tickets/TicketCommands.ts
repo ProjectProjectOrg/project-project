@@ -51,7 +51,6 @@ import {
   Forbidden,
   formatMovedFrom,
   planTicketMove,
-  movedTicketMentionTarget,
   rewriteMentionsInMovedTicket,
   rewriteMentionsOfMovedTickets,
   Slug,
@@ -70,7 +69,7 @@ import {
   personAssignees,
   type AgentAssigneeRefused
 } from "@pp/shared"
-import { and, eq, inArray, notExists, sql } from "drizzle-orm"
+import { eq } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -79,23 +78,32 @@ import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
 
 import * as Access from "../access/Access"
+import { moveTicketActivity } from "../activity/activityRows"
 import { ticketChanges } from "../activity/changes"
 import * as TicketActivity from "../activity/TicketActivity"
 import * as Attachments from "../attachments/Attachments"
+import {
+  moveTicketReferences,
+  moveUnsharedAttachments
+} from "../attachments/references"
 import { validateBodyMentionsWithLookups } from "../comments/BodyMentions"
+import { moveTicketComments } from "../comments/commentRows"
 import * as FigmaLinks from "../figma/FigmaLinks"
 import * as Groups from "../groups/Groups"
 import { openSprintOf, type SprintFiles } from "../groups/sprintMembership"
-import { lockTickets } from "../inbox/inboxEntries"
+import { lockTickets, moveTicketInbox } from "../inbox/inboxEntries"
 import * as Library from "../library/Library"
 import { ticketFileBody } from "../markdown/fileContent"
 import type * as Markdown from "../markdown/Markdown"
+import { moveTicketPins } from "../pins/pinRows"
 import { FinishedStatuses } from "../projects/FinishedStatuses"
+import { moveTicketImportReferences } from "../projects/importReferences"
 import * as ProjectDocs from "../projects/ProjectDocs"
 import * as ProjectMembers from "../projects/ProjectMembers"
 import * as Projects from "../projects/Projects"
 import { readProjectDocument } from "../projects/readProjectDocument"
 import { statusOrder } from "../projects/statusOrder"
+import { moveTicketSubscriptions } from "../subscriptions/subscriptionRows"
 import { checkAgentAssignees, startAssignedAgents } from "./AgentAssignees"
 import { compareByRank, rankBetween, ranksBetween } from "./ranks"
 import * as TicketDocs from "./TicketDocs"
@@ -330,6 +338,19 @@ export class TicketCommands extends Context.Service<
   }>
 >()("@pp/server-core/tickets/TicketCommands") {}
 
+const withoutGitLink = (document: TicketDocs.TicketDocument) => ({
+  ...document,
+  branch: null,
+  branchAutoLinkDisabled: undefined,
+  pr: null,
+  prState: null,
+  prDraft: undefined,
+  prBase: undefined,
+  lastTransitionedPr: null,
+  stack: undefined,
+  ignoredBranches: undefined
+})
+
 const make = Effect.gen(function* () {
   const ticketDocs = yield* TicketDocs.TicketDocs
   const finishedStatuses = yield* FinishedStatuses
@@ -406,7 +427,7 @@ const make = Effect.gen(function* () {
     requested: ReadonlyArray<string>
   ) =>
     Effect.gen(function* () {
-      if (requested.length === 0) return
+      if (requested.length === 0) return yield* Effect.void
       const rows = yield* db.query.projectTag
         .findMany({
           columns: { name: true },
@@ -415,9 +436,9 @@ const make = Effect.gen(function* () {
         .pipe(Effect.orDie)
       const known = new Set<string>(rows.map((r) => r.name))
       const missing = requested.filter((name) => !known.has(name))
-      if (missing.length > 0) {
-        return yield* new UnknownTags({ tags: missing })
-      }
+      return yield* missing.length === 0
+        ? Effect.void
+        : new UnknownTags({ tags: missing })
     })
 
   const validateStatusExists = (projectId: string, requested: TicketStatus) =>
@@ -429,16 +450,16 @@ const make = Effect.gen(function* () {
         })
         .pipe(Effect.orDie)
       const known = new Set<string>(rows.map((r) => r.slug))
-      if (!known.has(requested)) {
-        return yield* new UnknownStatus({ status: requested })
-      }
+      return yield* known.has(requested)
+        ? Effect.void
+        : new UnknownStatus({ status: requested })
     })
 
   const validateEstimate = Effect.fnUntraced(function* (
     scope: ProjectScope["Service"],
     estimate: Estimate | null | undefined
   ) {
-    if (estimate === undefined || estimate === null) return
+    if (estimate === undefined || estimate === null) return yield* Effect.void
     const { estimation } = yield* readProjectDocument({
       db,
       docs: projectDocs,
@@ -447,12 +468,9 @@ const make = Effect.gen(function* () {
     if (estimation === "off") {
       return yield* new EstimationOff()
     }
-    if (estimate.unit !== estimation) {
-      return yield* new EstimateUnitMismatch({
-        unit: estimate.unit,
-        estimation
-      })
-    }
+    return yield* estimate.unit === estimation
+      ? Effect.void
+      : new EstimateUnitMismatch({ unit: estimate.unit, estimation })
   })
 
   const validateBody = (
@@ -475,9 +493,9 @@ const make = Effect.gen(function* () {
       const people = personAssignees(assignees)
       const members = yield* projectMembers.memberIds()
       const invalid = people.filter((id) => !members.has(id))
-      if (invalid.length > 0) {
-        return yield* new NonMemberAssignees({ userIds: invalid })
-      }
+      return yield* invalid.length === 0
+        ? Effect.void
+        : new NonMemberAssignees({ userIds: invalid })
     })
 
   const validateAssigneeChange = (
@@ -865,8 +883,8 @@ const make = Effect.gen(function* () {
         type,
         priority: input.priority ?? expansion?.priority ?? "med",
         rank,
-        ...(input.estimate ? { estimate: input.estimate } : {}),
-        ...(input.due ? { due: input.due } : {}),
+        estimate: input.estimate ?? undefined,
+        due: input.due ?? undefined,
         tags: [...tags],
         branch: null,
         pr: null,
@@ -959,12 +977,10 @@ const make = Effect.gen(function* () {
           ) {
             return yield* new TicketChanged({ kind: "updated_since_read" })
           }
-          if (
-            expected?.body !== undefined &&
-            (yield* resolveSynced(existing.body)) !== expected.body
-          ) {
-            return yield* new TicketChanged({ kind: "body_changed" })
-          }
+          return yield* expected?.body === undefined ||
+          (yield* resolveSynced(existing.body)) === expected.body
+            ? Effect.void
+            : new TicketChanged({ kind: "body_changed" })
         })
         const write = (sprints: SprintFiles | null) =>
           ticketDocs.update(
@@ -1594,20 +1610,7 @@ const make = Effect.gen(function* () {
       }
     })
 
-  const withoutGitLink = (document: TicketDocs.TicketDocument) => ({
-    ...document,
-    branch: null,
-    branchAutoLinkDisabled: undefined,
-    pr: null,
-    prState: null,
-    prDraft: undefined,
-    prBase: undefined,
-    lastTransitionedPr: null,
-    stack: undefined,
-    ignoredBranches: undefined
-  })
-
-  const rehomeTicketRows = (
+  const moveTicketRows = (
     source: TicketProject,
     destination: TicketProject,
     moved: ReadonlyArray<MovedTicket>,
@@ -1616,260 +1619,29 @@ const make = Effect.gen(function* () {
   ) =>
     db
       .transaction(() =>
-        lockTickets(
-          db,
-          source.projectId,
-          moved.map(({ from }) => from)
-        ).pipe(
-          Effect.andThen(
-            Effect.forEach(
-              moved,
-              ({ from, to }) =>
-                Effect.gen(function* () {
-                  const target = {
-                    projectId: destination.projectId,
-                    ticketId: to
-                  }
-                  const tracked = yield* db
-                    .select({
-                      id: schema.projectImportReference.id,
-                      kind: schema.projectImportReference.kind,
-                      target: schema.projectImportReference.target
-                    })
-                    .from(schema.projectImportReference)
-                    .where(
-                      and(
-                        eq(
-                          schema.projectImportReference.projectId,
-                          source.projectId
-                        ),
-                        eq(schema.projectImportReference.ticketId, from)
-                      )
-                    )
-                  for (const row of tracked)
-                    yield* db
-                      .update(schema.projectImportReference)
-                      .set({
-                        ...target,
-                        target:
-                          row.kind === "ticket"
-                            ? movedTicketMentionTarget(row.target, mentions)
-                            : row.target
-                      })
-                      .where(eq(schema.projectImportReference.id, row.id))
-                  const references = yield* db
-                    .delete(schema.attachmentReference)
-                    .where(
-                      and(
-                        eq(
-                          schema.attachmentReference.projectId,
-                          source.projectId
-                        ),
-                        eq(schema.attachmentReference.holderKind, "ticket"),
-                        eq(schema.attachmentReference.holderId, from)
-                      )
-                    )
-                    .returning({
-                      attachmentId: schema.attachmentReference.attachmentId
-                    })
-                  if (references.length > 0)
-                    yield* db
-                      .insert(schema.attachmentReference)
-                      .values(
-                        references.map(({ attachmentId }) => ({
-                          attachmentId,
-                          projectId: destination.projectId,
-                          holderKind: "ticket" as const,
-                          holderId: to
-                        }))
-                      )
-                      .onConflictDoNothing()
-                  yield* db
-                    .update(schema.commentIndex)
-                    .set(target)
-                    .where(
-                      and(
-                        eq(schema.commentIndex.projectId, source.projectId),
-                        eq(schema.commentIndex.ticketId, from)
-                      )
-                    )
-                  yield* db
-                    .update(schema.ticketActivity)
-                    .set(target)
-                    .where(
-                      and(
-                        eq(schema.ticketActivity.projectId, source.projectId),
-                        eq(schema.ticketActivity.ticketId, from)
-                      )
-                    )
-                  const remappedHistory = [...historyHashes].some(
-                    ([oldHash, newHash]) => oldHash !== newHash
-                  )
-                  if (remappedHistory) {
-                    const edits = yield* db
-                      .select({
-                        id: schema.ticketActivity.id,
-                        change: schema.ticketActivity.change
-                      })
-                      .from(schema.ticketActivity)
-                      .where(
-                        and(
-                          eq(
-                            schema.ticketActivity.projectId,
-                            destination.projectId
-                          ),
-                          eq(schema.ticketActivity.ticketId, to),
-                          eq(
-                            sql<string>`${schema.ticketActivity.change}->>'kind'`,
-                            "description_edited"
-                          )
-                        )
-                      )
-                    for (const row of edits) {
-                      if (row.change.kind !== "description_edited") continue
-                      const nextFrom =
-                        row.change.fromHash === undefined
-                          ? undefined
-                          : (historyHashes.get(row.change.fromHash) ??
-                            row.change.fromHash)
-                      const nextTo =
-                        row.change.toHash === undefined
-                          ? undefined
-                          : (historyHashes.get(row.change.toHash) ??
-                            row.change.toHash)
-                      if (
-                        nextFrom === row.change.fromHash &&
-                        nextTo === row.change.toHash
-                      )
-                        continue
-                      const nextChange: {
-                        kind: "description_edited"
-                        fromHash?: string
-                        toHash?: string
-                      } = { kind: "description_edited" }
-                      if (nextFrom !== undefined) nextChange.fromHash = nextFrom
-                      if (nextTo !== undefined) nextChange.toHash = nextTo
-                      yield* db
-                        .update(schema.ticketActivity)
-                        .set({ change: nextChange })
-                        .where(eq(schema.ticketActivity.id, row.id))
-                    }
-                  }
-                  yield* db
-                    .update(schema.ticketSubscription)
-                    .set(target)
-                    .where(
-                      and(
-                        eq(
-                          schema.ticketSubscription.projectId,
-                          source.projectId
-                        ),
-                        eq(schema.ticketSubscription.ticketId, from),
-                        inArray(
-                          schema.ticketSubscription.userId,
-                          db
-                            .select({ userId: schema.projectMember.userId })
-                            .from(schema.projectMember)
-                            .where(
-                              eq(
-                                schema.projectMember.projectId,
-                                destination.projectId
-                              )
-                            )
-                        )
-                      )
-                    )
-                  yield* db
-                    .delete(schema.ticketSubscription)
-                    .where(
-                      and(
-                        eq(
-                          schema.ticketSubscription.projectId,
-                          source.projectId
-                        ),
-                        eq(schema.ticketSubscription.ticketId, from)
-                      )
-                    )
-                  yield* db
-                    .update(schema.inboxEntry)
-                    .set(target)
-                    .where(
-                      and(
-                        eq(schema.inboxEntry.projectId, source.projectId),
-                        eq(schema.inboxEntry.ticketId, from),
-                        inArray(
-                          schema.inboxEntry.userId,
-                          db
-                            .select({ userId: schema.projectMember.userId })
-                            .from(schema.projectMember)
-                            .where(
-                              eq(
-                                schema.projectMember.projectId,
-                                destination.projectId
-                              )
-                            )
-                        )
-                      )
-                    )
-                  yield* db
-                    .delete(schema.inboxEntry)
-                    .where(
-                      and(
-                        eq(schema.inboxEntry.projectId, source.projectId),
-                        eq(schema.inboxEntry.ticketId, from)
-                      )
-                    )
-                }),
-              { discard: true }
-            )
-          ),
-          Effect.andThen(
-            db
-              .update(schema.attachmentIndex)
-              .set({ projectId: destination.projectId })
-              .where(
-                and(
-                  eq(schema.attachmentIndex.projectId, source.projectId),
-                  inArray(
-                    schema.attachmentIndex.id,
-                    db
-                      .select({ id: schema.attachmentReference.attachmentId })
-                      .from(schema.attachmentReference)
-                      .where(
-                        and(
-                          eq(
-                            schema.attachmentReference.projectId,
-                            destination.projectId
-                          ),
-                          eq(schema.attachmentReference.holderKind, "ticket"),
-                          inArray(
-                            schema.attachmentReference.holderId,
-                            moved.map(({ to }) => to)
-                          )
-                        )
-                      )
-                  ),
-                  notExists(
-                    db
-                      .select({ id: schema.attachmentReference.attachmentId })
-                      .from(schema.attachmentReference)
-                      .where(
-                        and(
-                          eq(
-                            schema.attachmentReference.attachmentId,
-                            schema.attachmentIndex.id
-                          ),
-                          eq(
-                            schema.attachmentReference.projectId,
-                            source.projectId
-                          )
-                        )
-                      )
-                  )
-                )
-              )
+        Effect.gen(function* () {
+          yield* lockTickets(
+            db,
+            source.projectId,
+            moved.map(({ from }) => from)
           )
-        )
+          for (const ids of moved) {
+            const from = { projectId: source.projectId, ticketId: ids.from }
+            const to = { projectId: destination.projectId, ticketId: ids.to }
+            yield* moveTicketImportReferences(from, to, mentions)
+            yield* moveTicketReferences(from, to)
+            yield* moveTicketComments(from, to)
+            yield* moveTicketActivity(from, to, historyHashes)
+            yield* moveTicketSubscriptions(from, to)
+            yield* moveTicketInbox(from, to)
+            yield* moveTicketPins(from, to)
+          }
+          yield* moveUnsharedAttachments(
+            source.projectId,
+            destination.projectId,
+            moved.map(({ to }) => to)
+          )
+        }).pipe(Effect.provideService(Db, db))
       )
       .pipe(Effect.orDie)
 
@@ -2131,7 +1903,7 @@ const make = Effect.gen(function* () {
             { discard: true }
           ).pipe(
             Effect.andThen(
-              rehomeTicketRows(
+              moveTicketRows(
                 source,
                 destination,
                 moved,

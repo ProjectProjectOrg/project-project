@@ -12,6 +12,7 @@ import { and, eq, inArray, isNull, ne, notInArray, sql } from "drizzle-orm"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 
+import type { TicketRef } from "../tickets/ticketRef"
 import { deliver, read, resolve, updatesKey, type EntryValue } from "./entries"
 
 type Database = Db["Service"]
@@ -135,13 +136,9 @@ const upsert = (
   byTicket: ReadonlyArray<readonly [string, ReadonlyMap<string, Slot>]>
 ) => {
   const values = byTicket.flatMap(([ticketId, entries]) =>
-    [...entries.values()].map(({ userId, key, value }) => ({
-      projectId,
-      ticketId,
-      userId,
-      key,
-      ...value
-    }))
+    [...entries.values()].map(({ userId, key, value }) =>
+      Object.assign({ projectId, ticketId, userId, key }, value)
+    )
   )
   return values.length === 0
     ? Effect.void
@@ -363,3 +360,25 @@ export const removeTicketInbox = (projectId: string, ticketId: string) =>
         )
       )
   )
+
+export const moveTicketInbox = (from: TicketRef, to: TicketRef) =>
+  Effect.gen(function* () {
+    const db = yield* Db
+    yield* db
+      .update(inboxEntry)
+      .set(to)
+      .where(
+        and(
+          eq(inboxEntry.projectId, from.projectId),
+          eq(inboxEntry.ticketId, from.ticketId),
+          inArray(
+            inboxEntry.userId,
+            db
+              .select({ userId: projectMember.userId })
+              .from(projectMember)
+              .where(eq(projectMember.projectId, to.projectId))
+          )
+        )
+      )
+    yield* removeTicketInbox(from.projectId, from.ticketId)
+  })

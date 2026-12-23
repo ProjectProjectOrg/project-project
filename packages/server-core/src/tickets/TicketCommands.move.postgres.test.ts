@@ -98,6 +98,12 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
       "INSERT INTO organization (id,name,slug,created_at) VALUES ($1,$1,$1,now())",
       [orgId]
     )
+    for (const id of [userId, outsiderId]) {
+      await pool.query(
+        "INSERT INTO member (id,organization_id,user_id,role,created_at) VALUES ($1,$2,$1,'member',now())",
+        [id, orgId]
+      )
+    }
     await pool.query(
       "INSERT INTO project_index (id,organization_id,slug,key,name,icon,color,estimation,created_by) VALUES ($1,$3,'inbox','T','Inbox','folder','#3b82f6','points',$4), ($2,$3,'product','PRD','Product','folder','#3b82f6','tshirt',$4)",
       [sourceId, destinationId, orgId, userId]
@@ -344,12 +350,6 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
       layer,
       Effect.gen(function* () {
         yield* Effect.promise(async () => {
-          for (const id of [userId, outsiderId]) {
-            await pool.query(
-              "INSERT INTO member (id,organization_id,user_id,role,created_at) VALUES ($1,$2,$1,'member',now())",
-              [id, orgId]
-            )
-          }
           await pool.query(
             "INSERT INTO project_member (project_id,organization_id,user_id,role_id) VALUES ($1,$3,$4,'pm'), ($1,$3,$5,'pm'), ($2,$3,$4,'pm')",
             [sourceId, destinationId, orgId, userId, outsiderId]
@@ -371,6 +371,36 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
         )
         expect(subscriptions.rows).toEqual([
           { project_id: destinationId, ticket_id: result.id, user_id: userId }
+        ])
+      })
+    )
+  })
+
+  it.effect("keeps the ticket pinned, above the pins already there", () => {
+    const { put, layer } = fixture()
+    put(makeTicketDocument("T-1", { status: ticketStatus("todo") }))
+    return run(
+      layer,
+      Effect.gen(function* () {
+        yield* Effect.promise(async () => {
+          await pool.query(
+            "INSERT INTO sidebar_pin (user_id,organization_id,project_id,kind,ref,order_key) VALUES ($1,$2,$3,'ticket','T-1','a0'), ($1,$2,$4,'ticket','PRD-900','a0')",
+            [userId, orgId, sourceId, destinationId]
+          )
+        })
+        const commands = yield* TicketCommands.TicketCommands
+        const result = yield* commands.move("T-1", {
+          toProject: slug("product")
+        })
+        const pins = yield* Effect.promise(() =>
+          pool.query(
+            'SELECT project_id, ref FROM sidebar_pin WHERE user_id = $1 ORDER BY order_key COLLATE "C", ref',
+            [userId]
+          )
+        )
+        expect(pins.rows).toEqual([
+          { project_id: destinationId, ref: result.id },
+          { project_id: destinationId, ref: "PRD-900" }
         ])
       })
     )
