@@ -10,12 +10,12 @@ import {
   type CommentBlockAuthor
 } from "../comments/comments-region"
 
-export type TicketTextSource = Readonly<{
+export type TextSource = Readonly<{
   title: string
   body: string
 }>
 
-export type TicketTextMatch =
+export type TextMatch =
   | Readonly<{ where: "title"; score: number }>
   | Readonly<{
       where: "description"
@@ -384,14 +384,11 @@ export const tryParseTicketTextFast = (raw: string) => {
   }
 }
 
-export const matchTicketText = (
-  source: TicketTextSource,
-  words: ReadonlyArray<string>
-) => {
+export const matchText = (source: TextSource, words: ReadonlyArray<string>) => {
   if (words.length === 0) return null
   const inTitle = rangesIn(source.title, words).length
   if (inTitle === words.length)
-    return { where: "title", score: 300 } satisfies TicketTextMatch
+    return { where: "title", score: 300 } satisfies TextMatch
 
   const lower = `${source.title}\n${source.body}`.toLowerCase()
   let missing = words.filter(
@@ -468,11 +465,11 @@ export const matchTicketText = (
         where: "description",
         score: 200 + score,
         snippet
-      } satisfies TicketTextMatch)
+      } satisfies TextMatch)
     : ({
         where: "comment",
         score: 100 + score,
         author: best.line.author,
         snippet
-      } satisfies TicketTextMatch)
+      } satisfies TextMatch)
 }
