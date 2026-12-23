@@ -27,7 +27,10 @@ const makeDb = (failures: number) => {
   const state = { attempts: 0 }
   const layer = databaseLayer(({ sql }) =>
     Effect.suspend(() => {
-      if (!sql.startsWith('insert into "ticket_index"'))
+      if (
+        !sql.startsWith('insert into "ticket_index"') &&
+        !sql.startsWith('delete from "ticket_index"')
+      )
         return Effect.succeed([])
       state.attempts += 1
       return state.attempts <= failures
@@ -102,5 +105,27 @@ it.effect("reconciles a project whose publication never landed", () => {
 
     yield* TestClock.adjust("6 seconds")
     expect(docs.listIdsCalls).toBeGreaterThan(0)
+  }).pipe(Effect.provide(layerFor(layer, docsLayer)))
+})
+
+it.effect("reconciles a project whose ticket deletion never landed", () => {
+  const { layer } = makeDb(Number.POSITIVE_INFINITY)
+  const reconciled = { count: 0 }
+  const docsLayer = Layer.mock(TicketDocs.TicketDocs, {
+    listIds: () =>
+      Effect.sync(() => {
+        reconciled.count += 1
+        return []
+      })
+  })
+
+  return Effect.gen(function* () {
+    const index = yield* TicketIndex.TicketIndex
+    const deleting = yield* Effect.forkChild(index.deleteTicket(project, "T-1"))
+    yield* TestClock.adjust("2 seconds")
+    yield* Fiber.join(deleting)
+
+    yield* TestClock.adjust("6 seconds")
+    expect(reconciled.count).toBeGreaterThan(0)
   }).pipe(Effect.provide(layerFor(layer, docsLayer)))
 })

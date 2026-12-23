@@ -1202,38 +1202,41 @@ const make = Effect.gen(function* () {
       )
       .pipe(Effect.asVoid)
 
+  const removeTicketFile = (
+    project: TicketProject,
+    id: string,
+    options?: TicketDocs.TicketRemoveOptions
+  ) =>
+    ticketDocs.remove(
+      project.orgSlug,
+      project.slug,
+      id,
+      Effect.all(
+        [
+          attachments.reconcile(
+            project.orgSlug,
+            project.slug,
+            { kind: "ticket", id },
+            ""
+          ),
+          figmaLinks.reconcileTicket(project.orgSlug, project.slug, id, "", "")
+        ],
+        { concurrency: 2, discard: true }
+      ).pipe(Effect.andThen(ticketIndex.deleteTicket(project, id))),
+      options
+    )
+
   const discardSplitResult = (
     project: TicketProject,
     document: TicketDocs.TicketDocument,
     options?: TicketDocs.TicketRemoveOptions
   ) =>
-    ticketDocs
-      .remove(
-        project.orgSlug,
-        project.slug,
-        document.id,
-        attachments
-          .reconcile(
-            project.orgSlug,
-            project.slug,
-            { kind: "ticket", id: document.id },
-            ""
-          )
-          .pipe(
-            Effect.andThen(
-              figmaLinks.reconcileTicket(
-                project.orgSlug,
-                project.slug,
-                document.id,
-                "",
-                ""
-              )
-            ),
-            Effect.andThen(ticketIndex.deleteTicket(project, document.id))
-          ),
-        options
-      )
-      .pipe(Effect.ignore)
+    removeTicketFile(project, document.id, options).pipe(
+      Effect.andThen(
+        ticketActivity.removeTicket(project.orgSlug, project.slug, document.id)
+      ),
+      Effect.ignore
+    )
 
   const restoreSplitDocuments = (
     project: TicketProject,
@@ -1985,42 +1988,55 @@ const make = Effect.gen(function* () {
     } satisfies MoveTicketResult
   })
 
+  const removeOne = (project: TicketProject, id: string) =>
+    Effect.gen(function* () {
+      const { orgSlug, slug } = project
+      yield* groups.withSprints(() =>
+        groups.removeTicketFromAllGroups(project, id)
+      )
+      yield* withTicketDocumentLock(
+        orgSlug,
+        slug,
+        id,
+        withTicketWriteLocks(
+          orgSlug,
+          slug,
+          [id],
+          ticketActivity
+            .removeTicket(orgSlug, slug, id)
+            .pipe(
+              Effect.andThen(
+                removeTicketFile(project, id, { writeLockHeld: true })
+              ),
+              Effect.uninterruptible
+            )
+        )
+      )
+    })
+
   const remove: TicketCommands["Service"]["remove"] = Effect.fn(
     "TicketCommands.remove"
   )(function* (id, options) {
     const scope = yield* ProjectScope
     const { orgSlug, slug, userId } = scope
-    yield* groups.withSprints(() => groups.removeTicketFromAllGroups(scope, id))
-    yield* withTicketDocumentLock(
-      orgSlug,
-      slug,
-      id,
-      ticketDocs.remove(
-        orgSlug,
-        slug,
-        id,
-        Effect.all(
-          [
-            attachments.reconcile(orgSlug, slug, { kind: "ticket", id }, ""),
-            figmaLinks.reconcileTicket(orgSlug, slug, id, "", "")
-          ],
-          { concurrency: 2, discard: true }
-        ).pipe(Effect.andThen(ticketIndex.deleteTicket(scope, id)))
-      )
-    )
-    const children = yield* childIds(scope, userId, id)
+    yield* ticketDocs.readRaw(orgSlug, slug, id)
+    const subtree = new Set([id])
     if (options?.cascadeSubTickets === true) {
-      yield* Effect.forEach(
-        children,
-        (childId) =>
-          remove(childId, options).pipe(
-            Effect.catchTag("NotFound", () => Effect.void)
-          ),
-        { discard: true }
-      )
+      for (const parentId of subtree)
+        for (const childId of yield* childIds(scope, userId, parentId))
+          subtree.add(childId)
     } else {
+      const children = yield* childIds(scope, userId, id)
       yield* releaseChildren(scope, userId, id, children)
     }
+    yield* Effect.forEach(
+      [...subtree].toReversed(),
+      (each) =>
+        removeOne(scope, each).pipe(
+          Effect.catchTag("NotFound", () => Effect.void)
+        ),
+      { discard: true }
+    )
   })
 
   const releaseChildren = (
