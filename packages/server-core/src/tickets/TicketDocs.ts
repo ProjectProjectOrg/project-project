@@ -501,18 +501,19 @@ const make = Effect.gen(function* () {
   const ticketIndex = yield* TicketIndex.TicketIndex
 
   const syncAttachments = (project: TicketProject, document: TicketDocument) =>
-    ticketActivity
-      .descriptionSnapshotTexts(project, document.id)
-      .pipe(
-        Effect.flatMap((snapshots) =>
-          attachments.reconcile(
-            project.orgSlug,
-            project.slug,
-            { kind: "ticket", id: document.id },
-            [linkedText(document), ...snapshots].join("\n\n")
-          )
+    ticketActivity.descriptionSnapshotTexts(project, document.id).pipe(
+      Effect.flatMap((snapshots) =>
+        attachments.reconcile(
+          project.orgSlug,
+          project.slug,
+          { kind: "ticket", id: document.id },
+          [linkedText(document), ...snapshots].join("\n\n")
         )
+      ),
+      Effect.catchCause((cause) =>
+        Effect.logError("ticket attachment sync failed", cause)
       )
+    )
 
   const syncFigmaLinks = (project: TicketProject, document: TicketDocument) =>
     figmaLinks.reconcileTicket(

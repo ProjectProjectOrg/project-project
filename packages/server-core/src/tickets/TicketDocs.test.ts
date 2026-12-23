@@ -1059,6 +1059,36 @@ describe("TicketDocs publishing", () => {
     }).pipe(Effect.provide(layer))
   })
 
+  it.effect("still saves and indexes when the history can't be read", () => {
+    const attachments = makeRecordingAttachments()
+    const indexed = new Map<string, TicketDocs.TicketDocument>()
+    const unreadableHistory = Layer.effect(
+      TicketActivity.TicketActivity,
+      Effect.map(TicketActivity.TicketActivity, (activity) => ({
+        ...activity,
+        descriptionSnapshotTexts: () => Effect.die(new Error("database down"))
+      }))
+    ).pipe(Layer.provide(passthroughTicketActivity))
+    return Effect.gen(function* () {
+      const docs = yield* TicketDocs.TicketDocs
+      yield* docs.create(project, ticketDocument("T-1"))
+      yield* edit({ title: "Renamed", body: image })
+      expect(indexed.get("T-1")?.title).toBe("Renamed")
+      expect(attachments.calls).toEqual([])
+    }).pipe(
+      Effect.provide(
+        testLayer(
+          unreadableHistory,
+          Layer.mergeAll(
+            attachments.layer,
+            makeRecordingFigmaLinks().layer,
+            makeFakeTicketIndex(indexed)
+          )
+        )
+      )
+    )
+  })
+
   it.effect("drops a removed ticket's links", () => {
     const { attachments, figmaLinks, layer } = fixture()
     return Effect.gen(function* () {
