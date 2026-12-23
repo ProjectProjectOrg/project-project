@@ -45,8 +45,10 @@ export function FactRow({
   children: ReactNode
 }>) {
   return (
-    <div className="grid min-h-9 grid-cols-[12rem_minmax(0,1fr)_auto] items-baseline gap-x-4 border-b border-border py-2 text-body">
-      <dt className="truncate text-muted-foreground">{label}</dt>
+    <div className="grid min-h-9 grid-cols-[7.5rem_minmax(0,1fr)_auto] items-baseline gap-x-4 border-b border-border py-2 text-body sm:grid-cols-[12rem_minmax(0,1fr)_auto]">
+      <dt className="text-muted-foreground max-sm:wrap-anywhere sm:truncate">
+        {label}
+      </dt>
       <dd className="min-w-0 text-foreground">
         {children}
         {note === undefined ? null : (

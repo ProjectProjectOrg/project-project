@@ -78,10 +78,10 @@ function ImportRow({
   const projectSlug =
     summary.status === "succeeded" ? summary.destinationProjectSlug : null
   const className =
-    "relative z-10 grid h-9 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-4 rounded-lg px-3 text-body text-foreground transition-transform duration-100 active:scale-97"
+    "relative z-10 grid min-h-9 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5 rounded-lg px-3 text-body max-sm:py-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] text-foreground transition-transform duration-100 active:scale-97"
   const content = (
     <>
-      <span className="flex min-w-0 items-baseline gap-2">
+      <span className="flex min-w-0 items-baseline gap-2 max-sm:col-span-2">
         <span className="shrink-0 text-caption text-muted-foreground tabular-nums">
           {summary.sourceProjectKey}
         </span>
@@ -100,13 +100,13 @@ function ImportRow({
           </>
         )}
       </span>
-      <span className="flex items-center gap-2 text-muted-foreground">
+      <span className="flex items-center gap-2 text-muted-foreground max-sm:text-caption">
         {ratio === null ? null : (
           <ProgressBar ratio={ratio} label={status} size="compact" />
         )}
         <span>{status}</span>
       </span>
-      <span className="text-muted-foreground tabular-nums">
+      <span className="text-muted-foreground tabular-nums max-sm:text-caption">
         {formatDateTime(summary.updatedAt)}
       </span>
     </>

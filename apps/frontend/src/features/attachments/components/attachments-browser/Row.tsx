@@ -6,6 +6,7 @@ import { Checkbox } from "@pp/ui/checkbox"
 import { CopyButton } from "@pp/ui/copy-button"
 import { Download, FileText } from "@pp/ui/icons"
 import { cn } from "@pp/ui/lib/utils"
+import { Reveal } from "@pp/ui/reveal"
 import { Select, SelectTrigger } from "@pp/ui/select"
 import { TooltipGroupTrigger } from "@pp/ui/tooltip"
 import { Link, useNavigate } from "@tanstack/react-router"
@@ -79,27 +80,36 @@ export function Row({
       <td className="w-full max-w-0 px-2 py-2">
         <div className="flex min-w-0 items-center gap-2.5">
           <Thumbnail row={row} />
-          <span className="truncate text-body tabular-nums">
-            {row.filename}
-          </span>
+          <div className="flex min-w-0 flex-col">
+            <span className="text-body tabular-nums max-sm:line-clamp-2 max-sm:wrap-anywhere sm:truncate">
+              {row.filename}
+            </span>
+            <span className="flex items-center gap-1.5 text-caption whitespace-nowrap text-muted-foreground tabular-nums sm:hidden">
+              <TicketCell orgSlug={orgSlug} row={row} onOpen={openTicket} />
+              <span aria-hidden>·</span>
+              {formatBytes(row.byteSize, locale)}
+              <span aria-hidden>·</span>
+              {STATUS_LABEL[row.status]()}
+            </span>
+          </div>
         </div>
       </td>
 
-      <td className="max-w-45 truncate px-2 py-2 text-body text-muted-foreground">
+      <td className="max-w-45 truncate px-2 py-2 text-body text-muted-foreground max-sm:hidden">
         {row.projectSlug ?? m.attachments_project_deleted()}
       </td>
 
-      <td className="px-2 py-2">
+      <td className="px-2 py-2 text-body whitespace-nowrap max-sm:hidden">
         <TicketCell orgSlug={orgSlug} row={row} onOpen={openTicket} />
       </td>
 
-      <td className="px-2 py-2 text-right text-body whitespace-nowrap text-muted-foreground tabular-nums">
+      <td className="px-2 py-2 text-right text-body whitespace-nowrap text-muted-foreground tabular-nums max-sm:hidden">
         {formatBytes(row.byteSize, locale)}
       </td>
 
       <td
         className={cn(
-          "px-2 py-2 text-body whitespace-nowrap",
+          "px-2 py-2 text-body whitespace-nowrap max-sm:hidden",
           row.status === "orphaned"
             ? "text-foreground"
             : "text-muted-foreground"
@@ -108,7 +118,7 @@ export function Row({
         {STATUS_LABEL[row.status]()}
       </td>
 
-      <td className="px-2 py-2 text-body whitespace-nowrap text-muted-foreground">
+      <td className="px-2 py-2 text-body whitespace-nowrap text-muted-foreground max-sm:hidden">
         {row.createdAt.toLocaleDateString(dateLocale())}
       </td>
 
@@ -117,7 +127,7 @@ export function Row({
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-end gap-0.5">
-          <span className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover/reveal:opacity-100 group-has-[[data-popup-open]]/reveal:opacity-100 focus-within:opacity-100">
+          <Reveal>
             <TooltipGroupTrigger
               tooltip={m.attachments_copy_markdown()}
               render={<span className="inline-flex" />}
@@ -135,7 +145,8 @@ export function Row({
                 copiedLabel={m.attachments_copied()}
               />
             </TooltipGroupTrigger>
-
+          </Reveal>
+          <Reveal>
             <TooltipGroupTrigger
               tooltip={m.attachments_download()}
               render={
@@ -154,7 +165,7 @@ export function Row({
             >
               <Download strokeWidth={1.75} />
             </TooltipGroupTrigger>
-          </span>
+          </Reveal>
           {children}
         </div>
       </td>
@@ -174,7 +185,7 @@ function TicketCell({
   if (row.projectImage && row.tickets.length === 0) {
     if (row.projectSlug === null) {
       return (
-        <span className="text-body text-muted-foreground">
+        <span className="text-muted-foreground">
           {m.attachments_project_image()}
         </span>
       )
@@ -183,23 +194,19 @@ function TicketCell({
       <Link
         to="/settings/orgs/$orgSlug/projects/$slug/general"
         params={{ orgSlug, slug: row.projectSlug }}
-        className="text-body transition-colors hover:text-foreground"
+        className="transition-colors hover:text-foreground"
       >
         {m.attachments_project_image()}
       </Link>
     )
   }
   if (row.inDoc && row.tickets.length === 0) {
-    return (
-      <span className="text-body text-muted-foreground">
-        {m.attachments_doc()}
-      </span>
-    )
+    return <span className="text-muted-foreground">{m.attachments_doc()}</span>
   }
   if (row.tickets.length === 0) {
     return (
       <span
-        className="text-body text-muted-foreground tabular-nums"
+        className="text-muted-foreground tabular-nums"
         title={m.attachments_ticket_unreferenced()}
       >
         —
@@ -214,7 +221,7 @@ function TicketCell({
       <Link
         to="/orgs/$orgSlug/projects/$slug/tickets/$id"
         params={{ orgSlug, slug: first.projectSlug, id: first.ticketId }}
-        className="text-body text-muted-foreground tabular-nums transition-colors hover:text-foreground"
+        className="text-muted-foreground tabular-nums transition-colors hover:text-foreground"
       >
         {first.ticketId}
       </Link>

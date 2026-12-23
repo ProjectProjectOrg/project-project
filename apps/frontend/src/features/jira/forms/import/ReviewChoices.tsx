@@ -43,7 +43,7 @@ export function ChoicesBlock({
               </Button>
             }
           >
-            <span className="block truncate">
+            <span className="block sm:truncate">
               {jiraSectionSummary(section, counts, draft.setup)}
             </span>
           </FactRow>
