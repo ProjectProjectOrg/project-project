@@ -172,7 +172,7 @@ export function CreateSprintForm({
         {typeof submission === "object" ? submission.error : null}
       </Composer.Error>
       <Composer.Tray>
-        <Composer.Footer>
+        <Composer.Footer className="max-sm:flex-wrap">
           <SprintDatesPicker
             value={range}
             onChange={setRange}
@@ -192,7 +192,9 @@ export function CreateSprintForm({
             }
           />
           {range.from === undefined && (
-            <Composer.Hint>{m.sprints_no_dates_hint()}</Composer.Hint>
+            <Composer.Hint className="max-sm:order-first max-sm:basis-full">
+              {m.sprints_no_dates_hint()}
+            </Composer.Hint>
           )}
           <Composer.Actions>
             <Button type="button" variant="ghost" size="sm" onClick={onDone}>

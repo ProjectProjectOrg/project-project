@@ -30,7 +30,7 @@ export function CreatorChip({
       data-tone={expanded ? tone : undefined}
       className={cn(
         expanded
-          ? cn(badgeVariants({ tone }), "px-2")
+          ? cn(badgeVariants({ tone }), "px-2 max-sm:gap-0")
           : "px-1 hover:bg-hover hover:text-foreground",
         "transition-expand focus-ring inline-flex h-6 shrink-0 items-center gap-1.5 rounded-sm [corner-shape:var(--button-corner)] active:scale-97",
         className
@@ -38,7 +38,7 @@ export function CreatorChip({
     >
       {icon}
       <CollapsingLabel show={expanded} gap={6}>
-        <TextSwap className={cn("text-caption", labelClassName)}>
+        <TextSwap className={cn("text-caption max-sm:hidden", labelClassName)}>
           {label}
         </TextSwap>
       </CollapsingLabel>

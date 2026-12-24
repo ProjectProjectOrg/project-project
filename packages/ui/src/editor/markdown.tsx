@@ -315,6 +315,11 @@ export function MarkdownSegment({
       urlTransform={allowMentionUrls}
       components={{
         pre: MarkdownCodeBlock,
+        table: ({ node: _node, ...rest }) => (
+          <div className="lexical-table-scroll">
+            <table {...rest} />
+          </div>
+        ),
         // A callout (callout-node.ts) shows its icon, as in the editor.
         div: ({ node, children, ...rest }) => {
           const icon = BLOCK_ICONS.find(
