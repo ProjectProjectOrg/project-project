@@ -287,9 +287,13 @@ release so the previous tag can always run against the current database.
   (Apple silicon) and Linux (arm64, x64) from the commit it promotes, each on
   its own runner because `bun compile` can't cross-compile
   (`.github/workflows/cli.yml`), and attaches the gzipped binaries,
-  `SHA256SUMS` and `install.sh` to its prerelease. Stable copies those exact
-  files onto its release, so the `pp` you ship is the one that soaked; a hotfix
-  without a nightly builds them from its commit. `pp --version` therefore shows
+  `SHA256SUMS` and `install.sh` to its prerelease. That happens after the server
+  image is published, so a missing macOS runner never holds back the server.
+  Until the files are attached, that server's installer and `pp upgrade` use the
+  latest stable `pp`; if the build failed, rerun the workflow's failed jobs.
+  Stable copies those exact files onto its release, so the `pp` you ship is the
+  one that soaked; if the nightly or hotfix has none, stable builds them from
+  its commit first. `pp --version` therefore shows
   the nightly it was built as.
 
 ### Installing `pp` from a server

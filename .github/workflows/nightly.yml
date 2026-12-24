@@ -71,16 +71,9 @@ jobs:
             echo "::notice::$src is not published yet (CI still running or red). Skipping."
           fi
 
-  cli:
+  publish:
     needs: [resolve, images]
     if: needs.images.outputs.ready == 'true'
-    uses: ./.github/workflows/cli.yml
-    with:
-      ref: ${{ needs.resolve.outputs.sha }}
-      version: ${{ needs.resolve.outputs.tag }}
-
-  publish:
-    needs: [resolve, cli]
     runs-on: ubuntu-latest
     env:
       SHA: ${{ needs.resolve.outputs.sha }}
@@ -134,12 +127,6 @@ jobs:
           COPY changelog-media /app/changelog-media
           DOCKERFILE
 
-      - name: Download the pp CLI
-        uses: actions/download-artifact@v4
-        with:
-          name: cli
-          path: dist/cli
-
       - name: Publish prerelease
         env:
           GH_TOKEN: ${{ github.token }}
@@ -148,4 +135,32 @@ jobs:
           gh release create "$TAG" --target "$SHA" --prerelease \
             --title "ProjectProject nightly $VERSION ($SHORT_SHA)" \
             --notes-file dist/release/notes.md \
-            dist/cli/* dist/release/changelog.json
+            dist/release/changelog.json
+
+  # After publish, so a missing macOS runner never holds back the server.
+  cli:
+    needs: [resolve, publish]
+    uses: ./.github/workflows/cli.yml
+    with:
+      ref: ${{ needs.resolve.outputs.sha }}
+      version: ${{ needs.resolve.outputs.tag }}
+
+  attach-cli:
+    needs: [resolve, cli]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cli
+          path: dist/cli
+
+      # install.sh goes last: servers and `pp upgrade` offer a release once it has one.
+      - name: Attach the pp CLI to the prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.resolve.outputs.tag }}
+        run: |
+          gh release upload "$TAG" --clobber \
+            dist/cli/pp-*.gz dist/cli/SHA256SUMS dist/cli/THIRD_PARTY_LICENSE-*
+          gh release upload "$TAG" --clobber dist/cli/install.sh
