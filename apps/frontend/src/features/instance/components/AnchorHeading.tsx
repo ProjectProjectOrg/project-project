@@ -1,6 +1,7 @@
 import { Button } from "@pp/ui/button"
 import { Check, Hash } from "@pp/ui/icons"
 import { cn } from "@pp/ui/lib/utils"
+import { Reveal } from "@pp/ui/reveal"
 import { useEffect, useState, type ReactNode } from "react"
 
 import { m } from "@/paraglide/messages"
@@ -60,15 +61,11 @@ function CopyAnchor({ id, label }: Readonly<{ id: string; label: string }>) {
       .then(() => setCopied(true))
   }
   return (
-    <span
-      className={cn(
-        "self-center opacity-0 transition-opacity group-hover/reveal:opacity-100 focus-within:opacity-100",
-        copied && "opacity-100"
-      )}
-    >
+    <Reveal className="self-center">
       <Button
         variant="ghost"
         size="square-7"
+        data-copied={copied || undefined}
         aria-label={m.profile_changelog_copy_link({ section: label })}
         onClick={copy}
       >
@@ -81,6 +78,6 @@ function CopyAnchor({ id, label }: Readonly<{ id: string; label: string }>) {
           {copied ? m.profile_changelog_link_copied() : ""}
         </output>
       </Button>
-    </span>
+    </Reveal>
   )
 }

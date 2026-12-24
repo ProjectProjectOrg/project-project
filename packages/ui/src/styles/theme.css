@@ -191,6 +191,32 @@
   --lh-micro: 14px;
   --fs-micro-compact: 10px;
   --lh-micro-compact: 12px;
+  /* A phone is read at arm's length with 16px fields beside the text: the
+     working sizes step up, the page title steps down. */
+  @media (width < 40rem) {
+    --fs-display: 24px;
+    --lh-display: 30px;
+    --fs-title: 18px;
+    --lh-title: 24px;
+    --fs-title-compact: 16px;
+    --lh-title-compact: 22px;
+    --fs-subtitle: 16px;
+    --lh-subtitle: 22px;
+    --fs-subtitle-compact: 15px;
+    --lh-subtitle-compact: 20px;
+    --fs-body: 15px;
+    --lh-body: 22px;
+    --fs-body-compact: 14px;
+    --lh-body-compact: 20px;
+    --fs-caption: 13px;
+    --lh-caption: 18px;
+    --fs-caption-compact: 12px;
+    --lh-caption-compact: 16px;
+    --fs-micro: 12px;
+    --lh-micro: 16px;
+    --fs-micro-compact: 11px;
+    --lh-micro-compact: 14px;
+  }
   --dither-front: oklch(0.708 0 0);
   --dither-back: color-mix(in oklch, var(--background) 45%, var(--muted) 55%);
   /* Empty's intensities: the same dither, its ink pulled toward the paper
@@ -761,6 +787,14 @@
       var(--theme-clip-radius, 150vmax) at var(--theme-clip-x, 50%)
         var(--theme-clip-y, 50%)
     );
+  }
+}
+
+/* iOS zooms the page into a focused field whose text is under 16px. */
+@media (pointer: coarse) {
+  :is(input, textarea):is(.text-caption, .text-body, .text-subtitle),
+  .lexical-content[contenteditable="true"] {
+    font-size: 16px;
   }
 }
 

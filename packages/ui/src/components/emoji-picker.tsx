@@ -6,7 +6,6 @@ import {
 } from "frimousse"
 import type * as React from "react"
 
-import { fieldTouchClass } from "../lib/typeScale"
 import { cn } from "../lib/utils"
 import { LoaderIcon, SearchIcon } from "./icons"
 
@@ -46,8 +45,7 @@ function EmojiPickerSearch({
       <EmojiPickerPrimitive.Search
         className={cn(
           "flex h-10 w-full rounded-md bg-transparent py-3 outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
-          "text-body",
-          fieldTouchClass
+          "text-body"
         )}
         data-slot="emoji-picker-search"
         {...props}

@@ -278,6 +278,8 @@ Six roles, sizes / line heights in px, each with a compact size for dense places
 - **Prose** (`.prose-md`): long-form markdown on the type roles. Body text is `body` at 80% foreground (`--prose-body`) so headings, bold and inline code carry the hierarchy at full foreground. Headings get 8px below and 20–24px above.
 - **Mono** (Geist Mono, 400, at the size of the text around it): code only, in code blocks and inline code. Keys, branches, hashes and slugs are Allo with tabular figures (`tabular-nums`).
 
+On a phone (below 40rem) the same tokens hold their own scale: display 24 / 30, title 18 / 24, subtitle 16 / 22, body 15 / 22, caption 13 / 18, micro 12 / 16. Fields are 16px on every touch screen, or iOS zooms into them.
+
 Weights: 400 for text, 550 (`--font-weight-semibold`) for headings and anything selected, 700 only for emphasis inside text.
 
 Inline links strengthen their underline on hover without a background fill; keyboard focus retains a visible outline. Favicons keep their original colors. Confirmed transparent monochrome symbols follow the active theme with a dark silhouette in light mode and a light silhouette in dark mode. Favicons have no backing tile or added padding.

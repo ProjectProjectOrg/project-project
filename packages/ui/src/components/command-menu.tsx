@@ -37,7 +37,6 @@ import type { IconComponent } from "../lib/icon"
 import { rowScrollTarget, scrollViewportTo } from "../lib/scrollRowIntoView"
 import type { KeyLabels } from "../lib/shortcuts"
 import { spring } from "../lib/springs"
-import { fieldTouchClass } from "../lib/typeScale"
 import { cn } from "../lib/utils"
 import {
   FluidHoverHighlight,
@@ -564,7 +563,6 @@ function CommandMenuInput({
           "text-body",
           // Read-only, it describes the page instead of searching it.
           "read-only:cursor-default read-only:text-muted-foreground read-only:caret-transparent",
-          fieldTouchClass,
           className
         )}
         {...props}
@@ -1068,7 +1066,7 @@ function CommandMenuDialog({
           }
           className={cn(
             commandMenuPanelClass,
-            "fixed inset-x-0 top-[round(down,max(12dvh,calc(50dvh-220px)),1px)] mx-auto",
+            "fixed inset-x-0 top-[round(down,max(12dvh,calc(50dvh-220px)),1px)] mx-auto max-sm:top-3",
             "origin-top data-[closed]:animate-out data-[closed]:fade-out-0 data-[closed]:zoom-out-[0.98] data-[open]:animate-in data-[open]:fade-in-0 data-[open]:zoom-in-[0.98] motion-reduce:animate-none",
             className
           )}

@@ -79,6 +79,10 @@ Every other prop goes to the rendered `button`.
 
 The icon side gets about three quarters of the text side's padding, because an icon or avatar carries less weight than a word. `leadingIcon` and `trailingIcon` get it. The `lead` variant in `theme.css` also applies the inset when the first child is an icon, an avatar, or a `TextSwap` with an icon. A button that holds only an icon takes an icon size, which has no padding to shift. Wrap a label in a `<span>` or use `trailingIcon` when the icon follows the label, so CSS can tell which comes first.
 
+### Small buttons take taps past their edge
+
+On a touch screen the sizes under 32px (`xs`, `compact`, `sm`, `icon-xs`, `square-7`) take taps 4px above and below, without looking bigger. Keep 4px between stacked buttons, or their targets overlap.
+
 ### Loading swaps in place
 
 `loading` lays the logo loader over the label instead of replacing it: the label fades and blurs out (180ms, `ease-standard`) while the loader fades in from 60% scale, and the reverse when it ends. The label stays laid out, so the button's width never changes. A button that passes `loading` at all, `true` or `false`, keeps that structure either way, so the swap can animate; buttons that never load keep their content unwrapped. With reduced motion, only the fades play.

@@ -40,7 +40,9 @@ export function CodeSnippet({
   return (
     <div className={cn("group relative", className)}>
       <div className="prose-md">
-        <pre className={`language-${language} !my-0 !pr-10`}>
+        <pre
+          className={`language-${language} !my-0 !pr-10 pointer-coarse:!break-all pointer-coarse:!whitespace-pre-wrap`}
+        >
           <code className={`language-${language}`}>
             {tokens.map(({ text, kind, offset }) => (
               <span
@@ -59,7 +61,7 @@ export function CodeSnippet({
         copiedLabel={copiedLabel}
         variant="ghost"
         size="icon-sm"
-        className="!absolute top-1.5 right-1.5 bg-background/80 opacity-0 backdrop-blur-sm transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 data-[copied]:opacity-100"
+        className="!absolute top-1.5 right-1.5 bg-background/80 opacity-0 backdrop-blur-sm transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 data-[copied]:opacity-100 pointer-coarse:opacity-100"
       />
     </div>
   )

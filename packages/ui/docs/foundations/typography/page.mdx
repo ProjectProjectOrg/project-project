@@ -47,6 +47,10 @@ Allo carries every surface (headings, buttons, labels, body, data) at roundness 
 
 Body is 13px, and the working sizes sit 1–2px apart (micro 11, caption 12, body 13, subtitle 14, title 16), with one real jump to the page title (display 28). The app is dense on purpose (lists, boards, tickets): small steps keep rows quiet, and the single big step makes a page's title unmistakable. Line heights are even pixels, so rows stack on a 2px grid.
 
+### A phone has its own scale
+
+Below 40rem the same tokens step up: micro 12, caption 13, body 15, subtitle 16, title 18, while the page title comes down to 24. A phone sits next to 16px fields (anything smaller makes iOS zoom in on focus), and 13px beside them reads as fine print. Components use the roles, so nothing sets a phone size of its own.
+
 ### Weight, not capitals
 
 Three weights: 400 for text, 550 for headings and anything selected, 700 only for emphasis inside text. Labels, headings, column heads and chips are sentence case, never uppercase or letter-spaced: all-caps section labels are the look this app is designed against, and sentence case reads faster. Acronyms (PR, ID, URL) keep their capitals.
