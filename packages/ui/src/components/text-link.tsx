@@ -1,6 +1,7 @@
 import { useRender } from "@base-ui/react/use-render"
 import type { ComponentProps } from "react"
 
+import { touchTargetClass } from "../lib/touchTarget"
 import { cn } from "../lib/utils"
 
 /*
@@ -23,7 +24,8 @@ export function TextLink({
       "data-slot": "text-link",
       ...props,
       className: cn(
-        "focus-ring -mx-1.5 -my-1 rounded-md px-1.5 py-1 text-muted-foreground underline-offset-4 transition-colors outline-none hover:text-foreground hover:underline",
+        "focus-ring relative -mx-1.5 -my-1 rounded-md px-1.5 py-1 text-muted-foreground underline-offset-4 transition-colors outline-none hover:text-foreground hover:underline",
+        touchTargetClass,
         className
       )
     }

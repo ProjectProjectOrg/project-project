@@ -6,6 +6,7 @@ import {
   type ReactNode
 } from "react"
 
+import { touchTargetClass } from "../lib/touchTarget"
 import { cn } from "../lib/utils"
 import { Badge } from "./badge"
 import { CollapsingLabel } from "./collapsing-label"
@@ -270,6 +271,7 @@ function SegmentedTab({
   )
   const className = cn(
     "group/seg-item focus-ring relative inline-flex items-center transition-all duration-100 outline-none active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50",
+    touchTargetClass,
     v.itemBase,
     fill && "flex-1 justify-center",
     v.innerGap,

@@ -146,12 +146,15 @@ export function SelectionBar({
               : undefined
       }
     >
-      {count > 0 && <SelectionFields store={store} />}
+      {count > 0 && <SelectionFields store={store} suggests={undo === null} />}
     </Bar>
   )
 }
 
-function SelectionFields({ store }: Readonly<{ store: SelectionStore }>) {
+function SelectionFields({
+  store,
+  suggests
+}: Readonly<{ store: SelectionStore; suggests: boolean }>) {
   const { orgSlug } = useParams({ strict: false })
   const keys = [...useAtomValue(store.selection).keys]
   const known = useAtomValue(store.known)
@@ -163,6 +166,7 @@ function SelectionFields({ store }: Readonly<{ store: SelectionStore }>) {
       store={store}
       orgSlug={orgSlug}
       slug={slug}
+      suggests={suggests}
       tickets={keys.flatMap((key) => known.get(key) ?? [])}
     />
   )
@@ -172,11 +176,13 @@ function Fields({
   store,
   orgSlug,
   slug,
+  suggests,
   tickets
 }: Readonly<{
   store: SelectionStore
   orgSlug: string
   slug: string
+  suggests: boolean
   tickets: ReadonlyArray<SelectedTicket>
 }>) {
   const registry = use(RegistryContext)
@@ -194,7 +200,7 @@ function Fields({
     : []
   const shared = sharedTicketFields(tickets).status
   const at = shared === undefined ? -1 : order.indexOf(shared)
-  const next = at === -1 ? undefined : order[at + 1]
+  const next = at === -1 || !suggests ? undefined : order[at + 1]
   const meta =
     next === undefined || !Result.isSuccess(statuses)
       ? null

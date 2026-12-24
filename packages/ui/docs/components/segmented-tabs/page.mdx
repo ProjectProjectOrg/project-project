@@ -83,6 +83,10 @@ The subtle variant (the command menu's tabs) has no track, so its pill is all th
 
 The track is as wide as its options, whatever its parent's layout. Pass `fill` to stretch it across its container and split it evenly, as the List / Board switch does in View options. Options that don't fit the parent wrap onto a second line inside the default track, and the pill follows them there.
 
+### Taps land just outside an option too
+
+On a touch screen each option takes taps 4px above and below its edge, like a small Button (`touchTargetClass`).
+
 ### Theme changes wait for the pill
 
 The theme switcher's pill slides in the current theme first; the page-wide circle reveal starts 200ms later. The reveal snapshots the page, so a slide that started inside it stayed hidden until the circle passed, and the old option seemed to vanish.

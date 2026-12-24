@@ -160,6 +160,17 @@ export function AddMemberForm({
   )
 }
 
+export function EmailText({ address }: Readonly<{ address: string }>) {
+  const at = address.lastIndexOf("@")
+  return (
+    <span className="max-sm:inline-block">
+      {address.slice(0, at)}
+      <wbr />
+      {address.slice(at)}
+    </span>
+  )
+}
+
 export function MemberRowLayout({
   leading,
   title,
@@ -234,7 +245,7 @@ export function PendingInviteRow({
           {initial}
         </div>
       }
-      title={email}
+      title={<EmailText address={email} />}
       titleMuted
       subtitle={m.members_pending_detail()}
       pulsing={pulsing}
