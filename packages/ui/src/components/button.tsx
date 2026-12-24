@@ -528,5 +528,16 @@ function Button({
 
 Button.displayName = "Button"
 
-export { Button, buttonClassName, buttonVariants }
+function ButtonLabel({ children }: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <span
+      data-slot="button-label"
+      className="contents max-sm:in-data-icon-buttons:sr-only max-sm:in-data-icon-buttons:block"
+    >
+      {children}
+    </span>
+  )
+}
+
+export { Button, buttonClassName, ButtonLabel, buttonVariants }
 export type { ButtonCountdown, ButtonProps }

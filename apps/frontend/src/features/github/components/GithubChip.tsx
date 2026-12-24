@@ -1,5 +1,5 @@
 import type { GithubConnection } from "@pp/shared"
-import { Button } from "@pp/ui/button"
+import { Button, ButtonLabel } from "@pp/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -44,7 +44,7 @@ export function GithubChip({
 
   const github = repos[0]
   if (github === undefined) {
-    return canManage ? <ConnectMenu iconOnPhones /> : null
+    return canManage ? <ConnectMenu /> : null
   }
   const more = repos.length - 1
 
@@ -62,14 +62,16 @@ export function GithubChip({
             aria-label={`${github.repoOwner}/${github.repoName}`}
             tone={warning ? "warning" : undefined}
           >
-            <span className="flex min-w-0 gap-1 max-sm:hidden">
-              <RepoName owner={github.repoOwner} name={github.repoName} />
-              {more > 0 ? (
-                <span className="shrink-0 text-muted-foreground tabular-nums">
-                  {m.github_chip_more_repos({ count: more })}
-                </span>
-              ) : null}
-            </span>
+            <ButtonLabel>
+              <span className="flex min-w-0 gap-1">
+                <RepoName owner={github.repoOwner} name={github.repoName} />
+                {more > 0 ? (
+                  <span className="shrink-0 text-muted-foreground tabular-nums">
+                    {m.github_chip_more_repos({ count: more })}
+                  </span>
+                ) : null}
+              </span>
+            </ButtonLabel>
           </Button>
         }
       />
