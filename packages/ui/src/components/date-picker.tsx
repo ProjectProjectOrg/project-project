@@ -10,6 +10,7 @@ import {
   type ReactNode
 } from "react"
 
+import { useMediaQuery } from "../hooks/useMediaQuery"
 import { useParseDate } from "../hooks/useParseDate"
 import { lazyModule } from "../lib/lazyModule"
 import { cn } from "../lib/utils"
@@ -268,6 +269,8 @@ function DatePicker(props: DatePickerProps) {
     setTypingFrom(event.key)
   }
 
+  const twoMonths = useMediaQuery("(min-width: 40rem)")
+
   if (trigger === undefined && typingFrom !== null)
     return (
       <InlineField
@@ -327,7 +330,7 @@ function DatePicker(props: DatePickerProps) {
         align={align}
         sideOffset={sideOffset}
         initialFocus={false}
-        className="w-auto overflow-hidden p-0"
+        className="flex max-h-(--available-height) w-auto flex-col overflow-hidden p-0"
       >
         {/* The type line and hint take the calendar's width (w-0
             min-w-full), so a long placeholder doesn't widen the popover. */}
@@ -336,7 +339,7 @@ function DatePicker(props: DatePickerProps) {
             {hint}
           </p>
         )}
-        <label className="flex h-11 w-0 min-w-full items-center gap-2 border-b border-border/60 px-4">
+        <label className="flex h-11 w-0 min-w-full shrink-0 items-center gap-2 border-b border-border/60 px-4">
           <span className="sr-only">{labels.type}</span>
           <input
             // oxlint-disable-next-line jsx-a11y/no-autofocus -- the picker opens to type into
@@ -350,46 +353,48 @@ function DatePicker(props: DatePickerProps) {
           />
           {result}
         </label>
-        {calendar === null ? null : props.mode === "single" ? (
-          <calendar.Calendar
-            mode="single"
-            autoFocus={false}
-            locale={locale}
-            navLabels={{
-              previous: labels.previousMonth,
-              next: labels.nextMonth
-            }}
-            selected={shown instanceof Date ? shown : undefined}
-            onSelect={(date) => {
-              props.onChange(date)
-              close()
-            }}
-            disabled={disabled}
-            month={visibleMonth}
-            onMonthChange={setMonth}
-            defaultMonth={anchor}
-          />
-        ) : (
-          <calendar.Calendar
-            mode="range"
-            autoFocus={false}
-            locale={locale}
-            navLabels={{
-              previous: labels.previousMonth,
-              next: labels.nextMonth
-            }}
-            selected={shown instanceof Date ? undefined : shown}
-            onSelect={(range) => {
-              setTyped("")
-              props.onChange(range ?? { from: undefined, to: undefined })
-            }}
-            disabled={disabled}
-            month={visibleMonth}
-            onMonthChange={setMonth}
-            defaultMonth={anchor}
-            numberOfMonths={2}
-          />
-        )}
+        <div className="min-h-0 overflow-y-auto overscroll-contain rounded-[inherit] bg-inherit">
+          {calendar === null ? null : props.mode === "single" ? (
+            <calendar.Calendar
+              mode="single"
+              autoFocus={false}
+              locale={locale}
+              navLabels={{
+                previous: labels.previousMonth,
+                next: labels.nextMonth
+              }}
+              selected={shown instanceof Date ? shown : undefined}
+              onSelect={(date) => {
+                props.onChange(date)
+                close()
+              }}
+              disabled={disabled}
+              month={visibleMonth}
+              onMonthChange={setMonth}
+              defaultMonth={anchor}
+            />
+          ) : (
+            <calendar.Calendar
+              mode="range"
+              autoFocus={false}
+              locale={locale}
+              navLabels={{
+                previous: labels.previousMonth,
+                next: labels.nextMonth
+              }}
+              selected={shown instanceof Date ? undefined : shown}
+              onSelect={(range) => {
+                setTyped("")
+                props.onChange(range ?? { from: undefined, to: undefined })
+              }}
+              disabled={disabled}
+              month={visibleMonth}
+              onMonthChange={setMonth}
+              defaultMonth={anchor}
+              numberOfMonths={twoMonths ? 2 : 1}
+            />
+          )}
+        </div>
         <Tray
           picks={
             props.mode === "single"
@@ -594,7 +599,7 @@ function Tray({
     </Button>
   )
   return (
-    <div className="flex items-center gap-1 bg-(--composer-tray) p-1.5">
+    <div className="flex shrink-0 items-center gap-1 bg-(--composer-tray) p-1.5">
       {picks.map((pick) => button(pick))}
       {clear !== undefined && button(clear, true)}
     </div>

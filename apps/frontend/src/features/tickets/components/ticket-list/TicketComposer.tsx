@@ -2,6 +2,7 @@ import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { isEpicType } from "@pp/shared"
 import type { Group, Ticket, TicketParent } from "@pp/shared"
 import { AutoHeight } from "@pp/ui/auto-height"
+import { Button } from "@pp/ui/button"
 import { KbdShortcut } from "@pp/ui/kbd"
 import { HotkeysProvider } from "@tanstack/react-hotkeys"
 import * as Effect from "effect/Effect"
@@ -190,7 +191,10 @@ export function TicketComposer({
           <AutoHeight>
             {expanded && (
               <div className="flex items-center gap-3 px-3 pt-1.5">
-                <StartsWithLine start={creatorType.start} />
+                <StartsWithLine
+                  start={creatorType.start}
+                  className="min-w-0 max-sm:truncate"
+                />
                 <button
                   type="button"
                   onMouseDown={(e) => e.preventDefault()}
@@ -204,6 +208,15 @@ export function TicketComposer({
                     keyLabels={keyLabels()}
                   />
                 </button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="hidden shrink-0 pointer-coarse:inline-flex"
+                  disabled={trimmed === ""}
+                  onMouseDown={(e) => e.preventDefault()}
+                >
+                  {m.tickets_create_dialog_submit()}
+                </Button>
               </div>
             )}
           </AutoHeight>

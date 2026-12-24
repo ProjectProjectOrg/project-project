@@ -53,7 +53,7 @@ export function StatusEditorForm({
       }}
       className="flex min-h-14 flex-col justify-center py-2 pr-2 pl-1"
     >
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 max-sm:flex-wrap">
         <span className="w-4 shrink-0" />
         <form.Field name="icon">
           {(iconField) =>
@@ -94,7 +94,7 @@ export function StatusEditorForm({
               onBlur={field.handleBlur}
               onKeyDown={cancelOnEscape}
               size="md"
-              className="w-56 shrink-0"
+              className="min-w-0 flex-1 sm:w-56 sm:flex-none"
             />
           )}
         </form.Field>
@@ -116,7 +116,7 @@ export function StatusEditorForm({
               onBlur={field.handleBlur}
               onKeyDown={cancelOnEscape}
               size="md"
-              className="min-w-0 flex-1"
+              className="min-w-0 flex-1 max-sm:basis-full"
             />
           )}
         </form.Field>
@@ -124,6 +124,7 @@ export function StatusEditorForm({
           type="button"
           size="sm"
           variant="ghost"
+          className="max-sm:ml-auto"
           disabled={busy}
           onClick={onCancel}
         >

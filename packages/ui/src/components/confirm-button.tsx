@@ -550,7 +550,7 @@ function Action<E = unknown>({
         >
           {prompt}
         </label>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Input
             id={typedId}
             value={typedValue}
@@ -560,7 +560,7 @@ function Action<E = unknown>({
             autoComplete="off"
             autoCapitalize="off"
             spellCheck={false}
-            className="w-64 tabular-nums"
+            className="tabular-nums sm:w-64"
           />
           {confirmButton}
           {cancelButton}
