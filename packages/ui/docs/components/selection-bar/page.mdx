@@ -59,7 +59,7 @@ import {
 | | `count` | `string`: "3 selected", rolls as it changes |
 | | `clearLabel`, `onClear` | the ✕ that clears the selection |
 | | `selectAll` | `{ label, onSelect }`: "Select all 46"; leave it out once everything is selected |
-| | `result` | `{ tone: "pending" \| "success" \| "error", message, actions }`: what the last change is doing or did, shown in the bar's place |
+| | `result` | `{ tone: "pending" \| "success" \| "error", message, actions }`: what the last change is doing or did, shown in place of the count; the fields stay on success |
 | `SelectionBarField` | `name` | `string`: the field's name, for its label ("Status: 2 statuses") |
 | | `icon` | `ReactNode`: the field's icon |
 | | `value` | `string`: the shared value, or how many there are; the name again for a field that's only a menu ("Status"); leave it out for an icon-only action |
@@ -93,9 +93,9 @@ Actions opens ⌘K with the selection, for everything that isn't on a row (estim
 
 Nothing on a row says it now changes them all, so the first time someone selects several tickets, a Guide spotlights a selected row and says so. The app remembers it was seen.
 
-### The result takes the bar's place
+### The result takes the count's place
 
-While a change is out, the bar says so ("Updating 3 tickets…"). Once it lands, the bar swaps the selection for what happened: "Updated 11 tickets" with Undo, for six seconds or until the selection changes. A change that fails says how many tickets it couldn't update, with Retry and Cancel, and stays until you pick one. The old content fades up and out while the new fades in, and the bar's size glides between them on the same curve. If focus was in the bar, it moves to the result's first button, and a screen reader hears the message.
+While a change is out, the bar says so ("Updating 3 tickets…"). Once it lands, the bar swaps the selection for what happened: "Updated 11 tickets" with Undo, for six seconds or until the selection changes. ✕ and Actions stay beside it, so the next change doesn't wait for Undo to go; the suggestion returns after it. A change that fails says how many tickets it couldn't update, with Retry and Cancel, and stays until you pick one. The old content fades up and out while the new fades in, and the bar's size glides between them on the same curve. If focus was in the bar, it moves to the result's first button, and a screen reader hears the message.
 
 ### Select all says how much
 
@@ -104,6 +104,10 @@ While a change is out, the bar says so ("Updating 3 tickets…"). Once it lands,
 ### It never jumps
 
 The bar is as wide as its content, and everything in it animates its own size on one curve (the morph, 260ms): the count rolls to its new number, "Select all" folds away, and a field's value (where it shows one) rolls to its new text. So the bar's edge glides with them.
+
+### On a small phone, a landed change drops its check
+
+Under 352px of list, "Updated 12 tickets" shows without the check, so Undo, ✕ and Actions fit beside it. Longer still, ✕ and Actions move to a second row.
 
 ### It never covers the rows
 

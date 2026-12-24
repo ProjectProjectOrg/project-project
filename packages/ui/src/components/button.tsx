@@ -15,6 +15,7 @@ import {
 import { useCountdown, type Countdown } from "../lib/countdown"
 import type { IconComponent } from "../lib/icon"
 import { transitions } from "../lib/springs"
+import { touchTargetClass } from "../lib/touchTarget"
 import { cn } from "../lib/utils"
 import {
   DitherBackdrop,
@@ -23,10 +24,6 @@ import {
   type DitherStops
 } from "./button-dither"
 import { LogoLoader } from "./logo"
-
-// Small buttons take taps 4px above and below their edge on a touch screen.
-const touchTargetClass =
-  "pointer-coarse:before:absolute pointer-coarse:before:inset-x-0 pointer-coarse:before:-inset-y-1 pointer-coarse:before:content-['']"
 
 const buttonVariants = cva(
   [

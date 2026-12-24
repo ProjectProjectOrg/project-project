@@ -141,8 +141,8 @@ export function SelectionBar({
   clearLabel: string
   onClear: () => void
   // What the last change did. While it's set the bar shows it in place of
-  // the selection and its fields: "Updated 11 tickets · Undo", or
-  // "Couldn't update 3 tickets · Retry · Cancel".
+  // the count: "Updated 11 tickets · Undo", with the fields still there, or
+  // "Couldn't update 3 tickets · Retry · Cancel", without them.
   result?: SelectionBarResult
   // Widens the selection to everything in view, saying how much:
   // "Select all 46". Leave it out once everything is selected.
@@ -203,10 +203,21 @@ export function SelectionBar({
                   // Focus waits here while a result is pending.
                   tabIndex={-1}
                   {...swap}
-                  className="flex items-center gap-0.5 p-1 outline-none in-data-swapping:w-max"
+                  className="flex flex-wrap items-center gap-0.5 p-1 outline-none in-data-swapping:w-max in-data-swapping:flex-nowrap"
                 >
                   <Freeze frozen={!present}>
-                    <ResultContent result={result} />
+                    <ResultContent result={result}>
+                      <Button
+                        variant="ghost"
+                        size="square-6"
+                        aria-label={clearLabel}
+                        onClick={onClear}
+                      >
+                        <X />
+                      </Button>
+                      {children ? <SelectionBarSeparator /> : null}
+                      {children}
+                    </ResultContent>
                   </Freeze>
                 </motion.div>
               ) : (

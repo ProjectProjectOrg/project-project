@@ -10,6 +10,7 @@ import * as Exit from "effect/Exit"
 import * as Result from "effect/reactivity/AsyncResult"
 import { useState } from "react"
 
+import { EmailText } from "@/features/members/components/MemberList"
 import {
   AddMemberRow,
   MemberRowView,
@@ -186,7 +187,7 @@ function OrgMemberRow({
       roles={ORG_ROLE_META}
       avatar={{ ...member, id: member.userId }}
       title={name}
-      subtitle={member.email}
+      subtitle={<EmailText address={member.email} />}
       isSelf={isSelf}
       role={member.role}
       error={orgErrorText(updateState)}

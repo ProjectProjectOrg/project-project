@@ -195,19 +195,22 @@ export function TicketComposer({
                   start={creatorType.start}
                   className="min-w-0 max-sm:truncate"
                 />
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="compact"
+                  className="-my-0.5 ml-auto shrink-0"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={addDetails}
-                  className="ml-auto inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md text-caption text-muted-foreground transition-colors hover:text-foreground hover:duration-0"
                 >
                   {m.tickets_create_add_details()}
                   <KbdShortcut
+                    className="ml-1"
                     size="sm"
                     keys="mod+enter"
                     keyLabels={keyLabels()}
                   />
-                </button>
+                </Button>
                 <Button
                   type="submit"
                   size="sm"

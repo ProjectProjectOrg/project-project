@@ -41,7 +41,7 @@ const INPUT_VARIANT: Record<InputVariant, string> = {
 
 // Corners at half the height, shaped like Button's (--button-corner).
 const INPUT_SIZE: Record<InputSize, string> = {
-  sm: "h-7 rounded-[14px] px-2.5 text-caption [corner-shape:var(--button-corner)]",
+  sm: "h-7 rounded-[14px] px-2.5 text-caption pointer-coarse:h-8 pointer-coarse:rounded-[16px] [corner-shape:var(--button-corner)]",
   md: "h-8 rounded-[16px] px-3 [corner-shape:var(--button-corner)]",
   lg: "h-9 rounded-[18px] px-3 py-1.5 [corner-shape:var(--button-corner)]"
 }

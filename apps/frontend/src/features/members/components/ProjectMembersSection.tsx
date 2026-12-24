@@ -12,6 +12,7 @@ import * as Result from "effect/reactivity/AsyncResult"
 import * as Schema from "effect/Schema"
 import { useState } from "react"
 
+import { EmailText } from "@/features/members/components/MemberList"
 import {
   AddMemberRow,
   MemberRowView,
@@ -184,11 +185,13 @@ function ProjectMemberRow({
         <>
           {member.username ? (
             <>
-              <span className="tabular-nums">@{member.username}</span>
+              <span className="tabular-nums max-sm:inline-block">
+                @{member.username}
+              </span>
               <span className="mx-1.5">·</span>
             </>
           ) : null}
-          {member.email}
+          <EmailText address={member.email} />
         </>
       }
       error={memberActionError(updateState)}

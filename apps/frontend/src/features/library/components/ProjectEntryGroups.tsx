@@ -9,6 +9,7 @@ import {
 } from "@pp/shared"
 import { Building2, Folder } from "@pp/ui/icons"
 import { Switch } from "@pp/ui/switch"
+import { TextLink } from "@pp/ui/text-link"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@pp/ui/tooltip"
 import { Link } from "@tanstack/react-router"
 import { useMemo, type ReactNode } from "react"
@@ -210,17 +211,22 @@ function EntryGroups({
           }
           action={
             permissions.org ? (
-              <Link
-                to={
-                  kind === "section"
-                    ? "/settings/orgs/$orgSlug/types/sections"
-                    : "/settings/orgs/$orgSlug/types"
-                }
-                params={{ orgSlug: scope.req.params.orgSlug }}
-                className="rounded-sm text-caption text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
-              >
-                {m.templates_types_org_settings_link()}
-              </Link>
+              <span className="text-caption">
+                <TextLink
+                  render={
+                    <Link
+                      to={
+                        kind === "section"
+                          ? "/settings/orgs/$orgSlug/types/sections"
+                          : "/settings/orgs/$orgSlug/types"
+                      }
+                      params={{ orgSlug: scope.req.params.orgSlug }}
+                    />
+                  }
+                >
+                  {m.templates_types_org_settings_link()}
+                </TextLink>
+              </span>
             ) : null
           }
         />

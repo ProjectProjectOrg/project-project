@@ -10,7 +10,7 @@ import { TextSwap } from "./text-swap"
 
 /*
  * The selection bar's result: what the last change did, shown in place of
- * the selection ("Updated 11 tickets · Undo", "Couldn't update 3 tickets ·
+ * the count ("Updated 11 tickets · Undo", "Couldn't update 3 tickets ·
  * Retry · Cancel"), and the swap between the two.
  */
 
@@ -168,8 +168,12 @@ export function useSwapResize(
 // spinner, then a check or an alert), the message rolls, and the actions
 // grow in and out.
 export function ResultContent({
-  result
-}: Readonly<{ result: SelectionBarResult }>) {
+  result,
+  children
+}: Readonly<{
+  result: SelectionBarResult
+  children: React.ReactNode
+}>) {
   // Holding focus while pending (it has no buttons yet), the result passes
   // it to its first action as soon as it has one: Undo, or Retry.
   const anchor = React.useRef<HTMLSpanElement>(null)
@@ -207,13 +211,22 @@ export function ResultContent({
       <span
         ref={anchor}
         className={cn(
-          "flex h-8 items-center pr-2 pl-2.5 text-body transition-colors duration-[260ms] ease-standard",
+          "flex h-8 items-center pr-2 pl-2.5 text-body transition-colors duration-[260ms] ease-standard @max-[22rem]:pr-1",
           result.tone === "error" ? "text-destructive" : "text-foreground",
           result.tone === "pending" && "text-muted-foreground"
         )}
       >
         <TextSwap
-          icon={<span className="mr-2 flex">{mark}</span>}
+          icon={
+            <span
+              className={cn(
+                "mr-2 flex",
+                result.tone === "success" && "@max-[22rem]:hidden"
+              )}
+            >
+              {mark}
+            </span>
+          }
           iconKey={result.tone}
         >
           {result.message}
@@ -239,6 +252,18 @@ export function ResultContent({
             </Button>
           </motion.span>
         ))}
+        {result.tone === "success" && (
+          <motion.span
+            key="selection"
+            initial={{ width: 0, opacity: 0 }}
+            animate={{ width: "auto", opacity: 1 }}
+            exit={{ width: 0, opacity: 0 }}
+            transition={transitions.morph}
+            className="flex shrink-0 items-center gap-0.5 overflow-clip [overflow-clip-margin:4px]"
+          >
+            {children}
+          </motion.span>
+        )}
       </AnimatePresence>
     </>
   )
