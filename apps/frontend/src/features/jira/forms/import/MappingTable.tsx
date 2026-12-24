@@ -18,14 +18,14 @@ export function MappingTable({
 }>) {
   const counted = countLabel !== undefined
   return (
-    <table className="-ml-7 w-[calc(100%+1.75rem)] table-fixed border-separate border-spacing-y-1 text-body">
-      <colgroup>
+    <table className="-ml-7 w-[calc(100%+1.75rem)] table-fixed border-separate border-spacing-y-1 text-body max-sm:block">
+      <colgroup className="max-sm:hidden">
         <col className="w-7" />
         <col />
         {counted ? <col className="w-36" /> : null}
         <col className="w-60" />
       </colgroup>
-      <thead className="sticky top-11 z-10 surface-page">
+      <thead className="sticky top-11 z-10 surface-page max-sm:hidden">
         <tr className="h-7 text-left text-caption text-muted-foreground">
           <th aria-hidden />
           <th className="pr-3 font-normal">{sourceLabel}</th>
@@ -35,7 +35,7 @@ export function MappingTable({
           <th className="font-normal">{targetLabel}</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody className="max-sm:block">
         {empty ? (
           <tr>
             <td aria-hidden />
@@ -70,7 +70,7 @@ export function MappingTableRow({
   children: ReactNode
 }>) {
   return (
-    <tr className="h-7">
+    <tr className="h-7 max-sm:grid max-sm:h-auto max-sm:grid-cols-[1.75rem_minmax(0,1fr)_auto] max-sm:items-center max-sm:gap-y-1 max-sm:py-2">
       <td className="align-middle text-foreground">
         {attention ? (
           <span className="flex justify-center">
@@ -84,9 +84,9 @@ export function MappingTableRow({
       </td>
       <td className="pr-3 align-middle">
         <span className="flex min-w-0 items-baseline gap-2 text-foreground">
-          <span className="truncate">{name}</span>
+          <span className="max-w-full shrink-0 truncate">{name}</span>
           {context === undefined || context === null ? null : (
-            <span className="truncate text-caption text-muted-foreground">
+            <span className="min-w-0 truncate text-caption text-muted-foreground">
               {context}
             </span>
           )}
@@ -95,12 +95,14 @@ export function MappingTableRow({
       {count === undefined ? null : (
         <td
           title={countTitle}
-          className="truncate pr-3 text-right align-middle text-caption text-muted-foreground tabular-nums"
+          className="truncate pr-3 text-right align-middle text-caption text-muted-foreground tabular-nums max-sm:pr-0"
         >
           {count}
         </td>
       )}
-      <td className="align-middle">{children}</td>
+      <td className="align-middle max-sm:col-span-2 max-sm:col-start-2">
+        {children}
+      </td>
     </tr>
   )
 }

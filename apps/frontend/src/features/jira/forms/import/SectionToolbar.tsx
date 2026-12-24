@@ -19,7 +19,7 @@ export function SectionToolbar({
   children?: ReactNode
 }>) {
   return (
-    <div className="flex h-7 items-center gap-2">
+    <div className="flex min-h-7 flex-wrap items-center gap-2">
       <Input
         size="sm"
         type="search"
@@ -29,7 +29,7 @@ export function SectionToolbar({
         onChange={(event) =>
           onFilter({ ...filter, query: event.currentTarget.value })
         }
-        className="w-48 shrink-0"
+        className="w-full shrink-0 sm:w-48"
       />
       <SegmentedTabs
         variant="inline"
@@ -48,7 +48,7 @@ export function SectionToolbar({
         ]}
       />
       {children === undefined ? null : (
-        <div className="-mr-3 ml-auto flex min-w-0 items-center justify-end gap-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-1 max-sm:-ml-3 sm:-mr-3 sm:ml-auto sm:justify-end">
           {children}
         </div>
       )}

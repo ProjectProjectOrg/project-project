@@ -269,8 +269,8 @@ function AttachmentsTable({
 
   return (
     <div className={waiting ? "animate-pulse" : undefined}>
-      <div className="max-h-[calc(100vh-24rem)] min-h-64 overflow-auto rounded-lg border border-border">
-        <table className="w-full min-w-180 table-auto border-collapse text-left">
+      <div className="overflow-auto rounded-lg border border-border sm:max-h-[calc(100vh-24rem)] sm:min-h-64">
+        <table className="w-full table-auto border-collapse text-left sm:min-w-180">
           <thead className="sticky top-0 z-10 surface-page">
             <tr className="border-b border-border text-caption text-muted-foreground">
               <th scope="col" className="w-6 px-2 py-2 font-normal">
@@ -284,19 +284,22 @@ function AttachmentsTable({
               <th scope="col" className="w-full px-2 py-2 font-normal">
                 {m.attachments_column_file()}
               </th>
-              <th scope="col" className="px-2 py-2 font-normal">
+              <th scope="col" className="px-2 py-2 font-normal max-sm:hidden">
                 {m.attachments_column_project()}
               </th>
-              <th scope="col" className="px-2 py-2 font-normal">
+              <th scope="col" className="px-2 py-2 font-normal max-sm:hidden">
                 {m.attachments_column_ticket()}
               </th>
-              <th scope="col" className="px-2 py-2 text-right font-normal">
+              <th
+                scope="col"
+                className="px-2 py-2 text-right font-normal max-sm:hidden"
+              >
                 {m.attachments_column_size()}
               </th>
-              <th scope="col" className="px-2 py-2 font-normal">
+              <th scope="col" className="px-2 py-2 font-normal max-sm:hidden">
                 {m.attachments_column_status()}
               </th>
-              <th scope="col" className="px-2 py-2 font-normal">
+              <th scope="col" className="px-2 py-2 font-normal max-sm:hidden">
                 {m.attachments_column_uploaded()}
               </th>
               <th scope="col" className="w-0 px-2 py-2" />

@@ -55,7 +55,7 @@ export function ReferenceGroupCard({
           className="mt-0.5 size-4 shrink-0 text-muted-foreground"
           strokeWidth={1.75}
         />
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div className="flex min-w-0 flex-1 basis-60 flex-col gap-0.5">
           <div className="flex items-baseline gap-2">
             <span className="truncate text-body font-semibold">
               {group.label}
@@ -125,7 +125,7 @@ function OccurrenceRow({
       >
         {occurrences.ticketId}
       </Link>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <div className="flex min-w-0 flex-1 basis-52 flex-col gap-1">
         {occurrences.snippets.map((snippet) => (
           <p
             key={snippet}
