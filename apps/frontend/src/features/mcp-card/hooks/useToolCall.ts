@@ -13,6 +13,12 @@ const HostContext = Schema.Struct({
         Schema.Record(Schema.String, Schema.NullOr(Schema.String))
       )
     })
+  ),
+  containerDimensions: Schema.optional(
+    Schema.Struct({
+      height: Schema.optional(Schema.Finite),
+      maxHeight: Schema.optional(Schema.Finite)
+    })
   )
 })
 
@@ -44,6 +50,13 @@ const applyHostContext = (context: typeof HostContext.Type) => {
     const value = context.styles?.variables?.[name]
     if (value) document.documentElement.style.setProperty(name, value)
   }
+  const size = context.containerDimensions
+  const maxHeight = size?.maxHeight ?? size?.height
+  if (maxHeight !== undefined)
+    document.documentElement.style.setProperty(
+      "--card-max-height",
+      `${maxHeight}px`
+    )
 }
 
 const reportSize = () => {

@@ -36,27 +36,28 @@ export function TicketCard({
 }: Readonly<{ ticket: TicketDetail; scope: Scope | null; lookups: Lookups }>) {
   const open = scope === null ? undefined : () => openTicket(scope, ticket.id)
   return (
-    <Frame>
-      <header className="flex items-start gap-2">
-        <div className="min-w-0 flex-1 space-y-0.5">
-          <TicketKey value={ticket.id} />
-          <h1 className="line-clamp-2 text-subtitle font-semibold">
-            {ticket.title}
-          </h1>
-        </div>
-        <WorkOnButton id={ticket.id} />
-        {open !== undefined && (
-          <Button
-            variant="ghost"
-            size="square-7"
-            aria-label={m.tickets_card_open()}
-            title={m.tickets_card_open()}
-            onClick={open}
-          >
-            <ArrowUpRight className="size-4" />
-          </Button>
-        )}
-      </header>
+    <Frame
+      label={<TicketKey value={ticket.id} />}
+      actions={
+        <>
+          <WorkOnButton id={ticket.id} />
+          {open !== undefined && (
+            <Button
+              variant="ghost"
+              size="square-7"
+              aria-label={m.tickets_card_open()}
+              title={m.tickets_card_open()}
+              onClick={open}
+            >
+              <ArrowUpRight className="size-4" />
+            </Button>
+          )}
+        </>
+      }
+    >
+      <h1 className="line-clamp-2 text-subtitle font-semibold">
+        {ticket.title}
+      </h1>
       <MetaRow ticket={ticket} lookups={lookups} />
       {lookups.statuses.length > 0 && (
         <BlockedLine

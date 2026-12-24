@@ -107,7 +107,13 @@ function Rows({
   const [expanded, setExpanded] = useState(false)
   const hidden = rows.length - COLLAPSED_ROWS
   return (
-    <Frame>
+    <Frame
+      label={
+        more || rows.length === 0
+          ? undefined
+          : m.tickets_card_count({ count: rows.length })
+      }
+    >
       {rows.length === 0 ? (
         <p className="text-caption text-muted-foreground">
           {m.tickets_card_list_empty()}
