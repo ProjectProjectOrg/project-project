@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "bun --bun vite",
-    "build": "bun --bun vite build",
+    "build": "bun --bun vite build && bun --bun vite build -c vite.mcp-card.config.ts",
     "preview": "bun --bun vite preview",
     "paraglide:compile": "bun --bun paraglide-js compile --project ./project.inlang --silent",
     "typecheck": "bun run paraglide:compile --outdir ./.cache/paraglide/typecheck && effect-tsgo tsrs --noEmit -p tsconfig.typecheck.json",

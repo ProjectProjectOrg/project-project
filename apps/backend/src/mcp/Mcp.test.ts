@@ -1,7 +1,7 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off
 import { randomUUID } from "node:crypto"
 // @effect-diagnostics-next-line nodeBuiltinImport:off
-import { mkdtemp, rm } from "node:fs/promises"
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 // @effect-diagnostics-next-line nodeBuiltinImport:off
 import { createServer, type Server } from "node:http"
 import { tmpdir } from "node:os"
@@ -12,7 +12,13 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js"
 import { migrationsFolder } from "@pp/db"
 import * as schema from "@pp/db/schema"
-import { catalogVersion, cliOAuthClient, Tools } from "@pp/shared"
+import {
+  catalogVersion,
+  cliOAuthClient,
+  MCP_APP_MIME_TYPE,
+  TICKETS_APP_URI,
+  Tools
+} from "@pp/shared"
 import { toNodeHandler } from "better-auth/node"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
@@ -36,6 +42,16 @@ const meta = {
 
 const httpFetch = globalThis.fetch.bind(globalThis)
 
+type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | ReadonlyArray<Json>
+  | Readonly<{ [key: string]: Json }>
+
+type JsonObject = Readonly<{ [key: string]: Json }>
+
 const readJson = async (response: Response) => JSON.parse(await response.text())
 
 describe.skipIf(!databaseUrl)("MCP endpoint", () => {
@@ -55,6 +71,7 @@ describe.skipIf(!databaseUrl)("MCP endpoint", () => {
   const clients: Array<Client> = []
   let pool: Pool
   let projectsDir: string
+  let frontendDir: string
   let dispose: (() => Promise<void>) | undefined
   let handlers: Array<(request: Request) => Promise<Response>> = []
   let requestCount = 0
@@ -65,25 +82,25 @@ describe.skipIf(!databaseUrl)("MCP endpoint", () => {
   const modern = async (
     token: string | undefined,
     method: string,
-    params: Record<string, unknown> = {},
+    params: JsonObject = {},
     overrides: {
-      headers?: Record<string, string | undefined>
-      meta?: Record<string, unknown>
+      headers?: Readonly<Record<string, string | undefined>>
+      meta?: JsonObject
+      mcpName?: string
     } = {}
   ) => {
-    const headers = Object.fromEntries(
-      Object.entries({
-        "content-type": "application/json",
-        accept: "application/json, text/event-stream",
-        "mcp-protocol-version": "2026-07-28",
-        "mcp-method": method,
-        ...(token ? { authorization: `Bearer ${token}` } : {}),
-        ...(typeof params.name === "string" ? { "mcp-name": params.name } : {}),
-        ...overrides.headers
-      }).filter(
-        (entry): entry is [string, string] => typeof entry[1] === "string"
-      )
-    )
+    const headers = new Headers({
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      "mcp-protocol-version": "2026-07-28",
+      "mcp-method": method
+    })
+    if (token) headers.set("authorization", `Bearer ${token}`)
+    if (overrides.mcpName !== undefined)
+      headers.set("mcp-name", overrides.mcpName)
+    for (const [key, value] of Object.entries(overrides.headers ?? {}))
+      if (value === undefined) headers.delete(key)
+      else headers.set(key, value)
     const response = await nextHandler()(
       new Request(resource, {
         method: "POST",
@@ -178,12 +195,15 @@ describe.skipIf(!databaseUrl)("MCP endpoint", () => {
   const callTool = (
     token: string,
     name: string,
-    args: Record<string, unknown> = {},
-    overrides: {
-      headers?: Record<string, string | undefined>
-      meta?: Record<string, unknown>
-    } = {}
-  ) => modern(token, "tools/call", { name, arguments: args }, overrides)
+    args: JsonObject = {},
+    overrides: Parameters<typeof modern>[3] = {}
+  ) =>
+    modern(
+      token,
+      "tools/call",
+      { name, arguments: args },
+      { mcpName: name, ...overrides }
+    )
 
   beforeAll(async () => {
     if (!databaseUrl) throw new Error("Test database URL is required")
@@ -199,6 +219,12 @@ describe.skipIf(!databaseUrl)("MCP endpoint", () => {
       migrationsFolder
     })
     projectsDir = await mkdtemp(join(tmpdir(), "projectproject-mcp-test-"))
+    frontendDir = await mkdtemp(join(tmpdir(), "projectproject-mcp-card-"))
+    await mkdir(join(frontendDir, "mcp-card"))
+    await writeFile(
+      join(frontendDir, "mcp-card", "tickets.html"),
+      '<meta name="pp-app-url" content="https://pp-app-url.invalid">'
+    )
     server = createServer()
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
     const address = server.address()
@@ -209,6 +235,7 @@ describe.skipIf(!databaseUrl)("MCP endpoint", () => {
     for (const [key, value] of Object.entries({
       DATABASE_URL: databaseUrl,
       PROJECTS_DIR: projectsDir,
+      FRONTEND_DIR: frontendDir,
       BETTER_AUTH_URL: baseUrl,
       MCP_RESOURCE_URL: baseUrl,
       BETTER_AUTH_SECRET: "isolated-effect-v4-oauth-compatibility-test-secret",
@@ -279,6 +306,7 @@ describe.skipIf(!databaseUrl)("MCP endpoint", () => {
     await Promise.all(clients.map((client) => client.close()))
     await dispose?.()
     if (projectsDir) await rm(projectsDir, { recursive: true, force: true })
+    if (frontendDir) await rm(frontendDir, { recursive: true, force: true })
     if (pool) {
       await pool.query("DELETE FROM oauth_client WHERE client_id=ANY($1)", [
         clientIds
@@ -302,6 +330,42 @@ describe.skipIf(!databaseUrl)("MCP endpoint", () => {
     expect(names).toEqual(Object.keys(Tools.tools).toSorted())
     for (const tool of body.result.tools)
       expect(tool.inputSchema.type).toBe("object")
+  })
+
+  it("modern: ticket tools show as a card served with the app's address", async () => {
+    const { body: list } = await modern(tokens[0], "tools/list")
+    const getTicket = list.result.tools.find(
+      (t: { name: string }) => t.name === "get_ticket"
+    )
+    expect(getTicket._meta.ui.resourceUri).toBe(TICKETS_APP_URI)
+    const withoutObjectOutput = list.result.tools.filter(
+      (t: { _meta?: { ui?: object }; outputSchema?: { type?: string } }) =>
+        t._meta?.ui !== undefined && t.outputSchema?.type !== "object"
+    )
+    expect(withoutObjectOutput).toEqual([])
+    const { body } = await modern(
+      tokens[0],
+      "resources/read",
+      { uri: TICKETS_APP_URI },
+      { mcpName: TICKETS_APP_URI }
+    )
+    expect(body.result.contents).toEqual([
+      {
+        uri: TICKETS_APP_URI,
+        mimeType: MCP_APP_MIME_TYPE,
+        text: `<meta name="pp-app-url" content="${baseUrl}">`,
+        _meta: {
+          ui: {
+            csp: {
+              resourceDomains: [
+                "https://avatars.githubusercontent.com",
+                "https://*.googleusercontent.com"
+              ]
+            }
+          }
+        }
+      }
+    ])
   })
 
   it("modern: isolates users across round-robin handlers", async () => {
@@ -366,7 +430,7 @@ describe.skipIf(!databaseUrl)("MCP endpoint", () => {
   const httpTool = async (
     token: string | undefined,
     name: string,
-    body: unknown = {}
+    body: JsonObject = {}
   ) => {
     const headers = new Headers({ "content-type": "application/json" })
     if (token) headers.set("authorization", `Bearer ${token}`)

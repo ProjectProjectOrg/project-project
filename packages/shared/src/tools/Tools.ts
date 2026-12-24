@@ -91,6 +91,7 @@ import {
   LibraryOrigin,
   TypeKey
 } from "../library/Library"
+import { TICKETS_APP_URI } from "../mcp/ticketsApp"
 import { Org } from "../organizations/Org"
 import { Page, Pagination } from "../pagination/Pagination"
 import { Member, Project, ProjectDetail, Slug } from "../projects/Project"
@@ -284,6 +285,8 @@ export type ToolHints =
       idempotent: boolean
       openWorld: boolean
     }>
+
+const ticketsApp = { ui: { resourceUri: TICKETS_APP_URI } }
 
 const reads: ToolHints = { readOnly: true, openWorld: false }
 
@@ -492,7 +495,7 @@ export const Tools = Toolkit.make(
       })
     ),
     success: Page(Ticket)
-  }),
+  }).annotate(Tool.Meta, ticketsApp),
   defineTool("search_tickets", {
     title: "Search tickets",
     hints: reads,
@@ -514,8 +517,8 @@ export const Tools = Toolkit.make(
       Schema.fieldsAssign({ orgSlug, projectSlug }),
       Schema.toType
     ),
-    success: Schema.Array(TicketTextHit)
-  }),
+    success: Schema.Struct({ items: Schema.Array(TicketTextHit) })
+  }).annotate(Tool.Meta, ticketsApp),
   defineTool("list_comments", {
     title: "List ticket comments",
     hints: reads,
@@ -619,7 +622,7 @@ export const Tools = Toolkit.make(
     },
     parameters: Schema.Struct({ orgSlug, projectSlug, id: ticketId }),
     success: TicketDetailWithBlocks
-  }),
+  }).annotate(Tool.Meta, ticketsApp),
   defineTool("list_statuses", {
     title: "List statuses",
     hints: reads,
@@ -1032,7 +1035,7 @@ export const Tools = Toolkit.make(
       template: removedTemplate
     }),
     success: TicketDetailWithBlocks
-  }),
+  }).annotate(Tool.Meta, ticketsApp),
   defineTool("update_ticket", {
     title: "Update ticket",
     hints: {
@@ -1099,7 +1102,7 @@ export const Tools = Toolkit.make(
       })
     }),
     success: TicketDetailWithBlocks
-  }),
+  }).annotate(Tool.Meta, ticketsApp),
   defineTool("archive_ticket", {
     title: "Archive ticket",
     hints: {
