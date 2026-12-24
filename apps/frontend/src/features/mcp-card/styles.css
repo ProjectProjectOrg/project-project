@@ -2,7 +2,7 @@
 @import "@pp/ui/theme.css";
 
 @source not "../../../../../packages/ui/src";
-@source "../../../../../packages/ui/src/components/{avatar,button,member-avatar,progress-count,ticket-key}.tsx";
+@source "../../../../../packages/ui/src/components/{avatar,button,logo,member-avatar,progress-count,ticket-key}.tsx";
 @source "./";
 @source "../tickets/lib/";
 @source "../tickets/components/BlockedLine.tsx";
@@ -15,4 +15,10 @@ body,
   height: auto;
   margin: 0;
   background: transparent;
+}
+
+@supports not (animation-timeline: scroll()) {
+  .scroll-fade {
+    mask-image: none;
+  }
 }
