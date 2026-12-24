@@ -416,7 +416,14 @@ export function ListRow({
             of the ones that dropped. The 4px padding on every side keeps
             focus rings inside the clip. */}
           <div className="contents @max-lg/list:-m-1 @max-lg/list:flex @max-lg/list:h-8 @max-lg/list:min-w-0 @max-lg/list:flex-wrap @max-lg/list:items-center @max-lg/list:gap-1 @max-lg/list:overflow-hidden @max-lg/list:p-1">
-            <div className="flex min-w-0 items-center self-stretch pl-1 @max-lg/list:h-6 @max-lg/list:flex-[1_1_8rem]">
+            <div
+              className={cn(
+                "flex min-w-0 items-center self-stretch pl-1 @max-lg/list:h-6",
+                ticketColumns
+                  ? "@max-lg/list:flex-[1_1_8rem]"
+                  : "@max-lg/list:flex-[1_1_4rem]"
+              )}
+            >
               {title}
             </div>
             <div className="-m-1 flex h-8 min-w-0 flex-wrap items-center justify-end gap-1 overflow-hidden p-1 @max-lg/list:contents [&>fieldset>span:empty]:hidden">
