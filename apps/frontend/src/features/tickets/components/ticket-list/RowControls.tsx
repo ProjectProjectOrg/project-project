@@ -17,6 +17,7 @@ import {
   useTicketContextMenu
 } from "@/features/tickets/components/ticket-menu/useTicketContextMenu"
 import { previewCard } from "@/features/tickets/components/ticket-preview/TicketPreview"
+import { touchPress } from "@/features/tickets/lib/touchPress"
 import { keyLabels } from "@/lib/keyLabels"
 
 import {
@@ -56,8 +57,6 @@ type MenuAt = Parameters<ReturnType<typeof useTicketContextMenu>["showAt"]>[0]
 const TICKET_PREVIEW_DELAY_MS = 550
 const PRELOAD_DELAY_MS = 50
 // Just under the 500ms at which browsers open their own menu or start a drag.
-const LONG_PRESS_MS = 450
-const LONG_PRESS_SLOP_PX = 10
 
 const inTextField = (target: Element) =>
   target.closest("input, textarea, select, [contenteditable='true']") !== null
@@ -317,47 +316,25 @@ function useRowEvents(root: RefObject<HTMLElement | null>, events: RowEvents) {
       const target = element === null ? null : latest.current.targetOf(element)
       if (element !== null && target !== null) run(target, element)
     }
-    let press: Readonly<{ x: number; y: number }> | null = null
-    let pressTimer: number | undefined
-    let touching = false
-    let longPressed = false
-    const endPress = () => {
-      window.clearTimeout(pressTimer)
-      press = null
-    }
+    const press = touchPress()
     const onPointerDown = (event: PointerEvent) => {
-      endPress()
-      longPressed = false
-      touching = event.pointerType === "touch"
-      if (!touching || !event.isPrimary) return
+      press.start(event)
+      if (!press.touching() || !event.isPrimary) return
       inRow(event, (target, at) => {
-        if (inTextField(at)) return
-        press = { x: event.clientX, y: event.clientY }
-        pressTimer = window.setTimeout(() => {
-          press = null
-          longPressed = latest.current.longPress(target)
-        }, LONG_PRESS_MS)
+        if (!inTextField(at))
+          press.hold(event, () => latest.current.longPress(target))
       })
-    }
-    const onPointerMove = (event: PointerEvent) => {
-      if (
-        press !== null &&
-        Math.hypot(event.clientX - press.x, event.clientY - press.y) >
-          LONG_PRESS_SLOP_PX
-      )
-        endPress()
     }
     const take = (event: Event) => {
       event.preventDefault()
       event.stopPropagation()
     }
     const onClick = (event: MouseEvent) => {
-      if (longPressed) {
-        longPressed = false
+      if (press.swallowsClick()) {
         take(event)
         return
       }
-      if (touching)
+      if (press.touching())
         inRow(event, (target) => {
           if (latest.current.tap(target)) take(event)
         })
@@ -367,18 +344,20 @@ function useRowEvents(root: RefObject<HTMLElement | null>, events: RowEvents) {
     const onContextMenu = (event: MouseEvent) =>
       inRow(event, (target, at) => {
         if (inTextField(at)) return
-        if (touching) {
-          endPress()
-          longPressed = longPressed || latest.current.longPress(target)
-        }
-        if (touching && longPressed) event.preventDefault()
+        if (
+          press.touching() &&
+          press.finish(() => latest.current.longPress(target))
+        )
+          event.preventDefault()
         else latest.current.contextMenu(event, target, at)
       })
-    const onKeyDown = (event: KeyboardEvent) =>
+    const onKeyDown = (event: KeyboardEvent) => {
+      press.forget()
       inRow(event, (target, at) => {
         if (!event.defaultPrevented && !inTextField(at))
           latest.current.keyDown(event, target, at)
       })
+    }
     const onMouseDown = (event: MouseEvent) => {
       if (event.shiftKey && elementOf(event)?.closest("[data-row-select]"))
         event.preventDefault()
@@ -431,9 +410,9 @@ function useRowEvents(root: RefObject<HTMLElement | null>, events: RowEvents) {
       if (found) latest.current.preload(found)
     }
     element.addEventListener("pointerdown", onPointerDown)
-    element.addEventListener("pointermove", onPointerMove)
-    element.addEventListener("pointerup", endPress)
-    element.addEventListener("pointercancel", endPress)
+    element.addEventListener("pointermove", press.move)
+    element.addEventListener("pointerup", press.cancel)
+    element.addEventListener("pointercancel", press.cancel)
     element.addEventListener("click", onClick)
     element.addEventListener("contextmenu", onContextMenu)
     element.addEventListener("keydown", onKeyDown)
@@ -444,11 +423,11 @@ function useRowEvents(root: RefObject<HTMLElement | null>, events: RowEvents) {
     return () => {
       window.clearTimeout(preloadTimer)
       window.clearTimeout(previewTimer)
-      endPress()
+      press.cancel()
       element.removeEventListener("pointerdown", onPointerDown)
-      element.removeEventListener("pointermove", onPointerMove)
-      element.removeEventListener("pointerup", endPress)
-      element.removeEventListener("pointercancel", endPress)
+      element.removeEventListener("pointermove", press.move)
+      element.removeEventListener("pointerup", press.cancel)
+      element.removeEventListener("pointercancel", press.cancel)
       element.removeEventListener("click", onClick)
       element.removeEventListener("contextmenu", onContextMenu)
       element.removeEventListener("keydown", onKeyDown)
