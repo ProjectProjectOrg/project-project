@@ -31,9 +31,9 @@ import {
   ticketDetail,
   ticketRequest
 } from "@/features/tickets/atoms/ticketDetail"
+import { BlockedLine } from "@/features/tickets/components/BlockedLine"
 import { EpicTextPrefix } from "@/features/tickets/components/ticket-list/EpicLabel"
 import { EstimateChip } from "@/features/tickets/components/ticket-list/EstimateField"
-import { BlockedLine } from "@/features/tickets/components/TicketHoverCard"
 import { TypeGlyph } from "@/features/tickets/components/TypeGlyph"
 import { useTicketTypes } from "@/features/tickets/hooks/useTicketTypes"
 import { resolveAssignees } from "@/features/tickets/lib/assignees"

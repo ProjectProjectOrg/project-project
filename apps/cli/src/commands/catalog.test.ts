@@ -176,17 +176,19 @@ it.effect.each(
       args: ["search", "retry upload", "--limit", "7"],
       tool: "search_tickets",
       input: { q: "retry upload", limit: 7 },
-      response: [
-        {
-          id: "T-2",
-          title: "Upload failure",
-          match: {
-            where: "comment",
-            author: "Ada",
-            snippet: { text: "Please retry the upload", ranges: [[7, 12]] }
+      response: {
+        items: [
+          {
+            id: "T-2",
+            title: "Upload failure",
+            match: {
+              where: "comment",
+              author: "Ada",
+              snippet: { text: "Please retry the upload", ranges: [[7, 12]] }
+            }
           }
-        }
-      ],
+        ]
+      },
       visible: ["Upload failure", "Ada", "Please retry the upload"]
     },
     {

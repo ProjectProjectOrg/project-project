@@ -217,9 +217,10 @@ const list_tickets = (
 const search_tickets = (
   input: typeof Tools.tools.search_tickets.parametersSchema.Type
 ) =>
-  Effect.flatMap(TicketQueries.TicketQueries, (queries) =>
-    queries.textSearch(input)
-  )
+  Effect.gen(function* () {
+    const queries = yield* TicketQueries.TicketQueries
+    return { items: yield* queries.textSearch(input) }
+  })
 
 const list_comments = (
   input: typeof Tools.tools.list_comments.parametersSchema.Type
@@ -508,10 +509,7 @@ const update_ticket = (
         body !== undefined ? yield* sanitizeMcpBody(body) : pending?.body
       return yield* commands.update(
         id,
-        {
-          ...payload,
-          ...(nextBody === undefined ? {} : { body: nextBody })
-        },
+        nextBody === undefined ? payload : { ...payload, body: nextBody },
         undefined,
         { body: pending?.expectedBody, updatedAt: expectedUpdatedAt }
       )
@@ -787,16 +785,15 @@ const list_inbox = Effect.fn("list_inbox")(function* (
   const limit = input.limit ?? DEFAULT_LIMIT
   const after = tryDecodeCursor(input.cursor)
   const entries = yield* inbox.list({
-    ...(input.state === undefined ? {} : { state: input.state }),
-    ...(input.since === undefined ? {} : { since: input.since }),
-    ...(after === undefined
-      ? {}
-      : {
-          before: {
+    state: input.state,
+    since: input.since,
+    before:
+      after === undefined
+        ? undefined
+        : {
             at: DateTime.toDate(DateTime.makeUnsafe(after.sort)),
             id: after.id
-          }
-        }),
+          },
     limit
   })
   const last = entries.at(-1)

@@ -1,9 +1,10 @@
-import { MCP_INSTRUCTIONS, Tools } from "@pp/shared"
+import { MCP_APP_MIME_TYPE, MCP_INSTRUCTIONS, Tools } from "@pp/shared"
 import { McpProtocol, McpServer } from "effect/ai"
 import * as Layer from "effect/Layer"
 
 import { ToolHandlersLive } from "../tools/handlers"
 import { McpAuthMiddlewareLive } from "./McpAuth"
+import { TicketsAppLive } from "./TicketsApp"
 
 export const McpLive = McpServer.layerHttp({
   name: "projectproject",
@@ -15,7 +16,10 @@ export const McpLive = McpServer.layerHttp({
     McpProtocol.v2025_06_18
   ],
   instructions: MCP_INSTRUCTIONS,
-  registrations: McpServer.toolkit(Tools)
+  extensions: {
+    "io.modelcontextprotocol/ui": { mimeTypes: [MCP_APP_MIME_TYPE] }
+  },
+  registrations: Layer.mergeAll(McpServer.toolkit(Tools), TicketsAppLive)
 }).pipe(
   Layer.provide(ToolHandlersLive),
   Layer.provide(McpAuthMiddlewareLive),
