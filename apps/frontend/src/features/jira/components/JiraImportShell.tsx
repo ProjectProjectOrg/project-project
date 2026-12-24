@@ -55,10 +55,10 @@ export function JiraImportShell({
       {/* Below the page bar, it takes exactly the height left (a zero basis,
           so its content never stretches the page) and runs to the bottom
           edge, so each step scrolls inside its own frame. */}
-      <div className="-mb-6 flex min-h-0 flex-1 basis-0 flex-col">
+      <div className="-mb-(--page-gutter) flex min-h-0 flex-1 basis-0 flex-col">
         <PageContainer width="focused" className="min-h-0 flex-1 gap-0">
-          <header className="flex h-12 shrink-0 items-start justify-between gap-4">
-            <PageHeader className="min-w-0 [&>h1]:truncate">
+          <header className="flex min-h-12 shrink-0 items-start justify-between gap-4">
+            <PageHeader className="min-w-0 max-sm:[&>h1]:wrap-anywhere sm:[&>h1]:truncate">
               <h1>{title}</h1>
             </PageHeader>
             <Button

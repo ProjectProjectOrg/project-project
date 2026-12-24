@@ -112,6 +112,10 @@
 }
 
 :root {
+  --page-gutter: 1rem;
+  @media (width >= 64rem) {
+    --page-gutter: 1.5rem;
+  }
   /* Ticket lists (ListRow, section headers): the leading columns' widths,
      so headers line up with the rows under them. */
   --list-lead: 1.5rem;

@@ -18,7 +18,7 @@ export function OnboardingShell({
   children: ReactNode
 }) {
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-8rem)] max-w-xl flex-col justify-center gap-6">
+    <div className="mx-auto box-content flex min-h-[calc(100vh-8rem)] max-w-xl flex-col justify-center gap-6 px-(--page-gutter) py-6">
       <div className="relative h-28 overflow-hidden rounded-2xl border border-border surface-background">
         <DitherBackdrop
           from="var(--background)"

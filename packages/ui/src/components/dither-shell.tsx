@@ -49,7 +49,9 @@ export function DitherShell({
     <Wrapper
       className={cn(
         "relative grid place-items-center overflow-hidden bg-[color-mix(in_oklch,var(--background)_82%,var(--muted)_18%)] p-6",
-        contained ? "-m-6 min-h-full flex-1 rounded-xl" : "min-h-screen"
+        contained
+          ? "-mx-(--page-gutter) -mt-3 -mb-(--page-gutter) flex-1 lg:rounded-xl"
+          : "min-h-screen"
       )}
     >
       <div className="pointer-events-none absolute inset-0">

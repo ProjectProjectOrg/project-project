@@ -19,13 +19,21 @@ export function OrgLayout({ orgSlug }: Readonly<{ orgSlug: string }>) {
   useSaveTimeZone(orgSlug)
 
   return Result.matchWithError(result, {
-    onInitial: () => <DitherShell animated>{null}</DitherShell>,
+    onInitial: () => (
+      <DitherShell animated contained>
+        {null}
+      </DitherShell>
+    ),
     onError: (error) =>
       Match.value(error).pipe(
-        Match.tag("NotFound", () => <NotFoundPage />),
-        Match.orElse((error) => <ErrorPage error={error} reset={refresh} />)
+        Match.tag("NotFound", () => <NotFoundPage contained />),
+        Match.orElse((error) => (
+          <ErrorPage error={error} reset={refresh} contained />
+        ))
       ),
-    onDefect: (defect) => <ErrorPage error={defect} reset={refresh} />,
+    onDefect: (defect) => (
+      <ErrorPage error={defect} reset={refresh} contained />
+    ),
     onSuccess: ({ value }) =>
       value.deletedAt !== null ? (
         <DeletedOrgPage orgSlug={orgSlug} />

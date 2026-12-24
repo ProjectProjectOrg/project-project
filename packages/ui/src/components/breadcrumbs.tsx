@@ -157,8 +157,10 @@ function Breadcrumbs({ label, children, className }: BreadcrumbsProps) {
       className={cn(
         // Crumbs keep their full text: a trail is short, and TextSwap can't
         // truncate (its letters wrap once squeezed). Only a trail wider than
-        // the page is clipped, a few px out so focus rings still show.
-        "-ml-2 flex min-w-0 overflow-clip text-body text-muted-foreground [overflow-clip-margin:4px]",
+        // the page is clipped, a few px out so focus rings still show. Phones
+        // show the page and its parent, and fade out long names; the parent
+        // keeps to its share, so the page's own name always shows.
+        "-ml-2 flex min-w-0 overflow-clip text-body text-muted-foreground [overflow-clip-margin:4px] max-lg:ml-0 max-lg:mask-r-from-[calc(100%-1.5rem)]",
         className
       )}
     >
@@ -196,7 +198,10 @@ function Breadcrumbs({ label, children, className }: BreadcrumbsProps) {
             inert={entry.leaving || undefined}
             // Clips the crumb while its width opens or closes; the margin
             // keeps a focus ring visible once it's open.
-            className="flex shrink-0 items-center overflow-clip [overflow-clip-margin:4px]"
+            className={cn(
+              "flex shrink-0 items-center overflow-clip [overflow-clip-margin:4px]",
+              entry.index < live.length - 2 && "max-lg:hidden"
+            )}
           >
             <Slot
               index={entry.index}
@@ -324,7 +329,9 @@ function BreadcrumbItem({
         aria-current={isLast ? "page" : undefined}
         className={cn(
           "relative z-10 flex h-7 shrink-0 items-center rounded-md px-2 transition-[color,scale] duration-150",
-          isLast ? "text-foreground" : "",
+          isLast
+            ? "text-foreground"
+            : "max-lg:max-w-36 max-lg:overflow-clip max-lg:mask-r-from-[calc(100%-0.5rem)]",
           linked &&
             "hover:text-foreground hover:duration-0 has-[>:last-child:active]:scale-[0.97]"
         )}

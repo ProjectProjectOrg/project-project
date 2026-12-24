@@ -16,11 +16,13 @@ import { Breadcrumbs } from "@/components/shell/Breadcrumbs"
 import { ErrorPage } from "@/components/shell/ErrorPage"
 import { LoaderOverlay } from "@/components/shell/LoaderOverlay"
 import { MobileNav } from "@/components/shell/MobileNav"
+import { MobileSearchButton } from "@/components/shell/MobileSearchButton"
 import { Sidebar } from "@/components/shell/sidebar/Sidebar"
 import { me } from "@/features/auth/atoms/auth"
 import { authedRouteRedirect } from "@/features/auth/lib/authRedirect"
 import { CommandMenuHost } from "@/features/command-menu/components/CommandMenuHost"
 import { usePreloadRouteCode } from "@/hooks/usePreloadRouteCode"
+import { useWide } from "@/hooks/useWide"
 import { deferredComponent } from "@/lib/deferredComponent"
 import { PageBackdropContext } from "@/lib/pageBackdrop"
 
@@ -59,17 +61,18 @@ export function AuthedLayout() {
 
 function Shell({ user }: { user: Me }) {
   const [backdrop, setBackdrop] = useState<HTMLDivElement | null>(null)
+  const wide = useWide()
   usePreloadRouteCode()
   return (
     <div className="h-full">
-      <div className="grid h-full grid-cols-1 grid-rows-[3.5rem_1fr] overflow-hidden surface-background lg:grid-cols-[auto_minmax(0,1fr)] lg:grid-rows-1">
+      <div className="grid h-full grid-cols-1 grid-rows-[3rem_minmax(0,1fr)] overflow-hidden surface-background lg:grid-cols-[auto_minmax(0,1fr)] lg:grid-rows-1">
         <Sidebar user={user} />
-        <Topbar user={user} />
+        {wide ? null : <Topbar user={user} />}
         {/* Next to the sidebar the page takes no left margin: the panel's own
             8px inset is the gap, so its rows and card sit as far from the
             page as from the rail. */}
-        <main className="flex min-h-0 overflow-hidden p-2 pt-0 lg:pt-2 lg:pl-0">
-          <div className="relative isolate flex min-w-0 flex-1 overflow-hidden rounded-xl surface-page">
+        <main className="flex min-h-0 overflow-hidden lg:py-2 lg:pr-2">
+          <div className="relative isolate flex min-w-0 flex-1 overflow-hidden surface-page lg:rounded-xl">
             <PageBackdropContext value={backdrop}>
               {/* layoutScroll: layout animations inside measure against the
                   page, not the viewport, so the scroll reset on navigation
@@ -90,9 +93,9 @@ function Shell({ user }: { user: Me }) {
                 />
                 <div
                   data-scroll-content
-                  className="relative flex flex-1 flex-col p-6 pt-3 lg:has-[[data-page-fill]]:min-h-0"
+                  className="relative flex flex-1 flex-col p-(--page-gutter) pt-3 lg:has-[[data-page-fill]]:min-h-0"
                 >
-                  <PageBar user={user} />
+                  {wide ? <PageBar user={user} /> : null}
                   <Outlet />
                 </div>
                 <div data-scroll-spacer aria-hidden />
@@ -108,15 +111,18 @@ function Shell({ user }: { user: Me }) {
   )
 }
 
-// Phones only: the menu button and the timer. On desktop the sidebar spans
-// the full height and the page bar inside the container carries both.
 function Topbar({ user }: { user: Me }) {
   return (
-    <header className="flex h-14 items-center gap-2 px-4 lg:hidden">
+    <header className="flex items-center gap-2 border-b border-border/60 surface-page px-2">
       <MobileNav user={user} />
-      <div className="flex-1" />
+      <div className="min-w-0 flex-1">
+        <Breadcrumbs />
+      </div>
       {user.activeOrgSlug && user.personalEverhour.connected ? (
         <RunningTimerIndicator orgSlug={user.activeOrgSlug} />
+      ) : null}
+      {user.activeOrgSlug ? (
+        <MobileSearchButton orgSlug={user.activeOrgSlug} />
       ) : null}
     </header>
   )
@@ -131,9 +137,7 @@ function PageBar({ user }: { user: Me }) {
         <Breadcrumbs />
       </div>
       {user.activeOrgSlug && user.personalEverhour.connected ? (
-        <div className="hidden lg:block">
-          <RunningTimerIndicator orgSlug={user.activeOrgSlug} />
-        </div>
+        <RunningTimerIndicator orgSlug={user.activeOrgSlug} />
       ) : null}
     </div>
   )

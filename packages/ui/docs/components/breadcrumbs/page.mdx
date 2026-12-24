@@ -87,7 +87,11 @@ The last crumb is the current page: foreground text, `aria-current="page"`, neve
 
 ### Never cut off
 
-Every crumb keeps its full text. A trail is a few short names, so there is room, and a cut-off name hides the one thing the crumb is for. It also has to be this way: TextSwap's letters can't take an ellipsis, and Scritto wraps any text with a space once its box is narrower than the text. Only a trail wider than the whole page is clipped, with a 4px clip margin so focus rings still show.
+Every crumb keeps its full text. A trail is a few short names, so there is room, and a cut-off name hides the one thing the crumb is for. It also has to be this way: TextSwap's letters can't take an ellipsis, and Scritto wraps any text with a space once its box is narrower than the text. On a phone the parent is the exception (see below). Otherwise only a trail wider than the whole page is clipped, with a 4px clip margin so focus rings still show.
+
+### Two crumbs on a phone
+
+Below 64rem the trail sits in the top bar beside the menu and search, so it shows the page and its parent. The parent takes at most 9rem and fades out there, so the page's own name always shows; a page name too long for the rest fades out at the edge.
 
 ### Hover and press
 

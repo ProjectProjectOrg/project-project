@@ -37,7 +37,6 @@ export function MobileNav({ user }: { user: Me }) {
             variant="ghost"
             size="square-9"
             aria-label={m.chrome_nav_open()}
-            className="lg:hidden"
           >
             <Menu className="size-5" strokeWidth={1.75} />
           </Button>
