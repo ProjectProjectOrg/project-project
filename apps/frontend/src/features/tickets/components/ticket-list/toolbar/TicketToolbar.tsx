@@ -17,6 +17,7 @@ export function TicketToolbar({
   showSort = false,
   scopeKey,
   viewControls,
+  viewActions,
   onResetViewControls,
   boardScope,
   saveActions,
@@ -38,6 +39,7 @@ export function TicketToolbar({
     <TicketToolbarContext
       value={{
         viewControls,
+        viewActions,
         onResetViewControls,
         query,
         onQueryChange,

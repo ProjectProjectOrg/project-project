@@ -1,6 +1,7 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react"
 import type { BulkTicketPatch } from "@pp/shared"
 import { Guide } from "@pp/ui/guide"
+import { useTouchPrimary } from "@pp/ui/hooks/useTouchPrimary"
 import { useHotkey } from "@tanstack/react-hotkeys"
 import * as Equal from "effect/Equal"
 import * as Atom from "effect/reactivity/Atom"
@@ -52,6 +53,7 @@ import {
   type SelectionEntry,
   createSelectionStore,
   resetSelection,
+  stopSelecting,
   type SelectionStore
 } from "./selectionStore"
 
@@ -60,9 +62,17 @@ const notSelected = Atom.make(false)
 
 export function TicketSelectionProvider({
   resetKey,
+  store: shared,
   children
-}: Readonly<{ resetKey: string; children: ReactNode }>) {
-  const [store] = useState(createSelectionStore)
+}: Readonly<{
+  resetKey: string
+  // A store the page also holds, for controls outside the list.
+  store?: SelectionStore
+  children: ReactNode
+}>) {
+  const [own] = useState(createSelectionStore)
+  const store = shared ?? own
+  const touch = useTouchPrimary()
   const registry = use(RegistryContext)
   const shownKey = useRef(resetKey)
   useLayoutEffect(() => {
@@ -71,7 +81,7 @@ export function TicketSelectionProvider({
     resetSelection(registry, store)
   }, [registry, store, resetKey])
   const count = useAtomValue(store.count)
-  const selecting = count > 0
+  const selecting = useAtomValue(store.selecting)
   const scope = useMemo(
     () => selectionScope(registry, store),
     [registry, store]
@@ -140,26 +150,29 @@ export function TicketSelectionProvider({
       const inList =
         target instanceof Node && root.current?.contains(target) === true
       if (!inList && target !== document.body) return
-      if (registry.get(store.count) === 0) return
-      registry.set(store.selection, emptySelection)
+      stopSelecting(registry, store)
     },
     { preventDefault: false, stopPropagation: false, conflictBehavior: "allow" }
   )
 
   return (
     <SelectionContext value={store}>
-      <div ref={root} className="contents">
+      <div
+        ref={root}
+        className="contents"
+        data-selecting={selecting ? "" : undefined}
+      >
         <RowControls root={root}>{children}</RowControls>
         <AnimatePresence>
           {selecting && (
             <SelectionBar
               store={store}
-              onClear={() => registry.set(store.selection, emptySelection)}
+              onClear={() => stopSelecting(registry, store)}
             />
           )}
         </AnimatePresence>
         <Guide
-          open={count > 1 && !guideSeen}
+          open={count > 1 && !guideSeen && !touch}
           onClose={() => setGuideSeen(true)}
           steps={[
             {
@@ -186,7 +199,7 @@ const guideSeenCodec = createLocalStorageCodec(Schema.Boolean)
 const selectionScope = (registry: AtomRegistry, store: SelectionStore) =>
   ({
     removalView: (slug, id) => store.views.get(selectionKey(slug, id))?.remove,
-    clearSelection: () => registry.set(store.selection, emptySelection),
+    clearSelection: () => stopSelecting(registry, store),
     updateSelection: (slug, tickets, patch, restore) =>
       applySelected(registry, store, slug, tickets, patch, restore),
     selection: () => {
@@ -270,7 +283,7 @@ export function useClearSelectionWhen(value: string) {
   useEffect(() => {
     if (previous.current === value) return
     previous.current = value
-    if (store !== null) registry.set(store.selection, emptySelection)
+    if (store !== null) stopSelecting(registry, store)
   }, [registry, store, value])
 }
 
@@ -280,7 +293,7 @@ export function useForgetTicket(key: string) {
   return (withDescendants: boolean) => {
     if (store === null) return
     if (withDescendants) {
-      registry.set(store.selection, emptySelection)
+      stopSelecting(registry, store)
       return
     }
     const current = registry.get(store.selection)
@@ -353,7 +366,7 @@ export function useSelectionActions(key: string) {
     selectedTickets,
     selectedIds,
     clear: () => {
-      if (store !== null) registry.set(store.selection, emptySelection)
+      if (store !== null) stopSelecting(registry, store)
     },
     patch: (edit: TicketEdit) => patchBulk(toBulkPatch(edit)),
     patchBulk

@@ -15,11 +15,30 @@ import {
 import {
   applySelected,
   createSelectionStore,
-  resetSelection
+  resetSelection,
+  stopSelecting
 } from "./selectionStore"
 
 const ticketId = Schema.decodeSync(TicketId)
 const remove = () => Promise.resolve(Exit.void)
+
+describe("selecting", () => {
+  it("starts with the first selected ticket or when asked for, until it's stopped", () => {
+    const registry = AtomRegistry.make()
+    const store = createSelectionStore()
+    expect(registry.get(store.selecting)).toBe(false)
+
+    registry.set(store.selection, { keys: new Set(["app:T-1"]), anchor: null })
+    expect(registry.get(store.selecting)).toBe(true)
+    registry.set(store.selection, emptySelection)
+    expect(registry.get(store.selecting)).toBe(false)
+
+    registry.set(store.picking, true)
+    expect(registry.get(store.selecting)).toBe(true)
+    stopSelecting(registry, store)
+    expect(registry.get(store.selecting)).toBe(false)
+  })
+})
 
 describe("resetSelection", () => {
   it("clears the selection and the bar's message but keeps what the lists recorded", () => {
