@@ -6,7 +6,7 @@ import {
   type Group,
   type ProjectDetail as ProjectDetailType
 } from "@pp/shared"
-import { Button } from "@pp/ui/button"
+import { Button, ButtonLabel } from "@pp/ui/button"
 import { ArrowLeft, FileText } from "@pp/ui/icons"
 import { bareFieldStateClass } from "@pp/ui/input"
 import { spring, transitions } from "@pp/ui/lib/springs"
@@ -206,7 +206,7 @@ export function ProjectHeader({
           canPlan={canPlan}
         />
       ) : null}
-      <header className="flex items-start gap-3">
+      <header data-icon-buttons="" className="flex items-start gap-3">
         <MorphSlot
           slotKey={mode}
           layoutId="project-header-icon"
@@ -288,7 +288,6 @@ function sprintHeaderSlots(
           variant="ghost"
           size="sm"
           leadingIcon={showingDescription ? ArrowLeft : FileText}
-          aria-label={aboutLabel}
           render={
             <Link
               to="/orgs/$orgSlug/projects/$slug/sprints/$groupId"
@@ -301,7 +300,7 @@ function sprintHeaderSlots(
             />
           }
         >
-          <span className="max-sm:hidden">{aboutLabel}</span>
+          <ButtonLabel>{aboutLabel}</ButtonLabel>
         </Button>
       </>
     ),

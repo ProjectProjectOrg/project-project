@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react"
 
 import { cn } from "../lib/utils"
-import { Button } from "./button"
+import { Button, ButtonLabel } from "./button"
 import { CollapsingLabel } from "./collapsing-label"
 import { X } from "./icons"
 
@@ -34,6 +34,7 @@ export function ToolbarButton({
       tone="strong"
       size="lg"
       aria-pressed={active}
+      data-icon-buttons=""
       {...props}
       className={cn(
         "gap-2 [&>svg:first-child]:text-muted-foreground [&>svg:first-child]:transition-[color,stroke-width] [&>svg:first-child]:duration-80 hover:[&>svg:first-child]:text-foreground data-[popup-open]:[&>svg:first-child]:text-foreground",
@@ -46,9 +47,9 @@ export function ToolbarButton({
 
 export function ToolbarLabel(props: ComponentProps<typeof CollapsingLabel>) {
   return (
-    <span className="contents max-sm:hidden">
+    <ButtonLabel>
       <CollapsingLabel {...props} />
-    </span>
+    </ButtonLabel>
   )
 }
 
