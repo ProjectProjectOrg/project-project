@@ -37,10 +37,11 @@ jobs:
         run: |
           if [ -n "$REUSE" ] && gh release download "$REUSE" --dir dist/cli \
             --pattern 'pp-*.gz' --pattern SHA256SUMS --pattern install.sh \
-              --pattern 'THIRD_PARTY_LICENSE-*' 2>/dev/null; then
+              --pattern 'THIRD_PARTY_LICENSE-*' 2>/dev/null \
+            && [ -f dist/cli/install.sh ]; then
             echo "reused=true" >> "$GITHUB_OUTPUT"
           else
-            [ -z "$REUSE" ] || echo "::notice::$REUSE has no pp binaries; building them from $REF."
+            [ -z "$REUSE" ] || echo "::notice::$REUSE has no complete set of pp files; building them from $REF."
             echo "reused=false" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.download.outputs.reused == 'true'
