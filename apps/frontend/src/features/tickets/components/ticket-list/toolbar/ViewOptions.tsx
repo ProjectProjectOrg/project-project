@@ -13,7 +13,7 @@ import {
 } from "@pp/ui/popover"
 import { Switch } from "@pp/ui/switch"
 import { TextSwap } from "@pp/ui/text-swap"
-import { ToolbarButton } from "@pp/ui/toolbar-button"
+import { ToolbarButton, ToolbarLabel } from "@pp/ui/toolbar-button"
 import * as Result from "effect/reactivity/AsyncResult"
 import { useRef, useState, type ComponentProps } from "react"
 
@@ -80,9 +80,9 @@ export function ViewOptions({ showSort }: Readonly<{ showSort: boolean }>) {
             }
           >
             <SlidersHorizontal className="size-4" strokeWidth={1.75} />
-            <CollapsingLabel show={!compact}>
+            <ToolbarLabel show={!compact}>
               {m.tickets_view_options_label()}
-            </CollapsingLabel>{" "}
+            </ToolbarLabel>{" "}
             <CollapsingLabel show={changed}>
               <Badge variant="count" active>
                 <TextSwap speed="fast">{String(shownCount)}</TextSwap>

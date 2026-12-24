@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react"
 import type { ProjectGithubInstallation } from "@pp/shared"
-import { Button } from "@pp/ui/button"
+import { Button, ButtonLabel } from "@pp/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -51,7 +51,7 @@ export function ConnectMenu() {
             title={connectError ?? undefined}
             tone={connectError ? "warning" : undefined}
           >
-            {m.github_chip_connect_repo_button()}
+            <ButtonLabel>{m.github_chip_connect_repo_button()}</ButtonLabel>
           </Button>
         }
       />

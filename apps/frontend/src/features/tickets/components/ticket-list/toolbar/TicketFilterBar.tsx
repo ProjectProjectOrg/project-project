@@ -32,7 +32,6 @@ export function TicketFilterBar({
         estimation,
         search,
         searchActive: true,
-        controlsCompact: true,
         setFocused: () => undefined,
         patchFilter: (patch) => onQueryChange({ ...query, ...patch })
       }}

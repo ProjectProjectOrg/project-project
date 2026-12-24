@@ -1,4 +1,4 @@
-import { Button } from "@pp/ui/button"
+import { Button, ButtonLabel } from "@pp/ui/button"
 import { Plus } from "@pp/ui/icons"
 import { useState } from "react"
 
@@ -16,7 +16,7 @@ export function NewSprintButton({
       onOpenChange={setOpen}
       trigger={
         <Button variant={variant} size="sm" leadingIcon={Plus}>
-          {m.sprints_new_button()}
+          <ButtonLabel>{m.sprints_new_button()}</ButtonLabel>
         </Button>
       }
     />

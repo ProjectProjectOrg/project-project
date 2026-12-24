@@ -6,7 +6,7 @@ import {
   type Group,
   type ProjectDetail as ProjectDetailType
 } from "@pp/shared"
-import { Button } from "@pp/ui/button"
+import { Button, ButtonLabel } from "@pp/ui/button"
 import { ArrowLeft, FileText } from "@pp/ui/icons"
 import { bareFieldStateClass } from "@pp/ui/input"
 import { spring, transitions } from "@pp/ui/lib/springs"
@@ -206,7 +206,7 @@ export function ProjectHeader({
           canPlan={canPlan}
         />
       ) : null}
-      <header className="flex items-start gap-3">
+      <header data-icon-buttons="" className="flex items-start gap-3">
         <MorphSlot
           slotKey={mode}
           layoutId="project-header-icon"
@@ -227,7 +227,7 @@ export function ProjectHeader({
             slotKey={mode}
             layoutId="project-header-subtitle"
             reduce={reduce}
-            className="flex h-5 items-center"
+            className="flex h-5 max-w-full items-center"
           >
             {slots.subtitle}
           </MorphSlot>
@@ -272,6 +272,9 @@ function sprintHeaderSlots(
       actions: missing ? null : <div className="size-8" />
     }
   const disabled = sprint.completedAt != null || !canPlan
+  const aboutLabel = showingDescription
+    ? m.sprints_back_to_tickets()
+    : m.sprints_about_button()
   return {
     icon: (
       <fieldset disabled={!canPlan} className="contents">
@@ -297,19 +300,19 @@ function sprintHeaderSlots(
             />
           }
         >
-          {showingDescription
-            ? m.sprints_back_to_tickets()
-            : m.sprints_about_button()}
+          <ButtonLabel>{aboutLabel}</ButtonLabel>
         </Button>
       </>
     ),
     subtitle: <SprintSubtitle sprint={sprint} disabled={disabled} />,
     actions: canPlan ? (
       <div className="flex items-center gap-2">
-        <SprintStartButton sprint={sprint} />
-        {sprintState(sprint) === "active" && (
-          <CompleteSprintButton sprint={sprint} sprints={sprints} />
-        )}
+        <div className="contents max-sm:hidden">
+          <SprintStartButton sprint={sprint} />
+          {sprintState(sprint) === "active" && (
+            <CompleteSprintButton sprint={sprint} sprints={sprints} />
+          )}
+        </div>
         <SprintDeleteMenu sprint={sprint} />
       </div>
     ) : null

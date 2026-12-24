@@ -16,7 +16,7 @@ import {
 import { SegmentedTabs, type SegmentedItem } from "@pp/ui/segmented-tabs"
 import { Switch } from "@pp/ui/switch"
 import { TextSwap } from "@pp/ui/text-swap"
-import { ToolbarButton } from "@pp/ui/toolbar-button"
+import { ToolbarButton, ToolbarLabel } from "@pp/ui/toolbar-button"
 import { useRef } from "react"
 
 import {
@@ -78,7 +78,7 @@ export function MyTicketsToolbar({
           }
         >
           <SlidersHorizontal className="size-4" strokeWidth={1.75} />
-          {m.tickets_view_options_label()}
+          <ToolbarLabel show>{m.tickets_view_options_label()}</ToolbarLabel>
           {changed && (
             <Badge variant="count" active>
               <TextSwap speed="fast">{String(options.changed)}</TextSwap>

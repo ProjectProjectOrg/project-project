@@ -11,10 +11,21 @@ export const meta = {
 ## Usage
 
 ```tsx
-import { ToolbarButton, ToolbarClearButton } from "@pp/ui/toolbar-button"
+import {
+  ToolbarButton,
+  ToolbarClearButton,
+  ToolbarLabel
+} from "@pp/ui/toolbar-button"
 
 <div className="group/toolbar relative flex">
-  <MenuTrigger render={<ToolbarButton active>…</ToolbarButton>} />
+  <MenuTrigger
+    render={
+      <ToolbarButton active aria-label="Filters">
+        <ListFilter />
+        <ToolbarLabel show={!searching}>Filters</ToolbarLabel>
+      </ToolbarButton>
+    }
+  />
   <ToolbarClearButton label="Clear filters" onClick={clear} />
 </div>
 ```
@@ -24,6 +35,10 @@ import { ToolbarButton, ToolbarClearButton } from "@pp/ui/toolbar-button"
 ### The field look, with a muted leading icon
 
 Same height, fill, hairline and corners as the search input and select triggers beside it. The leading icon is muted and brightens on hover or while the menu is open.
+
+### On a phone the icon stands alone
+
+`ToolbarLabel` holds the button's name. It collapses while `show` is false, and is gone below 40rem, so the search and its triggers fit one line. The button needs an `aria-label`, because the name isn't always there to read.
 
 ### Clear sits inside the field
 

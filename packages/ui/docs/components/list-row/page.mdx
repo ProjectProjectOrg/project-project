@@ -105,7 +105,7 @@ A row is 40px: 24px fields and 8px above and below (`listRowHeight`, which the v
 
 ### Tags fold before the title shrinks
 
-Each title takes the space left by its own row’s chips and keeps at least 10rem, and the list grid is the `list` container. Below 48rem a row's tags fold into one chip: every tag's dot and the count (`ChipDots` on a `show="narrow"` chip), with the names on hover. The named chips and their "+N" take `show="wide"`. If the chips still don't fit, whole chips drop out rather than being cut in half.
+Each title takes the space left by its own row’s chips and keeps at least 10rem, and the list grid is the `list` container. Below 48rem a row's tags fold into one chip: every tag's dot and the count (`ChipDots` on a `show="narrow"` chip), with the names on hover. The named chips and their "+N" take `show="wide"`. If the chips still don't fit, whole chips drop out rather than being cut in half. Below 32rem (a phone) the title keeps 8rem and takes back the room of the chips that dropped. A row without a key (a sprint, a document) keeps 4rem, so a chip people set there, such as a sprint's dates, stays in reach.
 
 ### Placeholders wait for the hover
 

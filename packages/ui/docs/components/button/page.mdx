@@ -91,6 +91,18 @@ On a touch screen the sizes under 32px (`xs`, `compact`, `sm`, `icon-xs`, `squar
 
 A button that will act or go away by itself shows how long is left in its own fill: the fill drains toward the start over `seconds`, over a tertiary base so the label stays readable, then `onElapsed` runs. `delay` waits first, for example until an entrance has landed. Hovering the button, or an ancestor marked `data-countdown-hold`, holds it; so does keyboard focus in either, for as long as it stays, so keyboard and screen reader users never run out of time (WCAG 2.2.1). A disabled or loading button holds it too. Use it on destructive and secondary: primary's light label doesn't read once its ink fill drains. The same countdown (`lib/countdown`, the `.countdown` class) runs in Confirm button's capsule and in Dropdown menu's confirm item.
 
+### On a phone, a crowded bar shows icons only
+
+Set `data-icon-buttons` on the bar (the project header does) and put each label in a `ButtonLabel`. Below 40rem the label is hidden there but still names the button, so it needs no `aria-label`. Everywhere else the same button keeps its label, so a button never decides this for itself. `ToolbarButton` sets the attribute on its own.
+
+```tsx
+<header data-icon-buttons="">
+  <Button leadingIcon={Plus}>
+    <ButtonLabel>{m.sprints_new_button()}</ButtonLabel>
+  </Button>
+</header>
+```
+
 ## Examples
 
 ### Popover footer

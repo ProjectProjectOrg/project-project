@@ -406,17 +406,29 @@ export function ListRow({
         <div
           className={cn(
             "row-start-1 grid min-w-0 grid-cols-[minmax(10rem,1fr)_minmax(0,auto)_auto] items-center gap-x-(--list-row-gap) self-stretch has-[[data-row-estimate]:empty]:grid-cols-[minmax(10rem,1fr)_minmax(0,auto)]",
+            "@max-lg/list:grid-cols-[minmax(0,1fr)_auto] @max-lg/list:has-[[data-row-estimate]:empty]:grid-cols-[minmax(0,1fr)]",
             ticketColumns ? "col-start-5" : "col-span-3 col-start-3"
           )}
         >
-          <div className="flex min-w-0 items-center self-stretch pl-1">
-            {title}
-          </div>
-          {/* Squeezed, chips that no longer fit wrap onto a second line that
-            is clipped away, so whole chips drop out instead of being cut in
-            half. The 4px padding on every side keeps focus rings inside the clip. */}
-          <div className="-m-1 flex h-8 min-w-0 flex-wrap items-center justify-end gap-1 overflow-hidden p-1 [&>fieldset>span:empty]:hidden">
-            {trailing}
+          {/* Chips that don't fit wrap onto a second line that is clipped
+            away, so whole chips drop out instead of being cut in half. In a
+            narrow list they wrap beside the title, which takes back the room
+            of the ones that dropped. The 4px padding on every side keeps
+            focus rings inside the clip. */}
+          <div className="contents @max-lg/list:-m-1 @max-lg/list:flex @max-lg/list:h-8 @max-lg/list:min-w-0 @max-lg/list:flex-wrap @max-lg/list:items-center @max-lg/list:gap-1 @max-lg/list:overflow-hidden @max-lg/list:p-1">
+            <div
+              className={cn(
+                "flex min-w-0 items-center self-stretch pl-1 @max-lg/list:h-6",
+                ticketColumns
+                  ? "@max-lg/list:flex-[1_1_8rem]"
+                  : "@max-lg/list:flex-[1_1_4rem]"
+              )}
+            >
+              {title}
+            </div>
+            <div className="-m-1 flex h-8 min-w-0 flex-wrap items-center justify-end gap-1 overflow-hidden p-1 @max-lg/list:contents [&>fieldset>span:empty]:hidden">
+              {trailing}
+            </div>
           </div>
           <Fields disabled={disabled}>
             <div data-row-estimate="" className="flex empty:hidden">

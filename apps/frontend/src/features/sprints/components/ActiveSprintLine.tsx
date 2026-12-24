@@ -26,7 +26,9 @@ export function ActiveSprintLine() {
 
   if (!active) {
     return (
-      <p className="text-caption text-muted-foreground tabular-nums">/{slug}</p>
+      <p className="truncate text-caption text-muted-foreground tabular-nums">
+        /{slug}
+      </p>
     )
   }
   const countdown = sprintCountdown(active)
@@ -41,10 +43,10 @@ export function ActiveSprintLine() {
     <Link
       to="/orgs/$orgSlug/projects/$slug/sprints/$groupId"
       params={{ orgSlug, slug, groupId: active.id }}
-      className="-mx-1 inline-flex w-fit items-center gap-1.5 rounded px-1 text-caption text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+      className="-mx-1 inline-flex min-w-0 items-center gap-1.5 rounded px-1 text-caption text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
     >
       <SprintStateIcon sprint={active} size="xs" />
-      <span className="tabular-nums">{summary}</span>
+      <span className="truncate tabular-nums">{summary}</span>
     </Link>
   )
 }

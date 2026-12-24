@@ -1,7 +1,8 @@
 import type { ComponentProps } from "react"
 
 import { cn } from "../lib/utils"
-import { Button } from "./button"
+import { Button, ButtonLabel } from "./button"
+import { CollapsingLabel } from "./collapsing-label"
 import { X } from "./icons"
 
 /*
@@ -12,6 +13,9 @@ import { X } from "./icons"
  * A trigger that can be cleared sits in a `group/toolbar` wrapper with a
  * ToolbarClearButton after it; hovering the clear button lights the field
  * too, so the two read as one control.
+ *
+ * Its name goes in a ToolbarLabel, which drops away on a phone, where the
+ * icon stands alone beside the search. Give the button an aria-label.
  *
  *   <div className="group/toolbar relative flex">
  *     <MenuTrigger render={<ToolbarButton active>…</ToolbarButton>} />
@@ -30,6 +34,7 @@ export function ToolbarButton({
       tone="strong"
       size="lg"
       aria-pressed={active}
+      data-icon-buttons=""
       {...props}
       className={cn(
         "gap-2 [&>svg:first-child]:text-muted-foreground [&>svg:first-child]:transition-[color,stroke-width] [&>svg:first-child]:duration-80 hover:[&>svg:first-child]:text-foreground data-[popup-open]:[&>svg:first-child]:text-foreground",
@@ -37,6 +42,14 @@ export function ToolbarButton({
         className
       )}
     />
+  )
+}
+
+export function ToolbarLabel(props: ComponentProps<typeof CollapsingLabel>) {
+  return (
+    <ButtonLabel>
+      <CollapsingLabel {...props} />
+    </ButtonLabel>
   )
 }
 

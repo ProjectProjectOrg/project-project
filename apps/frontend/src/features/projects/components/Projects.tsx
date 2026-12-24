@@ -92,7 +92,7 @@ export function Projects() {
 
   return (
     <PageContainer className="gap-3">
-      <div className="flex items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <PageHeader>
           <h1>{m.projects_page_title()}</h1>
           <p>
@@ -103,7 +103,7 @@ export function Projects() {
           {canMigrate ? <ActiveImports orgSlug={orgSlug} /> : null}
         </PageHeader>
         {(canImport || canMigrate) && (
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {canImport && (
               <Button
                 variant="tertiary"
