@@ -42,7 +42,12 @@ export function DescriptionActions({
   const reduce = useReducedMotion() ?? false
   const hidden = reduce ? fadeOut : morphFrom
   return (
-    <div className="sticky top-7 z-10 float-right -mt-1 -mr-2 ml-3 flex w-36 justify-end">
+    <div
+      className={cn(
+        "sticky top-7 z-10 float-right -mt-1 -mr-2 ml-3 flex w-36 justify-end max-sm:w-24",
+        !editing && "max-sm:relative max-sm:top-0"
+      )}
+    >
       <AnimatePresence mode="popLayout" anchorX="right" initial={false}>
         <motion.div
           key={editing ? "done" : "edit"}

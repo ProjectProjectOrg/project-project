@@ -64,6 +64,7 @@ import { openBlockers } from "@/features/tickets/lib/relationGroups"
 import { ticketHierarchy } from "@/features/tickets/lib/ticketHierarchy"
 import type { TicketPageSource } from "@/features/tickets/lib/ticketSearch"
 import { useProjectActor } from "@/hooks/useActor"
+import { useWide } from "@/hooks/useWide"
 import { m } from "@/paraglide/messages"
 
 const NO_SPLIT_RESULTS: ReadonlyArray<TicketId> = []
@@ -116,6 +117,7 @@ export function TicketPage({
 }) {
   const { orgSlug, slug } = useProjectRoute()
   const pane = use(TicketLayoutContext) === "pane"
+  const propertiesUnderTitle = !useWide() || pane
   const req = ticketRequest(orgSlug, slug, ticket.id)
   const updateTicket = useAtomSet(updateTicketDetail(req))
   const patchTicket = useAtomSet(updateTicketDetail(req), {
@@ -199,7 +201,7 @@ export function TicketPage({
               }
             >
               <fieldset disabled={!canEdit} className="contents">
-                {pane ? null : (
+                {propertiesUnderTitle ? null : (
                   <MetaRow
                     inset="control"
                     label={m.tickets_page_group_properties()}
@@ -320,7 +322,7 @@ export function TicketPage({
               onTitleEnter={() => descriptionRef.current?.focus()}
               meta={<SubTicketOf ticket={ticket} from={from} />}
             />
-            {pane && (
+            {propertiesUnderTitle && (
               <fieldset
                 disabled={!canEdit}
                 className="-my-1.5 -ml-0.5 flex flex-wrap gap-1 [&_[data-slot=button]]:h-7"

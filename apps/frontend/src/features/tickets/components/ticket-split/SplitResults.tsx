@@ -16,7 +16,7 @@ function Rail({ shape, connectUp }: { shape: RailShape; connectUp: boolean }) {
   return (
     <span
       aria-hidden
-      className="relative col-start-1 flex w-6 shrink-0 justify-center self-stretch"
+      className="relative col-start-1 row-span-2 flex w-6 shrink-0 justify-center self-stretch sm:row-span-1"
       style={{
         marginTop: `calc((${ROW_PADDING_Y} + ${overshoot}) * -1)`,
         marginBottom: `calc(${ROW_PADDING_Y} * -1)`
@@ -43,7 +43,7 @@ function Rail({ shape, connectUp }: { shape: RailShape; connectUp: boolean }) {
 
 export function SplitResults({ children }: { children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[auto_auto_auto_auto_minmax(0,1fr)_auto_auto_auto]">
+    <div className="grid grid-cols-[auto_auto_auto_minmax(0,1fr)_auto] sm:grid-cols-[auto_auto_auto_auto_minmax(0,1fr)_auto_auto_auto]">
       {children}
     </div>
   )
@@ -76,20 +76,22 @@ function Row({
 }) {
   return (
     <div className="col-span-full grid grid-cols-subgrid">
-      <div className="col-span-full grid grid-cols-subgrid items-center gap-3 py-2.5 pr-3">
+      <div className="col-span-full grid grid-cols-subgrid items-center gap-x-2 gap-y-1 py-2.5 sm:gap-3 sm:pr-3">
         <Rail shape={shape} connectUp={connectUp} />
         {status}
         {priority}
-        <span className="inline-flex shrink-0 items-center text-caption text-muted-foreground tabular-nums">
+        <span className="inline-flex shrink-0 items-center text-caption text-muted-foreground tabular-nums max-sm:hidden">
           {ticketId}
         </span>
         <div className="flex min-w-0 items-center">{title}</div>
-        <div className="flex shrink-0 items-center justify-end gap-2">
-          {sprint}
-          {assignees}
+        <div className="col-span-4 col-start-2 row-start-2 flex min-w-0 flex-wrap items-center gap-2 sm:contents">
+          <div className="flex min-w-0 items-center justify-end gap-2 sm:shrink-0">
+            {sprint}
+            {assignees}
+          </div>
+          {type}
         </div>
-        {type}
-        <span className="inline-flex w-8 shrink-0 items-center justify-center">
+        <span className="col-start-5 row-start-1 inline-flex w-8 shrink-0 items-center justify-center sm:col-start-8">
           <Button
             type="button"
             variant="ghost"
@@ -111,7 +113,7 @@ function Row({
 
 function Add({ onClick, hint }: { onClick: () => void; hint: ReactNode }) {
   return (
-    <div className="col-span-full flex items-center gap-3 pt-2 pl-6">
+    <div className="col-span-full flex flex-wrap items-center gap-x-3 gap-y-2 pt-2 pl-6">
       <Button
         type="button"
         variant="tertiary"
@@ -121,7 +123,9 @@ function Add({ onClick, hint }: { onClick: () => void; hint: ReactNode }) {
       >
         {m.tickets_split_add_result()}
       </Button>
-      <p className="text-caption text-muted-foreground">{hint}</p>
+      <p className="min-w-0 flex-1 basis-48 text-caption text-muted-foreground">
+        {hint}
+      </p>
     </div>
   )
 }

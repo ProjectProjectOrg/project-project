@@ -161,7 +161,7 @@ function HistoryHeader({
           {ticketId}
         </span>
         {title !== null && (
-          <h1 className="min-w-0 truncate text-title font-semibold text-foreground">
+          <h1 className="min-w-0 text-title font-semibold text-foreground max-sm:wrap-anywhere sm:truncate">
             {title}
           </h1>
         )}

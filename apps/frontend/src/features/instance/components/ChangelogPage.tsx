@@ -326,18 +326,9 @@ function ReleaseHero({
             </span>
           ))}
         </p>
-        <ul className="mt-1.5 grid grid-cols-2 gap-x-5 text-body text-muted-foreground tabular-nums @[26rem]/hero:hidden">
-          {parts.map((part, index) => (
-            <li
-              key={part}
-              className={cn(
-                "whitespace-nowrap",
-                index % 2 === 0 ? "text-right" : "text-left",
-                index === parts.length - 1 &&
-                  index % 2 === 0 &&
-                  "col-span-2 text-center"
-              )}
-            >
+        <ul className="mt-1.5 flex flex-wrap justify-center gap-x-4 text-body text-muted-foreground tabular-nums @[26rem]/hero:hidden">
+          {parts.map((part) => (
+            <li key={part} className="whitespace-nowrap">
               {part}
             </li>
           ))}
