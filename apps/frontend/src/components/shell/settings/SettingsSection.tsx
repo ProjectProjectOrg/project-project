@@ -24,7 +24,7 @@ export function SettingsSection({
     >
       {title || description || action ? (
         <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-0.5">
-          <div className="min-w-0 flex-1 basis-40">
+          <div className="min-w-0 flex-1 basis-52">
             {title ? (
               <h2 id={titleId} className="text-body font-semibold">
                 {title}
@@ -96,11 +96,17 @@ export function SettingsRow({
         onClick={toggleRowSwitch}
         className={cn(
           "flex min-h-14 gap-x-4 gap-y-3 px-4 py-3",
-          layout === "inline" ? "items-center" : "flex-col",
+          layout === "inline" ? "flex-wrap items-center" : "flex-col",
           ROW_SWITCH_CLASS
         )}
       >
-        <div className="flex min-w-0 flex-1 items-center gap-3">
+        <div
+          className={cn(
+            "flex min-w-0 flex-1 gap-3",
+            hasDescription ? "items-start" : "items-center",
+            layout === "inline" && "basis-56"
+          )}
+        >
           {icon}
           <div className="min-w-0">
             <p id={labelId} className="text-body leading-tight font-semibold">
@@ -124,8 +130,8 @@ export function SettingsRow({
         {children ? (
           <div
             className={cn(
-              "flex items-center gap-2",
-              layout === "inline" && "shrink-0"
+              "flex max-w-full flex-wrap items-center gap-2",
+              layout === "inline" && "max-sm:has-[[data-slot=input]]:basis-full"
             )}
           >
             {children}

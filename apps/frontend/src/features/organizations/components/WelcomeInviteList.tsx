@@ -196,7 +196,7 @@ function InviteRow({
   return (
     <li
       className={cn(
-        "group flex items-start gap-3 border-b border-border px-4 py-3.5 transition-colors last:border-b-0 hover:surface-lit sm:items-center sm:gap-4",
+        "group flex flex-wrap items-start gap-3 border-b border-border px-4 py-3.5 transition-colors last:border-b-0 hover:surface-lit sm:items-center sm:gap-4",
         (accepting || declining) && "animate-pulse"
       )}
     >
@@ -208,7 +208,7 @@ function InviteRow({
           {initial}
         </span>
       </div>
-      <div className="min-w-0 flex-1 space-y-0.5">
+      <div className="min-w-0 flex-1 basis-48 space-y-0.5">
         <div className="flex min-w-0 items-center gap-2">
           <span className="min-w-0 truncate text-body leading-5 font-semibold text-foreground">
             {invite.orgName}
@@ -231,7 +231,7 @@ function InviteRow({
           </div>
         ) : null}
       </div>
-      <div className="flex shrink-0 items-center gap-1 self-center">
+      <div className="ml-auto flex shrink-0 items-center gap-1 self-center">
         <Button
           type="button"
           variant="ghost"

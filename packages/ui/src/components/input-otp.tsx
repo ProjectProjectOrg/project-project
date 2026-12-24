@@ -24,7 +24,7 @@ function InputOTP({
       <OTPInput
         data-slot="input-otp"
         containerClassName={cn(
-          "group/otp flex items-center gap-2 has-disabled:cursor-not-allowed has-disabled:opacity-50",
+          "group/otp flex max-w-full items-center gap-2 has-disabled:cursor-not-allowed has-disabled:opacity-50",
           containerClassName
         )}
         className={cn("disabled:cursor-not-allowed", className)}
@@ -38,7 +38,7 @@ function InputOTPGroup({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       data-slot="input-otp-group"
-      className={cn("flex items-center gap-1.5", className)}
+      className={cn("flex min-w-0 items-center gap-1.5", className)}
       {...props}
     />
   )

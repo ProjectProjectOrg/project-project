@@ -35,7 +35,7 @@ export function IntegrationLogo({
       aria-hidden
       data-size={size}
       className={cn(
-        "group/logo grid size-8 shrink-0 place-items-center rounded-tile border border-border surface-background text-foreground data-[size=lg]:size-12 data-[size=lg]:rounded-md data-[size=sm]:size-4 data-[size=sm]:rounded-none data-[size=sm]:border-0 data-[size=sm]:bg-transparent [&_img]:size-4 data-[size=lg]:[&_img]:size-6 [&_svg]:size-4 data-[size=lg]:[&_svg]:size-6",
+        "group/logo grid size-8 shrink-0 place-items-center rounded-tile border border-border surface-background text-foreground data-[size=lg]:size-10 data-[size=lg]:rounded-md data-[size=sm]:size-4 data-[size=sm]:rounded-none data-[size=sm]:border-0 data-[size=sm]:bg-transparent [&_img]:size-4 data-[size=lg]:[&_img]:size-5 [&_svg]:size-4 data-[size=lg]:[&_svg]:size-5",
         className
       )}
     >
@@ -53,7 +53,7 @@ export function IntegrationLogo({
           <img src={slackLogo} alt="" className="object-contain" />
         )),
         Match.when("t3code", () => (
-          <T3CodeMark className="group-data-[size=lg]/logo:size-9" />
+          <T3CodeMark className="group-data-[size=lg]/logo:size-7" />
         )),
         Match.orElse((kind) => <IconTile kind={kind} />)
       )}

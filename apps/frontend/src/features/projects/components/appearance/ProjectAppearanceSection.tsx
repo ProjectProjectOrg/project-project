@@ -237,7 +237,7 @@ export function ProjectAppearanceSection({
         </div>
 
         <div className="flex flex-col gap-2.5">
-          <div className="flex items-baseline justify-between gap-4">
+          <div className="flex items-baseline justify-between gap-4 max-lg:hidden">
             <span className="text-body text-muted-foreground">
               {m.project_appearance_renders_heading()}
             </span>

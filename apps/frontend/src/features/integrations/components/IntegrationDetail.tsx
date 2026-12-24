@@ -119,8 +119,10 @@ export function IntegrationDetail({
           <ChevronLeft className="size-3.5" strokeWidth={1.75} />
           {back.label}
         </Link>
-        <header className="flex flex-wrap items-center gap-4">
-          <IntegrationLogo kind={kind} size="lg" />
+        <header className="flex flex-wrap items-start gap-x-3 gap-y-4">
+          <span className="flex h-(--lh-display) items-center">
+            <IntegrationLogo kind={kind} size="lg" />
+          </span>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <h1 className="text-display font-bold">{name}</h1>
             <p className="text-body text-muted-foreground">{description}</p>

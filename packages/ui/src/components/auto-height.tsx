@@ -30,7 +30,10 @@ export function AutoHeight({
       initial={false}
       animate={{ height: height ?? "auto" }}
       transition={reduce ? { duration: 0 } : transitions.morph}
-      className={cn("relative overflow-hidden", className)}
+      className={cn(
+        "relative flow-root min-h-0 min-w-0 overflow-clip",
+        className
+      )}
     >
       <div ref={content}>{children}</div>
     </motion.div>

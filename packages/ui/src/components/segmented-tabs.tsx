@@ -38,7 +38,7 @@ type VariantTokens = Readonly<{
 const VARIANTS: Readonly<Record<SegmentedVariant, VariantTokens>> = {
   default: {
     container:
-      "inline-flex w-fit items-center gap-0.5 rounded-[18px] p-1 corner-squircle",
+      "inline-flex w-fit max-w-full flex-wrap items-center gap-0.5 rounded-[18px] p-1 corner-squircle",
     innerGap: "gap-1.5",
     innerGapPx: 6,
     iconSize: "size-3.5",

@@ -76,7 +76,7 @@ export function SettingsTextField({
       aria-labelledby={ariaLabel === undefined ? labelId : undefined}
       aria-describedby={descriptionId}
       data-pending={waiting || undefined}
-      className={cn("w-64", className)}
+      className={cn("w-64 max-sm:w-full", className)}
     />
   )
 }
@@ -90,7 +90,7 @@ export function SettingsInput({
     <Input
       aria-labelledby={labelId}
       aria-describedby={descriptionId}
-      className={cn("w-64", className)}
+      className={cn("w-64 max-sm:w-full", className)}
       {...props}
     />
   )
