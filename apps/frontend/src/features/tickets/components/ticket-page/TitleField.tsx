@@ -5,7 +5,7 @@ import { cn } from "@pp/ui/lib/utils"
 import { useDebouncer } from "@tanstack/react-pacer"
 import * as Exit from "effect/Exit"
 import * as Match from "effect/Match"
-import { useId, useLayoutEffect, useRef, useState } from "react"
+import { useId, useRef, useState } from "react"
 
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
 import {
@@ -13,6 +13,7 @@ import {
   updateTicketDetail
 } from "@/features/tickets/atoms/ticketDetail"
 import { useTicketTitleSize } from "@/features/tickets/components/ticket-page/ticketLayout"
+import { useFitTextarea } from "@/hooks/useFitTextarea"
 import { errorMessage } from "@/lib/errorMessage"
 import { mutationErrorText } from "@/lib/mutationError"
 import { m } from "@/paraglide/messages"
@@ -45,18 +46,7 @@ export function TitleField({
   const errorId = useId()
   const value = draft ?? ticket.title
 
-  useLayoutEffect(() => {
-    const element = field.current
-    if (!element) return undefined
-    const fit = () => {
-      element.style.height = "auto"
-      element.style.height = `${element.scrollHeight}px`
-    }
-    fit()
-    const observer = new ResizeObserver(fit)
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [value])
+  useFitTextarea(field, value)
 
   async function save(text: string) {
     const title = text.trim()

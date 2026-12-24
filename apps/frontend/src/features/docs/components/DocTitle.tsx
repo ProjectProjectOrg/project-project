@@ -6,7 +6,9 @@ import { useContext, useEffect, useRef, useState } from "react"
 
 import { docsRequest, renameDoc } from "@/features/docs/atoms/docs"
 import { focusDocTitle } from "@/features/docs/atoms/focusDocTitle"
+import { caretOnLastLine } from "@/features/docs/lib/caretLine"
 import { useProjectRoute } from "@/features/projects/hooks/useProject"
+import { useFitTextarea } from "@/hooks/useFitTextarea"
 import { describeCause } from "@/lib/errorMessage"
 import { m } from "@/paraglide/messages"
 
@@ -44,6 +46,8 @@ function EditableTitle({ doc }: Readonly<{ doc: Doc }>) {
     input.current?.select()
     registry.set(focusDocTitle, null)
   }, [focusId, doc.id, registry])
+
+  useFitTextarea(input, draft)
 
   const commit = () => {
     if (cancelled.current) {
@@ -84,8 +88,11 @@ function EditableTitle({ doc }: Readonly<{ doc: Doc }>) {
           }}
           onBlur={commit}
           onKeyDown={(event) => {
-            // Enter, or ArrowDown as from a first line, goes to the text.
-            if (event.key === "Enter" || event.key === "ArrowDown") {
+            if (
+              event.key === "Enter" ||
+              (event.key === "ArrowDown" &&
+                caretOnLastLine(event.currentTarget))
+            ) {
               event.preventDefault()
               event.currentTarget.blur()
               event.currentTarget
@@ -101,7 +108,7 @@ function EditableTitle({ doc }: Readonly<{ doc: Doc }>) {
               event.currentTarget.blur()
             }
           }}
-          className="block field-sizing-content w-full min-w-0 resize-none overflow-hidden bg-transparent wrap-anywhere outline-none"
+          className="block w-full min-w-0 resize-none overflow-hidden bg-transparent wrap-anywhere outline-none"
         />
       </h1>
       {error === null ? null : (
