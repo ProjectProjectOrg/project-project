@@ -9,8 +9,8 @@ let worlds = 0
 
 export const createWorld = async (app: App) => {
   const tag = `zq${(++worlds).toString(36).padStart(4, "0")}qz`
-  const sql = (text: string, values: Array<string | null> = []) =>
-    app.pool.query<Record<string, string>>(text, values)
+  const sql = (text: string, values: ReadonlyArray<string | null> = []) =>
+    app.pool.query<Record<string, string>>(text, [...values])
   const user = async (name: string, role: string | null) => {
     const id = `${tag}-${name}`
     await sql(

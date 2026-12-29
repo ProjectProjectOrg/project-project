@@ -3,7 +3,11 @@ import { createHash } from "node:crypto"
 
 import type { Json } from "./harness"
 
-export const mails: Array<string> = []
+let mails: ReadonlyArray<string> = []
+
+export const recordMail = (to: string) => {
+  mails = [...mails, to]
+}
 
 type Reply = Readonly<{ status?: number; json?: unknown }>
 type Sent = Readonly<{
@@ -30,8 +34,11 @@ export const t3Url = "http://127.0.0.1:9/mcp"
 const t3 = "http://127.0.0.1:9"
 
 export const startOutbound = async (gitHubState: string) => {
-  const effects: Array<string> = []
-  const everhourHooks: Array<string> = []
+  let effects: ReadonlyArray<string> = []
+  let everhourHooks: ReadonlyArray<string> = []
+  const record = (effect: string) => {
+    effects = [...effects, effect]
+  }
   const objects = new Map<
     string,
     Readonly<{ type: string; body: Uint8Array }>
@@ -73,7 +80,8 @@ export const startOutbound = async (gitHubState: string) => {
       return { json: stopped }
     }
     if (path === "/time") return { json: entry(Number(body.time)) }
-    if (path === "/hooks") everhourHooks.push(textOf(body.targetUrl, ""))
+    if (path === "/hooks")
+      everhourHooks = [...everhourHooks, textOf(body.targetUrl, "")]
     if (path === "/hooks") return { json: { id: id() } }
     const named = {
       name: textOf(body.name, "Existing"),
@@ -204,7 +212,7 @@ export const startOutbound = async (gitHubState: string) => {
     const launch = () => {
       const key = params?.arguments?.clientRequestId ?? ""
       const threadId = threads.get(key) ?? `thread-${++ids}`
-      if (!threads.has(key)) effects.push(`t3 thread ${key}`)
+      if (!threads.has(key)) record(`t3 thread ${key}`)
       threads.set(key, threadId)
       return { threadId, link: `${t3}/threads/${threadId}` }
     }
@@ -244,15 +252,18 @@ export const startOutbound = async (gitHubState: string) => {
         new Response(body, { headers: { "content-type": "application/xml" } })
       if (request.method === "PUT") {
         const body = new Uint8Array(await request.arrayBuffer())
-        effects.push(`PUT object ${pathname} ${body.byteLength} bytes`)
+        const type = request.headers.get("content-type") ?? ""
+        record(
+          `PUT object ${pathname} ${type} ${Buffer.from(body).toString("latin1")}`
+        )
         objects.set(pathname, {
-          type: request.headers.get("content-type") ?? "",
+          type,
           body
         })
         return new Response(null, { headers: { etag: etagOf(body) } })
       }
       if (request.method === "DELETE") {
-        effects.push(`DELETE object ${pathname}`)
+        record(`DELETE object ${pathname}`)
         objects.delete(pathname)
         return new Response(null, { status: 204 })
       }
@@ -311,7 +322,7 @@ export const startOutbound = async (gitHubState: string) => {
       url.host !== "127.0.0.1:9" &&
       !readOnly.test(url.pathname)
     )
-      effects.push(`${request.method} ${url.host}${path} ${text}`)
+      record(`${request.method} ${url.host}${path} ${text}`)
     const reply = provider(sent)
     return reply.json === undefined
       ? new Response(null, { status: reply.status ?? 200 })

@@ -7,7 +7,7 @@ import { doubleFire } from "./fire"
 import { type App, boot } from "./harness"
 import { integrationCases } from "./integrationCases"
 import { jobCases } from "./jobCases"
-import { mails } from "./outbound"
+import { recordMail } from "./outbound"
 import { routeCases } from "./routeCases"
 import { toolCases, writeTools } from "./toolCases"
 
@@ -15,7 +15,7 @@ import { toolCases, writeTools } from "./toolCases"
 vi.mock("nodemailer", () => ({
   createTransport: () => ({
     sendMail: async (mail: Readonly<{ to: string }>) => {
-      mails.push(mail.to)
+      recordMail(mail.to)
     },
     close: () => {}
   })

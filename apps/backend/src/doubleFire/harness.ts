@@ -45,6 +45,9 @@ export type Reply = Readonly<{
   location: string | null
 }>
 
+type TableName = Readonly<{ name: string }>
+type TableRow = Readonly<{ name: string; row: string }>
+
 const settled = async <A>(
   read: () => Promise<A>,
   same: (value: A) => string
@@ -161,7 +164,7 @@ export const boot = async (databaseUrl: string) => {
   }
 
   const tables = (
-    await pool.query<{ name: string }>(
+    await pool.query<TableName>(
       `select format('%I.%I', table_schema, table_name) as name from information_schema.tables
        where table_schema not in ('pg_catalog','information_schema','drizzle') and table_type='BASE TABLE'
        and table_name !~ '^cluster_' order by 1`
@@ -169,7 +172,7 @@ export const boot = async (databaseUrl: string) => {
   ).rows.map(({ name }) => name)
 
   const readRows = async () => {
-    const { rows } = await pool.query<{ name: string; row: string }>(
+    const { rows } = await pool.query<TableRow>(
       tables
         .map(
           (name) =>

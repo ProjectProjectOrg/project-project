@@ -508,6 +508,7 @@ const make = Effect.gen(function* () {
         const requestedAt = yield* DateTime.nowAsDate
         const justStarted =
           running !== undefined &&
+          !note?.trim() &&
           requestedAt.getTime() - running.startedAt.getTime() <
             REPEATED_START_MS &&
           running.projectIntegrationLinkId === link.linkId &&
@@ -688,7 +689,7 @@ const make = Effect.gen(function* () {
       config
     )
     const comment = timerComment(ticketId, title, input.comment)
-    const record = yield* withProjectAccess(
+    const add = withProjectAccess(
       link,
       actor.everhourUserId,
       everhour.addTime(actor.apiKey, {
@@ -697,20 +698,25 @@ const make = Effect.gen(function* () {
         date: input.date,
         comment: comment.length > 0 ? comment : undefined
       })
+    ).pipe(
+      Effect.flatMap((record) =>
+        Effect.flatMap(DateTime.nowAsDate, (now) =>
+          writeAttribution(
+            record,
+            {
+              projectIntegrationLinkId: link.linkId,
+              ticketId,
+              groupId,
+              workTypeKey: input.workTypeKey,
+              everhourUserId: actor.everhourUserId,
+              userId
+            },
+            now
+          )
+        )
+      )
     )
-    const now = yield* DateTime.nowAsDate
-    yield* writeAttribution(
-      record,
-      {
-        projectIntegrationLinkId: link.linkId,
-        ticketId,
-        groupId,
-        workTypeKey: input.workTypeKey,
-        everhourUserId: actor.everhourUserId,
-        userId
-      },
-      now
-    )
+    yield* withTimerLock(actor.everhourUserId, add)
     if (ticketId === null) return null
     return yield* ticketTimeSummary(ticketId)
   })
@@ -768,44 +774,58 @@ const make = Effect.gen(function* () {
     }
   )
 
+  const applyTimeEvent = Effect.fnUntraced(function* (
+    projectIntegrationLinkId: string,
+    record: Client.EverhourTimeRecord
+  ) {
+    const now = yield* DateTime.nowAsDate
+    const { userId: everhourUserId, taskId: everhourTaskId } = record
+    const timer =
+      everhourUserId === null || everhourTaskId === null
+        ? undefined
+        : yield* db.query.everhourActiveTimer
+            .findFirst({
+              where: {
+                projectIntegrationLinkId,
+                everhourUserId,
+                everhourTaskId
+              }
+            })
+            .pipe(Effect.orDie)
+    const entry = latestEntry(record)
+    const recorded =
+      entry === null
+        ? undefined
+        : yield* db.query.everhourTimeAttribution
+            .findFirst({
+              where: { projectIntegrationLinkId, everhourEntryId: entry.id }
+            })
+            .pipe(Effect.orDie)
+    if (timer === undefined || recorded !== undefined)
+      return yield* recordEverhourEdits(projectIntegrationLinkId, record, now)
+    yield* writeAttribution(
+      record,
+      {
+        projectIntegrationLinkId,
+        ticketId: timer.ticketId,
+        groupId: timer.groupId,
+        workTypeKey: timer.workTypeKey,
+        everhourUserId: timer.everhourUserId,
+        userId: timer.userId
+      },
+      now
+    )
+    yield* clearActiveTimer(timer.everhourUserId)
+  })
+
   const applyWebhookTimeEvent = Effect.fn(
     "EverhourTimeTracking.applyWebhookTimeEvent"
   )(function* (
     projectIntegrationLinkId: string,
     record: Client.EverhourTimeRecord
   ) {
-    const now = yield* DateTime.nowAsDate
-    const recordUserId = record.userId
-    const recordTaskId = record.taskId
-    const matched =
-      recordUserId !== null && recordTaskId !== null
-        ? yield* db.query.everhourActiveTimer
-            .findFirst({
-              where: {
-                projectIntegrationLinkId,
-                everhourUserId: recordUserId,
-                everhourTaskId: recordTaskId
-              }
-            })
-            .pipe(Effect.orDie)
-        : undefined
-    if (matched) {
-      yield* writeAttribution(
-        record,
-        {
-          projectIntegrationLinkId,
-          ticketId: matched.ticketId,
-          groupId: matched.groupId,
-          workTypeKey: matched.workTypeKey,
-          everhourUserId: matched.everhourUserId,
-          userId: matched.userId
-        },
-        now
-      )
-      yield* clearActiveTimer(matched.everhourUserId)
-      return
-    }
-    yield* recordEverhourEdits(projectIntegrationLinkId, record, now)
+    const apply = applyTimeEvent(projectIntegrationLinkId, record)
+    yield* record.userId === null ? apply : withTimerLock(record.userId, apply)
   }, Effect.ignore())
 
   return EverhourTimeTracking.of({
