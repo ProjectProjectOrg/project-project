@@ -298,6 +298,12 @@ const make = Effect.gen(function* () {
       .withTransaction(
         Effect.gen(function* () {
           yield* db
+            .select({ id: organization.id })
+            .from(organization)
+            .where(eq(organization.id, org.organizationId))
+            .for("update")
+            .pipe(Effect.orDie)
+          yield* db
             .update(organizationIntegration)
             .set({
               status: "disconnected",

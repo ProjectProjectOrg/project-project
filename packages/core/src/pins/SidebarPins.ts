@@ -541,6 +541,7 @@ const make = Effect.gen(function* () {
         orderKey,
         definition: encodeDefinition(view)
       })
+      .onConflictDoNothing()
       .pipe(Effect.orDie)
     return yield* personalViewPin(scope, ref, orderKey, view)
   })

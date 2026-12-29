@@ -44,6 +44,7 @@ import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
 import * as Schedule from "effect/Schedule"
 import * as Schema from "effect/Schema"
+import * as Semaphore from "effect/Semaphore"
 import * as SqlClient from "effect/sql/SqlClient"
 
 import { EverhourApiKeys } from "./ApiKeys"
@@ -230,6 +231,7 @@ const make = Effect.gen(function* () {
   const db = yield* Db
   const random = yield* SecureRandom.SecureRandom
   const sql = yield* SqlClient.SqlClient
+  const connecting = yield* Semaphore.make(1)
   const everhour = yield* Client.Everhour
   const host = yield* EverhourHost
 
@@ -762,23 +764,13 @@ const make = Effect.gen(function* () {
       }
     })
 
-  const runFullSync = (
-    orgSlug: string,
-    userId: string,
-    slug: string,
-    createIfMissing: boolean
-  ) =>
+  const runFullSync = (orgSlug: string, userId: string, slug: string) =>
     Effect.gen(function* () {
       const actor = yield* actorApiKey(userId)
       const { apiKey } = actor
       const project = yield* projectRow(orgSlug, slug)
-      const link = createIfMissing
-        ? yield* createOrReuseProjectLink(orgSlug, userId, slug, actor)
-        : yield* activeLink(project.projectId).pipe(
-            Effect.flatMap((row) =>
-              row ? Effect.succeed(row) : Effect.fail(new NotFound())
-            )
-          )
+      const link = yield* activeLink(project.projectId)
+      if (!link) return yield* new NotFound()
       const name = yield* host.publishedName(project.projectId)
       const summary = emptySummary()
       yield* everhour
@@ -832,7 +824,6 @@ const make = Effect.gen(function* () {
             orgSlug,
             slug,
             userId,
-            createIfMissing,
             errorTag: error._tag,
             error: error.message
           })
@@ -1090,7 +1081,7 @@ const make = Effect.gen(function* () {
         request.linkId,
         claim.requestedAt,
         SYNC_RETRY,
-        runFullSync(path.orgSlug, request.ownerId, path.slug, false)
+        runFullSync(path.orgSlug, request.ownerId, path.slug)
       ).pipe(Effect.ignore)
     })
 
@@ -1102,7 +1093,7 @@ const make = Effect.gen(function* () {
   ) =>
     Effect.gen(function* () {
       const link = yield* activeLink(projectId)
-      if (!link) return yield* runFullSync(orgSlug, userId, slug, false)
+      if (!link) return yield* runFullSync(orgSlug, userId, slug)
       const claim = yield* claimSync(link.linkId).pipe(
         Effect.flatMap((claimed) =>
           claimed === null
@@ -1120,7 +1111,7 @@ const make = Effect.gen(function* () {
         link.linkId,
         claim.requestedAt,
         null,
-        runFullSync(orgSlug, userId, slug, false)
+        runFullSync(orgSlug, userId, slug)
       )
     })
 
@@ -1188,8 +1179,14 @@ const make = Effect.gen(function* () {
 
   const connectProject = Effect.fn("EverhourIntegrations.connectProject")(
     function* () {
-      const { orgSlug, userId, slug } = yield* ProjectScope
-      return yield* runFullSync(orgSlug, userId, slug, true).pipe(
+      const { orgSlug, userId, slug, projectId } = yield* ProjectScope
+      return yield* actorApiKey(userId).pipe(
+        Effect.flatMap((actor) =>
+          connecting.withPermit(
+            createOrReuseProjectLink(orgSlug, userId, slug, actor)
+          )
+        ),
+        Effect.andThen(syncProjectNow(orgSlug, userId, slug, projectId)),
         Effect.catch((error) =>
           Effect.gen(function* () {
             const project = yield* projectRow(orgSlug, slug)
@@ -1220,12 +1217,14 @@ const make = Effect.gen(function* () {
                 const project = yield* projectRow(orgSlug, slug)
                 const link = yield* activeLink(project.projectId)
                 if (!link) return
-                yield* ensureWebhook(
-                  orgSlug,
-                  slug,
-                  actor.apiKey,
-                  link.everhourProjectId,
-                  link.linkId
+                yield* connecting.withPermit(
+                  ensureWebhook(
+                    orgSlug,
+                    slug,
+                    actor.apiKey,
+                    link.everhourProjectId,
+                    link.linkId
+                  )
                 )
               })
             ),

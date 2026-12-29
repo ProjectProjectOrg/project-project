@@ -121,7 +121,7 @@ const make = Effect.gen(function* () {
 
     const color = input.color ?? pickColor(existing.map((e) => e.color))
 
-    const inserted = yield* db
+    const [row] = yield* db
       .insert(projectTag)
       .values({
         projectId,
@@ -129,9 +129,10 @@ const make = Effect.gen(function* () {
         color,
         createdBy: userId
       })
+      .onConflictDoNothing()
       .returning()
       .pipe(Effect.orDie)
-    const row = inserted[0]
+    if (!row) return yield* new TagExists()
     return {
       name: makeTagName(row.name),
       color: makeTagColor(row.color),

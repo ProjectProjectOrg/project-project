@@ -1,5 +1,6 @@
 import { Db } from "@pp/db"
 import {
+  organization,
   organizationIntegration,
   projectFigmaIntegration,
   projectIntegrationLink,
@@ -726,7 +727,6 @@ const make = Effect.gen(function* () {
         )
       const sealed = yield* sealToken(accessToken)
       const now = yield* DateTime.nowAsDate
-      const existing = yield* activeLink(project.projectId)
       const stored = {
         encryptedAccessToken: sealed.ciphertext,
         accessTokenNonce: sealed.nonce,
@@ -739,6 +739,13 @@ const make = Effect.gen(function* () {
       yield* sql
         .withTransaction(
           Effect.gen(function* () {
+            yield* db
+              .select({ id: organization.id })
+              .from(organization)
+              .where(eq(organization.id, project.organizationId))
+              .for("update")
+              .pipe(Effect.orDie)
+            const existing = yield* activeLink(project.projectId)
             if (existing !== null) {
               yield* db
                 .update(projectIntegrationLink)

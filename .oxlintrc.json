@@ -335,6 +335,7 @@
             "allow": {
               "apps/backend/scripts/agent/migration.blocked.test.ts": 1,
               "apps/backend/scripts/agent/migration.startup.test.ts": 1,
+              "apps/backend/src/doubleFire/DoubleFire.test.ts": 1,
               "apps/backend/src/jira/Migrations.commands.test.ts": 15,
               "apps/backend/src/jira/WorkflowRestart.postgres.test.ts": 1,
               "apps/backend/src/slack/Slack.postgres.test.ts": 3,

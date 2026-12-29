@@ -37,6 +37,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
 import * as Schema from "effect/Schema"
+import * as Semaphore from "effect/Semaphore"
 
 import { orgRoleOf, pendingInvitations } from "../organizations/Handlers"
 import {
@@ -99,6 +100,8 @@ export const BetterAuthLive = Layer.effect(
         try: thunk,
         catch: (cause) => new BetterAuth.BetterAuthError({ cause })
       })
+
+    const checkThenInsert = yield* Semaphore.make(1)
 
     const publicClientName = Effect.fn("BetterAuth.publicClientName")(
       function* (clientId: string) {
@@ -642,7 +645,7 @@ export const BetterAuthLive = Layer.effect(
               })
               .then((result) => ({ redirectURI: result.url })),
           catch: (cause) => new BetterAuth.BetterAuthError({ cause })
-        })
+        }).pipe((call) => checkThenInsert.withPermit(call))
       }),
       getMembers: Effect.fn("BetterAuth.getMembers")(function* (
         request: Request,
@@ -682,7 +685,7 @@ export const BetterAuthLive = Layer.effect(
             headers: request.headers,
             request
           })
-        )
+        ).pipe((call) => checkThenInsert.withPermit(call))
         return yield* decodeOrgInvitation({
           id: created.id,
           email: created.email,
@@ -982,7 +985,7 @@ export const BetterAuthLive = Layer.effect(
           input.approve
             ? auth.api.deviceApprove(decision)
             : auth.api.deviceDeny(decision)
-        )
+        ).pipe((call) => checkThenInsert.withPermit(call))
       })
     })
   })

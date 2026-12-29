@@ -260,9 +260,10 @@ export const ApiRoutesLive = HttpApiBuilder.layer(AppApi).pipe(
   Layer.provide(AttachmentsHandlerLive)
 )
 
-export const ApiLive = ApiRoutesLive.pipe(
-  Layer.provide(BackendHttpServicesLive)
-)
+const makeApiLive = (services: typeof BackendHttpServicesLive) =>
+  ApiRoutesLive.pipe(Layer.provide(services))
+
+export const ApiLive = makeApiLive(BackendHttpServicesLive)
 
 // Swagger UI lives under /api/docs and reads /api/docs/swagger.json (the
 // derived OpenAPI spec). Both are implemented by `HttpApiSwagger.layer({...})`,
@@ -549,36 +550,41 @@ export const ApiRouterLive = Layer.effect(
   Effect.map(HttpRouter.HttpRouter, (router) => router.prefixed("/api"))
 )
 
-export const RouteLive = Layer.mergeAll(
-  BodyLimitLive,
-  HttpRouter.add("*", "/api/auth/*", betterAuthApp),
-  HttpRouter.add("*", "/.well-known/*", betterAuthApp),
-  githubIntegrationRoutes,
-  everhourWebhookRoutes,
-  figmaOauthRoutes,
-  slackOAuthRoutes,
-  jiraOauthRoutes,
-  t3codeOauthRoutes,
-  HttpRouter.add(
-    "GET",
-    "/api/figma-thumbnails/:orgSlug/:linkId",
-    figmaThumbnailRoutes
-  ),
-  HttpRouter.add("GET", T3CODE_ICON_PATH, t3codeIconRoute),
-  HttpRouter.add(
-    "GET",
-    "/api/attachments/:orgSlug/:attachmentId",
-    attachmentRoutes
-  ),
-  HttpRouter.add("POST", "/api/attachment-uploads", attachmentUploadRoute),
-  HttpRouter.add("GET", DOC_ROOM_PATH, docRoomRoute),
-  ChangelogMediaRouteLive,
-  McpLive,
-  ToolsRouteLive,
-  CliInstallRouteLive,
-  FrontendRouteLive,
-  Layer.mergeAll(ApiLive, SwaggerLive).pipe(Layer.provide(ApiRouterLive))
-)
+export const makeRouteLive = (services: typeof BackendHttpServicesLive) =>
+  Layer.mergeAll(
+    BodyLimitLive,
+    HttpRouter.add("*", "/api/auth/*", betterAuthApp),
+    HttpRouter.add("*", "/.well-known/*", betterAuthApp),
+    githubIntegrationRoutes,
+    everhourWebhookRoutes,
+    figmaOauthRoutes,
+    slackOAuthRoutes,
+    jiraOauthRoutes,
+    t3codeOauthRoutes,
+    HttpRouter.add(
+      "GET",
+      "/api/figma-thumbnails/:orgSlug/:linkId",
+      figmaThumbnailRoutes
+    ),
+    HttpRouter.add("GET", T3CODE_ICON_PATH, t3codeIconRoute),
+    HttpRouter.add(
+      "GET",
+      "/api/attachments/:orgSlug/:attachmentId",
+      attachmentRoutes
+    ),
+    HttpRouter.add("POST", "/api/attachment-uploads", attachmentUploadRoute),
+    HttpRouter.add("GET", DOC_ROOM_PATH, docRoomRoute),
+    ChangelogMediaRouteLive,
+    McpLive,
+    ToolsRouteLive,
+    CliInstallRouteLive,
+    FrontendRouteLive,
+    Layer.mergeAll(makeApiLive(services), SwaggerLive).pipe(
+      Layer.provide(ApiRouterLive)
+    )
+  )
+
+export const RouteLive = makeRouteLive(BackendHttpServicesLive)
 
 const LibraryMigrationBootLive = LibraryMigrationLive.pipe(
   Layer.provide(BackendHttpServicesLive),
