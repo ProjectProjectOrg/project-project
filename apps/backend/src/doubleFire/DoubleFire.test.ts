@@ -49,6 +49,14 @@ const cases = Object.entries({
   ...jobCases
 })
 
+const changesNothing = ["tickets.content", "slack oauth form callback"]
+
+const succeeded = ({
+  status,
+  location
+}: Readonly<{ status: number; location: string | null }>) =>
+  status < 400 && !/Error=/.test(location ?? "")
+
 describe.skipIf(!databaseUrl)(
   "everything that writes, fired twice at once",
   () => {
@@ -71,12 +79,13 @@ describe.skipIf(!databaseUrl)(
     it.each(cases)(
       "%s",
       async (name, prepare) => {
-        const { single, replies, extra, missing } = await doubleFire(
+        const { single, replies, changed, extra, missing } = await doubleFire(
           app,
           prepare
         )
-        expect(single.status, single.text).toBeLessThan(400)
-        expect(replies.some(({ status }) => status < 400)).toBe(true)
+        expect(succeeded(single), JSON.stringify(single)).toBe(true)
+        expect(changed).toBe(!changesNothing.includes(name))
+        expect(replies.some(succeeded)).toBe(true)
         if (!(name in acceptedCrashes))
           expect(replies.filter(({ status }) => status >= 500)).toEqual([])
         if (name in acceptedRepeats) return

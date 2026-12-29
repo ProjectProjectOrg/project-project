@@ -244,6 +244,7 @@ export const startOutbound = async (gitHubState: string) => {
         new Response(body, { headers: { "content-type": "application/xml" } })
       if (request.method === "PUT") {
         const body = new Uint8Array(await request.arrayBuffer())
+        effects.push(`PUT object ${pathname} ${body.byteLength} bytes`)
         objects.set(pathname, {
           type: request.headers.get("content-type") ?? "",
           body
@@ -251,6 +252,7 @@ export const startOutbound = async (gitHubState: string) => {
         return new Response(null, { headers: { etag: etagOf(body) } })
       }
       if (request.method === "DELETE") {
+        effects.push(`DELETE object ${pathname}`)
         objects.delete(pathname)
         return new Response(null, { status: 204 })
       }

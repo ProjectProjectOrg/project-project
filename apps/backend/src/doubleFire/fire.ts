@@ -99,6 +99,7 @@ export const doubleFire = async (app: App, prepare: Case) => {
   return {
     single: reply(single),
     replies: twice.replies.map(reply),
+    changed: once.delta.length > 0,
     extra: subtract(twice.delta, once.delta),
     missing: subtract(once.delta, twice.delta)
   }
