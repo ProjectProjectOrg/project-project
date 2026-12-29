@@ -10,7 +10,7 @@ import * as Schema from "effect/Schema"
 import { Activity, DurableClock } from "effect/workflow"
 import * as DurableDeferred from "effect/workflow/DurableDeferred"
 import * as Workflow from "effect/workflow/Workflow"
-import type * as WorkflowEngine from "effect/workflow/WorkflowEngine"
+import * as WorkflowEngine from "effect/workflow/WorkflowEngine"
 
 import { JiraBoard, JiraIssue, JiraSprint } from "./ClientSchemas"
 import { omitUndefined } from "./collections"
@@ -287,6 +287,15 @@ const classifyScanFailure = (failure: JiraScanPageError) =>
         })
       : classifyImportFailure(failure)
 
+const engineInterruptSignal = DurableDeferred.make("Workflow/InterruptSignal")
+
+const suspendForPendingInterrupt = Effect.gen(function* () {
+  const engine = yield* WorkflowEngine.WorkflowEngine
+  const interrupt = yield* engine.deferredResult(engineInterruptSignal)
+  if (Option.isNone(interrupt)) return undefined
+  return yield* Workflow.suspend(yield* WorkflowEngine.WorkflowInstance)
+})
+
 export const makeJiraMigrationWorkflow = <R>(
   activities: MigrationActivities<R>
 ) =>
@@ -354,7 +363,13 @@ export const makeJiraMigrationWorkflow = <R>(
       const ready = yield* activities.materialize(input, unit)
       yield* activities.publish(input, ready, unit)
       return { migrationId: identity.migrationId }
-    })
+    }).pipe(
+      Effect.tapCause((cause) =>
+        Cause.hasInterruptsOnly(cause)
+          ? Effect.void
+          : suspendForPendingInterrupt
+      )
+    )
   )
 
 export const withJiraRemoteWriteIntent = <A, E, R>(
