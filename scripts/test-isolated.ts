@@ -51,7 +51,7 @@ const messageSources = async () => {
     ...(await Array.fromAsync(
       new Bun.Glob("messages/**/*.json").scan({ cwd: frontend })
     ))
-  ].toSorted()
+  ].toSorted((a, b) => a.localeCompare(b))
   return hashFiles(frontend, files)
 }
 
@@ -66,10 +66,13 @@ const compileMessagesIfStale = async () => {
     .text()
     .catch(() => "")
   if (stamp === (await messagesStampFor(sources))) return
-  const compiled = await Bun.spawn(["bun", "run", "paraglide:compile"], {
-    cwd: frontend,
-    stdio: ["inherit", "inherit", "inherit"]
-  }).exited
+  const compiled = await Bun.spawn(
+    ["bun", "run", "paraglide:compile", "--output-structure", "locale-modules"],
+    {
+      cwd: frontend,
+      stdio: ["inherit", "inherit", "inherit"]
+    }
+  ).exited
   if (compiled !== 0) process.exit(compiled)
   const written = await messagesStampFor(sources)
   if (written !== null) await Bun.write(messagesStamp, written)

@@ -33,7 +33,7 @@ This file describes the system as it is. Keep it current in the same PR as the c
 
 ## Workspaces
 
-Frontend Paraglide generation uses `src/paraglide` for Vite dev/build and tests, and `.cache/paraglide/typecheck` for typecheck. `bun run test` recompiles `src/paraglide` first when the messages or inlang settings changed since the last compile (`scripts/test-isolated.ts`); CI compiles it in its own cached step. Compiler options live in `apps/frontend/project.inlang/paraglide.config.ts`. Only typecheck has its own output, so it never overwrites a running dev server's messages; tests share the dev server's output and recompile it only when it no longer matches the messages.
+Frontend Paraglide generation uses `src/paraglide` for Vite dev/build and tests, and `.cache/paraglide/typecheck` for typecheck. `bun run test` recompiles `src/paraglide` first when the messages or inlang settings changed since the last compile (`scripts/test-isolated.ts`); CI compiles it in its own cached step. Vite dev and `bun run test` compile one module per locale, so running tests doesn't rewrite a running dev server's messages; production builds and CI compile one module per message, which production needs for tree-shaking. Compiler options live in `apps/frontend/project.inlang/paraglide.config.ts`. Only typecheck has its own output, so it never overwrites a running dev server's messages; tests share the dev server's output and recompile it only when it no longer matches the messages.
 
 Packages use the `@pp/*` namespace.
 

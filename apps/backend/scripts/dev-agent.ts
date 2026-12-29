@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto"
-import { lstat, mkdir, realpath, rm, stat } from "node:fs/promises"
+import { lstat, mkdir, realpath, rm } from "node:fs/promises"
 import path from "node:path"
 
 import * as Schema from "effect/Schema"
@@ -46,6 +46,7 @@ const registry = new AgentRegistry(directory)
 const operation = process.argv[2] ?? "start"
 const production = process.argv.includes("--prod")
 const tailscale = process.argv.includes("--tailscale")
+const gallery = process.argv.includes("--gallery")
 const decodeStorageOwner = Schema.decodeUnknownSync(
   Schema.Struct({ id: Schema.String })
 )
@@ -154,14 +155,7 @@ async function clean(environment: Environment) {
   await stop(environment)
   const resources = registry.resources(environment)
   const storage = path.join(environment.worktree, ".agent.local")
-  const storageExists = await stat(storage).then(
-    () => true,
-    (error: unknown) => {
-      if (error instanceof Error && "code" in error && error.code === "ENOENT")
-        return false
-      throw error
-    }
-  )
+  const storageExists = await exists(storage)
   if (storageExists) {
     if (
       (await lstat(storage)).isSymbolicLink() ||
@@ -259,7 +253,8 @@ async function start() {
       "--no-env-file",
       "apps/backend/scripts/dev-agent.ts",
       "serve",
-      ...(production ? ["--prod"] : [])
+      ...(production ? ["--prod"] : []),
+      ...(gallery ? ["--gallery"] : [])
     ],
     {
       cwd: root,
@@ -358,6 +353,7 @@ async function serve() {
       env,
       fresh,
       production,
+      gallery,
       async () => {
         await registry.save(
           (await registry.read()).map((entry) =>
@@ -442,18 +438,7 @@ async function main() {
         )
         const candidates = []
         for (const entry of await registry.read()) {
-          const present = await stat(entry.worktree).then(
-            () => true,
-            (error: unknown) => {
-              if (
-                error instanceof Error &&
-                "code" in error &&
-                error.code === "ENOENT"
-              )
-                return false
-              throw error
-            }
-          )
+          const present = await exists(entry.worktree)
           if (!present && !worktrees.has(entry.worktree)) candidates.push(entry)
         }
         process.stdout.write(
