@@ -73,6 +73,13 @@ export const startOutbound = async (gitHubState: string) => {
         }
       }
     }
+    if (path === "/timers/current" && method === "GET")
+      return {
+        json:
+          timer === null
+            ? { status: "stopped" }
+            : { status: "active", task: { id: timer.task } }
+      }
     if (path === "/timers/current") {
       if (timer === null) return { status: 404, json: {} }
       const stopped = { taskTime: entry(60) }
@@ -345,6 +352,9 @@ export const startOutbound = async (gitHubState: string) => {
     storageUrl,
     serveSelf: (handler: typeof self) => {
       self = handler
+    },
+    endEverhourTimer: () => {
+      timer = null
     },
     lastEverhourHook: () => new URL(everhourHooks.at(-1) ?? "").pathname,
     nextSlackTeam: () => {

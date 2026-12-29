@@ -169,6 +169,7 @@ export const routeCases: Readonly<Record<string, Case>> = {
       "select everhour_task_id from everhour_active_timer where user_id=$1",
       [w.owner]
     )
+    w.app.outbound.endEverhourTimer()
     return {
       method: "POST",
       path: w.app.outbound.lastEverhourHook(),
