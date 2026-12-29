@@ -115,6 +115,14 @@ const fakeEverhour = (users: ReadonlyArray<string>) => {
       Effect.succeed({ id: `task-${payload.name}`, ...payload }),
     updateTask: (_apiKey, id, payload) => Effect.succeed({ id, ...payload }),
     startTimer: unexpected("startTimer"),
+    currentTimer: () =>
+      Effect.succeed({
+        id: null,
+        status: "stopped",
+        taskId: null,
+        userId: null,
+        startedAt: null
+      }),
     stopTimer: unexpected("stopTimer"),
     addTime: (apiKey, input) =>
       Effect.suspend(() => {
@@ -520,6 +528,63 @@ describe.skipIf(!databaseUrl)("Everhour time tracking", () => {
           expect((yield* developer(sprintTime("G-1")))?.totalSeconds).toBe(900)
         }).pipe(Effect.provide(servicesLayer(fixture, everhour)))
       }).pipe(Effect.scoped)
+  )
+
+  it.live.each([
+    {
+      name: "keeps the running timer when time is added by hand in Everhour",
+      runningId: "timer-1",
+      kept: true,
+      onTicket: 0
+    },
+    {
+      name: "credits the ticket when its timer was restarted in Everhour",
+      runningId: "timer-2",
+      kept: false,
+      onTicket: 300
+    }
+  ])("$name", ({ runningId, kept, onTicket }) =>
+    Effect.gen(function* () {
+      const fixture = yield* seed
+      const fake = fakeEverhour([fixture.developer])
+      const everhour = {
+        ...fake,
+        service: {
+          ...fake.service,
+          currentTimer: () =>
+            Effect.succeed({
+              id: runningId,
+              status: "active" as const,
+              taskId: "ev:task-dev",
+              userId: fixture.developer,
+              startedAt: null
+            })
+        }
+      }
+      yield* Effect.gen(function* () {
+        const developer = as(fixture, fixture.developer)
+        yield* startedTimer(fixture)
+        yield* withClient((client) =>
+          client.query(
+            "update everhour_active_timer set ticket_id = 'T-1', everhour_timer_id = 'timer-1' where project_integration_link_id = $1",
+            [fixture.linkId]
+          )
+        )
+        const time = yield* TimeTracking.EverhourTimeTracking
+        yield* time.applyWebhookTimeEvent(fixture.linkId, {
+          id: "record-by-hand",
+          taskId: "ev:task-dev",
+          userId: fixture.developer,
+          seconds: 300,
+          date: "2026-10-23",
+          comment: null,
+          history: [{ id: "5000", seconds: 300 }]
+        })
+        expect(yield* hasTimer(fixture)).toBe(kept)
+        expect(yield* developer(ticketSeconds("T-1"))).toBe(onTicket)
+        expect((yield* developer(sprintTime("G-1")))?.totalSeconds).toBe(300)
+      }).pipe(Effect.provide(servicesLayer(fixture, everhour)))
+    }).pipe(Effect.scoped)
   )
 
   it.live("starts a new timer when the note is different", () =>

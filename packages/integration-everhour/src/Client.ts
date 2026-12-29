@@ -155,6 +155,9 @@ export class Everhour extends Context.Service<
       apiKey: string,
       input: StartTimerInput
     ) => Effect.Effect<EverhourTimer, EverhourTrackingError>
+    currentTimer: (
+      apiKey: string
+    ) => Effect.Effect<EverhourTimer, EverhourClientError>
     stopTimer: (
       apiKey: string
     ) => Effect.Effect<EverhourTimeRecord | null, EverhourClientError>
@@ -722,6 +725,14 @@ const make = Effect.gen(function* () {
     )
   })
 
+  const currentTimer = Effect.fn("Everhour.currentTimer")(function* (
+    apiKey: string
+  ) {
+    return yield* withHttp(
+      request(apiKey, "GET", "/timers/current", undefined, decodeTimer)
+    )
+  })
+
   const stopTimer = Effect.fn("Everhour.stopTimer")(function* (apiKey: string) {
     return yield* withHttp(
       requestNullable(
@@ -799,6 +810,7 @@ const make = Effect.gen(function* () {
     createTask,
     updateTask,
     startTimer,
+    currentTimer,
     stopTimer,
     addTime,
     createWebhook,

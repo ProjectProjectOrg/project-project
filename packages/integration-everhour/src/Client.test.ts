@@ -136,6 +136,32 @@ describe("EverhourLive response decoding", () => {
     }).pipe(Effect.provide(everhourLive(everhourApi)))
   })
 
+  it.effect("tells whether a timer is running, and on which task", () => {
+    const everhourApi = vi
+      .fn<Handler>()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          status: "active",
+          duration: 60,
+          startedAt: "2026-10-23 12:42:59",
+          task: { id: "ev:task-dev", name: "Development" },
+          user: { id: 1447327, name: "Dev" }
+        })
+      )
+      .mockResolvedValueOnce(jsonResponse({ status: "stopped" }))
+    return Effect.gen(function* () {
+      const everhour = yield* Client.Everhour
+      expect(yield* everhour.currentTimer("api-key")).toMatchObject({
+        status: "active",
+        taskId: "ev:task-dev"
+      })
+      expect(yield* everhour.currentTimer("api-key")).toMatchObject({
+        status: "stopped",
+        taskId: null
+      })
+    }).pipe(Effect.provide(everhourLive(everhourApi)))
+  })
+
   it.effect("returns the record a stopped timer saved, with its history", () =>
     Effect.gen(function* () {
       const everhour = yield* Client.Everhour

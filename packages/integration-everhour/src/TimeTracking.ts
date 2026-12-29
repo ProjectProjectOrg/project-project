@@ -311,7 +311,8 @@ const make = Effect.gen(function* () {
   const recordEverhourEdits = (
     projectIntegrationLinkId: string,
     record: Client.EverhourTimeRecord,
-    now: Date
+    now: Date,
+    timer?: Omit<AttributionContext, "projectIntegrationLinkId" | "ticketId">
   ) =>
     Effect.gen(function* () {
       const known = yield* db.query.everhourTimeAttribution
@@ -322,7 +323,7 @@ const make = Effect.gen(function* () {
           }
         })
         .pipe(Effect.orDie)
-      const [template] = known
+      const template = known[0] ?? timer
       if (!template) return
       if (record.seconds === 0) {
         yield* db
@@ -774,6 +775,25 @@ const make = Effect.gen(function* () {
     }
   )
 
+  const stillRunning = (
+    timer: Pick<
+      typeof everhourActiveTimer.$inferSelect,
+      "userId" | "everhourTaskId" | "everhourTimerId"
+    >
+  ) =>
+    actorApiKey(timer.userId).pipe(
+      Effect.flatMap(({ apiKey }) => everhour.currentTimer(apiKey)),
+      Effect.map(
+        ({ id, status, taskId }) =>
+          status === "active" &&
+          taskId === timer.everhourTaskId &&
+          (id === null ||
+            timer.everhourTimerId === null ||
+            id === timer.everhourTimerId)
+      ),
+      Effect.orElseSucceed(() => false)
+    )
+
   const applyTimeEvent = Effect.fnUntraced(function* (
     projectIntegrationLinkId: string,
     record: Client.EverhourTimeRecord
@@ -803,6 +823,13 @@ const make = Effect.gen(function* () {
             .pipe(Effect.orDie)
     if (timer === undefined || recorded !== undefined)
       return yield* recordEverhourEdits(projectIntegrationLinkId, record, now)
+    if (yield* stillRunning(timer))
+      return yield* recordEverhourEdits(
+        projectIntegrationLinkId,
+        record,
+        now,
+        timer
+      )
     yield* writeAttribution(
       record,
       {
