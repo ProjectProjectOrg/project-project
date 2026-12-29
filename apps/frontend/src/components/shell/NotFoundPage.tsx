@@ -5,18 +5,14 @@ import { Link } from "@tanstack/react-router"
 import { m } from "@/paraglide/messages"
 
 type NotFoundPageProps = {
-  code?: string
   title?: string
   body?: string
-  homeLabel?: string
   contained?: boolean
 }
 
 export function NotFoundPage({
-  code,
   title,
   body,
-  homeLabel,
   contained = false
 }: NotFoundPageProps = {}) {
   return (
@@ -24,7 +20,7 @@ export function NotFoundPage({
       <div className="relative flex flex-col items-center gap-3 px-8 pt-10 pb-8 text-center">
         {/* oxlint-disable-next-line workspace/type-scale -- a decorative numeral, not text on the scale */}
         <span className="text-5xl text-muted-foreground tabular-nums">
-          {code ?? m.common_not_found_code()}
+          {m.common_not_found_code()}
         </span>
         <h1 className="text-display font-bold text-foreground">
           {title ?? m.common_not_found_title()}
@@ -38,7 +34,7 @@ export function NotFoundPage({
           size="lg"
           className="mt-2 w-full"
         >
-          {homeLabel ?? m.common_not_found_home_link()}
+          {m.common_not_found_home_link()}
         </Button>
       </div>
     </DitherShell>

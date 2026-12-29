@@ -1378,5 +1378,3 @@ export const buildGeneratedSite = (
     mismatchAttachmentId
   }
 }
-
-export type GeneratedSite = ReturnType<typeof buildGeneratedSite>

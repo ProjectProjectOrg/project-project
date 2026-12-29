@@ -3214,14 +3214,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
           )
         )
 
-        const visible = yield* index.projectsFor(orgSlug, [
-          alphaSlug,
-          betaSlug,
-          "not-a-project"
-        ])
-        expect(visible.map((project) => project.slug).toSorted()).toEqual(
-          [alphaSlug, betaSlug].toSorted()
-        )
+        const visible = [alpha, beta]
 
         const assigned = yield* index.assignedTo(visible, {
           viewerId,

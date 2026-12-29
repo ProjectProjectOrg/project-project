@@ -9,22 +9,16 @@ import { m } from "@/paraglide/messages"
 type ErrorPageProps = {
   error?: unknown
   reset?: () => void
-  code?: string
   title?: string
   body?: string
-  retryLabel?: string
-  homeLabel?: string
   contained?: boolean
 }
 
 export function ErrorPage({
   error,
   reset,
-  code,
   title,
   body,
-  retryLabel,
-  homeLabel,
   contained = false
 }: ErrorPageProps) {
   const router = useRouter()
@@ -40,7 +34,7 @@ export function ErrorPage({
       <div className="relative flex flex-col items-center gap-3 px-8 pt-10 text-center">
         {/* oxlint-disable-next-line workspace/type-scale -- a decorative numeral, not text on the scale */}
         <span className="text-5xl text-muted-foreground tabular-nums">
-          {code ?? m.error_page_code()}
+          {m.error_page_code()}
         </span>
         <h1 className="text-display font-bold text-foreground">
           {title ?? m.error_page_title()}
@@ -57,7 +51,7 @@ export function ErrorPage({
           onClick={handleRetry}
           className="w-full"
         >
-          {retryLabel ?? m.error_page_retry_button()}
+          {m.error_page_retry_button()}
         </Button>
         <Button
           render={<Link to="/" />}
@@ -65,7 +59,7 @@ export function ErrorPage({
           size="lg"
           className="w-full"
         >
-          {homeLabel ?? m.error_page_home_link()}
+          {m.error_page_home_link()}
         </Button>
 
         {detail ? (

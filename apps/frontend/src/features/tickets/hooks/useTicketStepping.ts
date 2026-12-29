@@ -20,7 +20,6 @@ import {
 } from "@/features/tickets/atoms/ticketSequence"
 import {
   ticketPageSearch,
-  type TicketDetailSearch,
   type TicketPageSource
 } from "@/features/tickets/lib/ticketSearch"
 import {
@@ -42,12 +41,6 @@ type Session = Readonly<{
   entry: Entry
   sequence: TicketSequence | null
   provisional: boolean
-}>
-
-export type TicketStepping = Readonly<{
-  shown: TicketId
-  sequence: TicketSequence | null
-  search: TicketDetailSearch
 }>
 
 export function useTicketStepping(

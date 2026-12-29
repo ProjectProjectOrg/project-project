@@ -42,12 +42,6 @@ import {
 import { slashTriggerMatch } from "../slash-menu/slash-menu-items"
 import { $topLevelBlocks } from "./block-commands"
 
-export type ActiveHint = Readonly<{
-  key: NodeKey
-  hint: string
-  empty: boolean
-}>
-
 type OutlineEntry = Readonly<{
   node: BlockOutlineNode
   keys: ReadonlyArray<NodeKey | null>
@@ -124,8 +118,6 @@ export function $blockHints(block: TicketBlockNode, lookup: BlockLookup) {
     return hint === null ? [] : [hint]
   })
 }
-
-export type HintSlotLine = Readonly<{ key: NodeKey; active: boolean }>
 
 export function $blockSlotLines(block: TicketBlockNode, lookup: BlockLookup) {
   const definition = lookup(block.getBlockType())

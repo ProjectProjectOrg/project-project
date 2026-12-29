@@ -111,13 +111,11 @@ const fakeEverhour = (users: ReadonlyArray<string>) => {
         return { id: `section-${input.name}`, ...input }
       }),
     updateSection: (_apiKey, id, input) => Effect.succeed({ id, ...input }),
-    getTask: unexpected("getTask"),
     createTask: (_apiKey, _projectId, payload) =>
       Effect.succeed({ id: `task-${payload.name}`, ...payload }),
     updateTask: (_apiKey, id, payload) => Effect.succeed({ id, ...payload }),
     startTimer: unexpected("startTimer"),
     stopTimer: unexpected("stopTimer"),
-    getCurrentTimer: unexpected("getCurrentTimer"),
     addTime: (apiKey, input) =>
       Effect.suspend(() => {
         const user = userOf(apiKey)

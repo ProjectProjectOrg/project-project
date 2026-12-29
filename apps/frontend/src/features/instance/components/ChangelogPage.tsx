@@ -217,11 +217,7 @@ function Release({
                           {items.length}
                         </span>
                       </AnchorHeading>
-                      <AreaRuns
-                        items={items}
-                        repository={repository}
-                        density="full"
-                      />
+                      <AreaRuns items={items} repository={repository} />
                     </section>
                   )
                 })}

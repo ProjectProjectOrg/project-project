@@ -38,11 +38,5 @@ export type InviteAcceptError =
   | { _tag: "InviteEmailVerificationRequired"; inviteId: string }
   | { _tag: "InviteAcceptFailed"; inviteId: string; cause: unknown }
 
-export const hasErrorCode = (cause: unknown, code: string) =>
-  typeof cause === "object" &&
-  cause !== null &&
-  "code" in cause &&
-  cause.code === code
-
 export const invitationUrl = (invitationId: string) =>
   `${window.location.origin}/invite/${invitationId}`

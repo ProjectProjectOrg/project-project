@@ -14,8 +14,6 @@ const sectionKeysOf = (type: TypeDefinition) =>
     )
   )
 
-export type SectionUsage = ReadonlyMap<string, ReadonlyArray<TypeDefinition>>
-
 export const usageBySection = (library: Library) => {
   const usage = new Map<string, Array<TypeDefinition>>()
   for (const type of library.types) {

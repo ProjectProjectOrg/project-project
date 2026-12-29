@@ -1,19 +1,15 @@
 import { useReducedMotion } from "motion/react"
-import { useEffect, useRef, type ComponentProps, type ReactNode } from "react"
+import { useEffect, useRef, type ReactNode } from "react"
 
 import { rowScrollTarget, scrollViewportTo } from "../lib/scrollRowIntoView"
 import { cn } from "../lib/utils"
-import { MenuHighlight } from "./menu-highlight"
-import { menuItemClass, menuPopupClass } from "./menu-styles"
+import { menuItemClass } from "./menu-styles"
 
 export type ListboxState = Readonly<{
   id: string
   open: boolean
   activeId: string | null
 }>
-
-export const optionId = (listboxId: string, index: number) =>
-  `${listboxId}-option-${index}`
 
 export const comboboxProps = (listbox: ListboxState | null) =>
   ({
@@ -25,27 +21,6 @@ export const comboboxProps = (listbox: ListboxState | null) =>
       ? (listbox.activeId ?? undefined)
       : undefined
   }) as const
-
-export function MenuListbox({
-  className,
-  children,
-  ...props
-}: ComponentProps<"div">) {
-  return (
-    <div
-      role="listbox"
-      className={cn(
-        menuPopupClass,
-        "absolute inset-x-0 top-full z-30 mt-1 max-h-72",
-        className
-      )}
-      {...props}
-    >
-      <MenuHighlight />
-      {children}
-    </div>
-  )
-}
 
 export function MenuOption({
   id,

@@ -1,18 +1,6 @@
 import { createLinkMatcherWithRegExp, formatUrl } from "@lexical/link"
 import { type AttachmentDensity, type TicketId } from "@pp/shared"
 
-export const attachmentsForDescription = (input: {
-  readonly orgSlug: string
-  readonly slug: string
-  readonly ticketId: TicketId
-  readonly storageActive: boolean
-}) => ({
-  orgSlug: input.orgSlug,
-  slug: input.slug,
-  ticketId: input.ticketId,
-  uploadsEnabled: input.storageActive
-})
-
 export const URL_MATCHER = createLinkMatcherWithRegExp(
   /(?:https?:\/\/|www\.)[^\s<>()]+[^\s<>().,;:!?]/i,
   formatUrl

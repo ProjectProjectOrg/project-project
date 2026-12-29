@@ -97,9 +97,7 @@
   "git_stack_state_no_pr": "No pull request yet",
   "git_stack_state_open": "Open",
   "git_stale_branch_pill": "stale",
-  "git_stale_branch_prefix": "Branch",
   "git_stale_branch_status": "Branch not on remote.",
-  "git_stale_branch_suffix": "not on remote.",
   "git_stale_branch_title": "Branch \"{name}\" not on remote",
   "github_apps_add_another": "Register another App",
   "github_apps_add_description": "Register an App for this ProjectProject organization. This is separate from your personal GitHub connection.",
@@ -129,7 +127,6 @@
   "github_chip_connect_scope_insufficient_error": "Insufficient scope on GitHub token.",
   "github_chip_connect_token_expired_error": "GitHub token expired — re-authenticate.",
   "github_chip_default_base_branch_hint": "The suggested base for new branches. Leave empty to use the repository’s default branch.",
-  "github_chip_default_base_branch_label": "Base branch",
   "github_chip_disconnect_button": "Disconnect",
   "github_chip_disconnect_confirm": "Disconnect {repo}?",
   "github_chip_disconnect_error": "Couldn't disconnect the repo.",
@@ -179,16 +176,6 @@
   "github_installation_remove_error": "Couldn't remove the installation.",
   "github_repos_actions_label": "Actions for {repo}",
   "github_repos_base_branch_label": "Base branch for {repo}",
-  "github_repos_connected_count": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "{count} repository connected",
-        "countPlural=*": "{count} repositories connected"
-      }
-    }
-  ],
   "github_repos_default": "Default repository",
   "github_repos_settings_description": "Choose the base branch beside each repository. Leave it empty to use the repository’s default branch."
 }

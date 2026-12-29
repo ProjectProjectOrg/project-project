@@ -8,7 +8,6 @@ import {
   isPristineTypeBody,
   stripHints,
   typeFor,
-  type BlockDefinition,
   type BlockLookup,
   type Library,
   type TypeKey
@@ -18,12 +17,9 @@ import {
   $applyTemplate,
   $selectFirstHint
 } from "@pp/ui/editor/blocks/block-commands"
-import { $runSlashItem } from "@pp/ui/editor/slash-menu/slash-commands"
-import { SlashItem } from "@pp/ui/editor/slash-menu/slash-menu-items"
 import {
   $createParagraphNode,
   $getRoot,
-  $isParagraphNode,
   $getSelection,
   $isRangeSelection,
   $setSelection,
@@ -148,40 +144,5 @@ export function replaceWithTemplate(
 export function restoreBody(editor: LexicalEditor, markdown: string) {
   editor.update(() => $restoreBody(markdown), {
     tag: HISTORY_PUSH_TAG
-  })
-}
-
-export function $appendSection(
-  editor: LexicalEditor,
-  definition: BlockDefinition,
-  context: TemplateBodyContext
-) {
-  const root = $getRoot()
-  const last = root.getLastChild()
-  if ($isParagraphNode(last) && last.getTextContentSize() === 0) last.select()
-  else {
-    const line = $createParagraphNode()
-    root.append(line)
-    line.select()
-  }
-  $runSlashItem(
-    editor,
-    SlashItem.block({
-      key: `block:${definition.key}`,
-      definition,
-      suggestedBy: null
-    }),
-    { ...context, detach: false }
-  )
-}
-
-export function appendSection(
-  editor: LexicalEditor,
-  definition: BlockDefinition,
-  context: TemplateBodyContext
-) {
-  editor.update(() => $appendSection(editor, definition, context), {
-    tag: HISTORY_PUSH_TAG,
-    onUpdate: () => editor.focus()
   })
 }

@@ -1,7 +1,6 @@
 import {
   $applyNodeReplacement,
   type EditorConfig,
-  type LexicalNode,
   type SerializedTextNode,
   TextNode
 } from "lexical"
@@ -43,7 +42,3 @@ export class SkillNode extends TextNode {
 
 export const $createSkillNode = (text: string) =>
   $applyNodeReplacement(new SkillNode(text))
-
-export const $isSkillNode = (
-  node: LexicalNode | null | undefined
-): node is SkillNode => node instanceof SkillNode

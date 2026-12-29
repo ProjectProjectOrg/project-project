@@ -48,13 +48,6 @@ const RELATION_CHIPS = [
   }>
 >
 
-export function RelationChips(
-  props: Readonly<{ ticket: RelationCounts; className?: string }>
-) {
-  const { shows } = useDisplayProperties()
-  return <RelationChipList {...props} shows={shows} />
-}
-
 export function RelationChipList({
   ticket,
   shows,

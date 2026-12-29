@@ -8,13 +8,6 @@ export type CropValue = {
   readonly zoom: number
 }
 
-export type CropWindowRect = {
-  readonly left: number
-  readonly top: number
-  readonly width: number
-  readonly height: number
-}
-
 export const cropWindowRect = ({
   sourceWidth,
   sourceHeight,

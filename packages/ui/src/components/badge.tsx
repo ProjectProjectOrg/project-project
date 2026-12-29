@@ -78,9 +78,5 @@ function Badge({
 }
 
 export type BadgeTone = NonNullable<VariantProps<typeof badgeVariants>["tone"]>
-export type BadgeSize = NonNullable<VariantProps<typeof badgeVariants>["size"]>
-export type BadgeVariant = NonNullable<
-  VariantProps<typeof badgeVariants>["variant"]
->
 
 export { Badge, badgeVariants }

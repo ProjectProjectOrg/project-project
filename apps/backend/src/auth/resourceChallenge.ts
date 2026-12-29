@@ -5,12 +5,6 @@ import * as Option from "effect/Option"
 
 import { protectedResourceMetadataUrl } from "./protectedResourceMetadata"
 
-export type ResourceChallenge = Readonly<{
-  status: number
-  message: string
-  wwwAuthenticate: string
-}>
-
 export const bearerChallenge = (resource: string) =>
   `Bearer resource_metadata="${protectedResourceMetadataUrl(resource)}"`
 

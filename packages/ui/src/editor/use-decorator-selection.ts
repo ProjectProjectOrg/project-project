@@ -87,13 +87,6 @@ export type DecoratorSelectionOptions = Readonly<{
   removable?: boolean
 }>
 
-export type DecoratorSelection = Readonly<{
-  isSelected: boolean
-  select: () => void
-  remove: () => void
-  selectOnPointer: (event: PointerSelectEvent) => void
-}>
-
 export function useDecoratorSelection(
   nodeKey: NodeKey,
   { interactive, onRemove, removable = true }: DecoratorSelectionOptions

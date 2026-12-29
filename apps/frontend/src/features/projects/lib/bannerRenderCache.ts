@@ -19,11 +19,6 @@ export type ReadyBannerRender = Readonly<{
   image: HTMLImageElement
 }>
 
-export type BannerRenderLease = Readonly<{
-  render: ReadyBannerRender
-  release: () => void
-}>
-
 type RenderEntry = Readonly<{
   render: ReadyBannerRender
   releaseUrl: () => void

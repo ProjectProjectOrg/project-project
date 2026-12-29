@@ -99,7 +99,6 @@ const webhookSecret = "test-webhook-secret"
 const webhookApps = {
   list: () => Effect.succeed([]),
   find: () => Effect.succeed(null),
-  byId: () => Effect.succeed(null),
   create: () => Effect.die("not used"),
   remove: () => Effect.void,
   auth: () => Effect.die("not used"),

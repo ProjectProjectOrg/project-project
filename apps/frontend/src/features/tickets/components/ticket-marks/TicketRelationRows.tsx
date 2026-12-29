@@ -198,7 +198,6 @@ function RelationEntry({
             ticketId={linked.id}
             scope={{ orgSlug, slug, members }}
             anchor={entry}
-            interactive={false}
           />
         )}
       </Popover>

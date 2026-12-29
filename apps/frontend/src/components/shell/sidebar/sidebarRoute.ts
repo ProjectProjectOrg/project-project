@@ -113,14 +113,6 @@ export const PROJECT_PAGE_PATHS = {
   settings: "/settings/orgs/$orgSlug/projects/$slug"
 } as const satisfies Record<ProjectPage, string>
 
-export type ProjectNavActive =
-  | "backlog"
-  | "sprints"
-  | "current"
-  | "docs"
-  | "about"
-  | null
-
 export function projectNavActive(
   route: ProjectRoute,
   activeSprintId: string | null,
