@@ -1,17 +1,12 @@
-import { useAtomValue } from "@effect/atom-react"
 import { Button } from "@pp/ui/button"
-import { Database } from "@pp/ui/icons"
 import { transitions } from "@pp/ui/lib/springs"
 import { cn } from "@pp/ui/lib/utils"
 import { SegmentedTabs } from "@pp/ui/segmented-tabs"
-import { Link } from "@tanstack/react-router"
 import { m as motion, useReducedMotion } from "motion/react"
 
-import { AsyncView } from "@/components/shell/AsyncView"
-import { orgStorage, storageRequest } from "@/features/projects/atoms/storage"
 import { StepHeading } from "@/features/projects/components/appearance/AppearanceCard"
 import { ProjectImagePicker } from "@/features/projects/components/appearance/ProjectImagePicker"
-import { useProjectRoute } from "@/features/projects/hooks/useProject"
+import { ProjectImageStorageGate } from "@/features/projects/components/appearance/ProjectImageStorageGate"
 import { bannerPresets } from "@/features/projects/lib/bannerPresets"
 import { m } from "@/paraglide/messages"
 
@@ -32,8 +27,6 @@ export function BannerSourceStep({
   onPickPreset: () => void
   rejected: boolean
 }) {
-  const { orgSlug } = useProjectRoute()
-  const storage = useAtomValue(orgStorage(storageRequest(orgSlug)))
   const reduce = useReducedMotion() ?? false
   const shared = reduce ? { duration: 0 } : transitions.morph
 
@@ -74,50 +67,16 @@ export function BannerSourceStep({
           <group.Subscribe selector={(state) => state.values}>
             {(source) =>
               source.kind === "upload" ? (
-                <AsyncView
-                  result={storage}
-                  contained
-                  onInitial={() => (
-                    <div
-                      aria-busy="true"
-                      className="h-32 animate-pulse rounded-md bg-muted"
-                    />
-                  )}
-                  onSuccess={({ value }) =>
-                    value.status !== "active" ? (
-                      <div className="flex gap-3 rounded-md surface-muted p-3">
-                        <Database
-                          className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-                          strokeWidth={1.75}
-                        />
-                        <div className="flex flex-col items-start gap-2">
-                          <span className="text-body font-semibold">
-                            {m.project_banner_settings_storage_required()}
-                          </span>
-                          <Button
-                            variant="tertiary"
-                            size="sm"
-                            render={
-                              <Link
-                                to="/settings/orgs/$orgSlug/integrations/storage"
-                                params={{ orgSlug }}
-                              />
-                            }
-                          >
-                            {m.project_icon_storage_action()}
-                          </Button>
-                        </div>
-                      </div>
-                    ) : (
-                      <ProjectImagePicker
-                        accept="image/png,image/jpeg,image/webp,image/avif,image/gif"
-                        onPick={(file) => {
-                          if (onPickFile(file)) void group.handleSubmit()
-                        }}
-                      />
-                    )
-                  }
-                />
+                <ProjectImageStorageGate
+                  title={m.project_banner_settings_storage_required()}
+                >
+                  <ProjectImagePicker
+                    accept="image/png,image/jpeg,image/webp,image/avif,image/gif"
+                    onPick={(file) => {
+                      if (onPickFile(file)) void group.handleSubmit()
+                    }}
+                  />
+                </ProjectImageStorageGate>
               ) : (
                 <div
                   role="group"

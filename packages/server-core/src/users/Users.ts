@@ -45,8 +45,7 @@ const make = Effect.gen(function* () {
       .findFirst({
         columns: summaryColumns,
         where: {
-          RAW: (table, _operators) =>
-            _operators.eq(table.email, email.toLowerCase())
+          email: email.toLowerCase()
         }
       })
       .pipe(Effect.orDie)
@@ -61,7 +60,7 @@ const make = Effect.gen(function* () {
       .findMany({
         columns: summaryColumns,
         where: {
-          RAW: (table, _operators) => _operators.inArray(table.id, [...ids])
+          id: { in: [...ids] }
         }
       })
       .pipe(Effect.orDie)
@@ -76,7 +75,7 @@ const make = Effect.gen(function* () {
       .findMany({
         columns: { ...summaryColumns, createdAt: true },
         where: {
-          RAW: (table, _operators) => _operators.inArray(table.id, [...ids])
+          id: { in: [...ids] }
         }
       })
       .pipe(Effect.orDie)

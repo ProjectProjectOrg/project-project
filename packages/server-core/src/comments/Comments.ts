@@ -346,11 +346,8 @@ const make = Effect.gen(function* () {
           : db.query.commentIndex
               .findMany({
                 where: {
-                  RAW: (table, _operators) =>
-                    _operators.and(
-                      _operators.eq(table.projectId, projectId),
-                      _operators.inArray(table.ticketId, [...ticketIds])
-                    )!
+                  projectId,
+                  ticketId: { in: [...ticketIds] }
                 },
                 orderBy: (c, { asc }) => [asc(c.createdAt)]
               })
@@ -625,12 +622,9 @@ const make = Effect.gen(function* () {
       const row = yield* db.query.commentIndex
         .findFirst({
           where: {
-            RAW: (table, _operators) =>
-              _operators.and(
-                _operators.eq(table.id, commentId),
-                _operators.eq(table.projectId, scope.projectId),
-                _operators.eq(table.ticketId, ticketId)
-              )!
+            id: commentId,
+            projectId: scope.projectId,
+            ticketId
           }
         })
         .pipe(Effect.orDie)

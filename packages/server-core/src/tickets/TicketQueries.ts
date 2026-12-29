@@ -79,8 +79,7 @@ import {
   matchText,
   rawTextFilter,
   searchWords,
-  tryParseTicketTextFast,
-  type TextMatch
+  tryParseTicketTextFast
 } from "../search/textMatch"
 import * as Users from "../users/Users"
 import { compareByRank } from "./ranks"
@@ -669,10 +668,6 @@ const make = Effect.gen(function* () {
   const TEXT_SEARCH_DEFAULT_LIMIT = 20
   const ticketIdCollator = new Intl.Collator(undefined, { numeric: true })
 
-  type RankedTextMatch = Readonly<
-    TicketTitle & { match: TextMatch; position: number }
-  >
-
   const textSearch = Effect.fn("TicketQueries.textSearch")(function* (
     options: TicketTextSearchQuery
   ) {
@@ -684,7 +679,6 @@ const make = Effect.gen(function* () {
       { concurrency: 2 }
     )
     const limit = options.limit ?? TEXT_SEARCH_DEFAULT_LIMIT
-    const top: Array<RankedTextMatch> = []
     const skipped = new Set(archived)
     const positions = new Map(ids.map((id, position) => [id, position]))
     const mayMatch = rawTextFilter(words)
@@ -730,23 +724,14 @@ const make = Effect.gen(function* () {
           : { id, title, status, type, match, position: positions.get(id) ?? 0 }
       }
     )
-    for (const hit of hits) {
-      let low = 0
-      let high = top.length
-      while (low < high) {
-        const middle = (low + high) >>> 1
-        const candidate = top[middle]
-        const order =
-          candidate.match.score - hit.match.score ||
-          ticketIdCollator.compare(candidate.id, hit.id) ||
-          hit.position - candidate.position
-        if (order < 0) high = middle
-        else low = middle + 1
-      }
-      if (low >= limit) continue
-      top.splice(low, 0, hit)
-      if (top.length > limit) top.pop()
-    }
+    const top = hits
+      .toSorted(
+        (left, right) =>
+          right.match.score - left.match.score ||
+          ticketIdCollator.compare(right.id, left.id) ||
+          left.position - right.position
+      )
+      .slice(0, limit)
     const authorIds = top.flatMap(({ match }) =>
       match.where === "comment" && match.author.kind === "user"
         ? [match.author.userId]

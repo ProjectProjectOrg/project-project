@@ -198,12 +198,9 @@ const make = Effect.gen(function* () {
       .findFirst({
         columns: { config: true },
         where: {
-          RAW: (table, _operators) =>
-            _operators.and(
-              _operators.eq(table.organizationId, organizationId),
-              _operators.eq(table.provider, "everhour"),
-              _operators.inArray(table.status, ["active", "broken"])
-            )!
+          organizationId,
+          provider: "everhour",
+          status: { in: ["active", "broken"] }
         }
       })
       .pipe(
@@ -224,7 +221,7 @@ const make = Effect.gen(function* () {
       .findFirst({
         columns: { everhourUserId: true },
         where: {
-          RAW: (table, _operators) => _operators.eq(table.userId, userId)
+          userId
         }
       })
       .pipe(
@@ -242,12 +239,9 @@ const make = Effect.gen(function* () {
       const row = yield* db.query.everhourWorkTypeTaskLink
         .findFirst({
           where: {
-            RAW: (table, _operators) =>
-              _operators.and(
-                _operators.eq(table.projectIntegrationLinkId, linkId),
-                _operators.eq(table.groupId, groupId),
-                _operators.eq(table.workTypeKey, workTypeKey)
-              )!
+            projectIntegrationLinkId: linkId,
+            groupId,
+            workTypeKey
           }
         })
         .pipe(Effect.orDie)
@@ -304,14 +298,8 @@ const make = Effect.gen(function* () {
       const known = yield* db.query.everhourTimeAttribution
         .findMany({
           where: {
-            RAW: (table, _operators) =>
-              _operators.and(
-                _operators.eq(
-                  table.projectIntegrationLinkId,
-                  projectIntegrationLinkId
-                ),
-                _operators.eq(table.everhourTimeId, record.id)
-              )!
+            projectIntegrationLinkId,
+            everhourTimeId: record.id
           }
         })
         .pipe(Effect.orDie)
@@ -367,8 +355,7 @@ const make = Effect.gen(function* () {
     db.query.everhourActiveTimer
       .findFirst({
         where: {
-          RAW: (table, _operators) =>
-            _operators.eq(table.everhourUserId, everhourUserId)
+          everhourUserId
         }
       })
       .pipe(Effect.orDie)
@@ -416,8 +403,7 @@ const make = Effect.gen(function* () {
         .findFirst({
           columns: { organizationId: true, projectId: true },
           where: {
-            RAW: (table, _operators) =>
-              _operators.eq(table.id, row.projectIntegrationLinkId)
+            id: row.projectIntegrationLinkId
           }
         })
         .pipe(Effect.orDie)
@@ -756,15 +742,9 @@ const make = Effect.gen(function* () {
         ? yield* db.query.everhourActiveTimer
             .findFirst({
               where: {
-                RAW: (table, _operators) =>
-                  _operators.and(
-                    _operators.eq(
-                      table.projectIntegrationLinkId,
-                      projectIntegrationLinkId
-                    ),
-                    _operators.eq(table.everhourUserId, recordUserId),
-                    _operators.eq(table.everhourTaskId, recordTaskId)
-                  )!
+                projectIntegrationLinkId,
+                everhourUserId: recordUserId,
+                everhourTaskId: recordTaskId
               }
             })
             .pipe(Effect.orDie)
