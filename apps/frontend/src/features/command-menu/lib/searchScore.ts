@@ -8,7 +8,7 @@ export type Searchable = Readonly<{
 }>
 
 const WORD_CHAR = /[\p{L}\p{N}]/u
-const SHAPE_CACHE_LIMIT = 4000
+const SHAPE_CACHE_LIMIT = 20000
 
 const isWordStart = (text: string, index: number) =>
   index === 0 || !WORD_CHAR.test(text[index - 1] ?? "")
