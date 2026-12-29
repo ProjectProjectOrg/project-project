@@ -82,10 +82,6 @@ type FakeIndexShape = TicketIndex.TicketIndex["Service"] &
 
 const makeFakeIndex = (overrides: Partial<FakeIndexShape> = {}) => {
   const shape: FakeIndexShape = {
-    assignedTo: () => Effect.succeed([]),
-    touchedBy: () => Effect.succeed([]),
-    countAssignedByStatus: () => Effect.succeed([]),
-    assignedPerProject: () => Effect.succeed([]),
     projectFor: () =>
       Effect.die(new Error("unexpected TicketIndex.projectFor call")),
     list: () => Effect.succeed([]),
@@ -100,7 +96,6 @@ const makeFakeIndex = (overrides: Partial<FakeIndexShape> = {}) => {
     topRank: () => Effect.succeed(null),
     rankGap: () => Effect.succeed(null),
     count: () => Effect.succeed({ total: 0, byStatus: {} }),
-    listIds: () => Effect.succeed([]),
     sprintTickets: () => Effect.succeed([]),
     existingIds: () => Effect.succeed(new Set()),
     mentionableIds: () => Effect.succeed(new Set()),
@@ -117,13 +112,11 @@ const makeFakeIndex = (overrides: Partial<FakeIndexShape> = {}) => {
     findMergesAwaiting: () => Effect.succeed([]),
     isRepositoryBranchAttached: () => Effect.succeed(false),
     getBranchDeletedAt: () => Effect.succeed(null),
-    upsertTicket: () => Effect.void,
     markBranchStale: () => Effect.succeed([]),
     clearBranchStale: () => Effect.void,
     relationsOf: () => Effect.succeed(EMPTY_TICKET_RELATIONS),
     relationsOfMany: () => Effect.succeed(new Map()),
     relationEdges: () => Effect.succeed([]),
-    deleteTicket: () => Effect.void,
     ...overrides
   }
   return { shape }

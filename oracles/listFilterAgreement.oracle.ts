@@ -488,9 +488,10 @@ const observeQuery = async (history: History) => {
     throw new Error(
       "set PROJECTPROJECT_TEST_DATABASE_URL to a migrated database"
     )
-  const [testing, TicketIndex] = await Promise.all([
+  const [testing, TicketIndex, TicketIndexWriter] = await Promise.all([
     import("../packages/core/src/tickets/testing"),
-    import("../packages/core/src/tickets/TicketIndex")
+    import("../packages/core/src/tickets/TicketIndex"),
+    import("../packages/core/src/tickets/TicketIndexWriter")
   ])
   const run = await runtime
   const stamp = `${Math.floor(performance.timeOrigin)}${histories++}`
@@ -521,6 +522,7 @@ const observeQuery = async (history: History) => {
     return await run.runPromise(
       Effect.gen(function* () {
         const index = yield* TicketIndex.TicketIndex
+        const writer = yield* TicketIndexWriter.TicketIndexWriter
         const project = yield* index.projectFor(org, org)
         for (const id of IDS) {
           const t = history.tickets[id]
@@ -561,7 +563,7 @@ const observeQuery = async (history: History) => {
               ...document,
               blockedBy: [testing.ticketId(t.blockedBy)]
             }
-          yield* index.upsertTicket(project, document)
+          yield* writer.upsertTicket(project, document)
         }
         const listed = yield* index.query(project, filter, {
           viewerId: "viewer",

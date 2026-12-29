@@ -17,6 +17,7 @@ import * as TicketIndexServices from "@pp/core/tickets/indexLayer"
 import { FakeTicketPublishing } from "@pp/core/tickets/testing"
 import * as TicketDocs from "@pp/core/tickets/TicketDocs"
 import * as TicketIndex from "@pp/core/tickets/TicketIndex"
+import * as TicketIndexWriter from "@pp/core/tickets/TicketIndexWriter"
 import { DbLive, pgTypes } from "@pp/db"
 import { EverhourApiKeys } from "@pp/integration-everhour/ApiKeys"
 import { EverhourHost } from "@pp/integration-everhour/Host"
@@ -193,7 +194,8 @@ describe.skipIf(!databaseUrl)("Everhour backend composition", () => {
             ""
           )
           const ticketIndex = yield* TicketIndex.TicketIndex
-          yield* ticketIndex.upsertTicket(
+          const writer = yield* TicketIndexWriter.TicketIndexWriter
+          yield* writer.upsertTicket(
             yield* ticketIndex.projectFor(orgId, "project"),
             yield* (yield* TicketDocs.TicketDocs).read(orgId, "project", "T-1")
           )

@@ -62,10 +62,12 @@ import * as Projects from "../projects/Projects"
 import type { SubscriptionIntent } from "../subscriptions/intents"
 import * as Users from "../users/Users"
 import * as TicketServices from "./layer"
+import * as MyTickets from "./MyTickets"
 import * as TicketCommands from "./TicketCommands"
 import * as TicketDocs from "./TicketDocs"
 import * as TicketDocumentLock from "./ticketDocumentLock"
 import * as TicketIndex from "./TicketIndex"
+import * as TicketIndexWriter from "./TicketIndexWriter"
 import * as TicketQueries from "./TicketQueries"
 
 const decodeProjectKey = Schema.decodeUnknownSync(ProjectKey)
@@ -174,13 +176,17 @@ const MarkdownWithFailingWrites = Layer.effect(
   })
 ).pipe(Layer.provide(Markdown.layer))
 
+const FakeTicketIndexWriter = Layer.succeed(
+  TicketIndexWriter.TicketIndexWriter,
+  {
+    upsertTicket: () => Effect.void,
+    deleteTicket: () => Effect.void
+  }
+)
+
 const FakeTicketIndex = Layer.sync(TicketIndex.TicketIndex, () => {
   let reserved = 0
   return {
-    assignedTo: () => Effect.succeed([]),
-    touchedBy: () => Effect.succeed([]),
-    countAssignedByStatus: () => Effect.succeed([]),
-    assignedPerProject: () => Effect.succeed([]),
     projectFor: () => Effect.succeed(ticketIndexProject),
     list: () => Effect.succeed([]),
     detailMeta: () => Effect.succeed(new Map()),
@@ -194,7 +200,6 @@ const FakeTicketIndex = Layer.sync(TicketIndex.TicketIndex, () => {
     topRank: () => Effect.succeed(null),
     rankGap: () => Effect.succeed(null),
     count: () => Effect.succeed({ total: 0, byStatus: {} }),
-    listIds: () => Effect.succeed([]),
     sprintTickets: () => Effect.succeed([]),
     existingIds: () => Effect.succeed(new Set()),
     mentionableIds: () => Effect.succeed(new Set()),
@@ -205,11 +210,9 @@ const FakeTicketIndex = Layer.sync(TicketIndex.TicketIndex, () => {
     tagUsageCounts: () => Effect.succeed({}),
     findTicketIdsByTag: () => Effect.succeed([]),
     findTicketIdsByStatus: () => Effect.succeed([]),
-    upsertTicket: () => Effect.void,
     relationsOf: () => Effect.succeed(EMPTY_TICKET_RELATIONS),
     relationsOfMany: () => Effect.succeed(new Map()),
-    relationEdges: () => Effect.succeed([]),
-    deleteTicket: () => Effect.void
+    relationEdges: () => Effect.succeed([])
   } satisfies TicketIndex.TicketIndex["Service"]
 })
 
@@ -325,7 +328,14 @@ const TestLayer = Layer.unwrap(
         Layer.provide(FakeGroups),
         Layer.provide(FakeUsers),
         Layer.provide(FakeGitHub),
-        Layer.provide(Layer.mergeAll(FakeTicketIndex, FakeTicketBranchIndex)),
+        Layer.provide(
+          Layer.mergeAll(
+            FakeTicketIndex,
+            FakeTicketIndexWriter,
+            Layer.mock(MyTickets.MyTickets, {}),
+            FakeTicketBranchIndex
+          )
+        ),
         Layer.provide(
           Layer.mergeAll(
             FakeDb,

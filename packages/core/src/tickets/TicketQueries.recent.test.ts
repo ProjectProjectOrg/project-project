@@ -10,7 +10,7 @@ import * as Schema from "effect/Schema"
 import { describe, expect, it } from "vitest"
 
 import { testUser } from "../access/testing"
-import type { TicketIndexTouchedEvent } from "./TicketIndex"
+import type { TouchedEvent } from "./MyTickets"
 import { recentActivityOf } from "./TicketQueries"
 
 const at = (iso: string) => DateTime.toDate(DateTime.makeUnsafe(iso))
@@ -26,8 +26,8 @@ const touched = (
   createdBy: string,
   lastCommentAt: Date | null,
   events: Readonly<{
-    assignedEvent?: TicketIndexTouchedEvent
-    statusEvent?: TicketIndexTouchedEvent
+    assignedEvent?: TouchedEvent
+    statusEvent?: TouchedEvent
   }> = {}
 ) =>
   ({
@@ -37,20 +37,14 @@ const touched = (
     entry: { createdBy, createdAt: earlier }
   }) satisfies Parameters<typeof recentActivityOf>[0]
 
-const assignedBy = (
-  actor: TicketIndexTouchedEvent["actor"],
-  occurredAt: Date
-) =>
+const assignedBy = (actor: TouchedEvent["actor"], occurredAt: Date) =>
   ({
     occurredAt,
     actor,
     change: { kind: "assignees_changed", added: [viewer], removed: [] }
-  }) satisfies TicketIndexTouchedEvent
+  }) satisfies TouchedEvent
 
-const movedToDone = (
-  actor: TicketIndexTouchedEvent["actor"],
-  occurredAt: Date
-) =>
+const movedToDone = (actor: TouchedEvent["actor"], occurredAt: Date) =>
   ({
     occurredAt,
     actor,
@@ -59,7 +53,7 @@ const movedToDone = (
       from: status("in_progress"),
       to: status("done")
     }
-  }) satisfies TicketIndexTouchedEvent
+  }) satisfies TouchedEvent
 
 describe("recentActivityOf", () => {
   it("prefers the viewer's latest comment when it is newer than creating", () => {
