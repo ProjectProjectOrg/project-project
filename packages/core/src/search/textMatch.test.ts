@@ -238,6 +238,8 @@ describe("rawTextFilter", () => {
     [file("Accents", "Café **crème**"), "crème"],
     [file("Accents", "Café **crème**"), "cafe creme"],
     [file("Accents", "Cafe\u0301 cr**è**me"), "café creme"],
+    [file("Empty image", "a*![](i.png)*b"), "ab"],
+    [file("Hyphen", "drag**-lïst**"), "drag-list"],
     [file("Crème brûlée", "Body"), "brulee"],
     [file("Apostrophe", "It doesn’t load"), "doesn't"],
     [file("Snake", "Call `snake_case` here"), "snake_case"],

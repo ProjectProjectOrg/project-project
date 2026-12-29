@@ -256,60 +256,22 @@ const titleIsLiteralFor = (raw: string, apostrophe: boolean) => {
   return !"!&*{[%@`".includes(start)
 }
 
-const ASCII_WORD = /^[a-z0-9]+$/
-const FOLDS_TO_ASCII = /[\u0300-\u036f\u00c0-\u024f\u1e00-\u1eff\u212a\u212b]/
+const ASCII_WORD = /^[a-z0-9-]+$/
 const MARKUP = /`|\]\(|\*\*|__/
-const INLINE_MARKUP_GLOBAL = /`|\]\(|\*\*|__/g
+const INLINE_GAP = /(?:[*_`]|!?\[|\]\([^)\n]*\)|[\u0300-\u036f])*/.source
 
-const hasAsciiSubsequence = (
-  text: string,
-  start: number,
-  end: number,
-  lowerWord: string
-) => {
-  let wi = 0
-  const wlen = lowerWord.length
-  let target = lowerWord.charCodeAt(0)
-  for (let i = start; i < end; i++) {
-    let ch = text.charCodeAt(i)
-    if (ch >= 65 && ch <= 90) ch += 32
-    if (ch === target) {
-      wi++
-      if (wi === wlen) return true
-      target = lowerWord.charCodeAt(wi)
-    }
-  }
-  return false
-}
+const ACCENTED = Map.groupBy(
+  Array.from({ length: 0x2200 - 0xc0 }, (_, index) =>
+    String.fromCharCode(0xc0 + index)
+  ),
+  foldText
+)
 
-const foundInVisibleLines = (
-  raw: string,
-  missing: ReadonlyArray<Readonly<{ word: string; pattern: RegExp }>>
-) => {
-  let left = missing
-  INLINE_MARKUP_GLOBAL.lastIndex = 0
-  let match: RegExpExecArray | null
-  while ((match = INLINE_MARKUP_GLOBAL.exec(raw)) !== null) {
-    const lineStart = raw.lastIndexOf("\n", match.index) + 1
-    const newline = raw.indexOf("\n", match.index)
-    const lineEnd = newline === -1 ? raw.length : newline
-    let maybeMatches = false
-    for (const item of left) {
-      if (hasAsciiSubsequence(raw, lineStart, lineEnd, item.word)) {
-        maybeMatches = true
-        break
-      }
-    }
-    if (maybeMatches) {
-      const visible = plainLine(raw.slice(lineStart, lineEnd))
-      left = left.filter((item) => !item.pattern.test(visible))
-      if (left.length === 0) return true
-    }
-    if (newline === -1) break
-    INLINE_MARKUP_GLOBAL.lastIndex = lineEnd + 1
-  }
-  return false
-}
+const spellings = (letter: string) =>
+  `[${letter}${ACCENTED.get(letter)?.join("") ?? ""}]`
+
+const markedUpWord = (word: string) =>
+  new RegExp(Array.from(word, spellings).join(INLINE_GAP), "i")
 
 export const rawTextFilter = (terms: ReadonlyArray<string>) => {
   const words = terms.flatMap((term) => term.split(" "))
@@ -317,17 +279,11 @@ export const rawTextFilter = (terms: ReadonlyArray<string>) => {
   if (words.some((word) => word.includes("://"))) return () => true
   const apostrophe = words.some((word) => word.includes("'"))
   const patterns = words.every((word) => ASCII_WORD.test(word))
-    ? words.map((word) => ({ word, pattern: new RegExp(word, "i") }))
+    ? words.map(markedUpWord)
     : null
   return (raw: string) => {
     if (!titleIsLiteralFor(raw, apostrophe)) return true
-    if (patterns !== null) {
-      const missing = patterns.filter((item) => !item.pattern.test(raw))
-      if (missing.length === 0) return true
-      if (!FOLDS_TO_ASCII.test(raw)) {
-        return MARKUP.test(raw) && foundInVisibleLines(raw, missing)
-      }
-    }
+    if (patterns !== null) return patterns.every((word) => word.test(raw))
     const lower = foldText(raw)
     const missing = words.filter((word) => !lower.includes(word))
     if (missing.length === 0) return true
