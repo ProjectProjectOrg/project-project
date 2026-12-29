@@ -7,7 +7,8 @@ import * as Comments from "@pp/server-core/comments/Comments"
 import * as Docs from "@pp/server-core/docs/Docs"
 import * as DocRooms from "@pp/server-core/docs/rooms/DocRooms"
 import * as ProjectGitAutomation from "@pp/server-core/git/ProjectGitAutomation"
-import * as TicketGit from "@pp/server-core/git/TicketGit"
+import * as TicketBranches from "@pp/server-core/git/TicketBranches"
+import * as TicketGitSync from "@pp/server-core/git/TicketGitSync"
 import * as GroupDocs from "@pp/server-core/groups/GroupDocs"
 import * as Groups from "@pp/server-core/groups/Groups"
 import * as Inbox from "@pp/server-core/inbox/Inbox"
@@ -48,7 +49,8 @@ export const toolDependencies = [
   Projects.Projects,
   Tags.Tags,
   TicketDocs.TicketDocs,
-  TicketGit.TicketGit,
+  TicketBranches.TicketBranches,
+  TicketGitSync.TicketGitSync,
   TicketIndex.TicketIndex,
   TicketIndexMaintenance.TicketIndexMaintenance,
   TicketQueries.TicketQueries,

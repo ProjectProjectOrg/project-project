@@ -8,7 +8,8 @@ import * as Comments from "@pp/server-core/comments/Comments"
 import * as Docs from "@pp/server-core/docs/Docs"
 import * as DocRooms from "@pp/server-core/docs/rooms/DocRooms"
 import * as ProjectGitAutomation from "@pp/server-core/git/ProjectGitAutomation"
-import * as TicketGit from "@pp/server-core/git/TicketGit"
+import * as TicketBranches from "@pp/server-core/git/TicketBranches"
+import * as TicketGitSync from "@pp/server-core/git/TicketGitSync"
 import * as GroupDocs from "@pp/server-core/groups/GroupDocs"
 import * as Groups from "@pp/server-core/groups/Groups"
 import * as Inbox from "@pp/server-core/inbox/Inbox"
@@ -309,12 +310,12 @@ type GitStateInput = Readonly<{
 }>
 
 const get_git_state = (input: GitStateInput) =>
-  Effect.flatMap(TicketGit.TicketGit, (git) =>
+  Effect.flatMap(TicketGitSync.TicketGitSync, (git) =>
     git.getGitState(input.ticketId, { sync: false })
   )
 
 const sync_git_state = (input: GitStateInput) =>
-  Effect.flatMap(TicketGit.TicketGit, (git) =>
+  Effect.flatMap(TicketGitSync.TicketGitSync, (git) =>
     git.getGitState(input.ticketId, { sync: true })
   )
 
@@ -712,14 +713,14 @@ const attach_branch = (
   } & AttachBranchInput
 ) =>
   Effect.gen(function* () {
-    const git = yield* TicketGit.TicketGit
+    const branches = yield* TicketBranches.TicketBranches
     const {
       orgSlug: _orgSlug,
       projectSlug: _projectSlug,
       id,
       ...payload
     } = input
-    return yield* git.attachBranch(id, payload)
+    return yield* branches.attachBranch(id, payload)
   })
 
 type StackBranchToolInput = Readonly<{
@@ -730,13 +731,13 @@ type StackBranchToolInput = Readonly<{
   AttachBranchInput
 
 const stack_branch = (input: StackBranchToolInput) =>
-  Effect.flatMap(TicketGit.TicketGit, (git) =>
-    git.stackBranch(input.id, { name: input.name })
+  Effect.flatMap(TicketBranches.TicketBranches, (branches) =>
+    branches.stackBranch(input.id, { name: input.name })
   )
 
 const unstack_branch = (input: StackBranchToolInput) =>
-  Effect.flatMap(TicketGit.TicketGit, (git) =>
-    git.unstackBranch(input.id, { name: input.name })
+  Effect.flatMap(TicketBranches.TicketBranches, (branches) =>
+    branches.unstackBranch(input.id, { name: input.name })
   )
 
 const create_sprint = (

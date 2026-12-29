@@ -16,7 +16,8 @@ import * as Comments from "@pp/server-core/comments/Comments"
 import * as Figma from "@pp/server-core/figma/Figma"
 import * as FigmaIntegrations from "@pp/server-core/figma/FigmaIntegrations"
 import * as FigmaLinks from "@pp/server-core/figma/FigmaLinks"
-import * as TicketGit from "@pp/server-core/git/TicketGit"
+import * as TicketBranches from "@pp/server-core/git/TicketBranches"
+import * as TicketGitSync from "@pp/server-core/git/TicketGitSync"
 import * as GitHub from "@pp/server-core/github/GitHub"
 import * as BannerPlaceholders from "@pp/server-core/projects/BannerPlaceholders"
 import { FinishedStatuses } from "@pp/server-core/projects/FinishedStatuses"
@@ -132,7 +133,8 @@ describe.skipIf(!databaseUrl)("published project visibility", () => {
             TicketDescriptionHistory.TicketDescriptionHistory,
             history
           ),
-          Layer.mock(TicketGit.TicketGit, {}),
+          Layer.mock(TicketBranches.TicketBranches, {}),
+          Layer.mock(TicketGitSync.TicketGitSync, {}),
           Layer.mock(TicketQueries.TicketQueries, {}),
           Layer.mock(TicketSubscriptions.TicketSubscriptions, {}),
           Layer.mock(TicketEvents, {}),

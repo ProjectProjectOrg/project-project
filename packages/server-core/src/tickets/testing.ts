@@ -1205,3 +1205,50 @@ export const permissionFixture = () => {
 
 export const as = (scope: ProjectScope["Service"]) =>
   Effect.provideService(ProjectScope, scope)
+
+export const mergedPullRequest = (
+  baseRefName: string,
+  stackBaseRefName: string | null = null
+) => ({
+  headRefName: "feat/T-1",
+  baseRefName,
+  stackBaseRefName,
+  state: "merged" as const,
+  draft: false,
+  number: 42,
+  url: "https://github.com/acme/app/pull/42",
+  title: "Merged",
+  mergedAt: null,
+  checks: "passing" as const
+})
+
+export const stackLayer = (
+  docs: ReturnType<typeof makeFakeTicketDocs>,
+  github: Partial<GitHub.GitHub["Service"]> = {}
+) =>
+  makeTicketsLayer("T", docs.layer, {
+    projects: makeFakeProjects("T"),
+    projectGithub: makeFakeProjectGithub({
+      integration: () => Effect.succeed(githubIntegration)
+    }),
+    ticketIndex: makeFakeTicketIndex(docs.documents),
+    github: makeFakeGitHub({
+      branchExistsInstallation: (_installation, _owner, _repo, branch) =>
+        Effect.succeed(branch !== "missing"),
+      fetchInstallationProjectStates: () =>
+        Effect.succeed({
+          defaultBranch: "main",
+          mergedPrsByBranch: new Map(),
+          openPullRequestText: new Map(),
+          fetchedAt: isoDate("2026-04-01T00:00:00Z"),
+          existingBranches: new Set(),
+          prByBranch: new Map()
+        }),
+      ...github
+    })
+  })
+
+export const twoRepositories = makeFakeProjectGithub({
+  integrations: () =>
+    Effect.succeed([githubIntegration, secondGithubIntegration])
+})

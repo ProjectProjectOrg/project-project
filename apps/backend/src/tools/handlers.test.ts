@@ -20,7 +20,8 @@ import * as Docs from "@pp/server-core/docs/Docs"
 import { type DocSpace, spaceRef } from "@pp/server-core/docs/docSpace"
 import * as DocRooms from "@pp/server-core/docs/rooms/DocRooms"
 import * as ProjectGitAutomation from "@pp/server-core/git/ProjectGitAutomation"
-import * as TicketGit from "@pp/server-core/git/TicketGit"
+import * as TicketBranches from "@pp/server-core/git/TicketBranches"
+import * as TicketGitSync from "@pp/server-core/git/TicketGitSync"
 import * as GroupDocs from "@pp/server-core/groups/GroupDocs"
 import * as Groups from "@pp/server-core/groups/Groups"
 import * as Inbox from "@pp/server-core/inbox/Inbox"
@@ -153,7 +154,8 @@ const capturedListQueries: Array<TicketListQuery> = []
 const TicketsStub = Layer.mergeAll(
   Layer.mock(TicketCommands.TicketCommands, {}),
   Layer.mock(TicketMoves.TicketMoves, {}),
-  Layer.mock(TicketGit.TicketGit, {}),
+  Layer.mock(TicketBranches.TicketBranches, {}),
+  Layer.mock(TicketGitSync.TicketGitSync, {}),
   Layer.mock(TicketQueries.TicketQueries, {
     list: (query: TicketListQuery, limit?: number) => {
       capturedListLimits.push(limit)
@@ -858,7 +860,8 @@ describe("MCP handlers → write tools", () => {
       archive: () =>
         Effect.fail(new TicketArchiveConflict({ kind: "already_archived" }))
     }),
-    Layer.mock(TicketGit.TicketGit, {}),
+    Layer.mock(TicketBranches.TicketBranches, {}),
+    Layer.mock(TicketGitSync.TicketGitSync, {}),
     Layer.mock(TicketQueries.TicketQueries, {
       get: (_id) =>
         Effect.succeed({
@@ -1152,7 +1155,8 @@ describe("MCP handlers → ticket types and edits", () => {
         })
       }
     }),
-    Layer.mock(TicketGit.TicketGit, {}),
+    Layer.mock(TicketBranches.TicketBranches, {}),
+    Layer.mock(TicketGitSync.TicketGitSync, {}),
     Layer.mock(TicketQueries.TicketQueries, {
       get: (_id) => {
         const body = state.currentBody
@@ -1337,7 +1341,8 @@ describe("MCP handlers → ticket types and edits", () => {
             })
           }
         }),
-        Layer.mock(TicketGit.TicketGit, {}),
+        Layer.mock(TicketBranches.TicketBranches, {}),
+        Layer.mock(TicketGitSync.TicketGitSync, {}),
         Layer.mock(TicketQueries.TicketQueries, {})
       )
       return Effect.gen(function* () {
@@ -1365,7 +1370,8 @@ const groupToolsLayer = (groupsLayer: Layer.Layer<Groups.Groups>) =>
     Layer.mergeAll(
       Layer.mock(TicketCommands.TicketCommands, {}),
       Layer.mock(TicketMoves.TicketMoves, {}),
-      Layer.mock(TicketGit.TicketGit, {}),
+      Layer.mock(TicketBranches.TicketBranches, {}),
+      Layer.mock(TicketGitSync.TicketGitSync, {}),
       Layer.mock(TicketQueries.TicketQueries, {})
     ),
     groupsLayer

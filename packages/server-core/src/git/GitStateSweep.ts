@@ -8,7 +8,7 @@ import * as Schedule from "effect/Schedule"
 
 import * as GitSyncSchedule from "./GitSyncSchedule"
 import * as GitTicketSchedule from "./GitTicketSchedule"
-import * as TicketGit from "./TicketGit"
+import * as TicketGitSync from "./TicketGitSync"
 
 const TICKETS_PER_SWEEP = 200
 const DISCOVERIES_PER_SWEEP = 25
@@ -44,7 +44,7 @@ const inProject = <A, E>(
 export const sweep = Effect.gen(function* () {
   const tickets = yield* GitTicketSchedule.GitTicketSchedule
   const discoveries = yield* GitSyncSchedule.GitSyncSchedule
-  const git = yield* TicketGit.TicketGit
+  const git = yield* TicketGitSync.TicketGitSync
   yield* Effect.forEach(
     yield* tickets.due(TICKETS_PER_SWEEP),
     (project) =>
