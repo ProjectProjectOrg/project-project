@@ -71,6 +71,7 @@ export function Projects() {
           onFocusChange={setCreating}
         />
         <motion.div
+          className={value.length === 0 ? "flex flex-1 flex-col" : undefined}
           animate={{ opacity: creating ? 0.35 : 1 }}
           transition={transitions.presence}
         >
@@ -91,7 +92,7 @@ export function Projects() {
   })
 
   return (
-    <PageContainer className="gap-3">
+    <PageContainer className="flex-1 gap-3">
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <PageHeader>
           <h1>{m.projects_page_title()}</h1>
@@ -164,7 +165,7 @@ function ListMessage({ children }: { children: React.ReactNode }) {
 
 function EmptyProjects({ canCreate }: Readonly<{ canCreate: boolean }>) {
   return (
-    <Empty>
+    <Empty variant="bleed" intensity="subtle">
       <EmptyHeader>
         <EmptyMedia variant="icon">
           <FolderKanban strokeWidth={1.75} />

@@ -12,7 +12,7 @@ export function LibraryEmpty({
   hint
 }: Readonly<{ caption: string; hint: string }>) {
   return (
-    <Empty>
+    <Empty variant="bleed" intensity="subtle">
       <EmptyHeader>
         <EmptyMedia variant="icon">
           <LibraryBig strokeWidth={1.75} />

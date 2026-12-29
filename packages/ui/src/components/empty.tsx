@@ -32,7 +32,7 @@ export type EmptyProps = React.ComponentProps<"div"> &
     // and a click still ripples it). Reduced motion always holds it still.
     animated?: boolean
     intensity?: EmptyIntensity
-    variant?: "dithered" | "plain"
+    variant?: "dithered" | "bleed" | "plain"
   }>
 
 // One empty state for every place: a page, a panel, a popover, ⌘K. It sizes
@@ -56,15 +56,23 @@ function Empty({
       data-intensity={intensity}
       data-variant={variant}
       className={cn(
-        "@container/empty relative grid min-h-[280px] animate-in place-items-center overflow-hidden rounded-[20px] p-4 duration-500 [corner-shape:var(--button-corner)] fade-in",
+        "@container/empty relative grid min-h-[280px] animate-in place-items-center overflow-hidden p-4 duration-500 fade-in",
         variant === "dithered" &&
-          "bg-[color-mix(in_oklch,var(--background)_82%,var(--muted)_18%)]",
+          "rounded-[20px] bg-[color-mix(in_oklch,var(--background)_82%,var(--muted)_18%)] [corner-shape:var(--button-corner)]",
+        variant === "bleed" && "-mx-(--page-gutter) -mb-(--page-gutter) flex-1",
+        variant === "plain" &&
+          "rounded-[20px] [corner-shape:var(--button-corner)]",
         className
       )}
       {...props}
     >
-      {variant === "dithered" && (
-        <div className="pointer-events-none absolute inset-0">
+      {variant !== "plain" && (
+        <div
+          className={cn(
+            "pointer-events-none absolute inset-0",
+            variant === "bleed" && "mask-t-from-80%"
+          )}
+        >
           <Dither
             disableAnimation={!animated}
             speed={animated ? 0.1 : 0}

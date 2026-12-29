@@ -1,11 +1,4 @@
 import type { DocSpaceSummary, DocSummary, DocTree } from "@pp/shared"
-import { Button } from "@pp/ui/button"
-import { Search, X } from "@pp/ui/icons"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput
-} from "@pp/ui/input-group"
 import { cn } from "@pp/ui/lib/utils"
 import { ListHoverScope, listGridClassName } from "@pp/ui/list-row"
 import { ListSectionBody, ListSectionHeader } from "@pp/ui/list-section"
@@ -15,15 +8,21 @@ import { useState, type ReactNode } from "react"
 
 import { DocRow } from "@/features/docs/components/DocRow"
 import { DocTreeList } from "@/features/docs/components/docs-tree/DocTreeList"
+import { DocSearch } from "@/features/docs/components/DocSearch"
+import { DocsFilters } from "@/features/docs/components/DocsFilters"
+import { DocsNoMatch } from "@/features/docs/components/DocsNoMatch"
+import { useDocTextSearch } from "@/features/docs/hooks/useDocTextSearch"
 import { useSpaceView } from "@/features/docs/hooks/useSpaceView"
 import { recentGroups, type Recency } from "@/features/docs/lib/docRecency"
-import { docsIn, spaceKey } from "@/features/docs/lib/docSpaces"
-import type { DocsView } from "@/features/docs/lib/docsView"
 import {
-  ancestorsOf,
-  matchingDocs,
-  withAncestors
-} from "@/features/docs/lib/docTree"
+  docsFilterCount,
+  filteredDocs,
+  searchedDocs,
+  type DocsFilter
+} from "@/features/docs/lib/docsFilter"
+import { docsIn, spaceKey } from "@/features/docs/lib/docSpaces"
+import { searchScope, type DocsView } from "@/features/docs/lib/docsView"
+import { ancestorsOf, withAncestors } from "@/features/docs/lib/docTree"
 import {
   createLocalStorageStringCodec,
   useLocalStorageState
@@ -33,6 +32,8 @@ import { m } from "@/paraglide/messages"
 const DocsLayout = Schema.Literals(["recent", "tree"])
 
 const layoutCodec = createLocalStorageStringCodec(DocsLayout)
+
+const TEXT_SEARCH = { minLength: 2, limit: 50 }
 
 const RECENCY_LABELS: Readonly<Record<Recency, () => string>> = {
   today: m.project_docs_home_today,
@@ -46,45 +47,74 @@ export function DocList({
   view,
   tree,
   spaces,
+  cards,
   now
 }: Readonly<{
   orgSlug: string
   view: DocsView
   tree: DocTree
   spaces: ReadonlyArray<DocSpaceSummary>
+  cards: ReadonlyArray<DocSummary>
   now: number
 }>) {
-  const [filter, setFilter] = useState("")
+  const [search, setSearch] = useState("")
+  const [filter, setFilter] = useState<DocsFilter>({})
   const [layout, setLayout] = useLocalStorageState(
     "projectproject:docs-layout",
     layoutCodec,
     "recent"
   )
-  const filtering = filter.trim() !== ""
-  const found = matchingDocs(tree, filter)
+  const query = search.trim()
+  const text = useDocTextSearch(orgSlug, query, {
+    ...searchScope(view),
+    ...TEXT_SEARCH
+  })
+  const filtered = docsFilterCount(filter) > 0
+  const filtering = query !== "" || filtered
+  const found = filteredDocs(searchedDocs(tree, query, text.hits), filter, {
+    now,
+    pinnedIds: new Set(cards.map((doc) => doc.id))
+  })
   const asTree = view.kind === "projects" || layout === "tree"
   const shownTree = withAncestors(tree, found)
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
-        <FilterInput filter={filter} onChange={setFilter} />
+      <div className="flex flex-wrap items-center gap-2">
+        <DocSearch value={search} onChange={setSearch} />
+        <DocsFilters
+          orgSlug={orgSlug}
+          view={view}
+          spaces={spaces}
+          filter={filter}
+          onChange={setFilter}
+        />
         {view.kind === "projects" ? null : (
-          <SegmentedTabs
-            variant="inline"
-            aria-label={m.project_docs_layout_label()}
-            items={[
-              { key: "recent", label: m.project_docs_layout_recent() },
-              { key: "tree", label: m.project_docs_layout_tree() }
-            ]}
-            value={layout}
-            onValueChange={setLayout}
-          />
+          <div className="ml-auto">
+            <SegmentedTabs
+              variant="inline"
+              aria-label={m.project_docs_layout_label()}
+              items={[
+                { key: "recent", label: m.project_docs_layout_recent() },
+                { key: "tree", label: m.project_docs_layout_tree() }
+              ]}
+              value={layout}
+              onValueChange={setLayout}
+            />
+          </div>
         )}
       </div>
-      {filtering && found.length === 0 ? (
-        <p className="px-1 text-body text-muted-foreground">
-          {m.project_docs_home_no_match()}
+      {text.failed ? (
+        <p role="alert" className="px-1 text-caption text-destructive">
+          {m.project_docs_search_failed()}
         </p>
+      ) : null}
+      {filtering && found.length === 0 && !text.pending ? (
+        <DocsNoMatch
+          query={query}
+          filtered={filtered}
+          onClearSearch={() => setSearch("")}
+          onClearFilters={() => setFilter({})}
+        />
       ) : null}
       <ListHoverScope className="flex flex-col gap-1">
         {!asTree ? (
@@ -120,37 +150,6 @@ export function DocList({
         )}
       </ListHoverScope>
     </section>
-  )
-}
-
-function FilterInput({
-  filter,
-  onChange
-}: Readonly<{ filter: string; onChange: (filter: string) => void }>) {
-  return (
-    <InputGroup className="max-w-sm">
-      <InputGroupAddon>
-        <Search className="size-4" strokeWidth={1.75} />
-      </InputGroupAddon>
-      <InputGroupInput
-        value={filter}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={m.project_docs_home_filter()}
-        aria-label={m.project_docs_home_filter()}
-      />
-      {filter ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          onClick={() => onChange("")}
-          aria-label={m.project_docs_home_clear_filter()}
-          className="shrink-0"
-        >
-          <X strokeWidth={1.75} />
-        </Button>
-      ) : null}
-    </InputGroup>
   )
 }
 

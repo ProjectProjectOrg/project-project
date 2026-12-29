@@ -117,7 +117,7 @@ function DocCard({
         meta={
           showSpace ? (
             <>
-              {space.mark}
+              <span className="flex shrink-0 self-center">{space.mark}</span>
               <span className="min-w-0 truncate">{space.label}</span>
             </>
           ) : (

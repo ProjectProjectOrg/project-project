@@ -65,7 +65,7 @@ function MyTickets({ orgSlug }: Readonly<{ orgSlug: string }>) {
   const scope = { q, finished: options.finished }
   const registry = use(RegistryContext)
   return (
-    <PageContainer className="gap-3">
+    <PageContainer className="flex-1 gap-3">
       <PageHeader>
         <h1>{m.chrome_sidebar_my_tickets()}</h1>
         <OpenSummary orgSlug={orgSlug} />
@@ -97,7 +97,7 @@ function MyTickets({ orgSlug }: Readonly<{ orgSlug: string }>) {
       </ItemList.Toolbar>
       <ProjectChipShown value={options.project}>
         <TicketListKeyboard>
-          <ListHoverScope>
+          <ListHoverScope className="flex flex-1 flex-col">
             <TicketRowControls>
               <MyTicketsSection
                 orgSlug={orgSlug}

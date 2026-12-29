@@ -142,7 +142,7 @@ export function SegmentedList({
   if (counts.total === 0 && !hasActiveFilter) {
     if (empty !== undefined) return empty
     return (
-      <Empty>
+      <Empty variant="bleed" intensity="subtle">
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <ListChecks strokeWidth={1.75} />
@@ -162,7 +162,7 @@ export function SegmentedList({
 
   if (filteredStatuses.length === 0 && hasActiveFilter) {
     return (
-      <Empty animated={false}>
+      <Empty variant="bleed" intensity="subtle" animated={false}>
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <FilterX strokeWidth={1.75} />

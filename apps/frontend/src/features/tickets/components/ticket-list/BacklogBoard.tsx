@@ -21,7 +21,7 @@ import {
 import { DitherShell } from "@pp/ui/dither-shell"
 import { HotkeysProvider } from "@tanstack/react-hotkeys"
 import { m as motion } from "motion/react"
-import { useContext, useMemo, useRef } from "react"
+import { useContext, useMemo, useRef, type ReactNode } from "react"
 
 import { AsyncView } from "@/components/shell/AsyncView"
 import {
@@ -107,7 +107,6 @@ function BacklogBoardContent({
     () => backlogRequest(orgSlug, slug, query),
     [orgSlug, slug, query]
   )
-  const ref = useRef<HTMLDivElement>(null)
   const { canMove, canDrag, canCreate, manual } = useBoardPermissions(query)
   const draft = useBoardDraft()
   const createTicket = useAtomSet(quickCreateBacklogTicket(req), {
@@ -116,8 +115,6 @@ function BacklogBoardContent({
   const filterKey = encodeTicketListQuery(query)
   const reorderMode = reorder?.reorderMode ?? false
   const dragOrder = reorder?.dragOrder ?? null
-  const { height, hasRightOverflow } = useBoardViewport(ref)
-  useBoardAutoScroll(ref, !reorderMode && canDrag)
 
   const layout = useBoardColumns("backlog")
   const collapsed = new Set(layout.collapsed)
@@ -156,83 +153,99 @@ function BacklogBoardContent({
 
   useBacklogCardDrop(req, columns, !reorderMode && canDrag, canMove, manual)
 
-  const keyboard = useBoardKeyboardNavigation(
-    ref,
-    !reorderMode && order.length > 0
-  )
+  if (order.length === 0 && layout.hidden.length > 0)
+    return <HiddenColumnsEmpty onShowAll={layout.showAll} />
 
   return (
     <HotkeysProvider scope="board">
-      <BoardKeyboardContext value={keyboard.context}>
-        <div className="relative" style={{ height: height ?? 240 }}>
-          <motion.div
-            ref={ref}
-            role={keyboard.context ? "grid" : undefined}
-            aria-label={m.tickets_board_aria_label()}
-            aria-colcount={keyboard.context ? order.length : undefined}
-            aria-rowcount={keyboard.context ? 1 : undefined}
-            onKeyDown={keyboard.onKeyDown}
-            layoutScroll={reorderMode}
-            className="h-full overflow-x-auto overscroll-x-contain"
+      <BacklogBoardGrid
+        colCount={order.length}
+        dragEnabled={!reorderMode && canDrag}
+        reorderMode={reorderMode}
+      >
+        <BoardCardSettings>
+          <BoardColumns
+            role={!reorderMode && order.length > 0 ? "row" : undefined}
+            values={order}
+            reordering={reorderMode}
+            onReorder={(next) => reorder?.setDragOrder(next)}
+            className="flex h-full gap-3"
           >
-            {order.length === 0 && layout.hidden.length > 0 ? (
-              <HiddenColumnsEmpty onShowAll={layout.showAll} />
-            ) : (
-              <BoardCardSettings>
-                <BoardColumns
-                  role={keyboard.context ? "row" : undefined}
-                  values={order}
-                  reordering={reorderMode}
-                  onReorder={(next) => reorder?.setDragOrder(next)}
-                  className="flex h-full gap-3"
-                >
-                  {columns.map((column, columnIndex) => (
-                    <BacklogColumn
-                      key={column.status}
-                      columnIndex={columnIndex}
-                      req={req}
-                      status={column.status}
-                      statuses={statuses}
-                      order={order}
-                      tickets={column.tickets}
-                      keyOf={column.keyOf}
-                      count={column.count}
-                      loadedCount={column.rows.length}
-                      nextCursor={column.nextCursor}
-                      filterKey={filterKey}
-                      members={members}
-                      canDrag={canDrag}
-                      canCreate={
-                        canCreate && (column.status === "todo" || canMove)
-                      }
-                      manual={manual}
-                      inertTicketIds={inertTicketIds}
-                      reorderMode={reorderMode}
-                      reorder={reorder}
-                      collapsed={collapsed.has(column.status)}
-                      toggleCollapsed={layout.toggleCollapsed}
-                      columnDraft={
-                        draft.draft?.status === column.status
-                          ? draft.draft
-                          : null
-                      }
-                      draftActions={draft.actions}
-                      createTicket={createTicket}
-                    />
-                  ))}
-                </BoardColumns>
-              </BoardCardSettings>
-            )}
-          </motion.div>
-          {hasRightOverflow && (
-            <div
-              aria-hidden
-              className="pointer-events-none absolute inset-y-0 right-0 z-20 w-4 bg-linear-to-l from-page to-transparent"
-            />
-          )}
-        </div>
-      </BoardKeyboardContext>
+            {columns.map((column, columnIndex) => (
+              <BacklogColumn
+                key={column.status}
+                columnIndex={columnIndex}
+                req={req}
+                status={column.status}
+                statuses={statuses}
+                order={order}
+                tickets={column.tickets}
+                keyOf={column.keyOf}
+                count={column.count}
+                loadedCount={column.rows.length}
+                nextCursor={column.nextCursor}
+                filterKey={filterKey}
+                members={members}
+                canDrag={canDrag}
+                canCreate={canCreate && (column.status === "todo" || canMove)}
+                manual={manual}
+                inertTicketIds={inertTicketIds}
+                reorderMode={reorderMode}
+                reorder={reorder}
+                collapsed={collapsed.has(column.status)}
+                toggleCollapsed={layout.toggleCollapsed}
+                columnDraft={
+                  draft.draft?.status === column.status ? draft.draft : null
+                }
+                draftActions={draft.actions}
+                createTicket={createTicket}
+              />
+            ))}
+          </BoardColumns>
+        </BoardCardSettings>
+      </BacklogBoardGrid>
     </HotkeysProvider>
+  )
+}
+
+function BacklogBoardGrid({
+  colCount,
+  dragEnabled,
+  reorderMode,
+  children
+}: Readonly<{
+  colCount: number
+  dragEnabled: boolean
+  reorderMode: boolean
+  children: ReactNode
+}>) {
+  const ref = useRef<HTMLDivElement>(null)
+  const { height, hasRightOverflow } = useBoardViewport(ref)
+  useBoardAutoScroll(ref, dragEnabled)
+  const keyboard = useBoardKeyboardNavigation(ref, !reorderMode && colCount > 0)
+  return (
+    <BoardKeyboardContext value={keyboard.context}>
+      <div className="relative" style={{ height: height ?? 240 }}>
+        <motion.div
+          ref={ref}
+          role={keyboard.context ? "grid" : undefined}
+          aria-label={m.tickets_board_aria_label()}
+          aria-colcount={keyboard.context ? colCount : undefined}
+          aria-rowcount={keyboard.context ? 1 : undefined}
+          onKeyDown={keyboard.onKeyDown}
+          layoutScroll={reorderMode}
+          className="h-full overflow-x-auto overscroll-x-contain"
+        >
+          {children}
+        </motion.div>
+        {hasRightOverflow && (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 right-0 z-20 w-4 bg-linear-to-l from-page to-transparent"
+          />
+        )}
+      </div>
+    </BoardKeyboardContext>
   )
 }
 

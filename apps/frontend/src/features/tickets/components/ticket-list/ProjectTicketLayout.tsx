@@ -120,7 +120,7 @@ export function ProjectTicketLayout({
         onQueryChange={onQueryChange}
         onQueryPrefetch={onQueryPrefetch}
       />
-      <PageContainer className="group/list gap-3">
+      <PageContainer className="group/list flex-1 gap-3">
         <ItemList.Toolbar>
           <Activity mode={visible}>
             <ProjectTicketCreator groupId={groupId} query={query} />
@@ -171,7 +171,7 @@ export function ProjectTicketLayout({
             </div>
           </Activity>
         </ItemList.Toolbar>
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-1 flex-col gap-3">
           <TicketSelectionProvider
             store={selection}
             resetKey={`${orgSlug}/${slug}:${scope}:${view}:${grouping}:${encodeTicketListQuery(query)}`}

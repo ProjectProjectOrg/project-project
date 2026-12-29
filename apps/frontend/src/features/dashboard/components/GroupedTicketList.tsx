@@ -69,7 +69,7 @@ export function DueSoonFirst({
       )}
       onInitial={() => props.loading}
       onSuccess={({ value }) => (
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-1 flex-col gap-1">
           <GroupedSections
             {...props}
             empty={null}

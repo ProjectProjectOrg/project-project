@@ -15,6 +15,7 @@ import {
 import { DocCards } from "@/features/docs/components/DocCards"
 import { DocList } from "@/features/docs/components/DocList"
 import { DocNotFound } from "@/features/docs/components/DocNotFound"
+import { DocsEmpty } from "@/features/docs/components/DocsEmpty"
 import { EmptyProjects } from "@/features/docs/components/EmptyProjects"
 import { NewPageButton } from "@/features/docs/components/NewPageButton"
 import { useSpaceView } from "@/features/docs/hooks/useSpaceView"
@@ -22,6 +23,7 @@ import {
   docsIn,
   orderedSpaces,
   sameSpace,
+  spaceKey,
   writableSpaces
 } from "@/features/docs/lib/docSpaces"
 import {
@@ -107,43 +109,61 @@ function LoadedDocs({
   const sorted = orderedSpaces(spaces, (space) => spaceView(space).label)
   const empty = tree.docs.length === 0
   const showSpace = view.kind !== "space"
-  const newPage = (
-    <NewPageButton orgSlug={orgSlug} spaces={writableSpaces(sorted)} />
+  const writable = writableSpaces(sorted)
+  const cards = cardDocs(tree, view, Result.isSuccess(pins) ? pins.value : [])
+  const header = (
+    <PageHeader>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-display font-bold">{titleOf(view)}</h1>
+        {empty ? null : <NewPageButton orgSlug={orgSlug} spaces={writable} />}
+      </div>
+      {!empty && view.kind === "space" && view.space.kind === "personal" ? (
+        <p>{m.project_docs_personal_hint()}</p>
+      ) : null}
+    </PageHeader>
   )
+  const alert =
+    notice === null ? null : (
+      <p role="alert" className="text-body text-destructive">
+        {notice}
+      </p>
+    )
+  if (empty)
+    return (
+      <div className="flex flex-1 flex-col gap-6">
+        <PageContainer width="focused">
+          {header}
+          {alert}
+        </PageContainer>
+        <DocsEmpty
+          orgSlug={orgSlug}
+          view={view}
+          spaces={sorted}
+          writable={writable}
+        />
+      </div>
+    )
   return (
     <PageContainer width="focused">
-      <PageHeader>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-display font-bold">{titleOf(view)}</h1>
-          {newPage}
-        </div>
-        {view.kind === "space" && view.space.kind === "personal" ? (
-          <p>{m.project_docs_personal_hint()}</p>
-        ) : null}
-        {empty ? <p>{m.project_docs_home_empty()}</p> : null}
-      </PageHeader>
-      {notice === null ? null : (
-        <p role="alert" className="text-body text-destructive">
-          {notice}
-        </p>
-      )}
+      {header}
+      {alert}
       <DocCards
         orgSlug={orgSlug}
-        cards={cardDocs(tree, view, Result.isSuccess(pins) ? pins.value : [])}
+        cards={cards}
         limit={cardLimit(view)}
         tree={tree}
         showSpace={showSpace}
         now={now}
       />
-      {empty ? null : (
-        <DocList
-          orgSlug={orgSlug}
-          view={view}
-          tree={tree}
-          spaces={sorted}
-          now={now}
-        />
-      )}
+      <DocList
+        key={view.kind === "space" ? spaceKey(view.space) : view.kind}
+        orgSlug={orgSlug}
+        view={view}
+        tree={tree}
+        spaces={sorted}
+        cards={cards}
+        now={now}
+      />
       {view.kind === "projects" ? (
         <EmptyProjects
           orgSlug={orgSlug}

@@ -75,7 +75,7 @@ export function MyTicketsSection({
   const preferencesKey = usePreferencesKey(orgSlug)
   useClearSelectionWhen(grouping)
   return (
-    <section className="flex flex-col gap-3">
+    <section className="flex flex-1 flex-col gap-3">
       {view === "board" ? (
         <MyTicketsBoard orgSlug={orgSlug} scope={scope} />
       ) : (
@@ -284,7 +284,7 @@ function TicketColumn({
 function EmptyTickets({ q }: Readonly<{ q?: string }>) {
   const searched = q !== undefined && q !== ""
   return (
-    <Empty intensity="subtle" animated={false} className="min-h-56">
+    <Empty variant="bleed" intensity="subtle" animated={false}>
       <EmptyHeader>
         <EmptyMedia variant="icon">
           <Inbox strokeWidth={1.75} />

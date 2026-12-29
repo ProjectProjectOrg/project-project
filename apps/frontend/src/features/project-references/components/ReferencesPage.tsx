@@ -1,5 +1,12 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@pp/ui/empty"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle
+} from "@pp/ui/empty"
+import { CircleCheck } from "@pp/ui/icons"
 
 import { AsyncView } from "@/components/shell/AsyncView"
 import { NotFoundPage } from "@/components/shell/NotFoundPage"
@@ -19,7 +26,7 @@ export function ReferencesPage() {
   const canFix = useProjectActor().call("projectReferences", "list")
 
   return (
-    <PageContainer>
+    <PageContainer className="flex-1">
       <PageHeader>
         <h1>{m.project_references_title()}</h1>
         <p>{m.project_references_description()}</p>
@@ -57,8 +64,11 @@ function ReferenceGroups({
 }>) {
   if (groups.length === 0) {
     return (
-      <Empty>
+      <Empty variant="bleed" intensity="subtle">
         <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <CircleCheck strokeWidth={1.75} />
+          </EmptyMedia>
           <EmptyTitle>{m.project_references_empty_title()}</EmptyTitle>
           <EmptyDescription>
             {m.project_references_empty_body()}

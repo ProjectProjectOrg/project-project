@@ -67,7 +67,7 @@ export function SprintsIndex() {
       onInitial={() => <OverviewSkeleton />}
       onSuccess={({ value }) =>
         value.length === 0 ? (
-          <PageContainer>
+          <PageContainer className="flex-1">
             <SprintsEmpty>
               {canPlan && <NewSprintButton variant="primary" />}
             </SprintsEmpty>

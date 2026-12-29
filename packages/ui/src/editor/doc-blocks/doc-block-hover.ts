@@ -14,6 +14,7 @@ export type HoveredBlock = Readonly<{
 const REACH = 88
 const HANDLE_HEIGHT = 24
 const HANDLE_WIDTH = 46
+const HANDLE_GAP = 4
 // A bullet or number hangs this far left of a list item's text.
 const MARKER = 22
 
@@ -51,9 +52,22 @@ function blockAt(boxes: ReadonlyArray<BlockBox>, y: number) {
   return best?.box ?? null
 }
 
+// The handle's left edge beside text at `textLeft`, moved right to stay
+// inside the page's `edge`; null where it would cover the text.
+export const handleLeft = (textLeft: number, edge: number) => {
+  const left = Math.max(textLeft - HANDLE_WIDTH - HANDLE_GAP, edge)
+  return left + HANDLE_WIDTH > textLeft ? null : left
+}
+
 // Where the handle sits for a block: on its first line, left of its text.
 function place(box: BlockBox, host: HTMLElement) {
   const rect = box.element.getBoundingClientRect()
+  const page = host.closest("[data-scroll-root]")
+  const left = handleLeft(
+    rect.left - (box.list === "marker" ? MARKER : 0),
+    page?.getBoundingClientRect().left ?? 0
+  )
+  if (left === null) return null
   const origin = host.getBoundingClientRect()
   const style = getComputedStyle(box.element)
   const line = Math.min(
@@ -73,11 +87,10 @@ function place(box: BlockBox, host: HTMLElement) {
         : rect.top +
           (Number.parseFloat(style.paddingTop) || 0) +
           (line - HANDLE_HEIGHT) / 2
-  const textLeft = rect.left - (box.list === "marker" ? MARKER : 0)
   return {
     key: box.key,
     top: top - origin.top,
-    left: textLeft - origin.left - HANDLE_WIDTH - 4
+    left: left - origin.left
   } satisfies HoveredBlock
 }
 
