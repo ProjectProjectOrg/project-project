@@ -1,3 +1,4 @@
+import * as BetterAuth from "@pp/core/auth/BetterAuth"
 import {
   member,
   oauthClient,
@@ -5,7 +6,6 @@ import {
   user,
   userSettings
 } from "@pp/db/schema"
-import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
 import {
   AvatarOption,
   DeviceSignIn,

@@ -1,4 +1,4 @@
-import { DocRoomEditor } from "@pp/server-core/docs/rooms/DocRooms"
+import { DocRoomEditor } from "@pp/core/docs/rooms/DocRooms"
 import { DocRoomEditorResponse } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"

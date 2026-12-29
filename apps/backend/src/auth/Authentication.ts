@@ -32,7 +32,7 @@
 // way is to provide `BetterAuthLive` somewhere underneath `AuthenticationLive`
 // in the `Layer.provide` chain.
 
-import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
+import * as BetterAuth from "@pp/core/auth/BetterAuth"
 import {
   ActivityActor,
   Authentication,

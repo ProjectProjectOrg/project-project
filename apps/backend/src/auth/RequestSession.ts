@@ -1,4 +1,4 @@
-import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
+import * as BetterAuth from "@pp/core/auth/BetterAuth"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { HttpServerRequest } from "effect/http"

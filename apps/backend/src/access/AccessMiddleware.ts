@@ -1,5 +1,5 @@
-import * as Access from "@pp/server-core/access/Access"
-import * as InstanceAdmins from "@pp/server-core/instance/InstanceAdmins"
+import * as Access from "@pp/core/access/Access"
+import * as InstanceAdmins from "@pp/core/instance/InstanceAdmins"
 import {
   CurrentUser,
   Forbidden,

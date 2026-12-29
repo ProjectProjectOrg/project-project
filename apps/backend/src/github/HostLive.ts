@@ -1,13 +1,13 @@
 import { Org } from "@pp/access/roles"
+import * as BetterAuth from "@pp/core/auth/BetterAuth"
+import * as GitHubTicketEvents from "@pp/core/github/GitHubTicketEvents"
+import { backfillRepositories } from "@pp/core/github/repositoryBackfill"
+import * as SecretCrypto from "@pp/core/storage/SecretCrypto"
+import * as TicketRewrites from "@pp/core/tickets/TicketRewrites"
 import { Db } from "@pp/db"
 import { publishedProject } from "@pp/db/projectVisibility"
 import { member, organization } from "@pp/db/schema"
 import { GitHubHost } from "@pp/integration-github/Host"
-import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
-import * as GitHubTicketEvents from "@pp/server-core/github/GitHubTicketEvents"
-import { backfillRepositories } from "@pp/server-core/github/repositoryBackfill"
-import * as SecretCrypto from "@pp/server-core/storage/SecretCrypto"
-import * as TicketRewrites from "@pp/server-core/tickets/TicketRewrites"
 import {
   Forbidden,
   GitHubError,

@@ -1,5 +1,5 @@
-import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
-import * as OAuthApplications from "@pp/server-core/oauth/OAuthApplications"
+import * as BetterAuth from "@pp/core/auth/BetterAuth"
+import * as OAuthApplications from "@pp/core/oauth/OAuthApplications"
 import {
   AppApi,
   CurrentUser,

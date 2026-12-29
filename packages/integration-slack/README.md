@@ -9,7 +9,7 @@ the missing Undici ping and heartbeat diagnostics APIs that caused SDK 3 to
 reconnect repeatedly ([Bun #37110](https://github.com/oven-sh/bun/issues/37110)).
 
 The package depends on `@pp/db`, `@pp/shared` and Effect, with no dependency on
-`@pp/server-core` or either application. `SlackHost` describes the PP capabilities
+`@pp/core` or either application. `SlackHost` describes the PP capabilities
 it needs: authorized ticket summaries, current sprint state and secret encryption.
 The backend supplies these through `SlackHostLive` and provisions the shared SQL
 workflow engine. `SlackServicesLive` composes the package's services;

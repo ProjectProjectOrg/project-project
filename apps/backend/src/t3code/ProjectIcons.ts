@@ -1,3 +1,4 @@
+import * as Access from "@pp/core/access/Access"
 import { Db } from "@pp/db"
 import {
   organizationGithubIntegration,
@@ -5,7 +6,6 @@ import {
   projectIntegrationLink
 } from "@pp/db/schema"
 import { GitHub } from "@pp/integration-github/GitHub"
-import * as Access from "@pp/server-core/access/Access"
 import type { CurrentUser, NotFound } from "@pp/shared"
 import { and, eq, sql } from "drizzle-orm"
 import * as Cache from "effect/Cache"

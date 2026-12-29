@@ -1,4 +1,4 @@
-import * as Inbox from "@pp/server-core/inbox/Inbox"
+import * as Inbox from "@pp/core/inbox/Inbox"
 import { AppApi, InboxEntryId } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import { HttpApiBuilder } from "effect/http-api"

@@ -5,6 +5,8 @@ import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { PgClient } from "@effect/sql-pg"
 import { it } from "@effect/vitest"
+import * as Markdown from "@pp/core/markdown/Markdown"
+import * as S3Storage from "@pp/core/storage/S3Storage"
 import { DbLive } from "@pp/db"
 import {
   JiraMigrationManifestV2,
@@ -30,8 +32,6 @@ import {
   jiraAttachmentId,
   prepareJiraPublication as prepareJiraPublicationWithFormat
 } from "@pp/integration-jira/PublicationPlan"
-import * as Markdown from "@pp/server-core/markdown/Markdown"
-import * as S3Storage from "@pp/server-core/storage/S3Storage"
 import { JiraMigrationConfiguration } from "@pp/shared"
 import { attachmentUrl, TicketId } from "@pp/shared"
 import { drizzle } from "drizzle-orm/node-postgres"

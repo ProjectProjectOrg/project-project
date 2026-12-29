@@ -1,5 +1,5 @@
-import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
-import * as FigmaIntegrations from "@pp/server-core/figma/FigmaIntegrations"
+import * as BetterAuth from "@pp/core/auth/BetterAuth"
+import * as FigmaIntegrations from "@pp/core/figma/FigmaIntegrations"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"

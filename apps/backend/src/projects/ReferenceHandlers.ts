@@ -1,4 +1,4 @@
-import * as ProjectReferences from "@pp/server-core/projects/ProjectReferences"
+import * as ProjectReferences from "@pp/core/projects/ProjectReferences"
 import { AppApi } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import { HttpApiBuilder } from "effect/http-api"

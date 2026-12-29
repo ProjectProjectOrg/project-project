@@ -1,4 +1,4 @@
-import * as ProjectImports from "@pp/server-core/projects/ProjectImports"
+import * as ProjectImports from "@pp/core/projects/ProjectImports"
 import { AppApi, ProjectImport, ProjectImportInvalid } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"

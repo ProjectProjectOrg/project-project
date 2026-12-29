@@ -1,4 +1,4 @@
-import * as Views from "@pp/server-core/views/Views"
+import * as Views from "@pp/core/views/Views"
 import { AppApi } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import { HttpApiBuilder } from "effect/http-api"

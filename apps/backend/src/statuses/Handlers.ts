@@ -1,4 +1,4 @@
-import * as ProjectStatuses from "@pp/server-core/projects/ProjectStatuses"
+import * as ProjectStatuses from "@pp/core/projects/ProjectStatuses"
 import { AppApi } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import { HttpApiBuilder } from "effect/http-api"

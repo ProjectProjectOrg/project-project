@@ -385,9 +385,9 @@
             "patterns": [
               {
                 "group": [
-                  "@pp/server-core",
-                  "@pp/server-core/**",
-                  "**/server-core/**",
+                  "@pp/core",
+                  "@pp/core/**",
+                  "**/core/src/**",
                   "**/apps/**"
                 ],
                 "message": "Integrations consume PP capabilities through their host services; the backend supplies its implementation."
@@ -398,7 +398,7 @@
       }
     },
     {
-      "files": ["packages/server-core/src/**/*.ts"],
+      "files": ["packages/core/src/**/*.ts"],
       "rules": {
         "eslint/no-restricted-imports": [
           "error",

@@ -1,4 +1,4 @@
-import * as TicketSubscriptions from "@pp/server-core/subscriptions/TicketSubscriptions"
+import * as TicketSubscriptions from "@pp/core/subscriptions/TicketSubscriptions"
 import { AppApi } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import { HttpApiBuilder } from "effect/http-api"

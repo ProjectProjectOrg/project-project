@@ -1,4 +1,4 @@
-import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
+import * as BetterAuth from "@pp/core/auth/BetterAuth"
 import {
   AppApi,
   CurrentUser,

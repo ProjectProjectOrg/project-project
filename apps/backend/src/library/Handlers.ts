@@ -1,4 +1,4 @@
-import * as Library from "@pp/server-core/library/Library"
+import * as Library from "@pp/core/library/Library"
 import { AppApi } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import { HttpApiBuilder } from "effect/http-api"

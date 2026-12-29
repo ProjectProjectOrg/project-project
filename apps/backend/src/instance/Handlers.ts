@@ -1,4 +1,4 @@
-import * as InstanceUsers from "@pp/server-core/instance/InstanceUsers"
+import * as InstanceUsers from "@pp/core/instance/InstanceUsers"
 import { AppApi, CurrentUser } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import { HttpApiBuilder } from "effect/http-api"

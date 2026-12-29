@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
+import * as BetterAuth from "@pp/core/auth/BetterAuth"
 import { Authentication } from "@pp/shared"
 import { APIError } from "better-auth/api"
 import * as DateTime from "effect/DateTime"

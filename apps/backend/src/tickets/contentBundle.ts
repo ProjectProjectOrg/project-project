@@ -1,7 +1,7 @@
-import * as TicketActivityFeed from "@pp/server-core/activity/TicketActivityFeed"
-import * as Comments from "@pp/server-core/comments/Comments"
-import * as TicketSubscriptions from "@pp/server-core/subscriptions/TicketSubscriptions"
-import * as TicketQueries from "@pp/server-core/tickets/TicketQueries"
+import * as TicketActivityFeed from "@pp/core/activity/TicketActivityFeed"
+import * as Comments from "@pp/core/comments/Comments"
+import * as TicketSubscriptions from "@pp/core/subscriptions/TicketSubscriptions"
+import * as TicketQueries from "@pp/core/tickets/TicketQueries"
 import {
   ProjectScope,
   TicketContent,

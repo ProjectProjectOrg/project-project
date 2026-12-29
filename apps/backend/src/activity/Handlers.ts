@@ -1,4 +1,4 @@
-import * as TicketActivityFeed from "@pp/server-core/activity/TicketActivityFeed"
+import * as TicketActivityFeed from "@pp/core/activity/TicketActivityFeed"
 import { AppApi } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import { HttpApiBuilder } from "effect/http-api"

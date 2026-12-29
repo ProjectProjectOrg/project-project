@@ -1,4 +1,4 @@
-import * as Access from "@pp/server-core/access/Access"
+import * as Access from "@pp/core/access/Access"
 import {
   Forbidden,
   type OrgRequirement,

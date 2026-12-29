@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { testUser } from "@pp/server-core/access/testing"
+import { testUser } from "@pp/core/access/testing"
 import { ActivityActor, CurrentUser, UserId } from "@pp/shared"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"

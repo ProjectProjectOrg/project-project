@@ -19,7 +19,7 @@ packages/
 ├── shared/                   # HttpApi contract, schemas, errors, tool catalog
 ├── access/                   # Roles and permission policies
 ├── db/                       # Drizzle schema and migrations
-├── server-core/              # Domain services
+├── core/                     # Domain services
 ├── ui/                       # Design-system primitives, theme tokens, gallery
 └── integration-*/            # github, slack, everhour, jira
 docs/                         # Architecture, deploy, integration guides, specs

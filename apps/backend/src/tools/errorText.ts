@@ -1,5 +1,5 @@
-import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
-import * as Markdown from "@pp/server-core/markdown/Markdown"
+import * as BetterAuth from "@pp/core/auth/BetterAuth"
+import * as Markdown from "@pp/core/markdown/Markdown"
 import {
   AttachmentNotUploaded,
   BranchExists,

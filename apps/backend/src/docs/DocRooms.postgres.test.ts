@@ -16,14 +16,14 @@ import {
   parseYGeneration,
   type YGeneration
 } from "@lexical/y"
+import { projectDocAccess } from "@pp/core/access/docAccess"
+import { projectScope, testUser } from "@pp/core/access/testing"
+import * as Docs from "@pp/core/docs/Docs"
+import type { DocAccess } from "@pp/core/docs/docSpace"
+import * as DocRooms from "@pp/core/docs/rooms/DocRooms"
+import * as KeyedLock from "@pp/core/locks/KeyedLock"
+import * as Markdown from "@pp/core/markdown/Markdown"
 import { DbLive, migrationsFolder } from "@pp/db"
-import { projectDocAccess } from "@pp/server-core/access/docAccess"
-import { projectScope, testUser } from "@pp/server-core/access/testing"
-import * as Docs from "@pp/server-core/docs/Docs"
-import type { DocAccess } from "@pp/server-core/docs/docSpace"
-import * as DocRooms from "@pp/server-core/docs/rooms/DocRooms"
-import * as KeyedLock from "@pp/server-core/locks/KeyedLock"
-import * as Markdown from "@pp/server-core/markdown/Markdown"
 import {
   DocRoomClientControl,
   DocRoomFrame,

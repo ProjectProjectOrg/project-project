@@ -1,5 +1,5 @@
-import * as TicketIndex from "@pp/server-core/tickets/TicketIndex"
-import * as TicketIndexMaintenance from "@pp/server-core/tickets/TicketIndexMaintenance"
+import * as TicketIndex from "@pp/core/tickets/TicketIndex"
+import * as TicketIndexMaintenance from "@pp/core/tickets/TicketIndexMaintenance"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 

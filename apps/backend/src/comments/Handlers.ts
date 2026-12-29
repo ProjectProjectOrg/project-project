@@ -1,4 +1,4 @@
-import * as Comments from "@pp/server-core/comments/Comments"
+import * as Comments from "@pp/core/comments/Comments"
 import { AppApi } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import { HttpApiBuilder } from "effect/http-api"

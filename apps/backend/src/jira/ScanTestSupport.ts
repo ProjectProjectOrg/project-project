@@ -1,3 +1,5 @@
+import * as OrgStorage from "@pp/core/storage/OrgStorage"
+import * as S3Storage from "@pp/core/storage/S3Storage"
 import * as Client from "@pp/integration-jira/Client"
 import * as Credentials from "@pp/integration-jira/Credentials"
 import { AUTOMATIC_RETRY_BUDGET } from "@pp/integration-jira/MigrationActivities"
@@ -7,8 +9,6 @@ import {
   type JiraMigrationWorkflowFailureValue
 } from "@pp/integration-jira/MigrationWorkflow"
 import * as Transport from "@pp/integration-jira/Transport"
-import * as OrgStorage from "@pp/server-core/storage/OrgStorage"
-import * as S3Storage from "@pp/server-core/storage/S3Storage"
 import { Effect, Layer, Redacted, Semaphore, Stream, Schema } from "effect"
 import { Workflow, WorkflowEngine } from "effect/workflow"
 

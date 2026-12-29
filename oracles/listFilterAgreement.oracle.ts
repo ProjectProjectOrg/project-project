@@ -458,11 +458,10 @@ const runtime = (async () => {
     import("effect/ManagedRuntime")
   ])
   const TicketIndexServices =
-    await import("../packages/server-core/src/tickets/indexLayer")
+    await import("../packages/core/src/tickets/indexLayer")
   const TicketBranchIndex =
-    await import("../packages/server-core/src/git/TicketBranchIndex")
-  const TicketDocs =
-    await import("../packages/server-core/src/tickets/TicketDocs")
+    await import("../packages/core/src/git/TicketBranchIndex")
+  const TicketDocs = await import("../packages/core/src/tickets/TicketDocs")
   const docs = Layer.succeed(TicketDocs.TicketDocs, {
     listIds: unexpected,
     read: unexpected,
@@ -490,8 +489,8 @@ const observeQuery = async (history: History) => {
       "set PROJECTPROJECT_TEST_DATABASE_URL to a migrated database"
     )
   const [testing, TicketIndex] = await Promise.all([
-    import("../packages/server-core/src/tickets/testing"),
-    import("../packages/server-core/src/tickets/TicketIndex")
+    import("../packages/core/src/tickets/testing"),
+    import("../packages/core/src/tickets/TicketIndex")
   ])
   const run = await runtime
   const stamp = `${Math.floor(performance.timeOrigin)}${histories++}`

@@ -1,6 +1,6 @@
+import * as Projects from "@pp/core/projects/Projects"
 import { T3CodeConnections } from "@pp/integration-t3code/Connections"
 import { T3CodeLaunchSettings } from "@pp/integration-t3code/LaunchSettings"
-import * as Projects from "@pp/server-core/projects/Projects"
 import { AppApi, CurrentUser, OrgScope, ProjectScope } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import { HttpApiBuilder } from "effect/http-api"

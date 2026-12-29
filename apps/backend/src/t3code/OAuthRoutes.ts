@@ -1,5 +1,5 @@
+import * as BetterAuth from "@pp/core/auth/BetterAuth"
 import { T3CodeConnections } from "@pp/integration-t3code/Connections"
-import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"

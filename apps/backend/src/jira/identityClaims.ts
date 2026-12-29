@@ -1,3 +1,4 @@
+import * as TicketRewrites from "@pp/core/tickets/TicketRewrites"
 import { Db } from "@pp/db"
 import { publishedProject } from "@pp/db/projectVisibility"
 import {
@@ -6,7 +7,6 @@ import {
   projectIndex,
   projectMember
 } from "@pp/db/schema"
-import * as TicketRewrites from "@pp/server-core/tickets/TicketRewrites"
 import { ActivityActor } from "@pp/shared"
 import { and, eq } from "drizzle-orm"
 import * as Effect from "effect/Effect"

@@ -1,4 +1,4 @@
-import * as LinkPreviews from "@pp/server-core/linkPreviews/LinkPreviews"
+import * as LinkPreviews from "@pp/core/linkPreviews/LinkPreviews"
 import { AppApi } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import { HttpApiBuilder } from "effect/http-api"

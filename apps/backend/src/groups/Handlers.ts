@@ -1,5 +1,5 @@
-import * as Groups from "@pp/server-core/groups/Groups"
-import * as TicketQueries from "@pp/server-core/tickets/TicketQueries"
+import * as Groups from "@pp/core/groups/Groups"
+import * as TicketQueries from "@pp/core/tickets/TicketQueries"
 import { AppApi } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import { HttpApiBuilder } from "effect/http-api"

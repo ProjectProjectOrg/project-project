@@ -33,7 +33,7 @@ must be https; redirects are not followed. `T3CODE_ALLOW_LOCAL_ADDRESSES` lets
 development reach a T3 Code on loopback over http.
 
 The package depends on `@pp/db`, `@pp/shared`, Effect and the MCP SDK, with no
-dependency on `@pp/server-core` or either application. `T3CodeHost` supplies
+dependency on `@pp/core` or either application. `T3CodeHost` supplies
 secret encryption, the address check and the public base URL; the backend
 provides it as `T3CodeHostLive`. HTTP handlers, the callback route and settings
 UI stay in the applications. Tables and migrations stay in `db`; contracts stay
@@ -74,6 +74,6 @@ thread runs at the approved mode; the settings page shows that limit. Filling th
 and the ticket's activity stay in the backend (`apps/backend/src/agents/AgentStarts.ts`);
 ProjectProject only starts the thread and never changes the ticket's status or
 assignees. Assigning a ticket to `agent:t3code:<memberId>` starts it the same way:
-`AgentAssignees` in `server-core` checks the change and calls the backend
+`AgentAssignees` in `core` checks the change and calls the backend
 after the write, which launches in the background with a fresh
 `clientRequestId` and records a failure as `agent_start_failed`.
