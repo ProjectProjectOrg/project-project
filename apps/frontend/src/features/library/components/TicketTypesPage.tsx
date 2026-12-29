@@ -75,7 +75,7 @@ function LibraryContent({
   const kind = tab === "types" ? "type" : "section"
   const canCreate = creatableLayers(scope.layer, permissions).length > 0
   return (
-    <div className="flex w-full flex-col gap-6">
+    <div className="flex w-full flex-1 flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         {tabs}
         {canCreate ? (

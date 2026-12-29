@@ -6,6 +6,7 @@ import type {
   DocTextHit,
   DocTree,
   MoveOrgDocInput,
+  OrgDocsSearchQuery,
   PinDocInput,
   RenameDocInput
 } from "@pp/shared"
@@ -62,10 +63,15 @@ export const orgDocsFor = Atom.family((req: OrgDocsRequest) =>
 export const idleDocs = Atom.make(AsyncResult.success<DocTree>({ docs: [] }))
 
 export const orgDocTextSearch = Atom.family(
-  (req: Readonly<{ params: OrgDocsRequest["params"]; q: string }>) =>
+  (
+    req: Readonly<{
+      params: OrgDocsRequest["params"]
+      query: OrgDocsSearchQuery
+    }>
+  ) =>
     query("docs", "orgTextSearch", {
       params: req.params,
-      query: { q: req.q },
+      query: req.query,
       reactivityKeys: [Keys.orgDocs(req.params.orgSlug)],
       timeToLive: 0
     })

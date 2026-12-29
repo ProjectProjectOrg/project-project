@@ -69,7 +69,7 @@ export function DocRow({
           />
         }
         status={
-          <span className="pointer-events-none text-muted-foreground">
+          <span className="pointer-events-none flex text-muted-foreground">
             {showSpace ? (
               space.mark
             ) : (

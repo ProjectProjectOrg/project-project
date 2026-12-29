@@ -13,7 +13,7 @@ import { m } from "@/paraglide/messages"
 
 export function SprintsEmpty({ children }: Readonly<{ children?: ReactNode }>) {
   return (
-    <Empty>
+    <Empty variant="bleed" intensity="subtle">
       <EmptyHeader>
         <EmptyMedia variant="icon">
           <CalendarRange strokeWidth={1.75} />

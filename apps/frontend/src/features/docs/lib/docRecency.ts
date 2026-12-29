@@ -9,8 +9,7 @@ const newestFirst = (a: DocSummary, b: DocSummary) =>
   (b.updatedAt?.getTime() ?? 0) - (a.updatedAt?.getTime() ?? 0) ||
   a.title.localeCompare(b.title)
 
-export const recentGroups = (
-  docs: ReadonlyArray<DocSummary>,
+export const calendarDays = (
   now: number,
   timeZone: DateTime.TimeZone = DateTime.zoneMakeLocal()
 ) => {
@@ -18,14 +17,24 @@ export const recentGroups = (
     DateTime.makeZonedUnsafe(now, { timeZone }),
     "day"
   )
-  const daysAgo = (days: number) =>
-    DateTime.toEpochMillis(DateTime.subtract(today, { days }))
+  return {
+    startOf: (daysAgo: number) =>
+      DateTime.toEpochMillis(DateTime.subtract(today, { days: daysAgo }))
+  }
+}
+
+export const recentGroups = (
+  docs: ReadonlyArray<DocSummary>,
+  now: number,
+  timeZone?: DateTime.TimeZone
+) => {
+  const days = calendarDays(now, timeZone)
   const recency = ({ updatedAt }: DocSummary) => {
     const at = updatedAt?.getTime()
     if (at === undefined) return "earlier"
-    if (at >= daysAgo(0)) return "today"
-    if (at >= daysAgo(1)) return "yesterday"
-    return at >= daysAgo(6) ? "thisWeek" : "earlier"
+    if (at >= days.startOf(0)) return "today"
+    if (at >= days.startOf(1)) return "yesterday"
+    return at >= days.startOf(6) ? "thisWeek" : "earlier"
   }
   const groups = Map.groupBy(docs.toSorted(newestFirst), recency)
   return RECENCIES.flatMap((key) => {

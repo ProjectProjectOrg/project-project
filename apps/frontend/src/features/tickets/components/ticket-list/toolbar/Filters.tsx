@@ -7,21 +7,13 @@ import {
   type TicketFilter,
   type Member
 } from "@pp/shared"
-import { Badge } from "@pp/ui/badge"
-import { CollapsingLabel } from "@pp/ui/collapsing-label"
 import {
-  DropdownMenu,
   DropdownMenuCheckboxItem,
-  DropdownMenuContent,
   DropdownMenuEmpty,
   DropdownMenuInput,
   DropdownMenuItem,
   DropdownMenuList,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger
+  DropdownMenuSeparator
 } from "@pp/ui/dropdown-menu"
 import {
   Archive,
@@ -30,34 +22,18 @@ import {
   Flag,
   Gauge,
   Layers,
-  ListFilter,
   OctagonMinus,
   Shapes,
   Tag,
   Timer,
-  UserRound,
-  X,
-  type IconType
+  UserRound
 } from "@pp/ui/icons"
 import { cn } from "@pp/ui/lib/utils"
 import { MemberAvatar } from "@pp/ui/member-avatar"
 import { menuItemMetaClass } from "@pp/ui/menu-styles"
-import { TextSwap } from "@pp/ui/text-swap"
-import {
-  ToolbarButton,
-  ToolbarClearButton,
-  ToolbarLabel
-} from "@pp/ui/toolbar-button"
 import * as DateTime from "effect/DateTime"
 import * as Result from "effect/reactivity/AsyncResult"
-import {
-  Fragment,
-  useMemo,
-  useRef,
-  useState,
-  type ComponentProps,
-  type ReactNode
-} from "react"
+import { useMemo } from "react"
 
 import { currentUserId } from "@/features/auth/atoms/auth"
 import {
@@ -94,11 +70,19 @@ import { m } from "@/paraglide/messages"
 
 import { useTicketToolbar } from "./context"
 import {
+  CheckboxOptions,
+  ClearFiltersItem,
+  FilterMenu,
+  FilterSubmenu,
+  filterText,
+  StaleOptions,
+  type CheckOption
+} from "./FilterMenu"
+import {
   activeFilterCount as countActiveFilters,
   clearedFilters,
   type FilterDimension
 } from "./model"
-import { ToolbarChevron } from "./shared"
 import { sortTagsByColor } from "./tagOrder"
 
 const TOGGLES: ReadonlySet<FilterDimension> = new Set([
@@ -120,188 +104,23 @@ export function Filters() {
   const activeFilterCount =
     countActiveFilters(value, filters) +
     (showStatus && value.status?.length ? 1 : 0)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const [anchor, setAnchor] =
-    useState<ComponentProps<typeof DropdownMenuContent>["anchor"]>()
-  const active = activeFilterCount > 0
-  const [shownCount, setShownCount] = useState(activeFilterCount)
-  if (active && activeFilterCount !== shownCount) {
-    setShownCount(activeFilterCount)
-  }
   const clearFilters = () =>
     onChange({
       ...clearedFilters(filters),
       status: showStatus ? undefined : value.status
     })
   return (
-    <DropdownMenu
-      onOpenChange={(open) => {
-        const trigger = triggerRef.current
-        if (!open || !trigger) return
-        const bounds = trigger.getBoundingClientRect()
-        setAnchor({
-          getBoundingClientRect: () => bounds,
-          contextElement: trigger
-        })
-      }}
+    <FilterMenu
+      count={activeFilterCount}
+      compact={compact}
+      onClear={clearFilters}
     >
-      <div className="group/toolbar relative flex">
-        <DropdownMenuTrigger
-          ref={triggerRef}
-          render={
-            <ToolbarButton
-              active={active}
-              aria-label={
-                active
-                  ? m.tickets_filters_active_aria_label({
-                      count: activeFilterCount
-                    })
-                  : m.tickets_filters_aria_label()
-              }
-            >
-              <ListFilter className="size-4" strokeWidth={1.75} />
-              <ToolbarLabel show={!compact}>
-                {m.tickets_filters_label()}
-              </ToolbarLabel>{" "}
-              <CollapsingLabel show={active}>
-                <Badge variant="count" active>
-                  <TextSwap speed="fast">{String(shownCount)}</TextSwap>
-                </Badge>
-              </CollapsingLabel>
-              <CollapsingLabel show={!active}>
-                <ToolbarChevron />
-              </CollapsingLabel>
-              <CollapsingLabel show={active}>
-                <span aria-hidden className="block size-5" />
-              </CollapsingLabel>
-            </ToolbarButton>
-          }
-        />
-        {active && (
-          <ToolbarClearButton
-            label={m.tickets_filters_clear_all()}
-            onClick={clearFilters}
-          />
-        )}
-      </div>
-      <DropdownMenuContent
-        anchor={anchor}
-        align="start"
-        sideOffset={6}
-        className="w-52"
-        finalFocus={false}
-      >
-        <FilterChoices active={active} clearFilters={clearFilters} />
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
-function FilterSubmenu({
-  icon: Icon,
-  label,
-  filterable = false,
-  className = "w-48",
-  children
-}: Readonly<{
-  icon: IconType
-  label: string
-  filterable?: boolean
-  className?: string
-  children: ReactNode
-}>) {
-  return (
-    <DropdownMenuSub filterable={filterable}>
-      <DropdownMenuSubTrigger>
-        <Icon className="size-4" strokeWidth={1.75} />
-        {label}
-      </DropdownMenuSubTrigger>
-      <DropdownMenuSubContent className={className}>
-        {children}
-      </DropdownMenuSubContent>
-    </DropdownMenuSub>
-  )
-}
-
-type CheckOption<A extends string> = Readonly<{
-  value: A
-  label: string
-  content: ReactNode
-  separated?: boolean
-}>
-
-const NONE_KNOWN: ReadonlyArray<string> = []
-
-function CheckboxOptions<A extends string>({
-  options,
-  selected,
-  onChange,
-  loaded = true,
-  known = NONE_KNOWN
-}: Readonly<{
-  options: ReadonlyArray<CheckOption<A>>
-  selected: ReadonlyArray<A> | undefined
-  onChange: (next: ReadonlyArray<A> | undefined) => void
-  loaded?: boolean
-  known?: ReadonlyArray<string>
-}>) {
-  const checked = new Set(selected)
-  const offered = new Set([...options.map((option) => option.value), ...known])
-  const stale = loaded
-    ? (selected ?? []).filter((value) => !offered.has(value))
-    : []
-  return (
-    <>
-      <StaleOptions
-        values={stale}
-        onRemove={(value) => onChange(toggled(selected, value))}
+      <FilterChoices
+        active={activeFilterCount > 0}
+        clearFilters={clearFilters}
       />
-      {options.map((option) => (
-        <Fragment key={option.value}>
-          <DropdownMenuCheckboxItem
-            label={option.label}
-            checked={checked.has(option.value)}
-            closeOnClick={false}
-            onCheckedChange={() => onChange(toggled(selected, option.value))}
-          >
-            {option.content}
-          </DropdownMenuCheckboxItem>
-          {option.separated && <DropdownMenuSeparator />}
-        </Fragment>
-      ))}
-    </>
+    </FilterMenu>
   )
-}
-
-const text = (label: string) => (
-  <span className="min-w-0 truncate">{label}</span>
-)
-
-function StaleOptions<A extends string>({
-  values,
-  onRemove
-}: Readonly<{
-  values: ReadonlyArray<A>
-  onRemove: (value: A) => void
-}>) {
-  return values.map((value, index) => (
-    <Fragment key={value}>
-      <DropdownMenuCheckboxItem
-        label={value}
-        checked
-        closeOnClick={false}
-        onCheckedChange={() => onRemove(value)}
-      >
-        <span className="min-w-0 truncate text-muted-foreground line-through">
-          {value}
-        </span>
-        <span data-menu-meta className={menuItemMetaClass}>
-          {m.tickets_filters_stale_value()}
-        </span>
-      </DropdownMenuCheckboxItem>
-      {index === values.length - 1 && <DropdownMenuSeparator />}
-    </Fragment>
-  ))
 }
 
 function FilterStatus({
@@ -340,7 +159,7 @@ function FilterStatus({
                   style={meta.color ? { color: meta.color } : undefined}
                   strokeWidth={1.75}
                 />
-                {text(label)}
+                {filterText(label)}
                 {counts && (
                   <span data-menu-meta className={menuItemMetaClass}>
                     {counts[status] ?? 0}
@@ -377,7 +196,7 @@ function FilterType({
             content: (
               <>
                 <TypeGlyph type={option.type} />
-                {text(label)}
+                {filterText(label)}
               </>
             )
           }
@@ -406,7 +225,7 @@ function FilterAssignee({
             content: (
               <>
                 <UserRound className="size-4" strokeWidth={1.75} />
-                {text(m.tickets_filters_assignee_mine())}
+                {filterText(m.tickets_filters_assignee_mine())}
               </>
             )
           }
@@ -415,7 +234,7 @@ function FilterAssignee({
     {
       value: "unassigned",
       label: m.tickets_filters_assignee_unassigned(),
-      content: text(m.tickets_filters_assignee_unassigned()),
+      content: filterText(m.tickets_filters_assignee_unassigned()),
       separated: members.length > 0
     },
     ...members.map((member) => ({
@@ -426,7 +245,7 @@ function FilterAssignee({
       content: (
         <>
           <MemberAvatar member={member} size={20} />
-          {text(member.name)}
+          {filterText(member.name)}
         </>
       )
     }))
@@ -473,7 +292,7 @@ function FilterEstimate({
         options={options.map((option) => ({
           value: option,
           label: estimateFilterLabel(option),
-          content: text(estimateFilterLabel(option))
+          content: filterText(estimateFilterLabel(option))
         }))}
       />
     </FilterSubmenu>
@@ -497,7 +316,7 @@ function FilterDue({
         onChange={onChange}
         options={DueFilterValue.literals.map((option) => {
           const label = DUE_FILTER_LABELS[option]()
-          return { value: option, label, content: text(label) }
+          return { value: option, label, content: filterText(label) }
         })}
       />
     </FilterSubmenu>
@@ -531,7 +350,7 @@ function FilterSprint({
           {
             value: "ungrouped",
             label: m.tickets_filters_sprint_none(),
-            content: text(m.tickets_filters_sprint_none()),
+            content: filterText(m.tickets_filters_sprint_none()),
             separated: sprintOptions.length > 0
           },
           ...sprintOptions.map((sprint) => {
@@ -546,7 +365,7 @@ function FilterSprint({
                     className={cn("size-4", meta.className)}
                     strokeWidth={1.75}
                   />
-                  {text(sprint.name)}
+                  {filterText(sprint.name)}
                 </>
               )
             }
@@ -587,13 +406,13 @@ function FilterEpic({
             {
               value: "none",
               label: m.tickets_filters_epic_none(),
-              content: text(m.tickets_filters_epic_none()),
+              content: filterText(m.tickets_filters_epic_none()),
               separated: epics.length > 0
             },
             ...epics.map((epic) => ({
               value: epic.id,
               label: `${epic.id} ${epic.title}`,
-              content: text(epic.title)
+              content: filterText(epic.title)
             }))
           ]}
         />
@@ -758,15 +577,7 @@ function FilterChoices({
           {m.tickets_filters_archived_show()}
         </DropdownMenuCheckboxItem>
       )}
-      {active && (
-        <>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={clearFilters} className="cursor-pointer">
-            <X className="size-4" strokeWidth={1.75} />
-            {m.tickets_filters_clear_all()}
-          </DropdownMenuItem>
-        </>
-      )}
+      {active && <ClearFiltersItem onClear={clearFilters} />}
       {viewActions.length > 0 && <DropdownMenuSeparator />}
       {viewActions.map(({ label, icon: Icon, run }) => (
         <DropdownMenuItem key={label} onClick={run} className="cursor-pointer">

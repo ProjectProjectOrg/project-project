@@ -60,7 +60,7 @@ import {
 | -------------- | ----------- | ----------------------------------- | ---------- |
 | `Empty`        | `intensity` | `"subtle" \| "medium" \| "strong"` | `"medium"` |
 |                | `animated`  | `boolean`                           | `true`     |
-|                | `variant`   | `"dithered" \| "plain"`            | `"dithered"` |
+|                | `variant`   | `"dithered" \| "bleed" \| "plain"` | `"dithered"` |
 | `EmptyMedia`   | `variant`   | `"default" \| "icon"`               | `"default"` |
 | `EmptyContent` | (children)  | the action: a button, or a row      |            |
 
@@ -69,6 +69,10 @@ import {
 ### One variant, tuned by intensity and motion
 
 There used to be three looks (a dithered card, a dashed inline box and a compact ⌘K box), and call sites restyled them by hand. Now there is one. What changes between places is how loud the dither's ink is (`intensity`) and whether it drifts (`animated`). The structure doesn't change.
+
+### Bleed for full-page empty states
+
+`variant="bleed"` fills the rest of the page edge-to-edge without a contained card border or tinted fill seam, fading the dither gently in from the top edge. Pair it with `intensity="subtle"` inside a `flex-1` page container for full-page empty states (Docs, Backlog, Sprints, Projects, My tickets, Library, References, Jira imports) so the empty state owns the page calmly instead of floating as a busy card.
 
 ### Plain when nothing is picked yet
 

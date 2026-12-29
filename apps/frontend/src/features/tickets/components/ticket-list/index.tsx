@@ -53,9 +53,9 @@ export function TicketList({
   ...props
 }: TicketListProps) {
   return (
-    <div className="group/list flex flex-col gap-3">
+    <div className="group/list flex flex-1 flex-col gap-3">
       {creator ?? <BacklogTicketCreator query={props.query} />}
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-1 flex-col gap-3">
         {toolbar}
         <TicketListContent
           {...props}
@@ -77,7 +77,7 @@ export function TicketListContent({
   const statusSections = <StatusSections {...props} />
   // One gliding hover across every section's rows.
   return (
-    <ListHoverScope>
+    <ListHoverScope className="flex flex-1 flex-col">
       {sections ? (
         <>
           <Activity mode={showSections ? "hidden" : "visible"}>
@@ -196,6 +196,7 @@ function StatusSections({
 
   return (
     <div
+      className="flex flex-1 flex-col"
       aria-busy={
         result.waiting || Result.isInitial(result) || !subTicketsSettled
       }

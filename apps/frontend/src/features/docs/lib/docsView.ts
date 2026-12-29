@@ -1,6 +1,12 @@
-import type { DocSpaceRef, DocSummary, DocTree, SidebarPin } from "@pp/shared"
+import type {
+  DocSpaceRef,
+  DocSummary,
+  DocTree,
+  OrgDocsQuery,
+  SidebarPin
+} from "@pp/shared"
 
-import { docsIn } from "@/features/docs/lib/docSpaces"
+import { docsIn, spaceInput } from "@/features/docs/lib/docSpaces"
 import { docPins } from "@/features/pins/lib/pins"
 
 export type DocsView =
@@ -14,6 +20,13 @@ export const docsInView = (tree: DocTree, view: DocsView) => {
   return {
     docs: tree.docs.filter((doc) => doc.space.kind === "project")
   } satisfies DocTree
+}
+
+export const searchScope = (view: DocsView) => {
+  if (view.kind === "home") return {} satisfies OrgDocsQuery
+  return (
+    view.kind === "space" ? spaceInput(view.space) : { space: "project" }
+  ) satisfies OrgDocsQuery
 }
 
 export const cardLimit = (view: DocsView) => (view.kind === "home" ? 4 : 8)

@@ -40,42 +40,51 @@ export function JiraImportsPage({ orgSlug }: Readonly<{ orgSlug: string }>) {
     AsyncResult.isSuccess(result) &&
       result.value.some((summary) => isActiveJiraImport(summary.status))
   )
+  const empty = AsyncResult.isSuccess(result) && result.value.length === 0
+  const header = (
+    <div className="flex items-end justify-between gap-4">
+      <PageHeader>
+        <h1>{m.jira_import_list_title()}</h1>
+        <p>{m.jira_import_list_description()}</p>
+      </PageHeader>
+      {empty ? null : (
+        <Button
+          leadingIcon={Plus}
+          className="shrink-0"
+          render={
+            <Link
+              to="/orgs/$orgSlug/migrations/jira/new"
+              params={{ orgSlug }}
+            />
+          }
+        >
+          {m.jira_import_action_new()}
+        </Button>
+      )}
+    </div>
+  )
   return (
     <MotionConfig reducedMotion="user">
-      <PageContainer width="focused" className="gap-8">
-        <div className="flex items-end justify-between gap-4">
-          <PageHeader>
-            <h1>{m.jira_import_list_title()}</h1>
-            <p>{m.jira_import_list_description()}</p>
-          </PageHeader>
-          <Button
-            leadingIcon={Plus}
-            className="shrink-0"
-            render={
-              <Link
-                to="/orgs/$orgSlug/migrations/jira/new"
-                params={{ orgSlug }}
-              />
-            }
-          >
-            {m.jira_import_action_new()}
-          </Button>
+      {empty ? (
+        <div className="flex flex-1 flex-col gap-8">
+          <PageContainer width="focused">{header}</PageContainer>
+          <ImportsEmpty orgSlug={orgSlug} />
         </div>
-        <AsyncView
-          result={result}
-          onInitial={() => <ListSkeleton />}
-          onFailure={(failure) => (
-            <ReadFailure failure={failure} onRetry={refresh} />
-          )}
-          onSuccess={({ value }) =>
-            value.length === 0 ? (
-              <ImportsEmpty orgSlug={orgSlug} />
-            ) : (
+      ) : (
+        <PageContainer width="focused" className="gap-8">
+          {header}
+          <AsyncView
+            result={result}
+            onInitial={() => <ListSkeleton />}
+            onFailure={(failure) => (
+              <ReadFailure failure={failure} onRetry={refresh} />
+            )}
+            onSuccess={({ value }) => (
               <ImportGroups orgSlug={orgSlug} imports={value} />
-            )
-          }
-        />
-      </PageContainer>
+            )}
+          />
+        </PageContainer>
+      )}
     </MotionConfig>
   )
 }
@@ -121,7 +130,7 @@ function ImportsEmpty({ orgSlug }: Readonly<{ orgSlug: string }>) {
     AsyncResult.isSuccess(profile) && profile.value.status === "connected"
   const newPath = `/orgs/${orgSlug}/migrations/jira/new`
   return (
-    <Empty>
+    <Empty variant="bleed" intensity="subtle">
       <EmptyHeader>
         <EmptyMedia variant="icon">
           <Import strokeWidth={1.75} />

@@ -252,6 +252,7 @@ function DocView({
     >
       <div data-doc-page className="contents">
         <TicketPageShell
+          gutter="blocks"
           back={
             <BackButton
               fallback={

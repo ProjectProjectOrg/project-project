@@ -28,7 +28,7 @@ export function SprintTicketList({
       members={members}
       sprint={sprint.id}
       empty={
-        <Empty animated={!completed}>
+        <Empty variant="bleed" intensity="subtle" animated={!completed}>
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <Icon strokeWidth={1.75} />
