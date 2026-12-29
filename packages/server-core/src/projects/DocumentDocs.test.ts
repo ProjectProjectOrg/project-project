@@ -92,6 +92,9 @@ function makeMarkdown(overrides: Partial<Markdown.Markdown["Service"]>) {
       unexpectedMarkdownCall("listLegacyTemplateFiles"),
     removeLegacyTemplatesDir: () =>
       unexpectedMarkdownCall("removeLegacyTemplatesDir"),
+    docsDir: () => unexpectedMarkdownCall("docsDir"),
+    listPersonalDocOwners: () =>
+      unexpectedMarkdownCall("listPersonalDocOwners"),
     saveDescriptionSnapshot: () =>
       unexpectedMarkdownCall("saveDescriptionSnapshot"),
     readDescriptionSnapshot: () =>

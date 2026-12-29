@@ -63,10 +63,12 @@ export const Keys = {
   sprint: (scope: string, id: GroupId) => key(`sprint/${scope}/${id}`),
   /** This project's tag definitions. */
   tags: (scope: string) => key(`tags/${scope}`),
-  /** The project's docs tree. */
-  docs: (scope: string) => key(`docs/${scope}`),
+  /** The doc spaces the viewer can open, with how many docs each holds. */
+  docSpaces: (orgSlug: string) => key(`doc-spaces/${orgSlug}`),
+  /** The docs in every space the viewer can open. */
+  orgDocs: (orgSlug: string) => key(`org-docs/${orgSlug}`),
   /** One doc's content. */
-  doc: (scope: string, id: DocId) => key(`doc/${scope}/${id}`),
+  orgDoc: (orgSlug: string, id: DocId) => key(`org-doc/${orgSlug}/${id}`),
   /** Ticket-derived tag usage in this project. */
   tagUsage: (scope: string) => key(`tag-usage/${scope}`),
   /** One organization's block and template library. */

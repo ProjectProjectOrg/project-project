@@ -108,6 +108,22 @@ pp tickets comment T-80 --body @notes.md
 pp tickets attach T-130 ./screenshot.png
 ```
 
+Docs live in your personal space, the org's general space, or a project:
+
+```sh
+pp docs spaces                                   # the spaces you can read, with their number of docs
+pp docs list                                     # your default project's docs, or every doc without one
+pp docs list --space personal                    # or general, project (every project) or all
+pp docs search "release steps" --space all
+pp docs get k3v9x2ab
+pp docs create --title "Handbook" --space general
+pp docs create --title "API notes" --project website --content @notes.md
+pp docs move k3v9x2ab --parent-id null           # to the top level of its space
+pp docs move k3v9x2ab --target-space general     # to another space; or --target-project-slug website
+```
+
+`pp docs create` uses your default project unless you pass `--space`. A doc's id is unique in the org, so `get`, `update` and `move` don't need a project.
+
 `pp tickets search` searches unarchived ticket titles, descriptions and comments and returns ranked matches with snippets. It returns up to 20 results by default (`--limit` accepts 1 to 50), without pagination. `pp tickets list --q` searches titles and ticket IDs only and supports structured filters. `pp tickets comments` reads the full discussion; `pp tickets activity` reads changes, newest first, and supports `--cursor` and `--all`. `pp tickets history` lists the revisions of a ticket's description, with edits by one person within 10 minutes as one revision; `pp tickets revision` prints the description before and after one of them.
 
 - Flags that take several values are repeated: `--status todo --status in_progress`. Yes/no flags turn off with `--no-`, as in `--no-has-branch`.

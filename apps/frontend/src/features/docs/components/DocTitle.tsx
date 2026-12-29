@@ -4,10 +4,9 @@ import * as Exit from "effect/Exit"
 import * as Schema from "effect/Schema"
 import { useContext, useEffect, useRef, useState } from "react"
 
-import { docsRequest, renameDoc } from "@/features/docs/atoms/docs"
+import { orgDocsRequest, renameOrgDoc } from "@/features/docs/atoms/docs"
 import { focusDocTitle } from "@/features/docs/atoms/focusDocTitle"
 import { caretOnLastLine } from "@/features/docs/lib/caretLine"
-import { useProjectRoute } from "@/features/projects/hooks/useProject"
 import { useFitTextarea } from "@/hooks/useFitTextarea"
 import { describeCause } from "@/lib/errorMessage"
 import { m } from "@/paraglide/messages"
@@ -15,11 +14,11 @@ import { m } from "@/paraglide/messages"
 const isDocTitle = Schema.is(Title)
 
 export function DocTitle({
-  doc,
-  canEdit
-}: Readonly<{ doc: Doc; canEdit: boolean }>) {
-  return canEdit ? (
-    <EditableTitle key={doc.title} doc={doc} />
+  orgSlug,
+  doc
+}: Readonly<{ orgSlug: string; doc: Doc }>) {
+  return doc.canWrite ? (
+    <EditableTitle key={doc.title} orgSlug={orgSlug} doc={doc} />
   ) : (
     <h1 className="min-w-0 text-display font-semibold wrap-anywhere">
       {doc.title}
@@ -27,11 +26,13 @@ export function DocTitle({
   )
 }
 
-function EditableTitle({ doc }: Readonly<{ doc: Doc }>) {
-  const { orgSlug, slug } = useProjectRoute()
+function EditableTitle({
+  orgSlug,
+  doc
+}: Readonly<{ orgSlug: string; doc: Doc }>) {
   const registry = useContext(RegistryContext)
   const rename = useAtomSet(
-    renameDoc({ req: docsRequest(orgSlug, slug), id: doc.id }),
+    renameOrgDoc({ req: orgDocsRequest(orgSlug), id: doc.id }),
     { mode: "promiseExit" }
   )
   const focusId = useAtomValue(focusDocTitle)

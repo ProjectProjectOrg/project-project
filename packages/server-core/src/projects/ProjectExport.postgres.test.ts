@@ -64,6 +64,7 @@ describe.skipIf(!databaseUrl)("ProjectExport", () => {
   const storedId = "01K00000000000000000000001"
   const missingId = "01K00000000000000000000002"
   const docImageId = "01K00000000000000000000003"
+  const orgDocImageId = "01K00000000000000000000004"
   const encoder = new TextEncoder()
   const ticket = [
     "---",
@@ -119,16 +120,24 @@ describe.skipIf(!databaseUrl)("ProjectExport", () => {
       )
     }
     await pool.query(
-      "INSERT INTO attachment_reference (attachment_id, project_id, holder_kind, holder_id) VALUES ($1, $2, 'ticket', 'EXP-1')",
+      "INSERT INTO attachment_reference (attachment_id, project_id, holder_kind, holder_id, organization_id) VALUES ($1, $2, 'ticket', 'EXP-1', (SELECT organization_id FROM project_index WHERE id = $2))",
       [storedId, projectId]
     )
     await pool.query(
-      "INSERT INTO attachment_reference (project_id, attachment_id, holder_kind, holder_id) VALUES ($1, $2, 'project_image', 'banner')",
+      "INSERT INTO attachment_reference (project_id, attachment_id, holder_kind, holder_id, organization_id) VALUES ($1, $2, 'project_image', 'banner', (SELECT organization_id FROM project_index WHERE id = $1))",
       [projectId, missingId]
     )
     await pool.query(
-      "INSERT INTO attachment_reference (attachment_id, project_id, holder_kind, holder_id) VALUES ($1, $2, 'doc', 'guide')",
+      "INSERT INTO attachment_reference (attachment_id, project_id, holder_kind, holder_id, organization_id) VALUES ($1, $2, 'doc', 'guide', (SELECT organization_id FROM project_index WHERE id = $2))",
       [docImageId, projectId]
+    )
+    await pool.query(
+      "WITH space AS (INSERT INTO doc_space (organization_id, kind) VALUES ($2, 'general') RETURNING id) INSERT INTO attachment_index (id, organization_id, org_slug, space_id, object_key, filename, content_type, byte_size, status, uploaded_by) SELECT $1, $2, $3, id, $1, 'f.png', 'image/png', 5, 'live', $4 FROM space",
+      [orgDocImageId, organizationId, orgSlug, pmId]
+    )
+    await pool.query(
+      "INSERT INTO attachment_reference (attachment_id, organization_id, project_id, holder_kind, holder_id) VALUES ($1, $2, $3, 'doc', 'guide')",
+      [orgDocImageId, organizationId, projectId]
     )
 
     const connection: S3Storage.S3Connection = {
@@ -211,7 +220,7 @@ describe.skipIf(!databaseUrl)("ProjectExport", () => {
   })
 
   it.effect(
-    "archives the manifest, markdown and stored bytes, and marks objects storage lost as missing",
+    "archives the manifest, markdown and the project's own stored bytes, and marks objects storage lost as missing",
     () =>
       Effect.gen(function* () {
         const projectExport = yield* ProjectExport.ProjectExport

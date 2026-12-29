@@ -188,7 +188,7 @@ export const commandFor = (entry: CatalogEntry) => {
     : "table"
   const shaping = shapings[entry.name]
   const inputFields = entry.fields.filter(
-    (field) => !shaping?.hides.includes(field.name)
+    (field) => !shaping?.hides?.includes(field.name)
   )
   const fields = inputFields.filter((field) => !SCOPE_FIELDS.has(field.name))
   const paginated = fields.some((field) => field.name === "cursor")
@@ -212,13 +212,17 @@ export const commandFor = (entry: CatalogEntry) => {
     Effect.gen(function* () {
       const flags = yield* root
       const server = yield* currentServer
-      const scope = yield* resolveScope(server, entry.fields)
+      const scope = yield* resolveScope(
+        server,
+        entry.fields,
+        shaping?.project?.(raw)
+      )
       const input = {
         ...(yield* toolInput(inputFields, raw, {
           orgSlug: Option.map(scope.org, (org) => org.value),
           projectSlug: Option.map(scope.project, (project) => project.value)
         })),
-        ...shaping?.build(raw)
+        ...shaping?.build?.(raw)
       }
       yield* decodeInput(input).pipe(
         Effect.mapError((error) => usage(flagPath(error.message)))
@@ -315,7 +319,11 @@ export const commandFor = (entry: CatalogEntry) => {
                 Predicate.isString(firstCursor) ? firstCursor : undefined
               ).pipe(explainDefault(scope))
             : yield* single.pipe(explainDefault(scope))
-      yield* printResult(result, flags.json, layout)
+      yield* printResult(
+        flags.json ? result : (shaping?.present?.(result) ?? result),
+        flags.json,
+        layout
+      )
     })
   ).pipe(
     Command.withDescription(entry.description),

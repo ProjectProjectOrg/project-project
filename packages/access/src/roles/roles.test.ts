@@ -55,6 +55,11 @@ const orgMatrix: ReadonlyArray<Row<Org.OrgResources, Org.OrgRoleName>> = [
     "see the org member directory",
     { member: ["read"] },
     ["owner", "admin", "member"]
+  ],
+  [
+    "read and write docs outside projects",
+    { docs: ["read", "write"] },
+    ["owner", "admin", "member"]
   ]
 ]
 

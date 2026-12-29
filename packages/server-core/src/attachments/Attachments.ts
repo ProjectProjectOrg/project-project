@@ -3,6 +3,7 @@ import { publishedProject } from "@pp/db/projectVisibility"
 import {
   attachmentIndex,
   attachmentReference,
+  docSpace,
   projectIndex
 } from "@pp/db/schema"
 import {
@@ -26,6 +27,7 @@ import {
   OrgScope,
   type PrepareAttachmentInput,
   type PrepareAttachmentResult,
+  type PrepareDocAttachmentInput,
   type StorageConfigMissing,
   StorageError,
   type StorageNotConnected,
@@ -46,6 +48,7 @@ import {
   isNull,
   lt,
   or,
+  type SQL,
   sql
 } from "drizzle-orm"
 import * as Clock from "effect/Clock"
@@ -58,6 +61,12 @@ import * as Result from "effect/Result"
 import { ulid } from "ulid"
 
 import * as Access from "../access/Access"
+import {
+  canReadOrgDocs,
+  generalSpace,
+  personalSpace
+} from "../access/docAccess"
+import { ensureSpaceId } from "../docs/docLookup"
 import { projectInOrg } from "../projects/projectLookup"
 import * as OrgStorage from "../storage/OrgStorage"
 import * as S3Storage from "../storage/S3Storage"
@@ -228,24 +237,35 @@ export type AttachmentUploadError =
   | StorageConfigMissing
   | StorageError
 
+type UploadInput = Omit<PrepareAttachmentInput, "byteSize"> &
+  Readonly<{ byteSize?: number }>
+
 export class Attachments extends Context.Service<
   Attachments,
   Readonly<{
     prepare: (
-      input: Omit<PrepareAttachmentInput, "byteSize"> & {
-        readonly byteSize?: number
-      }
+      input: UploadInput
     ) => Effect.Effect<
       PrepareAttachmentResult,
       AttachmentUploadError,
       ProjectScope
     >
+    prepareForDoc: (
+      input: PrepareDocAttachmentInput
+    ) => Effect.Effect<PrepareAttachmentResult, AttachmentUploadError, OrgScope>
     commit: (
       attachmentId: string
     ) => Effect.Effect<
       Attachment,
       AttachmentUploadError | AttachmentNotUploaded,
       ProjectScope
+    >
+    commitForDoc: (
+      attachmentId: string
+    ) => Effect.Effect<
+      Attachment,
+      AttachmentUploadError | AttachmentNotUploaded,
+      OrgScope
     >
     storeBytes: (
       file: Readonly<{
@@ -351,13 +371,18 @@ const make = Effect.gen(function* () {
   const orgStorage = yield* OrgStorage.OrgStorage
   const s3 = yield* S3Storage.S3Storage
 
-  const prepare = Effect.fn("Attachments.prepare")(function* (
-    input: Omit<PrepareAttachmentInput, "byteSize"> & {
-      readonly byteSize?: number
-    }
+  const prepareIn = Effect.fn("Attachments.prepareIn")(function* (
+    input: UploadInput,
+    home: Readonly<{
+      orgSlug: string
+      projectSlug: string | null
+      row: Pick<
+        typeof attachmentIndex.$inferInsert,
+        "organizationId" | "uploadedBy" | "projectId" | "spaceId"
+      >
+    }>
   ) {
-    const { orgSlug, slug, userId, organizationId, projectId } =
-      yield* ProjectScope
+    const { orgSlug, projectSlug, row } = home
 
     const invalid = validateUploadRequest(input)
     if (invalid) return yield* Effect.fail(uploadRejection(invalid))
@@ -368,7 +393,7 @@ const make = Effect.gen(function* () {
     const objectKey = S3Storage.attachmentObjectKey({
       keyPrefix: connection.keyPrefix,
       orgSlug,
-      projectSlug: slug,
+      projectSlug,
       attachmentId: id,
       filename: input.filename
     })
@@ -384,16 +409,14 @@ const make = Effect.gen(function* () {
     yield* db
       .insert(attachmentIndex)
       .values({
+        ...row,
         id,
-        organizationId,
         orgSlug,
-        projectId,
         objectKey,
         filename: input.filename,
         contentType: input.contentType,
         byteSize: input.byteSize ?? 0,
-        status: "pending",
-        uploadedBy: userId
+        status: "pending"
       })
       .pipe(Effect.orDie)
 
@@ -408,11 +431,43 @@ const make = Effect.gen(function* () {
     }
   })
 
-  const commit = Effect.fn("Attachments.commit")(function* (
-    attachmentId: string
+  const prepare = Effect.fn("Attachments.prepare")(function* (
+    input: UploadInput
   ) {
-    const { orgSlug, projectId } = yield* ProjectScope
+    const { orgSlug, slug, userId, organizationId, projectId } =
+      yield* ProjectScope
+    return yield* prepareIn(input, {
+      orgSlug,
+      projectSlug: slug,
+      row: { organizationId, uploadedBy: userId, projectId }
+    })
+  })
 
+  const prepareForDoc = Effect.fn("Attachments.prepareForDoc")(function* ({
+    space,
+    ...input
+  }: PrepareDocAttachmentInput) {
+    const scope = yield* OrgScope
+    const spaceId = yield* ensureSpaceId(
+      db,
+      space === "personal" ? personalSpace(scope) : generalSpace(scope)
+    )
+    return yield* prepareIn(input, {
+      orgSlug: scope.orgSlug,
+      projectSlug: null,
+      row: {
+        organizationId: scope.organizationId,
+        uploadedBy: scope.userId,
+        spaceId
+      }
+    })
+  })
+
+  const commitWhere = Effect.fn("Attachments.commitWhere")(function* (
+    orgSlug: string,
+    attachmentId: string,
+    allowed: SQL
+  ) {
     const rows = yield* db
       .select()
       .from(attachmentIndex)
@@ -420,7 +475,7 @@ const make = Effect.gen(function* () {
         and(
           eq(attachmentIndex.id, attachmentId),
           eq(attachmentIndex.orgSlug, orgSlug),
-          eq(attachmentIndex.projectId, projectId)
+          allowed
         )
       )
       .limit(1)
@@ -540,6 +595,28 @@ const make = Effect.gen(function* () {
     return toAttachment(updated)
   })
 
+  const commit = Effect.fn("Attachments.commit")(function* (
+    attachmentId: string
+  ) {
+    const { orgSlug, projectId } = yield* ProjectScope
+    return yield* commitWhere(
+      orgSlug,
+      attachmentId,
+      eq(attachmentIndex.projectId, projectId)
+    )
+  })
+
+  const commitForDoc = Effect.fn("Attachments.commitForDoc")(function* (
+    attachmentId: string
+  ) {
+    const { orgSlug, userId } = yield* OrgScope
+    return yield* commitWhere(
+      orgSlug,
+      attachmentId,
+      eq(attachmentIndex.uploadedBy, userId)
+    )
+  })
+
   const storeBytes = Effect.fn("Attachments.storeBytes")(function* (
     file: Readonly<{ filename: string; contentType: string; bytes: Uint8Array }>
   ) {
@@ -574,9 +651,15 @@ const make = Effect.gen(function* () {
       options?: { readonly download?: boolean }
     ) {
       const rows = yield* db
-        .select({ row: attachmentIndex, projectSlug: projectIndex.slug })
+        .select({
+          row: attachmentIndex,
+          projectSlug: projectIndex.slug,
+          spaceKind: docSpace.kind,
+          spaceUserId: docSpace.userId
+        })
         .from(attachmentIndex)
         .leftJoin(projectIndex, eq(projectIndex.id, attachmentIndex.projectId))
+        .leftJoin(docSpace, eq(docSpace.id, attachmentIndex.spaceId))
         .where(
           and(
             eq(attachmentIndex.id, attachmentId),
@@ -594,13 +677,18 @@ const make = Effect.gen(function* () {
       }
 
       const permitted =
-        found.projectSlug === null
-          ? (yield* access.org(orgSlug)).permissions.can({
-              storage: ["manage"]
-            })
-          : (yield* access.project(orgSlug, found.projectSlug)).permissions.can(
+        found.projectSlug !== null
+          ? (yield* access.project(orgSlug, found.projectSlug)).permissions.can(
               { ticket: ["read"] }
             )
+          : found.spaceKind !== null
+            ? canReadOrgDocs(yield* access.org(orgSlug), {
+                kind: found.spaceKind,
+                userId: found.spaceUserId
+              })
+            : (yield* access.org(orgSlug)).permissions.can({
+                storage: ["manage"]
+              })
       if (!permitted) return yield* new Forbidden()
 
       const connection = yield* orgStorage.requireConnection(orgSlug)
@@ -686,7 +774,7 @@ const make = Effect.gen(function* () {
                 holderId: attachmentReference.holderId
               })
               .from(attachmentReference)
-              .innerJoin(
+              .leftJoin(
                 projectIndex,
                 eq(projectIndex.id, attachmentReference.projectId)
               )
@@ -696,7 +784,10 @@ const make = Effect.gen(function* () {
                     attachmentReference.attachmentId,
                     items.map((item) => item.row.id)
                   ),
-                  publishedProject(projectIndex)
+                  or(
+                    publishedProject(projectIndex),
+                    isNull(attachmentReference.projectId)
+                  )
                 )
               )
               .pipe(Effect.orDie)
@@ -723,7 +814,8 @@ const make = Effect.gen(function* () {
     const holders = new Set<string>()
     for (const reference of references) {
       holders.add(`${reference.holderKind}:${reference.attachmentId}`)
-      if (reference.holderKind !== "ticket") continue
+      if (reference.holderKind !== "ticket" || reference.projectSlug === null)
+        continue
       const target = byAttachment.get(reference.attachmentId)
       const entry = {
         projectSlug: reference.projectSlug,
@@ -853,7 +945,11 @@ const make = Effect.gen(function* () {
       Effect.flatMap((project) =>
         reconcileMarkdown(
           db,
-          { orgSlug, projectId: project.id },
+          {
+            orgSlug,
+            organizationId: project.organizationId,
+            projectId: project.id
+          },
           holder,
           markdown
         )
@@ -1189,7 +1285,9 @@ const make = Effect.gen(function* () {
 
   return Attachments.of({
     prepare,
+    prepareForDoc,
     commit,
+    commitForDoc,
     storeBytes,
     resolveForServing,
     reconcile,

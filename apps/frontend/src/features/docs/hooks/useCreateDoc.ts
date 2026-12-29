@@ -2,6 +2,7 @@ import { RegistryContext } from "@effect/atom-react"
 import { useNavigate } from "@tanstack/react-router"
 import { useContext } from "react"
 
+import { useDocsProject } from "@/features/docs/hooks/useDocsProject"
 import {
   createUntitledDoc,
   type NewDocTarget
@@ -10,6 +11,9 @@ import {
 export function useCreateDoc() {
   const registry = useContext(RegistryContext)
   const navigate = useNavigate()
-  return (target: NewDocTarget) =>
-    createUntitledDoc(registry, target, (to) => navigate({ to }))
+  const project = useDocsProject()
+  return (target: Omit<NewDocTarget, "project">) =>
+    void createUntitledDoc(registry, { ...target, project }, (to, search) =>
+      navigate({ to, search })
+    )
 }

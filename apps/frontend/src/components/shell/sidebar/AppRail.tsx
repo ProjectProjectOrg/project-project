@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react"
 import type { Me, Project } from "@pp/shared"
-import { LayoutDashboard, Plus, Search } from "@pp/ui/icons"
+import { FileText, LayoutDashboard, Plus, Search } from "@pp/ui/icons"
 import { KbdShortcut } from "@pp/ui/kbd"
 import { Logo } from "@pp/ui/logo"
 import { projectIconRadius } from "@pp/ui/project-icon"
@@ -68,6 +68,13 @@ export function AppRail({
       />
       {orgSlug === null ? null : (
         <>
+          <SidebarRailItem
+            label={m.project_docs_title()}
+            active={SidebarScope.$is("docs")(scope)}
+            render={<Link to="/orgs/$orgSlug/docs" params={{ orgSlug }} />}
+          >
+            <FileText className="size-[18px]" />
+          </SidebarRailItem>
           {projects.length > 0 ? <SidebarRailSeparator /> : null}
           {projects.map((project) => (
             <ProjectTile
@@ -98,7 +105,10 @@ function ProjectTile({
   // settings light a remembered project without opening it, so its tile
   // keeps opening settings like the rest.
   const openSlug = useParams({ strict: false, select: (p) => p.slug })
-  const route = openSlug === project.slug ? null : (inProject?.route ?? null)
+  const open =
+    inProject?.slug === project.slug &&
+    (openSlug === project.slug || inProject.route.page !== "settings")
+  const route = open ? null : (inProject?.route ?? null)
   const settingsSection =
     route?.page === "settings"
       ? PROJECT_SETTINGS_SECTIONS.find((section) => section.key === route.sub)

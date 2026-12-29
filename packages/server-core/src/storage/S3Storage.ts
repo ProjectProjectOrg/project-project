@@ -64,14 +64,16 @@ export const sanitizeFilename = (filename: string) => {
 export type AttachmentKeyInput = Readonly<{
   keyPrefix: string | null
   orgSlug: string
-  projectSlug: string
+  projectSlug: string | null
   attachmentId: string
   filename: string
 }>
 
 export const attachmentObjectKey = (input: AttachmentKeyInput) => {
   const prefix = (input.keyPrefix ?? "").replace(/^\/+|\/+$/g, "")
-  const tail = `orgs/${input.orgSlug}/projects/${input.projectSlug}/images/${input.attachmentId}-${sanitizeFilename(input.filename)}`
+  const owner =
+    input.projectSlug === null ? "docs" : `projects/${input.projectSlug}`
+  const tail = `orgs/${input.orgSlug}/${owner}/images/${input.attachmentId}-${sanitizeFilename(input.filename)}`
   return prefix === "" ? tail : `${prefix}/${tail}`
 }
 

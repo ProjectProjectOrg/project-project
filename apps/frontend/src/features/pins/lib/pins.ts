@@ -1,5 +1,6 @@
 import {
   PinOrderKey,
+  type DocId,
   type PinKind,
   type PinnedDoc,
   type PinnedTicket,
@@ -15,7 +16,7 @@ import { generateKeyBetween } from "fractional-indexing"
 import { movedItem } from "@/lib/orderKey"
 
 export type PinRef = Readonly<{
-  projectSlug: string
+  projectSlug: string | null
   _tag: PinKind
   ref: string
 }>
@@ -37,13 +38,18 @@ export const pinKey = (pin: PinRef) =>
 export const samePin = (a: PinRef, b: PinRef) =>
   a.projectSlug === b.projectSlug && a._tag === b._tag && a.ref === b.ref
 
-export const pinsIn = (pins: ReadonlyArray<SidebarPin>, projectSlug: string) =>
-  pins.filter((pin) => pin.projectSlug === projectSlug)
+export const pinsIn = (
+  pins: ReadonlyArray<SidebarPin>,
+  projectSlug: string | null
+) => pins.filter((pin) => pin.projectSlug === projectSlug)
+
+export const docPins = (pins: ReadonlyArray<SidebarPin>) =>
+  pins.filter(SidebarPin.isAnyOf(["doc"]))
 
 const compareBytes = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
 const comparePins = (a: SidebarPin, b: SidebarPin) =>
-  compareBytes(a.projectSlug, b.projectSlug) ||
+  compareBytes(a.projectSlug ?? "", b.projectSlug ?? "") ||
   compareBytes(a.orderKey, b.orderKey) ||
   compareBytes(a._tag, b._tag) ||
   compareBytes(a.ref, b.ref)
@@ -54,16 +60,42 @@ export const withPin = (pins: ReadonlyArray<SidebarPin>, pin: SidebarPin) =>
 export const withoutPin = (pins: ReadonlyArray<SidebarPin>, target: PinRef) =>
   pins.filter((pin) => !samePin(pin, target))
 
+export const withoutDocPin = (pins: ReadonlyArray<SidebarPin>, id: DocId) =>
+  pins.filter((pin) => !(SidebarPin.isAnyOf(["doc"])(pin) && pin.ref === id))
+
+const topOrderKey = (
+  pins: ReadonlyArray<SidebarPin>,
+  projectSlug: string | null
+) =>
+  decodeOrderKey(
+    generateKeyBetween(null, pinsIn(pins, projectSlug)[0]?.orderKey ?? null)
+  )
+
+export const withPredictedDocPin = (
+  pins: ReadonlyArray<SidebarPin>,
+  id: DocId,
+  doc: PinnedDoc
+) => {
+  const projectSlug =
+    doc.space.kind === "project" ? doc.space.projectSlug : null
+  return withPin(
+    pins,
+    SidebarPin.cases.doc.make({
+      projectSlug,
+      ref: id,
+      orderKey: topOrderKey(pins, projectSlug),
+      doc
+    })
+  )
+}
+
 export const predictPin = (
   pins: ReadonlyArray<SidebarPin>,
   projectSlug: string,
   payload: PinTarget,
   prediction: PinPrediction
 ) => {
-  const [top] = pinsIn(pins, projectSlug)
-  const orderKey = decodeOrderKey(
-    generateKeyBetween(null, top?.orderKey ?? null)
-  )
+  const orderKey = topOrderKey(pins, projectSlug)
   if (PinTarget.isAnyOf(["ticket"])(payload) && "ticket" in prediction)
     return SidebarPin.cases.ticket.make({
       projectSlug,

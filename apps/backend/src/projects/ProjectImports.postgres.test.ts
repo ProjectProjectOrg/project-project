@@ -230,7 +230,7 @@ describe.skipIf(!databaseUrl)("project import", () => {
       [attachmentId, source.id, source.slug, sourceProjectId, bob]
     )
     await pool.query(
-      "INSERT INTO attachment_reference (attachment_id, project_id, holder_kind, holder_id) VALUES ($1, $2, 'ticket', 'T-1')",
+      "INSERT INTO attachment_reference (attachment_id, project_id, holder_kind, holder_id, organization_id) VALUES ($1, $2, 'ticket', 'T-1', (SELECT organization_id FROM project_index WHERE id = $2))",
       [attachmentId, sourceProjectId]
     )
     await pool.query(

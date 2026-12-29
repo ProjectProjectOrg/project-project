@@ -153,12 +153,13 @@ const servingRow = {
 const attachmentValues = (
   input: Readonly<Partial<typeof attachmentIndex.$inferSelect>>
 ) => {
-  const row = { ...servingRow, contentHash: null, ...input }
+  const row = { ...servingRow, spaceId: null, contentHash: null, ...input }
   return [
     row.id,
     row.organizationId,
     row.orgSlug,
     row.projectId,
+    row.spaceId,
     row.objectKey,
     row.filename,
     row.contentType,
@@ -173,7 +174,7 @@ const attachmentValues = (
 }
 
 const servingDb = databaseLayer(() =>
-  Effect.succeed([[...attachmentValues(servingRow), "apollo"]])
+  Effect.succeed([[...attachmentValues(servingRow), "apollo", null, null]])
 )
 
 const connection = {

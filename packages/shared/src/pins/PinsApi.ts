@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema"
 import { OrgAccess, RequiresOrg } from "../access/OrgAccess"
 import { ProjectAccess, RequiresProject } from "../access/ProjectAccess"
 import { Authentication } from "../auth/Authentication"
+import { DocId } from "../docs/Doc"
 import { Forbidden, NotFound, Unauthorized } from "../errors"
 import { OrgPath, ProjectPath } from "../http/paths"
 import { Slug } from "../projects/Project"
@@ -23,6 +24,10 @@ const PinPath = Schema.Struct({
 
 const pinPath = "/orgs/:orgSlug/projects/:slug/pins/:kind/:ref"
 
+const DocPinPath = Schema.Struct({ orgSlug: Slug, id: DocId })
+
+const docPinPath = "/orgs/:orgSlug/pins/docs/:id"
+
 const PersonalViewPath = Schema.Struct({
   orgSlug: Slug,
   slug: Slug,
@@ -34,6 +39,24 @@ export const SidebarPinsGroup = HttpApiGroup.make("sidebarPins")
     HttpApiEndpoint.get("list", "/orgs/:orgSlug/pins", {
       params: OrgPath,
       success: Schema.Array(SidebarPin),
+      error: [Unauthorized, NotFound]
+    })
+      .annotate(RequiresOrg, "membership")
+      .middleware(OrgAccess)
+  )
+  .add(
+    HttpApiEndpoint.put("pinDoc", docPinPath, {
+      params: DocPinPath,
+      success: SidebarPin,
+      error: [Unauthorized, NotFound]
+    })
+      .annotate(RequiresOrg, "membership")
+      .middleware(OrgAccess)
+  )
+  .add(
+    HttpApiEndpoint.delete("unpinDoc", docPinPath, {
+      params: DocPinPath,
+      success: HttpApiSchema.NoContent,
       error: [Unauthorized, NotFound]
     })
       .annotate(RequiresOrg, "membership")

@@ -1,8 +1,9 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react"
-import { useNavigate, useParams } from "@tanstack/react-router"
+import { useNavigate } from "@tanstack/react-router"
 import { useContext } from "react"
 
 import { fireMutation } from "@/api/viewMutation"
+import { useDocsProject } from "@/features/docs/hooks/useDocsProject"
 import { useIntegrationCommands } from "@/features/integrations/hooks/useIntegrationCommands"
 import { TicketContextChip } from "@/features/tickets/components/command-pages/TicketContextChip"
 import { TicketSelectionChips } from "@/features/tickets/components/command-pages/TicketSelectionChips"
@@ -60,11 +61,11 @@ export function CommandMenuPage({
   prewarm: boolean
 }>) {
   const { ticket } = state
-  const params = useParams({ strict: false })
-  const projectSlug = params.slug ?? ticket?.slug ?? null
+  const routeSlug = useDocsProject()
+  const projectSlug = routeSlug ?? ticket?.slug ?? null
   const context: CommandContext = {
     ...useAtomValue(commandContext({ orgSlug, projectSlug, ticket, prewarm })),
-    routeProjectSlug: params.slug ?? null,
+    routeProjectSlug: routeSlug,
     selection: state.selection,
     sprint:
       useAtomValue(sprintTargetContext(state.sprint)) ?? scopeSprint(scopes),

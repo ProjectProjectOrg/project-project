@@ -1,6 +1,11 @@
 import * as Schema from "effect/Schema"
 
-import { TicketTextSnippet } from "../tickets/TicketTextSearch"
+import { PrepareAttachmentInput } from "../attachments/Attachment"
+import { Slug } from "../projects/Project"
+import {
+  TicketTextSearchQuery,
+  TicketTextSnippet
+} from "../tickets/TicketTextSearch"
 
 const FORBIDDEN_CHARACTER = /[\\/:*?"<>|\p{Cc}]/u
 const NAME_MAX_BYTES = 200
@@ -57,6 +62,37 @@ export const DocContent = Schema.String.pipe(
   )
 )
 
+export const DocSpaceKind = Schema.Literals(["personal", "general", "project"])
+export type DocSpaceKind = typeof DocSpaceKind.Type
+
+export const OrgDocSpaceKind = Schema.Literals(["personal", "general"])
+export type OrgDocSpaceKind = typeof OrgDocSpaceKind.Type
+
+export const DocSpaceRef = Schema.Union([
+  Schema.Struct({ kind: OrgDocSpaceKind }),
+  Schema.Struct({ kind: Schema.Literal("project"), projectSlug: Slug })
+]).annotate({
+  description:
+    "Where a doc lives: someone's own `personal` docs, the organization's `general` docs, or a project's."
+})
+export type DocSpaceRef = typeof DocSpaceRef.Type
+
+const CanWrite = Schema.Boolean.annotate({
+  description: "Whether the caller may change the docs here."
+})
+
+const spaceSummaryFields = { docCount: Schema.Finite, canWrite: CanWrite }
+
+export const DocSpaceSummary = Schema.Union([
+  Schema.Struct({ kind: OrgDocSpaceKind, ...spaceSummaryFields }),
+  Schema.Struct({
+    kind: Schema.Literal("project"),
+    projectSlug: Slug,
+    ...spaceSummaryFields
+  })
+])
+export type DocSpaceSummary = typeof DocSpaceSummary.Type
+
 const ParentId = Schema.NullOr(DocId).annotate({
   description: "The doc this one sits under, or null for a top-level doc."
 })
@@ -73,8 +109,10 @@ export const DocSummary = Schema.Struct({
   updatedAt: UpdatedAt,
   pinned: Schema.Boolean.annotate({
     description:
-      "Whether the doc is pinned as a card on the project's docs page, for everyone."
-  })
+      "Whether the doc is pinned as a card on its space's docs page, for everyone."
+  }),
+  space: DocSpaceRef,
+  canWrite: CanWrite
 })
 export type DocSummary = typeof DocSummary.Type
 
@@ -120,9 +158,54 @@ export type PinDocInput = typeof PinDocInput.Type
 export const MoveDocInput = Schema.Struct({ parentId: ParentId })
 export type MoveDocInput = typeof MoveDocInput.Type
 
+const DocsFilter = {
+  space: Schema.optional(DocSpaceKind),
+  projectSlug: Schema.optional(Slug)
+}
+
+export const OrgDocsQuery = Schema.Struct(DocsFilter)
+export type OrgDocsQuery = typeof OrgDocsQuery.Type
+
+export const OrgDocsSearchQuery = Schema.Struct({
+  ...TicketTextSearchQuery.fields,
+  ...DocsFilter
+})
+export type OrgDocsSearchQuery = typeof OrgDocsSearchQuery.Type
+
+export const CreateOrgDocInput = Schema.Union([
+  Schema.Struct({ ...CreateDocInput.fields, space: OrgDocSpaceKind }),
+  Schema.Struct({
+    ...CreateDocInput.fields,
+    space: Schema.Literal("project"),
+    projectSlug: Slug
+  })
+])
+export type CreateOrgDocInput = typeof CreateOrgDocInput.Type
+
+export const MoveOrgDocInput = Schema.Union([
+  Schema.Struct({
+    ...MoveDocInput.fields,
+    targetSpace: Schema.optionalKey(Schema.Never)
+  }),
+  Schema.Struct({ ...MoveDocInput.fields, targetSpace: OrgDocSpaceKind }),
+  Schema.Struct({
+    ...MoveDocInput.fields,
+    targetSpace: Schema.Literal("project"),
+    targetProjectSlug: Slug
+  })
+])
+export type MoveOrgDocInput = typeof MoveOrgDocInput.Type
+
+export const PrepareDocAttachmentInput = Schema.Struct({
+  ...PrepareAttachmentInput.fields,
+  space: OrgDocSpaceKind
+})
+export type PrepareDocAttachmentInput = typeof PrepareDocAttachmentInput.Type
+
 export const DocTextHit = Schema.Struct({
   id: DocId,
   title: DocTitle,
+  space: DocSpaceRef,
   match: Schema.Union([
     Schema.Struct({ where: Schema.Literal("title") }),
     Schema.Struct({

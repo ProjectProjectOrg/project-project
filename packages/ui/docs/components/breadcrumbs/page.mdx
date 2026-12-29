@@ -5,6 +5,12 @@ export const meta = {
     "Where the page sits: a trail of links ending in the page, at the top of the page container. It animates its own changes, so moving between projects, tickets and sprints swaps the crumbs instead of redrawing them.",
   sources: [
     {
+      kind: "fluid",
+      name: "Breadcrumb",
+      note: "The chevron inside the crumb, steps that open a popup, the 12rem cap and the tooltip for a cut name",
+      href: "https://www.fluidfunctionalism.com/docs/breadcrumb"
+    },
+    {
       kind: "own",
       name: "Breadcrumbs",
       note: "Motion for crumbs that come and go, TextSwap for crumbs that change"
@@ -14,7 +20,7 @@ export const meta = {
 
 ## Overview
 
-Every state, one per row: the page alone, a trail, a ticket and a sub-ticket (its parent is the key; hover it for the title), a hovered and a focused link, and a crumb that is still loading. Crumbs always show their full text.
+Every state, one per row: the page alone, a trail, a ticket and a sub-ticket (its parent is the key; hover it for the title), a hovered and a focused link, a crumb that is still loading, a step that opens a popup, and names too long for their place (hover one for the full name).
 
 <Demo name="overview" title="All states" />
 
@@ -50,12 +56,13 @@ import { Link } from "@tanstack/react-router"
 | Component        | Prop           | Type                                                   | Default    |
 | ---------------- | -------------- | ------------------------------------------------------ | ---------- |
 | `Breadcrumbs`    | `label`        | `string`, the nav's accessible name                    | required   |
+| `Breadcrumbs`    | `phoneKey`     | `string`, the key of the crumb a phone shows beside the page | the parent |
 | `BreadcrumbItem` | `label`        | `string \| null`; `null` while it loads (a skeleton); leave it out for a prefix-only crumb | |
 | `BreadcrumbItem` | `loadingLabel` | `string`, read out while it loads                      |            |
 | `BreadcrumbItem` | `loadingWidth` | `string`, the skeleton's width                         | `"8ch"`    |
 | `BreadcrumbItem` | `prefix`       | `string`, a prefix such as a ticket key, in tabular figures           |            |
 | `BreadcrumbItem` | `detail`       | `string`, the full name of a crumb that shows less: a tooltip under it, and part of its accessible name | |
-| `BreadcrumbItem` | `render`       | the link to render (a router `Link`); ignored on the last crumb | `<span>` |
+| `BreadcrumbItem` | `render`       | the link to render (a router `Link`) or a popup's trigger (`<PopoverTrigger />`); ignored on the last crumb | `<span>` |
 
 ## Rules
 
@@ -83,15 +90,21 @@ On a sub-ticket opened from its parent, the parent crumb shows only the parent's
 
 ### The page is the last crumb
 
-The last crumb is the current page: foreground text, `aria-current="page"`, never a link. Earlier crumbs are muted links. A chevron separates crumbs and belongs to the crumb before it: it stays put while the crumbs after it swap, and opens or closes only as its crumb stops or starts being the last.
+The last crumb is the current page: foreground text, `aria-current="page"`, never a link. Earlier crumbs are muted links. A chevron separates crumbs and belongs to the crumb before it: it sits inside that crumb, so the crumbs lie flush and the highlight glides over the whole trail without a gap. It stays put while the crumbs after it swap, and opens or closes only as its crumb stops or starts being the last.
 
-### Never cut off
+### A step that opens a popup
 
-Every crumb keeps its full text. A trail is a few short names, so there is room, and a cut-off name hides the one thing the crumb is for. It also has to be this way: TextSwap's letters can't take an ellipsis, and Scritto wraps any text with a space once its box is narrower than the text. On a phone the parent is the exception (see below). Otherwise only a trail wider than the whole page is clipped, with a 4px clip margin so focus rings still show.
+A step with something to choose, like the pages of a docs space, is a crumb whose `render` is the popup's trigger, with the popup's root around the `BreadcrumbItem`. It gets no second chevron: its own turns down on hover, on keyboard focus and while the popup is open, so it says "this opens" where a plain link's chevron stays put. On touch, which has no hover, it always points down. The popup opens on click, never on hover. Its name stays foreground while it's open. The popup's root is then the trail's direct child, so it takes the `key`.
+
+### Long names
+
+The trail is always one row. A step stops at 12rem (9rem on a phone) and ends in an ellipsis; the page takes the room that is left. When there isn't enough, the page gives way first, down to 6rem, and only then do the steps. A name of 12 letters or fewer ("Docs") is never cut. A crumb that is opening or closing is uncovered rather than cut, so no ellipsis flashes past. Hovering or focusing a crumb that is cut short shows its full name in a tooltip under it. A name that is rolling in is clipped until it settles, since TextSwap's letters can't take an ellipsis.
+
+Fluid also folds the middle of a long trail into a menu. This one doesn't: the deepest trail here has six crumbs, and with the cap and the shrinking they fit from 64rem up.
 
 ### Two crumbs on a phone
 
-Below 64rem the trail sits in the top bar beside the menu and search, so it shows the page and its parent. The parent takes at most 9rem and fades out there, so the page's own name always shows; a page name too long for the rest fades out at the edge.
+Below 64rem the trail sits in the top bar beside the menu and search, so it shows two crumbs: the page and its parent. Name another crumb with `phoneKey` when the parent isn't the most useful one: an open doc shows its space, which opens the page tree, and the back button already goes to the parent.
 
 ### Hover and press
 

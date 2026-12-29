@@ -508,6 +508,7 @@ export function LexicalEditor({
             <AttachmentsPlugin
               orgSlug={attachments.orgSlug}
               slug={attachments.slug}
+              docSpace={attachments.docSpace}
               density={attachments.density ?? "rich"}
             />
           ) : null}

@@ -1,52 +1,60 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
-import { ProjectPolicy } from "@pp/access/policies"
-import { PinTarget, SidebarPin, type DocId } from "@pp/shared"
+import type { DocId, PinnedDoc } from "@pp/shared"
 import { DropdownMenuItem } from "@pp/ui/dropdown-menu"
 import { Pin, PinOff, Users } from "@pp/ui/icons"
 import * as Result from "effect/reactivity/AsyncResult"
 
-import { docsFor, pinDoc, type DocsRequest } from "@/features/docs/atoms/docs"
 import {
-  pinItem,
+  orgDocsFor,
+  orgDocsRequest,
+  pinOrgDoc
+} from "@/features/docs/atoms/docs"
+import {
+  pinDocToSidebar,
   pinsFor,
   pinsRequest,
-  unpinItem
+  unpinDocFromSidebar
 } from "@/features/pins/atoms/pins"
-import { useProjectActor } from "@/hooks/useActor"
+import { docPins } from "@/features/pins/lib/pins"
 import { mutationErrorText } from "@/lib/mutationError"
 import { m } from "@/paraglide/messages"
 
 export function DocPinItems({
-  req,
+  orgSlug,
   id,
-  title
-}: Readonly<{
-  req: DocsRequest
-  id: DocId
-  title: string
-}>) {
-  const docs = useAtomValue(docsFor(req))
-  const pinnedForEveryone =
-    Result.isSuccess(docs) &&
-    docs.value.docs.some((doc) => doc.id === id && doc.pinned)
-  const canWrite = ProjectPolicy.canWriteDocs(useProjectActor())
-  const pinForEveryone = useAtomSet(pinDoc({ req, id }))
-  const mine = usePersonalDocPin(req, id, title)
+  title,
+  space
+}: PinnedDoc & Readonly<{ orgSlug: string; id: DocId }>) {
+  const req = orgDocsRequest(orgSlug)
+  const pinsReq = pinsRequest(orgSlug)
+  const docs = useAtomValue(orgDocsFor(req))
+  const pins = useAtomValue(pinsFor(pinsReq))
+  const pinForEveryone = useAtomSet(pinOrgDoc({ req, id }))
+  const pin = useAtomSet(pinDocToSidebar({ req: pinsReq, id }))
+  const unpin = useAtomSet(unpinDocFromSidebar({ req: pinsReq, id }))
+  const doc = Result.isSuccess(docs)
+    ? docs.value.docs.find((each) => each.id === id)
+    : undefined
+  const mine =
+    Result.isSuccess(pins) &&
+    docPins(pins.value).some((each) => each.ref === id)
   return (
     <>
-      {canWrite ? (
+      {doc?.canWrite === true && space.kind !== "personal" ? (
         <DropdownMenuItem
-          onClick={() => pinForEveryone({ pinned: !pinnedForEveryone })}
+          onClick={() => pinForEveryone({ pinned: !doc.pinned })}
         >
-          {pinnedForEveryone ? <PinOff /> : <Users />}
-          {pinnedForEveryone
+          {doc.pinned ? <PinOff /> : <Users />}
+          {doc.pinned
             ? m.project_docs_unpin_everyone()
             : m.project_docs_pin_everyone()}
         </DropdownMenuItem>
       ) : null}
-      <DropdownMenuItem onClick={mine.toggle}>
-        {mine.pinned ? <PinOff /> : <Pin />}
-        {mine.pinned ? m.project_docs_unpin_mine() : m.project_docs_pin_mine()}
+      <DropdownMenuItem
+        onClick={() => (mine ? unpin() : pin({ title, space }))}
+      >
+        {mine ? <PinOff /> : <Pin />}
+        {mine ? m.project_docs_unpin_mine() : m.project_docs_pin_mine()}
       </DropdownMenuItem>
     </>
   )
@@ -54,43 +62,14 @@ export function DocPinItems({
 
 // Why the last pin or unpin of this doc failed, if it did, for the page to
 // show: the menu that started it is already closed.
-export function useDocPinFailure(req: DocsRequest, id: DocId) {
-  const { orgSlug, slug } = req.params
+export function useDocPinFailure(orgSlug: string, id: DocId) {
   const pins = pinsRequest(orgSlug)
-  const team = useAtomValue(pinDoc({ req, id }))
-  const pin = useAtomValue(pinItem({ req: pins, slug }))
-  const unpin = useAtomValue(
-    unpinItem({ req: pins, slug, kind: "doc", ref: id })
-  )
+  const team = useAtomValue(pinOrgDoc({ req: orgDocsRequest(orgSlug), id }))
+  const pin = useAtomValue(pinDocToSidebar({ req: pins, id }))
+  const unpin = useAtomValue(unpinDocFromSidebar({ req: pins, id }))
   return (
     mutationErrorText(team) ??
     mutationErrorText(pin) ??
     mutationErrorText(unpin)
   )
-}
-
-function usePersonalDocPin(req: DocsRequest, id: DocId, title: string) {
-  const { orgSlug, slug } = req.params
-  const pins = pinsRequest(orgSlug)
-  const result = useAtomValue(pinsFor(pins))
-  const pin = useAtomSet(pinItem({ req: pins, slug }))
-  const unpin = useAtomSet(unpinItem({ req: pins, slug, kind: "doc", ref: id }))
-  const pinned =
-    Result.isSuccess(result) &&
-    result.value.some(
-      (item) =>
-        SidebarPin.isAnyOf(["doc"])(item) &&
-        item.projectSlug === slug &&
-        item.ref === id
-    )
-  return {
-    pinned,
-    toggle: () =>
-      pinned
-        ? unpin()
-        : pin({
-            payload: PinTarget.cases.doc.make({ ref: id }),
-            prediction: { doc: { title } }
-          })
-  }
 }

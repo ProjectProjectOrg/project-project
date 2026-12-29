@@ -1,10 +1,17 @@
-import type { Member } from "@pp/shared"
 import { createContext, useContext, type ReactNode } from "react"
+
+export type MentionMember = Readonly<{
+  id: string
+  name: string
+  email: string
+  image: string | null
+  username?: string | null
+}>
 
 export type MentionScope = Readonly<{
   orgSlug: string
   slug: string
-  members?: ReadonlyArray<Member>
+  members?: ReadonlyArray<MentionMember>
   involved?: ReadonlyArray<string>
   // The project's ticket key ("AV"): with it, pasting "AV-9" makes a chip.
   projectKey?: string

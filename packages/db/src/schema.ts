@@ -1120,12 +1120,47 @@ export const ticketRelationIndex = pgTable(
   ]
 )
 
+export const docSpace = pgTable(
+  "doc_space",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["personal", "general", "project"] }).notNull(),
+    projectId: uuid("project_id").references(() => projectIndex.id, {
+      onDelete: "cascade"
+    }),
+    userId: text("user_id").references(() => user.id, { onDelete: "cascade" })
+  },
+  (t) => [
+    check(
+      "doc_space_owner_check",
+      sql`(${t.kind} = 'general' and ${t.projectId} is null and ${t.userId} is null)
+        or (${t.kind} = 'personal' and ${t.projectId} is null and ${t.userId} is not null)
+        or (${t.kind} = 'project' and ${t.projectId} is not null and ${t.userId} is null)`
+    ),
+    uniqueIndex("doc_space_general_uidx")
+      .on(t.organizationId)
+      .where(sql`${t.kind} = 'general'`),
+    uniqueIndex("doc_space_personal_uidx")
+      .on(t.organizationId, t.userId)
+      .where(sql`${t.kind} = 'personal'`),
+    uniqueIndex("doc_space_project_uidx")
+      .on(t.projectId)
+      .where(sql`${t.kind} = 'project'`)
+  ]
+)
+
 export const docIndex = pgTable(
   "doc_index",
   {
-    projectId: uuid("project_id")
+    organizationId: text("organization_id")
       .notNull()
-      .references(() => projectIndex.id, { onDelete: "cascade" }),
+      .references(() => organization.id, { onDelete: "cascade" }),
+    spaceId: uuid("space_id")
+      .notNull()
+      .references(() => docSpace.id, { onDelete: "cascade" }),
     docId: text("doc_id").notNull(),
     parentId: text("parent_id"),
     title: text("title").notNull(),
@@ -1134,8 +1169,8 @@ export const docIndex = pgTable(
     pinned: boolean("pinned").notNull().default(false)
   },
   (t) => [
-    primaryKey({ columns: [t.projectId, t.docId] }),
-    uniqueIndex("doc_index_path_uidx").on(t.projectId, sql`lower(${t.path})`)
+    primaryKey({ columns: [t.organizationId, t.docId] }),
+    uniqueIndex("doc_index_path_uidx").on(t.spaceId, sql`lower(${t.path})`)
   ]
 )
 
@@ -1148,7 +1183,7 @@ const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
 export const docRoom = pgTable(
   "doc_room",
   {
-    projectId: uuid("project_id").notNull(),
+    organizationId: text("organization_id").notNull(),
     docId: text("doc_id").notNull(),
     state: bytea("state").notNull(),
     incarnation: text("incarnation").notNull(),
@@ -1160,11 +1195,11 @@ export const docRoom = pgTable(
       .defaultNow()
   },
   (t) => [
-    primaryKey({ columns: [t.projectId, t.docId] }),
+    primaryKey({ columns: [t.organizationId, t.docId] }),
     foreignKey({
       name: "doc_room_doc_fkey",
-      columns: [t.projectId, t.docId],
-      foreignColumns: [docIndex.projectId, docIndex.docId]
+      columns: [t.organizationId, t.docId],
+      foreignColumns: [docIndex.organizationId, docIndex.docId]
     }).onDelete("cascade")
   ]
 )
@@ -1173,7 +1208,7 @@ export const docRoomRecord = pgTable(
   "doc_room_record",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    projectId: uuid("project_id").notNull(),
+    organizationId: text("organization_id").notNull(),
     docId: text("doc_id").notNull(),
     userId: text("user_id").notNull(),
     generation: text("generation"),
@@ -1184,11 +1219,11 @@ export const docRoomRecord = pgTable(
       .defaultNow()
   },
   (t) => [
-    index("doc_room_record_doc_idx").on(t.projectId, t.docId, t.userId),
+    index("doc_room_record_doc_idx").on(t.organizationId, t.docId, t.userId),
     foreignKey({
       name: "doc_room_record_doc_fkey",
-      columns: [t.projectId, t.docId],
-      foreignColumns: [docIndex.projectId, docIndex.docId]
+      columns: [t.organizationId, t.docId],
+      foreignColumns: [docIndex.organizationId, docIndex.docId]
     }).onDelete("cascade")
   ]
 )
@@ -1513,7 +1548,8 @@ export const sidebarPin = pgTable(
   {
     userId: text("user_id").notNull(),
     organizationId: text("organization_id").notNull(),
-    projectId: uuid("project_id").notNull(),
+    // Null for a doc outside any project.
+    projectId: uuid("project_id"),
     kind: text("kind", {
       enum: ["ticket", "sprint", "view", "personalView", "doc"]
     }).notNull(),
@@ -1526,7 +1562,13 @@ export const sidebarPin = pgTable(
       .defaultNow()
   },
   (t) => [
-    primaryKey({ columns: [t.userId, t.projectId, t.kind, t.ref] }),
+    unique("sidebar_pin_target_key")
+      .on(t.userId, t.organizationId, t.projectId, t.kind, t.ref)
+      .nullsNotDistinct(),
+    check(
+      "sidebar_pin_project_check",
+      sql`${t.projectId} is not null or ${t.kind} = 'doc'`
+    ),
     foreignKey({
       name: "sidebar_pin_project_fkey",
       columns: [t.projectId, t.organizationId],
@@ -1772,6 +1814,9 @@ export const attachmentIndex = pgTable(
     projectId: uuid("project_id").references(() => projectIndex.id, {
       onDelete: "set null"
     }),
+    spaceId: uuid("space_id").references(() => docSpace.id, {
+      onDelete: "set null"
+    }),
     objectKey: text("object_key").notNull(),
     filename: text("filename").notNull(),
     contentType: text("content_type").notNull(),
@@ -1791,6 +1836,11 @@ export const attachmentIndex = pgTable(
     orphanedAt: timestamp("orphaned_at", { withTimezone: true, precision: 3 })
   },
   (t) => [
+    check(
+      "attachment_index_home_check",
+      sql`${t.projectId} is null or ${t.spaceId} is null`
+    ),
+    index("attachment_index_space_idx").on(t.spaceId),
     index("attachment_index_project_idx").on(t.projectId),
     index("attachment_index_status_idx").on(t.status),
     index("attachment_index_org_created_idx").on(t.organizationId, t.createdAt),
@@ -1810,9 +1860,12 @@ export const attachmentReference = pgTable(
     attachmentId: text("attachment_id")
       .notNull()
       .references(() => attachmentIndex.id, { onDelete: "cascade" }),
-    projectId: uuid("project_id")
+    organizationId: text("organization_id")
       .notNull()
-      .references(() => projectIndex.id, { onDelete: "cascade" }),
+      .references(() => organization.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id").references(() => projectIndex.id, {
+      onDelete: "cascade"
+    }),
     holderKind: text("holder_kind", {
       enum: ["ticket", "doc", "project_image"]
     }).notNull(),
@@ -1822,9 +1875,22 @@ export const attachmentReference = pgTable(
       .defaultNow()
   },
   (t) => [
-    primaryKey({
-      columns: [t.attachmentId, t.projectId, t.holderKind, t.holderId]
-    }),
+    unique("attachment_reference_holder_key")
+      .on(
+        t.attachmentId,
+        t.organizationId,
+        t.projectId,
+        t.holderKind,
+        t.holderId
+      )
+      .nullsNotDistinct(),
+    check(
+      "attachment_reference_project_check",
+      sql`${t.projectId} is not null or ${t.holderKind} = 'doc'`
+    ),
+    index("attachment_reference_doc_idx")
+      .on(t.organizationId, t.holderId)
+      .where(sql`${t.holderKind} = 'doc'`),
     index("attachment_reference_holder_idx").on(
       t.projectId,
       t.holderKind,

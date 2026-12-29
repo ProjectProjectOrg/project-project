@@ -1,4 +1,5 @@
 import { BreadcrumbItem, Breadcrumbs } from "@pp/ui/breadcrumbs"
+import { Popover, PopoverContent, PopoverTrigger } from "@pp/ui/popover"
 import type { ComponentProps, ReactNode } from "react"
 
 // The demo's links are buttons, so clicking one doesn't leave the page.
@@ -103,6 +104,33 @@ export default function Overview() {
             loadingLabel="Loading project"
           />
         </Breadcrumbs>
+      </Row>
+      <Row caption="Step with a popup">
+        <Breadcrumbs label="Breadcrumb">
+          <BreadcrumbItem key="docs" label="Docs" render={link} />
+          <Popover key="space">
+            <BreadcrumbItem label="General" render={<PopoverTrigger />} />
+            <PopoverContent align="start" className="w-56">
+              The pages of this space
+            </PopoverContent>
+          </Popover>
+          <BreadcrumbItem key="page" label="Onboarding" />
+        </Breadcrumbs>
+      </Row>
+      <Row caption="Long names">
+        <div className="flex w-full max-w-md min-w-0">
+          <Breadcrumbs label="Breadcrumb">
+            <BreadcrumbItem
+              key="project"
+              label="Customer Support Platform Migration"
+              render={link}
+            />
+            <BreadcrumbItem
+              key="page"
+              label="How we move every open conversation without losing one"
+            />
+          </Breadcrumbs>
+        </div>
       </Row>
     </div>
   )

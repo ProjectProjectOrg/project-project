@@ -38,4 +38,14 @@ export const SidebarPinsHandlerLive = HttpApiBuilder.group(
           pins.unpin(params.kind, params.ref)
         )
       )
+      .handle("pinDoc", ({ params }) =>
+        Effect.flatMap(SidebarPins.SidebarPins, (pins) =>
+          pins.pinDoc(params.id)
+        )
+      )
+      .handle("unpinDoc", ({ params }) =>
+        Effect.flatMap(SidebarPins.SidebarPins, (pins) =>
+          pins.unpinDoc(params.id)
+        )
+      )
 )

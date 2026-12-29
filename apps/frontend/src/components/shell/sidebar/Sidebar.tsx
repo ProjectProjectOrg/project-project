@@ -12,11 +12,12 @@ import { useEffect, useState } from "react"
 import { SettingsSidebar } from "@/components/shell/settings/SettingsSidebar"
 import { AppRail } from "@/components/shell/sidebar/AppRail"
 import { DashboardPanel } from "@/components/shell/sidebar/DashboardPanel"
+import { DocsPanel } from "@/components/shell/sidebar/DocsPanel"
 import { PanelHeader } from "@/components/shell/sidebar/PanelHeader"
 import { ProjectPanel } from "@/components/shell/sidebar/ProjectPanel"
 import {
   DASHBOARD_PANEL,
-  docsPanel,
+  DOCS_PANEL,
   INSTANCE_PANEL,
   isInstancePath,
   isSettingsPath,
@@ -26,11 +27,11 @@ import {
   SidebarScope
 } from "@/components/shell/sidebar/sidebarRoute"
 import { usePanelTransition } from "@/components/shell/sidebar/usePanelTransition"
-import { DocsSidebar } from "@/features/docs/components/DocsSidebar"
 import { InstanceSidebar } from "@/features/instance/components/InstanceSidebar"
 import { WhatsNewCard } from "@/features/instance/components/WhatsNewCard"
 import { ProjectBannerWarmup } from "@/features/projects/components/ProjectBannerWarmup"
 import { useScopedProject } from "@/features/projects/hooks/useScopedProject"
+import { m } from "@/paraglide/messages"
 
 function settingsScope(
   routeScope: SidebarScope,
@@ -96,8 +97,16 @@ export function SidebarContent({ user }: Readonly<{ user: Me }>) {
         transition={transition}
         footer={<WhatsNewCard />}
         header={
-          inSettings || inInstance || inDocs ? undefined : (
-            <PanelHeader orgSlug={orgSlug} project={project} />
+          inSettings || inInstance ? undefined : (
+            <PanelHeader
+              orgSlug={orgSlug}
+              project={project}
+              title={
+                inDocs === null
+                  ? m.chrome_sidebar_dashboard()
+                  : m.project_docs_title()
+              }
+            />
           )
         }
       >
@@ -110,8 +119,12 @@ export function SidebarContent({ user }: Readonly<{ user: Me }>) {
             project={settingsProject}
             backHref={backHref}
           />
-        ) : inDocs && project !== undefined && orgSlug !== null ? (
-          <DocsSidebar orgSlug={orgSlug} project={project} />
+        ) : inDocs !== null && orgSlug !== null ? (
+          <DocsPanel
+            orgSlug={orgSlug}
+            page={inDocs.page}
+            viewing={inDocs.viewing}
+          />
         ) : project !== undefined && orgSlug !== null && inProject !== null ? (
           <ProjectPanel
             orgSlug={orgSlug}
@@ -137,6 +150,10 @@ function useSidebarRoute(user: Me) {
   const orgSlug = routeOrgSlug ?? user.activeOrgSlug
   const pathname = useLocation({ select: (location) => location.pathname })
   const sprint = useSearch({ strict: false, select: (search) => search.sprint })
+  const docsProject = useSearch({
+    strict: false,
+    select: (search) => search.project
+  })
   const savedView = useSearch({
     strict: false,
     select: (search) => search.savedView
@@ -154,7 +171,10 @@ function useSidebarRoute(user: Me) {
     slug ?? null
   )
   const scope = settingsScope(
-    sidebarScope(pathname, orgSlug, sprint),
+    sidebarScope(pathname, orgSlug, {
+      sprint,
+      project: projects.find(({ slug: each }) => each === docsProject)?.slug
+    }),
     inSettings,
     settingsProject
   )
@@ -163,16 +183,14 @@ function useSidebarRoute(user: Me) {
     inProject === null
       ? undefined
       : projects.find((candidate) => candidate.slug === inProject.slug)
-  const inDocs = !inSettings && inProject?.route.page === "docs"
+  const inDocs = SidebarScope.$is("docs")(scope) ? scope : null
   const panelKey = inInstance
     ? INSTANCE_PANEL
     : inSettings
       ? SETTINGS_PANEL
-      : project === undefined
-        ? DASHBOARD_PANEL
-        : inDocs
-          ? docsPanel(project.slug)
-          : project.slug
+      : inDocs !== null
+        ? DOCS_PANEL
+        : (project?.slug ?? DASHBOARD_PANEL)
   return {
     orgSlug,
     slug,

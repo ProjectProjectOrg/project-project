@@ -49,11 +49,17 @@ export const agentGuide = {
     "no status's `setBy` covers. Never set a status by hand that " +
     "automation sets, such as the one set by `pr_merged`.",
   docs:
-    "Docs are the project's written pages, separate from tickets: specs, " +
-    "decisions, how-tos. Each has a title and markdown content and can " +
-    "sit under another doc. Find them with `list_docs` (the whole tree) " +
-    "or `search_docs` (titles and content), and read one with `get_doc`. " +
-    "Write with `create_doc`, `update_doc` and `move_doc`. To change a " +
+    "Docs are written pages, separate from tickets: specs, decisions, " +
+    "how-tos. Each has a title and markdown content and can sit under " +
+    "another doc. A doc lives in one space: a project's docs, the " +
+    "organization's `general` docs (every member but guests), or your " +
+    "`personal` docs (only you); `list_doc_spaces` shows the ones you can " +
+    "read. Find docs with `list_docs` (the whole tree) " +
+    "or `search_docs` (titles and content), in one space or in all of " +
+    "them, and read one with `get_doc`. " +
+    "Write with `create_doc`, `update_doc` and `move_doc`, which also " +
+    "moves a doc to another space. Moving a doc out of `personal` lets " +
+    "others read it, so only do that when asked. To change a " +
     "doc, read it, then pass `update_doc` `edits` that replace the exact " +
     "text you're changing: they apply to the doc's latest text, so what " +
     "people wrote in the meantime is kept. Send the whole `content` only " +

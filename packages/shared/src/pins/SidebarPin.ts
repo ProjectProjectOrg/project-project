@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema"
 
-import { DocId, DocTitle } from "../docs/Doc"
+import { DocId, DocSpaceRef, DocTitle } from "../docs/Doc"
 import { Group, GroupId } from "../groups/Group"
 import { Slug } from "../projects/Project"
 import { LinkedTicket, TicketId } from "../tickets/Ticket"
@@ -42,7 +42,7 @@ export const PinnedSprint = Schema.Struct({
 })
 export type PinnedSprint = typeof PinnedSprint.Type
 
-export const PinnedDoc = Schema.Struct({ title: DocTitle })
+export const PinnedDoc = Schema.Struct({ title: DocTitle, space: DocSpaceRef })
 export type PinnedDoc = typeof PinnedDoc.Type
 
 // A pinned ticket: its link, plus the ticket or epic it sits under, so the
@@ -81,7 +81,8 @@ export const SidebarPin = Schema.TaggedUnion({
     view: ViewDefinition
   },
   doc: {
-    projectSlug: Slug,
+    // Null for a doc outside any project.
+    projectSlug: Schema.NullOr(Slug),
     ref: DocId,
     orderKey: PinOrderKey,
     doc: PinnedDoc

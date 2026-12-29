@@ -1,11 +1,11 @@
 import type {
-  CreateDocInput,
+  CreateOrgDocInput,
   Doc,
   DocId,
   DocSummary,
   DocTextHit,
   DocTree,
-  MoveDocInput,
+  MoveOrgDocInput,
   PinDocInput,
   RenameDocInput
 } from "@pp/shared"
@@ -16,121 +16,157 @@ import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { Api } from "@/api/Api"
-import { Keys, projectScope } from "@/api/keys"
+import { Keys } from "@/api/keys"
 import { preloadQuery, query } from "@/api/query"
 import { viewMutation } from "@/api/viewMutation"
-import { withDoc, withoutDoc } from "@/features/docs/lib/docTree"
+import { spaceOfInput } from "@/features/docs/lib/docSpaces"
+import { withDoc, withDocMoved, withoutDoc } from "@/features/docs/lib/docTree"
 
-export type DocsRequest = ReturnType<typeof docsRequest>
+export type DocSpacesRequest = ReturnType<typeof docSpacesRequest>
 
-export const docsRequest = (orgSlug: string, slug: string) =>
-  ({ _view: "docs", params: { orgSlug, slug } }) as const
+export const docSpacesRequest = (orgSlug: string) =>
+  ({ _view: "docSpaces", params: { orgSlug } }) as const
 
-const docsScope = (req: Readonly<{ params: DocsRequest["params"] }>) =>
-  projectScope(req.params.orgSlug, req.params.slug)
-
-const docsQuery = (req: DocsRequest) =>
-  query("docs", "list", {
+const docSpacesQuery = (req: DocSpacesRequest) =>
+  query("docs", "spaces", {
     params: req.params,
-    reactivityKeys: [Keys.docs(docsScope(req))]
+    reactivityKeys: [
+      Keys.docSpaces(req.params.orgSlug),
+      Keys.projects(req.params.orgSlug)
+    ]
   })
 
-export const docsFor = Atom.family((req: DocsRequest) =>
-  Atom.optimistic(docsQuery(req))
+export const docSpacesFor = Atom.family((req: DocSpacesRequest) =>
+  Atom.optimistic(docSpacesQuery(req))
 )
 
-export const docTextSearch = Atom.family(
-  (req: Readonly<{ params: DocsRequest["params"]; q: string }>) =>
-    query("docs", "textSearch", {
-      params: req.params,
-      query: { q: req.q },
-      reactivityKeys: [Keys.docs(docsScope(req))],
-      timeToLive: 0
-    })
-)
+export type OrgDocsRequest = ReturnType<typeof orgDocsRequest>
 
-export const idleDocTextSearch: ReturnType<typeof docTextSearch> = Atom.make(
-  AsyncResult.success<ReadonlyArray<DocTextHit>>([])
+export const orgDocsRequest = (orgSlug: string) =>
+  ({ _view: "orgDocs", params: { orgSlug } }) as const
+
+const orgDocsQuery = (req: OrgDocsRequest) =>
+  query("docs", "orgList", {
+    params: req.params,
+    query: {},
+    reactivityKeys: [
+      Keys.orgDocs(req.params.orgSlug),
+      Keys.projects(req.params.orgSlug)
+    ]
+  })
+
+export const orgDocsFor = Atom.family((req: OrgDocsRequest) =>
+  Atom.optimistic(orgDocsQuery(req))
 )
 
 export const idleDocs = Atom.make(AsyncResult.success<DocTree>({ docs: [] }))
 
-export type DocRequest = ReturnType<typeof docRequest>
+export const orgDocTextSearch = Atom.family(
+  (req: Readonly<{ params: OrgDocsRequest["params"]; q: string }>) =>
+    query("docs", "orgTextSearch", {
+      params: req.params,
+      query: { q: req.q },
+      reactivityKeys: [Keys.orgDocs(req.params.orgSlug)],
+      timeToLive: 0
+    })
+)
 
-export const docRequest = (orgSlug: string, slug: string, id: DocId) =>
-  ({ _view: "doc", params: { orgSlug, slug, id } }) as const
+export const idleDocTextSearch: ReturnType<typeof orgDocTextSearch> = Atom.make(
+  AsyncResult.success<ReadonlyArray<DocTextHit>>([])
+)
 
-const docQuery = (req: DocRequest) =>
-  query("docs", "get", {
+export type OrgDocRequest = ReturnType<typeof orgDocRequest>
+
+export const orgDocRequest = (orgSlug: string, id: DocId) =>
+  ({ _view: "orgDoc", params: { orgSlug, id } }) as const
+
+const orgDocQuery = (req: OrgDocRequest) =>
+  query("docs", "orgGet", {
     params: req.params,
-    reactivityKeys: [Keys.doc(docsScope(req), req.params.id)]
+    reactivityKeys: [Keys.orgDoc(req.params.orgSlug, req.params.id)]
   })
+
+export const orgDocFor = Atom.family((req: OrgDocRequest) =>
+  Atom.optimistic(orgDocQuery(req))
+)
 
 // The doc's room as it is right now, for the editor to start from. A new
 // atom on every call, so it's never served from a cache or a saved
 // snapshot: starting from an old state would let someone type into text
 // that's already gone.
-export const roomSnapshot = (orgSlug: string, slug: string, id: DocId) =>
+export const orgRoomSnapshot = (orgSlug: string, id: DocId) =>
   Api.runtime.atom(
     Effect.gen(function* () {
       const client = yield* Api
-      return yield* client.docs.roomSnapshot({
-        params: { orgSlug, slug, id }
-      })
+      return yield* client.docs.orgRoomSnapshot({ params: { orgSlug, id } })
     })
   )
-
-export const docFor = Atom.family((req: DocRequest) =>
-  Atom.optimistic(docQuery(req))
-)
 
 // A doc being created opens from what the client already knows, instead of
 // asking the server for a doc it doesn't have yet.
 export const seedDoc = (
   registry: AtomRegistry.AtomRegistry,
-  req: DocRequest,
+  req: OrgDocRequest,
   doc: Doc
-) => preloadQuery(registry, docQuery(req), doc, { fresh: true })
+) => preloadQuery(registry, orgDocQuery(req), doc, { fresh: true })
 
-// What went wrong with the last change to a project's docs, shown in its
-// docs sidebar.
-export const docsNotice = Atom.family((_req: DocsRequest) =>
+// What went wrong with the last change to the docs, shown on the docs pages.
+export const docsNotice = Atom.family((_req: OrgDocsRequest) =>
   Atom.make<string | null>(null).pipe(Atom.keepAlive)
 )
 
-const summaryOf = ({ id, parentId, title, updatedAt, pinned }: DocSummary) =>
-  ({ id, parentId, title, updatedAt, pinned }) satisfies DocSummary
+const summaryOf = ({
+  id,
+  parentId,
+  title,
+  updatedAt,
+  pinned,
+  space,
+  canWrite
+}: DocSummary) =>
+  ({
+    id,
+    parentId,
+    title,
+    updatedAt,
+    pinned,
+    space,
+    canWrite
+  }) satisfies DocSummary
 
-type DocKey = Readonly<{ req: DocsRequest; id: DocId }>
+type DocKey = Readonly<{ req: OrgDocsRequest; id: DocId }>
 
-export const createDoc = Atom.family(({ req, id }: DocKey) =>
-  viewMutation(docsFor(req), {
-    name: "createDoc",
-    predict: (tree, input: Omit<CreateDocInput, "id">) =>
-      withDoc(tree, {
-        id,
-        parentId: input.parentId,
-        title: input.title,
-        updatedAt: DateTime.toDateUtc(DateTime.nowUnsafe()),
-        pinned: false
-      }),
-    call: (client, input) =>
-      client.docs.create({ params: req.params, payload: { ...input, id } }),
-    confirm: (tree, created) => withDoc(tree, summaryOf(created))
-  })
-)
-
-const docAndPins = (req: DocsRequest, id: DocId) => [
-  Keys.doc(docsScope(req), id),
+const docAndPins = (req: OrgDocsRequest, id: DocId) => [
+  Keys.orgDoc(req.params.orgSlug, id),
   Keys.pins(req.params.orgSlug)
 ]
 
 const placed = (tree: DocTree, id: DocId) =>
   tree.docs.find((doc) => doc.id === id)
 
-export const renameDoc = Atom.family(({ req, id }: DocKey) =>
-  viewMutation(docsFor(req), {
-    name: "renameDoc",
+export const createOrgDoc = Atom.family(({ req, id }: DocKey) =>
+  viewMutation(orgDocsFor(req), {
+    name: "createOrgDoc",
+    predict: (tree, input: CreateOrgDocInput) =>
+      withDoc(tree, {
+        id,
+        parentId: input.parentId,
+        title: input.title,
+        updatedAt: DateTime.toDateUtc(DateTime.nowUnsafe()),
+        pinned: false,
+        space: spaceOfInput(input),
+        canWrite: true
+      }),
+    call: (client, input) =>
+      client.docs.orgCreate({ params: req.params, payload: { ...input, id } }),
+    confirm: (tree, created) => withDoc(tree, summaryOf(created)),
+    publish: () => [Keys.docSpaces(req.params.orgSlug)]
+  })
+)
+
+export const renameOrgDoc = Atom.family(({ req, id }: DocKey) =>
+  viewMutation(orgDocsFor(req), {
+    name: "renameOrgDoc",
     predict: (tree, input: RenameDocInput) => {
       const doc = placed(tree, id)
       return doc === undefined
@@ -138,31 +174,41 @@ export const renameDoc = Atom.family(({ req, id }: DocKey) =>
         : withDoc(tree, { ...doc, title: input.title })
     },
     call: (client, payload) =>
-      client.docs.rename({ params: { ...req.params, id }, payload }),
+      client.docs.orgRename({ params: { ...req.params, id }, payload }),
     confirm: (tree, renamed) => withDoc(tree, summaryOf(renamed)),
     publish: () => docAndPins(req, id)
   })
 )
 
-export const moveDoc = Atom.family(({ req, id }: DocKey) =>
-  viewMutation(docsFor(req), {
-    name: "moveDoc",
-    predict: (tree, input: MoveDocInput) => {
-      const doc = placed(tree, id)
-      return doc === undefined
-        ? tree
-        : withDoc(tree, { ...doc, parentId: input.parentId })
-    },
-    call: (client, payload) =>
-      client.docs.move({ params: { ...req.params, id }, payload }),
-    confirm: (tree, moved) => withDoc(tree, summaryOf(moved)),
-    publish: () => docAndPins(req, id)
+export type MoveDocCommand = Readonly<{
+  to: MoveOrgDocInput
+  subpages: ReadonlyArray<DocId>
+}>
+
+export const moveOrgDoc = Atom.family(({ req, id }: DocKey) =>
+  viewMutation(orgDocsFor(req), {
+    name: "moveOrgDoc",
+    predict: (tree, { to }: MoveDocCommand) => withDocMoved(tree, id, to),
+    call: (client, { to }) =>
+      client.docs.orgMove({ params: { ...req.params, id }, payload: to }),
+    confirm: (tree, moved, { to }) =>
+      withDoc(withDocMoved(tree, id, to), summaryOf(moved)),
+    publish: (_moved, { to, subpages }) =>
+      to.targetSpace === undefined
+        ? docAndPins(req, id)
+        : [
+            ...docAndPins(req, id),
+            Keys.docSpaces(req.params.orgSlug),
+            ...subpages.map((subpage) =>
+              Keys.orgDoc(req.params.orgSlug, subpage)
+            )
+          ]
   })
 )
 
-export const pinDoc = Atom.family(({ req, id }: DocKey) =>
-  viewMutation(docsFor(req), {
-    name: "pinDoc",
+export const pinOrgDoc = Atom.family(({ req, id }: DocKey) =>
+  viewMutation(orgDocsFor(req), {
+    name: "pinOrgDoc",
     predict: (tree, input: PinDocInput) => {
       const doc = placed(tree, id)
       return doc === undefined
@@ -170,9 +216,9 @@ export const pinDoc = Atom.family(({ req, id }: DocKey) =>
         : withDoc(tree, { ...doc, pinned: input.pinned })
     },
     call: (client, payload) =>
-      client.docs.pin({ params: { ...req.params, id }, payload }),
+      client.docs.orgPin({ params: { ...req.params, id }, payload }),
     confirm: (tree, pinned) => withDoc(tree, summaryOf(pinned)),
-    publish: () => [Keys.doc(docsScope(req), id)]
+    publish: () => [Keys.orgDoc(req.params.orgSlug, id)]
   })
 )
 
@@ -180,15 +226,16 @@ export type DeleteDocCommand = Readonly<{
   subpages: ReadonlyArray<DocId>
 }>
 
-export const deleteDoc = Atom.family(({ req, id }: DocKey) =>
-  viewMutation(docsFor(req), {
-    name: "deleteDoc",
+export const deleteOrgDoc = Atom.family(({ req, id }: DocKey) =>
+  viewMutation(orgDocsFor(req), {
+    name: "deleteOrgDoc",
     predict: (tree, _input: DeleteDocCommand) => withoutDoc(tree, id),
-    call: (client) => client.docs.delete({ params: { ...req.params, id } }),
+    call: (client) => client.docs.orgDelete({ params: { ...req.params, id } }),
     confirm: (tree) => withoutDoc(tree, id),
     publish: (_deleted, { subpages }) => [
       ...docAndPins(req, id),
-      ...subpages.map((subpage) => Keys.doc(docsScope(req), subpage))
+      Keys.docSpaces(req.params.orgSlug),
+      ...subpages.map((subpage) => Keys.orgDoc(req.params.orgSlug, subpage))
     ]
   })
 )

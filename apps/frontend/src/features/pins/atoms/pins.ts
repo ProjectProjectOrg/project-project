@@ -3,7 +3,9 @@ import {
   SidebarPin,
   withViewUpdate,
   type CreatePersonalViewInput,
+  type DocId,
   type PersonalViewId,
+  type PinnedDoc,
   type UpdateViewInput,
   type PinTarget,
   type PinKind,
@@ -19,8 +21,10 @@ import { viewMutation } from "@/api/viewMutation"
 import {
   pinsIn,
   withOrderKey,
+  withoutDocPin,
   withoutPin,
   withPin,
+  withPredictedDocPin,
   withPredictedPin,
   type PinPrediction
 } from "@/features/pins/lib/pins"
@@ -112,6 +116,32 @@ export const reorderPin = Atom.family(({ req, slug, kind, ref }: PinItemKey) =>
     confirm: withPin,
     publish: () => [Keys.pins(req.params.orgSlug)]
   })
+)
+
+export type DocPinKey = Readonly<{ req: PinsRequest; id: DocId }>
+
+export const pinDocToSidebar = Atom.family(({ req, id }: DocPinKey) =>
+  viewMutation(pinsFor(req), {
+    name: "pinDocToSidebar",
+    predict: (pins: ReadonlyArray<SidebarPin>, doc: PinnedDoc) =>
+      withPredictedDocPin(pins, id, doc),
+    call: (client) =>
+      client.sidebarPins.pinDoc({ params: { ...req.params, id } }),
+    confirm: (pins, pin) => withPin(withoutDocPin(pins, id), pin),
+    publish: () => [Keys.pins(req.params.orgSlug)]
+  }).pipe(Atom.setIdleTTL(FAILURE_TTL))
+)
+
+export const unpinDocFromSidebar = Atom.family(({ req, id }: DocPinKey) =>
+  viewMutation(pinsFor(req), {
+    name: "unpinDocFromSidebar",
+    predict: (pins: ReadonlyArray<SidebarPin>, _input: void) =>
+      withoutDocPin(pins, id),
+    call: (client) =>
+      client.sidebarPins.unpinDoc({ params: { ...req.params, id } }),
+    confirm: (pins) => withoutDocPin(pins, id),
+    publish: () => [Keys.pins(req.params.orgSlug)]
+  }).pipe(Atom.setIdleTTL(FAILURE_TTL))
 )
 
 export type ProjectPinsKey = Readonly<{ req: PinsRequest; slug: string }>

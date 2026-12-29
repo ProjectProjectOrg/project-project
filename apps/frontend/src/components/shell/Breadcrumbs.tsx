@@ -16,6 +16,7 @@ import type { ReactElement } from "react"
 import {
   DocAncestorCrumb,
   DocCrumb,
+  DocSpaceCrumb,
   useDocAncestors
 } from "@/features/docs/components/DocCrumbs"
 import {
@@ -52,11 +53,15 @@ const withTarget = (crumb: Crumb, pathname: string) =>
 // are does the same. Static titles are how far they sit after the last of
 // those, so General and Integrations are the same crumb whether they follow
 // the org or a project: losing or gaining the project closes or opens just
-// its crumb, while the page title slides along and rolls.
+// its crumb, while the page title slides along and rolls. An open doc's space
+// takes the place its list page has in the trail, so it counts as static.
 const crumbKeys = (crumbs: ReadonlyArray<Crumb>) => {
   let anchor = -1
   return crumbs.map((crumb, index) => {
-    if (crumb._tag === "static" && crumb.role === undefined)
+    if (
+      crumb._tag === "docSpace" ||
+      (crumb._tag === "static" && crumb.role === undefined)
+    )
       return `page-${index - anchor - 1}`
     anchor = index
     return crumb._tag === "static" || crumb._tag === "org"
@@ -84,7 +89,11 @@ export function Breadcrumbs({ className }: { className?: string }) {
   const ancestors = useDocAncestors(lastDoc)
   if (crumbs.length === 0) return null
   return (
-    <Trail label={m.nav_breadcrumb_label()} className={className}>
+    <Trail
+      label={m.nav_breadcrumb_label()}
+      phoneKey={keys[crumbs.findIndex(Crumb.$is("docSpace"))]}
+      className={className}
+    >
       {crumbs.slice(0, -1).map((crumb, depth) => (
         <CrumbItem key={keys[depth]} crumb={crumb} />
       ))}
@@ -103,7 +112,7 @@ export function Breadcrumbs({ className }: { className?: string }) {
               // oxlint-disable-next-line react/no-array-index-key -- a parent page's crumb is its depth, so moving between sibling pages rolls the name in place
               key={`doc-parent-${depth}`}
               orgSlug={lastDoc.orgSlug}
-              slug={lastDoc.slug}
+              project={lastDoc.project}
               doc={ancestor}
             />
           ))}
@@ -182,8 +191,9 @@ function CrumbItem({ crumb }: Readonly<{ crumb: Crumb }>) {
     ticket: ({ orgSlug, slug, id }) => (
       <TicketCrumb orgSlug={orgSlug} slug={slug} id={id} />
     ),
-    doc: ({ orgSlug, slug, id }) => (
-      <DocCrumb orgSlug={orgSlug} slug={slug} id={id} />
+    doc: ({ orgSlug, id }) => <DocCrumb orgSlug={orgSlug} id={id} />,
+    docSpace: ({ orgSlug, project, id }) => (
+      <DocSpaceCrumb orgSlug={orgSlug} project={project} id={id} />
     ),
     sprint: ({ orgSlug, slug, groupId }) => (
       <SprintCrumb orgSlug={orgSlug} slug={slug} groupId={groupId} />

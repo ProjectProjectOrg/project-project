@@ -583,7 +583,7 @@ describe.skipIf(!databaseUrl)("moving a ticket to another project", () => {
           )
           yield* Effect.promise(() =>
             pool.query(
-              "INSERT INTO attachment_reference (attachment_id, project_id, holder_kind, holder_id) VALUES ($1, $3, 'ticket', 'T-1'), ($2, $3, 'ticket', 'T-1'), ($2, $3, 'doc', 'guide')",
+              "INSERT INTO attachment_reference (attachment_id, project_id, holder_kind, holder_id, organization_id) VALUES ($1, $3, 'ticket', 'T-1', (SELECT organization_id FROM project_index WHERE id = $3)), ($2, $3, 'ticket', 'T-1', (SELECT organization_id FROM project_index WHERE id = $3)), ($2, $3, 'doc', 'guide', (SELECT organization_id FROM project_index WHERE id = $3))",
               [own, shared, sourceId]
             )
           )

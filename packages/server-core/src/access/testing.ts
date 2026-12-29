@@ -107,5 +107,8 @@ export const accessLayer = (
               scope.projectId === projectId
           )
         )
-      )
+      ),
+    docSpaces: () => Effect.die("no doc spaces in this layer"),
+    docSpace: () => Effect.fail(new NotFound()),
+    doc: () => Effect.fail(new NotFound())
   })

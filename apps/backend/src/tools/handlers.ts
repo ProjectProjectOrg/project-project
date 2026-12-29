@@ -1,3 +1,5 @@
+import * as Access from "@pp/server-core/access/Access"
+import { writableSpace } from "@pp/server-core/access/docAccess"
 import * as TicketActivityFeed from "@pp/server-core/activity/TicketActivityFeed"
 import * as TicketDescriptionHistory from "@pp/server-core/activity/TicketDescriptionHistory"
 import * as AttachmentUploads from "@pp/server-core/attachments/AttachmentUploads"
@@ -37,6 +39,7 @@ import {
   InboxEntryId,
   isDocContent,
   isRasterImageContentType,
+  NotFound,
   parseTicketBlocks,
   permits,
   ProjectScope,
@@ -54,6 +57,7 @@ import {
   type CreateCommentInput,
   type CreateGroupInput,
   type CreateTicketInput,
+  type DocSpaceRef,
   type GroupFilter,
   type GitAutomation,
   type GroupId,
@@ -340,26 +344,87 @@ const get_ticket_doc = (input: {
     return yield* docs.readRaw(input.orgSlug, input.projectSlug, input.id)
   })
 
-const list_docs = (_input: { orgSlug: string; projectSlug: string }) =>
-  Effect.flatMap(Docs.Docs, (docs) => docs.list())
+const docSpaceRef = Effect.fnUntraced(function* ({
+  space: kind = "project",
+  projectSlug
+}: Pick<
+  typeof Tools.tools.create_doc.parametersSchema.Type,
+  "space" | "projectSlug"
+>) {
+  if (kind === "project" && projectSlug !== undefined)
+    return { kind, projectSlug } satisfies DocSpaceRef
+  if (kind !== "project" && projectSlug === undefined)
+    return { kind } satisfies DocSpaceRef
+  return yield* new Validation({ reason: "doc_space_unclear" })
+})
+
+const chosenDocSpaces = Effect.fnUntraced(function* (
+  input: typeof Tools.tools.list_docs.parametersSchema.Type
+) {
+  const access = yield* Access.Access
+  if (input.projectSlug !== undefined)
+    return [yield* access.docSpace(input.orgSlug, yield* docSpaceRef(input))]
+  const all = yield* access.docSpaces()
+  return all.filter(
+    ({ space }) => input.space === undefined || space.kind === input.space
+  )
+})
+
+const accessibleDoc = Effect.fnUntraced(function* ({
+  orgSlug,
+  id,
+  projectSlug
+}: typeof Tools.tools.get_doc.parametersSchema.Type) {
+  const found = yield* (yield* Access.Access).doc(orgSlug, id)
+  return projectSlug === undefined ||
+    (found.space.kind === "project" && found.space.slug === projectSlug)
+    ? found
+    : yield* new NotFound()
+})
+
+const list_doc_spaces = (_input: { orgSlug: string }) =>
+  Effect.gen(function* () {
+    const access = yield* Access.Access
+    const docs = yield* Docs.Docs
+    return yield* docs.spaces(yield* access.docSpaces())
+  })
+
+const list_docs = (input: typeof Tools.tools.list_docs.parametersSchema.Type) =>
+  Effect.gen(function* () {
+    const docs = yield* Docs.Docs
+    return yield* docs.list(yield* chosenDocSpaces(input))
+  })
 
 const search_docs = (
   input: typeof Tools.tools.search_docs.parametersSchema.Type
-) => Effect.flatMap(Docs.Docs, (docs) => docs.search(input))
+) =>
+  Effect.gen(function* () {
+    const docs = yield* Docs.Docs
+    return yield* docs.search(yield* chosenDocSpaces(input), input)
+  })
 
 const get_doc = (input: typeof Tools.tools.get_doc.parametersSchema.Type) =>
-  Effect.flatMap(Docs.Docs, (docs) => docs.get(input.id))
+  Effect.gen(function* () {
+    const docs = yield* Docs.Docs
+    return yield* docs.get(yield* accessibleDoc(input), input.id)
+  })
 
 const create_doc = (
   input: typeof Tools.tools.create_doc.parametersSchema.Type
 ) =>
-  Effect.flatMap(Docs.Docs, (docs) =>
-    docs.create({
+  Effect.gen(function* () {
+    const access = yield* Access.Access
+    const docs = yield* Docs.Docs
+    const target = yield* access.docSpace(
+      input.orgSlug,
+      yield* docSpaceRef(input)
+    )
+    return yield* docs.create(yield* writableSpace(target), {
       parentId: input.parentId ?? null,
       title: input.title,
       content: input.content ?? ""
     })
-  )
+  })
 
 const writerName = Match.type<ActivityActor["Service"]>().pipe(
   Match.discriminatorsExhaustive("kind")({
@@ -394,30 +459,47 @@ const update_doc = (
     if (input.content !== undefined && input.edits !== undefined)
       return yield* new Validation({ reason: "edits_with_content" })
     const docs = yield* Docs.Docs
+    const found = yield* accessibleDoc(input)
+    const space = yield* writableSpace(found)
     if (input.title !== undefined)
-      yield* docs.rename(input.id, { title: input.title })
+      yield* docs.rename(space, input.id, { title: input.title })
     const change = contentChange(input)
     if (change !== undefined) {
       const rooms = yield* DocRooms.DocRooms
-      const scope = yield* ProjectScope
       yield* rooms.edit(
-        {
-          orgSlug: scope.orgSlug,
-          slug: scope.slug,
-          projectId: scope.projectId
-        },
+        space,
         input.id,
         change,
         writerName(yield* ActivityActor)
       )
     }
-    return yield* docs.get(input.id)
+    return yield* docs.get(found, input.id)
   })
 
 const move_doc = (input: typeof Tools.tools.move_doc.parametersSchema.Type) =>
-  Effect.flatMap(Docs.Docs, (docs) =>
-    docs.move(input.id, { parentId: input.parentId })
-  )
+  Effect.gen(function* () {
+    const { parentId, targetSpace, targetProjectSlug } = input
+    const staysInSpace =
+      targetSpace === undefined && targetProjectSlug === undefined
+    if (staysInSpace && parentId === undefined)
+      return yield* new Validation({ reason: "doc_move_without_target" })
+    const access = yield* Access.Access
+    const docs = yield* Docs.Docs
+    const from = yield* writableSpace(yield* accessibleDoc(input))
+    const to = staysInSpace
+      ? from
+      : yield* docSpaceRef({
+          space: targetSpace,
+          projectSlug: targetProjectSlug
+        }).pipe(
+          Effect.flatMap((ref) => access.docSpace(input.orgSlug, ref)),
+          Effect.flatMap(writableSpace)
+        )
+    return yield* docs.move(from, input.id, {
+      space: to,
+      parentId: parentId ?? null
+    })
+  })
 
 const list_blocks = (_input: { orgSlug: string; projectSlug: string }) =>
   Effect.gen(function* () {
@@ -879,12 +961,13 @@ export const ToolHandlersLive = Tools.toLayer(
         { ticket: ["read", "read_due_history"], github: ["read"] },
         get_ticket_doc
       ),
-      list_docs: run.project({ docs: ["read"] }, list_docs),
-      search_docs: run.project({ docs: ["read"] }, search_docs),
-      get_doc: run.project({ docs: ["read"] }, get_doc),
-      create_doc: run.project({ docs: ["write"] }, create_doc),
-      update_doc: run.project({ docs: ["write"] }, update_doc),
-      move_doc: run.project({ docs: ["write"] }, move_doc),
+      list_doc_spaces: run.org("membership", list_doc_spaces),
+      list_docs: run.org("membership", list_docs),
+      search_docs: run.org("membership", search_docs),
+      get_doc: run.org("membership", get_doc),
+      create_doc: run.org("membership", create_doc),
+      update_doc: run.org("membership", update_doc),
+      move_doc: run.org("membership", move_doc),
       list_blocks: run.project({ ticket: ["read"] }, list_blocks),
       list_types: run.project({ ticket: ["read"] }, list_types),
       create_ticket: run.project({ ticket: ["create"] }, create_ticket),

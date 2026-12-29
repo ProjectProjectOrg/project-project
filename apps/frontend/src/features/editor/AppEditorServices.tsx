@@ -24,12 +24,14 @@ import {
   uploadAttachmentRequest
 } from "@/features/attachments/atoms/attachments"
 import {
-  docFor,
-  docRequest,
-  docsFor,
-  docsRequest,
-  idleDocs
+  idleDocs,
+  orgDocFor,
+  orgDocRequest,
+  orgDocsFor,
+  orgDocsRequest
 } from "@/features/docs/atoms/docs"
+import { docPath } from "@/features/docs/lib/docLink"
+import { projectOf } from "@/features/docs/lib/docSpaces"
 import {
   figmaTicketLinksAtom,
   figmaTicketLinksRequest
@@ -131,11 +133,13 @@ const DocLinks: EditorServices["DocLinks"] = ({ query, children }) => {
   const orgSlug = scope?.orgSlug ?? ""
   const slug = scope?.slug ?? ""
   const result = useAtomValue(
-    query === null || slug === ""
+    query === null || orgSlug === ""
       ? idleDocs
-      : docsFor(docsRequest(orgSlug, slug))
+      : orgDocsFor(orgDocsRequest(orgSlug))
   )
-  const docs = AsyncResult.isSuccess(result) ? result.value.docs : []
+  const docs = (AsyncResult.isSuccess(result) ? result.value.docs : []).filter(
+    (doc) => projectOf(doc.space) === (slug === "" ? null : slug)
+  )
   const hash = (query ?? "").indexOf("#")
   const needle = (hash === -1 ? (query ?? "") : (query ?? "").slice(0, hash))
     .trim()
@@ -148,9 +152,9 @@ const DocLinks: EditorServices["DocLinks"] = ({ query, children }) => {
   const opening: Atom.Atom<AsyncResult.AsyncResult<Doc | null, unknown>> =
     target === undefined
       ? idleDoc
-      : docFor(docRequest(orgSlug, slug, target.id))
+      : orgDocFor(orgDocRequest(orgSlug, target.id))
   const opened = useAtomValue(opening)
-  const hrefOf = (id: string) => `${projectPath({ orgSlug, slug })}/docs/${id}`
+  const hrefOf = (id: string) => docPath(orgSlug, id)
   if (target === undefined)
     return children(
       found.map((doc) => ({
@@ -184,7 +188,12 @@ const AttachmentUpload: EditorServices["AttachmentUpload"] = ({
   const mount = useId()
   const upload = useAtomSet(
     uploadAttachment(
-      uploadAttachmentRequest(target.orgSlug, target.slug, mount)
+      uploadAttachmentRequest(
+        target.orgSlug,
+        target.slug,
+        mount,
+        target.docSpace
+      )
     ),
     { mode: "promiseExit" }
   )
@@ -382,7 +391,10 @@ export function AppEditorServices({
         navigate: (href) => void router.navigate({ href }),
         MentionSearch,
         mentionHref: {
-          user: (scope) => `/settings${projectPath(scope)}/team`,
+          user: (scope) =>
+            scope.slug === ""
+              ? `/settings/orgs/${encodeURIComponent(scope.orgSlug)}/members`
+              : `/settings${projectPath(scope)}/team`,
           ticket: (scope, ticketId) =>
             `${projectPath(scope)}/tickets/${encodeURIComponent(ticketId)}`
         },

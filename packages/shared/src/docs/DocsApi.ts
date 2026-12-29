@@ -1,57 +1,64 @@
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api"
 import * as Schema from "effect/Schema"
 
-import { ProjectAccess, RequiresProject } from "../access/ProjectAccess"
+import { OrgAccess, RequiresOrg } from "../access/OrgAccess"
 import { Authentication } from "../auth/Authentication"
-import { DocConflict, NotFound } from "../errors"
-import { ProjectPath } from "../http/paths"
+import { DocConflict, Forbidden, NotFound } from "../errors"
+import { OrgPath } from "../http/paths"
 import { Slug } from "../projects/Project"
-import { TicketTextSearchQuery } from "../tickets/TicketTextSearch"
 import {
-  CreateDocInput,
+  CreateOrgDocInput,
   Doc,
   DocId,
+  DocSpaceSummary,
   DocTextHit,
   DocTree,
-  MoveDocInput,
+  MoveOrgDocInput,
+  OrgDocsQuery,
+  OrgDocsSearchQuery,
   PinDocInput,
   RenameDocInput,
   UpdateDocInput
 } from "./Doc"
 import { DocRoomSnapshot } from "./DocRoom"
 
-const DocPathParams = Schema.Struct({ orgSlug: Slug, slug: Slug, id: DocId })
+const OrgDocPath = Schema.Struct({ orgSlug: Slug, id: DocId })
 
 export const DocsGroup = HttpApiGroup.make("docs")
   .add(
-    HttpApiEndpoint.get("list", "/orgs/:orgSlug/projects/:slug/docs", {
-      params: ProjectPath,
+    HttpApiEndpoint.get("spaces", "/orgs/:orgSlug/docs/spaces", {
+      params: OrgPath,
+      success: Schema.Array(DocSpaceSummary)
+    })
+      .annotate(RequiresOrg, "membership")
+      .middleware(OrgAccess)
+  )
+  .add(
+    HttpApiEndpoint.get("orgList", "/orgs/:orgSlug/docs", {
+      params: OrgPath,
+      query: OrgDocsQuery,
       success: DocTree
     })
-      .annotate(RequiresProject, { docs: ["read"] })
-      .middleware(ProjectAccess)
+      .annotate(RequiresOrg, "membership")
+      .middleware(OrgAccess)
   )
   .add(
-    HttpApiEndpoint.get(
-      "textSearch",
-      "/orgs/:orgSlug/projects/:slug/docs/text-search",
-      {
-        params: ProjectPath,
-        query: TicketTextSearchQuery,
-        success: Schema.Array(DocTextHit)
-      }
-    )
-      .annotate(RequiresProject, { docs: ["read"] })
-      .middleware(ProjectAccess)
+    HttpApiEndpoint.get("orgTextSearch", "/orgs/:orgSlug/docs/text-search", {
+      params: OrgPath,
+      query: OrgDocsSearchQuery,
+      success: Schema.Array(DocTextHit)
+    })
+      .annotate(RequiresOrg, "membership")
+      .middleware(OrgAccess)
   )
   .add(
-    HttpApiEndpoint.get("get", "/orgs/:orgSlug/projects/:slug/docs/:id", {
-      params: DocPathParams,
+    HttpApiEndpoint.get("orgGet", "/orgs/:orgSlug/docs/:id", {
+      params: OrgDocPath,
       success: Doc,
       error: NotFound
     })
-      .annotate(RequiresProject, { docs: ["read"] })
-      .middleware(ProjectAccess)
+      .annotate(RequiresOrg, "membership")
+      .middleware(OrgAccess)
   )
   .add(
     // The doc's live room as it is now, for the editor to start from before
@@ -59,81 +66,74 @@ export const DocsGroup = HttpApiGroup.make("docs")
     // from the doc so it's never cached: a stale one would let someone type
     // into text that's already gone.
     HttpApiEndpoint.get(
-      "roomSnapshot",
-      "/orgs/:orgSlug/projects/:slug/docs/:id/room-snapshot",
+      "orgRoomSnapshot",
+      "/orgs/:orgSlug/docs/:id/room-snapshot",
       {
-        params: DocPathParams,
-        success: Schema.NullOr(DocRoomSnapshot)
+        params: OrgDocPath,
+        success: Schema.NullOr(DocRoomSnapshot),
+        error: NotFound
       }
     )
-      .annotate(RequiresProject, { docs: ["read"] })
-      .middleware(ProjectAccess)
+      .annotate(RequiresOrg, "membership")
+      .middleware(OrgAccess)
   )
   .add(
-    HttpApiEndpoint.post("create", "/orgs/:orgSlug/projects/:slug/docs", {
-      params: ProjectPath,
-      payload: CreateDocInput,
+    HttpApiEndpoint.post("orgCreate", "/orgs/:orgSlug/docs", {
+      params: OrgPath,
+      payload: CreateOrgDocInput,
       success: Doc,
-      error: [NotFound, DocConflict]
+      error: [NotFound, Forbidden, DocConflict]
     })
-      .annotate(RequiresProject, { docs: ["write"] })
-      .middleware(ProjectAccess)
+      .annotate(RequiresOrg, "membership")
+      .middleware(OrgAccess)
   )
   .add(
-    HttpApiEndpoint.put("update", "/orgs/:orgSlug/projects/:slug/docs/:id", {
-      params: DocPathParams,
+    HttpApiEndpoint.put("orgUpdate", "/orgs/:orgSlug/docs/:id", {
+      params: OrgDocPath,
       payload: UpdateDocInput,
       success: Doc,
-      error: NotFound
+      error: [NotFound, Forbidden]
     })
-      .annotate(RequiresProject, { docs: ["write"] })
-      .middleware(ProjectAccess)
+      .annotate(RequiresOrg, "membership")
+      .middleware(OrgAccess)
   )
   .add(
-    HttpApiEndpoint.post(
-      "rename",
-      "/orgs/:orgSlug/projects/:slug/docs/:id/rename",
-      {
-        params: DocPathParams,
-        payload: RenameDocInput,
-        success: Doc,
-        error: [NotFound, DocConflict]
-      }
-    )
-      .annotate(RequiresProject, { docs: ["write"] })
-      .middleware(ProjectAccess)
+    HttpApiEndpoint.post("orgRename", "/orgs/:orgSlug/docs/:id/rename", {
+      params: OrgDocPath,
+      payload: RenameDocInput,
+      success: Doc,
+      error: [NotFound, Forbidden, DocConflict]
+    })
+      .annotate(RequiresOrg, "membership")
+      .middleware(OrgAccess)
   )
   .add(
-    HttpApiEndpoint.post(
-      "move",
-      "/orgs/:orgSlug/projects/:slug/docs/:id/move",
-      {
-        params: DocPathParams,
-        payload: MoveDocInput,
-        success: Doc,
-        error: [NotFound, DocConflict]
-      }
-    )
-      .annotate(RequiresProject, { docs: ["write"] })
-      .middleware(ProjectAccess)
+    HttpApiEndpoint.post("orgMove", "/orgs/:orgSlug/docs/:id/move", {
+      params: OrgDocPath,
+      payload: MoveOrgDocInput,
+      success: Doc,
+      error: [NotFound, Forbidden, DocConflict]
+    })
+      .annotate(RequiresOrg, "membership")
+      .middleware(OrgAccess)
   )
   .add(
-    HttpApiEndpoint.post("pin", "/orgs/:orgSlug/projects/:slug/docs/:id/pin", {
-      params: DocPathParams,
+    HttpApiEndpoint.post("orgPin", "/orgs/:orgSlug/docs/:id/pin", {
+      params: OrgDocPath,
       payload: PinDocInput,
       success: Doc,
-      error: NotFound
+      error: [NotFound, Forbidden]
     })
-      .annotate(RequiresProject, { docs: ["write"] })
-      .middleware(ProjectAccess)
+      .annotate(RequiresOrg, "membership")
+      .middleware(OrgAccess)
   )
   .add(
-    HttpApiEndpoint.delete("delete", "/orgs/:orgSlug/projects/:slug/docs/:id", {
-      params: DocPathParams,
+    HttpApiEndpoint.delete("orgDelete", "/orgs/:orgSlug/docs/:id", {
+      params: OrgDocPath,
       success: HttpApiSchema.NoContent,
-      error: NotFound
+      error: [NotFound, Forbidden]
     })
-      .annotate(RequiresProject, { docs: ["write"] })
-      .middleware(ProjectAccess)
+      .annotate(RequiresOrg, "membership")
+      .middleware(OrgAccess)
   )
   .middleware(Authentication)

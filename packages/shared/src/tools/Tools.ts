@@ -18,6 +18,8 @@ import {
   Doc,
   DocContent,
   DocId,
+  DocSpaceKind,
+  DocSpaceSummary,
   DocTextHit,
   DocTitle,
   DocTree
@@ -181,8 +183,26 @@ const docId = DocId.annotate({
 const docParentId = Schema.NullOr(DocId).annotate({
   description:
     "The doc to put this one under, from `list_docs`, or null for a " +
-    "top-level doc."
+    "top-level doc. It has to be in the same space."
 })
+const docHome = Schema.optional(projectSlug).annotate({
+  description:
+    "The project the doc is in. A doc id is unique in the organization, so " +
+    "leave this out; when passed, a doc that isn't in that project isn't " +
+    "found."
+})
+const docsFilter = {
+  space: Schema.optional(DocSpaceKind).annotate({
+    description:
+      "Only docs in your `personal` space, the organization's `general` " +
+      "space, or any `project`."
+  }),
+  projectSlug: Schema.optional(projectSlug).annotate({
+    description:
+      "Only this project's docs. Can't be combined with the `personal` or " +
+      "`general` space."
+  })
+}
 const docContent = DocContent.annotate({
   description: "The doc's body as markdown, without frontmatter."
 })
@@ -789,35 +809,54 @@ export const Tools = Toolkit.make(
     parameters: Schema.Struct({ orgSlug, projectSlug, id: ticketId }),
     success: DocFile
   }),
+  defineTool("list_doc_spaces", {
+    title: "List doc spaces",
+    hints: reads,
+    description:
+      "List the doc spaces you can read: your own `personal` one, the " +
+      "organization's `general` one, and one per `project` with its " +
+      "`projectSlug`. Each has its number of docs (`docCount`) and whether " +
+      "you may change them (`canWrite`).",
+    cli: {
+      command: ["docs", "spaces"],
+      summary: "List the doc spaces you can read."
+    },
+    parameters: Schema.Struct({ orgSlug }),
+    success: Schema.Array(DocSpaceSummary)
+  }),
   defineTool("list_docs", {
     title: "List docs",
     hints: reads,
     description:
-      "List the project's docs: its written pages, separate from tickets. " +
-      "Returns every doc's `id`, `title` and `parentId` (null at the top " +
-      "level), so the tree can be rebuilt from it. Read one with `get_doc`.",
+      "List docs: written pages, separate from tickets. Pass `projectSlug` " +
+      "for one project's docs, `space` for one kind of space, or neither for " +
+      "every doc you can read. Returns every doc's `id`, `title`, `space` " +
+      "and `parentId` (null at the top level of its space), so the trees can " +
+      "be rebuilt from it. Read one with `get_doc`.",
     cli: {
       command: ["docs", "list"],
-      summary: "List a project's docs."
+      summary: "List docs."
     },
-    parameters: Schema.Struct({ orgSlug, projectSlug }),
+    parameters: Schema.Struct({ orgSlug, ...docsFilter }),
     success: DocTree
   }),
   defineTool("search_docs", {
     title: "Search docs",
     hints: reads,
     description:
-      "Search the project's docs by title and content. Returns ranked " +
-      "matches with the doc's id and title; content matches include a " +
-      "snippet with highlight ranges. Returns up to `limit` results " +
-      "(default 20, maximum 50). Read a doc with `get_doc`.",
+      "Search docs by title and content: one project's with `projectSlug`, " +
+      "one kind of space's with `space`, or every doc you can read with " +
+      "neither. Returns ranked matches with the doc's id, title and space; " +
+      "content matches include a snippet with highlight ranges. Returns up " +
+      "to `limit` results (default 20, maximum 50). Read a doc with " +
+      "`get_doc`.",
     cli: {
       command: ["docs", "search"],
       args: ["q"],
       summary: "Search doc titles and content."
     },
     parameters: TicketTextSearchQuery.pipe(
-      Schema.fieldsAssign({ orgSlug, projectSlug }),
+      Schema.fieldsAssign({ orgSlug, ...docsFilter }),
       Schema.toType
     ),
     success: Schema.Array(DocTextHit)
@@ -826,14 +865,15 @@ export const Tools = Toolkit.make(
     title: "Get doc",
     hints: reads,
     description:
-      "Read a doc: its title, its `parentId` and its markdown `content`. " +
+      "Read a doc: its title, its `space`, its `parentId`, whether you may " +
+      "change it (`canWrite`) and its markdown `content`. " +
       "Find doc ids with `list_docs` or `search_docs`.",
     cli: {
       command: ["docs", "get"],
       args: ["id"],
       summary: "Read a doc."
     },
-    parameters: Schema.Struct({ orgSlug, projectSlug, id: docId }),
+    parameters: Schema.Struct({ orgSlug, projectSlug: docHome, id: docId }),
     success: Doc
   }),
   defineTool("create_doc", {
@@ -846,7 +886,10 @@ export const Tools = Toolkit.make(
     },
     description:
       "Create a doc with a title and markdown content, at the top level or " +
-      "under another doc (`parentId`). Returns the new doc with its `id`. " +
+      "under another doc (`parentId`). Say where it goes: `projectSlug` for " +
+      "a project's docs, or `space` for your `personal` docs, which only you " +
+      "can read, or the organization's `general` docs, which every member " +
+      "can. Returns the new doc with its `id`. " +
       "A parent too many levels deep fails with `DocConflict`.",
     cli: {
       command: ["docs", "create"],
@@ -854,7 +897,14 @@ export const Tools = Toolkit.make(
     },
     parameters: Schema.Struct({
       orgSlug,
-      projectSlug,
+      space: Schema.optional(DocSpaceKind).annotate({
+        description:
+          "The space to create the doc in: `personal`, `general` or " +
+          "`project`. Leave it out when you pass `projectSlug`."
+      }),
+      projectSlug: Schema.optional(projectSlug).annotate({
+        description: "The project to create the doc in."
+      }),
       title: DocTitle,
       content: Schema.optional(docContent),
       parentId: Schema.optional(docParentId)
@@ -891,7 +941,7 @@ export const Tools = Toolkit.make(
     },
     parameters: Schema.Struct({
       orgSlug,
-      projectSlug,
+      projectSlug: docHome,
       id: docId,
       title: Schema.optional(DocTitle),
       content: Schema.optional(docContent),
@@ -914,18 +964,36 @@ export const Tools = Toolkit.make(
     },
     description:
       "Move a doc, with the docs under it, under another doc or to the top " +
-      "level (`parentId` null). Moving a doc under itself or one of its own " +
+      "level (`parentId` null). To move it to another space, pass " +
+      "`targetProjectSlug` for a project, or `targetSpace` for your " +
+      "`personal` or the organization's `general` docs; then `parentId` is a " +
+      "doc in that space, and without one it goes to the top level. A move " +
+      "to another space changes who can read the docs, and keeps their ids. " +
+      "Moving a doc under itself or one of its own " +
       "docs fails with `DocConflict`. Returns the moved doc.",
     cli: {
       command: ["docs", "move"],
       args: ["id"],
-      summary: "Move a doc under another doc or to the top level."
+      summary: "Move a doc under another doc, or to another space."
     },
     parameters: Schema.Struct({
       orgSlug,
-      projectSlug,
+      projectSlug: docHome,
       id: docId,
-      parentId: docParentId
+      parentId: Schema.optional(docParentId).annotate({
+        description:
+          "The doc to put this one under, or null for the top level. " +
+          "Required unless you move the doc to another space."
+      }),
+      targetSpace: Schema.optional(DocSpaceKind).annotate({
+        description:
+          "The space to move the doc to: `personal`, `general` or " +
+          "`project`. Leave it out when you pass `targetProjectSlug`, or to " +
+          "stay in the same space."
+      }),
+      targetProjectSlug: Schema.optional(projectSlug).annotate({
+        description: "The project to move the doc to."
+      })
     }),
     success: Doc
   }),

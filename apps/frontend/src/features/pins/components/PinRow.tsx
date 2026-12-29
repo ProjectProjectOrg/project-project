@@ -12,6 +12,7 @@ import { Link } from "@tanstack/react-router"
 import * as Schema from "effect/Schema"
 import type { ReactElement, ReactNode } from "react"
 
+import { docLink } from "@/features/docs/lib/docLink"
 import { pinItem, pinsRequest, unpinItem } from "@/features/pins/atoms/pins"
 import type { PinItem, RowPrediction } from "@/features/pins/lib/pins"
 import { SprintStateIcon } from "@/features/sprints/components/SprintChip"
@@ -145,8 +146,7 @@ function PinRowView({
         render={
           <Link
             activeOptions={{ exact: true, includeSearch: false }}
-            to="/orgs/$orgSlug/projects/$slug/docs/$id"
-            params={{ orgSlug, slug, id: target.ref }}
+            {...docLink(orgSlug, target.ref, slug)}
           />
         }
       />

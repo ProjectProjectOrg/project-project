@@ -17,6 +17,7 @@ import * as Path from "effect/Path"
 import * as Schema from "effect/Schema"
 
 import { splitDescriptionAndCommentsRegion } from "../comments/comments-region"
+import type { DocSpace } from "../docs/docSpace"
 import { type FileCache, createFileCache } from "./fileCache"
 import {
   contentHash,
@@ -56,6 +57,10 @@ export class Markdown extends Context.Service<
   Readonly<{
     root: string
     projectDir: (orgSlug: string, slug: string) => string
+    docsDir: (space: DocSpace) => Effect.Effect<string, MarkdownError>
+    listPersonalDocOwners: (
+      orgSlug: string
+    ) => Effect.Effect<ReadonlyArray<string>, MarkdownError>
     readProjectFile: (
       orgSlug: string,
       slug: string
@@ -259,6 +264,8 @@ export class Markdown extends Context.Service<
 
 const SAFE_SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
+const SAFE_USER_ID = /^[A-Za-z0-9_-]+$/
+
 const LEGACY_TEMPLATES_FOLDER = "templates"
 
 const FILE_CACHE_CAPACITY = 2_000
@@ -371,6 +378,25 @@ const make = Effect.gen(function* () {
       yield* ensureSafeSlug(orgSlug)
       yield* ensureSafeSlug(slug)
     })
+
+  const personalDir = (orgSlug: string) =>
+    path.join(absoluteRoot, "personal", orgSlug)
+
+  const docsDir = Effect.fn("Markdown.docsDir")(function* (space: DocSpace) {
+    yield* ensureSafeSlug(space.orgSlug)
+    if (space.kind === "general")
+      return path.join(absoluteRoot, "orgs", space.orgSlug, "docs")
+    if (space.kind === "project") {
+      yield* ensureSafeSlug(space.slug)
+      return path.join(projectDir(space.orgSlug, space.slug), "docs")
+    }
+    if (!SAFE_USER_ID.test(space.userId))
+      return yield* new MarkdownError({
+        cause: undefined,
+        message: `unsafe user id: ${space.userId}`
+      })
+    return path.join(personalDir(space.orgSlug), space.userId, "docs")
+  })
 
   const readProjectFile = Effect.fn("Markdown.readProjectFile")(function* (
     orgSlug: string,
@@ -1008,7 +1034,7 @@ const make = Effect.gen(function* () {
     )
   })
 
-  const listSlugDirs = (dir: string) =>
+  const listDirs = (dir: string, names: RegExp) =>
     fs.readDirectory(dir).pipe(
       Effect.catchReason("PlatformError", "NotFound", () =>
         Effect.succeed<ReadonlyArray<string>>([])
@@ -1017,9 +1043,18 @@ const make = Effect.gen(function* () {
         (cause) => new MarkdownError({ cause, message: `list failed: ${dir}` })
       ),
       Effect.map((entries) =>
-        entries.filter((entry) => SAFE_SLUG.test(entry)).toSorted()
+        entries.filter((entry) => names.test(entry)).toSorted()
       )
     )
+
+  const listSlugDirs = (dir: string) => listDirs(dir, SAFE_SLUG)
+
+  const listPersonalDocOwners = Effect.fn("Markdown.listPersonalDocOwners")(
+    function* (orgSlug: string) {
+      yield* ensureSafeSlug(orgSlug)
+      return yield* listDirs(personalDir(orgSlug), SAFE_USER_ID)
+    }
+  )
 
   const listOrgSlugs = Effect.fn("Markdown.listOrgSlugs")(function* () {
     return yield* listSlugDirs(path.join(absoluteRoot, "orgs"))
@@ -1316,6 +1351,8 @@ const make = Effect.gen(function* () {
 
   return Markdown.of({
     projectDir,
+    docsDir,
+    listPersonalDocOwners,
     readProjectFile,
     readProjectFileRaw,
     writeProjectFile,

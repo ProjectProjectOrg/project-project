@@ -202,7 +202,10 @@ const fixture = Effect.fn("attachmentFixture")(function* (
           : Effect.succeed(member)
       ),
     projectsInOrg: () => Effect.succeed([]),
-    projectById: () => Effect.succeedNone
+    projectById: () => Effect.succeedNone,
+    docSpaces: () => Effect.succeed([]),
+    docSpace: () => Effect.fail(new NotFound()),
+    doc: () => Effect.fail(new NotFound())
   })
   const dependencies = Layer.mergeAll(
     Layer.succeed(Db.Db, db),
@@ -533,6 +536,7 @@ describe.skipIf(!databaseUrl)("MCP attachment upload with Postgres", () => {
       const db = yield* Db.Db
       yield* db.insert(attachmentReference).values({
         attachmentId: prepared.id,
+        organizationId: f.scope.orgSlug,
         projectId: f.projectId,
         holderKind: "ticket",
         holderId: "T-122"

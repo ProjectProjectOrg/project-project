@@ -1,7 +1,9 @@
-import { GroupId, PinTarget, TicketId } from "@pp/shared"
+import { type DocId, GroupId, PinTarget, TicketId } from "@pp/shared"
 import * as Data from "effect/Data"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
+
+import { docsLocation, type DocsPlace } from "@/features/docs/lib/docsPlace"
 
 export type ProjectPage = "backlog" | "sprints" | "docs" | "about" | "settings"
 
@@ -13,6 +15,7 @@ export type ProjectRoute = Readonly<{
 export type SidebarScope = Data.TaggedEnum<{
   changelog: {}
   dashboard: Readonly<{ page: "inbox" | "mine" | "projects" | null }>
+  docs: Readonly<{ page: DocsPlace | null; viewing: DocId | null }>
   project: Readonly<{
     slug: string
     route: ProjectRoute
@@ -58,7 +61,7 @@ const viewingIn = (section: string, sub: string) => {
 export function sidebarScope(
   pathname: string,
   orgSlug: string | null,
-  fromSprint: string | undefined
+  from: Readonly<{ sprint?: string; project?: string }>
 ) {
   if (pathname === "/changelog" || pathname.startsWith("/changelog/"))
     return SidebarScope.changelog()
@@ -77,6 +80,16 @@ export function sidebarScope(
   const orgPrefix = `/orgs/${orgSlug}`
   if (pathname !== orgPrefix && !pathname.startsWith(`${orgPrefix}/`))
     return SidebarScope.none()
+  const docs = docsLocation(pathname, orgSlug)
+  if (docs !== null) {
+    if (docs.viewing === null || from.project === undefined)
+      return SidebarScope.docs(docs)
+    return SidebarScope.project({
+      slug: from.project,
+      route: { page: "docs", sub: docs.viewing },
+      viewing: PinTarget.cases.doc.make({ ref: docs.viewing })
+    })
+  }
   const [area = "", slug = "", section = "", sub = ""] = pathname
     .slice(orgPrefix.length + 1)
     .split("/")
@@ -91,10 +104,10 @@ export function sidebarScope(
     })
   if (slug === "") return SidebarScope.dashboard({ page: "projects" })
   const viewing = viewingIn(section, sub)
-  if (section === "tickets" && fromSprint !== undefined)
+  if (section === "tickets" && from.sprint !== undefined)
     return SidebarScope.project({
       slug,
-      route: { page: "sprints", sub: fromSprint },
+      route: { page: "sprints", sub: from.sprint },
       viewing
     })
   const page = PROJECT_SECTIONS.find((key) => key === section) ?? "backlog"
@@ -133,16 +146,16 @@ export const SETTINGS_PANEL = "settings"
 export const DASHBOARD_PANEL = "dash"
 export const INSTANCE_PANEL = "instance"
 
-const DOCS_PANEL = "docs:"
-
-export const docsPanel = (slug: string) => `${DOCS_PANEL}${slug}`
+// Has a colon, so it can't be a project's slug.
+export const DOCS_PANEL = "docs:"
 
 const isSubPanel = (key: string) =>
-  key === SETTINGS_PANEL || key === INSTANCE_PANEL || key.startsWith(DOCS_PANEL)
+  key === SETTINGS_PANEL || key === INSTANCE_PANEL
 
 // The rail's order, top to bottom, for panelTransition.
 export const railOrder = (projects: ReadonlyArray<{ slug: string }>) => [
   DASHBOARD_PANEL,
+  DOCS_PANEL,
   ...projects.map((project) => project.slug)
 ]
 
@@ -154,7 +167,6 @@ export function panelTransition(
   order: ReadonlyArray<string>
 ) {
   if (from === to) return "none"
-  if (from.startsWith(DOCS_PANEL) && to.startsWith(DOCS_PANEL)) return "none"
   if (isSubPanel(to)) return "forward"
   if (isSubPanel(from)) return "back"
   const before = order.indexOf(from)

@@ -1,0 +1,1487 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "4368119f-5865-40d5-b1a2-abd3f4584186",
+  "prevIds": [
+    "dad63fd6-edcb-4161-a162-b5ce55e22ce6",
+    "1a82dff5-36f7-4076-a28f-96adc63d98bd"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "doc_space"
+      ],
+      "writes": [
+        "s|tbl|public.doc_space",
+        "n|tbl|public.doc_space",
+        "e|tbl|public.doc_space",
+        "n|rel|public.doc_space",
+        "n|type|public.doc_space",
+        "n|rel|public.doc_space_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "doc_index"
+      ],
+      "writes": [
+        "s|fk|public.doc_index.doc_index_project_id_project_index_id_fkey",
+        "n|fk|public.doc_index.doc_index_project_id_project_index_id_fkey",
+        "e|fk|public.doc_index.doc_index_project_id_project_index_id_fkey",
+        "n|con|public.doc_index.doc_index_project_id_project_index_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.doc_index",
+        "n|sch|public",
+        "e|col|public.doc_index.project_id"
+      ]
+    },
+    {
+      "statementType": "drop_pk",
+      "statementTarget": [
+        "table",
+        "public",
+        "attachment_reference"
+      ],
+      "writes": [
+        "s|pk|public.attachment_reference",
+        "n|pk|public.attachment_reference",
+        "e|pk|public.attachment_reference",
+        "n|con|public.attachment_reference.attachment_reference_pkey",
+        "n|rel|public.attachment_reference_pkey"
+      ],
+      "reads": [
+        "n|tbl|public.attachment_reference",
+        "n|sch|public",
+        "e|col|public.attachment_reference.attachment_id",
+        "e|col|public.attachment_reference.project_id",
+        "e|col|public.attachment_reference.holder_kind",
+        "e|col|public.attachment_reference.holder_id"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.attachment_reference.attachment_id.holder_id.holder_kind.project_id"
+      ]
+    },
+    {
+      "statementType": "drop_pk",
+      "statementTarget": [
+        "table",
+        "public",
+        "sidebar_pin"
+      ],
+      "writes": [
+        "s|pk|public.sidebar_pin",
+        "n|pk|public.sidebar_pin",
+        "e|pk|public.sidebar_pin",
+        "n|con|public.sidebar_pin.sidebar_pin_pkey",
+        "n|rel|public.sidebar_pin_pkey"
+      ],
+      "reads": [
+        "n|tbl|public.sidebar_pin",
+        "n|sch|public",
+        "e|col|public.sidebar_pin.user_id",
+        "e|col|public.sidebar_pin.project_id",
+        "e|col|public.sidebar_pin.kind",
+        "e|col|public.sidebar_pin.ref"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.sidebar_pin.kind.project_id.ref.user_id"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "attachment_index",
+        "space_id"
+      ],
+      "writes": [
+        "s|col|public.attachment_index.space_id",
+        "n|col|public.attachment_index.space_id",
+        "e|col|public.attachment_index.space_id"
+      ],
+      "reads": [
+        "n|tbl|public.attachment_index",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "attachment_reference",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|public.attachment_reference.organization_id",
+        "n|col|public.attachment_reference.organization_id",
+        "e|col|public.attachment_reference.organization_id"
+      ],
+      "reads": [
+        "n|tbl|public.attachment_reference",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "doc_index",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|public.doc_index.organization_id",
+        "n|col|public.doc_index.organization_id",
+        "e|col|public.doc_index.organization_id"
+      ],
+      "reads": [
+        "n|tbl|public.doc_index",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "doc_index",
+        "space_id"
+      ],
+      "writes": [
+        "s|col|public.doc_index.space_id",
+        "n|col|public.doc_index.space_id",
+        "e|col|public.doc_index.space_id"
+      ],
+      "reads": [
+        "n|tbl|public.doc_index",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "doc_room",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|public.doc_room.organization_id",
+        "n|col|public.doc_room.organization_id",
+        "e|col|public.doc_room.organization_id"
+      ],
+      "reads": [
+        "n|tbl|public.doc_room",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "doc_room_record",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|public.doc_room_record.organization_id",
+        "n|col|public.doc_room_record.organization_id",
+        "e|col|public.doc_room_record.organization_id"
+      ],
+      "reads": [
+        "n|tbl|public.doc_room_record",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "doc_index",
+        "project_id"
+      ],
+      "writes": [
+        "s|col|public.doc_index.project_id",
+        "n|col|public.doc_index.project_id",
+        "e|col|public.doc_index.project_id"
+      ],
+      "reads": [
+        "n|tbl|public.doc_index",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "doc_room",
+        "project_id"
+      ],
+      "writes": [
+        "s|col|public.doc_room.project_id",
+        "n|col|public.doc_room.project_id",
+        "e|col|public.doc_room.project_id"
+      ],
+      "reads": [
+        "n|tbl|public.doc_room",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "doc_room_record",
+        "project_id"
+      ],
+      "writes": [
+        "s|col|public.doc_room_record.project_id",
+        "n|col|public.doc_room_record.project_id",
+        "e|col|public.doc_room_record.project_id"
+      ],
+      "reads": [
+        "n|tbl|public.doc_room_record",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_pk",
+      "statementTarget": [
+        "table",
+        "public",
+        "doc_index"
+      ],
+      "writes": [
+        "s|pk|public.doc_index"
+      ],
+      "reads": [
+        "n|tbl|public.doc_index",
+        "n|sch|public",
+        "n|col|public.doc_index.organization_id",
+        "n|col|public.doc_index.doc_id"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.doc_index.doc_id.project_id"
+      ]
+    },
+    {
+      "statementType": "alter_pk",
+      "statementTarget": [
+        "table",
+        "public",
+        "doc_room"
+      ],
+      "writes": [
+        "s|pk|public.doc_room"
+      ],
+      "reads": [
+        "n|tbl|public.doc_room",
+        "n|sch|public",
+        "n|col|public.doc_room.organization_id",
+        "n|col|public.doc_room.doc_id"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.doc_room.doc_id.project_id"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "attachment_reference",
+        "project_id"
+      ],
+      "writes": [
+        "s|colprop|public.attachment_reference.project_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.attachment_reference",
+        "n|sch|public",
+        "n|col|public.attachment_reference.project_id"
+      ],
+      "sqlHash": "b09c85cf7b0a59ba"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sidebar_pin",
+        "project_id"
+      ],
+      "writes": [
+        "s|colprop|public.sidebar_pin.project_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.sidebar_pin",
+        "n|sch|public",
+        "n|col|public.sidebar_pin.project_id"
+      ],
+      "sqlHash": "d68a040c2ec99fab"
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "attachment_reference"
+      ],
+      "writes": [
+        "s|uq|public.attachment_reference.attachment_reference_holder_key",
+        "n|uq|public.attachment_reference.attachment_reference_holder_key",
+        "e|uq|public.attachment_reference.attachment_reference_holder_key",
+        "n|con|public.attachment_reference.attachment_reference_holder_key",
+        "n|rel|public.attachment_reference_holder_key"
+      ],
+      "reads": [
+        "n|tbl|public.attachment_reference",
+        "n|sch|public",
+        "n|col|public.attachment_reference.attachment_id",
+        "n|col|public.attachment_reference.organization_id",
+        "n|col|public.attachment_reference.project_id",
+        "n|col|public.attachment_reference.holder_kind",
+        "n|col|public.attachment_reference.holder_id"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "sidebar_pin"
+      ],
+      "writes": [
+        "s|uq|public.sidebar_pin.sidebar_pin_target_key",
+        "n|uq|public.sidebar_pin.sidebar_pin_target_key",
+        "e|uq|public.sidebar_pin.sidebar_pin_target_key",
+        "n|con|public.sidebar_pin.sidebar_pin_target_key",
+        "n|rel|public.sidebar_pin_target_key"
+      ],
+      "reads": [
+        "n|tbl|public.sidebar_pin",
+        "n|sch|public",
+        "n|col|public.sidebar_pin.user_id",
+        "n|col|public.sidebar_pin.organization_id",
+        "n|col|public.sidebar_pin.project_id",
+        "n|col|public.sidebar_pin.kind",
+        "n|col|public.sidebar_pin.ref"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "attachment_index",
+        "attachment_index_space_idx"
+      ],
+      "writes": [
+        "s|idx|public.attachment_index_space_idx",
+        "n|idx|public.attachment_index_space_idx",
+        "e|idx|public.attachment_index_space_idx",
+        "n|rel|public.attachment_index_space_idx"
+      ],
+      "reads": [
+        "n|tbl|public.attachment_index",
+        "n|sch|public",
+        "n|col|public.attachment_index.space_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "attachment_reference",
+        "attachment_reference_doc_idx"
+      ],
+      "writes": [
+        "s|idx|public.attachment_reference_doc_idx",
+        "n|idx|public.attachment_reference_doc_idx",
+        "e|idx|public.attachment_reference_doc_idx",
+        "n|rel|public.attachment_reference_doc_idx"
+      ],
+      "reads": [
+        "n|tbl|public.attachment_reference",
+        "n|sch|public",
+        "n|col|public.attachment_reference.organization_id",
+        "n|col|public.attachment_reference.holder_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "doc_space",
+        "doc_space_general_uidx"
+      ],
+      "writes": [
+        "s|idx|public.doc_space_general_uidx",
+        "n|idx|public.doc_space_general_uidx",
+        "e|idx|public.doc_space_general_uidx",
+        "n|rel|public.doc_space_general_uidx"
+      ],
+      "reads": [
+        "n|tbl|public.doc_space",
+        "n|sch|public",
+        "n|col|public.doc_space.organization_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "doc_space",
+        "doc_space_personal_uidx"
+      ],
+      "writes": [
+        "s|idx|public.doc_space_personal_uidx",
+        "n|idx|public.doc_space_personal_uidx",
+        "e|idx|public.doc_space_personal_uidx",
+        "n|rel|public.doc_space_personal_uidx"
+      ],
+      "reads": [
+        "n|tbl|public.doc_space",
+        "n|sch|public",
+        "n|col|public.doc_space.organization_id",
+        "n|col|public.doc_space.user_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "doc_space",
+        "doc_space_project_uidx"
+      ],
+      "writes": [
+        "s|idx|public.doc_space_project_uidx",
+        "n|idx|public.doc_space_project_uidx",
+        "e|idx|public.doc_space_project_uidx",
+        "n|rel|public.doc_space_project_uidx"
+      ],
+      "reads": [
+        "n|tbl|public.doc_space",
+        "n|sch|public",
+        "n|col|public.doc_space.project_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "doc_index",
+        "doc_index_path_uidx"
+      ],
+      "writes": [
+        "s|idx|public.doc_index_path_uidx",
+        "n|idx|public.doc_index_path_uidx",
+        "e|idx|public.doc_index_path_uidx",
+        "n|rel|public.doc_index_path_uidx"
+      ],
+      "reads": [
+        "n|tbl|public.doc_index",
+        "n|sch|public",
+        "n|col|public.doc_index.space_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "doc_room_record",
+        "doc_room_record_doc_idx"
+      ],
+      "writes": [
+        "s|idx|public.doc_room_record_doc_idx",
+        "n|idx|public.doc_room_record_doc_idx",
+        "e|idx|public.doc_room_record_doc_idx",
+        "n|rel|public.doc_room_record_doc_idx"
+      ],
+      "reads": [
+        "n|tbl|public.doc_room_record",
+        "n|sch|public",
+        "n|col|public.doc_room_record.organization_id",
+        "n|col|public.doc_room_record.doc_id",
+        "n|col|public.doc_room_record.user_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "attachment_index"
+      ],
+      "writes": [
+        "s|fk|public.attachment_index.attachment_index_space_id_doc_space_id_fkey",
+        "n|fk|public.attachment_index.attachment_index_space_id_doc_space_id_fkey",
+        "e|fk|public.attachment_index.attachment_index_space_id_doc_space_id_fkey",
+        "n|con|public.attachment_index.attachment_index_space_id_doc_space_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.attachment_index",
+        "n|sch|public",
+        "n|tbl|public.doc_space",
+        "n|sch|public",
+        "n|col|public.attachment_index.space_id",
+        "n|col|public.doc_space.id",
+        "e|uniqueness|public.doc_space.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "attachment_reference"
+      ],
+      "writes": [
+        "s|fk|public.attachment_reference.attachment_reference_organization_id_organization_id_fkey",
+        "n|fk|public.attachment_reference.attachment_reference_organization_id_organization_id_fkey",
+        "e|fk|public.attachment_reference.attachment_reference_organization_id_organization_id_fkey",
+        "n|con|public.attachment_reference.attachment_reference_organization_id_organization_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.attachment_reference",
+        "n|sch|public",
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.attachment_reference.organization_id",
+        "n|col|public.organization.id",
+        "e|uniqueness|public.organization.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "doc_index"
+      ],
+      "writes": [
+        "s|fk|public.doc_index.doc_index_organization_id_organization_id_fkey",
+        "n|fk|public.doc_index.doc_index_organization_id_organization_id_fkey",
+        "e|fk|public.doc_index.doc_index_organization_id_organization_id_fkey",
+        "n|con|public.doc_index.doc_index_organization_id_organization_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.doc_index",
+        "n|sch|public",
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.doc_index.organization_id",
+        "n|col|public.organization.id",
+        "e|uniqueness|public.organization.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "doc_index"
+      ],
+      "writes": [
+        "s|fk|public.doc_index.doc_index_space_id_doc_space_id_fkey",
+        "n|fk|public.doc_index.doc_index_space_id_doc_space_id_fkey",
+        "e|fk|public.doc_index.doc_index_space_id_doc_space_id_fkey",
+        "n|con|public.doc_index.doc_index_space_id_doc_space_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.doc_index",
+        "n|sch|public",
+        "n|tbl|public.doc_space",
+        "n|sch|public",
+        "n|col|public.doc_index.space_id",
+        "n|col|public.doc_space.id",
+        "e|uniqueness|public.doc_space.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "doc_space"
+      ],
+      "writes": [
+        "s|fk|public.doc_space.doc_space_organization_id_organization_id_fkey",
+        "n|fk|public.doc_space.doc_space_organization_id_organization_id_fkey",
+        "e|fk|public.doc_space.doc_space_organization_id_organization_id_fkey",
+        "n|con|public.doc_space.doc_space_organization_id_organization_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.doc_space",
+        "n|sch|public",
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.doc_space.organization_id",
+        "n|col|public.organization.id",
+        "e|uniqueness|public.organization.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "doc_space"
+      ],
+      "writes": [
+        "s|fk|public.doc_space.doc_space_project_id_project_index_id_fkey",
+        "n|fk|public.doc_space.doc_space_project_id_project_index_id_fkey",
+        "e|fk|public.doc_space.doc_space_project_id_project_index_id_fkey",
+        "n|con|public.doc_space.doc_space_project_id_project_index_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.doc_space",
+        "n|sch|public",
+        "n|tbl|public.project_index",
+        "n|sch|public",
+        "n|col|public.doc_space.project_id",
+        "n|col|public.project_index.id",
+        "e|uniqueness|public.project_index.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "doc_space"
+      ],
+      "writes": [
+        "s|fk|public.doc_space.doc_space_user_id_user_id_fkey",
+        "n|fk|public.doc_space.doc_space_user_id_user_id_fkey",
+        "e|fk|public.doc_space.doc_space_user_id_user_id_fkey",
+        "n|con|public.doc_space.doc_space_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.doc_space",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.doc_space.user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "doc_room"
+      ],
+      "writes": [
+        "s|fk|public.doc_room.doc_room_doc_fkey",
+        "n|fk|public.doc_room.doc_room_doc_fkey",
+        "e|fk|public.doc_room.doc_room_doc_fkey",
+        "n|con|public.doc_room.doc_room_doc_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.doc_room",
+        "n|sch|public",
+        "n|tbl|public.doc_index",
+        "n|sch|public",
+        "n|col|public.doc_room.organization_id",
+        "n|col|public.doc_room.doc_id",
+        "n|col|public.doc_index.organization_id",
+        "n|col|public.doc_index.doc_id",
+        "e|uniqueness|public.doc_index.doc_id.organization_id"
+      ],
+      "sqlHash": "3c8cd948ea1d5759"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "doc_room_record"
+      ],
+      "writes": [
+        "s|fk|public.doc_room_record.doc_room_record_doc_fkey",
+        "n|fk|public.doc_room_record.doc_room_record_doc_fkey",
+        "e|fk|public.doc_room_record.doc_room_record_doc_fkey",
+        "n|con|public.doc_room_record.doc_room_record_doc_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.doc_room_record",
+        "n|sch|public",
+        "n|tbl|public.doc_index",
+        "n|sch|public",
+        "n|col|public.doc_room_record.organization_id",
+        "n|col|public.doc_room_record.doc_id",
+        "n|col|public.doc_index.organization_id",
+        "n|col|public.doc_index.doc_id",
+        "e|uniqueness|public.doc_index.doc_id.organization_id"
+      ],
+      "sqlHash": "4b09b30291a5d3b8"
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "attachment_index"
+      ],
+      "writes": [
+        "s|ck|public.attachment_index.attachment_index_home_check",
+        "n|ck|public.attachment_index.attachment_index_home_check",
+        "e|ck|public.attachment_index.attachment_index_home_check",
+        "n|con|public.attachment_index.attachment_index_home_check"
+      ],
+      "reads": [
+        "n|tbl|public.attachment_index",
+        "n|sch|public",
+        "n|col|public.attachment_index.project_id",
+        "n|col|public.attachment_index.space_id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "attachment_reference"
+      ],
+      "writes": [
+        "s|ck|public.attachment_reference.attachment_reference_project_check",
+        "n|ck|public.attachment_reference.attachment_reference_project_check",
+        "e|ck|public.attachment_reference.attachment_reference_project_check",
+        "n|con|public.attachment_reference.attachment_reference_project_check"
+      ],
+      "reads": [
+        "n|tbl|public.attachment_reference",
+        "n|sch|public",
+        "n|col|public.attachment_reference.project_id",
+        "n|col|public.attachment_reference.holder_kind"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "sidebar_pin"
+      ],
+      "writes": [
+        "s|ck|public.sidebar_pin.sidebar_pin_project_check",
+        "n|ck|public.sidebar_pin.sidebar_pin_project_check",
+        "e|ck|public.sidebar_pin.sidebar_pin_project_check",
+        "n|con|public.sidebar_pin.sidebar_pin_project_check"
+      ],
+      "reads": [
+        "n|tbl|public.sidebar_pin",
+        "n|sch|public",
+        "n|col|public.sidebar_pin.project_id",
+        "n|col|public.sidebar_pin.kind"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "doc_space",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attachment_index",
+        "name": "space_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attachment_reference",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_index",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_index",
+        "name": "space_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_room",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_room_record",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_space",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_space",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_space",
+        "name": "kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_space",
+        "name": "project_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_space",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attachment_index",
+        "name": "attachment_index_space_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "space_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attachment_reference",
+        "name": "attachment_reference_doc_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "holder_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"holder_kind\" = 'doc'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_space",
+        "name": "doc_space_general_uidx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"kind\" = 'general'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_space",
+        "name": "doc_space_personal_uidx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"kind\" = 'personal'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_space",
+        "name": "doc_space_project_uidx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"kind\" = 'project'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attachment_index",
+        "name": "attachment_index_space_id_doc_space_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "space_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "doc_space",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attachment_reference",
+        "name": "attachment_reference_organization_id_organization_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organization",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_index",
+        "name": "doc_index_organization_id_organization_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organization",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_index",
+        "name": "doc_index_space_id_doc_space_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "space_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "doc_space",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_space",
+        "name": "doc_space_organization_id_organization_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organization",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_space",
+        "name": "doc_space_project_id_project_index_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "project_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "project_index",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_space",
+        "name": "doc_space_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_space",
+        "name": "doc_space_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attachment_reference",
+        "name": "attachment_reference_holder_key",
+        "nameExplicit": true,
+        "columns": [
+          "attachment_id",
+          "organization_id",
+          "project_id",
+          "holder_kind",
+          "holder_id"
+        ],
+        "nullsNotDistinct": true,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sidebar_pin",
+        "name": "sidebar_pin_target_key",
+        "nameExplicit": true,
+        "columns": [
+          "user_id",
+          "organization_id",
+          "project_id",
+          "kind",
+          "ref"
+        ],
+        "nullsNotDistinct": true,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attachment_index",
+        "name": "attachment_index_home_check",
+        "value": "\"project_id\" is null or \"space_id\" is null",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attachment_reference",
+        "name": "attachment_reference_project_check",
+        "value": "\"project_id\" is not null or \"holder_kind\" = 'doc'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doc_space",
+        "name": "doc_space_owner_check",
+        "value": "(\"kind\" = 'general' and \"project_id\" is null and \"user_id\" is null)\n        or (\"kind\" = 'personal' and \"project_id\" is null and \"user_id\" is not null)\n        or (\"kind\" = 'project' and \"project_id\" is not null and \"user_id\" is null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sidebar_pin",
+        "name": "sidebar_pin_project_check",
+        "value": "\"project_id\" is not null or \"kind\" = 'doc'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"doc_index\",\"project_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"doc_room\",\"project_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"doc_room_record\",\"project_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"doc_index\",\"doc_index_project_id_project_index_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"attachment_reference\",\"attachment_reference_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"sidebar_pin\",\"sidebar_pin_pkey\"]"
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"attachment_reference\",\"project_id\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"sidebar_pin\",\"project_id\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "indexes\u0000[\"public\",\"doc_index_path_uidx\"]",
+      "set": {
+        "columns": [
+          {
+            "value": "space_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "lower(\"path\")",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "indexes\u0000[\"public\",\"doc_room_record_doc_idx\"]",
+      "set": {
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "doc_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"doc_room\",\"doc_room_doc_fkey\"]",
+      "set": {
+        "columns": [
+          "organization_id",
+          "doc_id"
+        ],
+        "columnsTo": [
+          "organization_id",
+          "doc_id"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"doc_room_record\",\"doc_room_record_doc_fkey\"]",
+      "set": {
+        "columns": [
+          "organization_id",
+          "doc_id"
+        ],
+        "columnsTo": [
+          "organization_id",
+          "doc_id"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "pks\u0000[\"public\",\"doc_index\",\"doc_index_pkey\"]",
+      "set": {
+        "columns": [
+          "organization_id",
+          "doc_id"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "pks\u0000[\"public\",\"doc_room\",\"doc_room_pkey\"]",
+      "set": {
+        "columns": [
+          "organization_id",
+          "doc_id"
+        ]
+      }
+    }
+  ]
+}
