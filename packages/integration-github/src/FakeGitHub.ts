@@ -164,15 +164,22 @@ const account = (installationId: string, login: string) =>
     accountType: "Organization"
   }) satisfies GitHubInstallationAccount
 
-const unsupported = (operation: string) =>
-  new GitHubError({ message: `${operation} is not available in fake GitHub` })
-
 export const layer = (statePath: string) =>
   Layer.effect(
     GitHub,
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const writes = yield* Semaphore.make(1)
+      const redeemedCodes = new Set<string>()
+      const redeem = (code: string) =>
+        Effect.suspend(() => {
+          if (redeemedCodes.has(code))
+            return Effect.fail(
+              new GitHubError({ message: "The code is incorrect or expired" })
+            )
+          redeemedCodes.add(code)
+          return Effect.void
+        })
 
       const load = fs.exists(statePath).pipe(
         Effect.flatMap((exists) =>
@@ -262,10 +269,19 @@ export const layer = (statePath: string) =>
               defaultBranch: repo.defaultBranch
             }))
           ),
-        exchangeAppUserCode: () =>
-          Effect.fail(unsupported("exchangeAppUserCode")),
-        convertAppManifest: () =>
-          Effect.fail(unsupported("convertAppManifest")),
+        exchangeAppUserCode: (_appId, code) =>
+          Effect.as(redeem(code), `user-token-${code}`),
+        convertAppManifest: (code) =>
+          Effect.as(redeem(code), {
+            githubAppId: `app-${code}`,
+            slug: `app-${code}`,
+            name: `App ${code}`,
+            ownerLogin: "fake",
+            clientId: `client-${code}`,
+            privateKey: "fake",
+            clientSecret: "fake",
+            webhookSecret: "fake"
+          }),
         listAppUserInstallations: () =>
           load.pipe(
             Effect.map((state) =>

@@ -133,7 +133,7 @@ const make = Effect.gen(function* () {
     const color = input.color ?? pickStatusColor(existing.map((s) => s.color))
     const icon = input.icon ?? DEFAULT_ICON
 
-    const inserted = yield* db
+    const [inserted] = yield* db
       .insert(projectStatus)
       .values({
         projectId,
@@ -146,9 +146,12 @@ const make = Effect.gen(function* () {
         orderKey: nextKey,
         createdBy: userId
       })
+      .onConflictDoNothing()
       .returning()
       .pipe(Effect.orDie)
-    return rowToStatus(inserted[0])
+    if (!inserted)
+      return yield* new StatusChangeRejected({ kind: "slug_exists" })
+    return rowToStatus(inserted)
   })
 
   const update = Effect.fn("ProjectStatuses.update")(function* (
@@ -224,7 +227,7 @@ const make = Effect.gen(function* () {
       current.slug
     )
     yield* rewrites.moveToStatus(orgSlug, slug, affectedIds, newSlug, "renamed")
-    const updated = yield* db
+    const [updated] = yield* db
       .update(projectStatus)
       .set({
         slug: newSlug,
@@ -241,7 +244,8 @@ const make = Effect.gen(function* () {
       )
       .returning()
       .pipe(Effect.orDie)
-    return rowToStatus(updated[0])
+    if (!updated) return yield* new NotFound()
+    return rowToStatus(updated)
   })
 
   const reorder = Effect.fn("ProjectStatuses.reorder")(function* (

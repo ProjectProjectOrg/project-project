@@ -332,6 +332,11 @@ const startedTimer = (fixture: Fixture) =>
     )
   )
 
+const startTimer = (comment: string) =>
+  Effect.flatMap(TimeTracking.EverhourTimeTracking, (time) =>
+    time.startTicketTimer("T-1", { workTypeKey: "development", comment })
+  )
+
 const hasTimer = (fixture: Fixture) =>
   withClient((client) =>
     client.query(
@@ -480,6 +485,78 @@ describe.skipIf(!databaseUrl)("Everhour time tracking", () => {
         })
         expect(yield* hasTimer(fixture)).toBe(true)
       }).pipe(Effect.provide(servicesLayer(fixture, everhour)))
+    }).pipe(Effect.scoped)
+  )
+
+  it.live(
+    "keeps the running timer when Everhour reports time it already knows",
+    () =>
+      Effect.gen(function* () {
+        const fixture = yield* seed
+        const everhour = fakeEverhour([fixture.developer])
+        yield* Effect.gen(function* () {
+          const developer = as(fixture, fixture.developer)
+          yield* developer(logTime("T-1", 600))
+          const [recordId] = yield* recordFor(fixture)
+          yield* startedTimer(fixture)
+          const time = yield* TimeTracking.EverhourTimeTracking
+          const reported = {
+            id: recordId!,
+            taskId: "ev:task-dev",
+            userId: fixture.developer,
+            seconds: 600,
+            date: "2026-10-23",
+            comment: null,
+            history: [{ id: "1000", seconds: 600 }]
+          }
+          yield* time.applyWebhookTimeEvent(fixture.linkId, reported)
+          expect(yield* hasTimer(fixture)).toBe(true)
+          yield* time.applyWebhookTimeEvent(fixture.linkId, {
+            ...reported,
+            seconds: 900,
+            history: [...reported.history, { id: "5000", seconds: 300 }]
+          })
+          expect(yield* hasTimer(fixture)).toBe(false)
+          expect((yield* developer(sprintTime("G-1")))?.totalSeconds).toBe(900)
+        }).pipe(Effect.provide(servicesLayer(fixture, everhour)))
+      }).pipe(Effect.scoped)
+  )
+
+  it.live("starts a new timer when the note is different", () =>
+    Effect.gen(function* () {
+      const fixture = yield* seed
+      const fake = fakeEverhour([fixture.developer])
+      const everhour = {
+        ...fake,
+        service: {
+          ...fake.service,
+          startTimer: (
+            _apiKey: string,
+            { comment }: Parameters<FakeEverhour["service"]["startTimer"]>[1]
+          ) =>
+            Effect.sync(() => {
+              notes = [...notes, comment]
+              return {
+                id: "timer",
+                status: "active" as const,
+                taskId: null,
+                userId: null,
+                startedAt: null
+              }
+            }),
+          stopTimer: () => Effect.succeed(null)
+        }
+      }
+      let notes: ReadonlyArray<string | undefined> = []
+      yield* Effect.gen(function* () {
+        const developer = as(fixture, fixture.developer)
+        yield* developer(startTimer("planning"))
+        yield* developer(startTimer("pairing"))
+      }).pipe(Effect.provide(servicesLayer(fixture, everhour)))
+      expect(notes).toEqual([
+        "T-1 — Ticket T-1 — planning",
+        "T-1 — Ticket T-1 — pairing"
+      ])
     }).pipe(Effect.scoped)
   )
 

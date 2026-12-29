@@ -473,6 +473,20 @@ describe.skipIf(!databaseUrl)("sidebar pins", () => {
       }).pipe(Effect.scoped, Effect.provide(TestLayer))
   )
 
+  it.live("returns the saved view when the same one is created again", () =>
+    Effect.gen(function* () {
+      const fixture = yield* seed
+      const pins = yield* SidebarPins.SidebarPins
+      const input = personalView("My work")
+      const created = yield* pins.createView(input).pipe(inProject(fixture))
+      const again = yield* pins
+        .createView({ ...input, name: "Changed" })
+        .pipe(inProject(fixture))
+      expect(again).toEqual(created)
+      expect(yield* pins.list().pipe(inOrg(fixture))).toEqual([again])
+    }).pipe(Effect.scoped, Effect.provide(TestLayer))
+  )
+
   it.live("updates a personal view in place", () =>
     Effect.gen(function* () {
       const fixture = yield* seed

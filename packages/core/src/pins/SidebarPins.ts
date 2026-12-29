@@ -541,8 +541,24 @@ const make = Effect.gen(function* () {
         orderKey,
         definition: encodeDefinition(view)
       })
+      .onConflictDoNothing()
       .pipe(Effect.orDie)
-    return yield* personalViewPin(scope, ref, orderKey, view)
+    const [row] = yield* db
+      .select({
+        orderKey: sidebarPin.orderKey,
+        definition: sidebarPin.definition
+      })
+      .from(sidebarPin)
+      .where(whereRow(scope, "personalView", ref))
+      .limit(1)
+      .pipe(Effect.orDie)
+    if (row === undefined) return yield* new NotFound()
+    return yield* personalViewPin(
+      scope,
+      ref,
+      row.orderKey,
+      yield* orNotFound(decodeDefinition(row.definition))
+    )
   })
 
   const updateView = Effect.fn("SidebarPins.updateView")(function* (

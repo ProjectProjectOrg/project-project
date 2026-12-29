@@ -33,7 +33,10 @@ import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as RcMap from "effect/RcMap"
 import * as Schema from "effect/Schema"
+import * as Scope from "effect/Scope"
+import * as Semaphore from "effect/Semaphore"
 import * as SqlClient from "effect/sql/SqlClient"
 
 import { EverhourApiKeys } from "./ApiKeys"
@@ -97,6 +100,8 @@ export class EverhourTimeTracking extends Context.Service<
   }>
 >()("@pp/integration-everhour/TimeTracking/EverhourTimeTracking") {}
 
+const REPEATED_START_MS = 2000
+
 const decodeOrgEverhourConfig = Schema.decodeUnknownSync(OrgEverhourConfig)
 
 const makeTicketId = Schema.decodeSync(TicketId)
@@ -159,6 +164,20 @@ const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient
   const everhour = yield* Client.Everhour
   const host = yield* EverhourHost
+  const timerLocks = yield* RcMap.make({
+    lookup: (_everhourUserId: string) => Semaphore.make(1)
+  })
+
+  const withTimerLock = <A, E, R>(
+    everhourUserId: string,
+    effect: Effect.Effect<A, E, R>
+  ) =>
+    Effect.scopedWith((scope) =>
+      RcMap.get(timerLocks, everhourUserId).pipe(
+        Scope.provide(scope),
+        Effect.flatMap((lock) => lock.withPermit(effect))
+      )
+    )
 
   const activeLink = (projectId: string) =>
     db
@@ -484,33 +503,34 @@ const make = Effect.gen(function* () {
         ],
         { concurrency: 2 }
       )
-      yield* finalizeRunning(actor.apiKey, actor.everhourUserId)
-      const comment = timerComment(ticketId, title, note)
-      const timer = yield* withProjectAccess(
-        link,
-        actor.everhourUserId,
-        everhour.startTimer(actor.apiKey, {
-          task: task.everhourTaskId,
-          comment: comment.length > 0 ? comment : undefined
-        })
-      )
-      const now = yield* DateTime.nowAsDate
-      yield* db
-        .insert(everhourActiveTimer)
-        .values({
-          everhourUserId: actor.everhourUserId,
-          userId,
-          projectIntegrationLinkId: link.linkId,
-          ticketId,
-          groupId,
-          workTypeKey,
-          everhourTaskId: task.everhourTaskId,
-          everhourTimerId: timer.id,
-          startedAt: now
-        })
-        .onConflictDoUpdate({
-          target: everhourActiveTimer.everhourUserId,
-          set: {
+      const start = Effect.gen(function* () {
+        const running = yield* activeTimerRowFor(actor.everhourUserId)
+        const requestedAt = yield* DateTime.nowAsDate
+        const justStarted =
+          running !== undefined &&
+          !note?.trim() &&
+          requestedAt.getTime() - running.startedAt.getTime() <
+            REPEATED_START_MS &&
+          running.projectIntegrationLinkId === link.linkId &&
+          running.ticketId === ticketId &&
+          running.groupId === groupId &&
+          running.workTypeKey === workTypeKey
+        if (justStarted) return running.startedAt
+        yield* finalizeRunning(actor.apiKey, actor.everhourUserId)
+        const comment = timerComment(ticketId, title, note)
+        const timer = yield* withProjectAccess(
+          link,
+          actor.everhourUserId,
+          everhour.startTimer(actor.apiKey, {
+            task: task.everhourTaskId,
+            comment: comment.length > 0 ? comment : undefined
+          })
+        )
+        const now = yield* DateTime.nowAsDate
+        yield* db
+          .insert(everhourActiveTimer)
+          .values({
+            everhourUserId: actor.everhourUserId,
             userId,
             projectIntegrationLinkId: link.linkId,
             ticketId,
@@ -519,9 +539,24 @@ const make = Effect.gen(function* () {
             everhourTaskId: task.everhourTaskId,
             everhourTimerId: timer.id,
             startedAt: now
-          }
-        })
-        .pipe(Effect.orDie)
+          })
+          .onConflictDoUpdate({
+            target: everhourActiveTimer.everhourUserId,
+            set: {
+              userId,
+              projectIntegrationLinkId: link.linkId,
+              ticketId,
+              groupId,
+              workTypeKey,
+              everhourTaskId: task.everhourTaskId,
+              everhourTimerId: timer.id,
+              startedAt: now
+            }
+          })
+          .pipe(Effect.orDie)
+        return now
+      })
+      const startedAt = yield* withTimerLock(actor.everhourUserId, start)
       return {
         slug,
         ticketId: ticketId === null ? null : makeTicketId(ticketId),
@@ -530,7 +565,7 @@ const make = Effect.gen(function* () {
         workTypeKey,
         workTypeLabel: task.workTypeLabel,
         everhourTaskId: task.everhourTaskId,
-        startedAt: now
+        startedAt
       } satisfies ActiveTimer
     })
 
@@ -569,9 +604,9 @@ const make = Effect.gen(function* () {
     }
   )
 
-  const stopTimer = Effect.fn("EverhourTimeTracking.stopTimer")(function* () {
-    const { userId } = yield* OrgScope
-    const actor = yield* actorApiKey(userId)
+  const stopRunning = Effect.fn("EverhourTimeTracking.stopRunning")(function* (
+    actor: Effect.Success<ReturnType<typeof actorApiKey>>
+  ) {
     const row = yield* activeTimerRowFor(actor.everhourUserId)
     const record = yield* everhour.stopTimer(actor.apiKey)
     if (!row) return null
@@ -593,6 +628,12 @@ const make = Effect.gen(function* () {
     const timer = yield* visibleTimer(row)
     yield* clearActiveTimer(actor.everhourUserId)
     return timer
+  })
+
+  const stopTimer = Effect.fn("EverhourTimeTracking.stopTimer")(function* () {
+    const { userId } = yield* OrgScope
+    const actor = yield* actorApiKey(userId)
+    return yield* withTimerLock(actor.everhourUserId, stopRunning(actor))
   })
 
   const currentTimer = Effect.fn("EverhourTimeTracking.currentTimer")(
@@ -648,7 +689,7 @@ const make = Effect.gen(function* () {
       config
     )
     const comment = timerComment(ticketId, title, input.comment)
-    const record = yield* withProjectAccess(
+    const add = withProjectAccess(
       link,
       actor.everhourUserId,
       everhour.addTime(actor.apiKey, {
@@ -657,20 +698,25 @@ const make = Effect.gen(function* () {
         date: input.date,
         comment: comment.length > 0 ? comment : undefined
       })
+    ).pipe(
+      Effect.flatMap((record) =>
+        Effect.flatMap(DateTime.nowAsDate, (now) =>
+          writeAttribution(
+            record,
+            {
+              projectIntegrationLinkId: link.linkId,
+              ticketId,
+              groupId,
+              workTypeKey: input.workTypeKey,
+              everhourUserId: actor.everhourUserId,
+              userId
+            },
+            now
+          )
+        )
+      )
     )
-    const now = yield* DateTime.nowAsDate
-    yield* writeAttribution(
-      record,
-      {
-        projectIntegrationLinkId: link.linkId,
-        ticketId,
-        groupId,
-        workTypeKey: input.workTypeKey,
-        everhourUserId: actor.everhourUserId,
-        userId
-      },
-      now
-    )
+    yield* withTimerLock(actor.everhourUserId, add)
     if (ticketId === null) return null
     return yield* ticketTimeSummary(ticketId)
   })
@@ -728,44 +774,58 @@ const make = Effect.gen(function* () {
     }
   )
 
+  const applyTimeEvent = Effect.fnUntraced(function* (
+    projectIntegrationLinkId: string,
+    record: Client.EverhourTimeRecord
+  ) {
+    const now = yield* DateTime.nowAsDate
+    const { userId: everhourUserId, taskId: everhourTaskId } = record
+    const timer =
+      everhourUserId === null || everhourTaskId === null
+        ? undefined
+        : yield* db.query.everhourActiveTimer
+            .findFirst({
+              where: {
+                projectIntegrationLinkId,
+                everhourUserId,
+                everhourTaskId
+              }
+            })
+            .pipe(Effect.orDie)
+    const entry = latestEntry(record)
+    const recorded =
+      entry === null
+        ? undefined
+        : yield* db.query.everhourTimeAttribution
+            .findFirst({
+              where: { projectIntegrationLinkId, everhourEntryId: entry.id }
+            })
+            .pipe(Effect.orDie)
+    if (timer === undefined || recorded !== undefined)
+      return yield* recordEverhourEdits(projectIntegrationLinkId, record, now)
+    yield* writeAttribution(
+      record,
+      {
+        projectIntegrationLinkId,
+        ticketId: timer.ticketId,
+        groupId: timer.groupId,
+        workTypeKey: timer.workTypeKey,
+        everhourUserId: timer.everhourUserId,
+        userId: timer.userId
+      },
+      now
+    )
+    yield* clearActiveTimer(timer.everhourUserId)
+  })
+
   const applyWebhookTimeEvent = Effect.fn(
     "EverhourTimeTracking.applyWebhookTimeEvent"
   )(function* (
     projectIntegrationLinkId: string,
     record: Client.EverhourTimeRecord
   ) {
-    const now = yield* DateTime.nowAsDate
-    const recordUserId = record.userId
-    const recordTaskId = record.taskId
-    const matched =
-      recordUserId !== null && recordTaskId !== null
-        ? yield* db.query.everhourActiveTimer
-            .findFirst({
-              where: {
-                projectIntegrationLinkId,
-                everhourUserId: recordUserId,
-                everhourTaskId: recordTaskId
-              }
-            })
-            .pipe(Effect.orDie)
-        : undefined
-    if (matched) {
-      yield* writeAttribution(
-        record,
-        {
-          projectIntegrationLinkId,
-          ticketId: matched.ticketId,
-          groupId: matched.groupId,
-          workTypeKey: matched.workTypeKey,
-          everhourUserId: matched.everhourUserId,
-          userId: matched.userId
-        },
-        now
-      )
-      yield* clearActiveTimer(matched.everhourUserId)
-      return
-    }
-    yield* recordEverhourEdits(projectIntegrationLinkId, record, now)
+    const apply = applyTimeEvent(projectIntegrationLinkId, record)
+    yield* record.userId === null ? apply : withTimerLock(record.userId, apply)
   }, Effect.ignore())
 
   return EverhourTimeTracking.of({
