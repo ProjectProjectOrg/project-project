@@ -172,6 +172,11 @@ export const matchesTicketFilter = (
   return true
 }
 
+const matchesTicketId = (id: string, needle: string) => {
+  const folded = foldForSearch(id)
+  return folded.startsWith(needle) || folded.includes(`-${needle}`)
+}
+
 export const matchesTicketQuery = (
   ticket: MatchableTicket,
   query: TicketFilter & Pick<TicketListQuery, "q">,
@@ -187,7 +192,7 @@ export const matchesTicketQuery = (
     if (needle.length > 0) {
       if (
         !foldForSearch(ticket.title).includes(needle) &&
-        !foldForSearch(ticket.id).includes(needle)
+        !matchesTicketId(ticket.id, needle)
       ) {
         return false
       }

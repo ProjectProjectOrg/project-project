@@ -297,6 +297,17 @@ describe("matchesTicketQuery", () => {
     expect(matchesTicketQuery(t, { q: "t-1" }, viewer)).toBe(true)
   })
 
+  it.each([
+    ["4", true],
+    ["42", true],
+    ["pp-4", true],
+    ["2", false],
+    ["21", false]
+  ])("q matches an id from its start or its number's start: %s", (q, found) => {
+    const t = baseTicket({ id: decodeTicketId("PP-421"), title: "Header" })
+    expect(matchesTicketQuery(t, { q }, viewer)).toBe(found)
+  })
+
   it("'mine' resolves to viewer id in assignee filter", () => {
     const t = baseTicket({ assignees: ["user-a"] })
     expect(matchesTicketQuery(t, { assignee: ["mine"] }, viewer)).toBe(true)

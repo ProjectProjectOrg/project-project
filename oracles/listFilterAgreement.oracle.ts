@@ -20,7 +20,7 @@ import {
   subarray
 } from "fast-check"
 
-const IDS = ["T-1", "T-2", "T-3"] as const
+const IDS = ["T-1", "T-2", "T-31"] as const
 type Id = (typeof IDS)[number]
 const STATUSES = ["todo", "doing", "done"] as const
 const TYPES = [null, "bug", "chore"] as const
@@ -187,7 +187,8 @@ const accepts = (
       Date.parse(ticket.updatedAt) > Date.parse(query.updatedAfter)) &&
     (needle === "" ||
       fold(ticket.title).includes(needle) ||
-      fold(id).includes(needle))
+      fold(id).startsWith(needle) ||
+      fold(id.slice(id.indexOf("-"))).startsWith(`-${needle}`))
   )
 }
 
@@ -271,7 +272,7 @@ const filters = {
 }
 
 const arbitrary = record({
-  tickets: record({ "T-1": ticket, "T-2": ticket, "T-3": ticket }),
+  tickets: record({ "T-1": ticket, "T-2": ticket, "T-31": ticket }),
   query: oneof(
     {
       weight: 3,
@@ -292,7 +293,8 @@ const states = [
   "a stale estimate",
   "an update in the same millisecond",
   "a blocker that is done or archived",
-  "a search of only spaces"
+  "a search of only spaces",
+  "a search for digits inside an id's number"
 ] as const
 
 const TRICKY: ReadonlySet<string> = new Set(["İ", "ı", "Σ", "ς", "σ", "ẞ", "K"])
@@ -331,6 +333,8 @@ const reached = (history: History) => {
     found.push("a blocker that is done or archived")
   if (q.q !== undefined && q.q.length > 0 && q.q.trim() === "")
     found.push("a search of only spaces")
+  if (q.q?.trim() === "1")
+    found.push("a search for digits inside an id's number")
   return found
 }
 
@@ -352,7 +356,7 @@ const plain = {
 } as const satisfies Ticket
 
 const base = {
-  tickets: { "T-1": plain, "T-2": plain, "T-3": plain },
+  tickets: { "T-1": plain, "T-2": plain, "T-31": plain },
   query: {}
 } satisfies History
 
@@ -436,7 +440,7 @@ const constructed: ReadonlyArray<ConstructedHistory<History>> = [
         ...base.tickets,
         "T-1": { ...plain, blockedBy: "T-2" },
         "T-2": { ...plain, status: "done" },
-        "T-3": { ...plain, blockedBy: "T-1" }
+        "T-31": { ...plain, blockedBy: "T-1" }
       },
       query: { blocked: true }
     })
@@ -445,6 +449,18 @@ const constructed: ReadonlyArray<ConstructedHistory<History>> = [
     name: "a search of only spaces",
     enters: ["a search of only spaces"],
     build: () => ({ ...base, query: { q: "  " } })
+  },
+  {
+    name: "a digit that starts one id's number and ends another's",
+    enters: ["a search for digits inside an id's number"],
+    build: () => ({
+      tickets: {
+        "T-1": { ...plain, title: "" },
+        "T-2": { ...plain, title: "a1" },
+        "T-31": { ...plain, title: "" }
+      },
+      query: { q: "1" }
+    })
   }
 ]
 
@@ -606,9 +622,9 @@ oracleProperty({
   id: "list-filter-agreement",
   law: {
     statement:
-      "For every set of tickets and every list query, the server lists exactly the tickets matchesTicketQuery accepts, and both are the tickets the stated filter rules accept, with search folding case the same way on both sides (each letter lowercased on its own, İ as i, ς as σ).",
+      "For every set of tickets and every list query, the server lists exactly the tickets matchesTicketQuery accepts, and both are the tickets the stated filter rules accept, with search folding case the same way on both sides (each letter lowercased on its own, İ as i, ς as σ) and a search finding a ticket id by its start or by the start of its number.",
     authority:
-      "Law A1, adopted by Luuk Munneke (GitHub Atchferox), 2026-12-04, with his decision that search folds case the same way on both sides. Filter fields: packages/shared/src/filters/Ticket.ts (TicketFilter descriptions).",
+      "Law A1, adopted by Luuk Munneke (GitHub Atchferox), 2026-12-04, with his decisions that search folds case the same way on both sides and, 2026-12-29, that it matches an id from its start or its number's start. Filter fields: packages/shared/src/filters/Ticket.ts (TicketFilter descriptions).",
     limits:
       "No agent id in the assignee filter, no nested sub-tickets. Needs a migrated test database in PROJECTPROJECT_TEST_DATABASE_URL."
   },

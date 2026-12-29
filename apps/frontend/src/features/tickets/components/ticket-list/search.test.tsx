@@ -10,27 +10,26 @@ describe("ticket search draft", () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
 
-  it("keeps short drafts when its committed query clears", () => {
+  it("searches from the first character and drops a blank draft", () => {
     const commit = vi.fn()
     const { result, rerender } = renderHook(
       ({ query }: { query: string | undefined }) =>
         useTicketSearch(query, commit),
       { initialProps }
     )
-    act(() => result.current.change("ti"))
-    expect(commit).not.toHaveBeenCalled()
+    act(() => result.current.change("4"))
     act(() => {
       vi.advanceTimersByTime(200)
     })
-    expect(commit).toHaveBeenCalledExactlyOnceWith(undefined)
+    expect(commit).toHaveBeenLastCalledWith("4")
+    rerender({ query: "4" })
+    act(() => result.current.change(" "))
+    act(() => {
+      vi.advanceTimersByTime(200)
+    })
+    expect(commit).toHaveBeenLastCalledWith(undefined)
     rerender({ query: undefined })
-    expect(result.current.draft).toBe("ti")
-    act(() => result.current.change("t"))
-    act(() => {
-      vi.advanceTimersByTime(200)
-    })
-    expect(result.current.draft).toBe("t")
-    expect(commit).toHaveBeenCalledTimes(1)
+    expect(result.current.draft).toBe(" ")
   })
 
   it("restores navigation's query and ignores a queued search from the old location", () => {
