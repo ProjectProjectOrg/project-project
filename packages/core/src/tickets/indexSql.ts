@@ -334,8 +334,8 @@ export const attachableConditions = (
           : [])
       ]
 
-const escapedLikePattern = (value: string) =>
-  `%${value.replaceAll("\\", "\\\\").replaceAll("%", "\\%").replaceAll("_", "\\_")}%`
+const escapeLike = (value: string) =>
+  value.replaceAll("\\", "\\\\").replaceAll("%", "\\%").replaceAll("_", "\\_")
 
 const statusCondition = (status: ReadonlyArray<string>) =>
   status.length === 0
@@ -584,9 +584,11 @@ export const ticketWhereConditions = (
 export const searchCondition = (q: string | undefined) => {
   const needle = q?.trim()
   if (!needle) return undefined
-  const pattern = escapedLikePattern(foldForSearch(needle))
+  const text = escapeLike(foldForSearch(needle))
+  const ticketId = drizzleSql`lower(${ticketIndex.ticketId})`
   return or(
-    drizzleSql`replace(lower(${ticketIndex.title}), 'ς', 'σ') like ${pattern}`,
-    drizzleSql`lower(${ticketIndex.ticketId}) like ${pattern}`
+    drizzleSql`replace(lower(${ticketIndex.title}), 'ς', 'σ') like ${`%${text}%`}`,
+    drizzleSql`${ticketId} like ${`${text}%`}`,
+    drizzleSql`${ticketId} like ${`%-${text}%`}`
   )
 }

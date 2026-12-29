@@ -1,10 +1,8 @@
 import { useDebouncer } from "@tanstack/react-pacer"
 import { useState } from "react"
 
-export const MIN_SEARCH_CHARS = 3
-
-export function effectiveTicketSearch(draft: string) {
-  return draft.length >= MIN_SEARCH_CHARS ? draft : undefined
+function effectiveTicketSearch(draft: string) {
+  return draft.trim() === "" ? undefined : draft
 }
 
 type SearchDraft = Readonly<{

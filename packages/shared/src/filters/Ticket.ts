@@ -160,7 +160,8 @@ export const TicketListQuery = TicketFilter.pipe(
       Schema.withDecodingDefaultType(Effect.succeed(DEFAULT_TICKET_SORT))
     ),
     q: Schema.optional(Schema.String).annotate({
-      description: "Text in the title or ticket id (not the body)."
+      description:
+        "Text in the title, or the start of a ticket id or its number (not the body)."
     }),
     cursor: Schema.optional(Schema.String).annotate({
       description: "The `nextCursor` of the previous page."
