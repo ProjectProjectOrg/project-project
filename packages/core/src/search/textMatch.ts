@@ -258,7 +258,7 @@ const titleIsLiteralFor = (raw: string, apostrophe: boolean) => {
 
 const ASCII_WORD = /^[a-z0-9-]+$/
 const MARKUP = /`|\]\(|\*\*|__/
-const INLINE_GAP = /(?:\*\*|__|`|!?\[|\]\([^)\n]*\)|[\u0300-\u036f])*/.source
+const INLINE_GAP = /(?:[*_`]|!?\[|\]\([^)\n]*\)|[\u0300-\u036f])*/.source
 
 const ACCENTED = Map.groupBy(
   Array.from({ length: 0x2200 - 0xc0 }, (_, index) =>
@@ -271,7 +271,7 @@ const spellings = (letter: string) =>
   `[${letter}${ACCENTED.get(letter)?.join("") ?? ""}]`
 
 const markedUpWord = (word: string) =>
-  new RegExp([...word].map(spellings).join(INLINE_GAP), "i")
+  new RegExp(Array.from(word, spellings).join(INLINE_GAP), "i")
 
 export const rawTextFilter = (terms: ReadonlyArray<string>) => {
   const words = terms.flatMap((term) => term.split(" "))
