@@ -250,7 +250,7 @@ apps/backend/src/<domain>/
 apps/backend/src/http/  helpers shared by several domains' handlers
 ```
 
-- **Naming.** Modules that export a service, layer or handler group are PascalCase (`TicketGit.ts`, `Handlers.ts`); modules of pure functions and types are camelCase (`statePlanner.ts`). Drop the prefix the folder already carries: `tickets/blocks.ts`, not `tickets/ticketBlocks.ts`. Server-side folders are camelCase (`linkPreviews/`).
+- **Naming.** Modules that export a service, layer or handler group are PascalCase (`TicketBranches.ts`, `Handlers.ts`); modules of pure functions and types are camelCase (`statePlanner.ts`). Drop the prefix the folder already carries: `tickets/blocks.ts`, not `tickets/ticketBlocks.ts`. Server-side folders are camelCase (`linkPreviews/`).
 - **Service keys follow the path:** `@pp/<package>/<domain>/<Module>/<Name>`. The `deterministicKeys` diagnostic fails typecheck when a moved service keeps its old key.
 - **Moves** update every consumer; no re-export shims.
 - Git and pull-request logic that isn't specific to GitHub lives in `git/`. GitHub-specific code (the client, webhooks, repo connections) lives in `github/`.
@@ -261,8 +261,8 @@ New services, and services you split or substantially rewrite, follow one shape.
 
 - One module per service: the `Context.Service` tag with its interface written inline as a `Readonly<{ ... }>` shape, a private `make`, then `export const layer = Layer.effect(Tag, make)`. No separate `XShape` type; refer to the interface as `X["Service"]`.
 - Consumers import the module as a namespace (`import * as TicketQueries from "./TicketQueries"`) and use `TicketQueries.TicketQueries` and `TicketQueries.layer`.
-- Split a large service by what callers use it for, not by file length. T-259 splits `Tickets` into `TicketQueries` (reads), `TicketCommands` (edits), `TicketMoves` (moves to another project) and `TicketGit` (branches and pull requests); each yields only the services it uses.
-- Helpers shared by a domain's services live in an internal service (`TicketView`) or a module of pure functions (`ticketPresentation.ts`). A domain's `layer.ts` provides the internal pieces and exports only the public services; `runtime.ts` composes domain layers.
+- Split a large service by what callers use it for, not by file length. T-259 splits `Tickets` into `TicketQueries` (reads), `TicketCommands` (edits), `TicketMoves` (moves to another project), `TicketBranches` (linking branches and opening pull requests) and `TicketGitSync` (reading git state from GitHub); each yields only the services it uses.
+- Helpers shared by a domain's services live in an internal service (`TicketView`, `TicketGitIO`) or a module of pure functions (`ticketPresentation.ts`). A domain's `layer.ts` provides the internal pieces and exports only the public services; `runtime.ts` composes domain layers.
 - Every service method is `Effect.fn("Service.method")`, so it gets a span. A shared effect value, such as `TicketView.gitView`, stays a plain `Effect`.
 
 Reference: `packages/server-core/src/tickets/` and t3code's `docs/internals/effect-services.md` in `opensrc/`.

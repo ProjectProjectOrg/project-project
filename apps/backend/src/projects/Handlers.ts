@@ -6,7 +6,7 @@
 
 import * as GitHubIntegrations from "@pp/integration-github/GitHubIntegrations"
 import * as Attachments from "@pp/server-core/attachments/Attachments"
-import * as TicketGit from "@pp/server-core/git/TicketGit"
+import * as TicketGitSync from "@pp/server-core/git/TicketGitSync"
 import * as ProjectGithub from "@pp/server-core/github/ProjectGithub"
 import * as ProjectExport from "@pp/server-core/projects/ProjectExport"
 import * as ProjectMembers from "@pp/server-core/projects/ProjectMembers"
@@ -160,9 +160,9 @@ export const ProjectsHandlerLive = HttpApiBuilder.group(
         ).pipe(dieOnMarkdown)
       )
       .handle("gitStates", () =>
-        Effect.flatMap(TicketGit.TicketGit, (git) => git.listGitStates()).pipe(
-          dieOnMarkdown
-        )
+        Effect.flatMap(TicketGitSync.TicketGitSync, (git) =>
+          git.listGitStates()
+        ).pipe(dieOnMarkdown)
       )
       .handle("listBranches", ({ query }) =>
         Effect.flatMap(ProjectGithub.ProjectGithub, (github) =>
