@@ -1,4 +1,4 @@
-import * as SidebarPins from "@pp/server-core/pins/SidebarPins"
+import * as SidebarPins from "@pp/core/pins/SidebarPins"
 import { AppApi } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import { HttpApiBuilder } from "effect/http-api"

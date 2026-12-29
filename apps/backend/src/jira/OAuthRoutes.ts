@@ -1,6 +1,6 @@
+import * as BetterAuth from "@pp/core/auth/BetterAuth"
 import * as Credentials from "@pp/integration-jira/Credentials"
 import * as OAuthConfig from "@pp/integration-jira/OAuthConfig"
-import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
 import * as Effect from "effect/Effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import * as Match from "effect/Match"

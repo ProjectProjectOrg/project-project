@@ -21,8 +21,8 @@
 // If a handler ever feels like it's accumulating logic, that's the signal to
 // push it into a service.
 
-import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
-import * as InstanceAdmins from "@pp/server-core/instance/InstanceAdmins"
+import * as BetterAuth from "@pp/core/auth/BetterAuth"
+import * as InstanceAdmins from "@pp/core/instance/InstanceAdmins"
 import { AppApi, CurrentUser } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import { HttpApiBuilder } from "effect/http-api"

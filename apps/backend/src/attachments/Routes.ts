@@ -1,4 +1,4 @@
-import * as Attachments from "@pp/server-core/attachments/Attachments"
+import * as Attachments from "@pp/core/attachments/Attachments"
 import {
   attachmentViewParams,
   CurrentUser,

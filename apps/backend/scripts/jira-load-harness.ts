@@ -1,6 +1,7 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off
 import { randomUUID } from "node:crypto"
 
+import * as OrgStorage from "@pp/core/storage/OrgStorage"
 import { Db } from "@pp/db"
 import {
   jiraMigration,
@@ -12,7 +13,6 @@ import * as Client from "@pp/integration-jira/Client"
 import * as MigrationArtifacts from "@pp/integration-jira/MigrationArtifacts"
 import * as MigrationProjection from "@pp/integration-jira/MigrationProjection"
 import * as Migrations from "@pp/integration-jira/Migrations"
-import * as OrgStorage from "@pp/server-core/storage/OrgStorage"
 import {
   JiraMigrationConfiguration,
   type JiraMigrationDetail,

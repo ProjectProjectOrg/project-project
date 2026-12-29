@@ -232,17 +232,17 @@ Worker isolation, jsdom selection and runtime rules: `docs/testing.md`. Read it 
 
 Effect HttpApi + Drizzle + Better Auth + Postgres. Extend within those choices unless we explicitly revisit them.
 
-- Core (`server-core`) never imports an integration package. Integrations reach PP through host services the backend supplies; their host implementations and composition tests live in the matching backend directory.
+- Core (`packages/core`) never imports an integration package. Integrations reach PP through host services the backend supplies; their host implementations and composition tests live in the matching backend directory.
 - Migrations live in `db`, HTTP contracts in `shared`. One SQL workflow engine serves every integration.
 - Don't add a universal integration-driver interface, and don't migrate other integrations as part of an ordinary integration change.
 
 ### Backend layout
 
-Every package is organised by domain, and a domain keeps the same folder name across packages: `shared/src/tickets`, `server-core/src/tickets`, `apps/backend/src/tickets`, `frontend/src/features/tickets`.
+Every package is organised by domain, and a domain keeps the same folder name across packages: `shared/src/tickets`, `core/src/tickets`, `apps/backend/src/tickets`, `frontend/src/features/tickets`.
 
 ```
 packages/shared/src/<domain>/      schemas (Ticket.ts), pure logic (blocks.ts) and the HttpApiGroups (TicketsApi.ts); api.ts composes AppApi
-packages/server-core/src/<domain>/ services (TicketQueries.ts), pure helpers, layer.ts, tests
+packages/core/src/<domain>/        services (TicketQueries.ts), pure helpers, layer.ts, tests
 apps/backend/src/<domain>/
   Handlers.ts        HttpApiBuilder.group for the domain; a second group gets its own file (EmailHandlers.ts)
   Routes.ts          raw HttpRouter routes (OAuthRoutes.ts, UploadRoutes.ts, WebhookRoutes.ts)
@@ -265,7 +265,7 @@ New services, and services you split or substantially rewrite, follow one shape.
 - Helpers shared by a domain's services live in an internal service (`TicketView`, `TicketGitIO`) or a module of pure functions (`ticketPresentation.ts`). A domain's `layer.ts` provides the internal pieces and exports only the public services; `runtime.ts` composes domain layers.
 - Every service method is `Effect.fn("Service.method")`, so it gets a span. A shared effect value, such as `TicketView.gitView`, stays a plain `Effect`.
 
-Reference: `packages/server-core/src/tickets/` and t3code's `docs/internals/effect-services.md` in `opensrc/`.
+Reference: `packages/core/src/tickets/` and t3code's `docs/internals/02_effect-services.md` in `opensrc/`.
 
 ## Local agent verification
 

@@ -1,11 +1,3 @@
-import { Db } from "@pp/db"
-import { publishedProject } from "@pp/db/projectVisibility"
-import { projectIndex } from "@pp/db/schema"
-import { EverhourRuntimeLive } from "@pp/integration-everhour/Runtime"
-import * as GitHubApps from "@pp/integration-github/GitHubApps"
-import * as GitHubIntegrations from "@pp/integration-github/GitHubIntegrations"
-import * as GitHubWebhooks from "@pp/integration-github/GitHubWebhooks"
-import { SlackRuntimeLive } from "@pp/integration-slack/Runtime"
 // Backend entry point. This file's only job is to wire up the HttpApi from
 // the shared package, attach an implementation, and run the resulting Layer
 // on a Bun HTTP server.
@@ -61,17 +53,25 @@ import { SlackRuntimeLive } from "@pp/integration-slack/Runtime"
 //   long-lived resources; launch keeps the server alive for the lifetime of
 //   the process. `BunRuntime.runMain` adds Bun-specific signal handling and
 //   exit-code mapping.
-import { TicketActivityRecoveryLive } from "@pp/server-core/activity/TicketActivityRecoveryLive"
-import { AttachmentReaperLive } from "@pp/server-core/attachments/AttachmentReaperLive"
-import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
-import { DocIndexRebuildLive } from "@pp/server-core/docs/Docs"
-import { FeedbackDispatcherLive } from "@pp/server-core/feedback/FeedbackDelivery"
-import { GitStateSweepLive } from "@pp/server-core/git/GitStateSweep"
-import { SprintMigrationLive } from "@pp/server-core/groups/SprintMigration"
-import { LibraryMigrationLive } from "@pp/server-core/library/LibraryMigrationLive"
-import * as ProjectImports from "@pp/server-core/projects/ProjectImports"
-import { TicketIndexReconcilerLive } from "@pp/server-core/tickets/TicketIndexReconcilerLive"
-import { TicketRankBackfillLive } from "@pp/server-core/tickets/TicketRankBackfill"
+import { TicketActivityRecoveryLive } from "@pp/core/activity/TicketActivityRecoveryLive"
+import { AttachmentReaperLive } from "@pp/core/attachments/AttachmentReaperLive"
+import * as BetterAuth from "@pp/core/auth/BetterAuth"
+import { DocIndexRebuildLive } from "@pp/core/docs/Docs"
+import { FeedbackDispatcherLive } from "@pp/core/feedback/FeedbackDelivery"
+import { GitStateSweepLive } from "@pp/core/git/GitStateSweep"
+import { SprintMigrationLive } from "@pp/core/groups/SprintMigration"
+import { LibraryMigrationLive } from "@pp/core/library/LibraryMigrationLive"
+import * as ProjectImports from "@pp/core/projects/ProjectImports"
+import { TicketIndexReconcilerLive } from "@pp/core/tickets/TicketIndexReconcilerLive"
+import { TicketRankBackfillLive } from "@pp/core/tickets/TicketRankBackfill"
+import { Db } from "@pp/db"
+import { publishedProject } from "@pp/db/projectVisibility"
+import { projectIndex } from "@pp/db/schema"
+import { EverhourRuntimeLive } from "@pp/integration-everhour/Runtime"
+import * as GitHubApps from "@pp/integration-github/GitHubApps"
+import * as GitHubIntegrations from "@pp/integration-github/GitHubIntegrations"
+import * as GitHubWebhooks from "@pp/integration-github/GitHubWebhooks"
+import { SlackRuntimeLive } from "@pp/integration-slack/Runtime"
 import {
   AppApi,
   DOC_ROOM_MESSAGE_MAX_BYTES,

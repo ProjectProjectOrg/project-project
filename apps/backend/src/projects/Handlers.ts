@@ -4,13 +4,13 @@
 // (HTTP 500). It represents corruption (decode failure, fs blip), not a
 // routine outcome the wire needs to model.
 
+import * as Attachments from "@pp/core/attachments/Attachments"
+import * as TicketGitSync from "@pp/core/git/TicketGitSync"
+import * as ProjectGithub from "@pp/core/github/ProjectGithub"
+import * as ProjectExport from "@pp/core/projects/ProjectExport"
+import * as ProjectMembers from "@pp/core/projects/ProjectMembers"
+import * as Projects from "@pp/core/projects/Projects"
 import * as GitHubIntegrations from "@pp/integration-github/GitHubIntegrations"
-import * as Attachments from "@pp/server-core/attachments/Attachments"
-import * as TicketGitSync from "@pp/server-core/git/TicketGitSync"
-import * as ProjectGithub from "@pp/server-core/github/ProjectGithub"
-import * as ProjectExport from "@pp/server-core/projects/ProjectExport"
-import * as ProjectMembers from "@pp/server-core/projects/ProjectMembers"
-import * as Projects from "@pp/server-core/projects/Projects"
 import { AppApi, ProjectScope } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import { HttpServerResponse } from "effect/http"

@@ -34,7 +34,7 @@ import * as path from "node:path"
 import {
   markdownFileContent,
   parseMarkdownFile
-} from "@pp/server-core/markdown/fileContent"
+} from "@pp/core/markdown/fileContent"
 
 async function dirExists(p: string) {
   try {

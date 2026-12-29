@@ -1,4 +1,4 @@
-import * as AttachmentUploads from "@pp/server-core/attachments/AttachmentUploads"
+import * as AttachmentUploads from "@pp/core/attachments/AttachmentUploads"
 import { UploadFailed } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"

@@ -5,6 +5,19 @@ import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { PgClient } from "@effect/sql-pg"
 import { it } from "@effect/vitest"
+import * as Access from "@pp/core/access/Access"
+import * as TicketActivity from "@pp/core/activity/TicketActivity"
+import * as GroupDocs from "@pp/core/groups/GroupDocs"
+import * as KeyedLock from "@pp/core/locks/KeyedLock"
+import * as Markdown from "@pp/core/markdown/Markdown"
+import { FinishedStatuses } from "@pp/core/projects/FinishedStatuses"
+import * as SecretCrypto from "@pp/core/storage/SecretCrypto"
+import {
+  FakeTicketPublishing,
+  makeTicketDocument
+} from "@pp/core/tickets/testing"
+import * as TicketDocs from "@pp/core/tickets/TicketDocs"
+import * as Users from "@pp/core/users/Users"
 import { DbLive, pgTypes } from "@pp/db"
 import { SlackClient } from "@pp/integration-slack/Client"
 import {
@@ -15,19 +28,6 @@ import {
 import { SlackEvents } from "@pp/integration-slack/Events"
 import { SlackIntegrations } from "@pp/integration-slack/Integrations"
 import { SlackPreviews } from "@pp/integration-slack/Previews"
-import * as Access from "@pp/server-core/access/Access"
-import * as TicketActivity from "@pp/server-core/activity/TicketActivity"
-import * as GroupDocs from "@pp/server-core/groups/GroupDocs"
-import * as KeyedLock from "@pp/server-core/locks/KeyedLock"
-import * as Markdown from "@pp/server-core/markdown/Markdown"
-import { FinishedStatuses } from "@pp/server-core/projects/FinishedStatuses"
-import * as SecretCrypto from "@pp/server-core/storage/SecretCrypto"
-import {
-  FakeTicketPublishing,
-  makeTicketDocument
-} from "@pp/server-core/tickets/testing"
-import * as TicketDocs from "@pp/server-core/tickets/TicketDocs"
-import * as Users from "@pp/server-core/users/Users"
 import {
   ActivityActor,
   GroupDetail,

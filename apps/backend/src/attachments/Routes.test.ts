@@ -1,6 +1,6 @@
 import { it } from "@effect/vitest"
-import * as Attachments from "@pp/server-core/attachments/Attachments"
-import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
+import * as Attachments from "@pp/core/attachments/Attachments"
+import * as BetterAuth from "@pp/core/auth/BetterAuth"
 import { testHttpClient } from "@pp/shared/http/testing"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"

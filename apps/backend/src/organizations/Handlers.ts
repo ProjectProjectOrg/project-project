@@ -1,6 +1,6 @@
-import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
-import * as Org from "@pp/server-core/organizations/Org"
-import * as TicketRewrites from "@pp/server-core/tickets/TicketRewrites"
+import * as BetterAuth from "@pp/core/auth/BetterAuth"
+import * as Org from "@pp/core/organizations/Org"
+import * as TicketRewrites from "@pp/core/tickets/TicketRewrites"
 import {
   AppApi,
   OrgConflict,

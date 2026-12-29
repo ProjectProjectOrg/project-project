@@ -1,5 +1,5 @@
 import { it } from "@effect/vitest"
-import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
+import * as BetterAuth from "@pp/core/auth/BetterAuth"
 import { APIError } from "better-auth/api"
 import { Cause, Effect, Exit } from "effect"
 import { expect } from "vitest"

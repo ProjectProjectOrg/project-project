@@ -1,18 +1,18 @@
+import {
+  TicketActivity,
+  type RecordEffects
+} from "@pp/core/activity/TicketActivity"
+import { InboxNotice } from "@pp/core/inbox/events"
+import * as KeyedLock from "@pp/core/locks/KeyedLock"
+import { AgentAssignees } from "@pp/core/tickets/AgentAssignees"
+import * as TicketDocs from "@pp/core/tickets/TicketDocs"
+import * as TicketQueries from "@pp/core/tickets/TicketQueries"
 import { Db } from "@pp/db"
 import { agentStart, projectIndex } from "@pp/db/schema"
 import { T3CodeConnections } from "@pp/integration-t3code/Connections"
 import { T3CodeHost } from "@pp/integration-t3code/Host"
 import { T3CodeLauncher, type LaunchError } from "@pp/integration-t3code/Launch"
 import { T3CodeLaunchSettings } from "@pp/integration-t3code/LaunchSettings"
-import {
-  TicketActivity,
-  type RecordEffects
-} from "@pp/server-core/activity/TicketActivity"
-import { InboxNotice } from "@pp/server-core/inbox/events"
-import * as KeyedLock from "@pp/server-core/locks/KeyedLock"
-import { AgentAssignees } from "@pp/server-core/tickets/AgentAssignees"
-import * as TicketDocs from "@pp/server-core/tickets/TicketDocs"
-import * as TicketQueries from "@pp/server-core/tickets/TicketQueries"
 import {
   ActivityActor,
   DEFAULT_T3CODE_PROMPT_TEMPLATE,

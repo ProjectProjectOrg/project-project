@@ -1,4 +1,4 @@
-import { OrgEmail } from "@pp/server-core/email/OrgEmail"
+import { OrgEmail } from "@pp/core/email/OrgEmail"
 import { AppApi, CurrentUser } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import { HttpApiBuilder } from "effect/http-api"

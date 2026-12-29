@@ -12,15 +12,12 @@ import { join, resolve } from "node:path"
 
 import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
-import {
-  asUser,
-  passthroughTicketActivity
-} from "@pp/server-core/activity/testing"
-import * as KeyedLock from "@pp/server-core/locks/KeyedLock"
-import * as Markdown from "@pp/server-core/markdown/Markdown"
-import { FinishedStatuses } from "@pp/server-core/projects/FinishedStatuses"
-import { FakeTicketPublishing } from "@pp/server-core/tickets/testing"
-import * as TicketDocs from "@pp/server-core/tickets/TicketDocs"
+import { asUser, passthroughTicketActivity } from "@pp/core/activity/testing"
+import * as KeyedLock from "@pp/core/locks/KeyedLock"
+import * as Markdown from "@pp/core/markdown/Markdown"
+import { FinishedStatuses } from "@pp/core/projects/FinishedStatuses"
+import { FakeTicketPublishing } from "@pp/core/tickets/testing"
+import * as TicketDocs from "@pp/core/tickets/TicketDocs"
 import { TicketId, TicketStatus, TypeKey, TicketRank } from "@pp/shared"
 import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"

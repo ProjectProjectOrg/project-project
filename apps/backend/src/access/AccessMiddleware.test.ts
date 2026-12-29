@@ -1,10 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
-import {
-  accessLayer,
-  orgScope,
-  projectScope
-} from "@pp/server-core/access/testing"
-import * as InstanceAdmins from "@pp/server-core/instance/InstanceAdmins"
+import { accessLayer, orgScope, projectScope } from "@pp/core/access/testing"
+import * as InstanceAdmins from "@pp/core/instance/InstanceAdmins"
 import {
   ActivityActor,
   Authentication,

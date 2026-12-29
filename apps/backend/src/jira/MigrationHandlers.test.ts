@@ -2,6 +2,10 @@ import * as BunFileSystem from "@effect/platform-bun/BunFileSystem"
 import * as BunPath from "@effect/platform-bun/BunPath"
 import { it } from "@effect/vitest"
 import { assertFailure } from "@effect/vitest/utils"
+import { accessLayer, orgScope } from "@pp/core/access/testing"
+import * as Library from "@pp/core/library/Library"
+import * as Markdown from "@pp/core/markdown/Markdown"
+import * as OrgStorage from "@pp/core/storage/OrgStorage"
 import {
   JiraRateLimited,
   JiraTransientFailure
@@ -10,10 +14,6 @@ import * as Client from "@pp/integration-jira/Client"
 import * as Credentials from "@pp/integration-jira/Credentials"
 import * as Migrations from "@pp/integration-jira/Migrations"
 import * as Transport from "@pp/integration-jira/Transport"
-import { accessLayer, orgScope } from "@pp/server-core/access/testing"
-import * as Library from "@pp/server-core/library/Library"
-import * as Markdown from "@pp/server-core/markdown/Markdown"
-import * as OrgStorage from "@pp/server-core/storage/OrgStorage"
 import { JiraError, JiraRateLimited as PublicJiraRateLimited } from "@pp/shared"
 import {
   ActivityActor,

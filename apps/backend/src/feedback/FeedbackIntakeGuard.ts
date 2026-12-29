@@ -1,5 +1,5 @@
-import * as FeedbackConfig from "@pp/server-core/feedback/FeedbackConfig"
-import { clientIp } from "@pp/server-core/feedback/feedbackTicket"
+import * as FeedbackConfig from "@pp/core/feedback/FeedbackConfig"
+import { clientIp } from "@pp/core/feedback/feedbackTicket"
 import { FeedbackIntakeGuard, NotFound, RateLimited } from "@pp/shared"
 import * as Clock from "effect/Clock"
 import * as Duration from "effect/Duration"

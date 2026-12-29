@@ -1,5 +1,5 @@
-import * as Comments from "@pp/server-core/comments/Comments"
-import * as TicketCommands from "@pp/server-core/tickets/TicketCommands"
+import * as Comments from "@pp/core/comments/Comments"
+import * as TicketCommands from "@pp/core/tickets/TicketCommands"
 import type { CreateTicketInput } from "@pp/shared"
 import * as Effect from "effect/Effect"
 

@@ -1850,7 +1850,7 @@ it.effect(
         () => import("gray-matter")
       )
       const { parseCommentsRegion } = yield* Effect.promise(
-        () => import("@pp/server-core/comments/comments-region")
+        () => import("@pp/core/comments/comments-region")
       )
       const document = matter(
         final.plan.documents.find(

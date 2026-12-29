@@ -1,3 +1,7 @@
+import * as Markdown from "@pp/core/markdown/Markdown"
+import * as HiddenProject from "@pp/core/projects/hiddenProject"
+import { issueProjectInvite } from "@pp/core/projects/projectInvite"
+import type * as S3Storage from "@pp/core/storage/S3Storage"
 import { Db } from "@pp/db"
 import {
   jiraIdentityClaim,
@@ -37,10 +41,6 @@ import {
   prepareJiraPublication,
   type JiraAttachmentOutcome
 } from "@pp/integration-jira/PublicationPlan"
-import * as Markdown from "@pp/server-core/markdown/Markdown"
-import * as HiddenProject from "@pp/server-core/projects/hiddenProject"
-import { issueProjectInvite } from "@pp/server-core/projects/projectInvite"
-import type * as S3Storage from "@pp/server-core/storage/S3Storage"
 import {
   BASELINE_STATUS_SEED,
   baselineStatusDescription,

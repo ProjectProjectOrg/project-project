@@ -1,12 +1,12 @@
 // Thin handlers for the `tickets` HttpApi group. All logic in TicketQueries, TicketCommands, TicketMoves and TicketBranches.
 
-import * as Access from "@pp/server-core/access/Access"
-import * as TicketDescriptionHistory from "@pp/server-core/activity/TicketDescriptionHistory"
-import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
-import * as TicketBranches from "@pp/server-core/git/TicketBranches"
-import * as TicketCommands from "@pp/server-core/tickets/TicketCommands"
-import * as TicketMoves from "@pp/server-core/tickets/TicketMoves"
-import * as TicketQueries from "@pp/server-core/tickets/TicketQueries"
+import * as Access from "@pp/core/access/Access"
+import * as TicketDescriptionHistory from "@pp/core/activity/TicketDescriptionHistory"
+import * as BetterAuth from "@pp/core/auth/BetterAuth"
+import * as TicketBranches from "@pp/core/git/TicketBranches"
+import * as TicketCommands from "@pp/core/tickets/TicketCommands"
+import * as TicketMoves from "@pp/core/tickets/TicketMoves"
+import * as TicketQueries from "@pp/core/tickets/TicketQueries"
 import {
   AppApi,
   CurrentUser,

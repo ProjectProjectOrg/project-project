@@ -1,8 +1,8 @@
-import * as Access from "@pp/server-core/access/Access"
-import { writableSpace } from "@pp/server-core/access/docAccess"
-import * as Docs from "@pp/server-core/docs/Docs"
-import type { DocAccess } from "@pp/server-core/docs/docSpace"
-import * as DocRooms from "@pp/server-core/docs/rooms/DocRooms"
+import * as Access from "@pp/core/access/Access"
+import { writableSpace } from "@pp/core/access/docAccess"
+import * as Docs from "@pp/core/docs/Docs"
+import type { DocAccess } from "@pp/core/docs/docSpace"
+import * as DocRooms from "@pp/core/docs/rooms/DocRooms"
 import {
   AppApi,
   CurrentUser,

@@ -1,5 +1,5 @@
-import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
-import * as Users from "@pp/server-core/users/Users"
+import * as BetterAuth from "@pp/core/auth/BetterAuth"
+import * as Users from "@pp/core/users/Users"
 import { CurrentUser } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"

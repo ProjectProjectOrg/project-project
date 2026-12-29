@@ -1,5 +1,5 @@
-import * as Tags from "@pp/server-core/tags/Tags"
-import * as TicketQueries from "@pp/server-core/tickets/TicketQueries"
+import * as Tags from "@pp/core/tags/Tags"
+import * as TicketQueries from "@pp/core/tickets/TicketQueries"
 import { AppApi } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import { HttpApiBuilder } from "effect/http-api"

@@ -1,4 +1,4 @@
-import * as FigmaLinks from "@pp/server-core/figma/FigmaLinks"
+import * as FigmaLinks from "@pp/core/figma/FigmaLinks"
 import { CurrentUser } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"

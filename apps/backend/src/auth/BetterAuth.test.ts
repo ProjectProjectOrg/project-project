@@ -1,5 +1,5 @@
 import { it } from "@effect/vitest"
-import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
+import * as BetterAuth from "@pp/core/auth/BetterAuth"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import { expect, vi } from "vitest"

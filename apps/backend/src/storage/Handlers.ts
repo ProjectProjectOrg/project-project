@@ -1,4 +1,4 @@
-import * as OrgStorage from "@pp/server-core/storage/OrgStorage"
+import * as OrgStorage from "@pp/core/storage/OrgStorage"
 import { AppApi } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import { HttpApiBuilder } from "effect/http-api"

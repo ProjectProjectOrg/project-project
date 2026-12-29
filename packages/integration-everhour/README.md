@@ -6,7 +6,7 @@ time tracking (timers, logged time and per-ticket attribution) and the
 `api:time:updated` webhook.
 
 The package depends on `@pp/db`, `@pp/shared` and Effect, with no dependency on
-`@pp/server-core` or either application. `EverhourHost` describes the PP
+`@pp/core` or either application. `EverhourHost` describes the PP
 capabilities it needs: project lookup, published project names, project members,
 sprints, ticket titles, time-read access and secret encryption. The backend
 supplies these through `EverhourHostLive`; `EverhourServicesLive` composes the

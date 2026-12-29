@@ -2,10 +2,10 @@
 import { randomUUID } from "node:crypto"
 
 import { it } from "@effect/vitest"
+import * as BetterAuth from "@pp/core/auth/BetterAuth"
 import { invitation, member, organization, user } from "@pp/db/auth-schema"
 import * as schema from "@pp/db/schema"
 import { projectIndex, projectInviteGrant, projectMember } from "@pp/db/schema"
-import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
 import { APIError } from "better-auth/api"
 import { drizzle } from "drizzle-orm/node-postgres"
 import * as DateTime from "effect/DateTime"

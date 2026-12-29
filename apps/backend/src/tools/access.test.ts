@@ -1,9 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import {
-  accessLayer,
-  orgScope,
-  projectScope
-} from "@pp/server-core/access/testing"
+import { accessLayer, orgScope, projectScope } from "@pp/core/access/testing"
 import {
   CurrentUser,
   OrgScope,
