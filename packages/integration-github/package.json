@@ -14,7 +14,7 @@
     "@octokit/graphql": "^9.0.3",
     "@pp/db": "workspace:*",
     "@pp/shared": "workspace:*",
-    "drizzle-orm": "1.0.0-rc.5",
+    "drizzle-orm": "1.0.0-rc.6",
     "effect": "4.2.1",
     "octokit": "^5.0.5"
   },

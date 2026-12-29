@@ -1,6 +1,6 @@
 {
   "type": "diff",
-  "version": "9",
+  "version": "10",
   "dialect": "postgres",
   "id": "4c505b29-e58e-4294-b58d-51546de8c0a7",
   "prevIds": [
@@ -199,7 +199,6 @@
         "where": "\"actor_user_id\" is not null",
         "with": "",
         "method": "btree",
-        "concurrently": false,
         "entityType": "indexes"
       }
     },

@@ -27,6 +27,8 @@ import * as Figma from "./Figma"
 import * as FigmaIntegrations from "./FigmaIntegrations"
 import * as FigmaLinks from "./FigmaLinks"
 
+const at = (iso: string) => DateTime.toDate(DateTime.makeUnsafe(iso))
+
 describe("devResourceName", () => {
   it("truncates a very long title", () => {
     const name = FigmaLinks.devResourceName("T-51", "x".repeat(200))
@@ -92,9 +94,6 @@ describe("figmaCheckReason", () => {
 })
 
 describe("needsFigmaMetadata", () => {
-  const at = (iso: string) =>
-    DateTime.toDate(DateTime.makeUnsafe(Date.parse(iso)))
-
   const now = at("2026-09-04T12:00:00Z")
 
   it("refreshes a link fetched more than a day ago", () => {
@@ -162,7 +161,7 @@ const proxyDb = (
   return Effect.map(
     effectDb((sql) => {
       calls.push(sql)
-      return respond(sql).map((row) => [...row])
+      return respond(sql)
     }),
     (db) => ({ calls, db })
   )
@@ -179,7 +178,7 @@ const recordingDb = (
     effectDb((sql, args) => {
       calls.push(sql)
       params.push(...args)
-      return respond(sql).map((row) => [...row])
+      return respond(sql)
     }),
     (db) => ({ calls, params, db })
   )
@@ -188,7 +187,7 @@ const recordingDb = (
 const JOINED = 'inner join "figma_link_index"'
 
 const referencedLink = (input: {
-  readonly fetchedAt: string | null
+  readonly fetchedAt: Date | null
   readonly lastCheckStatus: string | null
   readonly devResourceId?: string | null
 }) => [
@@ -214,7 +213,7 @@ const failingDb = () => {
 type HarnessInput = Readonly<{
   db: TestDb
   credential?: Effect.Effect<never, FigmaAuthInvalid | FigmaNotConnected>
-  figma?: Partial<Record<string, unknown>>
+  figma?: Partial<Figma.Figma["Service"]>
   storage?: ReturnType<OrgStorage.OrgStorage["Service"]["requireConnection"]>
   viewer?: ProjectScope["Service"]
   markProjectCredentialRejected?: (
@@ -373,7 +372,7 @@ describe("reconcileTicket resolves references it did not just add", () => {
         const { params, db } = yield* recordingDb((sql) =>
           sql.includes(JOINED)
             ? referencedLink({
-                fetchedAt: "2026-09-04T11:59:00.000Z",
+                fetchedAt: at("2026-09-04T11:59:00.000Z"),
                 lastCheckStatus: "error"
               })
             : []
@@ -389,9 +388,11 @@ describe("reconcileTicket resolves references it did not just add", () => {
     "never re-fetches an existing reference whose metadata is fresh",
     () =>
       Effect.gen(function* () {
-        const http = vi.fn(noRequests)
-        const getFile = vi.fn(() => Effect.fail(new FigmaAuthInvalid()))
-        const fresh = DateTime.formatIso(
+        const http = vi.fn<typeof noRequests>(noRequests)
+        const getFile = vi.fn<Figma.Figma["Service"]["getFile"]>(() =>
+          Effect.fail(new FigmaAuthInvalid())
+        )
+        const fresh = DateTime.toDate(
           DateTime.subtract(yield* DateTime.now, { minutes: 1 })
         )
         const { calls, db } = yield* recordingDb((sql) =>
@@ -480,7 +481,9 @@ describe("reconcileTicket metadata resolution", () => {
     "marks the project integration broken when its token is rejected",
     () =>
       Effect.gen(function* () {
-        const markProjectCredentialRejected = vi.fn(() => Effect.void)
+        const markProjectCredentialRejected = vi.fn<
+          NonNullable<HarnessInput["markProjectCredentialRejected"]>
+        >(() => Effect.void)
         const { db } = yield* recordingDb((sql) =>
           sql.startsWith("select") && sql.includes("project_index")
             ? [["org-1"]]
@@ -505,10 +508,9 @@ describe("reconcileTicket dev mode backlink", () => {
     "creates a figma dev resource for a newly added node-level reference and persists the id",
     () =>
       Effect.gen(function* () {
-        const createDevResource = vi.fn(
-          (..._args: Parameters<Figma.Figma["Service"]["createDevResource"]>) =>
-            Effect.succeed("dev-99")
-        )
+        const createDevResource = vi.fn<
+          Figma.Figma["Service"]["createDevResource"]
+        >(() => Effect.succeed("dev-99"))
         const { params, db } = yield* recordingDb((sql) => {
           if (sql.startsWith("select") && sql.includes("project_index")) {
             return [["org-1"]]
@@ -536,7 +538,9 @@ describe("reconcileTicket dev mode backlink", () => {
 
   it.live("does not create a dev resource for a file-level reference", () =>
     Effect.gen(function* () {
-      const createDevResource = vi.fn(() => Effect.succeed("dev-1"))
+      const createDevResource = vi.fn<
+        Figma.Figma["Service"]["createDevResource"]
+      >(() => Effect.succeed("dev-1"))
       const { db } = yield* recordingDb((sql) => {
         if (sql.startsWith("select") && sql.includes("project_index")) {
           return [["org-1"]]
@@ -586,7 +590,9 @@ describe("reconcileTicket dev mode backlink", () => {
     () =>
       Effect.gen(function* () {
         const order: Array<string> = []
-        const deleteDevResource = vi.fn(() => {
+        const deleteDevResource = vi.fn<
+          Figma.Figma["Service"]["deleteDevResource"]
+        >(() => {
           order.push("figma-delete")
           return Effect.void
         })
@@ -626,14 +632,18 @@ describe("reconcileTicket dev mode backlink", () => {
         const creationStarted = yield* Deferred.make<void>()
         const finishCreation = yield* Deferred.make<void>()
         let referenceExists = true
-        const createDevResource = vi.fn(() =>
+        const createDevResource = vi.fn<
+          Figma.Figma["Service"]["createDevResource"]
+        >(() =>
           Deferred.succeed(creationStarted, undefined).pipe(
             Effect.andThen(Deferred.await(finishCreation)),
             Effect.as("dev-race")
           )
         )
-        const deleteDevResource = vi.fn(() => Effect.void)
-        const fetchedAt = DateTime.formatIso(yield* DateTime.now)
+        const deleteDevResource = vi.fn<
+          Figma.Figma["Service"]["deleteDevResource"]
+        >(() => Effect.void)
+        const fetchedAt = DateTime.toDate(yield* DateTime.now)
         const { db } = yield* recordingDb((sql) => {
           if (sql.includes(JOINED)) {
             return referenceExists
@@ -677,16 +687,16 @@ describe("reconcileTicket dev mode backlink", () => {
 const viewerAs = (orgRole: OrgRole, role: Role | null) =>
   projectScope(orgRole, role, { orgSlug: "acme", slug: "web" })
 
-describe("resolveThumbnailUrl", () => {
-  const resolve = (layer: Layer.Layer<FigmaLinks.FigmaLinks>) =>
-    FigmaLinks.FigmaLinks.pipe(
-      Effect.flatMap((links) =>
-        Effect.exit(links.resolveThumbnailUrl("acme", "link-1"))
-      ),
-      Effect.provide(layer),
-      Effect.provideService(CurrentUser, testUser("user-1"))
-    )
+const resolve = (layer: Layer.Layer<FigmaLinks.FigmaLinks>) =>
+  FigmaLinks.FigmaLinks.pipe(
+    Effect.flatMap((links) =>
+      Effect.exit(links.resolveThumbnailUrl("acme", "link-1"))
+    ),
+    Effect.provide(layer),
+    Effect.provideService(CurrentUser, testUser("user-1"))
+  )
 
+describe("resolveThumbnailUrl", () => {
   it.effect.each([
     ["a developer", viewerAs("member", "developer")],
     ["a client", viewerAs("guest", "client")],

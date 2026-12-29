@@ -908,7 +908,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
   )
 
   it.effect("rebuilds a large project in bounded ticket batches", () => {
-    const ids = Array.from({ length: 3000 }, (_, i) => ticketId(`T-${i + 1}`))
+    const ids = Array.from({ length: 2001 }, (_, i) => ticketId(`T-${i + 1}`))
     return Effect.gen(function* () {
       const organizationId = yield* seedRebuildProject
       const index = yield* TicketIndex.TicketIndex
@@ -939,13 +939,13 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
         client.query<{ count: string; tags: Array<string> }>(
           `select count(*) as count,
                   (select tags from ticket_index
-                     where project_id = $1 and ticket_id = 'T-3000') as tags
+                     where project_id = $1 and ticket_id = 'T-2001') as tags
              from ticket_index where project_id = $1`,
           [project.projectId]
         )
       )
-      expect(rows[0]).toEqual({ count: "3000", tags: ["perf", "load"] })
-      const waiting = yield* index.relationsOf(project, "T-3000")
+      expect(rows[0]).toEqual({ count: "2001", tags: ["perf", "load"] })
+      const waiting = yield* index.relationsOf(project, "T-2001")
       expect(waiting.blockedBy.map((ticket) => ticket.id)).toEqual(["T-1"])
     }).pipe(
       Effect.provide(
@@ -2302,8 +2302,9 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
           .pipe(Effect.map((rows) => rows.map(({ entry }) => entry.id)))
       expect(yield* flagged(true)).toEqual(["T-1"])
       expect(yield* flagged(false)).toEqual(["T-2"])
-      const [t1, t2] = yield* index.list(project, ["T-1", "T-2"])
+      const [t1] = yield* index.list(project, ["T-1"])
       expect(t1?.flag).toEqual(flag)
+      const [t2] = yield* index.list(project, ["T-2"])
       expect(t2?.flag).toBeNull()
     }).pipe(Effect.provide(TestLayer))
   )

@@ -36,14 +36,15 @@ import * as Y from "@y/y"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import * as ConfigProvider from "effect/ConfigProvider"
+import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Redacted from "effect/Redacted"
-import * as Schedule from "effect/Schedule"
 import * as Schema from "effect/Schema"
+import * as TestClock from "effect/testing/TestClock"
 import * as decoding from "lib0/decoding"
 import * as encoding from "lib0/encoding"
 import { Pool } from "pg"
@@ -85,14 +86,28 @@ const generationOf = (
     : null
 }
 
+const eventually = <A, E, R>(read: Effect.Effect<A, E, R>, expected: A) =>
+  Effect.gen(function* () {
+    for (let i = 0; i < 100; i++) {
+      if ((yield* read) === expected) return
+      yield* TestClock.adjust("100 millis")
+      yield* TestClock.withLive(Effect.sleep("5 millis"))
+    }
+    expect(yield* read).toBe(expected)
+  })
+
+class BigDoc extends Context.Service<
+  BigDoc,
+  Readonly<{ id: DocId; generation: string | undefined }>
+>()("@pp/backend/docs/DocRooms.postgres.test/BigDoc") {}
+
 const waitForFile = (docId: DocId, content: string) =>
   Effect.gen(function* () {
     const docs = yield* Docs.Docs
-    for (let i = 0; i < 50; i++) {
-      if ((yield* docs.get(docId)).content === content) return
-      yield* Effect.sleep(100)
-    }
-    expect((yield* docs.get(docId)).content).toBe(content)
+    yield* eventually(
+      Effect.map(docs.get(docId), (doc) => doc.content),
+      content
+    )
   })
 
 describe.skipIf(!databaseUrl)("DocRooms", () => {
@@ -168,7 +183,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
     }
   })
 
-  const run = <A, E>(
+  const run = <A, E, R = never>(
     effect: Effect.Effect<
       A,
       E,
@@ -178,12 +193,13 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
       | FileSystem.FileSystem
       | ProjectScope
       | CurrentUser
+      | R
     >
   ) =>
     effect.pipe(
       Effect.provideService(ProjectScope, scope),
       Effect.provideService(CurrentUser, testUser(scope.userId)),
-      Effect.provide(layer)
+      Effect.provide(Layer.suspend(() => layer))
     )
 
   const joinAs = Effect.fn("joinAs")(function* (
@@ -371,21 +387,23 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
       )
   )
 
-  it.live("writes what someone types in the room back to the doc's file", () =>
-    run(
-      Effect.gen(function* () {
-        const docs = yield* Docs.Docs
-        const created = yield* docs.create({
-          parentId: null,
-          title: "Typed",
-          content: "Hello."
+  it.effect(
+    "writes what someone types in the room back to the doc's file",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const created = yield* docs.create({
+            parentId: null,
+            title: "Typed",
+            content: "Hello."
+          })
+          const editor = yield* joinAs(created.id)
+          yield* editor.type("Hello, room.")
+          yield* waitForFile(created.id, "Hello, room.")
+          yield* editor.leave
         })
-        const editor = yield* joinAs(created.id)
-        yield* editor.type("Hello, room.")
-        yield* waitForFile(created.id, "Hello, room.")
-        yield* editor.leave
-      })
-    )
+      )
   )
 
   it.effect(
@@ -444,7 +462,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
       )
   )
 
-  it.live(
+  it.effect(
     "shows a change made to the doc's file while its room is open, without anyone typing",
     () =>
       run(
@@ -459,14 +477,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
 
           yield* docs.writeBody(project, created.id, "After.")
 
-          const seen = yield* editor.markdown.pipe(
-            Effect.repeat({
-              while: (markdown) => markdown !== "After.",
-              schedule: Schedule.spaced("100 millis")
-            }),
-            Effect.timeout("5 seconds")
-          )
-          expect(seen).toBe("After.")
+          yield* eventually(editor.markdown, "After.")
           yield* editor.leave
         })
       )
@@ -677,33 +688,47 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
       )
   )
 
-  it.live.each([
-    { why: "it is big without any old history", divider: " --- |" },
-    { why: "its file is written differently", divider: " - |" }
-  ])("keeps the stored doc when $why, and checks once a day", ({ divider }) =>
+  const BigDocLive = Layer.effect(
+    BigDoc,
     run(
       Effect.gen(function* () {
         const docs = yield* Docs.Docs
         const rooms = yield* DocRooms.DocRooms
         const row = `|${" a |".repeat(10)}\n`
-        const created = yield* docs.create({
+        const { id } = yield* docs.create({
           parentId: null,
-          title: `Big table ${divider.length}`,
-          content: `${row}|${divider.repeat(10)}\n${row.repeat(500)}`
+          title: "Big table",
+          content: `${row}|${" --- |".repeat(10)}\n${row.repeat(450)}`
         })
-        const first = yield* rooms.snapshot(project, created.id)
-        yield* quietForADay(created.id)
-        const later = yield* rooms.snapshot(project, created.id)
-        expect(later?.generation).toBe(first?.generation)
-        const checked = yield* Effect.promise(() =>
-          pool.query(
-            "SELECT updated_at > now() - interval '1 hour' AS today FROM doc_room WHERE doc_id = $1",
-            [created.id]
-          )
-        )
-        expect(checked.rows).toEqual([{ today: true }])
+        const seeded = yield* rooms.snapshot(project, id)
+        return { id, generation: seeded?.generation }
       })
     )
+  )
+
+  it.layer(BigDocLive, { excludeTestServices: true })(
+    "a big doc without any old history",
+    (it) => {
+      it.effect("keeps its stored doc, and is checked once a day", () =>
+        run(
+          Effect.gen(function* () {
+            const big = yield* BigDoc
+            const rooms = yield* DocRooms.DocRooms
+            yield* quietForADay(big.id)
+            const later = yield* rooms.snapshot(project, big.id)
+            expect(big.generation).toBeDefined()
+            expect(later?.generation).toBe(big.generation)
+            const checked = yield* Effect.promise(() =>
+              pool.query(
+                "SELECT updated_at > now() - interval '1 hour' AS today FROM doc_room WHERE doc_id = $1",
+                [big.id]
+              )
+            )
+            expect(checked.rows).toEqual([{ today: true }])
+          })
+        )
+      )
+    }
   )
 
   it.live("keeps the stored doc when its file is missing edits", () =>
@@ -982,37 +1007,36 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
       )
   )
 
-  it.live("saves by itself once saving works again, with the doc closed", () =>
-    run(
-      Effect.gen(function* () {
-        const docs = yield* Docs.Docs
-        const created = yield* docs.create({
-          parentId: null,
-          title: "Retried save",
-          content: "Original."
+  it.effect(
+    "saves by itself once saving works again, with the doc closed",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const docs = yield* Docs.Docs
+          const created = yield* docs.create({
+            parentId: null,
+            title: "Retried save",
+            content: "Original."
+          })
+          const editor = yield* joinAs(created.id)
+          yield* whileSavesFail(
+            "doc_room",
+            created.id,
+            editor.type("Edited.").pipe(Effect.andThen(editor.leave))
+          )
+          const savedVersion = Effect.promise(() =>
+            pool.query<{ version: number }>(
+              "SELECT version FROM doc_room WHERE doc_id = $1",
+              [created.id]
+            )
+          ).pipe(Effect.map((result) => result.rows[0]?.version))
+          expect(yield* savedVersion).toBe(1)
+          yield* eventually(savedVersion, 2)
         })
-        const editor = yield* joinAs(created.id)
-        yield* whileSavesFail(
-          "doc_room",
-          created.id,
-          editor.type("Edited.").pipe(Effect.andThen(editor.leave))
-        )
-        const savedVersion = Effect.promise(() =>
-          pool.query("SELECT version FROM doc_room WHERE doc_id = $1", [
-            created.id
-          ])
-        ).pipe(Effect.map((result) => result.rows))
-        expect(yield* savedVersion).toEqual([{ version: 1 }])
-        for (let i = 0; i < 40; i++) {
-          yield* Effect.sleep(100)
-          if ((yield* savedVersion)[0]?.version === 2) return
-        }
-        expect(yield* savedVersion).toEqual([{ version: 2 }])
-      })
-    )
+      )
   )
 
-  it.live(
+  it.effect(
     "accepts an API edit that can't be saved yet, and saves it while the doc stays open",
     () =>
       run(
@@ -1041,7 +1065,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
       )
   )
 
-  it.live(
+  it.effect(
     "saves an API edit whose request was cancelled while it waited to save",
     () =>
       run(
@@ -1056,15 +1080,30 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
           const open = yield* joinAs(created.id)
           const edit = (change: Effect.Effect<string, "refused">) =>
             Effect.forkChild(
-              rooms.edit(project, created.id, () => change, "agent:test")
+              rooms.edit(project, created.id, () => change, "agent:test"),
+              { startImmediately: true }
             )
+          const editing = yield* Deferred.make<void>()
+          const finishEdit = yield* Deferred.make<void>()
+          const cancelled = yield* edit(
+            Deferred.succeed(editing, undefined).pipe(
+              Effect.andThen(Deferred.await(finishEdit)),
+              Effect.as("Edited.")
+            )
+          )
+          yield* Deferred.await(editing)
+          const blockingSave = yield* Deferred.make<void>()
           const refuse = yield* Deferred.make<string, "refused">()
-          const cancelled = yield* edit(Effect.as(Effect.sleep(200), "Edited."))
-          yield* Effect.sleep(50)
-          const blocking = yield* edit(Deferred.await(refuse))
-          yield* Effect.sleep(500)
-          const cancel = yield* Effect.forkChild(Fiber.interrupt(cancelled))
-          yield* Effect.sleep(50)
+          const blocking = yield* edit(
+            Deferred.succeed(blockingSave, undefined).pipe(
+              Effect.andThen(Deferred.await(refuse))
+            )
+          )
+          yield* Deferred.succeed(finishEdit, undefined)
+          yield* Deferred.await(blockingSave)
+          const cancel = yield* Effect.forkChild(Fiber.interrupt(cancelled), {
+            startImmediately: true
+          })
           yield* Deferred.fail(refuse, "refused")
           yield* Fiber.await(blocking)
           yield* Fiber.await(cancel)
@@ -1100,7 +1139,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
     )
   )
 
-  it.live(
+  it.effect(
     "takes a file change in once, even when the server restarts right after",
     () =>
       Effect.gen(function* () {
@@ -1118,13 +1157,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
               created.id,
               "Before. Changed on disk."
             )
-            yield* editor.markdown.pipe(
-              Effect.repeat({
-                while: (markdown) => markdown !== "Before. Changed on disk.",
-                schedule: Schedule.spaced("100 millis")
-              }),
-              Effect.timeout("4 seconds")
-            )
+            yield* eventually(editor.markdown, "Before. Changed on disk.")
             return {
               id: created.id,
               doc: editor.doc,

@@ -13,7 +13,7 @@
     "@modelcontextprotocol/sdk": "^1.30.0",
     "@pp/db": "workspace:*",
     "@pp/shared": "workspace:*",
-    "drizzle-orm": "1.0.0-rc.5",
+    "drizzle-orm": "1.0.0-rc.6",
     "effect": "4.2.1"
   },
   "devDependencies": {

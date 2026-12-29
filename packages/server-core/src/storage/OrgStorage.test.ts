@@ -46,8 +46,8 @@ const storageLayer = OrgStorage.layer.pipe(
             row.forcePathStyle,
             row.accessKeyId,
             row.status,
-            row.connectedAt.toISOString(),
-            row.lastCheckedAt.toISOString(),
+            row.connectedAt,
+            row.lastCheckedAt,
             row.lastCheckError
           ]
         ])

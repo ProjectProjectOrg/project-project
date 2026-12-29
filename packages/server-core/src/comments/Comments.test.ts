@@ -164,8 +164,8 @@ const commentRow = (
   input.importedName ?? null,
   input.importedSource ?? null,
   input.importedId ?? null,
-  (input.createdAt ?? at("2026-01-01T00:00:00.000Z")).toISOString(),
-  input.editedAt?.toISOString() ?? null
+  input.createdAt ?? at("2026-01-01T00:00:00.000Z"),
+  input.editedAt ?? null
 ]
 
 const scopeFor = (
@@ -599,89 +599,6 @@ it.effect("prepareList gives each ticket its own comments", () => {
   }).pipe(Effect.provide(layer))
 })
 
-it.effect(
-  "imports Jira history with complete bodies and exact timestamps",
-  () => {
-    const rows: Array<ReadonlyArray<unknown>> = []
-    let current = document
-    const database = databaseLayer(({ sql, params }) =>
-      Effect.sync(() => {
-        if (sql.startsWith("insert")) {
-          for (let index = 0; index < params.length; index += 11)
-            rows.push(params.slice(index, index + 11))
-        }
-        if (sql.startsWith("delete")) rows.splice(0)
-        return sql.startsWith("select") ? rows : []
-      })
-    )
-    const docs = makeTicketDocs({
-      read: () => Effect.succeed(current),
-      restore: (_project, next) =>
-        Effect.sync(() => {
-          current = next
-        }),
-      update: (_project, _ticketId, transform, options) =>
-        transform(current).pipe(
-          Effect.tap((next) =>
-            Effect.sync(() => {
-              current = next
-            })
-          ),
-          Effect.tap((next) => options?.onSaved?.(next) ?? Effect.void)
-        )
-    })
-    const layer = makeLayer(docs, database)
-    const createdAt = at("2021-04-02T03:04:05.678Z")
-    const editedAt = at("2021-04-03T04:05:06.789Z")
-    const body = `Historical body\n\n${"x".repeat(20_001)}`
-
-    return Effect.gen(function* () {
-      const comments = yield* Comments.Comments
-      const imported = yield* comments.importHistorical(ticketId("T-1"), [
-        {
-          author: { kind: "user", userId: "user-1" },
-          body,
-          createdAt,
-          editedAt
-        },
-        {
-          author: {
-            kind: "imported",
-            displayName: "Former Jira User",
-            source: "jira",
-            sourceId: "jira-account-1"
-          },
-          body: "Snapshot body",
-          createdAt,
-          editedAt: null
-        }
-      ])
-      const listed = yield* comments.list(ticketId("T-1"))
-
-      expect(imported).toEqual(listed)
-      expect(listed[0]).toMatchObject({
-        author: { kind: "user", user: author },
-        origin: "jira",
-        body,
-        createdAt,
-        editedAt
-      })
-      expect(listed[1]).toMatchObject({
-        author: {
-          kind: "imported",
-          displayName: "Former Jira User",
-          source: "jira",
-          sourceId: "jira-account-1"
-        },
-        origin: "jira",
-        body: "Snapshot body",
-        createdAt,
-        editedAt: null
-      })
-    }).pipe(Effect.provide(layer))
-  }
-)
-
 it.effect("rejects reserved markers without writing imported history", () => {
   let updates = 0
   const layer = makeLayer(
@@ -857,7 +774,44 @@ it.effect(
   }
 )
 
-describe.skipIf(!databaseUrl)("comment persistence failure", () => {
+const PostgresDb = DbLive.pipe(Layer.provideMerge(PgLive), Layer.orDie)
+
+const seedProject = Effect.fnUntraced(function* (userId: string) {
+  const client = yield* Effect.acquireRelease(
+    Effect.promise(async () => {
+      const client = new Client({ connectionString: databaseUrl })
+      await client.connect()
+      return client
+    }),
+    (client) => Effect.promise(() => client.end())
+  )
+  const organizationId = randomUUID()
+  yield* Effect.addFinalizer(() =>
+    Effect.promise(async () => {
+      await client.query("delete from organization where id = $1", [
+        organizationId
+      ])
+      await client.query('delete from "user" where id = $1', [userId])
+    })
+  )
+  yield* Effect.promise(async () => {
+    await client.query(
+      `insert into "user" (id, name, email, created_at, updated_at) values ($1, 'Test', $2, now(), now())`,
+      [userId, `${userId}@example.com`]
+    )
+    await client.query(
+      "insert into organization (id, name, slug, created_at) values ($1, $1, $1, now())",
+      [organizationId]
+    )
+    await client.query(
+      "insert into project_index (id, slug, organization_id, key, name, icon, color, created_by) values ($1, $2, $3, 'CMT', 'Comments', 'x', '#000000', $4)",
+      [projectId, `comments-${organizationId}`, organizationId, userId]
+    )
+  })
+  return client
+})
+
+describe.skipIf(!databaseUrl)("comment persistence", () => {
   beforeAll(async () => {
     const pool = new Pool({ connectionString: databaseUrl })
     await migrate(drizzle({ client: pool }), { migrationsFolder })
@@ -869,55 +823,23 @@ describe.skipIf(!databaseUrl)("comment persistence failure", () => {
       `preserves ${operation} metadata when the markdown write fails`,
       () =>
         Effect.gen(function* () {
-          const client = yield* Effect.acquireRelease(
-            Effect.promise(async () => {
-              const client = new Client({
-                connectionString: databaseUrl
-              })
-              await client.connect()
-              return client
-            }),
-            (client) => Effect.promise(() => client.end())
-          )
           const userId = randomUUID()
+          const client = yield* seedProject(userId)
           const id = yield* decodeUnknownCommentId(`c_${randomUUID()}`)
           const previousEdit = at("2026-01-01T01:00:00.000Z")
           yield* Effect.promise(() =>
             client.query(
-              `insert into "user" (id, name, email, created_at, updated_at) values ($1, 'Test', $2, now(), now())`,
-              [userId, `${userId}@example.com`]
-            )
-          )
-          const organizationId = randomUUID()
-          yield* Effect.addFinalizer(() =>
-            Effect.promise(async () => {
-              await client.query("delete from organization where id = $1", [
-                organizationId
-              ])
-              await client.query('delete from "user" where id = $1', [userId])
-            })
-          )
-          yield* Effect.promise(async () => {
-            await client.query(
-              "insert into organization (id, name, slug, created_at) values ($1, $1, $1, now())",
-              [organizationId]
-            )
-            await client.query(
-              "insert into project_index (id, slug, organization_id, key, name, icon, color, created_by) values ($1, $2, $3, 'CMT', 'Comments', 'x', '#000000', $4) on conflict (id) do nothing",
-              [projectId, `comments-${organizationId}`, organizationId, userId]
-            )
-            await client.query(
               "insert into comment_index (id, project_id, ticket_id, origin, author_kind, author_id, created_at, edited_at) values ($1, $2, 'T-1', 'native', 'user', $3, now(), $4)",
               [id, projectId, userId, previousEdit]
             )
-          })
+          )
           const failure = new Markdown.MarkdownError({
             message: "fixture write failed",
             cause: new Error("write failed")
           })
           const layer = makeLayer(
             makeTicketDocs({ update: () => Effect.fail(failure) }),
-            DbLive.pipe(Layer.provideMerge(PgLive), Layer.orDie)
+            PostgresDb
           )
           const result = yield* Effect.gen(function* () {
             const comments = yield* Comments.Comments
@@ -943,6 +865,77 @@ describe.skipIf(!databaseUrl)("comment persistence failure", () => {
         })
     )
   }
+
+  it.effect(
+    "imports Jira history with complete bodies and exact timestamps",
+    () => {
+      let current = document
+      const layer = makeLayer(
+        makeTicketDocs({
+          read: () => Effect.succeed(current),
+          update: (_project, _ticketId, transform, options) =>
+            transform(current).pipe(
+              Effect.tap((next) =>
+                Effect.sync(() => {
+                  current = next
+                })
+              ),
+              Effect.tap((next) => options?.onSaved?.(next) ?? Effect.void)
+            )
+        }),
+        PostgresDb
+      )
+      const createdAt = at("2021-04-02T03:04:05.678Z")
+      const editedAt = at("2021-04-03T04:05:06.789Z")
+      const body = `Historical body\n\n${"x".repeat(20_001)}`
+
+      return Effect.gen(function* () {
+        yield* seedProject(author.id)
+        const comments = yield* Comments.Comments
+        const imported = yield* comments.importHistorical(ticketId("T-1"), [
+          {
+            author: { kind: "user", userId: author.id },
+            body,
+            createdAt,
+            editedAt
+          },
+          {
+            author: {
+              kind: "imported",
+              displayName: "Former Jira User",
+              source: "jira",
+              sourceId: "jira-account-1"
+            },
+            body: "Snapshot body",
+            createdAt,
+            editedAt: null
+          }
+        ])
+        const listed = yield* comments.list(ticketId("T-1"))
+
+        expect(imported).toEqual(listed)
+        expect(listed[0]).toMatchObject({
+          author: { kind: "user", user: author },
+          origin: "jira",
+          body,
+          createdAt,
+          editedAt
+        })
+        expect(listed[1]).toMatchObject({
+          author: {
+            kind: "imported",
+            displayName: "Former Jira User",
+            source: "jira",
+            sourceId: "jira-account-1"
+          },
+          origin: "jira",
+          body: "Snapshot body",
+          createdAt,
+          editedAt: null
+        })
+      }).pipe(Effect.provide(layer))
+    }
+  )
 })
 
 const moderatedComment = Schema.decodeUnknownSync(CommentId)("c_moderation")
