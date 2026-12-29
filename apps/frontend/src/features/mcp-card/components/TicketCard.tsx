@@ -1,11 +1,15 @@
-import { finishedStatusSlugs, type TicketDetail } from "@pp/shared"
+import {
+  finishedStatusSlugs,
+  type TicketDetail,
+  type TicketId
+} from "@pp/shared"
 import { Button } from "@pp/ui/button"
 import { ArrowUpRight, GitBranch, Square, SquareCheck } from "@pp/ui/icons"
 import { cn } from "@pp/ui/lib/utils"
 import { MemberAvatar } from "@pp/ui/member-avatar"
 import { ProgressCount } from "@pp/ui/progress-count"
 import { TicketKey } from "@pp/ui/ticket-key"
-import { useLayoutEffect, useRef, useState } from "react"
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react"
 
 import {
   PULL_REQUEST_LOOKS,
@@ -29,25 +33,30 @@ import { taskProgress } from "../lib/toolResult"
 import { Frame } from "./Frame"
 import { WorkOnButton } from "./WorkOnButton"
 
-export function TicketCard({
-  ticket,
+export function TicketFrame({
+  id,
   scope,
-  lookups
-}: Readonly<{ ticket: TicketDetail; scope: Scope | null; lookups: Lookups }>) {
-  const open = scope === null ? undefined : () => openTicket(scope, ticket.id)
+  actions,
+  children
+}: Readonly<{
+  id: TicketId
+  scope: Scope | null
+  actions?: ReactNode
+  children: ReactNode
+}>) {
   return (
     <Frame
-      label={<TicketKey value={ticket.id} />}
+      label={<TicketKey value={id} />}
       actions={
         <>
-          <WorkOnButton id={ticket.id} />
-          {open !== undefined && (
+          {actions}
+          {scope !== null && (
             <Button
               variant="ghost"
               size="square-7"
               aria-label={m.tickets_card_open()}
               title={m.tickets_card_open()}
-              onClick={open}
+              onClick={() => openTicket(scope, id)}
             >
               <ArrowUpRight className="size-4" />
             </Button>
@@ -55,10 +64,44 @@ export function TicketCard({
         </>
       }
     >
+      {children}
+    </Frame>
+  )
+}
+
+export function TicketCard({
+  ticket,
+  created,
+  scope,
+  lookups
+}: Readonly<{
+  ticket: TicketDetail
+  created: boolean
+  scope: Scope | null
+  lookups: Lookups
+}>) {
+  return (
+    <TicketFrame
+      id={ticket.id}
+      scope={scope}
+      actions={<WorkOnButton id={ticket.id} />}
+    >
       <h1 className="line-clamp-2 text-subtitle font-semibold">
         {ticket.title}
       </h1>
-      <MetaRow ticket={ticket} lookups={lookups} />
+      <TicketDetails ticket={ticket} created={created} lookups={lookups} />
+    </TicketFrame>
+  )
+}
+
+export function TicketDetails({
+  ticket,
+  created = false,
+  lookups
+}: Readonly<{ ticket: TicketDetail; created?: boolean; lookups: Lookups }>) {
+  return (
+    <>
+      <MetaRow ticket={ticket} created={created} lookups={lookups} />
       {lookups.statuses.length > 0 && (
         <BlockedLine
           blockers={openBlockers(
@@ -70,7 +113,7 @@ export function TicketCard({
       )}
       <Description body={ticket.body} />
       <GitRow ticket={ticket} />
-    </Frame>
+    </>
   )
 }
 
@@ -145,8 +188,9 @@ function DescriptionRow({ line }: Readonly<{ line: DescriptionLine }>) {
 
 function MetaRow({
   ticket,
+  created,
   lookups
-}: Readonly<{ ticket: TicketDetail; lookups: Lookups }>) {
+}: Readonly<{ ticket: TicketDetail; created: boolean; lookups: Lookups }>) {
   const status = statusMetaFor(ticket.status, lookups.statuses)
   const StatusIcon = status.icon
   const priority = PRIORITY_META[ticket.priority]
@@ -156,6 +200,7 @@ function MetaRow({
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-caption whitespace-nowrap text-muted-foreground">
       <span className="inline-flex items-center gap-1">
+        {created && <span>{m.tickets_card_created_in()}</span>}
         <StatusIcon
           className={cn("size-3.5", status.className)}
           style={status.color ? { color: status.color } : undefined}
