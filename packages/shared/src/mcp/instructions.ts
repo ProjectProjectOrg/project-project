@@ -20,7 +20,7 @@ export const agentGuide = {
     "of what it means for the team, and `setBy`, the git events that " +
     "move a ticket into it automatically.",
   findingTickets:
-    "Find existing work with `search_tickets`, which searches titles, " +
+    "Find existing work with `search_tickets`, which searches ids, titles, " +
     "descriptions and comments of unarchived tickets. Use `list_tickets` " +
     "for structured filters; its `q` searches titles and ticket IDs only. Read a found " +
     "ticket with `get_ticket`, its discussion with `list_comments`, " +

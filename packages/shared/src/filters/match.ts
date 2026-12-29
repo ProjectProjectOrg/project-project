@@ -172,7 +172,7 @@ export const matchesTicketFilter = (
   return true
 }
 
-const matchesTicketId = (id: string, needle: string) => {
+export const matchesTicketId = (id: string, needle: string) => {
   const folded = foldForSearch(id)
   return folded.startsWith(needle) || folded.includes(`-${needle}`)
 }

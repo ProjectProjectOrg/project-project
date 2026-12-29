@@ -17,6 +17,8 @@ import {
   NotFound,
   MovedTicketLocation,
   type CurrentUser,
+  foldForSearch,
+  matchesTicketId,
   OrgScope,
   type OrgTicketPage,
   type OrgTicketRow,
@@ -340,6 +342,15 @@ const decodeTextFrontmatter = Schema.decodeUnknownOption(
     archivedAt: Schema.optional(Schema.NullOr(Schema.Unknown))
   })
 )
+
+const UPDATED_AT = /^updatedAt:[ \t]*['"]?([^'"\r\n]+)/m
+
+const matchTicketId = (id: string, needle: string) => {
+  if (needle === "" || !matchesTicketId(id, needle)) return null
+  const folded = foldForSearch(id)
+  const exact = folded === needle || folded.endsWith(`-${needle}`)
+  return { where: "title" as const, exact, score: exact ? 500 : 0 }
+}
 
 const openSprintIds = (documents: ReadonlyArray<GroupDocs.GroupDocument>) =>
   documents.flatMap((group) =>
@@ -682,52 +693,48 @@ const make = Effect.gen(function* () {
     const skipped = new Set(archived)
     const positions = new Map(ids.map((id, position) => [id, position]))
     const mayMatch = rawTextFilter(words)
+    const needle = foldForSearch(options.q.trim())
     const hits = yield* ticketDocs.scanRaw(
       orgSlug,
       slug,
       ids.filter((id) => !skipped.has(id)),
       (id, raw) => {
-        if (!mayMatch(raw)) return null
+        const idMatch = matchTicketId(id, needle)
+        if (idMatch === null && !mayMatch(raw)) return null
         const fast = tryParseTicketTextFast(raw)
-        if (fast !== null) {
-          if (fast.archived) return null
-          const match = matchText({ title: fast.title, body: fast.body }, words)
-          if (match === null) return null
-          const frontmatter = decodeTextFrontmatter({
-            title: fast.title,
-            status: fast.status,
-            type: fast.type
-          })
-          if (Option.isNone(frontmatter)) return null
-          const { title, status, type } = frontmatter.value
-          return {
-            id,
-            title,
-            status,
-            type,
-            match,
-            position: positions.get(id) ?? 0
-          }
-        }
-        const { data, content } = parseMarkdownFile(raw)
-        const frontmatter = decodeTextFrontmatter(data)
+        const file = fast === null ? parseMarkdownFile(raw) : null
+        const frontmatter = decodeTextFrontmatter(file?.data ?? fast)
         if (
           Option.isNone(frontmatter) ||
+          fast?.archived === true ||
           frontmatter.value.archivedAt != null
         ) {
           return null
         }
         const { title, status, type } = frontmatter.value
-        const match = matchText({ title, body: content }, words)
+        const body = file?.content ?? fast?.body ?? ""
+        const match =
+          idMatch?.exact === true
+            ? idMatch
+            : (matchText({ title, body }, words) ?? idMatch)
         return match === null
           ? null
-          : { id, title, status, type, match, position: positions.get(id) ?? 0 }
+          : {
+              id,
+              title,
+              status,
+              type,
+              match,
+              updatedAt: UPDATED_AT.exec(raw)?.[1] ?? "",
+              position: positions.get(id) ?? 0
+            }
       }
     )
     const top = hits
       .toSorted(
         (left, right) =>
           right.match.score - left.match.score ||
+          right.updatedAt.localeCompare(left.updatedAt) ||
           ticketIdCollator.compare(right.id, left.id) ||
           left.position - right.position
       )
