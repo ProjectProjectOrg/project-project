@@ -1,5 +1,13 @@
 import { randomBytes } from "node:crypto"
-import { mkdir, open, readFile, realpath, rename, rm } from "node:fs/promises"
+import {
+  mkdir,
+  open,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  stat
+} from "node:fs/promises"
 import { hostname } from "node:os"
 import path from "node:path"
 
@@ -92,7 +100,7 @@ export async function writeJson(file: string, value: object) {
 
 export async function exists(file: string) {
   try {
-    await readFile(file)
+    await stat(file)
     return true
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT")

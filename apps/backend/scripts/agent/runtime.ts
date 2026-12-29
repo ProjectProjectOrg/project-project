@@ -149,6 +149,7 @@ export async function runServers(
   env: Record<string, string>,
   fresh: boolean,
   production: boolean,
+  withGallery: boolean,
   ready: () => Promise<void>
 ) {
   const resources = registry.resources(environment)
@@ -268,34 +269,36 @@ export async function runServers(
         frontendOptions
       )
     )
-    const galleryPort = await freePort()
-    gallery = await spawnTracked(() =>
-      Bun.spawn(
-        [
-          process.execPath,
-          path.join(environment.worktree, "node_modules/vite/bin/vite.js"),
-          "--config",
-          "gallery/vite.config.ts",
-          "--host",
-          "127.0.0.1",
-          "--port",
-          String(galleryPort)
-        ],
-        {
-          cwd: path.join(environment.worktree, "packages/ui"),
-          env,
-          stdout: "inherit",
-          stderr: "inherit"
-        }
+    if (withGallery) {
+      const galleryPort = await freePort()
+      gallery = await spawnTracked(() =>
+        Bun.spawn(
+          [
+            process.execPath,
+            path.join(environment.worktree, "node_modules/vite/bin/vite.js"),
+            "--config",
+            "gallery/vite.config.ts",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            String(galleryPort)
+          ],
+          {
+            cwd: path.join(environment.worktree, "packages/ui"),
+            env,
+            stdout: "inherit",
+            stderr: "inherit"
+          }
+        )
       )
-    )
-    await portless(registry, environment, env, [
-      "alias",
-      galleryName,
-      String(galleryPort),
-      "--force"
-    ])
-    galleryAliased = true
+      await portless(registry, environment, env, [
+        "alias",
+        galleryName,
+        String(galleryPort),
+        "--force"
+      ])
+      galleryAliased = true
+    }
     await waitForServer(
       frontend,
       `http://127.0.0.1:${frontendPort}/`,
@@ -304,14 +307,17 @@ export async function runServers(
     await ready()
     const galleryUrl = new URL(process.env.PORTLESS_URL ?? env.BETTER_AUTH_URL)
     galleryUrl.hostname = `${galleryName}.localhost`
+    const galleryStatus = gallery
+      ? galleryUrl
+      : "off (for UI work, bun run dev:agent:stop, then bun run dev:agent:gallery)"
     process.stdout.write(
-      `\nAgent app: ${env.BETTER_AUTH_URL}${fixturePath}\nLogin: ${await loginUrl(environment.worktree, env)}\nGallery: ${galleryUrl}\n\n`
+      `\nAgent app: ${env.BETTER_AUTH_URL}${fixturePath}\nLogin: ${await loginUrl(environment.worktree, env)}\nGallery: ${galleryStatus}\n\n`
     )
     while (!shutdown.signal.aborted && !(await exists(stopper))) {
       if (
         backend.exitCode !== null ||
         frontend.exitCode !== null ||
-        gallery.exitCode !== null
+        (gallery !== undefined && gallery.exitCode !== null)
       )
         throw new Error("An agent server exited")
       if (process.ppid !== launcher.pid) {

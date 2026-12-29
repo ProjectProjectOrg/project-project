@@ -6,11 +6,19 @@ Run these from the worktree root, after `bun install`:
 bun run dev:agent
 ```
 
-Keep it running while verifying. Startup prints the HTTPS app address, a fresh magic link and the component gallery's address. The gallery is a Portless alias next to the app: for `https://pp-<id>.projectproject.localhost:1355` it is `https://pp-<id>-gallery.projectproject.localhost:1355`. Open that link in the browser used for verification; it signs in as `agent@example.test` and lands in the Verification project. For another link:
+Keep it running while verifying. Startup prints the HTTPS app address and a fresh magic link. Open that link in the browser used for verification; it signs in as `agent@example.test` and lands in the Verification project. For another link:
 
 ```sh
 bun run dev:login
 ```
+
+The component gallery is off by default, because its Vite server uses as much memory as the app's. To start it too, for work on `packages/ui`:
+
+```sh
+bun run dev:agent:gallery
+```
+
+This also prints the gallery's address, a Portless alias next to the app: for `https://pp-<id>.projectproject.localhost:1355` it is `https://pp-<id>-gallery.projectproject.localhost:1355`. If the environment is already running without the gallery, stop it first with `bun run dev:agent:stop`; that keeps its data. Add `--gallery` to another start command to combine them, such as `bun run dev:agent:tailscale --gallery`.
 
 Each worktree gets a stable Portless hostname, a separate database and non-superuser owner, independent authentication/encryption secrets, and markdown under `.agent.local/projects`. The synthetic user is an organization owner and project PM. The fixture contains an epic, tickets in different statuses, an assignment, a tag, a blocking relation and a sprint. It has no attachments and no real integration connections. Normal sessions and access checks apply.
 
@@ -32,7 +40,7 @@ On a machine without a browser, start the environment with:
 bun run dev:agent:tailscale
 ```
 
-Portless then serves the app through `tailscale serve` at the machine's tailnet name, such as `https://<machine>.<tailnet>.ts.net`, with a Tailscale certificate, so any device signed in to the same tailnet opens it in its own browser without a tunnel or a trusted local certificate. Each running worktree takes the next free HTTPS port (443, 8443, 8444, …). That address becomes the app's origin: the printed app address, the magic link and `bun run dev:login` use it, and sign-in works only there, not on the `.localhost` address. The component gallery stays on its `.localhost` address. It needs the `tailscale` CLI, a connected machine that the current user may run `tailscale serve` on (`tailscale up --operator=$USER`), and HTTPS certificates enabled in the tailnet's DNS settings. It is not public; Funnel is not used. Stopping the environment removes the serve entry. Start without `:tailscale` to go back to the local address.
+Portless then serves the app through `tailscale serve` at the machine's tailnet name, such as `https://<machine>.<tailnet>.ts.net`, with a Tailscale certificate, so any device signed in to the same tailnet opens it in its own browser without a tunnel or a trusted local certificate. Each running worktree takes the next free HTTPS port (443, 8443, 8444, …). That address becomes the app's origin: the printed app address, the magic link and `bun run dev:login` use it, and sign-in works only there, not on the `.localhost` address. The component gallery, when started, stays on its `.localhost` address. It needs the `tailscale` CLI, a connected machine that the current user may run `tailscale serve` on (`tailscale up --operator=$USER`), and HTTPS certificates enabled in the tailnet's DNS settings. It is not public; Funnel is not used. Stopping the environment removes the serve entry. Start without `:tailscale` to go back to the local address.
 
 ## Isolation and persistence
 
@@ -100,7 +108,7 @@ Append `/pp-agent`. `registry.json` contains IDs, canonical worktree paths, life
 
 A shared `registry.lock` serializes setup, migration and cleanup until an environment is ready; running backends do not hold it. Atomic replacement protects registry writes. After a caught failure, the lock is released. Abrupt termination can leave a lock or server marker. Commands wait up to 60 seconds for the lock and then refuse to guess whether it is stale.
 
-`running.json` records the server's PID, its Portless launcher and each backend, frontend and gallery process, each with its start time and command. Start, stop, login and cleanup clear the marker automatically when every recorded process on this host has exited; a PID reused by another process counts as exited. When the server is still running they say so and print its URL. When it exited but some of its processes survive, they list those PIDs and stop. Markers from another host, and older markers without child records, are never cleared automatically; the error prints the recovery steps.
+`running.json` records the server's PID, its Portless launcher and each backend, frontend and (when started) gallery process, each with its start time and command. Start, stop, login and cleanup clear the marker automatically when every recorded process on this host has exited; a PID reused by another process counts as exited. When the server is still running they say so and print its URL. When it exited but some of its processes survive, they list those PIDs and stop. Markers from another host, and older markers without child records, are never cleared automatically; the error prints the recovery steps.
 
 Shutdown stops all servers in parallel and force-kills any still running after 2.5 seconds, so it finishes inside Portless's 10-second force-kill window and T3's 5-second one. The server keeps its signal handlers until the marker is gone, so a second Ctrl-C cannot interrupt cleanup. Portless runs the server in its own process group; if the launcher is force-killed, the server notices within a second and shuts down instead of running on as an orphan.
 

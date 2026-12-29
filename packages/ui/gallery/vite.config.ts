@@ -22,10 +22,7 @@ export default defineConfig({
   resolve: { alias: { "@gallery": here("./src") } },
   server: {
     port: 6006,
-    strictPort: true,
-    // Compile every page and demo in the background at start, so the first
-    // visit to a page doesn't wait on the React Compiler.
-    warmup: { clientFiles: ["./src/main.tsx", "../docs/**/*.{mdx,tsx}"] }
+    strictPort: true
   },
   build: { outDir: here("./dist"), emptyOutDir: true }
 })
