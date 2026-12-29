@@ -14,7 +14,6 @@ import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
 import { expect } from "vitest"
 
-import {} from "../github/GitHub"
 import * as Groups from "../groups/Groups"
 import {
   decodeGroupSync,
@@ -192,6 +191,45 @@ it.effect(
     }).pipe(Effect.provide(layer))
   }
 )
+
+const ticketFile = (title: string, updatedAt: string, body = "") =>
+  `---\nstatus: todo\ntype: null\ntitle: ${title}\nupdatedAt: '${updatedAt}'\n---\n${body}`
+
+it.effect("textSearch puts the ticket whose id was typed first", () => {
+  const files = new Map([
+    ["T-4", ticketFile("Four", "2026-01-01T00:00:00.000Z")],
+    ["T-42", ticketFile("Forty-two", "2026-01-01T00:00:00.000Z")],
+    ["T-7", ticketFile("Error 4", "2026-01-03T00:00:00.000Z")],
+    ["T-8", ticketFile("Error 4", "2026-01-02T00:00:00.000Z")],
+    ["T-14", ticketFile("Fourteen", "2026-01-04T00:00:00.000Z")]
+  ])
+  const docs = makeFakeTicketDocs([...files.keys()])
+  const layer = makeTicketsLayer(
+    "T",
+    Layer.succeed(TicketDocs.TicketDocs, {
+      ...docs.service,
+      scanRaw: (_org, _slug, ids, select) =>
+        Effect.succeed(
+          ids.flatMap((id) => {
+            const content = files.get(id)
+            const selected = content === undefined ? null : select(id, content)
+            return selected === null ? [] : [selected]
+          })
+        )
+    })
+  )
+
+  return Effect.gen(function* () {
+    const queries = yield* TicketQueries.TicketQueries
+    const results = yield* Effect.forEach(["4", "t-42"], (q) =>
+      queries.textSearch({ q })
+    )
+    expect(results.map((hits) => hits.map((hit) => hit.id))).toEqual([
+      ["T-4", "T-7", "T-8", "T-42"],
+      ["T-42"]
+    ])
+  }).pipe(Effect.provide(layer))
+})
 
 it.effect("get uses persisted prState for the fallback git state", () => {
   const docs = makeFakeTicketDocs(["T-1"])
@@ -433,24 +471,25 @@ it.effect(
   }
 )
 
+const sprint = (id: string, completedAt: string | null) =>
+  decodeGroupSync({
+    id,
+    name: id,
+    kind: "sprint",
+    tickets: [],
+    color: "#123456",
+    startsAt: "2099-01-01T00:00:00.000Z",
+    endsAt: null,
+    completedAt,
+    createdBy: "user-1",
+    createdAt: "2026-04-01T00:00:00.000Z",
+    updatedAt: "2026-04-01T00:00:00.000Z"
+  })
+
 it.effect(
   "the ungrouped filter keeps tickets outside open sprints, including those left in completed sprints",
   () => {
     const docs = makeFakeTicketDocs(["T-1", "T-2", "T-3", "T-4"])
-    const sprint = (id: string, completedAt: string | null) =>
-      decodeGroupSync({
-        id,
-        name: id,
-        kind: "sprint",
-        tickets: [],
-        color: "#123456",
-        startsAt: "2099-01-01T00:00:00.000Z",
-        endsAt: null,
-        completedAt,
-        createdBy: "user-1",
-        createdAt: "2026-04-01T00:00:00.000Z",
-        updatedAt: "2026-04-01T00:00:00.000Z"
-      })
     const epic = decodeGroupSync({
       id: "G-3",
       name: "Epic",
@@ -477,7 +516,9 @@ it.effect(
     const groups = makeFakeGroups({
       documents: () =>
         Effect.succeed(
-          [planned, completed, epic].map((group) => ({ ...group, body: "" }))
+          [planned, completed, epic].map((group) =>
+            Object.assign({}, group, { body: "" })
+          )
         )
     })
 

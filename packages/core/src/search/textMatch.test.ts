@@ -38,6 +38,12 @@ const matchMarkup = (query: string) =>
 const code = (body: string) =>
   matchText({ title: "Header polish", body }, searchWords("__init__"))
 
+const inBody = (body: string) =>
+  matchText({ title: "", body }, searchWords('"cold cache"'))
+
+const score = (title: string, query: string) =>
+  matchText({ title, body: "" }, searchWords(query))?.score ?? 0
+
 describe("matchText", () => {
   it("prefers a body line over a heading with the same words", () => {
     expect(match("context")).toMatchObject({
@@ -70,6 +76,34 @@ describe("matchText", () => {
   it("matches words only from their start", () => {
     expect(match("licker")).toBeNull()
     expect(match("flick")).not.toBeNull()
+  })
+
+  it("keeps the words of a quoted phrase together", () => {
+    expect(match('"cold cache"')?.where).toBe("comment")
+    expect(match("polish “context menu")?.where).toBe("description")
+    expect(match('"cache cold"')).toBeNull()
+    expect(inBody("Repro with a cold\ncache here")).toMatchObject({
+      snippet: { text: "Repro with a cold cache here" }
+    })
+    expect(inBody("- It is cold\n- cache is empty")).toBeNull()
+  })
+
+  it("ranks whole words above word starts, and a phrase above both", () => {
+    expect(score("Move to rust", "rust")).toBeGreaterThan(
+      score("Rusty nails", "rust")
+    )
+    expect(score("A cold cache", "cold cache")).toBeGreaterThan(
+      score("A cache gone cold", "cold cache")
+    )
+  })
+
+  it("ranks a comment with every word above a description with some", () => {
+    const comment = match("cold cache", "Staging")
+    const description = matchText(
+      { title: "Staging", body: "It is cold.\n\nClear the cache." },
+      searchWords("cold cache")
+    )
+    expect(comment?.score).toBeGreaterThan(description?.score ?? 0)
   })
 
   it("ignores comment metadata", () => {
@@ -148,6 +182,15 @@ describe("matchText", () => {
   })
 })
 
+it("shows the place in a long paragraph where the words sit together", () => {
+  const body = `The cold start is slow. ${"filler ".repeat(30)}\nthen the cold cache bites`
+  expect(
+    matchText({ title: "", body }, searchWords("cold cache"))
+  ).toMatchObject({
+    snippet: { text: expect.stringContaining("the cold cache bites") }
+  })
+})
+
 const file = (title: string, content: string) =>
   `---\nid: T-1\ntitle: ${title}\nstatus: todo\ntype: null\n---\n${content}`
 
@@ -167,6 +210,7 @@ describe("rawTextFilter", () => {
       "https://example.com/guide"
     ],
     [file("a long\n  wrapped title", "Body"), "wrapped"],
+    [file("a long\n  wrapped title", "Body"), '"long wrapped"'],
     [file("Heading", "# Hello world"), "hello"],
     [file("Checkbox", "- [x] done item"), "done"],
     [file("Backticks", "``x`"), "x"],

@@ -33,7 +33,13 @@ const SNIPPET_LENGTH = 120
 const SNIPPET_LEAD = 40
 
 export const searchWords = (query: string) => [
-  ...new Set(query.trim().toLowerCase().split(/\s+/).filter(Boolean))
+  ...new Set(
+    [
+      ...query.toLowerCase().matchAll(/["“”]([^"“”]*)["“”]?|[^\s"“”]+/g)
+    ].flatMap(
+      ([word, phrase]) => (phrase ?? word).trim().split(/\s+/).join(" ") || []
+    )
+  )
 ]
 
 const plainProse = (text: string) => {
@@ -86,24 +92,66 @@ const isNoise = (line: string) =>
 
 const WORD_CHAR = /[\p{L}\p{N}]/u
 
+const isWordChar = (text: string, index: number) =>
+  WORD_CHAR.test(text[index] ?? "")
+
 const wordStartIndex = (lower: string, word: string) => {
   let at = lower.indexOf(word)
-  while (at > 0 && WORD_CHAR.test(lower[at - 1] ?? "")) {
+  while (at > 0 && isWordChar(lower, at - 1)) at = lower.indexOf(word, at + 1)
+  return at
+}
+
+const wholeWordIndex = (lower: string, word: string) => {
+  let at = wordStartIndex(lower, word)
+  while (
+    at !== -1 &&
+    (isWordChar(lower, at - 1) || isWordChar(lower, at + word.length))
+  ) {
     at = lower.indexOf(word, at + 1)
   }
   return at
 }
 
+const togetherIndex = (lower: string, words: ReadonlyArray<string>) =>
+  words.length > 1 ? wordStartIndex(lower, words.join(" ")) : -1
+
 const rangesIn = (text: string, words: ReadonlyArray<string>) => {
   const lower = text.toLowerCase()
+  let start = togetherIndex(lower, words)
+  if (start !== -1) {
+    return words.map((word) => {
+      const from = start
+      start += word.length + 1
+      return [from, from + word.length] satisfies TextRange
+    })
+  }
   return words
     .flatMap((word) => {
-      const at = wordStartIndex(lower, word)
+      const whole = wholeWordIndex(lower, word)
+      const at = whole === -1 ? wordStartIndex(lower, word) : whole
       return at === -1
         ? []
         : ([[at, at + word.length]] satisfies ReadonlyArray<TextRange>)
     })
     .toSorted((a, b) => a[0] - b[0])
+}
+
+const WHOLE_WORD = 20
+const FOUND_WORD = 40
+const TOGETHER = 30
+const DESCRIPTION_LEAD = 5
+
+const closeness = (
+  text: string,
+  words: ReadonlyArray<string>,
+  ranges: ReadonlyArray<TextRange>
+) => {
+  const whole = ranges.filter(([, end]) => !isWordChar(text, end)).length
+  const together = togetherIndex(text.toLowerCase(), words) !== -1
+  return (
+    (ranges.length * FOUND_WORD + whole * WHOLE_WORD) / words.length +
+    (together ? TOGETHER : 0)
+  )
 }
 
 const clip = (text: string, ranges: ReadonlyArray<TextRange>) => {
@@ -134,6 +182,8 @@ type Line = Readonly<{
   author: CommentBlockAuthor | null
 }>
 
+const STARTS_BLOCK = /^\s*(#{1,6}\s|>|[-*+]\s|\d+\.\s|\||<)/
+
 const visibleLines = (
   text: string,
   author: CommentBlockAuthor | null,
@@ -141,7 +191,10 @@ const visibleLines = (
 ) => {
   const lines: Array<Line> = []
   let fenced = false
+  let wrapped: Line | undefined
   for (const raw of text.split("\n")) {
+    const above = wrapped
+    wrapped = undefined
     if (isFence(raw)) {
       fenced = !fenced
       continue
@@ -155,12 +208,19 @@ const visibleLines = (
     }
     const line = plainLine(raw)
     if (isNoise(line)) continue
-    lines.push({
-      text: line,
-      links: searchLinks ? linkTargets(raw) : [],
-      heading: /^\s*#{1,6}\s/.test(raw),
-      author
-    })
+    const links = searchLinks ? linkTargets(raw) : []
+    const heading = /^\s*#{1,6}\s/.test(raw)
+    const continues = above !== undefined && !STARTS_BLOCK.test(raw)
+    if (continues) lines.pop()
+    const shown = continues
+      ? {
+          ...above,
+          text: `${above.text} ${line}`,
+          links: [...above.links, ...links]
+        }
+      : { text: line, links, heading, author }
+    lines.push(shown)
+    if (!heading) wrapped = shown
   }
   return lines
 }
@@ -176,7 +236,8 @@ const bestLine = (lines: ReadonlyArray<Line>, words: ReadonlyArray<string>) =>
     const ranges = rangesIn(line.text, words)
     const linked = linkedCount(line.links, words)
     if (ranges.length === 0 && linked === 0) return best
-    const weight = ranges.length * 4 + linked - (line.heading ? 1 : 0)
+    const weight =
+      closeness(line.text, words, ranges) + linked - (line.heading ? 1 : 0)
     return best === null || weight > best.weight
       ? { line, ranges, weight }
       : best
@@ -252,7 +313,8 @@ const foundInVisibleLines = (
   return false
 }
 
-export const rawTextFilter = (words: ReadonlyArray<string>) => {
+export const rawTextFilter = (terms: ReadonlyArray<string>) => {
+  const words = terms.flatMap((term) => term.split(" "))
   if (words.length === 0) return () => false
   if (words.some((word) => word.includes("://"))) return () => true
   const apostrophe = words.some((word) => word.includes("'"))
@@ -386,14 +448,17 @@ export const tryParseTicketTextFast = (raw: string) => {
 
 export const matchText = (source: TextSource, words: ReadonlyArray<string>) => {
   if (words.length === 0) return null
-  const inTitle = rangesIn(source.title, words).length
-  if (inTitle === words.length)
-    return { where: "title", score: 300 } satisfies TextMatch
+  const inTitle = rangesIn(source.title, words)
+  if (inTitle.length === words.length)
+    return {
+      where: "title",
+      score: 300 + closeness(source.title, words, inTitle)
+    } satisfies TextMatch
 
   const lower = `${source.title}\n${source.body}`.toLowerCase()
-  let missing = words.filter(
-    (word) => !word.includes("://") && !lower.includes(word)
-  )
+  let missing = words
+    .flatMap((word) => word.split(" "))
+    .filter((word) => !word.includes("://") && !lower.includes(word))
   if (missing.length > 0) {
     if (!/`|\[|\*\*|__/.test(source.body)) return null
     for (const line of source.body.split("\n")) {
@@ -406,10 +471,7 @@ export const matchText = (source: TextSource, words: ReadonlyArray<string>) => {
   }
 
   const searchLinks = words.some((word) => word.includes("://"))
-  const linkWordCount = searchLinks
-    ? words.filter((word) => word.includes("://")).length
-    : 0
-  const maxWeight = words.length * 4 + linkWordCount
+  const maxWeight = FOUND_WORD + WHOLE_WORD + (words.length > 1 ? TOGETHER : 0)
   const { description, region } = splitDescriptionAndCommentsRegion(source.body)
   const descLines = visibleLines(description, null, searchLinks)
   const descHaystack = [source.title, ...descLines.map((line) => line.text)]
@@ -449,7 +511,7 @@ export const matchText = (source: TextSource, words: ReadonlyArray<string>) => {
     const commentBest = bestLine(commentLines, words)
     if (
       commentBest !== null &&
-      (best === null || commentBest.weight > best.weight)
+      (best === null || commentBest.weight > best.weight + DESCRIPTION_LEAD)
     ) {
       best = commentBest
     }
@@ -458,17 +520,17 @@ export const matchText = (source: TextSource, words: ReadonlyArray<string>) => {
   }
 
   if (best === null) return null
-  const score = best.ranges.length * 10 + inTitle
+  const score = best.weight + (inTitle.length * 10) / words.length
   const snippet = clip(best.line.text, best.ranges)
   return best.line.author === null
     ? ({
         where: "description",
-        score: 200 + score,
+        score: score + DESCRIPTION_LEAD,
         snippet
       } satisfies TextMatch)
     : ({
         where: "comment",
-        score: 100 + score,
+        score,
         author: best.line.author,
         snippet
       } satisfies TextMatch)

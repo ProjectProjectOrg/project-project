@@ -520,8 +520,10 @@ export const Tools = Toolkit.make(
     title: "Search tickets",
     hints: reads,
     description:
-      "Search unarchived tickets in one project across titles, descriptions " +
-      "and comments. Returns ranked matches with the ticket id, title and " +
+      "Search unarchived tickets in one project across ids, titles, " +
+      "descriptions and comments. Every word must match; put a phrase in " +
+      "double quotes to keep its words together. " +
+      "Returns ranked matches with the ticket id, title and " +
       "match location; description and comment matches include a snippet " +
       "with highlight ranges, and comment matches include the author. " +
       "Returns up to `limit` results (default 20, maximum 50), without " +
@@ -846,7 +848,9 @@ export const Tools = Toolkit.make(
     description:
       "Search docs by title and content: one project's with `projectSlug`, " +
       "one kind of space's with `space`, or every doc you can read with " +
-      "neither. Returns ranked matches with the doc's id, title and space; " +
+      "neither. Every word must match; put a phrase in double quotes to " +
+      "keep its words together. " +
+      "Returns ranked matches with the doc's id, title and space; " +
       "content matches include a snippet with highlight ranges. Returns up " +
       "to `limit` results (default 20, maximum 50). Read a doc with " +
       "`get_doc`.",
