@@ -111,6 +111,7 @@ describe.skipIf(!databaseUrl)(
         }
       ])
       await promiseDb.insert(attachmentReference).values({
+        organizationId: orgId,
         projectId,
         attachmentId: oldAttachmentId,
         holderKind: "project_image",
@@ -135,11 +136,13 @@ describe.skipIf(!databaseUrl)(
               return yield* db.transaction(() =>
                 Effect.gen(function* () {
                   yield* replaceProjectImageReference(db, {
+                    organizationId: orgId,
                     projectId,
                     slot: "icon",
                     attachmentId: newAttachmentId
                   })
                   yield* replaceProjectImageReference(db, {
+                    organizationId: orgId,
                     projectId,
                     slot: "icon_source",
                     attachmentId: randomUUID()
@@ -204,6 +207,7 @@ describe.skipIf(!databaseUrl)(
           Effect.gen(function* () {
             const db = yield* Db
             return yield* replaceProjectImageReference(db, {
+              organizationId: orgId,
               projectId,
               slot: "banner",
               attachmentId: pdfAttachmentId

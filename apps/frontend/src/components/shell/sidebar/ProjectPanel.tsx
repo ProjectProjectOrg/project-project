@@ -15,6 +15,8 @@ import {
   projectNavActive,
   type ProjectRoute
 } from "@/components/shell/sidebar/sidebarRoute"
+import { docSpacesFor, docSpacesRequest } from "@/features/docs/atoms/docs"
+import { spaceCount } from "@/features/docs/lib/docSpaces"
 import { pinsFor, pinsRequest } from "@/features/pins/atoms/pins"
 import { ProjectPins } from "@/features/pins/components/ProjectPins"
 import { samePin } from "@/features/pins/lib/pins"
@@ -43,6 +45,11 @@ export function ProjectPanel({
   const slug = project.slug
   const params = { orgSlug, slug }
   const active = useActiveSprint(orgSlug, slug)
+  const spaces = useAtomValue(docSpacesFor(docSpacesRequest(orgSlug)))
+  const docCount =
+    (Result.isSuccess(spaces)
+      ? spaceCount(spaces.value, { kind: "project", projectSlug: slug })
+      : null) ?? 0
   const activeSprintId = active?.sprint.id ?? null
   const pins = useAtomValue(pinsFor(pinsRequest(orgSlug)))
   const shared = useAtomValue(viewsFor(viewsRequest(orgSlug, slug)))
@@ -118,7 +125,8 @@ export function ProjectPanel({
         <SidebarRow
           icon={<FileText />}
           label={m.project_docs_title()}
-          submenu
+          meta={docCount === 0 ? undefined : docCount}
+          active={current === "docs"}
           render={
             <Link
               activeOptions={{ exact: true, includeSearch: false }}

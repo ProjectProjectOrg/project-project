@@ -392,6 +392,8 @@ export const makeFakeAttachments = (
   Layer.succeed(Attachments.Attachments, {
     prepare: () => unexpected("Attachments.prepare"),
     commit: () => unexpected("Attachments.commit"),
+    prepareForDoc: () => unexpected("Attachments.prepareForDoc"),
+    commitForDoc: () => unexpected("Attachments.commitForDoc"),
     storeBytes: () => unexpected("Attachments.storeBytes"),
     resolveForServing: () => unexpected("Attachments.resolveForServing"),
     reconcile: () => Effect.void,

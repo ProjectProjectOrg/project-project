@@ -468,6 +468,7 @@ const make = Effect.gen(function* () {
             : (input.banner ?? null)
         if (input.banner !== undefined) {
           yield* replaceProjectImageReference(db, {
+            organizationId: indexRow.organizationId,
             projectId: indexRow.id,
             slot: "banner",
             attachmentId:
@@ -484,11 +485,13 @@ const make = Effect.gen(function* () {
           yield* db.transaction(() =>
             Effect.gen(function* () {
               yield* replaceProjectImageReference(db, {
+                organizationId: indexRow.organizationId,
                 projectId: indexRow.id,
                 slot: "icon",
                 attachmentId: slots.icon
               })
               yield* replaceProjectImageReference(db, {
+                organizationId: indexRow.organizationId,
                 projectId: indexRow.id,
                 slot: "icon_source",
                 attachmentId: slots.iconSource

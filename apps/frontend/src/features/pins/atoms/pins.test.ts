@@ -1,4 +1,5 @@
 import {
+  DocId,
   PersonalViewId,
   PinTarget,
   SidebarPin,
@@ -15,6 +16,7 @@ import { stubFetch } from "@/api/testFetch"
 
 import {
   createPersonalView,
+  pinDocToSidebar,
   pinItem,
   pinsFor,
   pinsRequest,
@@ -151,6 +153,38 @@ describe("unpinItem", () => {
         expect(AsyncResult.isFailure(registry.get(mutation))).toBe(true)
       )
       expect(refs(registry)).toEqual(["WEB-1"])
+    } finally {
+      registry.dispose()
+    }
+  })
+})
+
+describe("pinDocToSidebar", () => {
+  const id = Schema.decodeSync(DocId)("handbook")
+  const doc = { title: "Handbook", space: { kind: "general" } } as const
+
+  it("pins a doc outside any project at once, through the organization", async () => {
+    const registry = await loaded([ticketPin("WEB-1", "a0")])
+    const mutation = pinDocToSidebar({ req, id })
+    registry.mount(mutation)
+    try {
+      const requested: Array<string> = []
+      fetchStub.set((input, init) => {
+        const { method, url } = new Request(
+          new URL(
+            input instanceof Request ? input.url : String(input),
+            "http://localhost"
+          ),
+          init
+        )
+        requested.push(`${method} ${new URL(url).pathname}`)
+        return new Promise<Response>(() => {})
+      })
+      registry.set(mutation, doc)
+      expect(refs(registry)).toEqual(["handbook", "WEB-1"])
+      await vi.waitFor(() =>
+        expect(requested).toEqual(["PUT /api/orgs/acme/pins/docs/handbook"])
+      )
     } finally {
       registry.dispose()
     }

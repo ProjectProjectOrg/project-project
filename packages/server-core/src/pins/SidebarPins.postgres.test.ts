@@ -8,6 +8,7 @@ import { DbLive, PgLive } from "@pp/db"
 import {
   ActivityActor,
   DocId,
+  type DocSpaceKind,
   GroupColor,
   GroupId,
   type GroupKind,
@@ -225,11 +226,32 @@ const personalView = (name: string) => ({
 
 const doc = (id: string) => PinTarget.cases.doc.make({ ref: DocId.make(id) })
 
-const insertDoc = (fixture: Fixture, id: string, title: string) =>
+const insertDoc = (
+  fixture: Fixture,
+  id: string,
+  title: string,
+  space: Readonly<{
+    kind: DocSpaceKind
+    projectId?: string
+    userId?: string
+  }> = { kind: "project", projectId: fixture.projectId }
+) =>
   withClient((client) =>
     client.query(
-      `insert into doc_index (project_id, doc_id, title, path) values ($1, $2, $3, $2)`,
-      [fixture.projectId, id, title]
+      `with space as (
+         insert into doc_space (organization_id, kind, project_id, user_id)
+         values ($1, $2, $3, $4) returning id
+       )
+       insert into doc_index (organization_id, space_id, doc_id, title, path)
+       select $1, id, $5, $6, $5 from space`,
+      [
+        fixture.organizationId,
+        space.kind,
+        space.projectId ?? null,
+        space.userId ?? null,
+        id,
+        title
+      ]
     )
   )
 
@@ -361,7 +383,10 @@ describe.skipIf(!databaseUrl)("sidebar pins", () => {
           expect.objectContaining({
             _tag: "doc",
             ref: "abcd1234",
-            doc: { title: "Handbook setup" }
+            doc: {
+              title: "Handbook setup",
+              space: { kind: "project", projectSlug: fixture.slug }
+            }
           })
         ])
       }).pipe(Effect.scoped, Effect.provide(TestLayer))

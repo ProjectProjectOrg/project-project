@@ -1,9 +1,10 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react"
 import { useHotkey, type AppHotkey } from "@tanstack/react-hotkeys"
-import { useNavigate, useParams } from "@tanstack/react-router"
+import { useNavigate } from "@tanstack/react-router"
 import { use } from "react"
 
 import { fireMutation } from "@/api/viewMutation"
+import { useDocsProject } from "@/features/docs/hooks/useDocsProject"
 import {
   openPageField,
   openRowField
@@ -34,7 +35,7 @@ import { commandRegistry } from "../registry"
 export function CommandHotkeys({ orgSlug }: Readonly<{ orgSlug: string }>) {
   const registry = use(RegistryContext)
   const scopes = useAtomValue(commandScopes)
-  const params = useParams({ strict: false })
+  const routeSlug = useDocsProject()
   const navigate = useNavigate()
 
   const press = (commands: ReadonlyArray<Command>) => {
@@ -59,7 +60,7 @@ export function CommandHotkeys({ orgSlug }: Readonly<{ orgSlug: string }>) {
       return
     const key = {
       orgSlug,
-      projectSlug: params.slug ?? target.ticket?.slug ?? null,
+      projectSlug: routeSlug ?? target.ticket?.slug ?? null,
       ticket: target.ticket,
       prewarm: false
     }
@@ -79,7 +80,7 @@ export function CommandHotkeys({ orgSlug }: Readonly<{ orgSlug: string }>) {
     }
     const context: CommandContext = {
       ...registry.get(commandContext(key)),
-      routeProjectSlug: params.slug ?? null,
+      routeProjectSlug: routeSlug,
       selection: openCommandMenu(target.ticket, "root", target.selection)
         .selection,
       sprint: scopeSprint(current),

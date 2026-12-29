@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema"
 import { OrgAccess, RequiresOrg } from "../access/OrgAccess"
 import { ProjectAccess, RequiresProject } from "../access/ProjectAccess"
 import { Authentication } from "../auth/Authentication"
+import { PrepareDocAttachmentInput } from "../docs/Doc"
 import {
   AttachmentNotUploaded,
   AttachmentTooLarge,
@@ -71,6 +72,46 @@ export const AttachmentsGroup = HttpApiGroup.make("attachments")
     )
       .annotate(RequiresProject, { attachment: ["upload"] })
       .middleware(ProjectAccess)
+  )
+  .add(
+    HttpApiEndpoint.post(
+      "prepareForDoc",
+      "/orgs/:orgSlug/attachments/prepare",
+      {
+        params: OrgPath,
+        payload: PrepareDocAttachmentInput,
+        success: PrepareAttachmentResult,
+        error: [
+          AttachmentTooLarge,
+          AttachmentTypeRejected,
+          StorageNotConnected,
+          StorageConfigMissing,
+          StorageError
+        ]
+      }
+    )
+      .annotate(RequiresOrg, { docs: ["write"] })
+      .middleware(OrgAccess)
+  )
+  .add(
+    HttpApiEndpoint.post(
+      "commitForDoc",
+      "/orgs/:orgSlug/attachments/:attachmentId/commit",
+      {
+        params: OrgAttachmentPath,
+        success: Attachment,
+        error: [
+          AttachmentNotUploaded,
+          AttachmentTooLarge,
+          AttachmentTypeRejected,
+          StorageNotConnected,
+          StorageConfigMissing,
+          StorageError
+        ]
+      }
+    )
+      .annotate(RequiresOrg, { docs: ["write"] })
+      .middleware(OrgAccess)
   )
   .add(
     HttpApiEndpoint.get("list", "/orgs/:orgSlug/attachments", {

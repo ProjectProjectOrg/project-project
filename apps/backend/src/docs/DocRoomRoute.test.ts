@@ -1,5 +1,6 @@
 import { it } from "@effect/vitest"
 import * as Access from "@pp/server-core/access/Access"
+import { projectDocAccess } from "@pp/server-core/access/docAccess"
 import { projectScope } from "@pp/server-core/access/testing"
 import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
 import * as DocRooms from "@pp/server-core/docs/rooms/DocRooms"
@@ -51,9 +52,7 @@ const openRoom = Effect.fnUntraced(function* (reserved = true) {
   })
   const request = Object.defineProperty(
     HttpServerRequest.fromWeb(
-      new Request(
-        "http://localhost/api/orgs/acme/projects/web/docs/abcd1234/room"
-      )
+      new Request("http://localhost/api/orgs/acme/docs/abcd1234/room")
     ),
     "upgrade",
     { value: Effect.succeed(socket) }
@@ -79,13 +78,17 @@ const openRoom = Effect.fnUntraced(function* (reserved = true) {
             )
         }),
         Layer.mock(Access.Access, {
-          project: () =>
+          doc: () =>
             Effect.suspend(() =>
               live.stalled
                 ? Effect.never
                 : live.role === null
                   ? Effect.fail(new NotFound())
-                  : Effect.succeed(projectScope("member", live.role))
+                  : Effect.succeed(
+                      projectDocAccess(
+                        projectScope("member", live.role, { slug: "web" })
+                      )
+                    )
             )
         }),
         Layer.mock(TicketEvents, {

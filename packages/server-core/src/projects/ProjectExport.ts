@@ -30,7 +30,7 @@ import {
   StorageError,
   type ProjectExportManifest
 } from "@pp/shared"
-import { and, asc, eq, inArray } from "drizzle-orm"
+import { and, asc, eq, inArray, isNull } from "drizzle-orm"
 import * as Arr from "effect/Array"
 import * as Config from "effect/Config"
 import * as Context from "effect/Context"
@@ -208,7 +208,12 @@ const make = Effect.gen(function* () {
       : db
           .select()
           .from(attachmentIndex)
-          .where(inArray(attachmentIndex.id, [...ids]))
+          .where(
+            and(
+              inArray(attachmentIndex.id, [...ids]),
+              isNull(attachmentIndex.spaceId)
+            )
+          )
           .orderBy(asc(attachmentIndex.id))
           .pipe(Effect.orDie)
 

@@ -135,11 +135,11 @@ describe.skipIf(!databaseUrl)("orphanProject", () => {
       await insertLive(`${organizationId}-${id}`, projectId)
     }
     await pool.query(
-      "INSERT INTO attachment_reference (project_id, attachment_id, holder_kind, holder_id) VALUES ($1, $2, 'project_image', 'banner')",
+      "INSERT INTO attachment_reference (project_id, attachment_id, holder_kind, holder_id, organization_id) VALUES ($1, $2, 'project_image', 'banner', (SELECT organization_id FROM project_index WHERE id = $1))",
       [doomed, `${organizationId}-a2`]
     )
     await pool.query(
-      "INSERT INTO attachment_reference (attachment_id, project_id, holder_kind, holder_id) VALUES ($1, $2, 'ticket', 'DOOM-1'), ($3, $2, 'ticket', 'DOOM-1'), ($3, $4, 'ticket', 'SURV-1')",
+      "INSERT INTO attachment_reference (attachment_id, project_id, holder_kind, holder_id, organization_id) VALUES ($1, $2, 'ticket', 'DOOM-1', (SELECT organization_id FROM project_index WHERE id = $2)), ($3, $2, 'ticket', 'DOOM-1', (SELECT organization_id FROM project_index WHERE id = $2)), ($3, $4, 'ticket', 'SURV-1', (SELECT organization_id FROM project_index WHERE id = $4))",
       [`${organizationId}-a3`, doomed, `${organizationId}-a4`, survivor]
     )
   })

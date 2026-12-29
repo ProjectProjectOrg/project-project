@@ -69,6 +69,7 @@ import { createTarDecoder } from "modern-tar"
 import { ulid } from "ulid"
 
 import * as Docs from "../docs/Docs"
+import { projectDocSpace } from "../docs/docSpace"
 import * as LibraryDocs from "../library/LibraryDocs"
 import {
   DESCRIPTION_HISTORY_FILE,
@@ -932,7 +933,7 @@ const make = Effect.gen(function* () {
       slug: configuration.slug
     }
     yield* maintenance.rebuildProject(project).pipe(asFailure)
-    yield* docs.rebuildIndex(project).pipe(asFailure)
+    yield* docs.rebuildIndex(projectDocSpace(project)).pipe(asFailure)
   })
 
   const stageReferenceCandidates = Effect.fn(
@@ -1002,9 +1003,12 @@ const make = Effect.gen(function* () {
               .set(plan.projectSettings)
               .where(eq(projectIndex.id, project.id))
             if (plan.imageReferences.length > 0)
-              yield* tx
-                .insert(attachmentReference)
-                .values([...plan.imageReferences])
+              yield* tx.insert(attachmentReference).values(
+                plan.imageReferences.map((row) => ({
+                  ...row,
+                  organizationId: project.organizationId
+                }))
+              )
             if (configuration.formerKeys.length > 0)
               yield* tx.insert(projectKey).values(
                 configuration.formerKeys.map((key) => ({

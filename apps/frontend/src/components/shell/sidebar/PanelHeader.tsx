@@ -7,18 +7,22 @@ import * as Atom from "effect/reactivity/Atom"
 import { orgDetail, orgRequest } from "@/features/organizations/atoms/orgs"
 import { SprintStateIcon } from "@/features/sprints/components/SprintChip"
 import { useActiveSprint } from "@/features/sprints/hooks/useActiveSprint"
-import { m } from "@/paraglide/messages"
 
 type OrgResult = Atom.Type<ReturnType<typeof orgDetail>>
 
 const noOrg: Atom.Atom<OrgResult> = Atom.make(Result.initial())
 
-// The sidebar header for the dashboard and every project, in SidebarPanel's
+// The sidebar header for the dashboard, Docs and every project, in SidebarPanel's
 // header slot. It swaps at once; the breadcrumbs animate the change.
 export function PanelHeader({
   orgSlug,
-  project
-}: Readonly<{ orgSlug: string | null; project: Project | undefined }>) {
+  project,
+  title
+}: Readonly<{
+  orgSlug: string | null
+  project: Project | undefined
+  title: string
+}>) {
   const active = useActiveSprint(orgSlug, project?.slug ?? null)
   const org = useAtomValue(
     orgSlug === null ? noOrg : orgDetail(orgRequest(orgSlug))
@@ -26,7 +30,7 @@ export function PanelHeader({
   if (project === undefined)
     return (
       <SidebarPanelHeader
-        title={m.chrome_sidebar_dashboard()}
+        title={title}
         subtitle={
           Result.isSuccess(org) ? org.value.name : (orgSlug ?? undefined)
         }

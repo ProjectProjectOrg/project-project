@@ -11,7 +11,7 @@ import * as BunServices from "@effect/platform-bun/BunServices"
 import { PgClient } from "@effect/sql-pg"
 import { it } from "@effect/vitest"
 import { DbLive, migrationsFolder } from "@pp/db"
-import { CurrentUser, DocConflict, DocId, ProjectScope } from "@pp/shared"
+import { CurrentUser, DocConflict, DocId } from "@pp/shared"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -25,6 +25,7 @@ import { Pool } from "pg"
 import { ulid } from "ulid"
 import { afterAll, beforeAll, describe, expect } from "vitest"
 
+import { projectDocAccess } from "../access/docAccess"
 import { projectScope, testUser } from "../access/testing"
 import * as KeyedLock from "../locks/KeyedLock"
 import * as Markdown from "../markdown/Markdown"
@@ -43,6 +44,8 @@ describe.skipIf(!databaseUrl)("Docs", () => {
     orgSlug: id,
     slug: "project"
   })
+  const access = projectDocAccess(scope)
+  const { space } = access
   const root = mkdtempSync(join(tmpdir(), "projectproject-docs-"))
   const docsDir = join(root, "orgs", id, "projects", "project", "docs")
   let pool: Pool
@@ -99,14 +102,9 @@ describe.skipIf(!databaseUrl)("Docs", () => {
   })
 
   const run = <A, E>(
-    effect: Effect.Effect<
-      A,
-      E,
-      Docs.Docs | FileSystem.FileSystem | ProjectScope | CurrentUser
-    >
+    effect: Effect.Effect<A, E, Docs.Docs | FileSystem.FileSystem | CurrentUser>
   ) =>
     effect.pipe(
-      Effect.provideService(ProjectScope, scope),
       Effect.provideService(CurrentUser, testUser(scope.userId)),
       Effect.provide(layer)
     )
@@ -118,12 +116,12 @@ describe.skipIf(!databaseUrl)("Docs", () => {
         Effect.gen(function* () {
           const docs = yield* Docs.Docs
           const fs = yield* FileSystem.FileSystem
-          const guides = yield* docs.create({
+          const guides = yield* docs.create(space, {
             parentId: null,
             title: "Guides",
             content: ""
           })
-          const created = yield* docs.create({
+          const created = yield* docs.create(space, {
             id: started,
             parentId: guides.id,
             title: "Getting started",
@@ -145,7 +143,7 @@ describe.skipIf(!databaseUrl)("Docs", () => {
               ""
             ].join("\n")
           )
-          expect(yield* docs.get(created.id)).toEqual(created)
+          expect(yield* docs.get(access, created.id)).toEqual(created)
         })
       )
   )
@@ -156,7 +154,7 @@ describe.skipIf(!databaseUrl)("Docs", () => {
       run(
         Effect.gen(function* () {
           const docs = yield* Docs.Docs
-          const created = yield* docs.create({
+          const created = yield* docs.create(space, {
             id: chosen,
             parentId: null,
             title: "Chosen",
@@ -164,7 +162,7 @@ describe.skipIf(!databaseUrl)("Docs", () => {
           })
           expect(created.id).toBe(chosen)
           const error = yield* Effect.flip(
-            docs.create({
+            docs.create(space, {
               id: chosen,
               parentId: null,
               title: "Again",
@@ -182,7 +180,7 @@ describe.skipIf(!databaseUrl)("Docs", () => {
       run(
         Effect.gen(function* () {
           const docs = yield* Docs.Docs
-          const created = yield* docs.create({
+          const created = yield* docs.create(space, {
             parentId: null,
             title: "Changelog",
             content: ""
@@ -199,7 +197,7 @@ describe.skipIf(!databaseUrl)("Docs", () => {
           })
           yield* TestClock.adjust("1 hour")
           yield* docs.writeBody(scope, created.id, "Shipped docs\n")
-          expect(stamps(yield* docs.get(created.id))).toEqual({
+          expect(stamps(yield* docs.get(access, created.id))).toEqual({
             createdBy: scope.userId,
             createdAt: 0,
             updatedAt: 60 * 60 * 1000
@@ -215,17 +213,19 @@ describe.skipIf(!databaseUrl)("Docs", () => {
         Effect.gen(function* () {
           const docs = yield* Docs.Docs
           const fs = yield* FileSystem.FileSystem
-          const created = yield* docs.create({
+          const created = yield* docs.create(space, {
             parentId: null,
             title: "Handbook",
             content: ""
           })
-          yield* docs.pin(created.id, { pinned: true })
+          yield* docs.pin(space, created.id, { pinned: true })
           expect(
             yield* fs.readFileString(join(docsDir, "handbook.md"))
           ).toContain("pinned: true")
-          yield* docs.rebuildIndex(scope)
-          const pinned = (yield* docs.list()).docs.filter((doc) => doc.pinned)
+          yield* docs.rebuildIndex(space)
+          const pinned = (yield* docs.list([access])).docs.filter(
+            (doc) => doc.pinned
+          )
           expect(pinned.map((doc) => doc.id)).toEqual([created.id])
         })
       )
@@ -237,25 +237,27 @@ describe.skipIf(!databaseUrl)("Docs", () => {
       run(
         Effect.gen(function* () {
           const docs = yield* Docs.Docs
-          const inContent = yield* docs.create({
+          const inContent = yield* docs.create(space, {
             parentId: null,
             title: "Release checklist",
             content: "Ship it after the **zebrafish** review.\n"
           })
-          const inTitle = yield* docs.create({
+          const inTitle = yield* docs.create(space, {
             parentId: null,
             title: "Zebrafish notes",
             content: ""
           })
-          expect(yield* docs.search({ q: "zebrafish" })).toEqual([
+          expect(yield* docs.search([access], { q: "zebrafish" })).toEqual([
             {
               id: inTitle.id,
               title: "Zebrafish notes",
+              space: { kind: "project", projectSlug: "project" },
               match: { where: "title" }
             },
             {
               id: inContent.id,
               title: "Release checklist",
+              space: { kind: "project", projectSlug: "project" },
               match: {
                 where: "content",
                 snippet: {
@@ -276,8 +278,16 @@ describe.skipIf(!databaseUrl)("Docs", () => {
         Effect.gen(function* () {
           const docs = yield* Docs.Docs
           const fs = yield* FileSystem.FileSystem
-          yield* docs.create({ parentId: null, title: "Same", content: "one" })
-          yield* docs.create({ parentId: null, title: "same!", content: "two" })
+          yield* docs.create(space, {
+            parentId: null,
+            title: "Same",
+            content: "one"
+          })
+          yield* docs.create(space, {
+            parentId: null,
+            title: "same!",
+            content: "two"
+          })
           expect(
             yield* fs.readFileString(join(docsDir, "same-2.md"))
           ).toContain("two")
@@ -292,22 +302,24 @@ describe.skipIf(!databaseUrl)("Docs", () => {
         Effect.gen(function* () {
           const docs = yield* Docs.Docs
           const fs = yield* FileSystem.FileSystem
-          const parent = yield* docs.create({
+          const parent = yield* docs.create(space, {
             parentId: null,
             title: "Old name",
             content: "parent"
           })
-          const child = yield* docs.create({
+          const child = yield* docs.create(space, {
             parentId: parent.id,
             title: "Child",
             content: "child"
           })
-          const renamed = yield* docs.rename(parent.id, { title: "New name" })
+          const renamed = yield* docs.rename(space, parent.id, {
+            title: "New name"
+          })
           expect(renamed.title).toBe("New name")
           expect(yield* fs.exists(join(docsDir, "new-name.md"))).toBe(true)
           expect(yield* fs.exists(join(docsDir, "old-name"))).toBe(false)
-          expect((yield* docs.get(child.id)).content).toBe("child")
-          expect((yield* docs.get(parent.id)).content).toBe("parent")
+          expect((yield* docs.get(access, child.id)).content).toBe("child")
+          expect((yield* docs.get(access, parent.id)).content).toBe("parent")
         })
       )
   )
@@ -316,18 +328,18 @@ describe.skipIf(!databaseUrl)("Docs", () => {
     run(
       Effect.gen(function* () {
         const docs = yield* Docs.Docs
-        const outer = yield* docs.create({
+        const outer = yield* docs.create(space, {
           parentId: null,
           title: "Outer",
           content: ""
         })
-        const inner = yield* docs.create({
+        const inner = yield* docs.create(space, {
           parentId: outer.id,
           title: "Inner",
           content: ""
         })
         const error = yield* Effect.flip(
-          docs.move(outer.id, { parentId: inner.id })
+          docs.move(space, outer.id, { space, parentId: inner.id })
         )
         expect(error).toEqual(new DocConflict({ kind: "into_itself" }))
       })
@@ -338,22 +350,22 @@ describe.skipIf(!databaseUrl)("Docs", () => {
     run(
       Effect.gen(function* () {
         const docs = yield* Docs.Docs
-        const top = yield* docs.create({
+        const top = yield* docs.create(space, {
           parentId: null,
           title: "Top",
           content: ""
         })
-        const middle = yield* docs.create({
+        const middle = yield* docs.create(space, {
           parentId: top.id,
           title: "Middle",
           content: ""
         })
-        const bottom = yield* docs.create({
+        const bottom = yield* docs.create(space, {
           parentId: middle.id,
           title: "Bottom",
           content: ""
         })
-        const other = yield* docs.create({
+        const other = yield* docs.create(space, {
           parentId: null,
           title: "Other",
           content: ""
@@ -361,11 +373,17 @@ describe.skipIf(!databaseUrl)("Docs", () => {
         const tooDeep = new DocConflict({ kind: "too_deep" })
         expect(
           yield* Effect.flip(
-            docs.create({ parentId: bottom.id, title: "Below", content: "" })
+            docs.create(space, {
+              parentId: bottom.id,
+              title: "Below",
+              content: ""
+            })
           )
         ).toEqual(tooDeep)
         expect(
-          yield* Effect.flip(docs.move(top.id, { parentId: other.id }))
+          yield* Effect.flip(
+            docs.move(space, top.id, { space, parentId: other.id })
+          )
         ).toEqual(tooDeep)
       })
     )
@@ -378,22 +396,22 @@ describe.skipIf(!databaseUrl)("Docs", () => {
         Effect.gen(function* () {
           const docs = yield* Docs.Docs
           const fs = yield* FileSystem.FileSystem
-          const outer = yield* docs.create({
+          const outer = yield* docs.create(space, {
             parentId: null,
             title: "Deep outer",
             content: ""
           })
-          const top = yield* docs.create({
+          const top = yield* docs.create(space, {
             parentId: null,
             title: "Deep top",
             content: ""
           })
-          const middle = yield* docs.create({
+          const middle = yield* docs.create(space, {
             parentId: top.id,
             title: "Deep middle",
             content: ""
           })
-          yield* docs.create({
+          yield* docs.create(space, {
             parentId: middle.id,
             title: "Deep bottom",
             content: ""
@@ -411,17 +429,21 @@ describe.skipIf(!databaseUrl)("Docs", () => {
             join(docsDir, "deep-top"),
             join(docsDir, "deep-outer", "deep-top")
           )
-          yield* docs.rebuildIndex(scope)
+          yield* docs.rebuildIndex(space)
 
-          const renamed = yield* docs.rename(top.id, { title: "Deep renamed" })
+          const renamed = yield* docs.rename(space, top.id, {
+            title: "Deep renamed"
+          })
           expect(renamed.title).toBe("Deep renamed")
-          const other = yield* docs.create({
+          const other = yield* docs.create(space, {
             parentId: null,
             title: "Deep other",
             content: ""
           })
           expect(
-            yield* Effect.flip(docs.move(outer.id, { parentId: other.id }))
+            yield* Effect.flip(
+              docs.move(space, outer.id, { space, parentId: other.id })
+            )
           ).toEqual(new DocConflict({ kind: "too_deep" }))
         })
       )
@@ -432,23 +454,23 @@ describe.skipIf(!databaseUrl)("Docs", () => {
       Effect.gen(function* () {
         const docs = yield* Docs.Docs
         const fs = yield* FileSystem.FileSystem
-        const target = yield* docs.create({
+        const target = yield* docs.create(space, {
           parentId: null,
           title: "Target",
           content: ""
         })
-        const moving = yield* docs.create({
+        const moving = yield* docs.create(space, {
           parentId: null,
           title: "Moving",
           content: "moved"
         })
         yield* fs.makeDirectory(join(docsDir, "target"))
         yield* fs.writeFileString(join(docsDir, "target", "moving.md"), "hand")
-        yield* docs.move(moving.id, { parentId: target.id })
+        yield* docs.move(space, moving.id, { space, parentId: target.id })
         expect(
           yield* fs.readFileString(join(docsDir, "target", "moving.md"))
         ).toBe("hand")
-        expect((yield* docs.get(moving.id)).content).toBe("moved")
+        expect((yield* docs.get(access, moving.id)).content).toBe("moved")
       })
     )
   )
@@ -457,18 +479,18 @@ describe.skipIf(!databaseUrl)("Docs", () => {
     run(
       Effect.gen(function* () {
         const docs = yield* Docs.Docs
-        const parent = yield* docs.create({
+        const parent = yield* docs.create(space, {
           parentId: null,
           title: "Doomed",
           content: ""
         })
-        const child = yield* docs.create({
+        const child = yield* docs.create(space, {
           parentId: parent.id,
           title: "Doomed child",
           content: ""
         })
-        yield* docs.remove(parent.id)
-        const ids = (yield* docs.list()).docs.map((doc) => doc.id)
+        yield* docs.remove(space, parent.id)
+        const ids = (yield* docs.list([access])).docs.map((doc) => doc.id)
         expect(ids).not.toContain(parent.id)
         expect(ids).not.toContain(child.id)
       })
@@ -484,13 +506,13 @@ describe.skipIf(!databaseUrl)("Docs", () => {
           const fs = yield* FileSystem.FileSystem
           yield* fs.makeDirectory(docsDir, { recursive: true })
           yield* fs.writeFileString(join(docsDir, "Casing.md"), "hand")
-          const created = yield* docs.create({
+          const created = yield* docs.create(space, {
             parentId: null,
             title: "Casing",
             content: "made"
           })
-          yield* docs.rebuildIndex(scope)
-          expect((yield* docs.get(created.id)).content).toBe("made")
+          yield* docs.rebuildIndex(space)
+          expect((yield* docs.get(access, created.id)).content).toBe("made")
         })
       )
   )
@@ -500,12 +522,12 @@ describe.skipIf(!databaseUrl)("Docs", () => {
       Effect.gen(function* () {
         const docs = yield* Docs.Docs
         const fs = yield* FileSystem.FileSystem
-        const parent = yield* docs.create({
+        const parent = yield* docs.create(space, {
           parentId: null,
           title: "Pictures",
           content: ""
         })
-        yield* docs.create({
+        yield* docs.create(space, {
           parentId: parent.id,
           title: "Pictures child",
           content: ""
@@ -514,7 +536,7 @@ describe.skipIf(!databaseUrl)("Docs", () => {
           join(docsDir, "pictures", "diagram.png"),
           "png"
         )
-        yield* docs.remove(parent.id)
+        yield* docs.remove(space, parent.id)
         expect(
           yield* fs.readFileString(join(docsDir, "pictures", "diagram.png"))
         ).toBe("png")
@@ -533,7 +555,7 @@ describe.skipIf(!databaseUrl)("Docs", () => {
         Effect.gen(function* () {
           const docs = yield* Docs.Docs
           const fs = yield* FileSystem.FileSystem
-          const original = yield* docs.create({
+          const original = yield* docs.create(space, {
             parentId: null,
             title: "Original",
             content: ""
@@ -550,14 +572,16 @@ describe.skipIf(!databaseUrl)("Docs", () => {
           yield* fs.makeDirectory(join(docsDir, ".git"))
           yield* fs.writeFileString(join(docsDir, ".git", "HEAD.md"), "")
 
-          yield* docs.rebuildIndex(scope)
+          yield* docs.rebuildIndex(space)
 
-          const tree = (yield* docs.list()).docs
+          const tree = (yield* docs.list([access])).docs
           const folder = tree.find((doc) => doc.title === "Hand made")!
           const dropped = tree.find((doc) => doc.title === "Dropped in")!
           const copy = tree.find((doc) => doc.title === "Aa copy")!
           expect(dropped.parentId).toBe(folder.id)
-          expect((yield* docs.get(dropped.id)).content).toBe("# Dropped in")
+          expect((yield* docs.get(access, dropped.id)).content).toBe(
+            "# Dropped in"
+          )
           expect(tree.find((doc) => doc.title === "Original")?.id).toBe(
             original.id
           )
@@ -593,7 +617,7 @@ describe.skipIf(!databaseUrl)("Docs", () => {
         Effect.gen(function* () {
           const docs = yield* Docs.Docs
           const image = yield* imageInDoc()
-          const doc = yield* docs.create({
+          const doc = yield* docs.create(space, {
             parentId: null,
             title: "Illustrated",
             content: ""
@@ -611,18 +635,18 @@ describe.skipIf(!databaseUrl)("Docs", () => {
       Effect.gen(function* () {
         const docs = yield* Docs.Docs
         const image = yield* imageInDoc()
-        const parent = yield* docs.create({
+        const parent = yield* docs.create(space, {
           parentId: null,
           title: "Album",
           content: ""
         })
-        yield* docs.create({
+        yield* docs.create(space, {
           parentId: parent.id,
           title: "Album page",
           content: image.markdown
         })
         expect(yield* image.status).toBe("live")
-        yield* docs.remove(parent.id)
+        yield* docs.remove(space, parent.id)
         expect(yield* image.status).toBe("orphaned")
       })
     )

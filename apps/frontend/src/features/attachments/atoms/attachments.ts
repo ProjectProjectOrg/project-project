@@ -5,7 +5,8 @@ import {
   type AttachmentListPage,
   type AttachmentSort,
   type AttachmentStatus,
-  type AttachmentSummary
+  type AttachmentSummary,
+  type OrgDocSpaceKind
 } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -45,13 +46,15 @@ export type UploadAttachmentRequest = Readonly<{
   orgSlug: string
   slug: string
   mount: string
+  docSpace: OrgDocSpaceKind | null
 }>
 
 export const uploadAttachmentRequest = (
   orgSlug: string,
   slug: string,
-  mount: string
-) => ({ orgSlug, slug, mount })
+  mount: string,
+  docSpace: OrgDocSpaceKind | null = null
+) => ({ orgSlug, slug, mount, docSpace }) satisfies UploadAttachmentRequest
 
 const transferAttachment = (input: UploadAttachmentInput, uploadUrl: string) =>
   Effect.callback<void, AttachmentUploadFailed>((resume, signal) => {
@@ -106,32 +109,39 @@ export const uploadAttachment = Atom.family((req: UploadAttachmentRequest) =>
   Api.runtime.fn(
     Effect.fn("uploadAttachment")(function* (input: UploadAttachmentInput) {
       yield* ensureNotAborted(input)
+      const { orgSlug, slug, docSpace } = req
+      const file = {
+        filename: input.file.name,
+        contentType: attachmentUploadContentType(
+          input.file.name,
+          input.file.type
+        ),
+        byteSize: input.file.size
+      }
       const prepared = yield* Api.use((client) =>
-        client.attachments.prepare({
-          params: { orgSlug: req.orgSlug, slug: req.slug },
-          payload: {
-            filename: input.file.name,
-            contentType: attachmentUploadContentType(
-              input.file.name,
-              input.file.type
-            ),
-            byteSize: input.file.size
-          }
-        })
+        docSpace === null
+          ? client.attachments.prepare({
+              params: { orgSlug, slug },
+              payload: file
+            })
+          : client.attachments.prepareForDoc({
+              params: { orgSlug },
+              payload: { ...file, space: docSpace }
+            })
       )
       yield* ensureNotAborted(input)
       yield* transferAttachment(input, prepared.uploadUrl)
       yield* ensureNotAborted(input)
       const committed = yield* Api.use((client) =>
-        client.attachments.commit({
-          params: {
-            orgSlug: req.orgSlug,
-            slug: req.slug,
-            attachmentId: prepared.id
-          }
-        })
+        docSpace === null
+          ? client.attachments.commit({
+              params: { orgSlug, slug, attachmentId: prepared.id }
+            })
+          : client.attachments.commitForDoc({
+              params: { orgSlug, attachmentId: prepared.id }
+            })
       )
-      yield* Reactivity.invalidate([Keys.attachments(req.orgSlug)])
+      yield* Reactivity.invalidate([Keys.attachments(orgSlug)])
       return {
         id: yield* decodeAttachmentId(committed.id).pipe(Effect.orDie),
         url: committed.url,

@@ -57,7 +57,11 @@ const messages: Messages<ToolError> = {
         ? "Pass edits on its own: it can't be combined with content in one update_doc call."
         : reason === "doc_too_large"
           ? "A doc can hold at most 5 MB of markdown. Split it into several docs."
-          : `Validation error (${reason}).`,
+          : reason === "doc_space_unclear"
+            ? "Name one place for docs: the personal or general space, or a project by its slug. A project slug can't be combined with personal or general."
+            : reason === "doc_move_without_target"
+              ? "Say where to move the doc: a parent in the same space (or null for the top level), another space, or a project."
+              : `Validation error (${reason}).`,
   UnknownType: ({ key }) =>
     `Unknown type "${key}". Discover the project's type keys via list_types, or pass null for no type.`,
   UnknownStatus: ({ status }) =>

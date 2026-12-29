@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react"
-import type { DocId } from "@pp/shared"
+import type { DocSummary } from "@pp/shared"
 import { Button } from "@pp/ui/button"
 import {
   Disclosure,
@@ -11,28 +11,26 @@ import { ListHoverScope, listGridClassName } from "@pp/ui/list-row"
 import * as Result from "effect/reactivity/AsyncResult"
 import { useState } from "react"
 
-import { docsFor, docsRequest } from "@/features/docs/atoms/docs"
+import { orgDocsFor, orgDocsRequest } from "@/features/docs/atoms/docs"
 import { DocRow } from "@/features/docs/components/DocRow"
 import { useCreateDoc } from "@/features/docs/hooks/useCreateDoc"
 import { canHaveSubpages, childrenOf } from "@/features/docs/lib/docTree"
-import { useProjectRoute } from "@/features/projects/hooks/useProject"
 import { useNow } from "@/lib/relativeTime"
 import { m } from "@/paraglide/messages"
 
 export function DocSubpages({
-  id,
-  canEdit
-}: Readonly<{ id: DocId; canEdit: boolean }>) {
-  const { orgSlug, slug } = useProjectRoute()
-  const result = useAtomValue(docsFor(docsRequest(orgSlug, slug)))
+  orgSlug,
+  doc: { id, space, canWrite }
+}: Readonly<{ orgSlug: string; doc: DocSummary }>) {
+  const result = useAtomValue(orgDocsFor(orgDocsRequest(orgSlug)))
   const createDoc = useCreateDoc()
   const now = useNow()
   const [open, setOpen] = useState(true)
   if (!Result.isSuccess(result)) return null
   const subpages = childrenOf(result.value, id)
-  const canAdd = canEdit && canHaveSubpages(result.value, id)
+  const canAdd = canWrite && canHaveSubpages(result.value, id)
   if (subpages.length === 0) return null
-  const add = () => void createDoc({ orgSlug, slug, parentId: id })
+  const add = () => createDoc({ orgSlug, space, parentId: id })
   return (
     <Disclosure
       open={open}
@@ -70,7 +68,13 @@ export function DocSubpages({
         <ListHoverScope className="pt-2 [--list-lead-gap:var(--list-row-gap)] [--list-lead:0px]">
           <div data-native-menu className={listGridClassName}>
             {subpages.map((doc) => (
-              <DocRow key={doc.id} doc={doc} parents={[]} now={now} />
+              <DocRow
+                key={doc.id}
+                orgSlug={orgSlug}
+                doc={doc}
+                parents={[]}
+                now={now}
+              />
             ))}
           </div>
         </ListHoverScope>

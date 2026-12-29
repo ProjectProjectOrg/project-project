@@ -75,7 +75,7 @@ export function ProjectSettingsLayout({ orgSlug, slug }: ProjectParams) {
 
 // Loads a project and provides it to everything under it, or shows why it
 // can't.
-function ProjectScope({
+export function ProjectScope({
   orgSlug,
   slug,
   children

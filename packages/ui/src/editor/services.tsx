@@ -1,5 +1,5 @@
 import type { TicketTarget } from "@pp/editor-schema/figma/figma-node"
-import type { FigmaLinkMetadata, TicketId } from "@pp/shared"
+import type { FigmaLinkMetadata, OrgDocSpaceKind, TicketId } from "@pp/shared"
 import type * as Exit from "effect/Exit"
 import { createContext, use, type ReactNode } from "react"
 
@@ -20,10 +20,12 @@ import type {
  * provides sample data.
  */
 
-// Where an upload goes: the project that owns it.
+// Where an upload goes: the project that owns it, or the space of a doc
+// outside any project.
 export type UploadTarget = Readonly<{
   orgSlug: string
   slug: string
+  docSpace?: OrgDocSpaceKind
 }>
 
 export type UploadInput = Readonly<{

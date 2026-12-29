@@ -75,7 +75,9 @@ export type PublishedIndexes = Readonly<{
   tickets: ReadonlyArray<typeof ticketIndex.$inferInsert>
   comments: ReadonlyArray<typeof commentIndex.$inferInsert>
   activity: ReadonlyArray<typeof ticketActivity.$inferInsert>
-  attachmentReferences: ReadonlyArray<typeof attachmentReference.$inferInsert>
+  attachmentReferences: ReadonlyArray<
+    Omit<typeof attachmentReference.$inferInsert, "organizationId">
+  >
   attachments: ReadonlyArray<
     Readonly<{ row: PendingAttachment; committedAt: Date }>
   >
@@ -507,7 +509,12 @@ export const publishHiddenProject = <L extends OwnerLock, E>(
             )
           if (indexes.attachmentReferences.length > 0)
             yield* insertChunked(indexes.attachmentReferences, (rows) =>
-              tx.insert(attachmentReference).values(rows)
+              tx.insert(attachmentReference).values(
+                rows.map((row) => ({
+                  ...row,
+                  organizationId: lock.organizationId
+                }))
+              )
             )
           for (const { row: pendingRow, committedAt } of indexes.attachments) {
             const [pending] = yield* tx

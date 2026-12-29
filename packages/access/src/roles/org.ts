@@ -20,7 +20,8 @@ export const orgStatement = Statement.make({
   ]),
   integration: Schema.Literals(["manage"]),
   storage: Schema.Literals(["manage"]),
-  library: Schema.Literals(["manage"])
+  library: Schema.Literals(["manage"]),
+  docs: Schema.Literals(["read", "write"])
 })
 
 export type OrgResources = typeof orgStatement.resources
@@ -44,13 +45,15 @@ export const admin = orgStatement.role({
   ],
   integration: ["manage"],
   storage: ["manage"],
-  library: ["manage"]
+  library: ["manage"],
+  docs: ["read", "write"]
 })
 
 export const member = orgStatement.role({
   member: ["read"],
   ac: ["read"],
-  project: ["create"]
+  project: ["create"],
+  docs: ["read", "write"]
 })
 
 export const guest = orgStatement.role({})

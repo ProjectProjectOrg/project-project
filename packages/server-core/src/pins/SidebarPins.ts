@@ -1,6 +1,8 @@
 import { Db } from "@pp/db"
-import { docIndex, sidebarPin, ticketIndex } from "@pp/db/schema"
+import { docIndex, docSpace, sidebarPin, ticketIndex } from "@pp/db/schema"
 import {
+  type CurrentUser,
+  type DocId,
   NotFound,
   OrgScope,
   type PersonalViewId,
@@ -9,7 +11,7 @@ import {
   type PinnedDoc,
   type PinnedSprint,
   type PinOrderKey,
-  type PinTarget,
+  PinTarget,
   ProjectScope,
   type SharedView,
   SidebarPin,
@@ -18,7 +20,7 @@ import {
   ViewDefinition,
   withViewUpdate
 } from "@pp/shared"
-import { and, eq, inArray, type SQL, sql } from "drizzle-orm"
+import { and, eq, inArray, isNull, or, type SQL, sql } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -29,6 +31,15 @@ import * as Struct from "effect/Struct"
 import { generateKeyBetween } from "fractional-indexing"
 
 import * as Access from "../access/Access"
+import { canReadOrgDocs } from "../access/docAccess"
+import {
+  type DocSpace,
+  type DocSpaceOwner,
+  isSpace,
+  projectDocSpace,
+  projectIdOf,
+  spaceRef
+} from "../docs/docSpace"
 import * as GroupDocs from "../groups/GroupDocs"
 import type * as Markdown from "../markdown/Markdown"
 import * as Views from "../views/Views"
@@ -64,10 +75,21 @@ export class SidebarPins extends Context.Service<
       kind: PinKind,
       ref: string
     ) => Effect.Effect<void, never, ProjectScope>
+    pinDoc: (
+      id: DocId
+    ) => Effect.Effect<SidebarPin, NotFound, OrgScope | CurrentUser>
+    unpinDoc: (id: DocId) => Effect.Effect<void, never, OrgScope>
   }>
 >()("@pp/server-core/pins/SidebarPins") {}
 
 type PinScope = ProjectScope["Service"]
+
+type PinHome = Readonly<{
+  userId: string
+  organizationId: string
+  projectId: string | null
+  slug: string | null
+}>
 
 type PinnedTicket = Readonly<{
   title: string
@@ -84,7 +106,7 @@ type Display = Readonly<
 >
 
 type PinRow = Readonly<{
-  projectId: string
+  projectId: string | null
   kind: PinKind
   ref: string
   orderKey: string
@@ -94,6 +116,7 @@ type PinRow = Readonly<{
   archivedAt: Date | null
   parent: string | null
   docTitle: string | null
+  docSpace: DocSpaceOwner | null
 }>
 
 type SharedViewOf = (
@@ -110,7 +133,7 @@ const encodeDefinition = Schema.encodeSync(ViewDefinition)
 const compareBytes = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
 const comparePins = (a: SidebarPin, b: SidebarPin) =>
-  compareBytes(a.projectSlug, b.projectSlug) ||
+  compareBytes(a.projectSlug ?? "", b.projectSlug ?? "") ||
   compareBytes(a.orderKey, b.orderKey) ||
   compareBytes(a._tag, b._tag) ||
   compareBytes(a.ref, b.ref)
@@ -123,7 +146,7 @@ const viewIn = (views: ReadonlyArray<SharedView>, key: string) =>
   )
 
 const pinOf = (
-  scope: PinScope,
+  scope: Pick<PinHome, "slug">,
   pin: Readonly<{ kind: PinKind; ref: string }>,
   orderKey: string,
   display: Display
@@ -153,13 +176,29 @@ const personalViewPin = (
     )
   )
 
-const whereRow = (scope: PinScope, kind: PinKind, ref: string) =>
+const inHome = ({ userId, organizationId, projectId }: PinHome) =>
   and(
-    eq(sidebarPin.userId, scope.userId),
-    eq(sidebarPin.projectId, scope.projectId),
-    eq(sidebarPin.kind, kind),
-    eq(sidebarPin.ref, ref)
+    eq(sidebarPin.userId, userId),
+    eq(sidebarPin.organizationId, organizationId),
+    projectId === null
+      ? isNull(sidebarPin.projectId)
+      : eq(sidebarPin.projectId, projectId)
   )
+
+const whereRow = (home: PinHome, kind: PinKind, ref: string) =>
+  and(inHome(home), eq(sidebarPin.kind, kind), eq(sidebarPin.ref, ref))
+
+const resolveOrgDoc = (scope: OrgScope["Service"], row: PinRow) => {
+  const { docTitle: title, docSpace: space } = row
+  return title === null ||
+    space === null ||
+    space.kind === "project" ||
+    !canReadOrgDocs(scope, space)
+    ? Effect.fail(new NotFound())
+    : pinOf({ slug: null }, row, row.orderKey, {
+        doc: { title, space: { kind: space.kind } }
+      })
+}
 
 const make = Effect.gen(function* () {
   const db = yield* Db
@@ -209,20 +248,21 @@ const make = Effect.gen(function* () {
         )
       )
 
-  const docOf = (scope: PinScope, id: string) =>
+  const docOf = (space: DocSpace, id: string) =>
     db
       .select({ title: docIndex.title })
       .from(docIndex)
-      .where(
-        and(eq(docIndex.projectId, scope.projectId), eq(docIndex.docId, id))
-      )
+      .innerJoin(docSpace, eq(docSpace.id, docIndex.spaceId))
+      .where(and(isSpace(space), eq(docIndex.docId, id)))
       .limit(1)
       .pipe(
         Effect.orDie,
         Effect.flatMap(([row]) =>
           row === undefined
             ? Effect.fail(new NotFound())
-            : Effect.succeed({ doc: row })
+            : Effect.succeed({
+                doc: { title: row.title, space: spaceRef(space) }
+              })
         )
       )
 
@@ -238,7 +278,7 @@ const make = Effect.gen(function* () {
         ticket: ({ ref }) => ticketOf(scope, ref),
         sprint: ({ ref }) => sprintOf(scope, ref),
         view: ({ ref }) => sharedViewOf(scope)(ref),
-        doc: ({ ref }) => docOf(scope, ref)
+        doc: ({ ref }) => docOf(projectDocSpace(scope), ref)
       })
     )
 
@@ -254,7 +294,12 @@ const make = Effect.gen(function* () {
         status: ticketIndex.status,
         archivedAt: ticketIndex.archivedAt,
         parent: ticketIndex.parent,
-        docTitle: docIndex.title
+        docTitle: docIndex.title,
+        docSpace: {
+          kind: docSpace.kind,
+          userId: docSpace.userId,
+          projectId: docSpace.projectId
+        }
       })
       .from(sidebarPin)
       .leftJoin(
@@ -269,25 +314,21 @@ const make = Effect.gen(function* () {
         docIndex,
         and(
           eq(sidebarPin.kind, "doc"),
-          eq(docIndex.projectId, sidebarPin.projectId),
+          eq(docIndex.organizationId, sidebarPin.organizationId),
           eq(docIndex.docId, sidebarPin.ref)
         )
       )
+      .leftJoin(docSpace, eq(docSpace.id, docIndex.spaceId))
       .where(where)
       .pipe(Effect.orDie)
 
-  const topKey = (scope: PinScope) =>
+  const topKey = (home: PinHome) =>
     db
       .select({
         orderKey: sql<string | null>`min(${sidebarPin.orderKey} collate "C")`
       })
       .from(sidebarPin)
-      .where(
-        and(
-          eq(sidebarPin.userId, scope.userId),
-          eq(sidebarPin.projectId, scope.projectId)
-        )
-      )
+      .where(inHome(home))
       .pipe(
         Effect.orDie,
         Effect.map(([row]) => row?.orderKey ?? null)
@@ -316,9 +357,14 @@ const make = Effect.gen(function* () {
       view: () => sharedView(row.ref),
       doc: () =>
         orNotFound(
-          Option.fromNullishOr(row.docTitle).pipe(
-            Option.map((title) => ({ doc: { title } }))
-          )
+          row.docTitle === null || row.docSpace?.projectId !== scope.projectId
+            ? Option.none()
+            : Option.some({
+                doc: {
+                  title: row.docTitle,
+                  space: spaceRef(projectDocSpace(scope))
+                }
+              })
         ),
       personalView: () =>
         orNotFound(
@@ -343,6 +389,68 @@ const make = Effect.gen(function* () {
     return yield* pinOf(scope, row, row.orderKey, display)
   })
 
+  const docHome = Effect.fnUntraced(function* (id: DocId) {
+    const { userId, organizationId, orgSlug } = yield* OrgScope
+    const { space } = yield* access.doc(orgSlug, id)
+    return {
+      space,
+      home: {
+        userId,
+        organizationId,
+        projectId: projectIdOf(space),
+        slug: space.kind === "project" ? space.slug : null
+      }
+    }
+  })
+
+  const addPin = Effect.fnUntraced(function* (
+    home: PinHome,
+    target: PinTarget,
+    display: Display
+  ) {
+    const orderKey = generateKeyBetween(null, yield* topKey(home))
+    yield* db
+      .insert(sidebarPin)
+      .values({
+        userId: home.userId,
+        organizationId: home.organizationId,
+        projectId: home.projectId,
+        kind: target._tag,
+        ref: target.ref,
+        orderKey
+      })
+      .onConflictDoNothing()
+      .pipe(Effect.orDie)
+    const [row] = yield* db
+      .select({ orderKey: sidebarPin.orderKey })
+      .from(sidebarPin)
+      .where(whereRow(home, target._tag, target.ref))
+      .limit(1)
+      .pipe(Effect.orDie)
+    if (row === undefined) return yield* new NotFound()
+    return yield* pinOf(
+      home,
+      { kind: target._tag, ref: target.ref },
+      row.orderKey,
+      display
+    )
+  })
+
+  const setOrder = Effect.fnUntraced(function* (
+    home: PinHome,
+    kind: PinKind,
+    ref: string,
+    orderKey: PinOrderKey
+  ) {
+    const updated = yield* db
+      .update(sidebarPin)
+      .set({ orderKey })
+      .where(whereRow(home, kind, ref))
+      .returning({ orderKey: sidebarPin.orderKey })
+      .pipe(Effect.orDie)
+    if (updated.length === 0) return yield* new NotFound()
+  })
+
   const pinAt = Effect.fnUntraced(function* (
     scope: PinScope,
     kind: PinKind,
@@ -354,16 +462,19 @@ const make = Effect.gen(function* () {
   })
 
   const list = Effect.fn("SidebarPins.list")(function* () {
-    const { userId } = yield* OrgScope
+    const org = yield* OrgScope
     const readable = (yield* access.projectsInOrg()).filter((scope) =>
       scope.permissions.can({ ticket: ["read"] })
     )
-    if (readable.length === 0) return []
     const scopeOf = new Map(readable.map((scope) => [scope.projectId, scope]))
     const rows = yield* selectRows(
       and(
-        eq(sidebarPin.userId, userId),
-        inArray(sidebarPin.projectId, [...scopeOf.keys()])
+        eq(sidebarPin.userId, org.userId),
+        eq(sidebarPin.organizationId, org.organizationId),
+        or(
+          isNull(sidebarPin.projectId),
+          inArray(sidebarPin.projectId, [...scopeOf.keys()])
+        )
       )
     )
     // Read each project's shared views once, not once per pinned view.
@@ -385,9 +496,11 @@ const make = Effect.gen(function* () {
       rows,
       (row) =>
         Effect.option(
-          resolveRow(scopeOf.get(row.projectId), row, (key) =>
-            viewIn(viewsOf.get(row.projectId) ?? [], key)
-          )
+          row.projectId === null
+            ? resolveOrgDoc(org, row)
+            : resolveRow(scopeOf.get(row.projectId), row, (key) =>
+                viewIn(viewsOf.get(row.projectId ?? "") ?? [], key)
+              )
         ),
       { concurrency: 8 }
     )
@@ -399,38 +512,15 @@ const make = Effect.gen(function* () {
   const pin = Effect.fn("SidebarPins.pin")(function* (target: PinTarget) {
     const scope = yield* ProjectScope
     const display: Display = yield* resolve(scope, target)
-    const orderKey = generateKeyBetween(null, yield* topKey(scope))
-    yield* db
-      .insert(sidebarPin)
-      .values({
-        userId: scope.userId,
-        organizationId: scope.organizationId,
-        projectId: scope.projectId,
-        kind: target._tag,
-        ref: target.ref,
-        orderKey
-      })
-      .onConflictDoNothing({
-        target: [
-          sidebarPin.userId,
-          sidebarPin.projectId,
-          sidebarPin.kind,
-          sidebarPin.ref
-        ]
-      })
-      .pipe(Effect.orDie)
-    const [row] = yield* db
-      .select({ orderKey: sidebarPin.orderKey })
-      .from(sidebarPin)
-      .where(whereRow(scope, target._tag, target.ref))
-      .limit(1)
-      .pipe(Effect.orDie)
-    if (row === undefined) return yield* new NotFound()
-    return yield* pinOf(
-      scope,
-      { kind: target._tag, ref: target.ref },
-      row.orderKey,
-      display
+    return yield* addPin(scope, target, display)
+  })
+
+  const pinDoc = Effect.fn("SidebarPins.pinDoc")(function* (id: DocId) {
+    const { space, home } = yield* docHome(id)
+    return yield* addPin(
+      home,
+      PinTarget.cases.doc.make({ ref: id }),
+      yield* docOf(space, id)
     )
   })
 
@@ -489,14 +579,23 @@ const make = Effect.gen(function* () {
     orderKey: PinOrderKey
   ) {
     const scope = yield* ProjectScope
-    const updated = yield* db
-      .update(sidebarPin)
-      .set({ orderKey })
-      .where(whereRow(scope, kind, ref))
-      .returning({ orderKey: sidebarPin.orderKey })
-      .pipe(Effect.orDie)
-    if (updated.length === 0) return yield* new NotFound()
+    yield* setOrder(scope, kind, ref, orderKey)
     return yield* pinAt(scope, kind, ref)
+  })
+
+  const unpinDoc = Effect.fn("SidebarPins.unpinDoc")(function* (id: DocId) {
+    const { userId, organizationId } = yield* OrgScope
+    yield* db
+      .delete(sidebarPin)
+      .where(
+        and(
+          eq(sidebarPin.userId, userId),
+          eq(sidebarPin.organizationId, organizationId),
+          eq(sidebarPin.kind, "doc"),
+          eq(sidebarPin.ref, id)
+        )
+      )
+      .pipe(Effect.orDie)
   })
 
   const unpin = Effect.fn("SidebarPins.unpin")(function* (
@@ -516,7 +615,9 @@ const make = Effect.gen(function* () {
     createView,
     updateView,
     reorder,
-    unpin
+    unpin,
+    pinDoc,
+    unpinDoc
   })
 })
 

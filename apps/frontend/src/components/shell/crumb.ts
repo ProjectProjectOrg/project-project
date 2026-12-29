@@ -21,7 +21,13 @@ export type Crumb = Data.TaggedEnum<{
   }>
   doc: Readonly<{
     orgSlug: string
-    slug: string
+    project: string | null
+    id: DocId
+  }>
+  // The space the open doc is in: opens the space's pages.
+  docSpace: Readonly<{
+    orgSlug: string
+    project: string | null
     id: DocId
   }>
   sprint: Readonly<{

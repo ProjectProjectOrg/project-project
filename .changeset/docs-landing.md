@@ -2,4 +2,4 @@
 kind: features
 area: editor
 ---
-Documents lists pages by last activity, with team pins as cards; pages nest up to three levels
+Docs lists pages by last change or as a tree up to three levels deep, with pinned ones as cards

@@ -17,6 +17,7 @@ export const replaceProjectImageReference = Effect.fn(
 )(function* (
   db: Db["Service"],
   input: Readonly<{
+    organizationId: string
     projectId: string
     slot: string
     attachmentId: string | null
@@ -43,7 +44,7 @@ export const replaceProjectImageReference = Effect.fn(
   }
   return yield* setReferences(
     db,
-    input.projectId,
+    input,
     { kind: "project_image", id: input.slot },
     input.attachmentId === null ? [] : [input.attachmentId]
   )

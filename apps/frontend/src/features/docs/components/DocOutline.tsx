@@ -49,7 +49,7 @@ export function DocOutline({ editor }: Readonly<{ editor: LexicalEditor }>) {
   return (
     <MetaRow label={m.project_docs_outline()}>
       <nav aria-label={m.project_docs_outline()} className="w-full">
-        <ul className="flex flex-col">
+        <ul className="flex flex-col border-l border-border">
           {headings.map((heading) => (
             <li key={heading.key}>
               <OutlineLink
@@ -79,13 +79,15 @@ function OutlineLink({
       type="button"
       aria-current={current ? "location" : undefined}
       onClick={onSelect}
-      style={{ paddingLeft: `${heading.depth * 12}px` }}
+      style={{ paddingLeft: `${(heading.depth + 1) * 12}px` }}
       className={cn(
-        "block w-full truncate py-0.5 text-left text-body text-muted-foreground transition-colors hover:text-foreground",
-        current && "text-foreground"
+        "group/heading relative block w-full py-0.5 text-left text-body text-muted-foreground transition-colors duration-150 before:absolute before:inset-y-0 before:-left-px before:w-0.5 before:bg-foreground before:opacity-0 before:transition-opacity before:duration-150 hover:text-foreground hover:duration-0",
+        current && "text-foreground before:opacity-100"
       )}
     >
-      {heading.text}
+      <span className="block origin-left truncate transition-[scale] duration-150 group-active/heading:scale-[0.97]">
+        {heading.text}
+      </span>
     </button>
   )
 }

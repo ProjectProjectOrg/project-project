@@ -17,8 +17,10 @@ import {
   type YGeneration
 } from "@lexical/y"
 import { DbLive, migrationsFolder } from "@pp/db"
+import { projectDocAccess } from "@pp/server-core/access/docAccess"
 import { projectScope, testUser } from "@pp/server-core/access/testing"
 import * as Docs from "@pp/server-core/docs/Docs"
+import type { DocAccess } from "@pp/server-core/docs/docSpace"
 import * as DocRooms from "@pp/server-core/docs/rooms/DocRooms"
 import * as KeyedLock from "@pp/server-core/locks/KeyedLock"
 import * as Markdown from "@pp/server-core/markdown/Markdown"
@@ -27,7 +29,6 @@ import {
   DocRoomFrame,
   DocRoomServerControl,
   CurrentUser,
-  ProjectScope,
   type DocId
 } from "@pp/shared"
 import * as awarenessProtocol from "@y/protocols/awareness"
@@ -101,11 +102,11 @@ class BigDoc extends Context.Service<
   Readonly<{ id: DocId; generation: string | undefined }>
 >()("@pp/backend/docs/DocRooms.postgres.test/BigDoc") {}
 
-const waitForFile = (docId: DocId, content: string) =>
+const waitForFile = (access: DocAccess, docId: DocId, content: string) =>
   Effect.gen(function* () {
     const docs = yield* Docs.Docs
     yield* eventually(
-      Effect.map(docs.get(docId), (doc) => doc.content),
+      Effect.map(docs.get(access, docId), (doc) => doc.content),
       content
     )
   })
@@ -119,7 +120,8 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
     orgSlug: id,
     slug: "project"
   })
-  const project = { orgSlug: id, slug: "project", projectId: id }
+  const access = projectDocAccess(scope)
+  const { space } = access
   const root = mkdtempSync(join(tmpdir(), "projectproject-rooms-"))
   const docsDir = join(root, "orgs", id, "projects", "project", "docs")
   let pool: Pool
@@ -191,13 +193,11 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
       | DocRooms.DocRoomEditor
       | Docs.Docs
       | FileSystem.FileSystem
-      | ProjectScope
       | CurrentUser
       | R
     >
   ) =>
     effect.pipe(
-      Effect.provideService(ProjectScope, scope),
       Effect.provideService(CurrentUser, testUser(scope.userId)),
       Effect.provide(Layer.suspend(() => layer))
     )
@@ -218,7 +218,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
     const presence: Array<Uint8Array> = []
     const closed: Array<number> = []
     const session = yield* rooms.join(
-      project,
+      space,
       docId,
       { userId: id, canWrite: options.canWrite ?? true },
       {
@@ -320,7 +320,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
         Effect.gen(function* () {
           const docs = yield* Docs.Docs
           const rooms = yield* DocRooms.DocRooms
-          const created = yield* docs.create({
+          const created = yield* docs.create(space, {
             parentId: null,
             title: "Api edit",
             content: "First paragraph.\n\nSecond paragraph."
@@ -331,7 +331,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
           )
 
           yield* rooms.edit(
-            project,
+            space,
             created.id,
             () =>
               Effect.succeed("First paragraph.\n\nSecond paragraph, edited."),
@@ -342,7 +342,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
           expect(yield* seen.markdown).toBe(
             "First paragraph.\n\nSecond paragraph, edited."
           )
-          expect((yield* docs.get(created.id)).content).toBe(
+          expect((yield* docs.get(access, created.id)).content).toBe(
             "First paragraph.\n\nSecond paragraph, edited."
           )
           yield* editor.leave
@@ -358,13 +358,13 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
         Effect.gen(function* () {
           const docs = yield* Docs.Docs
           const rooms = yield* DocRooms.DocRooms
-          const created = yield* docs.create({
+          const created = yield* docs.create(space, {
             parentId: null,
             title: "Read then edit",
             content: "First paragraph.\n\nSecond paragraph."
           })
           yield* rooms.edit(
-            project,
+            space,
             created.id,
             () =>
               Effect.succeed("First paragraph.\n\nSecond paragraph, edited."),
@@ -372,7 +372,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
           )
 
           yield* rooms.edit(
-            project,
+            space,
             created.id,
             Effect.map((saved) =>
               saved.replace("First paragraph.", "First paragraph, agent.")
@@ -380,7 +380,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
             "agent:test"
           )
 
-          expect((yield* docs.get(created.id)).content).toBe(
+          expect((yield* docs.get(access, created.id)).content).toBe(
             "First paragraph, agent.\n\nSecond paragraph, edited."
           )
         })
@@ -393,14 +393,14 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
       run(
         Effect.gen(function* () {
           const docs = yield* Docs.Docs
-          const created = yield* docs.create({
+          const created = yield* docs.create(space, {
             parentId: null,
             title: "Typed",
             content: "Hello."
           })
           const editor = yield* joinAs(created.id)
           yield* editor.type("Hello, room.")
-          yield* waitForFile(created.id, "Hello, room.")
+          yield* waitForFile(access, created.id, "Hello, room.")
           yield* editor.leave
         })
       )
@@ -412,7 +412,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
       run(
         Effect.gen(function* () {
           const docs = yield* Docs.Docs
-          const created = yield* docs.create({
+          const created = yield* docs.create(space, {
             parentId: null,
             title: "Changed on disk",
             content: "Before."
@@ -420,7 +420,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
           const first = yield* joinAs(created.id)
           yield* first.leave
 
-          yield* docs.writeBody(project, created.id, "After.")
+          yield* docs.writeBody(space, created.id, "After.")
 
           const editor = yield* joinAs(created.id)
           expect(yield* editor.markdown).toBe("After.")
@@ -436,7 +436,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
         Effect.gen(function* () {
           const docs = yield* Docs.Docs
           const rooms = yield* DocRooms.DocRooms
-          const created = yield* docs.create({
+          const created = yield* docs.create(space, {
             parentId: null,
             title: "Typing and api",
             content: "First paragraph.\n\nSecond paragraph."
@@ -445,7 +445,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
           yield* editor.type("First paragraph, typed.\n\nSecond paragraph.")
 
           yield* rooms.edit(
-            project,
+            space,
             created.id,
             () =>
               Effect.succeed(
@@ -454,7 +454,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
             "agent:test"
           )
 
-          expect((yield* docs.get(created.id)).content).toBe(
+          expect((yield* docs.get(access, created.id)).content).toBe(
             "First paragraph, typed.\n\nSecond paragraph, from the API."
           )
           yield* editor.leave
@@ -468,14 +468,14 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
       run(
         Effect.gen(function* () {
           const docs = yield* Docs.Docs
-          const created = yield* docs.create({
+          const created = yield* docs.create(space, {
             parentId: null,
             title: "Changed while open",
             content: "Before."
           })
           const editor = yield* joinAs(created.id)
 
-          yield* docs.writeBody(project, created.id, "After.")
+          yield* docs.writeBody(space, created.id, "After.")
 
           yield* eventually(editor.markdown, "After.")
           yield* editor.leave
@@ -490,7 +490,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
         Effect.gen(function* () {
           const docs = yield* Docs.Docs
           const fs = yield* FileSystem.FileSystem
-          const created = yield* docs.create({
+          const created = yield* docs.create(space, {
             parentId: null,
             title: "Untouched",
             content: "* A star bullet\n* Another\n\n__Bold__ and _emphasis_  \n"
@@ -510,7 +510,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
     run(
       Effect.gen(function* () {
         const docs = yield* Docs.Docs
-        const created = yield* docs.create({
+        const created = yield* docs.create(space, {
           parentId: null,
           title: "Read only",
           content: "Original."
@@ -530,7 +530,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
     run(
       Effect.gen(function* () {
         const docs = yield* Docs.Docs
-        const created = yield* docs.create({
+        const created = yield* docs.create(space, {
           parentId: null,
           title: "Presence",
           content: "Original."
@@ -571,7 +571,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
     run(
       Effect.gen(function* () {
         const docs = yield* Docs.Docs
-        const created = yield* docs.create({
+        const created = yield* docs.create(space, {
           parentId: null,
           title: "Repeated sync",
           content: "Original."
@@ -595,7 +595,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
       run(
         Effect.gen(function* () {
           const docs = yield* Docs.Docs
-          const created = yield* docs.create({
+          const created = yield* docs.create(space, {
             parentId: null,
             title: "Full",
             content: "Original."
@@ -647,7 +647,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
         Effect.gen(function* () {
           const docs = yield* Docs.Docs
           const rooms = yield* DocRooms.DocRooms
-          const created = yield* docs.create({
+          const created = yield* docs.create(space, {
             parentId: null,
             title: "Long history",
             content: "Original."
@@ -668,13 +668,13 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
           yield* editor.leave
           expect(yield* stored).toBeGreaterThan(300_000)
 
-          const soon = yield* rooms.snapshot(project, created.id)
+          const soon = yield* rooms.snapshot(space, created.id)
           expect(soon?.generation).toBe(
             generationOf(editor.controls)?.toString()
           )
 
           yield* quietForADay(created.id)
-          const later = yield* rooms.snapshot(project, created.id)
+          const later = yield* rooms.snapshot(space, created.id)
           expect(yield* stored).toBeLessThan(5_000)
 
           const back = yield* joinAs(created.id, {
@@ -695,12 +695,12 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
         const docs = yield* Docs.Docs
         const rooms = yield* DocRooms.DocRooms
         const row = `|${" a |".repeat(10)}\n`
-        const { id } = yield* docs.create({
+        const { id } = yield* docs.create(space, {
           parentId: null,
           title: "Big table",
           content: `${row}|${" --- |".repeat(10)}\n${row.repeat(450)}`
         })
-        const seeded = yield* rooms.snapshot(project, id)
+        const seeded = yield* rooms.snapshot(space, id)
         return { id, generation: seeded?.generation }
       })
     )
@@ -715,7 +715,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
             const big = yield* BigDoc
             const rooms = yield* DocRooms.DocRooms
             yield* quietForADay(big.id)
-            const later = yield* rooms.snapshot(project, big.id)
+            const later = yield* rooms.snapshot(space, big.id)
             expect(big.generation).toBeDefined()
             expect(later?.generation).toBe(big.generation)
             const checked = yield* Effect.promise(() =>
@@ -736,7 +736,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
       Effect.gen(function* () {
         const docs = yield* Docs.Docs
         const rooms = yield* DocRooms.DocRooms
-        const created = yield* docs.create({
+        const created = yield* docs.create(space, {
           parentId: null,
           title: "File behind",
           content: "Original."
@@ -750,7 +750,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
         yield* editor.type("Only in the stored doc.")
         yield* editor.leave
         const { fileHash } = yield* docs.writeBody(
-          project,
+          space,
           created.id,
           "Original."
         )
@@ -761,7 +761,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
           ])
         )
         yield* quietForADay(created.id)
-        yield* rooms.snapshot(project, created.id)
+        yield* rooms.snapshot(space, created.id)
         const back = yield* joinAs(created.id)
         expect(yield* back.markdown).toBe("Only in the stored doc.")
         yield* back.leave
@@ -773,7 +773,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
     run(
       Effect.gen(function* () {
         const docs = yield* Docs.Docs
-        const created = yield* docs.create({
+        const created = yield* docs.create(space, {
           parentId: null,
           title: "Handoff",
           content: "Original."
@@ -803,7 +803,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
       run(
         Effect.gen(function* () {
           const docs = yield* Docs.Docs
-          const created = yield* docs.create({
+          const created = yield* docs.create(space, {
             parentId: null,
             title: "Broken update",
             content: "Original."
@@ -822,7 +822,9 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
 
           yield* other.type("Still editing.")
           yield* other.leave
-          expect((yield* docs.get(created.id)).content).toBe("Still editing.")
+          expect((yield* docs.get(access, created.id)).content).toBe(
+            "Still editing."
+          )
         })
       )
   )
@@ -833,7 +835,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
       run(
         Effect.gen(function* () {
           const docs = yield* Docs.Docs
-          const created = yield* docs.create({
+          const created = yield* docs.create(space, {
             parentId: null,
             title: "Stale",
             content: "Original."
@@ -866,7 +868,9 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
           expect(stored.rows).toEqual([
             { text: "Typed while the room was reset." }
           ])
-          expect((yield* docs.get(created.id)).content).toBe("Original.")
+          expect((yield* docs.get(access, created.id)).content).toBe(
+            "Original."
+          )
         })
       )
   )
@@ -875,7 +879,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
     run(
       Effect.gen(function* () {
         const docs = yield* Docs.Docs
-        const created = yield* docs.create({
+        const created = yield* docs.create(space, {
           parentId: null,
           title: "Many handoffs",
           content: "Original."
@@ -924,7 +928,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
         const before = yield* run(
           Effect.gen(function* () {
             const docs = yield* Docs.Docs
-            const created = yield* docs.create({
+            const created = yield* docs.create(space, {
               parentId: null,
               title: "Restart",
               content: "Original."
@@ -951,7 +955,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
               verdict: "admit"
             })
             yield* editor.leave
-            expect((yield* docs.get(before.id)).content).toBe(
+            expect((yield* docs.get(access, before.id)).content).toBe(
               "Edited while the server restarted."
             )
           })
@@ -983,7 +987,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
       run(
         Effect.gen(function* () {
           const docs = yield* Docs.Docs
-          const created = yield* docs.create({
+          const created = yield* docs.create(space, {
             parentId: null,
             title: `Failed save ${table}`,
             content: "Original."
@@ -1002,7 +1006,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
           })
           expect(yield* back.markdown).toBe(typed)
           yield* back.leave
-          expect((yield* docs.get(created.id)).content).toBe(typed)
+          expect((yield* docs.get(access, created.id)).content).toBe(typed)
         })
       )
   )
@@ -1013,7 +1017,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
       run(
         Effect.gen(function* () {
           const docs = yield* Docs.Docs
-          const created = yield* docs.create({
+          const created = yield* docs.create(space, {
             parentId: null,
             title: "Retried save",
             content: "Original."
@@ -1043,7 +1047,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
         Effect.gen(function* () {
           const docs = yield* Docs.Docs
           const rooms = yield* DocRooms.DocRooms
-          const created = yield* docs.create({
+          const created = yield* docs.create(space, {
             parentId: null,
             title: "Unsaved API edit",
             content: "Original."
@@ -1053,13 +1057,13 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
             "doc_index",
             created.id,
             rooms.edit(
-              project,
+              space,
               created.id,
               () => Effect.succeed("Original.\n\nFrom the API."),
               "agent:test"
             )
           )
-          yield* waitForFile(created.id, "Original.\n\nFrom the API.")
+          yield* waitForFile(access, created.id, "Original.\n\nFrom the API.")
           yield* open.leave
         })
       )
@@ -1072,7 +1076,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
         Effect.gen(function* () {
           const docs = yield* Docs.Docs
           const rooms = yield* DocRooms.DocRooms
-          const created = yield* docs.create({
+          const created = yield* docs.create(space, {
             parentId: null,
             title: "Cancelled API edit",
             content: "Original."
@@ -1080,7 +1084,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
           const open = yield* joinAs(created.id)
           const edit = (change: Effect.Effect<string, "refused">) =>
             Effect.forkChild(
-              rooms.edit(project, created.id, () => change, "agent:test"),
+              rooms.edit(space, created.id, () => change, "agent:test"),
               { startImmediately: true }
             )
           const editing = yield* Deferred.make<void>()
@@ -1107,7 +1111,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
           yield* Deferred.fail(refuse, "refused")
           yield* Fiber.await(blocking)
           yield* Fiber.await(cancel)
-          yield* waitForFile(created.id, "Edited.")
+          yield* waitForFile(access, created.id, "Edited.")
           yield* open.leave
         })
       )
@@ -1117,7 +1121,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
     run(
       Effect.gen(function* () {
         const docs = yield* Docs.Docs
-        const created = yield* docs.create({
+        const created = yield* docs.create(space, {
           parentId: null,
           title: "Rebuilt",
           content: "Original."
@@ -1127,12 +1131,12 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
         yield* first.leave
         yield* first.change("Edited while the index was rebuilt.")
 
-        yield* docs.rebuildIndex(project)
+        yield* docs.rebuildIndex(space)
 
         const back = yield* joinAs(created.id, { doc: first.doc, generation })
         expect(verdictOf(back.controls)).toMatchObject({ verdict: "admit" })
         yield* back.leave
-        expect((yield* docs.get(created.id)).content).toBe(
+        expect((yield* docs.get(access, created.id)).content).toBe(
           "Edited while the index was rebuilt."
         )
       })
@@ -1146,17 +1150,13 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
         const before = yield* run(
           Effect.gen(function* () {
             const docs = yield* Docs.Docs
-            const created = yield* docs.create({
+            const created = yield* docs.create(space, {
               parentId: null,
               title: "Changed then restarted",
               content: "Before."
             })
             const editor = yield* joinAs(created.id)
-            yield* docs.writeBody(
-              project,
-              created.id,
-              "Before. Changed on disk."
-            )
+            yield* docs.writeBody(space, created.id, "Before. Changed on disk.")
             yield* eventually(editor.markdown, "Before. Changed on disk.")
             return {
               id: created.id,
@@ -1174,7 +1174,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
               generation: before.generation
             })
             yield* editor.leave
-            expect((yield* docs.get(before.id)).content).toBe(
+            expect((yield* docs.get(access, before.id)).content).toBe(
               "Before. Changed on disk."
             )
           })
@@ -1190,27 +1190,27 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
           const docs = yield* Docs.Docs
           const rooms = yield* DocRooms.DocRooms
           const editor = yield* DocRooms.DocRoomEditor
-          const created = yield* docs.create({
+          const created = yield* docs.create(space, {
             parentId: null,
             title: "Snapshot",
             content: "Initial."
           })
 
-          const firstSnapshot = yield* rooms.snapshot(project, created.id)
+          const firstSnapshot = yield* rooms.snapshot(space, created.id)
           expect(firstSnapshot).not.toBeNull()
           if (firstSnapshot === null) return
           expect(yield* editor.read(firstSnapshot.state)).toBe("Initial.")
 
           const live = yield* joinAs(created.id)
           yield* live.type("Live typing.")
-          const liveSnapshot = yield* rooms.snapshot(project, created.id)
+          const liveSnapshot = yield* rooms.snapshot(space, created.id)
           expect(liveSnapshot).not.toBeNull()
           if (liveSnapshot === null) return
           expect(liveSnapshot.generation).toBe(firstSnapshot.generation)
           expect(yield* editor.read(liveSnapshot.state)).toBe("Live typing.")
           yield* live.leave
 
-          const storedSnapshot = yield* rooms.snapshot(project, created.id)
+          const storedSnapshot = yield* rooms.snapshot(space, created.id)
           expect(storedSnapshot).not.toBeNull()
           if (storedSnapshot === null) return
           expect(storedSnapshot.generation).toBe(firstSnapshot.generation)
@@ -1230,7 +1230,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
           })
           expect(verdictOf(joined.controls)).toMatchObject({ verdict: "admit" })
           yield* joined.leave
-          expect((yield* docs.get(created.id)).content).toBe(
+          expect((yield* docs.get(access, created.id)).content).toBe(
             "Live typing. Early edit."
           )
         })
@@ -1244,7 +1244,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
         Effect.gen(function* () {
           const docs = yield* Docs.Docs
           const rooms = yield* DocRooms.DocRooms
-          const created = yield* docs.create({
+          const created = yield* docs.create(space, {
             parentId: null,
             title: "Stale file snapshot",
             content: "Before."
@@ -1252,9 +1252,9 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
           const first = yield* joinAs(created.id)
           yield* first.leave
 
-          yield* docs.writeBody(project, created.id, "Changed on disk.")
+          yield* docs.writeBody(space, created.id, "Changed on disk.")
 
-          expect(yield* rooms.snapshot(project, created.id)).toBeNull()
+          expect(yield* rooms.snapshot(space, created.id)).toBeNull()
         })
       )
   )
@@ -1266,7 +1266,7 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
         Effect.gen(function* () {
           const docs = yield* Docs.Docs
           const rooms = yield* DocRooms.DocRooms
-          const created = yield* docs.create({
+          const created = yield* docs.create(space, {
             parentId: null,
             title: "Pinned snapshot",
             content: "Body."
@@ -1274,10 +1274,10 @@ describe.skipIf(!databaseUrl)("DocRooms", () => {
           const first = yield* joinAs(created.id)
           yield* first.leave
 
-          yield* docs.pin(created.id, { pinned: true })
-          yield* docs.rename(created.id, { title: "Renamed snapshot" })
+          yield* docs.pin(space, created.id, { pinned: true })
+          yield* docs.rename(space, created.id, { title: "Renamed snapshot" })
 
-          expect(yield* rooms.snapshot(project, created.id)).not.toBeNull()
+          expect(yield* rooms.snapshot(space, created.id)).not.toBeNull()
         })
       )
   )

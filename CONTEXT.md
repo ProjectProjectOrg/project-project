@@ -125,6 +125,16 @@ _Avoid_: "sprint order", "backlog order" (there is only one order)
 A named set of filters, sort and layout that opens either the backlog or the current sprint (whichever sprint is running when it opens). A **shared view** belongs to the project, lives in `views/<key>.md` and only PMs manage it. A **personal view** belongs to one member and is one of their sidebar pins: unpinning it deletes it.
 _Avoid_: "filter preset", "saved search"
 
+### Docs
+
+**Doc**:
+A page of markdown with a title and a fixed id. It can have pages under it.
+_Avoid_: Article, note, wiki page
+
+**Doc space**:
+Where a doc lives, which decides who can open it. **Personal** docs are one member's own: nobody else can read them, not even an org owner. **General** docs belong to the organization, for every member except guests. **Project** docs belong to a project and follow its project roles. A space holds a tree of docs, and moving a doc to another space takes the docs under it along and keeps their ids.
+_Avoid_: Scope, folder, private docs, org docs, shared docs
+
 ### Git
 
 **GitHub App**:

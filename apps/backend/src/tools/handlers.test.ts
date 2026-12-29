@@ -1,6 +1,12 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Access from "@pp/server-core/access/Access"
 import {
+  generalSpace,
+  orgDocAccess,
+  personalSpace,
+  projectDocAccess
+} from "@pp/server-core/access/docAccess"
+import {
   orgScope,
   projectScope,
   testUser
@@ -11,6 +17,7 @@ import * as AttachmentUploads from "@pp/server-core/attachments/AttachmentUpload
 import * as BetterAuth from "@pp/server-core/auth/BetterAuth"
 import * as Comments from "@pp/server-core/comments/Comments"
 import * as Docs from "@pp/server-core/docs/Docs"
+import { type DocSpace, spaceRef } from "@pp/server-core/docs/docSpace"
 import * as DocRooms from "@pp/server-core/docs/rooms/DocRooms"
 import * as ProjectGitAutomation from "@pp/server-core/git/ProjectGitAutomation"
 import * as TicketGit from "@pp/server-core/git/TicketGit"
@@ -42,6 +49,8 @@ import {
   ProjectStatus,
   StatusSlug,
   CurrentUser,
+  type Doc,
+  DocId,
   GroupId,
   NotFound,
   type Role,
@@ -184,7 +193,10 @@ const accessAs = (role: Role | null) =>
             )
       ),
     projectsInOrg: () => Effect.succeed([]),
-    projectById: () => Effect.succeedNone
+    projectById: () => Effect.succeedNone,
+    docSpaces: () => Effect.succeed([]),
+    docSpace: () => Effect.fail(new NotFound()),
+    doc: () => Effect.fail(new NotFound())
   })
 
 const AccessStub = accessAs("pm")
@@ -319,6 +331,215 @@ const TestLayer = Layer.mergeAll(
   ProjectGitAutomationStub
 )
 
+const docsOrg = orgScope("member", { userId: "u-1" })
+const docsProject = (slug: string, role: Role) =>
+  projectDocAccess(
+    projectScope("member", role, { userId: "u-1", slug, projectId: slug })
+  )
+const docHomes = {
+  personal: Option.getOrThrow(orgDocAccess(docsOrg, personalSpace(docsOrg))),
+  general: Option.getOrThrow(orgDocAccess(docsOrg, generalSpace(docsOrg))),
+  demo: docsProject("demo", "pm"),
+  readonly: docsProject("readonly", "client")
+}
+const docAt = new Map([
+  ["personal", docHomes.personal],
+  ["general0", docHomes.general],
+  ["demo0000", docHomes.demo],
+  ["readonly", docHomes.readonly]
+])
+const spaceName = (space: DocSpace) =>
+  space.kind === "project" ? space.slug : space.kind
+
+const docIn = (space: DocSpace, fields: Partial<Doc> = {}) =>
+  ({
+    id: DocId.make("newdoc00"),
+    parentId: null,
+    title: "Doc",
+    updatedAt: null,
+    pinned: false,
+    space: spaceRef(space),
+    canWrite: true,
+    content: "",
+    createdBy: null,
+    createdAt: null,
+    ...fields
+  }) satisfies Doc
+
+const docCalls: Array<unknown> = []
+
+const DocsLayer = Layer.mergeAll(
+  TestLayer,
+  Layer.mock(Access.Access, {
+    org: () => Effect.succeed(docsOrg),
+    docSpaces: () => Effect.succeed(Object.values(docHomes)),
+    docSpace: (_org, ref) =>
+      Effect.fromOption(
+        Option.fromUndefinedOr(
+          Object.values(docHomes).find(
+            ({ space }) =>
+              spaceName(space) ===
+              (ref.kind === "project" ? ref.projectSlug : ref.kind)
+          )
+        )
+      ).pipe(Effect.mapError(() => new NotFound())),
+    doc: (_org, id) =>
+      Effect.fromOption(Option.fromUndefinedOr(docAt.get(id))).pipe(
+        Effect.mapError(() => new NotFound())
+      )
+  }),
+  Layer.mock(Docs.Docs, {
+    list: (accesses) => {
+      docCalls.push(accesses.map(({ space }) => spaceName(space)))
+      return Effect.succeed({ docs: [] })
+    },
+    search: (accesses) => {
+      docCalls.push(accesses.map(({ space }) => spaceName(space)))
+      return Effect.succeed([])
+    },
+    get: ({ space }, id) => Effect.succeed(docIn(space, { id })),
+    create: (space, input) => {
+      docCalls.push(spaceName(space))
+      return Effect.succeed(docIn(space, { title: input.title }))
+    },
+    rename: (space, id, { title }) =>
+      Effect.succeed(docIn(space, { id, title })),
+    move: (space, id, to) => {
+      docCalls.push({
+        from: spaceName(space),
+        to: spaceName(to.space),
+        parentId: to.parentId
+      })
+      return Effect.succeed(docIn(to.space, { id, parentId: to.parentId }))
+    }
+  })
+)
+
+type DocsInput = Readonly<Record<string, Schema.Json>>
+
+const callDocs = (tool: string, input: DocsInput) =>
+  Effect.gen(function* () {
+    docCalls.length = 0
+    const registered = register(yield* Effect.context<HandlerServices>())
+    const result = yield* registered.get(tool)!({ orgSlug: "acme", ...input })
+    return { failed: result.isError === true, text: result.content[0].text }
+  }).pipe(Effect.provide(DocsLayer))
+
+describe("MCP handlers → docs across spaces", () => {
+  const everywhere = ["personal", "general", "demo", "readonly"]
+
+  it.effect.each<Readonly<{ input: DocsInput; spaces: ReadonlyArray<string> }>>(
+    [
+      { input: {}, spaces: everywhere },
+      { input: { space: "personal" }, spaces: ["personal"] },
+      { input: { space: "general" }, spaces: ["general"] },
+      { input: { space: "project" }, spaces: ["demo", "readonly"] },
+      { input: { projectSlug: "demo" }, spaces: ["demo"] },
+      { input: { space: "project", projectSlug: "demo" }, spaces: ["demo"] }
+    ]
+  )("lists and searches $spaces for $input", ({ input, spaces }) =>
+    Effect.gen(function* () {
+      yield* callDocs("list_docs", input)
+      expect(docCalls).toEqual([spaces])
+      yield* callDocs("search_docs", { ...input, q: "guide" })
+      expect(docCalls).toEqual([spaces])
+    })
+  )
+
+  it.effect("says a project that can't be seen isn't found", () =>
+    Effect.gen(function* () {
+      const result = yield* callDocs("list_docs", { projectSlug: "hidden" })
+      expect(result).toEqual({ failed: true, text: "Not found." })
+    })
+  )
+
+  it.effect.each<Readonly<{ input: DocsInput; space: string }>>([
+    { input: { projectSlug: "demo" }, space: "demo" },
+    { input: { space: "project", projectSlug: "demo" }, space: "demo" },
+    { input: { space: "personal" }, space: "personal" },
+    { input: { space: "general" }, space: "general" }
+  ])("creates a doc in $space for $input", ({ input, space }) =>
+    Effect.gen(function* () {
+      yield* callDocs("create_doc", { ...input, title: "Guide" })
+      expect(docCalls).toEqual([space])
+    })
+  )
+
+  it.effect.each<Readonly<{ tool: string; input: DocsInput }>>([
+    { tool: "create_doc", input: { title: "Guide" } },
+    { tool: "create_doc", input: { title: "Guide", space: "project" } },
+    { tool: "list_docs", input: { space: "general", projectSlug: "demo" } },
+    { tool: "move_doc", input: { id: "personal", targetSpace: "project" } }
+  ])("asks $tool for one clear place given $input", ({ tool, input }) =>
+    Effect.gen(function* () {
+      const result = yield* callDocs(tool, input)
+      expect(result.failed).toBe(true)
+      expect(result.text).toContain("Name one place for docs")
+      expect(docCalls).toEqual([])
+    })
+  )
+
+  it.effect.each<Readonly<{ input: DocsInput; failed: boolean }>>([
+    { input: { id: "personal" }, failed: false },
+    { input: { id: "demo0000", projectSlug: "demo" }, failed: false },
+    { input: { id: "personal", projectSlug: "demo" }, failed: true },
+    { input: { id: "elsewher" }, failed: true }
+  ])("reads $input by id, and only from the project it names", (read) =>
+    Effect.gen(function* () {
+      const result = yield* callDocs("get_doc", read.input)
+      expect(result.failed).toBe(read.failed)
+    })
+  )
+
+  it.effect.each<Readonly<{ tool: string; input: DocsInput }>>([
+    { tool: "create_doc", input: { projectSlug: "readonly", title: "Guide" } },
+    { tool: "update_doc", input: { id: "readonly", title: "Guide" } },
+    { tool: "move_doc", input: { id: "readonly", targetSpace: "general" } },
+    {
+      tool: "move_doc",
+      input: { id: "general0", targetProjectSlug: "readonly" }
+    }
+  ])("refuses $tool where docs are read-only: $input", ({ tool, input }) =>
+    Effect.gen(function* () {
+      const result = yield* callDocs(tool, input)
+      expect(result).toEqual({ failed: true, text: "Forbidden." })
+      expect(docCalls).toEqual([])
+    })
+  )
+
+  it.effect.each<Readonly<{ input: DocsInput; move: Schema.Json }>>([
+    {
+      input: { id: "personal", parentId: "guide000" },
+      move: { from: "personal", to: "personal", parentId: "guide000" }
+    },
+    {
+      input: { id: "personal", targetSpace: "general" },
+      move: { from: "personal", to: "general", parentId: null }
+    },
+    {
+      input: {
+        id: "general0",
+        targetProjectSlug: "demo",
+        parentId: "guide000"
+      },
+      move: { from: "general", to: "demo", parentId: "guide000" }
+    }
+  ])("moves a doc from $move.from to $move.to", ({ input, move }) =>
+    Effect.gen(function* () {
+      yield* callDocs("move_doc", input)
+      expect(docCalls).toEqual([move])
+    })
+  )
+
+  it.effect("asks where to move a doc instead of moving it to the top", () =>
+    Effect.gen(function* () {
+      const result = yield* callDocs("move_doc", { id: "personal" })
+      expect(result.text).toContain("Say where to move the doc")
+      expect(docCalls).toEqual([])
+    })
+  )
+})
+
 describe("MCP handlers → update_doc", () => {
   it.effect("refuses edits that would make a doc too big", () =>
     Effect.gen(function* () {
@@ -328,7 +549,7 @@ describe("MCP handlers → update_doc", () => {
           register(runtime).get("update_doc")!({
             orgSlug: "acme",
             projectSlug: "demo",
-            id: "abcd1234",
+            id: "demo0000",
             edits: [{ kind: "append", text: "One line too many." }]
           })
         )
@@ -339,7 +560,7 @@ describe("MCP handlers → update_doc", () => {
     }).pipe(
       Effect.provide(
         Layer.merge(
-          TestLayer,
+          DocsLayer,
           Layer.mock(DocRooms.DocRooms, {
             edit: (_project, _id, change) =>
               Effect.asVoid(change(Effect.succeed("a".repeat(5 * 1024 * 1024))))

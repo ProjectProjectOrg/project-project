@@ -37,7 +37,8 @@ import * as decoding from "lib0/decoding"
 import * as encoding from "lib0/encoding"
 
 import type * as Markdown from "../../markdown/Markdown"
-import { Docs, type DocBody, type DocProject } from "../Docs"
+import { Docs, type DocBody } from "../Docs"
+import type { DocOrg, DocSpace } from "../docSpace"
 
 const FLUSH_MS = 1000
 const FLUSH_RETRY_MS = 2000
@@ -92,7 +93,7 @@ type Session = {
 
 type Room = {
   readonly key: string
-  readonly project: DocProject
+  readonly org: DocOrg
   readonly id: DocId
   readonly doc: Y.Doc
   readonly awareness: awarenessProtocol.Awareness
@@ -123,7 +124,7 @@ const controlFrame = (message: ServerControl) =>
     encoding.writeVarString(encoder, encodeServerControl(message))
   )
 
-const roomKey = (project: DocProject, id: DocId) => `${project.projectId}/${id}`
+const roomKey = (org: DocOrg, id: DocId) => `${org.organizationId}/${id}`
 
 const snapshotOf = (
   doc: Y.Doc,
@@ -196,7 +197,7 @@ export class DocRooms extends Context.Service<
   DocRooms,
   Readonly<{
     join: (
-      project: DocProject,
+      space: DocSpace,
       id: DocId,
       member: RoomMember,
       connection: RoomConnection
@@ -208,11 +209,11 @@ export class DocRooms extends Context.Service<
       NotFound | Markdown.MarkdownError
     >
     snapshot: (
-      project: DocProject,
+      space: DocSpace,
       id: DocId
     ) => Effect.Effect<DocRoomSnapshot | null, Markdown.MarkdownError>
     edit: <E>(
-      project: DocProject,
+      space: DocSpace,
       id: DocId,
       change: (saved: Effect.Effect<string>) => Effect.Effect<string, E>,
       author: string
@@ -275,7 +276,7 @@ const make = Effect.gen(function* () {
       })
       .where(
         and(
-          eq(docRoom.projectId, room.project.projectId),
+          eq(docRoom.organizationId, room.org.organizationId),
           eq(docRoom.docId, room.id),
           eq(docRoom.version, room.version)
         )
@@ -288,7 +289,7 @@ const make = Effect.gen(function* () {
   })
 
   const takeInFile = Effect.fn("DocRooms.takeInFile")(function* (room: Room) {
-    const body = yield* docs.readBody(room.project, room.id)
+    const body = yield* docs.readBody(room.org, room.id)
     if (body.fileHash !== room.fileHash) {
       yield* applyMarkdown(room, body.content, "file")
       room.fileHash = body.fileHash
@@ -329,7 +330,7 @@ const make = Effect.gen(function* () {
     const markdown = yield* editor.read(state)
     if (markdown !== body.content)
       room.fileHash = (yield* docs.writeBody(
-        room.project,
+        room.org,
         room.id,
         markdown
       )).fileHash
@@ -410,17 +411,20 @@ const make = Effect.gen(function* () {
     )
   }
 
-  const storedRoom = (project: DocProject, id: DocId) =>
+  const storedRoom = (org: DocOrg, id: DocId) =>
     db
       .select()
       .from(docRoom)
       .where(
-        and(eq(docRoom.projectId, project.projectId), eq(docRoom.docId, id))
+        and(
+          eq(docRoom.organizationId, org.organizationId),
+          eq(docRoom.docId, id)
+        )
       )
       .pipe(Effect.orDie)
 
   const seedRoom = Effect.fn("DocRooms.seedRoom")(function* (
-    project: DocProject,
+    org: DocOrg,
     id: DocId,
     body: Readonly<{ content: string; fileHash: string }>
   ) {
@@ -429,7 +433,7 @@ const make = Effect.gen(function* () {
     const inserted = yield* db
       .insert(docRoom)
       .values({
-        projectId: project.projectId,
+        organizationId: org.organizationId,
         docId: id,
         state,
         incarnation,
@@ -442,7 +446,7 @@ const make = Effect.gen(function* () {
       .pipe(Effect.orDie)
     // Another server seeded it first: serve theirs, so there's one room.
     if (inserted.length === 0) {
-      const [row] = yield* storedRoom(project, id)
+      const [row] = yield* storedRoom(org, id)
       if (row !== undefined) return fromRow(row, body)
     }
     return {
@@ -479,7 +483,7 @@ const make = Effect.gen(function* () {
       })
       .where(
         and(
-          eq(docRoom.projectId, row.projectId),
+          eq(docRoom.organizationId, row.organizationId),
           eq(docRoom.docId, row.docId),
           eq(docRoom.version, row.version)
         )
@@ -489,30 +493,27 @@ const make = Effect.gen(function* () {
     return checked ?? row
   })
 
-  const load = Effect.fn("DocRooms.load")(function* (
-    project: DocProject,
-    id: DocId
-  ) {
-    const body = yield* docs.readBody(project, id)
-    const [row] = yield* storedRoom(project, id)
-    if (row === undefined) return yield* seedRoom(project, id, body)
+  const load = Effect.fn("DocRooms.load")(function* (org: DocOrg, id: DocId) {
+    const body = yield* docs.readBody(org, id)
+    const [row] = yield* storedRoom(org, id)
+    if (row === undefined) return yield* seedRoom(org, id, body)
     return fromRow(yield* withoutHistory(row, body), body)
   })
 
-  const open = (project: DocProject, id: DocId) =>
+  const open = (org: DocOrg, id: DocId) =>
     opening.withPermits(1)(
       Effect.gen(function* () {
-        const key = roomKey(project, id)
+        const key = roomKey(org, id)
         const existing = rooms.get(key)
         if (existing !== undefined) {
           existing.holds++
           return existing
         }
-        const loaded = yield* load(project, id)
+        const loaded = yield* load(org, id)
         const doc = createYDoc(loaded.state)
         const room: Room = {
           key,
-          project,
+          org,
           id,
           doc,
           awareness: new awarenessProtocol.Awareness(doc),
@@ -660,7 +661,7 @@ const make = Effect.gen(function* () {
     yield* db
       .insert(docRoomRecord)
       .values({
-        projectId: room.project.projectId,
+        organizationId: room.org.organizationId,
         docId: room.id,
         userId: session.member.userId,
         generation: null,
@@ -669,7 +670,7 @@ const make = Effect.gen(function* () {
       })
       .pipe(Effect.orDie)
     const own = and(
-      eq(docRoomRecord.projectId, room.project.projectId),
+      eq(docRoomRecord.organizationId, room.org.organizationId),
       eq(docRoomRecord.docId, room.id),
       eq(docRoomRecord.userId, session.member.userId)
     )
@@ -796,12 +797,13 @@ const make = Effect.gen(function* () {
     )
 
   const join = Effect.fn("DocRooms.join")(function* (
-    project: DocProject,
+    space: DocSpace,
     id: DocId,
     member: RoomMember,
     connection: RoomConnection
   ) {
-    const room = yield* open(project, id)
+    yield* docs.ensureIn(space, id)
+    const room = yield* open(space, id)
     const session: Session = {
       member,
       connection,
@@ -825,8 +827,8 @@ const make = Effect.gen(function* () {
     }
   })
 
-  const liveSnapshot = (project: DocProject, id: DocId) => {
-    const live = rooms.get(roomKey(project, id))
+  const liveSnapshot = (org: DocOrg, id: DocId) => {
+    const live = rooms.get(roomKey(org, id))
     return live !== undefined && !live.closed
       ? snapshotOf(
           live.doc,
@@ -841,7 +843,7 @@ const make = Effect.gen(function* () {
   // matches the file's body (rooms saved before the hash covered only the
   // body, or a change outside the body): take the new hash and serve it.
   const storedFor = Effect.fn("DocRooms.storedFor")(function* (
-    project: DocProject,
+    org: DocOrg,
     id: DocId,
     row: Readonly<{
       state: Uint8Array
@@ -858,7 +860,7 @@ const make = Effect.gen(function* () {
         .set({ fileHash: body.fileHash })
         .where(
           and(
-            eq(docRoom.projectId, project.projectId),
+            eq(docRoom.organizationId, org.organizationId),
             eq(docRoom.docId, id),
             eq(docRoom.fileHash, row.fileHash)
           )
@@ -869,37 +871,42 @@ const make = Effect.gen(function* () {
   })
 
   const snapshot = Effect.fn("DocRooms.snapshot")(function* (
-    project: DocProject,
+    space: DocSpace,
     id: DocId
   ) {
-    const live = liveSnapshot(project, id)
+    const isHere = yield* docs.ensureIn(space, id).pipe(
+      Effect.as(true),
+      Effect.catchTag("NotFound", () => Effect.succeed(false))
+    )
+    if (!isHere) return null
+    const live = liveSnapshot(space, id)
     if (live !== undefined) return live
-    const [existing] = yield* storedRoom(project, id)
+    const [existing] = yield* storedRoom(space, id)
     if (existing !== undefined) {
       const body = yield* docs
-        .readBody(project, id)
+        .readBody(space, id)
         .pipe(Effect.catchTag("NotFound", () => Effect.succeed(null)))
       if (body === null) return null
       if (!hasOutgrown(existing, body, yield* Clock.currentTimeMillis))
-        return yield* storedFor(project, id, existing, body)
+        return yield* storedFor(space, id, existing, body)
     }
     return yield* opening.withPermits(1)(
       Effect.gen(function* () {
-        const reopened = liveSnapshot(project, id)
+        const reopened = liveSnapshot(space, id)
         if (reopened !== undefined) return reopened
         const body = yield* docs
-          .readBody(project, id)
+          .readBody(space, id)
           .pipe(Effect.catchTag("NotFound", () => Effect.succeed(null)))
         if (body === null) return null
-        const [row] = yield* storedRoom(project, id)
+        const [row] = yield* storedRoom(space, id)
         if (row !== undefined)
           return yield* storedFor(
-            project,
+            space,
             id,
             yield* withoutHistory(row, body),
             body
           )
-        const seeded = yield* seedRoom(project, id, body)
+        const seeded = yield* seedRoom(space, id, body)
         return storedSnapshot(
           seeded.state,
           seeded.incarnation,
@@ -910,13 +917,14 @@ const make = Effect.gen(function* () {
   })
 
   const edit = <E>(
-    project: DocProject,
+    space: DocSpace,
     id: DocId,
     change: (saved: Effect.Effect<string>) => Effect.Effect<string, E>,
     author: string
   ) =>
     Effect.gen(function* () {
-      const room = yield* open(project, id)
+      yield* docs.ensureIn(space, id)
+      const room = yield* open(space, id)
       yield* Effect.gen(function* () {
         yield* room.lock.withPermits(1)(
           Effect.flatMap(

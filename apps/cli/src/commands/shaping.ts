@@ -1,4 +1,5 @@
 import {
+  DocSpaceKind,
   GroupKind,
   NATURAL_SORT_DIR,
   SortDir,
@@ -9,10 +10,22 @@ import { Flag } from "effect/cli"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 
+import {
+  presentDoc,
+  presentDocHits,
+  presentDocSpaces,
+  presentDocTree
+} from "../output/docs"
+import type { ProjectUse } from "./context"
+
+type Raw = Readonly<Record<string, unknown>>
+
 export type Shaping = Readonly<{
-  hides: ReadonlyArray<string>
-  flags: Readonly<Record<string, Flag.Flag<unknown>>>
-  build: (raw: Readonly<Record<string, unknown>>) => Record<string, unknown>
+  hides?: ReadonlyArray<string>
+  flags?: Readonly<Record<string, Flag.Flag<unknown>>>
+  build?: (raw: Raw) => Record<string, unknown>
+  project?: (raw: Raw) => ProjectUse
+  present?: (result: unknown) => unknown
 }>
 
 const sortFlag = Flag.String("sort").pipe(
@@ -56,10 +69,38 @@ export const groupFilter = (
   return Object.keys(filter).length === 0 ? {} : { filter }
 }
 
-const given = (raw: Readonly<Record<string, unknown>>, name: string) => {
+const given = (raw: Raw, name: string) => {
   const value = raw[name]
   return Option.isOption(value) ? value : Option.fromNullishOr(value)
 }
+
+const docsSpaceFlag = Flag.Literals("space", [
+  "all",
+  ...DocSpaceKind.literals
+]).pipe(
+  Flag.withDescription(
+    "Docs in your `personal` space, the org's `general` space, every `project`, or `all` of them. Defaults to your default project, or to `all` without one."
+  ),
+  Flag.optional
+)
+
+const docsFilter = {
+  hides: ["space"],
+  flags: { space: docsSpaceFlag },
+  build: (raw) =>
+    Option.match(
+      Option.filter(given(raw, "space"), (space) => space !== "all"),
+      { onNone: () => ({}), onSome: (space) => ({ space }) }
+    ),
+  project: (raw) => ({
+    from: Option.isSome(given(raw, "space")) ? "flag" : "configured"
+  })
+} satisfies Shaping
+
+const byDocId = {
+  project: () => ({ from: "flag" }),
+  present: presentDoc
+} satisfies Shaping
 
 export const shapings: Partial<Readonly<Record<ToolName, Shaping>>> = {
   list_tickets: {
@@ -81,5 +122,22 @@ export const shapings: Partial<Readonly<Record<ToolName, Shaping>>> = {
         Option.filter(given(raw, "active"), Predicate.isBoolean)
       )
     }
+  },
+  list_doc_spaces: { present: presentDocSpaces },
+  list_docs: { ...docsFilter, present: presentDocTree },
+  search_docs: { ...docsFilter, present: presentDocHits },
+  get_doc: byDocId,
+  update_doc: byDocId,
+  move_doc: byDocId,
+  create_doc: {
+    project: (raw) =>
+      Option.getOrElse(given(raw, "space"), () => "project") === "project"
+        ? {
+            from: "anywhere",
+            otherwise:
+              "\n\nFor a doc outside projects, pass --space personal or --space general."
+          }
+        : { from: "flag" },
+    present: presentDoc
   }
 }

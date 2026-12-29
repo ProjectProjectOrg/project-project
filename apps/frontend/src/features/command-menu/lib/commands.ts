@@ -15,8 +15,10 @@ import type * as Atom from "effect/reactivity/Atom"
 import type { AtomRegistry } from "effect/reactivity/AtomRegistry"
 import type { ReactNode } from "react"
 
+import type { DocSearch } from "@/features/docs/lib/docLink"
 import type { TicketPermissions } from "@/features/tickets/lib/ticketPermissions"
 import type { TicketNavigationSearch } from "@/features/tickets/lib/ticketSearch"
+import type { parseSearch } from "@/lib/searchParams"
 
 import type {
   CommandPage,
@@ -80,7 +82,10 @@ export type CommandEnv = Readonly<{
     atom: Atom.Writable<AsyncResult.AsyncResult<unknown, unknown>, W>,
     value: W
   ) => void
-  navigate: (to: string, search?: TicketNavigationSearch) => void
+  navigate: (
+    to: string,
+    search?: TicketNavigationSearch | DocSearch | ReturnType<typeof parseSearch>
+  ) => void
   copy: (text: string) => void
   open: (page: CommandPage, from?: ReturnPoint) => void
   actOn: (ticket: TicketContext, from: ReturnPoint) => void

@@ -16,11 +16,10 @@ import { requestSession } from "../http/requestSession"
 import { LIVE_STREAM_REVALIDATE } from "../tickets/liveStream"
 import { TicketEvents } from "../tickets/TicketEvents"
 
-export const DOC_ROOM_PATH = "/api/orgs/:orgSlug/projects/:slug/docs/:id/room"
+export const DOC_ROOM_PATH = "/api/orgs/:orgSlug/docs/:id/room"
 export const DOC_ROOM_BACKLOG_BYTES = 16 * 1024 * 1024
 
-const ROOM_URL =
-  /^\/api\/orgs\/([^/]+)\/projects\/([^/]+)\/docs\/([^/]+)\/room$/u
+const ROOM_URL = /^\/api\/orgs\/(?<org>[^/]+)\/docs\/(?<id>[^/]+)\/room$/u
 
 const decodeDocId = Schema.decodeUnknownOption(DocId)
 
@@ -38,9 +37,9 @@ type Outgoing = Uint8Array | Socket.CloseEvent
 export const docRoomRoute = Effect.gen(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest
   const match = ROOM_URL.exec(new URL(request.url, "http://localhost").pathname)
-  const id = decodeDocId(match?.[3])
+  const id = decodeDocId(match?.groups?.id)
   if (match === null || Option.isNone(id)) return refuse(404)
-  const [, orgSlug = "", slug = ""] = match.map(decodeURIComponent)
+  const orgSlug = decodeURIComponent(match.groups?.org ?? "")
 
   const auth = yield* BetterAuth.BetterAuth
   const currentSession = requestSession(request, { revalidate: true }).pipe(
@@ -51,15 +50,13 @@ export const docRoomRoute = Effect.gen(function* () {
 
   const { viewer } = session
   const access = yield* Access.Access
-  const currentScope = access.project(orgSlug, slug).pipe(
+  const currentAccess = access.doc(orgSlug, id.value).pipe(
     Effect.provideService(CurrentUser, viewer),
     Effect.orElseSucceed(() => null)
   )
-  const scope = yield* currentScope
-  if (scope === null || !scope.permissions.can({ docs: ["read"] }))
-    return refuse(404)
-
-  const canWrite = scope.permissions.can({ docs: ["write"] })
+  const found = yield* currentAccess
+  if (found === null) return refuse(404)
+  const { space, canWrite } = found
 
   const events = yield* TicketEvents
   if (!(yield* events.reserve(`docs/${viewer.id}`))) return refuse(429)
@@ -74,15 +71,9 @@ export const docRoomRoute = Effect.gen(function* () {
     )
   )
   const stillAllowed = yield* events.revalidating(
-    ["docs", session.id, scope.projectId, canWrite].join("/"),
+    ["docs", session.id, space.organizationId, id.value, canWrite].join("/"),
     stillTrue(
-      Effect.map(
-        currentScope,
-        (current) =>
-          current?.projectId === scope.projectId &&
-          current.permissions.can({ docs: ["read"] }) &&
-          current.permissions.can({ docs: ["write"] }) === canWrite
-      )
+      Effect.map(currentAccess, (current) => current?.canWrite === canWrite)
     )
   )
   const authorized = Effect.gen(function* () {
@@ -101,11 +92,7 @@ export const docRoomRoute = Effect.gen(function* () {
   )
 
   const member = yield* rooms.join(
-    {
-      orgSlug: scope.orgSlug,
-      slug: scope.slug,
-      projectId: scope.projectId
-    },
+    space,
     id.value,
     { userId: viewer.id, canWrite },
     {

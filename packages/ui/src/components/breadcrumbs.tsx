@@ -33,6 +33,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip"
  *     <BreadcrumbItem key="project" label={project.name} render={<Link … />} />
  *   </Breadcrumbs>
  *
+ * The chevron sits inside the crumb it follows, so crumbs lie flush and the
+ * highlight glides between them without a gap. A crumb whose `render` opens a
+ * popup has no second chevron: its own turns down.
+ *
  * The trail is one contained thing that animates its own changes. A crumb
  * that stays (same key) and changes its text rolls through TextSwap: moving
  * between projects keeps the project crumb and swaps its name. A crumb that
@@ -45,6 +49,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip"
 type Position = Readonly<{
   index: number
   isLast: boolean
+  // At its full width: not opening or closing.
+  open: boolean
   // Unset while the crumb leaves: it takes no hover.
   register: UseFluidHoverReturn["registerItem"] | undefined
 }>
@@ -54,6 +60,8 @@ const PositionContext = createContext<Position | null>(null)
 type BreadcrumbsProps = Readonly<{
   // The nav's accessible name ("Breadcrumb").
   label: string
+  // The crumb a phone shows beside the page. Its parent when left out.
+  phoneKey?: string
   children: ReactNode
   className?: string
 }>
@@ -65,6 +73,9 @@ type Entry = Readonly<{
   element: ReactElement
   index: number
   isLast: boolean
+  // Shown on a phone too. A leaving crumb keeps it, so one that was hidden
+  // there doesn't flash past on its way out.
+  onPhone: boolean
   // The live crumb this one sat in front of when it left; it stays in front
   // of it while it shrinks, or goes last when nothing followed it.
   before: string | null
@@ -103,24 +114,36 @@ function arrange(live: ReadonlyArray<Entry>, leaving: ReadonlyArray<Entry>) {
   return out
 }
 
-function Breadcrumbs({ label, children, className }: BreadcrumbsProps) {
+function Breadcrumbs({
+  label,
+  phoneKey,
+  children,
+  className
+}: BreadcrumbsProps) {
   const reduce = useReducedMotion() ?? false
   const trailRef = useRef<HTMLDivElement>(null)
   const hover = useFluidHover(trailRef, { axis: "x" })
   const elements = Children.toArray(children).filter(isValidElement)
+  const last = elements.length - 1
+  const named = elements.findIndex(
+    (element, index) => keyOf(element, index) === phoneKey
+  )
+  const besidePage = named === -1 ? last - 1 : named
   const live: ReadonlyArray<Entry> = elements.map((element, index) => ({
     key: keyOf(element, index),
     element,
     index,
-    isLast: index === elements.length - 1,
+    isLast: index === last,
+    onPhone: index === last || index === besidePage,
     before: null
   }))
 
   // Presence by hand, not AnimatePresence: a leaving crumb has to stay in the
   // flow (to shrink its width, as the enter grows it) and in a place we pick.
   const [shown, setShown] = useState<ReadonlyArray<Entry>>(live)
-  // The crumbs the trail mounts with appear as they are; later ones animate.
-  const [first, setFirst] = useState<ReadonlySet<string>>(
+  // The crumbs that are fully open: the ones the trail mounts with, which
+  // appear as they are, and later ones once their width has opened.
+  const [open, setOpen] = useState<ReadonlySet<string>>(
     () => new Set(live.map((entry) => entry.key))
   )
   const [leaving, setLeaving] = useState<ReadonlyArray<Entry>>([])
@@ -137,7 +160,7 @@ function Breadcrumbs({ label, children, className }: BreadcrumbsProps) {
     setShown(live)
     // A crumb that left and comes back has to animate in again.
     if (gone.length > 0)
-      setFirst((current) => {
+      setOpen((current) => {
         const next = new Set(current)
         for (const entry of gone) next.delete(entry.key)
         return next
@@ -155,12 +178,8 @@ function Breadcrumbs({ label, children, className }: BreadcrumbsProps) {
       aria-label={label}
       data-slot="breadcrumbs"
       className={cn(
-        // Crumbs keep their full text: a trail is short, and TextSwap can't
-        // truncate (its letters wrap once squeezed). Only a trail wider than
-        // the page is clipped, a few px out so focus rings still show. Phones
-        // show the page and its parent, and fade out long names; the parent
-        // keeps to its share, so the page's own name always shows.
-        "-ml-2 flex min-w-0 overflow-clip text-body text-muted-foreground [overflow-clip-margin:4px] max-lg:ml-0 max-lg:mask-r-from-[calc(100%-1.5rem)]",
+        // Clipped a few px out, so focus rings still show.
+        "-ml-2 flex min-w-0 overflow-clip text-body text-muted-foreground [overflow-clip-margin:4px] max-lg:ml-0",
         className
       )}
     >
@@ -171,7 +190,7 @@ function Breadcrumbs({ label, children, className }: BreadcrumbsProps) {
         onMouseMove={hover.handlers.onMouseMove}
         onMouseLeave={hover.handlers.onMouseLeave}
         onClick={hover.handlers.onClick}
-        className="relative flex items-center"
+        className="relative flex min-w-0 items-center"
       >
         <FluidHoverHighlight hover={hover} className="rounded-md" />
         {arrange(live, leaving).map((entry) => (
@@ -181,7 +200,7 @@ function Breadcrumbs({ label, children, className }: BreadcrumbsProps) {
             // open and close, and a measured jump (the page scrolling to the
             // top on navigation) would fly them in from far away.
             initial={
-              first.has(entry.key) ? false : reduce ? fadeOnly.hidden : hidden
+              open.has(entry.key) ? false : reduce ? fadeOnly.hidden : hidden
             }
             animate={
               entry.leaving
@@ -194,18 +213,33 @@ function Breadcrumbs({ label, children, className }: BreadcrumbsProps) {
             }
             onAnimationComplete={() => {
               if (entry.leaving) drop(entry.key)
+              else if (!open.has(entry.key))
+                setOpen((current) => new Set(current).add(entry.key))
             }}
             inert={entry.leaving || undefined}
             // Clips the crumb while its width opens or closes; the margin
             // keeps a focus ring visible once it's open.
             className={cn(
-              "flex shrink-0 items-center overflow-clip [overflow-clip-margin:4px]",
-              entry.index < live.length - 2 && "max-lg:hidden"
+              "flex min-w-0 shrink items-center overflow-clip [overflow-clip-margin:4px] has-[[data-short]]:shrink-0",
+              // The page gives way first, down to 6rem; only then do the
+              // links. A short name never does. The factor is this large so
+              // the links don't lose even part of a pixel before that, which
+              // would cut them short.
+              entry.isLast && !entry.leaving && "shrink-[100000]",
+              // Only once it's open, and only on a long name: a minimum
+              // would hold the width while it opens, and pad a short name
+              // until it turns into a link.
+              entry.isLast &&
+                !entry.leaving &&
+                open.has(entry.key) &&
+                "min-w-24 has-[[data-short]]:min-w-0",
+              !entry.onPhone && "max-lg:hidden"
             )}
           >
             <Slot
               index={entry.index}
               isLast={entry.isLast}
+              open={!entry.leaving && open.has(entry.key)}
               register={entry.leaving ? undefined : hover.registerItem}
             >
               {/* Re-keyed to the crumb's identity, so the caller's own key
@@ -222,12 +256,13 @@ function Breadcrumbs({ label, children, className }: BreadcrumbsProps) {
 function Slot({
   index,
   isLast,
+  open,
   register,
   children
 }: Position & Readonly<{ children: ReactNode }>) {
   const value = useMemo(
-    () => ({ index, isLast, register }),
-    [index, isLast, register]
+    () => ({ index, isLast, open, register }),
+    [index, isLast, open, register]
   )
   return <PositionContext value={value}>{children}</PositionContext>
 }
@@ -245,8 +280,8 @@ type BreadcrumbItemProps = Readonly<{
   // The full name of a crumb that shows less (a parent ticket's title next
   // to its key): a tooltip under the crumb, and part of its accessible name.
   detail?: string
-  // The link to render (a router Link). The last crumb is the current page
-  // and never links.
+  // The link to render (a router Link), or a popup's trigger. The last crumb
+  // is the current page and never links.
   render?: useRender.RenderProp
   animate?: boolean
 }>
@@ -263,8 +298,11 @@ function BreadcrumbItem({
   const position = use(PositionContext)
   const index = position?.index ?? 0
   const isLast = position?.isLast ?? true
+  const open = position?.open ?? true
   const linked = !isLast && render !== undefined
   const ref = useRef<HTMLSpanElement>(null)
+  const [cut, setCut] = useState(false)
+  const measure = () => setCut(isCut(ref.current))
   useRegisterFluidHoverItem(linked ? position?.register : undefined, index, ref)
 
   // The last name this crumb showed. While it reloads, that name stays
@@ -278,7 +316,7 @@ function BreadcrumbItem({
   const empty = loading && shownLabel === null
 
   const text = (
-    <span className="flex shrink-0 items-baseline">
+    <span className="flex min-w-0 items-baseline">
       {/* Always mounted, so a prefix that comes or goes rolls in or out. */}
       <TextSwap
         animate={animate}
@@ -295,6 +333,7 @@ function BreadcrumbItem({
         <TextSwap
           key={shownLabel === null ? "empty" : "named"}
           animate={animate}
+          truncate
         >
           {shownLabel ?? ""}
         </TextSwap>
@@ -304,77 +343,83 @@ function BreadcrumbItem({
 
   // The crumb is one stable element whether it links or not, so its text
   // keeps animating when it turns from a link into the page and back. A link
-  // lies over it (`render`, filling the crumb) and carries the name.
-  const overlay = linked || detail !== undefined
-  const name = [prefix, label, detail].filter(Boolean).join(" ")
-  const overlayProps = {
-    "aria-label": name,
-    className:
-      "focus-ring absolute inset-0 z-10 rounded-md outline-offset-0 [corner-shape:inherit]"
-  }
-  const link = !overlay ? null : detail === undefined ? (
-    <Crumb render={render} {...overlayProps} />
-  ) : (
-    <Tooltip>
-      <TooltipTrigger render={linked ? render : <span />} {...overlayProps} />
-      <TooltipContent side="bottom">{detail}</TooltipContent>
-    </Tooltip>
-  )
+  // lies over it (`render`, filling the crumb) and carries the name. A name
+  // that is cut short shows in full in a tooltip under the crumb.
+  const ownName = linked || detail !== undefined
+  const link =
+    ownName || cut ? (
+      <Tooltip>
+        <TooltipTrigger
+          render={linked ? render : <span />}
+          aria-label={
+            ownName
+              ? [prefix, label, detail].filter(Boolean).join(" ")
+              : undefined
+          }
+          aria-hidden={!ownName || undefined}
+          className="focus-ring absolute inset-0 z-10 rounded-md outline-offset-0 [corner-shape:inherit]"
+        />
+        <TooltipContent side="bottom">
+          {detail ?? (cut ? shownLabel : "")}
+        </TooltipContent>
+      </Tooltip>
+    ) : null
 
   return (
-    <>
+    <span
+      ref={ref}
+      data-slot="breadcrumb-item"
+      data-short={(shownLabel ?? "").length <= SHORT_NAME || undefined}
+      aria-current={isLast ? "page" : undefined}
+      onPointerEnter={measure}
+      onFocus={measure}
+      className={cn(
+        "group/crumb relative z-10 flex h-7 items-center rounded-md pl-2 transition-[color,scale,padding] duration-150",
+        // While its width opens or closes the crumb keeps its own size and
+        // is clipped, so the name is uncovered, not shortened to fit.
+        open ? "min-w-0" : "shrink-0",
+        isLast ? "pr-2 text-foreground" : "max-w-48 pr-1.5 max-lg:max-w-36",
+        linked &&
+          "hover:text-foreground hover:duration-0 has-[>:last-child:active]:scale-[0.97] has-[>[aria-haspopup][aria-expanded=true]]:text-foreground"
+      )}
+    >
+      {/* While a crumb loads, its last name (if any) stays in place under
+          the skeleton, so its width holds. The first name to arrive eases
+          the crumb from the skeleton's width to its own (interpolate-size;
+          browsers without it jump) and fades in. */}
       <span
-        ref={ref}
-        data-slot="breadcrumb-item"
-        aria-current={isLast ? "page" : undefined}
-        className={cn(
-          "relative z-10 flex h-7 shrink-0 items-center rounded-md px-2 transition-[color,scale] duration-150",
-          isLast
-            ? "text-foreground"
-            : "max-lg:max-w-36 max-lg:overflow-clip max-lg:mask-r-from-[calc(100%-0.5rem)]",
-          linked &&
-            "hover:text-foreground hover:duration-0 has-[>:last-child:active]:scale-[0.97]"
-        )}
+        aria-hidden={ownName || loading || undefined}
+        className="relative flex min-w-0 overflow-clip transition-[width] duration-260 ease-standard [interpolate-size:allow-keywords]"
+        style={{ width: empty ? loadingWidth : "auto" }}
       >
-        {/* While a crumb loads, its last name (if any) stays in place under
-            the skeleton, so its width holds. The first name to arrive eases
-            the crumb from the skeleton's width to its own (interpolate-size;
-            browsers without it jump) and fades in. */}
         <span
-          aria-hidden={overlay || loading || undefined}
-          className="relative flex shrink-0 overflow-clip transition-[width] duration-260 ease-standard [interpolate-size:allow-keywords]"
-          style={{ width: empty ? loadingWidth : "auto" }}
+          className={cn(
+            "flex min-w-0 transition-opacity duration-150",
+            loading ? "opacity-0" : "opacity-100"
+          )}
+        >
+          {text}
+        </span>
+        {/* The fade sits on a wrapper: the skeleton's own pulse animates
+            its opacity and would override a fade on it. */}
+        <span
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 transition-opacity duration-150",
+            loading ? "opacity-100" : "opacity-0"
+          )}
         >
           <span
             className={cn(
-              "flex shrink-0 transition-opacity duration-150",
-              loading ? "opacity-0" : "opacity-100"
+              "block h-4 skeleton rounded bg-muted/60",
+              !loading && "[animation-play-state:paused]"
             )}
-          >
-            {text}
-          </span>
-          {/* The fade sits on a wrapper: the skeleton's own pulse animates
-              its opacity and would override a fade on it. */}
-          <span
-            aria-hidden
-            className={cn(
-              "pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 transition-opacity duration-150",
-              loading ? "opacity-100" : "opacity-0"
-            )}
-          >
-            <span
-              className={cn(
-                "block h-4 skeleton rounded bg-muted/60",
-                !loading && "[animation-play-state:paused]"
-              )}
-            />
-          </span>
+          />
         </span>
-        {loading && loadingLabel !== undefined ? (
-          <span className="sr-only">{loadingLabel}</span>
-        ) : null}
-        {link}
       </span>
+      {loading && loadingLabel !== undefined ? (
+        <span className="sr-only">{loadingLabel}</span>
+      ) : null}
       {/* The chevron after a crumb belongs to it, so it stays put while the
           crumbs after it swap, and only opens or closes as the crumb stops
           or starts being the last. */}
@@ -382,28 +427,36 @@ function BreadcrumbItem({
         aria-hidden
         className={cn(
           "flex shrink-0 overflow-clip transition-[width,opacity] duration-260 ease-standard motion-reduce:transition-opacity",
-          isLast ? "w-0 opacity-0" : "w-3.5 opacity-100"
+          isLast ? "w-0 opacity-0" : "w-5 opacity-100"
         )}
       >
         <ChevronRight
           strokeWidth={1.75}
-          className="size-3.5 shrink-0 text-muted-foreground"
+          className={cn(
+            "ml-1.5 size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 ease-out motion-reduce:transition-none",
+            linked && OPENS_DOWN
+          )}
         />
       </span>
-    </>
+      {link}
+    </span>
   )
 }
 
-function Crumb({
-  render,
-  ...props
-}: Readonly<{
-  render: useRender.RenderProp | undefined
-  className: string
-  "aria-label": string
-}>) {
-  return useRender({ defaultTagName: "span", render, props })
-}
+// A name this short (in letters) says nothing once it's cut.
+const SHORT_NAME = 12
+
+// A crumb that opens a popup turns its chevron down on hover, on keyboard
+// focus and while open. Touch has no hover to say so, so there it always is.
+// Read from aria-haspopup, which every popup trigger sets.
+const OPENS_DOWN =
+  "group-[[data-fluid-hover-active]:has(>[aria-haspopup])]/crumb:rotate-90 group-has-[>[aria-haspopup]:focus-visible]/crumb:rotate-90 group-has-[>[aria-haspopup][aria-expanded=true]]/crumb:rotate-90 pointer-coarse:group-has-[>[aria-haspopup]]/crumb:rotate-90"
+
+// Read as the pointer or focus arrives, before the tooltip could show.
+const isCut = (crumb: HTMLElement | null) =>
+  [...(crumb?.querySelectorAll("[data-slot=text-swap-label]") ?? [])].some(
+    (label) => label.scrollWidth > label.clientWidth
+  )
 
 export { BreadcrumbItem, Breadcrumbs }
 export type { BreadcrumbItemProps, BreadcrumbsProps }

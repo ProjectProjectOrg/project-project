@@ -584,7 +584,7 @@ describe.skipIf(!databaseUrl)("published project visibility", () => {
           )
           yield* Effect.promise(() =>
             pool.query(
-              "INSERT INTO attachment_reference (attachment_id, project_id, holder_kind, holder_id) VALUES ($1, $2, 'ticket', 'T-1'), ($1, $3, 'ticket', 'T-2')",
+              "INSERT INTO attachment_reference (attachment_id, project_id, holder_kind, holder_id, organization_id) VALUES ($1, $2, 'ticket', 'T-1', (SELECT organization_id FROM project_index WHERE id = $2)), ($1, $3, 'ticket', 'T-2', (SELECT organization_id FROM project_index WHERE id = $3))",
               [publishedAttachment, publishedId, hiddenId]
             )
           )

@@ -1,9 +1,12 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { ProjectPolicy } from "@pp/access/policies"
 import { DocId, type Doc } from "@pp/shared"
-import { MentionScopeProvider } from "@pp/ui/editor/mentions/scope"
+import {
+  MentionScopeProvider,
+  type MentionMember
+} from "@pp/ui/editor/mentions/scope"
 import type { AvatarSubject } from "@pp/ui/member-avatar"
-import { getRouteApi } from "@tanstack/react-router"
+import { getRouteApi, useRouter } from "@tanstack/react-router"
 import * as DateTime from "effect/DateTime"
 import * as Exit from "effect/Exit"
 import * as Match from "effect/Match"
@@ -11,15 +14,22 @@ import * as Option from "effect/Option"
 import * as Result from "effect/reactivity/AsyncResult"
 import * as Schema from "effect/Schema"
 import type { LexicalEditor } from "lexical"
-import { useMemo, useState, type ComponentProps } from "react"
+import { useEffect, useMemo, useState, type ComponentProps } from "react"
 
 import { BackButton } from "@/components/shell/BackButton"
 import { ErrorPage } from "@/components/shell/ErrorPage"
-import { NotFoundPage } from "@/components/shell/NotFoundPage"
 import { currentUserId } from "@/features/auth/atoms/auth"
-import { docFor, docRequest, docsRequest } from "@/features/docs/atoms/docs"
+import {
+  docsNotice,
+  orgDocFor,
+  orgDocRequest,
+  orgDocsRequest
+} from "@/features/docs/atoms/docs"
 import { DocRoomEditor } from "@/features/docs/components/DeferredDocRoomEditor"
+import { DocBranchPages } from "@/features/docs/components/DocBranchPages"
 import { DocContextMenu } from "@/features/docs/components/DocContextMenu"
+import { DocMoveItem } from "@/features/docs/components/DocMove"
+import { DocNotFound } from "@/features/docs/components/DocNotFound"
 import { DocOutline } from "@/features/docs/components/DocOutline"
 import {
   DocPinItems,
@@ -29,46 +39,52 @@ import { DocPresenceStack } from "@/features/docs/components/DocPresenceStack"
 import { DocProperties } from "@/features/docs/components/DocProperties"
 import { DocSubpages } from "@/features/docs/components/DocSubpages"
 import { DocTitle } from "@/features/docs/components/DocTitle"
+import { usePlacedDoc } from "@/features/docs/hooks/usePlacedDoc"
 import { docBeingCreated } from "@/features/docs/lib/createUntitledDoc"
+import { docLink, docPath } from "@/features/docs/lib/docLink"
+import { sameSpace } from "@/features/docs/lib/docSpaces"
 import { orgMembers, orgRequest } from "@/features/organizations/atoms/orgs"
 import { orgStorage, storageRequest } from "@/features/projects/atoms/storage"
-import {
-  useProject,
-  useProjectRoute
-} from "@/features/projects/hooks/useProject"
+import { ProjectScope } from "@/features/projects/components/ProjectLayout"
+import { useProject } from "@/features/projects/hooks/useProject"
+import { useProjectChanges } from "@/features/projects/hooks/useProjectChanges"
 import { createTicketInProject } from "@/features/tickets/atoms/createTicket"
 import { TicketPageShell } from "@/features/tickets/components/ticket-page/TicketPageShell"
+import { ticketKeyWidth } from "@/features/tickets/lib/ticketKeyWidth"
 import { useProjectActor } from "@/hooks/useActor"
 import { appHotkeys } from "@/lib/appHotkeys"
 import { m } from "@/paraglide/messages"
 
-const routeApi = getRouteApi("/_authed/orgs/$orgSlug/projects/$slug/docs/$id")
+const routeApi = getRouteApi("/_authed/orgs/$orgSlug/docs/$id")
 
 const decodeDocId = Schema.decodeUnknownOption(DocId)
 
 export function DocPage() {
-  const params = routeApi.useParams()
-  return Option.match(decodeDocId(params.id), {
+  const { orgSlug, id } = routeApi.useParams()
+  return Option.match(decodeDocId(id), {
     onNone: () => <DocNotFound />,
-    onSome: (id) => <LoadedDoc id={id} />
+    onSome: (docId) => <LoadedDoc orgSlug={orgSlug} id={docId} />
   })
 }
 
-function DocNotFound() {
-  return (
-    <NotFoundPage
-      contained
-      title={m.project_docs_not_found_title()}
-      body={m.project_docs_not_found_body()}
-    />
-  )
-}
-
-function LoadedDoc({ id }: Readonly<{ id: DocId }>) {
-  const { orgSlug, slug } = useProjectRoute()
-  const req = docRequest(orgSlug, slug, id)
-  const result = useAtomValue(docFor(req))
-  const refresh = useAtomRefresh(docFor(req))
+function LoadedDoc({ orgSlug, id }: Readonly<{ orgSlug: string; id: DocId }>) {
+  const atom = orgDocFor(orgDocRequest(orgSlug, id))
+  const result = useAtomValue(atom)
+  const refresh = useAtomRefresh(atom)
+  const router = useRouter()
+  const { space: loaded } = routeApi.useLoaderData()
+  const moved =
+    Result.isSuccess(result) &&
+    loaded !== null &&
+    !sameSpace(result.value.space, loaded)
+  // The editor starts from the room the route loaded, so a moved doc loads
+  // again before its page changes over to the new space.
+  useEffect(() => {
+    if (moved)
+      void router.invalidate({
+        filter: (match) => match.routeId === routeApi.id
+      })
+  }, [moved, router])
   const failed = (error: ComponentProps<typeof ErrorPage>["error"]) => (
     <ErrorPage
       contained
@@ -85,25 +101,46 @@ function LoadedDoc({ id }: Readonly<{ id: DocId }>) {
         Match.orElse(failed)
       ),
     onDefect: failed,
-    onSuccess: ({ value }) => <DocView key={value.id} doc={value} />
+    onSuccess: ({ value: doc }) => {
+      const space = loaded ?? doc.space
+      return space.kind === "project" ? (
+        <ProjectScope orgSlug={orgSlug} slug={space.projectSlug}>
+          {() => (
+            <ProjectDoc
+              key={doc.id}
+              orgSlug={orgSlug}
+              slug={space.projectSlug}
+              doc={doc}
+            />
+          )}
+        </ProjectScope>
+      ) : (
+        <DocView
+          key={doc.id}
+          orgSlug={orgSlug}
+          doc={doc}
+          upload={{ slug: "", docSpace: space.kind }}
+        />
+      )
+    }
   })
 }
 
-function DocView({ doc }: Readonly<{ doc: Doc }>) {
-  const { room } = routeApi.useLoaderData()
-  const { orgSlug, slug } = useProjectRoute()
+function ProjectDoc({
+  orgSlug,
+  slug,
+  doc
+}: Readonly<{ orgSlug: string; slug: string; doc: Doc }>) {
+  useProjectChanges(orgSlug, slug)
   const project = useProject()
-  const userId = useAtomValue(currentUserId)
   const actor = useProjectActor()
-  const canEdit = ProjectPolicy.canWriteDocs(actor)
   const createTicket = useAtomSet(createTicketInProject, {
     mode: "promiseExit"
   })
   const [ticketFailure, setTicketFailure] = useState<string | null>(null)
-  const pinFailure = useDocPinFailure(docsRequest(orgSlug, slug), doc.id)
   // A line of the doc becomes a ticket that says where it came from.
   const makeTicket =
-    canEdit && actor.call("tickets", "create")
+    ProjectPolicy.canWriteDocs(actor) && actor.call("tickets", "create")
       ? {
           shortcut: appHotkeys["docs.make-ticket"].defaultHotkey,
           create: async (title: string) => {
@@ -113,7 +150,7 @@ function DocView({ doc }: Readonly<{ doc: Doc }>) {
               payload: {
                 title,
                 body: m.project_docs_ticket_source({
-                  doc: `[${doc.title}](/orgs/${orgSlug}/projects/${slug}/docs/${doc.id})`
+                  doc: `[${doc.title}](${docPath(orgSlug, doc.id)})`
                 })
               }
             })
@@ -124,13 +161,57 @@ function DocView({ doc }: Readonly<{ doc: Doc }>) {
           }
         }
       : undefined
+  return (
+    <div
+      className="contents"
+      style={{ "--ticket-key-width": ticketKeyWidth(project) }}
+    >
+      <DocView
+        orgSlug={orgSlug}
+        doc={doc}
+        upload={{ slug }}
+        project={project}
+        makeTicket={makeTicket}
+        ticketFailure={ticketFailure}
+      />
+    </div>
+  )
+}
+
+const NO_MEMBERS: ReadonlyArray<MentionMember> = []
+
+function DocView({
+  orgSlug,
+  doc,
+  upload,
+  project,
+  makeTicket,
+  ticketFailure = null
+}: Readonly<{
+  orgSlug: string
+  doc: Doc
+  upload: Pick<
+    ComponentProps<typeof DocRoomEditor>["attachments"] & {},
+    "slug" | "docSpace"
+  >
+  project?: ReturnType<typeof useProject>
+  makeTicket?: ComponentProps<typeof DocRoomEditor>["makeTicket"]
+  ticketFailure?: string | null
+}>) {
+  const { room } = routeApi.useLoaderData()
+  const placed = usePlacedDoc(orgSlug, doc)
+  const from =
+    routeApi.useSearch({ select: (search) => search.project }) ?? null
+  const userId = useAtomValue(currentUserId)
+  const notice = useAtomValue(docsNotice(orgDocsRequest(orgSlug)))
+  const pinFailure = useDocPinFailure(orgSlug, doc.id)
   const [created] = useState(
     () => docBeingCreated(doc.id) ?? Promise.resolve(true)
   )
   const storageResult = useAtomValue(orgStorage(storageRequest(orgSlug)))
   const attachments = {
+    ...upload,
     orgSlug,
-    slug,
     ticketId: null,
     uploadsEnabled:
       Result.isSuccess(storageResult) && storageResult.value.status === "active"
@@ -152,17 +233,21 @@ function DocView({ doc }: Readonly<{ doc: Doc }>) {
             email,
             image
           }))
-        : project.members,
-    [orgPeople, project.members]
+        : (project?.members ?? NO_MEMBERS),
+    [orgPeople, project?.members]
   )
   return (
     <DocContextMenu
       items={
-        <DocPinItems
-          req={docsRequest(orgSlug, slug)}
-          id={doc.id}
-          title={doc.title}
-        />
+        <>
+          <DocMoveItem orgSlug={orgSlug} doc={placed} />
+          <DocPinItems
+            orgSlug={orgSlug}
+            id={doc.id}
+            title={doc.title}
+            space={placed.space}
+          />
+        </>
       }
     >
       <div data-doc-page className="contents">
@@ -170,38 +255,42 @@ function DocView({ doc }: Readonly<{ doc: Doc }>) {
           back={
             <BackButton
               fallback={
-                doc.parentId === null
-                  ? {
-                      to: "/orgs/$orgSlug/projects/$slug/docs",
-                      params: { orgSlug, slug }
-                    }
-                  : {
-                      to: "/orgs/$orgSlug/projects/$slug/docs/$id",
-                      params: { orgSlug, slug, id: doc.parentId }
-                    }
+                placed.parentId !== null
+                  ? docLink(orgSlug, placed.parentId, from)
+                  : from === null
+                    ? { to: "/orgs/$orgSlug/docs", params: { orgSlug } }
+                    : {
+                        to: "/orgs/$orgSlug/projects/$slug/docs",
+                        params: { orgSlug, slug: from }
+                      }
               }
               className="-ml-2 shrink-0"
             />
           }
           header={
             <div className="flex w-full min-w-0 items-center gap-3">
-              <DocTitle doc={doc} canEdit={canEdit} />
-              <DocPresenceStack members={here} />
+              <DocTitle orgSlug={orgSlug} doc={doc} />
+              {placed.space.kind === "personal" ? null : (
+                <DocPresenceStack members={here} />
+              )}
             </div>
           }
           aside={
             <DocProperties
+              orgSlug={orgSlug}
               doc={doc}
+              placed={placed}
               updatedAt={editedAt ?? doc.updatedAt}
-              members={project.members}
+              members={people}
             >
               {editor === null ? null : <DocOutline editor={editor} />}
+              <DocBranchPages orgSlug={orgSlug} doc={placed} />
             </DocProperties>
           }
         >
           <main className="flex min-w-0 flex-col">
-            <DocSubpages id={doc.id} canEdit={canEdit} />
-            {[ticketFailure, pinFailure].map((failure) =>
+            <DocSubpages orgSlug={orgSlug} doc={placed} />
+            {[notice, ticketFailure, pinFailure].map((failure) =>
               failure === null ? null : (
                 <p
                   key={failure}
@@ -215,19 +304,19 @@ function DocView({ doc }: Readonly<{ doc: Doc }>) {
             <MentionScopeProvider
               scope={{
                 orgSlug,
-                slug,
-                members: project.members,
-                projectKey: project.key
+                slug: upload.slug,
+                members: project?.members ?? people,
+                projectKey: project?.key
               }}
             >
               {userId === undefined ? null : (
                 <DocRoomEditor
                   created={created}
-                  url={`${scheme}://${window.location.host}/api/orgs/${orgSlug}/projects/${slug}/docs/${doc.id}/room`}
+                  url={`${scheme}://${window.location.host}/api${docPath(orgSlug, doc.id)}/room`}
                   initialRoom={room}
                   userId={userId}
                   members={people}
-                  canEdit={canEdit}
+                  canEdit={doc.canWrite}
                   onEdit={() =>
                     setEditedAt(DateTime.toDateUtc(DateTime.nowUnsafe()))
                   }

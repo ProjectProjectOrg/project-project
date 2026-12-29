@@ -8,6 +8,7 @@ import { useState } from "react"
 
 import { commandItem } from "@/features/command-menu/lib/commandItem"
 import { useDocCommandItems } from "@/features/docs/hooks/useDocCommandItems"
+import type { DocSearch } from "@/features/docs/lib/docLink"
 import {
   projectsFor,
   projectsRequest
@@ -37,6 +38,8 @@ import {
 } from "../lib/commands"
 import { recentFirst } from "../lib/recentCommands"
 import { CommandFrame, type CommandFrameItem } from "./CommandFrame"
+
+type LinkTarget = Readonly<{ to: string; search?: DocSearch }>
 
 const PROJECT_VALUE = "open-project:"
 const isTicketId = Schema.is(TicketId)
@@ -103,22 +106,24 @@ export function RootCommands({
   const ticketsByValue = new Map(
     tickets.map((target) => [ticketCommandValue(target), target])
   )
-  const targets = new Map<string, string>([
+  const targets = new Map<string, LinkTarget>([
     ...tickets.map(
       (target) =>
         [
           ticketCommandValue(target),
-          `/orgs/${context.orgSlug}/projects/${target.projectSlug}/tickets/${target.id}`
+          {
+            to: `/orgs/${context.orgSlug}/projects/${target.projectSlug}/tickets/${target.id}`
+          }
         ] as const
     ),
     ...projects.map(
       (project) =>
         [
           `${PROJECT_VALUE}${project.slug}`,
-          `/orgs/${context.orgSlug}/projects/${project.slug}`
+          { to: `/orgs/${context.orgSlug}/projects/${project.slug}` }
         ] as const
     ),
-    ...docs.map(({ item, to }) => [item.value, to] as const)
+    ...docs.map(({ item, target }) => [item.value, target] as const)
   ])
   const visible = visibleCommands(commands, context).filter(
     (command) => command.listed !== "never"
@@ -254,9 +259,9 @@ export function RootCommands({
         return true
       }}
       onSelect={(item) => {
-        const to = targets.get(item.value)
-        if (to !== undefined) {
-          env.navigate(to)
+        const target = targets.get(item.value)
+        if (target !== undefined) {
+          env.navigate(target.to, target.search)
           env.close()
           return
         }

@@ -291,6 +291,77 @@ describe("choosing the org and project", () => {
   })
 })
 
+describe("choosing where docs go", () => {
+  const saved = {
+    orgs: ["acme"],
+    projects: { acme: ["website", "app"] },
+    scope: { org: "acme", project: "website" }
+  }
+  const { scope: _scope, ...unsaved } = saved
+  const website = { orgSlug: "acme", projectSlug: "website" }
+
+  it.effect.each([
+    { world: saved, args: ["list"], input: website },
+    { world: unsaved, args: ["list"], input: { orgSlug: "acme" } },
+    {
+      world: saved,
+      args: ["list", "--space", "all"],
+      input: { orgSlug: "acme" }
+    },
+    {
+      world: saved,
+      args: ["list", "--space", "personal"],
+      input: { orgSlug: "acme", space: "personal" }
+    },
+    {
+      world: saved,
+      args: ["search", "guide", "--space", "general"],
+      input: { orgSlug: "acme", space: "general", q: "guide" }
+    },
+    {
+      world: saved,
+      args: ["list", "--project", "app"],
+      input: { orgSlug: "acme", projectSlug: "app" }
+    },
+    {
+      world: saved,
+      args: ["get", "k3v9x2ab"],
+      input: { orgSlug: "acme", id: "k3v9x2ab" }
+    },
+    {
+      world: saved,
+      args: ["move", "k3v9x2ab", "--target-space", "general"],
+      input: { orgSlug: "acme", id: "k3v9x2ab", targetSpace: "general" }
+    },
+    {
+      world: saved,
+      args: ["create", "--title", "Guide"],
+      input: { ...website, title: "Guide" }
+    },
+    {
+      world: saved,
+      args: ["create", "--title", "Guide", "--space", "personal"],
+      input: { orgSlug: "acme", title: "Guide", space: "personal" }
+    }
+  ])("sends $input for pp docs $args", ({ world, args, input }) => {
+    const command = run(world, ["docs", ...args])
+    return Effect.gen(function* () {
+      yield* command.effect
+      expect(command.calls.at(-1)?.input).toEqual(input)
+    })
+  })
+
+  it.effect("offers the other spaces when a new doc has no project", () => {
+    const world = run(unsaved, ["docs", "create", "--title", "Guide"])
+    return Effect.gen(function* () {
+      const failure = yield* Effect.flip(world.effect)
+      expect(failure).toMatchObject({ code: 2 })
+      expect(failure.message).toContain("--space personal or --space general")
+      expect(world.toolInput("create_doc")).toBeUndefined()
+    })
+  })
+})
+
 describe("pp use", () => {
   it.effect("saves an org and project you can see", () => {
     const world = run({ orgs: ["acme"], projects: { acme: ["website"] } }, [

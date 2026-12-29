@@ -20,6 +20,16 @@ export const AttachmentsHandlerLive = HttpApiBuilder.group(
           attachments.commit(params.attachmentId)
         ).pipe(dieOnMarkdown)
       )
+      .handle("prepareForDoc", ({ payload }) =>
+        Effect.flatMap(Attachments.Attachments, (attachments) =>
+          attachments.prepareForDoc(payload)
+        ).pipe(dieOnMarkdown)
+      )
+      .handle("commitForDoc", ({ params }) =>
+        Effect.flatMap(Attachments.Attachments, (attachments) =>
+          attachments.commitForDoc(params.attachmentId)
+        ).pipe(dieOnMarkdown)
+      )
       .handle("list", ({ query }) =>
         Effect.flatMap(Attachments.Attachments, (attachments) =>
           attachments.listForOrg(query)

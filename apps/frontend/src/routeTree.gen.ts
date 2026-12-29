@@ -37,6 +37,7 @@ import { Route as AuthedSettingsOrgsOrgSlugRouteRouteImport } from './routes/_au
 import { Route as AuthedSettingsProfileConnectionsIndexRouteImport } from './routes/_authed/settings/profile/connections/index'
 import { Route as AuthedSettingsOrgsOrgSlugIndexRouteImport } from './routes/_authed/settings/orgs/$orgSlug/index'
 import { Route as AuthedOrgsOrgSlugProjectsIndexRouteImport } from './routes/_authed/orgs/$orgSlug/projects/index'
+import { Route as AuthedOrgsOrgSlugDocsIndexRouteImport } from './routes/_authed/orgs/$orgSlug/docs/index'
 import { Route as AuthedSettingsProfileConnectionsT3codeRouteImport } from './routes/_authed/settings/profile/connections/t3code'
 import { Route as AuthedSettingsProfileConnectionsSlackRouteImport } from './routes/_authed/settings/profile/connections/slack'
 import { Route as AuthedSettingsProfileConnectionsGithubRouteImport } from './routes/_authed/settings/profile/connections/github'
@@ -44,6 +45,10 @@ import { Route as AuthedSettingsProfileConnectionsFigmaRouteImport } from './rou
 import { Route as AuthedSettingsProfileConnectionsEverhourRouteImport } from './routes/_authed/settings/profile/connections/everhour'
 import { Route as AuthedSettingsOrgsOrgSlugMembersRouteImport } from './routes/_authed/settings/orgs/$orgSlug/members'
 import { Route as AuthedSettingsOrgsOrgSlugGeneralRouteImport } from './routes/_authed/settings/orgs/$orgSlug/general'
+import { Route as AuthedOrgsOrgSlugDocsProjectsRouteImport } from './routes/_authed/orgs/$orgSlug/docs/projects'
+import { Route as AuthedOrgsOrgSlugDocsPersonalRouteImport } from './routes/_authed/orgs/$orgSlug/docs/personal'
+import { Route as AuthedOrgsOrgSlugDocsGeneralRouteImport } from './routes/_authed/orgs/$orgSlug/docs/general'
+import { Route as AuthedOrgsOrgSlugDocsIdRouteImport } from './routes/_authed/orgs/$orgSlug/docs/$id'
 import { Route as AuthedSettingsOrgsOrgSlugTypesRouteRouteImport } from './routes/_authed/settings/orgs/$orgSlug/types/route'
 import { Route as AuthedSettingsOrgsOrgSlugIntegrationsRouteRouteImport } from './routes/_authed/settings/orgs/$orgSlug/integrations/route'
 import { Route as AuthedOrgsOrgSlugProjectsSlugRouteRouteImport } from './routes/_authed/orgs/$orgSlug/projects/$slug/route'
@@ -247,6 +252,12 @@ const AuthedOrgsOrgSlugProjectsIndexRoute =
     path: '/projects/',
     getParentRoute: () => AuthedOrgsOrgSlugRouteRoute,
   } as any)
+const AuthedOrgsOrgSlugDocsIndexRoute =
+  AuthedOrgsOrgSlugDocsIndexRouteImport.update({
+    id: '/docs/',
+    path: '/docs/',
+    getParentRoute: () => AuthedOrgsOrgSlugRouteRoute,
+  } as any)
 const AuthedSettingsProfileConnectionsT3codeRoute =
   AuthedSettingsProfileConnectionsT3codeRouteImport.update({
     id: '/t3code',
@@ -289,6 +300,29 @@ const AuthedSettingsOrgsOrgSlugGeneralRoute =
     path: '/general',
     getParentRoute: () => AuthedSettingsOrgsOrgSlugRouteRoute,
   } as any)
+const AuthedOrgsOrgSlugDocsProjectsRoute =
+  AuthedOrgsOrgSlugDocsProjectsRouteImport.update({
+    id: '/docs/projects',
+    path: '/docs/projects',
+    getParentRoute: () => AuthedOrgsOrgSlugRouteRoute,
+  } as any)
+const AuthedOrgsOrgSlugDocsPersonalRoute =
+  AuthedOrgsOrgSlugDocsPersonalRouteImport.update({
+    id: '/docs/personal',
+    path: '/docs/personal',
+    getParentRoute: () => AuthedOrgsOrgSlugRouteRoute,
+  } as any)
+const AuthedOrgsOrgSlugDocsGeneralRoute =
+  AuthedOrgsOrgSlugDocsGeneralRouteImport.update({
+    id: '/docs/general',
+    path: '/docs/general',
+    getParentRoute: () => AuthedOrgsOrgSlugRouteRoute,
+  } as any)
+const AuthedOrgsOrgSlugDocsIdRoute = AuthedOrgsOrgSlugDocsIdRouteImport.update({
+  id: '/docs/$id',
+  path: '/docs/$id',
+  getParentRoute: () => AuthedOrgsOrgSlugRouteRoute,
+} as any)
 const AuthedSettingsOrgsOrgSlugTypesRouteRoute =
   AuthedSettingsOrgsOrgSlugTypesRouteRouteImport.update({
     id: '/types',
@@ -639,6 +673,10 @@ export interface FileRoutesByFullPath {
   '/orgs/$orgSlug/projects/$slug': typeof AuthedOrgsOrgSlugProjectsSlugProjectHeaderRouteRouteWithChildren
   '/settings/orgs/$orgSlug/integrations': typeof AuthedSettingsOrgsOrgSlugIntegrationsRouteRouteWithChildren
   '/settings/orgs/$orgSlug/types': typeof AuthedSettingsOrgsOrgSlugTypesRouteRouteWithChildren
+  '/orgs/$orgSlug/docs/$id': typeof AuthedOrgsOrgSlugDocsIdRoute
+  '/orgs/$orgSlug/docs/general': typeof AuthedOrgsOrgSlugDocsGeneralRoute
+  '/orgs/$orgSlug/docs/personal': typeof AuthedOrgsOrgSlugDocsPersonalRoute
+  '/orgs/$orgSlug/docs/projects': typeof AuthedOrgsOrgSlugDocsProjectsRoute
   '/settings/orgs/$orgSlug/general': typeof AuthedSettingsOrgsOrgSlugGeneralRoute
   '/settings/orgs/$orgSlug/members': typeof AuthedSettingsOrgsOrgSlugMembersRoute
   '/settings/profile/connections/everhour': typeof AuthedSettingsProfileConnectionsEverhourRoute
@@ -646,6 +684,7 @@ export interface FileRoutesByFullPath {
   '/settings/profile/connections/github': typeof AuthedSettingsProfileConnectionsGithubRoute
   '/settings/profile/connections/slack': typeof AuthedSettingsProfileConnectionsSlackRoute
   '/settings/profile/connections/t3code': typeof AuthedSettingsProfileConnectionsT3codeRoute
+  '/orgs/$orgSlug/docs/': typeof AuthedOrgsOrgSlugDocsIndexRoute
   '/orgs/$orgSlug/projects/': typeof AuthedOrgsOrgSlugProjectsIndexRoute
   '/settings/orgs/$orgSlug/': typeof AuthedSettingsOrgsOrgSlugIndexRoute
   '/settings/profile/connections/': typeof AuthedSettingsProfileConnectionsIndexRoute
@@ -719,6 +758,10 @@ export interface FileRoutesByTo {
   '/orgs/$orgSlug': typeof AuthedOrgsOrgSlugIndexRoute
   '/settings/profile': typeof AuthedSettingsProfileIndexRoute
   '/orgs/$orgSlug/projects/$slug': typeof AuthedOrgsOrgSlugProjectsSlugProjectHeaderIndexRoute
+  '/orgs/$orgSlug/docs/$id': typeof AuthedOrgsOrgSlugDocsIdRoute
+  '/orgs/$orgSlug/docs/general': typeof AuthedOrgsOrgSlugDocsGeneralRoute
+  '/orgs/$orgSlug/docs/personal': typeof AuthedOrgsOrgSlugDocsPersonalRoute
+  '/orgs/$orgSlug/docs/projects': typeof AuthedOrgsOrgSlugDocsProjectsRoute
   '/settings/orgs/$orgSlug/general': typeof AuthedSettingsOrgsOrgSlugGeneralRoute
   '/settings/orgs/$orgSlug/members': typeof AuthedSettingsOrgsOrgSlugMembersRoute
   '/settings/profile/connections/everhour': typeof AuthedSettingsProfileConnectionsEverhourRoute
@@ -726,6 +769,7 @@ export interface FileRoutesByTo {
   '/settings/profile/connections/github': typeof AuthedSettingsProfileConnectionsGithubRoute
   '/settings/profile/connections/slack': typeof AuthedSettingsProfileConnectionsSlackRoute
   '/settings/profile/connections/t3code': typeof AuthedSettingsProfileConnectionsT3codeRoute
+  '/orgs/$orgSlug/docs': typeof AuthedOrgsOrgSlugDocsIndexRoute
   '/orgs/$orgSlug/projects': typeof AuthedOrgsOrgSlugProjectsIndexRoute
   '/settings/orgs/$orgSlug': typeof AuthedSettingsOrgsOrgSlugIndexRoute
   '/settings/profile/connections': typeof AuthedSettingsProfileConnectionsIndexRoute
@@ -801,6 +845,10 @@ export interface FileRoutesById {
   '/_authed/orgs/$orgSlug/projects/$slug': typeof AuthedOrgsOrgSlugProjectsSlugRouteRouteWithChildren
   '/_authed/settings/orgs/$orgSlug/integrations': typeof AuthedSettingsOrgsOrgSlugIntegrationsRouteRouteWithChildren
   '/_authed/settings/orgs/$orgSlug/types': typeof AuthedSettingsOrgsOrgSlugTypesRouteRouteWithChildren
+  '/_authed/orgs/$orgSlug/docs/$id': typeof AuthedOrgsOrgSlugDocsIdRoute
+  '/_authed/orgs/$orgSlug/docs/general': typeof AuthedOrgsOrgSlugDocsGeneralRoute
+  '/_authed/orgs/$orgSlug/docs/personal': typeof AuthedOrgsOrgSlugDocsPersonalRoute
+  '/_authed/orgs/$orgSlug/docs/projects': typeof AuthedOrgsOrgSlugDocsProjectsRoute
   '/_authed/settings/orgs/$orgSlug/general': typeof AuthedSettingsOrgsOrgSlugGeneralRoute
   '/_authed/settings/orgs/$orgSlug/members': typeof AuthedSettingsOrgsOrgSlugMembersRoute
   '/_authed/settings/profile/connections/everhour': typeof AuthedSettingsProfileConnectionsEverhourRoute
@@ -808,6 +856,7 @@ export interface FileRoutesById {
   '/_authed/settings/profile/connections/github': typeof AuthedSettingsProfileConnectionsGithubRoute
   '/_authed/settings/profile/connections/slack': typeof AuthedSettingsProfileConnectionsSlackRoute
   '/_authed/settings/profile/connections/t3code': typeof AuthedSettingsProfileConnectionsT3codeRoute
+  '/_authed/orgs/$orgSlug/docs/': typeof AuthedOrgsOrgSlugDocsIndexRoute
   '/_authed/orgs/$orgSlug/projects/': typeof AuthedOrgsOrgSlugProjectsIndexRoute
   '/_authed/settings/orgs/$orgSlug/': typeof AuthedSettingsOrgsOrgSlugIndexRoute
   '/_authed/settings/profile/connections/': typeof AuthedSettingsProfileConnectionsIndexRoute
@@ -891,6 +940,10 @@ export interface FileRouteTypes {
     | '/orgs/$orgSlug/projects/$slug'
     | '/settings/orgs/$orgSlug/integrations'
     | '/settings/orgs/$orgSlug/types'
+    | '/orgs/$orgSlug/docs/$id'
+    | '/orgs/$orgSlug/docs/general'
+    | '/orgs/$orgSlug/docs/personal'
+    | '/orgs/$orgSlug/docs/projects'
     | '/settings/orgs/$orgSlug/general'
     | '/settings/orgs/$orgSlug/members'
     | '/settings/profile/connections/everhour'
@@ -898,6 +951,7 @@ export interface FileRouteTypes {
     | '/settings/profile/connections/github'
     | '/settings/profile/connections/slack'
     | '/settings/profile/connections/t3code'
+    | '/orgs/$orgSlug/docs/'
     | '/orgs/$orgSlug/projects/'
     | '/settings/orgs/$orgSlug/'
     | '/settings/profile/connections/'
@@ -971,6 +1025,10 @@ export interface FileRouteTypes {
     | '/orgs/$orgSlug'
     | '/settings/profile'
     | '/orgs/$orgSlug/projects/$slug'
+    | '/orgs/$orgSlug/docs/$id'
+    | '/orgs/$orgSlug/docs/general'
+    | '/orgs/$orgSlug/docs/personal'
+    | '/orgs/$orgSlug/docs/projects'
     | '/settings/orgs/$orgSlug/general'
     | '/settings/orgs/$orgSlug/members'
     | '/settings/profile/connections/everhour'
@@ -978,6 +1036,7 @@ export interface FileRouteTypes {
     | '/settings/profile/connections/github'
     | '/settings/profile/connections/slack'
     | '/settings/profile/connections/t3code'
+    | '/orgs/$orgSlug/docs'
     | '/orgs/$orgSlug/projects'
     | '/settings/orgs/$orgSlug'
     | '/settings/profile/connections'
@@ -1052,6 +1111,10 @@ export interface FileRouteTypes {
     | '/_authed/orgs/$orgSlug/projects/$slug'
     | '/_authed/settings/orgs/$orgSlug/integrations'
     | '/_authed/settings/orgs/$orgSlug/types'
+    | '/_authed/orgs/$orgSlug/docs/$id'
+    | '/_authed/orgs/$orgSlug/docs/general'
+    | '/_authed/orgs/$orgSlug/docs/personal'
+    | '/_authed/orgs/$orgSlug/docs/projects'
     | '/_authed/settings/orgs/$orgSlug/general'
     | '/_authed/settings/orgs/$orgSlug/members'
     | '/_authed/settings/profile/connections/everhour'
@@ -1059,6 +1122,7 @@ export interface FileRouteTypes {
     | '/_authed/settings/profile/connections/github'
     | '/_authed/settings/profile/connections/slack'
     | '/_authed/settings/profile/connections/t3code'
+    | '/_authed/orgs/$orgSlug/docs/'
     | '/_authed/orgs/$orgSlug/projects/'
     | '/_authed/settings/orgs/$orgSlug/'
     | '/_authed/settings/profile/connections/'
@@ -1322,6 +1386,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedOrgsOrgSlugProjectsIndexRouteImport
       parentRoute: typeof AuthedOrgsOrgSlugRouteRoute
     }
+    '/_authed/orgs/$orgSlug/docs/': {
+      id: '/_authed/orgs/$orgSlug/docs/'
+      path: '/docs'
+      fullPath: '/orgs/$orgSlug/docs/'
+      preLoaderRoute: typeof AuthedOrgsOrgSlugDocsIndexRouteImport
+      parentRoute: typeof AuthedOrgsOrgSlugRouteRoute
+    }
     '/_authed/settings/profile/connections/t3code': {
       id: '/_authed/settings/profile/connections/t3code'
       path: '/t3code'
@@ -1370,6 +1441,34 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings/orgs/$orgSlug/general'
       preLoaderRoute: typeof AuthedSettingsOrgsOrgSlugGeneralRouteImport
       parentRoute: typeof AuthedSettingsOrgsOrgSlugRouteRoute
+    }
+    '/_authed/orgs/$orgSlug/docs/projects': {
+      id: '/_authed/orgs/$orgSlug/docs/projects'
+      path: '/docs/projects'
+      fullPath: '/orgs/$orgSlug/docs/projects'
+      preLoaderRoute: typeof AuthedOrgsOrgSlugDocsProjectsRouteImport
+      parentRoute: typeof AuthedOrgsOrgSlugRouteRoute
+    }
+    '/_authed/orgs/$orgSlug/docs/personal': {
+      id: '/_authed/orgs/$orgSlug/docs/personal'
+      path: '/docs/personal'
+      fullPath: '/orgs/$orgSlug/docs/personal'
+      preLoaderRoute: typeof AuthedOrgsOrgSlugDocsPersonalRouteImport
+      parentRoute: typeof AuthedOrgsOrgSlugRouteRoute
+    }
+    '/_authed/orgs/$orgSlug/docs/general': {
+      id: '/_authed/orgs/$orgSlug/docs/general'
+      path: '/docs/general'
+      fullPath: '/orgs/$orgSlug/docs/general'
+      preLoaderRoute: typeof AuthedOrgsOrgSlugDocsGeneralRouteImport
+      parentRoute: typeof AuthedOrgsOrgSlugRouteRoute
+    }
+    '/_authed/orgs/$orgSlug/docs/$id': {
+      id: '/_authed/orgs/$orgSlug/docs/$id'
+      path: '/docs/$id'
+      fullPath: '/orgs/$orgSlug/docs/$id'
+      preLoaderRoute: typeof AuthedOrgsOrgSlugDocsIdRouteImport
+      parentRoute: typeof AuthedOrgsOrgSlugRouteRoute
     }
     '/_authed/settings/orgs/$orgSlug/types': {
       id: '/_authed/settings/orgs/$orgSlug/types'
@@ -2091,6 +2190,11 @@ interface AuthedOrgsOrgSlugRouteRouteChildren {
   AuthedOrgsOrgSlugMyTicketsRoute: typeof AuthedOrgsOrgSlugMyTicketsRoute
   AuthedOrgsOrgSlugIndexRoute: typeof AuthedOrgsOrgSlugIndexRoute
   AuthedOrgsOrgSlugProjectsSlugRouteRoute: typeof AuthedOrgsOrgSlugProjectsSlugRouteRouteWithChildren
+  AuthedOrgsOrgSlugDocsIdRoute: typeof AuthedOrgsOrgSlugDocsIdRoute
+  AuthedOrgsOrgSlugDocsGeneralRoute: typeof AuthedOrgsOrgSlugDocsGeneralRoute
+  AuthedOrgsOrgSlugDocsPersonalRoute: typeof AuthedOrgsOrgSlugDocsPersonalRoute
+  AuthedOrgsOrgSlugDocsProjectsRoute: typeof AuthedOrgsOrgSlugDocsProjectsRoute
+  AuthedOrgsOrgSlugDocsIndexRoute: typeof AuthedOrgsOrgSlugDocsIndexRoute
   AuthedOrgsOrgSlugProjectsIndexRoute: typeof AuthedOrgsOrgSlugProjectsIndexRoute
   AuthedOrgsOrgSlugImportsProjectprojectImportIdRoute: typeof AuthedOrgsOrgSlugImportsProjectprojectImportIdRoute
   AuthedOrgsOrgSlugMigrationsJiraMigrationIdRoute: typeof AuthedOrgsOrgSlugMigrationsJiraMigrationIdRoute
@@ -2106,6 +2210,11 @@ const AuthedOrgsOrgSlugRouteRouteChildren: AuthedOrgsOrgSlugRouteRouteChildren =
     AuthedOrgsOrgSlugIndexRoute: AuthedOrgsOrgSlugIndexRoute,
     AuthedOrgsOrgSlugProjectsSlugRouteRoute:
       AuthedOrgsOrgSlugProjectsSlugRouteRouteWithChildren,
+    AuthedOrgsOrgSlugDocsIdRoute: AuthedOrgsOrgSlugDocsIdRoute,
+    AuthedOrgsOrgSlugDocsGeneralRoute: AuthedOrgsOrgSlugDocsGeneralRoute,
+    AuthedOrgsOrgSlugDocsPersonalRoute: AuthedOrgsOrgSlugDocsPersonalRoute,
+    AuthedOrgsOrgSlugDocsProjectsRoute: AuthedOrgsOrgSlugDocsProjectsRoute,
+    AuthedOrgsOrgSlugDocsIndexRoute: AuthedOrgsOrgSlugDocsIndexRoute,
     AuthedOrgsOrgSlugProjectsIndexRoute: AuthedOrgsOrgSlugProjectsIndexRoute,
     AuthedOrgsOrgSlugImportsProjectprojectImportIdRoute:
       AuthedOrgsOrgSlugImportsProjectprojectImportIdRoute,

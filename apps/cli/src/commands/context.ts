@@ -193,7 +193,8 @@ export const resolveOrg = (server: SavedServer) =>
 
 export const resolveProject = (
   server: SavedServer,
-  org: Option.Option<Sourced>
+  org: Option.Option<Sourced>,
+  otherwise = ""
 ) =>
   Effect.gen(function* () {
     const configured = yield* configuredProject(server, org)
@@ -208,14 +209,38 @@ export const resolveProject = (
     }
     return yield* usage(
       projects.length === 0
-        ? `${org.value.value} has no projects yet.`
-        : `This command needs a project in ${org.value.value}. Its projects:\n\n${indented(projectRows(projects))}\n\nPass --project <slug>, or make one your default with \`pp use ${org.value.value}/<slug>\`.`
+        ? `${org.value.value} has no projects yet.${otherwise}`
+        : `This command needs a project in ${org.value.value}. Its projects:\n\n${indented(projectRows(projects))}\n\nPass --project <slug>, or make one your default with \`pp use ${org.value.value}/<slug>\`.${otherwise}`
     )
   })
 
+const flaggedProject = Effect.map(root, (flags) =>
+  Option.map(flags.project, (project) => sourced(project, "flag"))
+)
+
+export type ProjectUse = Readonly<
+  { from: "flag" | "configured" } | { from: "anywhere"; otherwise?: string }
+>
+
+const projectFor = (
+  server: SavedServer,
+  org: Option.Option<Sourced>,
+  use: ProjectUse
+) => {
+  switch (use.from) {
+    case "flag":
+      return flaggedProject
+    case "configured":
+      return configuredProject(server, org)
+    case "anywhere":
+      return Effect.asSome(resolveProject(server, org, use.otherwise))
+  }
+}
+
 export const resolveScope = (
   server: SavedServer,
-  fields: ReadonlyArray<Field>
+  fields: ReadonlyArray<Field>,
+  projectUse?: ProjectUse
 ) =>
   Effect.gen(function* () {
     const orgField = fields.find((field) => field.name === "orgSlug")
@@ -231,9 +256,13 @@ export const resolveScope = (
     const project: Option.Option<Sourced> =
       projectField === undefined
         ? Option.none()
-        : projectField.required
-          ? Option.some(yield* resolveProject(server, org))
-          : yield* configuredProject(server, org)
+        : yield* projectFor(
+            server,
+            org,
+            projectUse ?? {
+              from: projectField.required ? "anywhere" : "configured"
+            }
+          )
     const scope: Scope = { org, project }
     return scope
   })

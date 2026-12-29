@@ -1,284 +1,157 @@
-import { useAtomValue } from "@effect/atom-react"
-import { ProjectPolicy } from "@pp/access/policies"
-import type { DocSummary, DocTree } from "@pp/shared"
-import { BoardCard } from "@pp/ui/board-card"
-import { Button } from "@pp/ui/button"
-import { FileText, Plus, Search, X } from "@pp/ui/icons"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput
-} from "@pp/ui/input-group"
-import { ItemLink } from "@pp/ui/item-link"
-import { cn } from "@pp/ui/lib/utils"
-import { ListHoverScope, listGridClassName } from "@pp/ui/list-row"
-import { ListSectionBody, ListSectionHeader } from "@pp/ui/list-section"
-import { Link } from "@tanstack/react-router"
-import * as DateTime from "effect/DateTime"
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
+import type { DocSpaceRef, DocSpaceSummary, DocTree } from "@pp/shared"
 import * as Result from "effect/reactivity/AsyncResult"
-import { useState, type ReactNode } from "react"
+import type { ComponentProps } from "react"
 
+import { ErrorPage } from "@/components/shell/ErrorPage"
 import { PageContainer, PageHeader } from "@/components/shell/Page"
 import {
-  docFor,
-  docRequest,
-  docsFor,
-  docsRequest
+  docsNotice,
+  docSpacesFor,
+  docSpacesRequest,
+  orgDocsFor,
+  orgDocsRequest
 } from "@/features/docs/atoms/docs"
-import { DocContextMenu } from "@/features/docs/components/DocContextMenu"
-import { DocPinItems } from "@/features/docs/components/DocPinItems"
-import { DocRow } from "@/features/docs/components/DocRow"
-import { useCreateDoc } from "@/features/docs/hooks/useCreateDoc"
-import { ancestorsOf, childrenOf } from "@/features/docs/lib/docTree"
-import { Markdown } from "@/features/editor/components/Markdown"
-import { useProjectRoute } from "@/features/projects/hooks/useProject"
-import { useProjectActor } from "@/hooks/useActor"
-import { formatRelative, useNow } from "@/lib/relativeTime"
+import { DocCards } from "@/features/docs/components/DocCards"
+import { DocList } from "@/features/docs/components/DocList"
+import { DocNotFound } from "@/features/docs/components/DocNotFound"
+import { EmptyProjects } from "@/features/docs/components/EmptyProjects"
+import { NewPageButton } from "@/features/docs/components/NewPageButton"
+import { useSpaceView } from "@/features/docs/hooks/useSpaceView"
+import {
+  docsIn,
+  orderedSpaces,
+  sameSpace,
+  writableSpaces
+} from "@/features/docs/lib/docSpaces"
+import {
+  cardDocs,
+  cardLimit,
+  docsInView,
+  type DocsView
+} from "@/features/docs/lib/docsView"
+import { pinsFor, pinsRequest } from "@/features/pins/atoms/pins"
+import { useNow } from "@/lib/relativeTime"
 import { m } from "@/paraglide/messages"
 
-const DAY = 24 * 60 * 60 * 1000
-
-const noDocs: DocTree = { docs: [] }
-
-const startOfDay = (now: number) =>
-  DateTime.toEpochMillis(
-    DateTime.startOf(
-      DateTime.makeZonedUnsafe(now, { timeZone: DateTime.zoneMakeLocal() }),
-      "day"
-    )
-  )
-
-const recency = (doc: DocSummary, now: number) => {
-  const at = doc.updatedAt?.getTime()
-  const today = startOfDay(now)
-  if (at === undefined) return "earlier"
-  if (at >= today) return "today"
-  if (at >= today - DAY) return "yesterday"
-  if (at >= today - 6 * DAY) return "thisWeek"
-  return "earlier"
+const titleOf = (view: DocsView) => {
+  if (view.kind === "projects") return m.project_docs_place_projects()
+  if (view.kind === "home" || view.space.kind === "project")
+    return m.project_docs_title()
+  return view.space.kind === "personal"
+    ? m.project_docs_place_personal()
+    : m.project_docs_place_general()
 }
 
-const groups = [
-  { key: "today", label: () => m.project_docs_home_today() },
-  { key: "yesterday", label: () => m.project_docs_home_yesterday() },
-  { key: "thisWeek", label: () => m.project_docs_home_this_week() },
-  { key: "earlier", label: () => m.project_docs_home_earlier() }
-] as const
+const inView = (space: DocSpaceRef, view: DocsView) => {
+  if (view.kind === "home") return true
+  if (view.kind === "projects") return space.kind === "project"
+  return sameSpace(space, view.space)
+}
 
-const newestFirst = (a: DocSummary, b: DocSummary) =>
-  (b.updatedAt?.getTime() ?? 0) - (a.updatedAt?.getTime() ?? 0) ||
-  a.title.localeCompare(b.title)
+export function DocsHome({
+  orgSlug,
+  view
+}: Readonly<{ orgSlug: string; view: DocsView }>) {
+  const docs = orgDocsFor(orgDocsRequest(orgSlug))
+  const spaces = docSpacesFor(docSpacesRequest(orgSlug))
+  const refreshDocs = useAtomRefresh(docs)
+  const refreshSpaces = useAtomRefresh(spaces)
+  const result = Result.all([useAtomValue(docs), useAtomValue(spaces)])
+  const failed = (error: ComponentProps<typeof ErrorPage>["error"]) => (
+    <ErrorPage
+      contained
+      error={error}
+      reset={() => {
+        refreshDocs()
+        refreshSpaces()
+      }}
+      title={m.project_docs_load_error_title()}
+    />
+  )
+  return Result.matchWithError(result, {
+    onInitial: () => null,
+    onError: failed,
+    onDefect: failed,
+    onSuccess: ({ value: [tree, all] }) => {
+      const shown = all.filter((space) => inView(space, view))
+      return view.kind === "space" && shown.length === 0 ? (
+        <DocNotFound />
+      ) : (
+        <LoadedDocs
+          orgSlug={orgSlug}
+          view={view}
+          tree={docsInView(tree, view)}
+          spaces={shown}
+        />
+      )
+    }
+  })
+}
 
-export function DocsHome() {
-  const { orgSlug, slug } = useProjectRoute()
-  const result = useAtomValue(docsFor(docsRequest(orgSlug, slug)))
-  const canWrite = ProjectPolicy.canWriteDocs(useProjectActor())
-  const createDoc = useCreateDoc()
-  const tree = Result.isSuccess(result) ? result.value : noDocs
-  const empty = Result.isSuccess(result) && tree.docs.length === 0
-  const pinned = tree.docs
-    .filter((doc) => doc.pinned)
-    .toSorted((a, b) => a.title.localeCompare(b.title))
-  const newPage = canWrite ? (
-    <Button
-      variant="secondary"
-      size="sm"
-      leadingIcon={Plus}
-      onClick={() => void createDoc({ orgSlug, slug, parentId: null })}
-    >
-      {m.project_docs_new_doc()}
-    </Button>
-  ) : null
+function LoadedDocs({
+  orgSlug,
+  view,
+  tree,
+  spaces
+}: Readonly<{
+  orgSlug: string
+  view: DocsView
+  tree: DocTree
+  spaces: ReadonlyArray<DocSpaceSummary>
+}>) {
+  const now = useNow()
+  const spaceView = useSpaceView(orgSlug)
+  const pins = useAtomValue(pinsFor(pinsRequest(orgSlug)))
+  const notice = useAtomValue(docsNotice(orgDocsRequest(orgSlug)))
+  const sorted = orderedSpaces(spaces, (space) => spaceView(space).label)
+  const empty = tree.docs.length === 0
+  const showSpace = view.kind !== "space"
+  const newPage = (
+    <NewPageButton orgSlug={orgSlug} spaces={writableSpaces(sorted)} />
+  )
   return (
     <PageContainer width="focused">
       <PageHeader>
-        <div className="flex flex-col items-start gap-3">
-          <h1 className="text-display font-bold">{m.project_docs_title()}</h1>
-          {empty ? (
-            <p className="text-body text-muted-foreground">
-              {m.project_docs_home_empty()}
-            </p>
-          ) : null}
-          {empty ? newPage : null}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-display font-bold">{titleOf(view)}</h1>
+          {newPage}
         </div>
+        {view.kind === "space" && view.space.kind === "personal" ? (
+          <p>{m.project_docs_personal_hint()}</p>
+        ) : null}
+        {empty ? <p>{m.project_docs_home_empty()}</p> : null}
       </PageHeader>
-      {pinned.length > 0 ? (
-        <section className="flex flex-col gap-2">
-          <h2 className="px-1 text-caption text-muted-foreground">
-            {m.project_docs_home_pinned()}
-          </h2>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(11rem,13rem))] gap-3">
-            {pinned.map((doc) => (
-              <PinnedCard key={doc.id} doc={doc} tree={tree} />
-            ))}
-          </div>
-        </section>
-      ) : null}
-      {empty ? null : <DocList tree={tree} action={newPage} />}
-    </PageContainer>
-  )
-}
-
-function PinnedCard({
-  doc,
-  tree
-}: Readonly<{ doc: DocSummary; tree: DocTree }>) {
-  const { orgSlug, slug } = useProjectRoute()
-  const now = useNow()
-  const detail = useAtomValue(docFor(docRequest(orgSlug, slug, doc.id)))
-  const children = childrenOf(tree, doc.id)
-  return (
-    <DocContextMenu
-      items={
-        <DocPinItems
-          req={docsRequest(orgSlug, slug)}
-          id={doc.id}
-          title={doc.title}
-        />
-      }
-    >
-      <BoardCard
-        link={
-          <ItemLink
-            aria-label={doc.title}
-            render={
-              <Link
-                to="/orgs/$orgSlug/projects/$slug/docs/$id"
-                params={{ orgSlug, slug, id: doc.id }}
-              />
-            }
-          />
-        }
-        meta={
-          <>
-            <FileText
-              className="size-4 shrink-0 self-center"
-              strokeWidth={1.75}
-            />
-            {children.length > 0
-              ? m.project_docs_home_pages({ count: children.length })
-              : doc.updatedAt === null
-                ? null
-                : m.project_docs_home_edited({
-                    when: formatRelative(doc.updatedAt, now)
-                  })}
-          </>
-        }
-        title={<span className="text-title">{doc.title}</span>}
-      >
-        <div inert className="-mx-3 h-44 overflow-hidden mask-b-from-50% px-3">
-          <div className="w-[133.333%] origin-top-left scale-75">
-            {Result.isSuccess(detail) ? (
-              <Markdown blocks="flat">{detail.value.content}</Markdown>
-            ) : null}
-          </div>
-        </div>
-      </BoardCard>
-    </DocContextMenu>
-  )
-}
-
-function DocList({
-  tree,
-  action
-}: Readonly<{ tree: DocTree; action: ReactNode }>) {
-  const now = useNow()
-  const [filter, setFilter] = useState("")
-  const needle = filter.trim().toLowerCase()
-  const shown = tree.docs
-    .filter((doc) => doc.title.toLowerCase().includes(needle))
-    .toSorted(newestFirst)
-  return (
-    <section className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
-        <InputGroup className="max-w-sm">
-          <InputGroupAddon>
-            <Search className="size-4" strokeWidth={1.75} />
-          </InputGroupAddon>
-          <InputGroupInput
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-            placeholder={m.project_docs_home_filter()}
-            aria-label={m.project_docs_home_filter()}
-          />
-          {filter ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              onClick={() => setFilter("")}
-              aria-label={m.project_docs_home_clear_filter()}
-              className="shrink-0"
-            >
-              <X strokeWidth={1.75} />
-            </Button>
-          ) : null}
-        </InputGroup>
-        {action}
-      </div>
-      {shown.length === 0 ? (
-        <p className="px-1 text-body text-muted-foreground">
-          {m.project_docs_home_no_match()}
+      {notice === null ? null : (
+        <p role="alert" className="text-body text-destructive">
+          {notice}
         </p>
-      ) : null}
-      <ListHoverScope className="flex flex-col gap-1">
-        {groups.map((group) => (
-          <DocSection
-            key={group.key}
-            label={group.label()}
-            docs={shown.filter((doc) => recency(doc, now) === group.key)}
-            tree={tree}
-            now={now}
-          />
-        ))}
-      </ListHoverScope>
-    </section>
-  )
-}
-
-function DocSection({
-  label,
-  docs,
-  tree,
-  now
-}: Readonly<{
-  label: string
-  docs: ReadonlyArray<DocSummary>
-  tree: DocTree
-  now: number
-}>) {
-  const [collapsed, setCollapsed] = useState(false)
-  if (docs.length === 0) return null
-  return (
-    // No selection column: the header's chevron sits where the rows' icons
-    // are, and its label where their titles start.
-    <section className="flex flex-col [--list-icon:0px] [--list-lead-gap:0px] [--list-pad-start:calc(5px+0.5rem)]">
-      <ListSectionHeader
-        icon={null}
-        label={label}
-        count={docs.length}
-        countLabel={m.project_docs_home_pages({ count: docs.length })}
-        collapsed={collapsed}
-        onToggleCollapsed={() => setCollapsed((current) => !current)}
-        collapseLabel={m.project_docs_home_collapse({ label })}
+      )}
+      <DocCards
+        orgSlug={orgSlug}
+        cards={cardDocs(tree, view, Result.isSuccess(pins) ? pins.value : [])}
+        limit={cardLimit(view)}
+        tree={tree}
+        showSpace={showSpace}
+        now={now}
       />
-      <ListSectionBody collapsed={collapsed}>
-        <div
-          className={cn(
-            listGridClassName,
-            "[--list-icon:1.5rem] [--list-lead-gap:0.5rem] [--list-lead:0px] [--list-pad-start:5px]"
+      {empty ? null : (
+        <DocList
+          orgSlug={orgSlug}
+          view={view}
+          tree={tree}
+          spaces={sorted}
+          now={now}
+        />
+      )}
+      {view.kind === "projects" ? (
+        <EmptyProjects
+          orgSlug={orgSlug}
+          spaces={sorted.filter(
+            (space) => docsIn(tree, space).docs.length === 0
           )}
-        >
-          {docs.map((doc) => (
-            <DocRow
-              key={doc.id}
-              doc={doc}
-              parents={ancestorsOf(tree, doc.id)}
-              now={now}
-            />
-          ))}
-        </div>
-      </ListSectionBody>
-    </section>
+        />
+      ) : null}
+    </PageContainer>
   )
 }

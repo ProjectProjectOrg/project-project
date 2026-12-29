@@ -5,9 +5,15 @@ import * as RcMap from "effect/RcMap"
 import * as Scope from "effect/Scope"
 import * as Semaphore from "effect/Semaphore"
 
+import { type DocSpace, spaceKey, spaceOwner } from "../docs/docSpace"
+
 export const LockKey = {
-  docFiles: (orgSlug: string, projectSlug: string) =>
-    JSON.stringify(["doc-files", orgSlug, projectSlug]),
+  docFiles: (space: DocSpace) =>
+    JSON.stringify([
+      "doc-files",
+      space.organizationId,
+      spaceKey(spaceOwner(space))
+    ]),
   groupFiles: (orgSlug: string, projectSlug: string) =>
     JSON.stringify(["group-files", orgSlug, projectSlug]),
   viewFiles: (orgSlug: string, projectSlug: string) =>

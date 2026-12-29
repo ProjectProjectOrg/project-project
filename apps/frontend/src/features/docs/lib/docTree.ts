@@ -2,8 +2,11 @@ import {
   MAX_DOC_DEPTH,
   type DocId,
   type DocSummary,
-  type DocTree
+  type DocTree,
+  type MoveOrgDocInput
 } from "@pp/shared"
+
+import { spaceOfMove } from "./docSpaces"
 
 export type DocNode = DocSummary &
   Readonly<{ children: ReadonlyArray<DocNode> }>
@@ -26,6 +29,23 @@ export const docTreeNodes = (tree: DocTree) => {
   return nodesUnder(null)
 }
 
+export const visibleNodes: (
+  nodes: ReadonlyArray<DocNode>,
+  isOpen: (id: DocId) => boolean,
+  depth?: number
+) => ReadonlyArray<Readonly<{ node: DocNode; depth: number }>> = (
+  nodes,
+  isOpen,
+  depth = 0
+) =>
+  nodes.flatMap((node) => [
+    { node, depth },
+    ...(isOpen(node.id) ? visibleNodes(node.children, isOpen, depth + 1) : [])
+  ])
+
+const everyNode = (nodes: ReadonlyArray<DocNode>) =>
+  visibleNodes(nodes, () => true)
+
 export const ancestorsOf = (tree: DocTree, id: DocId) => {
   const byId = new Map(tree.docs.map((doc) => [doc.id, doc]))
   const ancestors: Array<DocSummary> = []
@@ -37,6 +57,44 @@ export const ancestorsOf = (tree: DocTree, id: DocId) => {
     parentId = parent.parentId
   }
   return ancestors
+}
+
+export const matchingDocs = (tree: DocTree, filter: string) => {
+  const needle = filter.trim().toLowerCase()
+  return tree.docs.filter((doc) => doc.title.toLowerCase().includes(needle))
+}
+
+export const jumpRows = (tree: DocTree, filter: string) =>
+  filter.trim() === ""
+    ? everyNode(docTreeNodes(tree)).map(({ node, depth }) => ({
+        doc: node,
+        depth,
+        parent: null
+      }))
+    : matchingDocs(tree, filter)
+        .toSorted(byTitle)
+        .map((doc) => ({
+          doc,
+          depth: 0,
+          parent: ancestorsOf(tree, doc.id).at(-1)?.title ?? null
+        }))
+
+export const docBranch = (tree: DocTree, id: DocId) => {
+  const root = ancestorsOf(tree, id)[0]?.id ?? id
+  const branch = everyNode(
+    docTreeNodes(tree).filter((node) => node.id === root)
+  )
+  return branch.length > 1 ? branch : []
+}
+
+export const withAncestors = (
+  tree: DocTree,
+  docs: ReadonlyArray<DocSummary>
+) => {
+  const kept = new Set(
+    docs.flatMap((doc) => [doc, ...ancestorsOf(tree, doc.id)])
+  )
+  return { docs: tree.docs.filter((doc) => kept.has(doc)) } satisfies DocTree
 }
 
 export const descendantIds = (tree: DocTree, id: DocId) => {
@@ -79,6 +137,22 @@ export const withDoc = (tree: DocTree, doc: DocSummary) =>
   ({
     docs: [...tree.docs.filter((each) => each.id !== doc.id), doc]
   }) satisfies DocTree
+
+export const withDocMoved = (tree: DocTree, id: DocId, to: MoveOrgDocInput) => {
+  const space = spaceOfMove(to)
+  const carried = new Set([id, ...descendantIds(tree, id)])
+  return {
+    docs: tree.docs.map((doc) => {
+      if (!carried.has(doc.id)) return doc
+      return {
+        ...doc,
+        parentId: doc.id === id ? to.parentId : doc.parentId,
+        space: space ?? doc.space,
+        pinned: doc.pinned && space?.kind !== "personal"
+      }
+    })
+  } satisfies DocTree
+}
 
 export const withoutDoc = (tree: DocTree, id: DocId) => {
   const gone = new Set([id, ...descendantIds(tree, id)])
