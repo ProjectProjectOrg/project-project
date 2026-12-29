@@ -1,4 +1,5 @@
 import {
+  foldText,
   type TextRange,
   type TicketTextSnippet,
   unescapeMarkdown
@@ -34,9 +35,7 @@ const SNIPPET_LEAD = 40
 
 export const searchWords = (query: string) => [
   ...new Set(
-    [
-      ...query.toLowerCase().matchAll(/["“”]([^"“”]*)["“”]?|[^\s"“”]+/g)
-    ].flatMap(
+    [...foldText(query).matchAll(/["“”]([^"“”]*)["“”]?|[^\s"“”]+/g)].flatMap(
       ([word, phrase]) => (phrase ?? word).trim().split(/\s+/).join(" ") || []
     )
   )
@@ -66,8 +65,7 @@ const plainLine = (line: string) => {
 }
 
 const linkKey = (url: string) =>
-  url
-    .toLowerCase()
+  foldText(url)
     .replace(/^https?:\/\//, "")
     .replace(/\/$/, "")
 
@@ -116,7 +114,7 @@ const togetherIndex = (lower: string, words: ReadonlyArray<string>) =>
   words.length > 1 ? wordStartIndex(lower, words.join(" ")) : -1
 
 const rangesIn = (text: string, words: ReadonlyArray<string>) => {
-  const lower = text.toLowerCase()
+  const lower = foldText(text)
   let start = togetherIndex(lower, words)
   if (start !== -1) {
     return words.map((word) => {
@@ -147,7 +145,7 @@ const closeness = (
   ranges: ReadonlyArray<TextRange>
 ) => {
   const whole = ranges.filter(([, end]) => !isWordChar(text, end)).length
-  const together = togetherIndex(text.toLowerCase(), words) !== -1
+  const together = togetherIndex(foldText(text), words) !== -1
   return (
     (ranges.length * FOUND_WORD + whole * WHOLE_WORD) / words.length +
     (together ? TOGETHER : 0)
@@ -259,7 +257,7 @@ const titleIsLiteralFor = (raw: string, apostrophe: boolean) => {
 }
 
 const ASCII_WORD = /^[a-z0-9]+$/
-const LOWERS_TO_ASCII = /[\u0130\u212A]/
+const FOLDS_TO_ASCII = /[\u0300-\u036f\u00c0-\u024f\u1e00-\u1eff\u212a\u212b]/
 const MARKUP = /`|\]\(|\*\*|__/
 const INLINE_MARKUP_GLOBAL = /`|\]\(|\*\*|__/g
 
@@ -323,17 +321,18 @@ export const rawTextFilter = (terms: ReadonlyArray<string>) => {
     : null
   return (raw: string) => {
     if (!titleIsLiteralFor(raw, apostrophe)) return true
-    if (patterns !== null && !LOWERS_TO_ASCII.test(raw)) {
+    if (patterns !== null) {
       const missing = patterns.filter((item) => !item.pattern.test(raw))
       if (missing.length === 0) return true
-      if (!MARKUP.test(raw)) return false
-      return foundInVisibleLines(raw, missing)
+      if (!FOLDS_TO_ASCII.test(raw)) {
+        return MARKUP.test(raw) && foundInVisibleLines(raw, missing)
+      }
     }
-    const lower = raw.toLowerCase()
+    const lower = foldText(raw)
     const missing = words.filter((word) => !lower.includes(word))
     if (missing.length === 0) return true
     if (!MARKUP.test(raw)) return false
-    const visible = visibleText(raw).toLowerCase()
+    const visible = foldText(visibleText(raw))
     return missing.every((word) => visible.includes(word))
   }
 }
@@ -446,8 +445,12 @@ export const tryParseTicketTextFast = (raw: string) => {
   }
 }
 
-export const matchText = (source: TextSource, words: ReadonlyArray<string>) => {
+export const matchText = (
+  { title, body }: TextSource,
+  words: ReadonlyArray<string>
+) => {
   if (words.length === 0) return null
+  const source = { title: title.normalize("NFC"), body: body.normalize("NFC") }
   const inTitle = rangesIn(source.title, words)
   if (inTitle.length === words.length)
     return {
@@ -455,7 +458,7 @@ export const matchText = (source: TextSource, words: ReadonlyArray<string>) => {
       score: 300 + closeness(source.title, words, inTitle)
     } satisfies TextMatch
 
-  const lower = `${source.title}\n${source.body}`.toLowerCase()
+  const lower = foldText(`${source.title}\n${source.body}`)
   let missing = words
     .flatMap((word) => word.split(" "))
     .filter((word) => !word.includes("://") && !lower.includes(word))
@@ -463,7 +466,7 @@ export const matchText = (source: TextSource, words: ReadonlyArray<string>) => {
     if (!/`|\[|\*\*|__/.test(source.body)) return null
     for (const line of source.body.split("\n")) {
       if (!/`|\[|\*\*|__/.test(line)) continue
-      const visible = plainLine(line).toLowerCase()
+      const visible = foldText(plainLine(line))
       missing = missing.filter((word) => !visible.includes(word))
       if (missing.length === 0) break
     }
@@ -474,9 +477,9 @@ export const matchText = (source: TextSource, words: ReadonlyArray<string>) => {
   const maxWeight = FOUND_WORD + WHOLE_WORD + (words.length > 1 ? TOGETHER : 0)
   const { description, region } = splitDescriptionAndCommentsRegion(source.body)
   const descLines = visibleLines(description, null, searchLinks)
-  const descHaystack = [source.title, ...descLines.map((line) => line.text)]
-    .join("\n")
-    .toLowerCase()
+  const descHaystack = foldText(
+    [source.title, ...descLines.map((line) => line.text)].join("\n")
+  )
   const descLinks = searchLinks ? descLines.flatMap((line) => line.links) : []
   const missingInDesc = words.filter(
     (word) =>
@@ -496,10 +499,9 @@ export const matchText = (source: TextSource, words: ReadonlyArray<string>) => {
       visibleLines(comment.body, comment.author, searchLinks)
     )
     if (missingInDesc.length > 0) {
-      const commentHaystack = commentLines
-        .map((line) => line.text)
-        .join("\n")
-        .toLowerCase()
+      const commentHaystack = foldText(
+        commentLines.map((line) => line.text).join("\n")
+      )
       const commentLinks = searchLinks
         ? commentLines.flatMap((line) => line.links)
         : []

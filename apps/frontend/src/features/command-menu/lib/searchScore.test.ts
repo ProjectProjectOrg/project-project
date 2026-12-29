@@ -42,6 +42,13 @@ describe("scoreSearch", () => {
     ).toBe(first)
   })
 
+  it.each([
+    { label: "Café menu", query: "cafe" },
+    { label: "Export doesn’t finish", query: "doesn't" }
+  ])("finds '$label' with '$query'", ({ label, query }) => {
+    expect(scoreSearch({ label }, query)).not.toBeNull()
+  })
+
   it("ranks a visible label match above a hidden keyword match", () => {
     expect(
       rank(
