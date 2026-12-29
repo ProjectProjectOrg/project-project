@@ -48,13 +48,12 @@ export const ditherPalette = (next: Random, base: Oklch, tone: PaletteTone) => {
 // with fewer, the earlier ones fill in. Same translucent steps as above.
 export const pickedPalette = (picks: ReadonlyArray<Oklch>) => {
   const [base, accent = base, deep = accent] = picks
-  const step = (color: Oklch, opacity: number) => oklchCss(color, opacity)
   return [
-    step(deep, 0.5),
-    step(accent, 0.56),
-    step(accent, 0.4),
-    step(base, 0.34),
-    step(base, 0.2)
+    oklchCss(deep, 0.5),
+    oklchCss(accent, 0.56),
+    oklchCss(accent, 0.4),
+    oklchCss(base, 0.34),
+    oklchCss(base, 0.2)
   ]
 }
 

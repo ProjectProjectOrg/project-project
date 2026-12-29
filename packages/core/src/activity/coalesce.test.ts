@@ -48,7 +48,7 @@ const edited: TicketActivityChange = { kind: "description_edited" }
 
 const newestFirst = (
   entries: ReadonlyArray<TicketActivity.StoredTicketActivity>
-) => [...entries].reverse()
+) => entries.toReversed()
 
 describe("coalesceActivity", () => {
   it("merges successive estimate edits while keeping the initial value", () => {
@@ -191,9 +191,9 @@ describe("coalesceActivity", () => {
   })
 })
 
-describe("coalesceDescriptionRevisions", () => {
-  const hash = (ch: string) => ch.repeat(64)
+const hash = (ch: string) => ch.repeat(64)
 
+describe("coalesceDescriptionRevisions", () => {
   it("keeps a restore to an older version separate from the current autosave session", () => {
     const initial = entry(0, {
       kind: "description_edited",

@@ -47,7 +47,7 @@ const main = Effect.gen(function* () {
       `[ticket-index] ${project.project.orgSlug}/${project.project.slug}: indexed=${project.indexed} skipped=${project.skipped}`
     )
   }
-  yield* Console.log(
+  return yield* Console.log(
     `[ticket-index] complete: projects=${summary.projects.length} indexed=${totalIndexed} skipped=${totalSkipped}`
   )
 })

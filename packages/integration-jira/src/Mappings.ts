@@ -152,7 +152,7 @@ export function buildJiraStatusCreateOptions(
         }
       }
     })
-  const bySlug = groupBy(
+  const bySlug = Map.groupBy(
     candidates.filter((candidate) => candidate.baseSlug !== null),
     (candidate) => candidate.baseSlug ?? ""
   )
@@ -263,11 +263,10 @@ export function findTagCollisions(candidates: ReadonlyArray<JiraTagCandidate>) {
     (candidate) => candidate.sourceId
   )
   return [...groups]
-    .filter(([, sourceIds]) => new Set(sourceIds).size > 1)
-    .map(([destinationTag, sourceIds]) => ({
-      destinationTag,
-      sourceIds: [...new Set(sourceIds)].toSorted(compareStrings)
-    }))
+    .flatMap(([destinationTag, ids]) => {
+      const sourceIds = [...new Set(ids)].toSorted(compareStrings)
+      return sourceIds.length > 1 ? [{ destinationTag, sourceIds }] : []
+    })
     .toSorted((left, right) =>
       compareStrings(left.destinationTag, right.destinationTag)
     )
@@ -288,11 +287,12 @@ export function buildOpenSprintConflicts(manifest: JiraMappingSource) {
     ({ groupId }) => groupId
   )
   return [...openMemberships]
-    .filter(([, groupIds]) => new Set(groupIds).size > 1)
-    .map(([sourceIssueId, groupIds]) => ({
-      sourceIssueId,
-      candidateGroupIds: [...new Set(groupIds)].toSorted(compareStrings)
-    }))
+    .flatMap(([sourceIssueId, groupIds]) => {
+      const candidateGroupIds = [...new Set(groupIds)].toSorted(compareStrings)
+      return candidateGroupIds.length > 1
+        ? [{ sourceIssueId, candidateGroupIds }]
+        : []
+    })
     .toSorted((left, right) =>
       compareStrings(left.sourceIssueId, right.sourceIssueId)
     )

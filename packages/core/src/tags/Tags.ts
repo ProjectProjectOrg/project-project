@@ -215,6 +215,7 @@ const make = Effect.gen(function* () {
         and(eq(projectTag.projectId, projectId), eq(projectTag.name, name))
       )
       .pipe(Effect.orDie)
+    return undefined
   })
 
   return Tags.of({ list, listPaged, create, update, remove })

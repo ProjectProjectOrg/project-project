@@ -6,7 +6,6 @@ import type { ReactNode } from "react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import { stubFetch } from "@/api/testFetch"
-import type { CommandContext } from "@/features/command-menu/lib/commands"
 
 import { useTicketCommandSearch } from "./useTicketCommandSearch"
 
@@ -22,7 +21,7 @@ type TextRequest = Readonly<{
 const context = {
   orgSlug: "org",
   projectSlug: "project"
-} as unknown as CommandContext
+}
 
 const hit = (id: string, title: string) => ({
   id,

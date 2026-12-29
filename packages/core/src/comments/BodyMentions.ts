@@ -48,6 +48,7 @@ export const validateBodyMentions = (
         })
       }
     }
+    return undefined
   })
 
 export const validateBodyMentionsWithLookups = <

@@ -20,7 +20,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
-import pg from "pg"
+import { Client, type QueryResultRow } from "pg"
 import { describe, expect } from "vitest"
 
 import * as Access from "../access/Access"
@@ -33,7 +33,6 @@ import { InboxNotice, stageInbox } from "./events"
 import * as Inbox from "./Inbox"
 import { applyInbox } from "./inboxEntries"
 
-const { Client } = pg
 const databaseUrl = process.env.PROJECTPROJECT_TEST_DATABASE_URL
 
 if (databaseUrl) {
@@ -51,7 +50,7 @@ const ticketId = Schema.decodeUnknownSync(TicketId)
 const status = Schema.decodeUnknownSync(TicketStatus)
 const userId = Schema.decodeUnknownSync(UserId)
 
-const withClient = <A>(use: (client: pg.Client) => Promise<A>) =>
+const withClient = <A>(use: (client: Client) => Promise<A>) =>
   Effect.tryPromise(async () => {
     const client = new Client({ connectionString: databaseUrl })
     await client.connect()
@@ -154,8 +153,10 @@ const seedProject = Effect.gen(function* () {
 
 type Project = Effect.Success<typeof seedProject>
 
-const sql = (query: string, params: ReadonlyArray<unknown>) =>
-  withClient((client) => client.query(query, [...params]))
+const sql = <Row extends QueryResultRow>(
+  query: string,
+  params: ReadonlyArray<unknown>
+) => withClient((client) => client.query<Row>(query, [...params]))
 
 const subscribe = (project: Project, ticket: string, user: string) =>
   sql(
@@ -195,7 +196,7 @@ const entries = (project: Project) =>
   ).pipe(
     Effect.map((result) =>
       result.rows.map((row) => ({
-        id: row.id as string,
+        id: row.id,
         ticket: row.ticket_id,
         user: row.user_id,
         key: row.key,

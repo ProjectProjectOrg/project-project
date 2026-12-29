@@ -461,10 +461,10 @@ export function TimelineQuote({ className, ...props }: ComponentProps<"div">) {
 // While the activity loads: two pulsing lines, announced with `label`.
 export function TimelineSkeleton({ label }: Readonly<{ label: string }>) {
   return (
-    <div role="status" aria-busy="true" className="space-y-2">
+    <output aria-busy="true" className="block space-y-2">
       <span className="sr-only">{label}</span>
-      <div className="h-4 w-2/3 animate-pulse rounded bg-muted" />
-      <div className="h-4 w-1/2 animate-pulse rounded bg-muted" />
-    </div>
+      <span className="block h-4 w-2/3 animate-pulse rounded bg-muted" />
+      <span className="block h-4 w-1/2 animate-pulse rounded bg-muted" />
+    </output>
   )
 }

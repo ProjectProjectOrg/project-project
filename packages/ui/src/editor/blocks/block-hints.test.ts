@@ -279,14 +279,14 @@ describe("block hints", () => {
   })
 })
 
-describe("hint tab navigation", () => {
-  const bugReport = () =>
-    mount(
-      [pristine("steps-to-reproduce"), pristine("expected-vs-actual")].join(
-        "\n\n"
-      )
+const bugReport = () =>
+  mount(
+    [pristine("steps-to-reproduce"), pristine("expected-vs-actual")].join(
+      "\n\n"
     )
+  )
 
+describe("hint tab navigation", () => {
   it("moves to the next hint slot, across blocks, and wraps", () => {
     const editor = bugReport()
     caretAt(editor, [0, 1, 0])

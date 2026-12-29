@@ -85,6 +85,7 @@ export function LogTimeForm({
           <label className="flex flex-col gap-1 text-caption text-muted-foreground">
             {m.time_log_duration_label()}
             <Input
+              // oxlint-disable-next-line jsx-a11y/no-autofocus -- focus follows the click that opened the form
               autoFocus
               value={field.value}
               placeholder={m.time_log_duration_placeholder()}

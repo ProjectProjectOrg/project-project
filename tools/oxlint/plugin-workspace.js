@@ -8,37 +8,15 @@ function workspaceNameFor(filePath) {
   return match ? `${match[1]}/${match[2]}` : undefined
 }
 
-function filenameFromContext(context) {
-  if (typeof context.filename === "string") {
-    return context.filename
-  }
-
-  if (typeof context.physicalFilename === "string") {
-    return context.physicalFilename
-  }
-
-  if (typeof context.getFilename === "function") {
-    return context.getFilename()
-  }
-
-  return undefined
-}
-
 function reportIfCrossPackage(context, node) {
   const source = node.source?.value
 
-  if (typeof source !== "string" || !source.startsWith(".")) {
+  if (!source?.startsWith(".")) {
     return
   }
 
-  const filename = filenameFromContext(context)
-
-  if (!filename || filename === "<input>") {
-    return
-  }
-
-  const fromPackage = workspaceNameFor(filename)
-  const resolvedImport = path.resolve(path.dirname(filename), source)
+  const fromPackage = workspaceNameFor(context.filename)
+  const resolvedImport = path.resolve(path.dirname(context.filename), source)
   const toPackage = workspaceNameFor(resolvedImport)
 
   if (fromPackage && toPackage && fromPackage !== toPackage) {
@@ -105,10 +83,8 @@ export default {
       },
       create(context) {
         return {
-          Literal(node) {
-            if (typeof node.value === "string") {
-              reportTypeScale(context, node, node.value)
-            }
+          "Literal[raw=/^[\"']/]"(node) {
+            reportTypeScale(context, node, node.value)
           },
           TemplateElement(node) {
             reportTypeScale(context, node, node.value.cooked ?? node.value.raw)

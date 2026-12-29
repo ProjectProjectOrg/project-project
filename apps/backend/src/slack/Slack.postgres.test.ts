@@ -69,7 +69,7 @@ const openServices = Effect.fnUntraced(function* <R, E>(
 
 const databaseUrl = process.env.PROJECTPROJECT_TEST_DATABASE_URL
 const decodeBody = Schema.decodeUnknownSync(
-  Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown))
+  Schema.fromJsonString(Schema.JsonObject)
 )
 const decodeStatus = Schema.decodeSync(TicketStatus)
 
@@ -145,9 +145,8 @@ describe.skipIf(!databaseUrl)("Slack integration", () => {
         [adminId, userId]
       ])
     })
-    const calls: Array<
-      Readonly<{ method: string; body: Readonly<Record<string, unknown>> }>
-    > = []
+    const calls: Array<Readonly<{ method: string; body: Schema.JsonObject }>> =
+      []
     const response = {
       teamId: `T${suffix.toUpperCase()}`,
       slackUserId: "USHARER",
@@ -372,7 +371,8 @@ describe.skipIf(!databaseUrl)("Slack integration", () => {
               user: "USHARER",
               channel: "CUNRELATED",
               message_ts: "123.456",
-              ...(source ? { unfurl_id: "composer-preview", source } : {}),
+              unfurl_id: source && "composer-preview",
+              source,
               links: (
                 urls ?? [
                   url ??

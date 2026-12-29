@@ -92,6 +92,7 @@ export function BlockSketch({
           ) : null}
           <span className={cn("flex flex-col gap-1", names && "pl-4.5")}>
             {block.lines.map((line, index) => (
+              // oxlint-disable-next-line react/no-array-index-key -- a sketch's lines have no identity of their own and never reorder
               <SketchRow key={index} line={line} index={index} />
             ))}
           </span>

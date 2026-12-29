@@ -52,6 +52,8 @@ export const isChosen = (filter: TicketFilter, choice: FilterChoice) => {
       return filter.due?.includes(choice.value) === true
     case "tags":
       return filter.tags?.includes(choice.value) === true
+    default:
+      return choice satisfies never
   }
 }
 
@@ -77,6 +79,8 @@ export const toggleChoice = (filter: TicketFilter, choice: FilterChoice) => {
       return { due: toggled(filter.due, choice.value) }
     case "tags":
       return { tags: toggled(filter.tags, choice.value) }
+    default:
+      return choice satisfies never
   }
 }
 

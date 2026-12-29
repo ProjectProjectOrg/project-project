@@ -9,6 +9,7 @@ function InputGroup({
   ...props
 }: React.ComponentProps<"div"> & Readonly<{ focused?: boolean }>) {
   return (
+    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- a bigger pointer target; the keyboard reaches the input itself
     <div
       data-slot="input-group"
       data-focused={focused || undefined}

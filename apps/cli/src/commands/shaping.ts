@@ -9,7 +9,9 @@ import {
 import { Flag } from "effect/cli"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
+import type * as Schema from "effect/Schema"
 
+import type { ToolInput } from "../client/callTool"
 import {
   presentDoc,
   presentDocHits,
@@ -17,15 +19,14 @@ import {
   presentDocTree
 } from "../output/docs"
 import type { ProjectUse } from "./context"
-
-type Raw = Readonly<Record<string, unknown>>
+import { given, type RawFlags } from "./input"
 
 export type Shaping = Readonly<{
   hides?: ReadonlyArray<string>
-  flags?: Readonly<Record<string, Flag.Flag<unknown>>>
-  build?: (raw: Raw) => Record<string, unknown>
-  project?: (raw: Raw) => ProjectUse
-  present?: (result: unknown) => unknown
+  flags?: Readonly<Record<string, Flag.Flag<RawFlags[string]>>>
+  build?: (raw: RawFlags) => ToolInput
+  project?: (raw: RawFlags) => ProjectUse
+  present?: (result: Schema.Json) => Schema.Json
 }>
 
 const sortFlag = Flag.String("sort").pipe(
@@ -63,15 +64,10 @@ export const groupFilter = (
   kind: ReadonlyArray<string>,
   active: Option.Option<boolean>
 ) => {
-  const filter: Record<string, unknown> = {}
+  const filter: Record<string, Schema.Json> = {}
   if (kind.length > 0) filter["kind"] = kind
   if (Option.isSome(active)) filter["active"] = active.value
   return Object.keys(filter).length === 0 ? {} : { filter }
-}
-
-const given = (raw: Raw, name: string) => {
-  const value = raw[name]
-  return Option.isOption(value) ? value : Option.fromNullishOr(value)
 }
 
 const docsSpaceFlag = Flag.Literals("space", [

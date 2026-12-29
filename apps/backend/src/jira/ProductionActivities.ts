@@ -104,6 +104,21 @@ const IMPORTABLE_STATUSES = new Set([
   "reconnect_required"
 ])
 
+const importActivity = <A, I>(
+  name: string,
+  success: Schema.Codec<A, I>,
+  execute: Effect.Effect<A, MigrationWorkflow.JiraMigrationWorkflowFailureValue>
+) =>
+  Activity.make({
+    name,
+    success,
+    error: JiraMigrationWorkflowFailure,
+    execute
+  })
+
+const writesAccepted = (accepted: boolean) =>
+  accepted ? Effect.void : Effect.fail(superseded())
+
 export const makeJiraProductionActivities = Effect.gen(function* () {
   const db = yield* Db
   const projection = yield* MigrationProjection.JiraMigrationProjection
@@ -187,21 +202,6 @@ export const makeJiraProductionActivities = Effect.gen(function* () {
       )
     })
 
-  const importActivity = <A, I>(
-    name: string,
-    success: Schema.Codec<A, I>,
-    execute: Effect.Effect<
-      A,
-      MigrationWorkflow.JiraMigrationWorkflowFailureValue
-    >
-  ) =>
-    Activity.make({
-      name,
-      success,
-      error: JiraMigrationWorkflowFailure,
-      execute
-    })
-
   const beginStageFor =
     (fence: MigrationProjection.AttemptFence) =>
     (phase: JiraImportPhase, total: number) =>
@@ -241,8 +241,6 @@ export const makeJiraProductionActivities = Effect.gen(function* () {
         configurationRevision: accepted.configurationRevision
       }
       const revisionPath = `${revisions.scanRevision}/${revisions.configurationRevision}`
-      const writesAccepted = (accepted: boolean) =>
-        accepted ? Effect.void : Effect.fail(superseded())
       const beginWrites = projection
         .beginRemoteWrites(fence)
         .pipe(Effect.mapError(databaseFailure), Effect.flatMap(writesAccepted))
@@ -360,6 +358,7 @@ export const makeJiraProductionActivities = Effect.gen(function* () {
                 )
           ).pipe(Effect.mapError(databaseFailure))
           if (!recorded) return yield* Effect.fail(superseded())
+          return undefined
         })
       const ready = yield* materializeJiraPreparedPublication<
         (typeof prepared.attachments)[number],

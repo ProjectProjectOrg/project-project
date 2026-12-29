@@ -3,6 +3,7 @@ import { Command } from "effect/cli"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
+import * as Schema from "effect/Schema"
 
 import { callToolAs } from "../client/callTool"
 import { printResult } from "../output/format"
@@ -12,6 +13,16 @@ import { animate } from "../output/reveal"
 import { stdoutTerminal } from "../output/terminal"
 import { allPages, currentServer, resolveOrg, resolveProject } from "./context"
 import { root } from "./root"
+
+const decodeStatuses = Schema.decodeUnknownEffect(
+  Tools.tools.list_statuses.successSchema
+)
+const decodeSprints = Schema.decodeUnknownEffect(
+  Tools.tools.list_sprints.successSchema
+)
+const decodeTickets = Schema.decodeUnknownEffect(
+  Tools.tools.list_tickets.successSchema
+)
 
 const page = (cursor: string | undefined) =>
   cursor === undefined ? { limit: 200 } : { limit: 200, cursor }
@@ -25,18 +36,13 @@ export const overviewCommand = Command.make("overview", {}, () =>
     const scope = { orgSlug: org.value, projectSlug: project.value }
     const [statuses, sprints, tickets] = yield* Effect.all(
       [
-        callToolAs(
-          server,
-          "list_statuses",
-          scope,
-          Tools.tools.list_statuses.successSchema
-        ),
+        callToolAs(server, "list_statuses", scope, decodeStatuses),
         allPages((cursor) =>
           callToolAs(
             server,
             "list_sprints",
             { ...scope, state: "active", ...page(cursor) },
-            Tools.tools.list_sprints.successSchema
+            decodeSprints
           )
         ),
         allPages((cursor) =>
@@ -44,7 +50,7 @@ export const overviewCommand = Command.make("overview", {}, () =>
             server,
             "list_tickets",
             { ...scope, ...page(cursor) },
-            Tools.tools.list_tickets.successSchema
+            decodeTickets
           )
         )
       ],
@@ -61,7 +67,7 @@ export const overviewCommand = Command.make("overview", {}, () =>
     if (flags.json) return yield* printResult(overview, true)
     const terminal = stdoutTerminal()
     const who = { server: server.origin, user: server.user.name }
-    yield* animate(
+    return yield* animate(
       (progress) => drawOverview(overview, who, terminal, progress),
       terminal
     )

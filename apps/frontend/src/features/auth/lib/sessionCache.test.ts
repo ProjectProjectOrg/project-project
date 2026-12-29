@@ -11,7 +11,7 @@ import * as Registry from "effect/reactivity/AtomRegistry"
 import { afterAll, afterEach, beforeAll, expect, vi } from "vitest"
 
 import { SNAPSHOT_STORAGE_KEY } from "@/api/querySnapshot"
-import { stubFetch } from "@/api/testFetch"
+import { stubFetch, type FetchHandler } from "@/api/testFetch"
 import { me, logout } from "@/features/auth/atoms/auth"
 import {
   projectsFor,
@@ -21,8 +21,10 @@ import { authClient } from "@/services/AuthClient"
 
 import { createSessionCache } from "./sessionCache"
 
-// oxlint-disable-next-line typescript/no-floating-promises -- bun hoists vi.mock above the imports, where it cannot be awaited
-vi.mock("@/services/AuthClient", () => ({ authClient: { signOut: vi.fn() } }))
+// oxlint-disable-next-line anti-slop/no-module-mocking, typescript/no-floating-promises -- better-auth's client keeps the fetch it finds at import, before a test can stub it; bun hoists vi.mock, where it cannot be awaited
+vi.mock("@/services/AuthClient", () => ({
+  authClient: { signOut: vi.fn<typeof authClient.signOut>() }
+}))
 
 const fetchStub = stubFetch()
 const stored = new Map<string, string>()
@@ -136,7 +138,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       let identity: string | null = "alice"
-      let finishOld: (response: Response) => void = vi.fn()
+      const old = Promise.withResolvers<Response>()
       let oldSignal: AbortSignal | null | undefined
       fetchStub.set((input: RequestInfo | URL, init?: RequestInit) => {
         const url = new URL(
@@ -149,12 +151,11 @@ it.effect(
               ? Response.json(user(identity))
               : Response.json(new Unauthorized(), { status: 401 })
           )
-        if (identity === "alice")
-          return new Promise<Response>((resolve) => {
-            finishOld = resolve
-            oldSignal =
-              init?.signal ?? (input instanceof Request ? input.signal : null)
-          })
+        if (identity === "alice") {
+          oldSignal =
+            init?.signal ?? (input instanceof Request ? input.signal : null)
+          return old.promise
+        }
         return Promise.resolve(Response.json([]))
       })
       vi.mocked(authClient.signOut).mockImplementation(async () => {
@@ -193,7 +194,7 @@ it.effect(
         )
         const bob = cache.getSnapshot()
         expect(bob.registry).not.toBe(alice.registry)
-        finishOld(Response.json([project]))
+        old.resolve(Response.json([project]))
         expect(
           yield* Registry.getResult(
             bob.registry,
@@ -211,7 +212,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       let current = user("alice")
-      const fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const fetch = vi.fn<FetchHandler>(async (input) => {
         const url = new URL(
           input instanceof Request ? input.url : String(input),
           "http://localhost"

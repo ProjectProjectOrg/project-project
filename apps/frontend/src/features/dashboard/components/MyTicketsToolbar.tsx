@@ -127,6 +127,7 @@ export function MyTicketsToolbar({
                 }))}
               />
             )}
+            {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- only preloads what the switch inside shows; the switch is the control */}
             <label
               className="flex min-h-8 items-center justify-between gap-3 text-body text-muted-foreground"
               onPointerEnter={onWarmFinished}

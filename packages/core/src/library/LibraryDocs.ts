@@ -22,7 +22,11 @@ import * as Match from "effect/Match"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 
-import { markdownFileContent, parseMarkdownFile } from "../markdown/fileContent"
+import {
+  type Frontmatter,
+  markdownFileContent,
+  parseMarkdownFile
+} from "../markdown/fileContent"
 import * as Markdown from "../markdown/Markdown"
 
 export class LibraryDocs extends Context.Service<
@@ -101,7 +105,7 @@ const trimBlankLines = (text: string) =>
 
 export type ParsedFile = Readonly<{
   key: string
-  data: Record<string, unknown>
+  data: Frontmatter
   body: string
 }>
 
@@ -171,7 +175,7 @@ const annotateLibraryDoc = <A, E>(
   operation: string,
   orgSlug: string,
   projectSlug: string | null,
-  attributes: Record<string, unknown>,
+  attributes: Readonly<Record<string, string>>,
   effect: Effect.Effect<A, E>
 ) => {
   const annotations = {

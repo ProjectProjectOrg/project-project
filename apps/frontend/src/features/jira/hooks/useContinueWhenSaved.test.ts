@@ -8,7 +8,7 @@ import type { JiraImportDraftSave } from "./useJiraImportDraft"
 afterEach(cleanup)
 
 it("forgets a pending continue when the save it waited on fails", () => {
-  const onContinue = vi.fn()
+  const onContinue = vi.fn<Parameters<typeof useContinueWhenSaved>[1]>()
   const { result, rerender } = renderHook<
     ReturnType<typeof useContinueWhenSaved>,
     Pick<JiraImportDraftSave, "saving" | "failure">

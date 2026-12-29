@@ -4,17 +4,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { useTicketSearch } from "./search"
 
-const initialProps: { query: string | undefined } = { query: "ticket" }
+type SearchProps = Readonly<{ query?: string }>
+
+const initialProps: SearchProps = { query: "ticket" }
 
 describe("ticket search draft", () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
 
   it("searches from the first character and drops a blank draft", () => {
-    const commit = vi.fn()
+    const commit = vi.fn<Parameters<typeof useTicketSearch>[1]>()
     const { result, rerender } = renderHook(
-      ({ query }: { query: string | undefined }) =>
-        useTicketSearch(query, commit),
+      ({ query }: SearchProps) => useTicketSearch(query, commit),
       { initialProps }
     )
     act(() => result.current.change("4"))
@@ -33,10 +34,9 @@ describe("ticket search draft", () => {
   })
 
   it("restores navigation's query and ignores a queued search from the old location", () => {
-    const commit = vi.fn()
+    const commit = vi.fn<Parameters<typeof useTicketSearch>[1]>()
     const { result, rerender } = renderHook(
-      ({ query }: { query: string | undefined }) =>
-        useTicketSearch(query, commit),
+      ({ query }: SearchProps) => useTicketSearch(query, commit),
       { initialProps }
     )
     act(() => result.current.change("pending draft"))
@@ -49,7 +49,7 @@ describe("ticket search draft", () => {
   })
 
   it("discards pending typing when the scope changes with the same URL query", () => {
-    const commit = vi.fn()
+    const commit = vi.fn<Parameters<typeof useTicketSearch>[1]>()
     const { result, rerender } = renderHook(
       ({ scope }: Readonly<{ scope: string }>) =>
         useTicketSearch(undefined, commit, scope),
@@ -65,7 +65,7 @@ describe("ticket search draft", () => {
   })
 
   it("commits the latest draft once on blur", () => {
-    const commit = vi.fn()
+    const commit = vi.fn<Parameters<typeof useTicketSearch>[1]>()
     const { result } = renderHook(() => useTicketSearch(undefined, commit))
     act(() => result.current.change("first"))
     act(() => result.current.change("latest"))
@@ -77,10 +77,9 @@ describe("ticket search draft", () => {
   })
 
   it("clears immediately and cancels pending typing", () => {
-    const commit = vi.fn()
+    const commit = vi.fn<Parameters<typeof useTicketSearch>[1]>()
     const { result, rerender } = renderHook(
-      ({ query }: { query: string | undefined }) =>
-        useTicketSearch(query, commit),
+      ({ query }: SearchProps) => useTicketSearch(query, commit),
       { initialProps }
     )
     act(() => result.current.change("queued"))

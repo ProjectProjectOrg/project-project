@@ -146,6 +146,7 @@ function ReadyCommentComposer({
           onDraftChange={setBody}
           onSubmit={send}
           placeholder={m.comments_composer_placeholder()}
+          // oxlint-disable-next-line jsx-a11y/no-autofocus -- focus follows the click that opened the composer or loaded the editor
           autoFocus={focusOnLoad || focusEditor}
           attachments={target}
           editorRef={onEditor}

@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest"
-import * as BetterAuth from "@pp/core/auth/BetterAuth"
+import type * as BetterAuth from "@pp/core/auth/BetterAuth"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { HttpServerRequest } from "effect/http"
@@ -29,7 +29,7 @@ const countingAuth = () => {
           }
         }
       })
-  } as unknown as BetterAuth.BetterAuth["Service"]
+  } satisfies Pick<BetterAuth.BetterAuth["Service"], "getSession">
   return { lookups, service }
 }
 

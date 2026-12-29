@@ -13,6 +13,7 @@ import * as Workflow from "effect/workflow/Workflow"
 import type * as WorkflowEngine from "effect/workflow/WorkflowEngine"
 
 import { JiraBoard, JiraIssue, JiraSprint } from "./ClientSchemas"
+import { omitUndefined } from "./collections"
 import {
   AUTOMATIC_RETRY_BUDGET,
   automaticRetryDelayMillis,
@@ -160,11 +161,13 @@ const migrationIdentity = (
 const UNIT_GATE_PERMITS = 64
 const RATE_LIMIT_RETRY_BUDGET = 20
 
-type UnitDecision =
-  | Readonly<{ _tag: "RateLimited"; retryAfterMillis: number }>
-  | Readonly<{ _tag: "Transient" }>
-  | Readonly<{ _tag: "AwaitUser" }>
-  | Readonly<{ _tag: "Fatal" }>
+const UnitDecision = Schema.Union([
+  Schema.TaggedStruct("RateLimited", { retryAfterMillis: Schema.Finite }),
+  Schema.TaggedStruct("Transient", {}),
+  Schema.TaggedStruct("AwaitUser", {}),
+  Schema.TaggedStruct("Fatal", {})
+]).pipe(Schema.toTaggedUnion("_tag"))
+type UnitDecision = typeof UnitDecision.Type
 
 type DurableUnit<A, E, R> = Readonly<{
   logicalName: string
@@ -197,11 +200,12 @@ const runDurableUnit = <A, E, R>(unit: DurableUnit<A, E, R>) =>
       if (Result.isSuccess(result)) return result.success
       const failure = result.failure
       const decision = unit.classify(failure)
-      if (decision._tag === "Fatal") return yield* Effect.fail(failure)
+      if (UnitDecision.guards.Fatal(decision))
+        return yield* Effect.fail(failure)
       if (
-        decision._tag !== "AwaitUser" &&
+        !UnitDecision.guards.AwaitUser(decision) &&
         automaticRetries <
-          (decision._tag === "RateLimited"
+          (UnitDecision.guards.RateLimited(decision)
             ? RATE_LIMIT_RETRY_BUDGET
             : unit.automaticRetryBudget)
       ) {
@@ -212,14 +216,16 @@ const runDurableUnit = <A, E, R>(unit: DurableUnit<A, E, R>) =>
             automaticRetryDelayMillis(
               automaticRetries,
               unit.logicalName,
-              decision._tag === "RateLimited" ? decision.retryAfterMillis : 0
+              UnitDecision.guards.RateLimited(decision)
+                ? decision.retryAfterMillis
+                : 0
             )
           ),
-          ...(decision._tag === "RateLimited"
-            ? { inMemoryThreshold: Duration.zero }
-            : {})
+          inMemoryThreshold: UnitDecision.guards.RateLimited(decision)
+            ? Duration.zero
+            : undefined
         })
-        yield* decision._tag === "RateLimited"
+        yield* UnitDecision.guards.RateLimited(decision)
           ? unit.gate.withPermits(UNIT_GATE_PERMITS)(sleep)
           : sleep
         automaticRetries++
@@ -259,22 +265,20 @@ const classifyImportFailure = (
   }>
 ) =>
   failure.retryAfterMillis !== undefined
-    ? ({
-        _tag: "RateLimited",
+    ? UnitDecision.cases.RateLimited.make({
         retryAfterMillis: failure.retryAfterMillis
-      } satisfies UnitDecision)
+      })
     : !failure.retryable
-      ? ({ _tag: "Fatal" } satisfies UnitDecision)
+      ? UnitDecision.cases.Fatal.make({})
       : failure.transient === true
-        ? ({ _tag: "Transient" } satisfies UnitDecision)
-        : ({ _tag: "AwaitUser" } satisfies UnitDecision)
+        ? UnitDecision.cases.Transient.make({})
+        : UnitDecision.cases.AwaitUser.make({})
 
 const classifyScanFailure = (failure: JiraScanPageError) =>
   Predicate.isTagged(failure, "JiraRateLimited")
-    ? ({
-        _tag: "RateLimited",
+    ? UnitDecision.cases.RateLimited.make({
         retryAfterMillis: failure.retryAfterMillis
-      } satisfies UnitDecision)
+      })
     : Predicate.isTagged(failure, "JiraTransientFailure")
       ? classifyImportFailure({
           retryable: true,
@@ -718,12 +722,14 @@ export const scanSnapshot = Effect.fn("scanSnapshot")(
     )
   },
   Effect.mapError((error) =>
-    JiraMigrationWorkflowFailure.make({
-      reason: error.reason,
-      retryable: error.retryable,
-      ...(error.subject === undefined ? {} : { subject: error.subject }),
-      ...(error.detail === undefined ? {} : { detail: error.detail })
-    })
+    JiraMigrationWorkflowFailure.make(
+      omitUndefined({
+        reason: error.reason,
+        retryable: error.retryable,
+        subject: error.subject,
+        detail: error.detail
+      })
+    )
   )
 )
 

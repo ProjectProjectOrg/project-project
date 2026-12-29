@@ -30,6 +30,8 @@ const failureMessage = (input: TicketAction, message: string) => {
       return count === 1
         ? m.tickets_delete_failed({ ticket, message })
         : m.tickets_delete_many_failed({ count, message })
+    default:
+      return input satisfies never
   }
 }
 

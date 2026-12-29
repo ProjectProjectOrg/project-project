@@ -10,6 +10,7 @@ import * as FileSystem from "effect/FileSystem"
 import { HttpClient, HttpClientRequest } from "effect/http"
 import * as Option from "effect/Option"
 import * as Path from "effect/Path"
+import * as Schema from "effect/Schema"
 
 import { callTool, callToolAs } from "../client/callTool"
 import { CliFailure, ExitCode, unreachable, usage } from "../CliFailure"
@@ -19,29 +20,33 @@ import { currentServer, explainDefault, resolveScope } from "./context"
 import { fieldsOf } from "./fields"
 import { root } from "./root"
 
-const contentTypes: Readonly<Record<string, AttachmentContentType>> = {
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  gif: "image/gif",
-  webp: "image/webp",
-  avif: "image/avif",
-  mp4: "video/mp4",
-  m4v: "video/mp4",
-  webm: "video/webm",
-  mov: "video/quicktime",
-  pdf: "application/pdf",
-  zip: "application/zip",
-  gz: "application/gzip",
-  tgz: "application/gzip",
-  tar: "application/x-tar",
-  txt: "text/plain",
-  md: "text/markdown",
-  markdown: "text/markdown"
-}
+const contentTypes = new Map<string, AttachmentContentType>([
+  ["png", "image/png"],
+  ["jpg", "image/jpeg"],
+  ["jpeg", "image/jpeg"],
+  ["gif", "image/gif"],
+  ["webp", "image/webp"],
+  ["avif", "image/avif"],
+  ["mp4", "video/mp4"],
+  ["m4v", "video/mp4"],
+  ["webm", "video/webm"],
+  ["mov", "video/quicktime"],
+  ["pdf", "application/pdf"],
+  ["zip", "application/zip"],
+  ["gz", "application/gzip"],
+  ["tgz", "application/gzip"],
+  ["tar", "application/x-tar"],
+  ["txt", "text/plain"],
+  ["md", "text/markdown"],
+  ["markdown", "text/markdown"]
+])
 
 export const contentTypeFor = (filename: string) =>
-  contentTypes[filename.toLowerCase().split(".").at(-1) ?? ""]
+  contentTypes.get(filename.toLowerCase().split(".").at(-1) ?? "")
+
+const decodePrepared = Schema.decodeUnknownEffect(
+  Tools.tools.prepare_ticket_attachment.successSchema
+)
 
 export const attachFile = Effect.fn("attachFile")(function* (
   server: SavedServer,
@@ -70,7 +75,7 @@ export const attachFile = Effect.fn("attachFile")(function* (
     server,
     "prepare_ticket_attachment",
     { ...scope, ticketId: id, filename, contentType },
-    Tools.tools.prepare_ticket_attachment.successSchema
+    decodePrepared
   )
   const client = yield* HttpClient.HttpClient
   const uploaded = yield* HttpClientRequest.post(prepared.uploadUrl).pipe(
@@ -124,7 +129,7 @@ export const attachCommand = Command.make(
       if (flags.json) {
         return yield* printResult({ id, ...attached }, true)
       }
-      yield* Console.log(`Attached ${attached.filename} to ${id}.`)
+      return yield* Console.log(`Attached ${attached.filename} to ${id}.`)
     })
 ).pipe(
   Command.withDescription(

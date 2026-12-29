@@ -2015,6 +2015,15 @@ export const agentStart = pgTable(
   ]
 )
 
+export type OAuthServerMetadata = Readonly<{
+  issuer: string
+  authorization_endpoint: string
+  token_endpoint: string
+  response_types_supported: ReadonlyArray<string>
+  token_endpoint_auth_methods_supported?: ReadonlyArray<string>
+  revocation_endpoint?: string
+}>
+
 export const userT3codeOauthState = pgTable(
   "user_t3code_oauth_state",
   {
@@ -2028,7 +2037,7 @@ export const userT3codeOauthState = pgTable(
     resource: text("resource").notNull(),
     authorizationServerUrl: text("authorization_server_url").notNull(),
     authorizationServerMetadata: jsonb("authorization_server_metadata")
-      .$type<Readonly<Record<string, unknown>>>()
+      .$type<OAuthServerMetadata>()
       .notNull(),
     clientId: text("client_id").notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),

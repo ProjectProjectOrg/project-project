@@ -75,9 +75,9 @@ export const dueSoonScope = ({ q }: MyTicketsScope) =>
   ({ q, due: "soon" }) satisfies MyTicketsScope
 
 const scopeOf = ({ q = "", finished = false, due }: MyTicketsScope) => ({
-  ...(q.trim() === "" ? {} : { q: q.trim() }),
-  ...(finished ? { finished: true as const } : {}),
-  ...(due === undefined ? {} : { due })
+  q: q.trim() || undefined,
+  finished: finished ? (true as const) : undefined,
+  due
 })
 
 export const myTicketsRequest = (orgSlug: string, scope: MyTicketsScope = {}) =>
@@ -98,9 +98,9 @@ export const myTicketsByProjectRequest = (
   }) satisfies MyTicketsByProjectRequest
 
 const searchQuery = (req: OrgTicketsRequest) => ({
-  ...(req.q === undefined ? {} : { q: req.q }),
-  ...(req.finished ? { finished: "include" as const } : {}),
-  ...(req.due === undefined ? {} : { due: req.due })
+  q: req.q,
+  finished: req.finished ? ("include" as const) : undefined,
+  due: req.due
 })
 
 export const recentTicketsRequest = (orgSlug: string) =>
@@ -166,7 +166,7 @@ const mineQuery = (scoped: ScopedRequest, cursor: string | undefined) =>
   query("tickets", "mine", {
     params: scoped.req.params,
     query: {
-      ...(cursor === undefined ? {} : { cursor }),
+      cursor,
       ...searchQuery(scoped.req)
     },
     reactivityKeys: listensTo(scoped)
@@ -399,13 +399,12 @@ const patchTickets = (
   tickets: ReadonlyArray<OrgTicket>,
   key: OrgTicketKey,
   update: TicketUpdate,
-  keeps: boolean | ((ticket: Ticket) => boolean)
+  keeps: (ticket: Ticket) => boolean
 ) =>
   tickets.flatMap((item) => {
     if (!isKey(item, key)) return [item]
     const ticket = update(item.ticket)
-    const kept = typeof keeps === "boolean" ? keeps : keeps(ticket)
-    return kept ? [{ ...item, ticket }] : []
+    return keeps(ticket) ? [{ ...item, ticket }] : []
   })
 
 const stillMine = (key: OrgTicketKey) => (ticket: Ticket) =>

@@ -3,6 +3,7 @@ import {
   BANNER_PLACEHOLDER_MAX_LENGTH
 } from "@pp/shared"
 import * as Match from "effect/Match"
+import * as Predicate from "effect/Predicate"
 
 export interface CompressImageOptions {
   readonly maxEdge: number
@@ -73,9 +74,10 @@ const encodeSmaller = async (
 const readDataUrl = (blob: Blob) =>
   new Promise<string | null>((resolve) => {
     const reader = new FileReader()
-    reader.onload = () =>
-      resolve(typeof reader.result === "string" ? reader.result : null)
-    reader.onerror = () => resolve(null)
+    reader.addEventListener("load", () =>
+      resolve(Predicate.isString(reader.result) ? reader.result : null)
+    )
+    reader.addEventListener("error", () => resolve(null))
     reader.readAsDataURL(blob)
   })
 

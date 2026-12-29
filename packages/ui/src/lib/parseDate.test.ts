@@ -38,16 +38,16 @@ describe("parseDayAt", () => {
   })
 })
 
-describe("parseRangeAt", () => {
-  const range = (input: string) =>
-    Option.getOrNull(
-      Option.map(
-        parseRangeAt(input, monday),
-        ({ from, to }) =>
-          `${iso(from)} ${Option.match(to, { onNone: () => "…", onSome: iso })}`
-      )
+const range = (input: string) =>
+  Option.getOrNull(
+    Option.map(
+      parseRangeAt(input, monday),
+      ({ from, to }) =>
+        `${iso(from)} ${Option.match(to, { onNone: () => "…", onSome: iso })}`
     )
+  )
 
+describe("parseRangeAt", () => {
   it.each([
     // The end is read from the start, not from today.
     ["monday next week until two weeks later", "2026-11-16 2026-11-30"],

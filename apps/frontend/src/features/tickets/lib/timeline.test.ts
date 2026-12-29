@@ -24,6 +24,11 @@ const entry = (id: string, time: string) =>
     change: { kind: "description_edited" }
   }) satisfies TicketActivityEntry
 
+const entries = (prefix: string, hour: number, count: number) =>
+  Array.from({ length: count }, (_, index) =>
+    entry(`${prefix}${index}`, `${hour}:${10 + index}`)
+  ).toReversed()
+
 const comment = (key: string, time: string, lastTime = time) => ({
   key,
   at: at(time),
@@ -84,10 +89,6 @@ describe("timeline", () => {
   })
 
   it("folds older runs whole and the newest run up to its last two changes", () => {
-    const entries = (prefix: string, hour: number, count: number) =>
-      Array.from({ length: count }, (_, index) =>
-        entry(`${prefix}${index}`, `${hour}:${10 + index}`)
-      ).toReversed()
     const folds = rows(
       [...entries("n", 12, 5), ...entries("m", 11, 4), ...entries("o", 10, 3)],
       [comment("note", "11:00"), comment("later", "12:00")]

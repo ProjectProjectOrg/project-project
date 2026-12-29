@@ -1,11 +1,9 @@
 import { sql } from "drizzle-orm"
+import type { NodePgDatabase } from "drizzle-orm/node-postgres"
 
-export const legacyMcpResources = (input: {
-  readonly db: {
-    readonly execute: (query: ReturnType<typeof sql>) => Promise<unknown>
-  }
-  readonly resource: string
-}) => ({
+export const legacyMcpResources = (
+  input: Readonly<{ db: Pick<NodePgDatabase, "execute">; resource: string }>
+) => ({
   id: "legacy-mcp-resources",
   init: async () => {
     await input.db.execute(sql`

@@ -35,9 +35,9 @@ const mentionCounts = (markdown: string) => {
 export const newlyMentioned = (before: string, after: string) => {
   if (before === after) return []
   const previous = mentionCounts(before)
-  return [...mentionCounts(after)]
-    .filter(([userId, count]) => count > (previous.get(userId) ?? 0))
-    .map(([userId]) => userId)
+  return [...mentionCounts(after)].flatMap(([userId, count]) =>
+    count > (previous.get(userId) ?? 0) ? [userId] : []
+  )
 }
 
 export const commentChanges = (before: string, after: string) => {

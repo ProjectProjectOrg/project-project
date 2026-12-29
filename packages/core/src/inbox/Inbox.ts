@@ -32,6 +32,7 @@ import {
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Match from "effect/Match"
 import * as Schema from "effect/Schema"
 
 import * as Access from "../access/Access"
@@ -360,11 +361,11 @@ const make = Effect.gen(function* () {
           eq(inboxEntry.userId, scope.userId),
           eq(projectIndex.organizationId, scope.organizationId),
           inArray(inboxEntry.projectId, readable),
-          state === "all"
-            ? undefined
-            : state === "unread"
-              ? eq(inboxEntry.state, "unread")
-              : ne(inboxEntry.state, "cleared"),
+          Match.value(state).pipe(
+            Match.when("all", () => undefined),
+            Match.when("unread", () => eq(inboxEntry.state, "unread")),
+            Match.orElse(() => ne(inboxEntry.state, "cleared"))
+          ),
           options.since === undefined
             ? undefined
             : gte(inboxEntry.latestAt, options.since),

@@ -156,6 +156,7 @@ export function LinkInput({
   const [url, setUrl] = useState("")
   return (
     <input
+      // oxlint-disable-next-line jsx-a11y/no-autofocus -- focus follows the click that opened the field
       autoFocus
       value={url}
       placeholder={labels.linkPlaceholder}

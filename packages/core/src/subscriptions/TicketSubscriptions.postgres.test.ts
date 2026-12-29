@@ -11,7 +11,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
-import pg from "pg"
+import { Client } from "pg"
 import { describe, expect } from "vitest"
 
 import { projectScope } from "../access/testing"
@@ -21,7 +21,6 @@ import * as Users from "../users/Users"
 import type { SubscriptionIntent, SubscriptionReason } from "./intents"
 import * as TicketSubscriptions from "./TicketSubscriptions"
 
-const { Client } = pg
 const databaseUrl = process.env.PROJECTPROJECT_TEST_DATABASE_URL
 
 if (databaseUrl) {
@@ -37,7 +36,7 @@ if (databaseUrl) {
 
 const ticketId = Schema.decodeUnknownSync(TicketId)
 
-const withClient = <A>(use: (client: pg.Client) => Promise<A>) =>
+const withClient = <A>(use: (client: Client) => Promise<A>) =>
   Effect.tryPromise(async () => {
     const client = new Client({ connectionString: databaseUrl })
     await client.connect()

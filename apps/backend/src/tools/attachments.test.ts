@@ -88,7 +88,7 @@ import { Pool } from "pg"
 import { beforeAll, afterAll, describe, expect, vi } from "vitest"
 
 import { attachmentUploadRoute } from "../attachments/UploadRoutes"
-import { toolErrorMessage } from "./errorText"
+import { toolFailureOf } from "./errorText"
 import { callTool } from "./testing"
 
 const sealedCodec = Schema.fromJsonString(
@@ -97,6 +97,9 @@ const sealedCodec = Schema.fromJsonString(
 const decodeSealedGrant = Schema.decodeEffect(sealedCodec)
 const encodeSealedGrant = Schema.encodeEffect(sealedCodec)
 
+const decodePrepared = Schema.decodeUnknownEffect(
+  Tools.tools.prepare_ticket_attachment.successSchema
+)
 const decodeTicketId = Schema.decodeEffect(TicketId)
 
 const isPrepareTicketAttachmentInput = Schema.is(
@@ -310,7 +313,7 @@ const fixture = Effect.fn("attachmentFixture")(function* (
       "prepare_ticket_attachment",
       { ...scope, ...input },
       user,
-      Tools.tools.prepare_ticket_attachment.successSchema
+      decodePrepared
     ).pipe(Effect.provide(context))
   })
   const post = (url: string, body = bytes, contentType = upload.contentType) =>
@@ -910,7 +913,7 @@ describe("MCP attachment contracts", () => {
         "prepare_ticket_attachment",
         { orgSlug: "acme", projectSlug: "demo", ticketId: "T-122", ...input },
         user,
-        Tools.tools.prepare_ticket_attachment.successSchema
+        decodePrepared
       ).pipe(
         Effect.provide(
           Layer.mergeAll(
@@ -969,7 +972,7 @@ describe("MCP attachment contracts", () => {
 
   it("reports the actual size limit without requesting a prepared byte size", () => {
     expect(
-      toolErrorMessage(new AttachmentTooLarge({ maxBytes: 1536 * 1024 }))
+      toolFailureOf(new AttachmentTooLarge({ maxBytes: 1536 * 1024 }))?.message
     ).toBe(
       "AttachmentTooLarge: The file must be non-empty and at most 1.5 MiB."
     )
@@ -981,7 +984,7 @@ describe("MCP attachment contracts", () => {
   ])(
     "exposes actionable storage errors without upstream details: $_tag",
     (error) => {
-      const text = toolErrorMessage(error)
+      const text = toolFailureOf(error)?.message
       expect(text).toBeDefined()
       expect(text).toContain(error._tag)
       expect(text).not.toContain("private upstream details")

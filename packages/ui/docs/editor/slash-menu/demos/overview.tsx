@@ -43,8 +43,6 @@ export default function SlashMenuOverview() {
               const next = menu.tabs.at((at + step) % menu.tabs.length)
               if (next !== undefined) setTab(next.tab)
             }}
-            role="combobox"
-            aria-expanded
             aria-label="Filter sections"
             placeholder="Type to filter: “che”, “quote”, “criteria”…"
             className="flex-1"

@@ -371,9 +371,7 @@ export function SprintTicketCreator({
                 </div>
               )}
             </AutoHeight>
-            <span role="status" className="sr-only">
-              {announcement}
-            </span>
+            <output className="sr-only">{announcement}</output>
           </>
         }
       />

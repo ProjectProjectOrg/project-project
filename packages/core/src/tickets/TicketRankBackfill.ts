@@ -5,21 +5,23 @@ import { count, eq, sql } from "drizzle-orm"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Predicate from "effect/Predicate"
 
 import * as GroupDocs from "../groups/GroupDocs"
+import type { Frontmatter } from "../markdown/fileContent"
 import * as Markdown from "../markdown/Markdown"
 import { initialRankOrder } from "./rankBackfill"
 import { ranksBetween } from "./ranks"
 import * as TicketIndexMaintenance from "./TicketIndexMaintenance"
 import type { TicketProject } from "./ticketProject"
 
-const rankOf = (data: Record<string, unknown>) =>
-  typeof data.rank === "string" && data.rank !== "" ? data.rank : null
+const rankOf = (data: Frontmatter) =>
+  Predicate.isString(data.rank) && data.rank !== "" ? data.rank : null
 
-const timeOf = (value: unknown) =>
+const timeOf = (value: Frontmatter[string]) =>
   value instanceof Date
     ? value.getTime()
-    : typeof value === "string"
+    : Predicate.isString(value)
       ? Date.parse(value)
       : 0
 
@@ -57,7 +59,7 @@ const backfillProject = (project: TicketProject, ids: ReadonlyArray<string>) =>
       unranked.map(({ id, parts }) => ({
         id,
         createdAt: timeOf(parts.data.createdAt),
-        sprint: typeof parts.data.sprint === "string" ? parts.data.sprint : null
+        sprint: Predicate.isString(parts.data.sprint) ? parts.data.sprint : null
       })),
       yield* DateTime.nowAsDate
     )

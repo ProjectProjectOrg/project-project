@@ -28,12 +28,10 @@ const fetchStub = stubFetch()
 describe("invitations optimistic updates", () => {
   it("drops an accepted invitation from the list immediately", async () => {
     let served: ReadonlyArray<UserInvitation> = [pending]
-    let finish = (_response: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     fetchStub.set((_input, init) => {
       if (init?.method === "POST") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       return Promise.resolve(Response.json(encodeInvitations(served)))
     })
@@ -59,7 +57,7 @@ describe("invitations optimistic updates", () => {
       expect(optimistic.value).toEqual([])
 
       served = []
-      finish(
+      finish.resolve(
         Response.json(
           encodeOrg({ slug: orgSlug, name: "Acme", role: "member" })
         )

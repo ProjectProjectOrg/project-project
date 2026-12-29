@@ -90,16 +90,16 @@ const decodeDeviceStatus = Schema.decodeUnknownEffect(
   DeviceSignIn.fields.status
 )
 
+const attempt = <A>(thunk: () => Promise<A>) =>
+  Effect.tryPromise({
+    try: thunk,
+    catch: (cause) => new BetterAuth.BetterAuthError({ cause })
+  })
+
 export const BetterAuthLive = Layer.effect(
   BetterAuth.BetterAuth,
   Effect.gen(function* () {
     const { auth, db } = yield* AuthInstance
-
-    const attempt = <A>(thunk: () => Promise<A>) =>
-      Effect.tryPromise({
-        try: thunk,
-        catch: (cause) => new BetterAuth.BetterAuthError({ cause })
-      })
 
     const checkThenInsert = yield* Semaphore.make(1)
 
@@ -742,6 +742,7 @@ export const BetterAuthLive = Layer.effect(
             request
           })
         )
+        return undefined
       }),
       transferOwnership: Effect.fn("BetterAuth.transferOwnership")(function* (
         request: Request,

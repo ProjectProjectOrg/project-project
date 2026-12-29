@@ -90,11 +90,8 @@ it.each([{ projects: [project] }, { projects: [] }])(
       await loading
     }
     const result = registry.get(projectsFor(projectsRequest("fixture")))
-    expect(Result.isSuccess(result)).toBe(true)
-    if (Result.isSuccess(result))
-      expect(result.value.map((p) => p.slug)).toEqual(
-        projects.map((p) => p.slug)
-      )
+    if (!Result.isSuccess(result)) throw new Error("projects not loaded")
+    expect(result.value.map((p) => p.slug)).toEqual(projects.map((p) => p.slug))
     const unmount = registry.mount(projectsFor(projectsRequest("fixture")))
     await router.invalidate()
     expect(requested.filter((path) => path.endsWith("/projects"))).toHaveLength(

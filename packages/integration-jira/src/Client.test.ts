@@ -1080,15 +1080,15 @@ describe("Jira live JSON response transport", () => {
   for (const [kind, expected] of [
     [
       "body reset",
-      { _tag: "JiraTransientFailure", operation: "fields", reason: "network" }
+      new JiraTransientFailure({ operation: "fields", reason: "network" })
     ],
     [
       "malformed JSON",
-      { _tag: "JiraError", reason: "invalid_json", operation: "fields" }
+      new JiraError({ reason: "invalid_json", operation: "fields" })
     ],
     [
       "invalid schema",
-      { _tag: "JiraError", reason: "decode_failed", operation: "fields" }
+      new JiraError({ reason: "decode_failed", operation: "fields" })
     ]
   ] as const) {
     it.effect(`classifies ${kind} after successful response headers`, () =>

@@ -332,7 +332,11 @@ export function EpicChip({ epic }: Readonly<{ epic?: string }>) {
     <Chip
       kind="label"
       interaction="press"
-      render={<a href="#epic" />}
+      render={({ children, ...props }) => (
+        <a href="#epic" {...props}>
+          {children}
+        </a>
+      )}
       onClick={(event) => event.preventDefault()}
     >
       <Layers className="size-3 shrink-0" strokeWidth={1.75} />

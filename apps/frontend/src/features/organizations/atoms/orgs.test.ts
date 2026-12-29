@@ -47,15 +47,20 @@ const encodeInvitation = Schema.encodeSync(OrgInvitation)
 const req = orgRequest("acme")
 const fetchStub = stubFetch()
 
+const probe = (name: string, key: string) =>
+  query("tickets", "count", {
+    params: { orgSlug: "acme", slug: "web" },
+    query: { q: name },
+    reactivityKeys: [key]
+  })
+
 describe("org members optimistic updates", () => {
   it("shows a pending invitation the moment it is sent", async () => {
     let served: OrgMembers = { members: [owner], invitations: [] }
-    let finish = (_response: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     fetchStub.set((_input, init) => {
       if (init?.method === "POST") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       return Promise.resolve(Response.json(encodeMembers(served)))
     })
@@ -89,7 +94,7 @@ describe("org members optimistic updates", () => {
         status: "pending"
       } satisfies OrgInvitation
       served = { members: [owner], invitations: [created] }
-      finish(Response.json(encodeInvitation(created)))
+      finish.resolve(Response.json(encodeInvitation(created)))
 
       await vi.waitFor(() =>
         expect(registry.get(view)).toMatchObject({ waiting: false })
@@ -145,12 +150,10 @@ describe("org members optimistic updates", () => {
 
   it("shows a member's new role the moment it is chosen", async () => {
     let served: OrgMembers = { members: [owner, plain], invitations: [] }
-    let finish = (_response: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     fetchStub.set((_input, init) => {
       if (init?.method === "PATCH") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       return Promise.resolve(Response.json(encodeMembers(served)))
     })
@@ -180,7 +183,7 @@ describe("org members optimistic updates", () => {
 
       const promoted = { ...plain, role: "admin" } satisfies OrgMember
       served = { members: [owner, promoted], invitations: [] }
-      finish(Response.json(encodeMember(promoted)))
+      finish.resolve(Response.json(encodeMember(promoted)))
 
       await vi.waitFor(() =>
         expect(registry.get(view)).toMatchObject({ waiting: false })
@@ -199,12 +202,6 @@ describe("org members optimistic updates", () => {
   it("invalidates project and ticket views after removing a member", async () => {
     const served: OrgMembers = { members: [owner, plain], invitations: [] }
     const fetched = new Map<string, number>()
-    const probe = (name: string, key: string) =>
-      query("tickets", "count", {
-        params: { orgSlug: "acme", slug: "web" },
-        query: { q: name },
-        reactivityKeys: [key]
-      })
     const orgMembersProbe = probe(
       "orgMembers",
       Keys.orgMembers(req.params.orgSlug)

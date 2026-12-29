@@ -1,4 +1,13 @@
-import { Config, DateTime, Effect, Predicate, Schema, Stream } from "effect"
+import type * as Transport from "@pp/integration-jira/Transport"
+import {
+  Config,
+  DateTime,
+  Effect,
+  Match,
+  Predicate,
+  Schema,
+  Stream
+} from "effect"
 
 export type JiraFixtureFaults = Readonly<{
   rateLimit: number
@@ -240,6 +249,83 @@ const mimeTypes = [
 const verbs = ["Ship", "Fix", "Refactor", "Document", "Investigate", "Design"]
 const nouns = ["login flow", "billing export", "search index", "API gateway"]
 
+const issueId = (index: number) => String(200_000 + index)
+
+const issueKey = (index: number) => `${GENERATED_PROJECT.key}-${index}`
+
+const displayNameOf = (index: number) =>
+  index === 5 || index === 6
+    ? "Sam Taylor"
+    : index === 7
+      ? "Automation for Jira"
+      : `Person ${index}`
+
+const statusName = (index: number) => statusNames[index] ?? `Stage ${index}`
+
+const isEpic = (index: number) => index % 50 === 1
+
+const isSubtask = (index: number) => index % 10 === 0
+
+const label = (index: number) => collidingLabels[index] ?? `label-${index}`
+
+const sprintIdsOf = (index: number) => {
+  const ids: Array<number> = []
+  const slot = index % 10
+  if (slot === 7 && index % 20 === 7) ids.push(2007)
+  ids.push(2001 + slot)
+  if (slot === 7 && index % 30 === 7) ids.push(2009)
+  if (index % 41 === 0) ids.push(2011)
+  if (index % 82 === 0) ids.push(2012)
+  return ids
+}
+
+const text = (value: string) => ({ type: "text", text: value })
+
+const paragraph = (...content: ReadonlyArray<Schema.Json>) => ({
+  type: "paragraph",
+  content
+})
+
+const simpleAdf = (value: string) => ({
+  version: 1,
+  type: "doc",
+  content: [paragraph(text(value))]
+})
+
+const issueReference = (target: number) => ({
+  id: issueId(target),
+  key: issueKey(target),
+  fields: { summary: `Issue ${target}` }
+})
+
+const status = (index: number) => ({
+  id: `gen-status-${index}`,
+  name: statusName(index),
+  description: `Generated status ${index}`,
+  statusCategory: statusCategories[index % 3]
+})
+
+const offset = (
+  field: string,
+  startAt: number,
+  maxResults: number,
+  total: number,
+  item: (position: number) => Schema.Json,
+  withIsLast = true
+) => {
+  const size = Math.max(1, Math.min(100, maxResults))
+  const end = Math.min(total, startAt + size)
+  const page = {
+    [field]: Array.from({ length: Math.max(0, end - startAt) }, (_, position) =>
+      item(startAt + position)
+    ),
+    startAt,
+    maxResults: size,
+    total
+  }
+  return json(withIsLast ? { ...page, isLast: end >= total } : page)
+}
+
 export const buildGeneratedSite = (
   scale: JiraFixtureScale,
   siteUrl: string,
@@ -257,8 +343,6 @@ export const buildGeneratedSite = (
           Math.ceil(mean * 6)
         )
   const api = `https://api.atlassian.com/ex/jira/${cloudId}/rest/api/3`
-  const issueId = (index: number) => String(200_000 + index)
-  const issueKey = (index: number) => `${GENERATED_PROJECT.key}-${index}`
   const issueIndex = (idOrKey: string) => {
     const keyed = idOrKey.match(/^GEN-(\d+)$/)
     const index = keyed ? Number(keyed[1]) : Number(idOrKey) - 200_000
@@ -267,25 +351,22 @@ export const buildGeneratedSite = (
       : null
   }
 
-  const displayNameOf = (index: number) =>
-    index === 5 || index === 6
-      ? "Sam Taylor"
-      : index === 7
-        ? "Automation for Jira"
-        : `Person ${index}`
   const user = (index: number) => {
     const accountId = `gen-user-${index}`
     const displayName = displayNameOf(index)
-    return {
+    const profile = {
       accountId,
       displayName,
-      ...(index % 17 === 3 || index === 7
-        ? {}
-        : { emailAddress: `person.${index}@generated.example.test` }),
       active: index % 23 !== 4,
       accountType: index === 7 ? "app" : "atlassian",
       avatarUrls: { "48x48": `${siteUrl}/avatar/${accountId}.png` }
     }
+    return index % 17 === 3 || index === 7
+      ? profile
+      : {
+          ...profile,
+          emailAddress: `person.${index}@generated.example.test`
+        }
   }
   const userIndexFor = (key: string) => pick(key, Math.max(1, scale.users))
   const userFor = (key: string) => user(userIndexFor(key))
@@ -296,13 +377,6 @@ export const buildGeneratedSite = (
     )
 
   const statusCount = Math.max(3, scale.statuses)
-  const statusName = (index: number) => statusNames[index] ?? `Stage ${index}`
-  const status = (index: number) => ({
-    id: `gen-status-${index}`,
-    name: statusName(index),
-    description: `Generated status ${index}`,
-    statusCategory: statusCategories[index % 3]
-  })
 
   const issueTypes = [
     { id: "gen-type-story", name: "Story", subtask: false, hierarchyLevel: 0 },
@@ -322,8 +396,6 @@ export const buildGeneratedSite = (
     }
   ] as const
 
-  const isEpic = (index: number) => index % 50 === 1
-  const isSubtask = (index: number) => index % 10 === 0
   const issueType = (index: number) =>
     isEpic(index)
       ? issueTypes[3]
@@ -337,13 +409,16 @@ export const buildGeneratedSite = (
     return epic !== index && unit(`epic:${index}`) < 0.7 ? epic : null
   }
 
-  const label = (index: number) => collidingLabels[index] ?? `label-${index}`
-  const component = (index: number) => ({
-    id: `gen-component-${index}`,
-    name: `Component ${index}`,
-    description: index % 2 === 0 ? `Owns area ${index}` : null,
-    ...(index % 3 === 0 ? { lead: user(index % Math.max(1, scale.users)) } : {})
-  })
+  const component = (index: number) => {
+    const unled = {
+      id: `gen-component-${index}`,
+      name: `Component ${index}`,
+      description: index % 2 === 0 ? `Owns area ${index}` : null
+    }
+    return index % 3 === 0
+      ? { ...unled, lead: user(index % Math.max(1, scale.users)) }
+      : unled
+  }
   const version = (index: number) => ({
     id: `gen-version-${index}`,
     name: `v${index + 1}.0`,
@@ -383,16 +458,6 @@ export const buildGeneratedSite = (
         : null,
     goal: sprint.id % 2 === 0 ? `Goal for ${sprint.name}` : null
   })
-  const sprintIdsOf = (index: number) => {
-    const ids: Array<number> = []
-    const slot = index % 10
-    if (slot === 7 && index % 20 === 7) ids.push(2007)
-    ids.push(2001 + slot)
-    if (slot === 7 && index % 30 === 7) ids.push(2009)
-    if (index % 41 === 0) ids.push(2011)
-    if (index % 82 === 0) ids.push(2012)
-    return ids
-  }
   const sprintMembers = new Map<number, ReadonlyArray<number>>()
   const membersOf = (sprintId: number) => {
     const cached = sprintMembers.get(sprintId)
@@ -404,16 +469,6 @@ export const buildGeneratedSite = (
     return members
   }
 
-  const text = (value: string) => ({ type: "text", text: value })
-  const paragraph = (...content: ReadonlyArray<Schema.Json>) => ({
-    type: "paragraph",
-    content
-  })
-  const simpleAdf = (value: string) => ({
-    version: 1,
-    type: "doc",
-    content: [paragraph(text(value))]
-  })
   const richAdf = (index: number) => {
     const mentioned = userIndexFor(`mention:${index}`)
     const doc: JsonObject = {
@@ -633,104 +688,121 @@ export const buildGeneratedSite = (
       scale.faults.malformedComment &&
       index === Math.min(3, scale.issues) &&
       position === 0
-    return {
+    const anonymous = {
       id: String(10_000_000 + index * 1000 + position),
       body:
         position % 9 === 4
           ? richAdf(index)
           : simpleAdf(`Comment ${position + 1} on ${issueKey(index)}.`),
-      ...(malformed
-        ? {}
-        : {
-            author: userFor(`comment-author:${index}:${position}`),
-            updateAuthor: userFor(`comment-author:${index}:${position}`)
-          }),
       created: iso(
         Date.UTC(2025, 0, 1) + index * 3_600_000 + position * 60_000
       ),
       updated:
         position % 4 === 0
           ? null
-          : iso(Date.UTC(2025, 0, 2) + index * 3_600_000 + position * 60_000),
-      ...(position % 53 === 5
-        ? {
-            visibility: {
-              type: "role",
-              value: "Developers",
-              identifier: "Developers"
-            }
-          }
-        : {})
+          : iso(Date.UTC(2025, 0, 2) + index * 3_600_000 + position * 60_000)
     }
+    const authored = malformed
+      ? anonymous
+      : {
+          ...anonymous,
+          author: userFor(`comment-author:${index}:${position}`),
+          updateAuthor: userFor(`comment-author:${index}:${position}`)
+        }
+    return position % 53 === 5
+      ? {
+          ...authored,
+          visibility: {
+            type: "role",
+            value: "Developers",
+            identifier: "Developers"
+          }
+        }
+      : authored
   }
-  const worklog = (index: number, position: number) => ({
-    id: String(30_000_000 + index * 1000 + position),
-    issueId: issueId(index),
-    author: userFor(`worklog-author:${index}:${position}`),
-    ...(position % 3 === 0
-      ? { comment: simpleAdf(`Worked on ${issueKey(index)}.`) }
-      : {}),
-    started: iso(Date.UTC(2025, 1, 1) + index * 3_600_000 + position * 600_000),
-    created: iso(Date.UTC(2025, 1, 1) + index * 3_600_000 + position * 600_000),
-    updated: iso(Date.UTC(2025, 1, 1) + index * 3_600_000 + position * 600_000),
-    timeSpentSeconds: 900 * (1 + pick(`worklog-time:${index}:${position}`, 16)),
-    ...(position % 37 === 2
-      ? { visibility: { type: "group", value: "jira-admins" } }
-      : {})
-  })
+  const worklog = (index: number, position: number) => {
+    const at = iso(
+      Date.UTC(2025, 1, 1) + index * 3_600_000 + position * 600_000
+    )
+    const uncommented = {
+      id: String(30_000_000 + index * 1000 + position),
+      issueId: issueId(index),
+      author: userFor(`worklog-author:${index}:${position}`),
+      started: at,
+      created: at,
+      updated: at,
+      timeSpentSeconds:
+        900 * (1 + pick(`worklog-time:${index}:${position}`, 16))
+    }
+    const visibleToAll =
+      position % 3 === 0
+        ? {
+            ...uncommented,
+            comment: simpleAdf(`Worked on ${issueKey(index)}.`)
+          }
+        : uncommented
+    return position % 37 === 2
+      ? {
+          ...visibleToAll,
+          visibility: { type: "group", value: "jira-admins" }
+        }
+      : visibleToAll
+  }
   const changelog = (index: number, position: number) => {
     const from = pick(`changelog-from:${index}:${position}`, statusCount)
     const to = pick(`changelog-to:${index}:${position}`, statusCount)
-    return {
+    const anonymous = {
       id: String(20_000_000 + index * 1000 + position),
-      ...(position % 29 === 13
-        ? {}
-        : { author: userFor(`changelog-author:${index}:${position}`) }),
       created: iso(
         Date.UTC(2025, 0, 1) + index * 3_600_000 + position * 120_000
       ),
-      items:
-        position % 3 === 0
-          ? [
-              {
-                field: "status",
-                fieldtype: "jira",
-                fieldId: "status",
-                from: `gen-status-${from}`,
-                fromString: statusName(from),
-                to: `gen-status-${to}`,
-                toString: statusName(to)
-              }
-            ]
-          : position % 3 === 1
-            ? [
-                {
-                  field: "assignee",
-                  fieldtype: "jira",
-                  fieldId: "assignee",
-                  from: null,
-                  fromString: null,
-                  to: `gen-user-${pick(`changelog-user:${index}:${position}`, Math.max(1, scale.users))}`,
-                  toString: "Someone",
-                  tmpToAccountId: `gen-user-${pick(`changelog-user:${index}:${position}`, Math.max(1, scale.users))}`
-                }
-              ]
-            : [
-                {
-                  field: "labels",
-                  fieldtype: "jira",
-                  from: null,
-                  fromString: "",
-                  to: null,
-                  toString: label(
-                    pick(
-                      `changelog-label:${index}:${position}`,
-                      Math.max(1, scale.labels)
-                    )
-                  )
-                }
-              ]
+      items: Match.value(position % 3).pipe(
+        Match.when(0, () => [
+          {
+            field: "status",
+            fieldtype: "jira",
+            fieldId: "status",
+            from: `gen-status-${from}`,
+            fromString: statusName(from),
+            to: `gen-status-${to}`,
+            toString: statusName(to)
+          }
+        ]),
+        Match.when(1, () => [
+          {
+            field: "assignee",
+            fieldtype: "jira",
+            fieldId: "assignee",
+            from: null,
+            fromString: null,
+            to: `gen-user-${pick(`changelog-user:${index}:${position}`, Math.max(1, scale.users))}`,
+            toString: "Someone",
+            tmpToAccountId: `gen-user-${pick(`changelog-user:${index}:${position}`, Math.max(1, scale.users))}`
+          }
+        ]),
+        Match.orElse(() => [
+          {
+            field: "labels",
+            fieldtype: "jira",
+            from: null,
+            fromString: "",
+            to: null,
+            toString: label(
+              pick(
+                `changelog-label:${index}:${position}`,
+                Math.max(1, scale.labels)
+              )
+            )
+          }
+        ])
+      )
     }
+    return position % 29 === 13
+      ? anonymous
+      : {
+          ...anonymous,
+          author: userFor(`changelog-author:${index}:${position}`)
+        }
   }
 
   const largeAttachmentIssues = new Set(
@@ -807,11 +879,6 @@ export const buildGeneratedSite = (
     ).filter(Predicate.isNotNull)
 
   const linksOf = (index: number) => {
-    const reference = (target: number) => ({
-      id: issueId(target),
-      key: issueKey(target),
-      fields: { summary: `Issue ${target}` }
-    })
     const blocks = {
       id: "10000",
       name: "Blocks",
@@ -829,25 +896,25 @@ export const buildGeneratedSite = (
       links.push({
         id: `gl-b-${index}`,
         type: blocks,
-        outwardIssue: reference(index - 1)
+        outwardIssue: issueReference(index - 1)
       })
     if ((index + 1) % 7 === 0 && index + 1 <= scale.issues)
       links.push({
         id: `gl-b-${index + 1}`,
         type: blocks,
-        inwardIssue: reference(index + 1)
+        inwardIssue: issueReference(index + 1)
       })
     if (index % 13 === 0 && index < scale.issues)
       links.push({
         id: `gl-r-${index}`,
         type: relates,
-        inwardIssue: reference(index + 1)
+        inwardIssue: issueReference(index + 1)
       })
     if ((index - 1) % 13 === 0 && index > 1)
       links.push({
         id: `gl-r-${index - 1}`,
         type: relates,
-        outwardIssue: reference(index - 1)
+        outwardIssue: issueReference(index - 1)
       })
     if (index === 5)
       links.push({
@@ -876,93 +943,143 @@ export const buildGeneratedSite = (
     const labelCount = pick(`label-count:${index}`, 4)
     const componentCount = pick(`component-count:${index}`, 3)
     const sprintIds = sprintIdsOf(index)
-    const body: JsonObject = {
+    const timetracking: JsonObject =
+      index % 8 === 0 ? { originalEstimateSeconds: 28_800 } : {}
+    const fields = {
+      summary: `${verbs[index % verbs.length]} ${nouns[index % nouns.length]} ${index}`,
+      description:
+        index % 10 === 1
+          ? richAdf(index)
+          : index % 31 === 0
+            ? null
+            : simpleAdf(`Description of ${issueKey(index)}.`),
+      status:
+        scale.faults.unknownStatus && index === Math.min(2, scale.issues)
+          ? {
+              id: "gen-status-missing",
+              name: "Legacy Triage",
+              statusCategory: statusCategories[0]
+            }
+          : status(statusIndex),
+      issuetype: type,
+      priority:
+        index % 7 === 0
+          ? null
+          : index % 2 === 0
+            ? { id: "priority-1", name: "High" }
+            : { id: "priority-2", name: "Medium" },
+      assignee:
+        unit(`assignee:${index}`) < 0.2 ? null : userFor(`assignee:${index}`),
+      reporter: userFor(`reporter:${index}`),
+      creator: userFor(`reporter:${index}`),
+      labels: [
+        ...new Set(
+          Array.from({ length: labelCount }, (_, offset) =>
+            label(pick(`label:${index}:${offset}`, Math.max(1, scale.labels)))
+          )
+        )
+      ],
+      components:
+        scale.components === 0
+          ? []
+          : [
+              ...new Set(
+                Array.from({ length: componentCount }, (_, offset) =>
+                  pick(`component:${index}:${offset}`, scale.components)
+                )
+              )
+            ].map((value) => ({
+              id: `gen-component-${value}`,
+              name: `Component ${value}`
+            })),
+      fixVersions:
+        scale.versions === 0 || index % 3 !== 0
+          ? []
+          : [
+              {
+                id: `gen-version-${pick(`fix:${index}`, scale.versions)}`,
+                name: "fix"
+              }
+            ],
+      versions:
+        scale.versions === 0 || index % 5 !== 0
+          ? []
+          : [
+              {
+                id: `gen-version-${pick(`affects:${index}`, scale.versions)}`,
+                name: "affects"
+              }
+            ],
+      attachment: attachmentsOf(index).map((attachment) => ({
+        id: attachment.id,
+        filename: attachment.filename,
+        mimeType: attachment.mimeType,
+        size: attachment.size,
+        content: `${api}/attachment/content/${attachment.id}`,
+        self: `${api}/attachment/${attachment.id}`,
+        author: attachment.author,
+        created: iso(Date.UTC(2025, 2, 1) + index * 3_600_000)
+      })),
+      issuelinks: linksOf(index),
+      subtasks:
+        isSubtask(index + 1) && index + 1 <= scale.issues
+          ? [{ id: issueId(index + 1), key: issueKey(index + 1) }]
+          : [],
+      security:
+        index % 97 === 0
+          ? { id: "gen-security-1", name: "Confidential" }
+          : null,
+      customfield_10001: `0|i${index.toString(36).padStart(5, "0")}:`,
+      customfield_10020: sprints.flatMap((sprint) =>
+        sprintIds.includes(sprint.id) ? [sprintBody(sprint)] : []
+      ),
+      customfield_10030: index % 4 === 0 ? null : pick(`points:${index}`, 13),
+      customfield_10040:
+        index % 6 === 0 ? { id: "gen-option-1", value: "Customer" } : null,
+      environment: index % 11 === 0 ? simpleAdf("Production, eu-west-1") : null,
+      duedate: index % 9 === 0 ? "2026-12-31" : null,
+      resolution: statusIndex % 3 === 2 ? { id: "10000", name: "Done" } : null,
+      timetracking,
+      comment: {
+        comments: Array.from(
+          { length: Math.min(20, comments) },
+          (_, position) => comment(index, position)
+        ),
+        maxResults: Math.min(20, comments),
+        total: comments,
+        startAt: 0
+      },
+      worklog: {
+        worklogs: Array.from(
+          { length: Math.min(20, worklogs) },
+          (_, position) => worklog(index, position)
+        ),
+        maxResults: 20,
+        total: worklogs,
+        startAt: 0
+      },
+      watches: {
+        watchCount: watchers,
+        isWatching: false,
+        self: `${api}/issue/${issueKey(index)}/watchers`
+      },
+      votes: {
+        votes,
+        hasVoted: false,
+        self: `${api}/issue/${issueKey(index)}/votes`
+      },
+      created: iso(Date.UTC(2024, 0, 1) + index * 3_600_000),
+      updated: iso(Date.UTC(2025, 6, 1) + index * 60_000)
+    }
+    return {
       id: issueId(index),
       key: issueKey(index),
       self: `${api}/issue/${issueId(index)}`,
-      fields: {
-        summary: `${verbs[index % verbs.length]} ${nouns[index % nouns.length]} ${index}`,
-        description:
-          index % 10 === 1
-            ? richAdf(index)
-            : index % 31 === 0
-              ? null
-              : simpleAdf(`Description of ${issueKey(index)}.`),
-        status:
-          scale.faults.unknownStatus && index === Math.min(2, scale.issues)
-            ? {
-                id: "gen-status-missing",
-                name: "Legacy Triage",
-                statusCategory: statusCategories[0]
-              }
-            : status(statusIndex),
-        issuetype: type,
-        priority:
-          index % 7 === 0
-            ? null
-            : index % 2 === 0
-              ? { id: "priority-1", name: "High" }
-              : { id: "priority-2", name: "Medium" },
-        assignee:
-          unit(`assignee:${index}`) < 0.2 ? null : userFor(`assignee:${index}`),
-        reporter: userFor(`reporter:${index}`),
-        creator: userFor(`reporter:${index}`),
-        labels: [
-          ...new Set(
-            Array.from({ length: labelCount }, (_, offset) =>
-              label(pick(`label:${index}:${offset}`, Math.max(1, scale.labels)))
-            )
-          )
-        ],
-        components:
-          scale.components === 0
-            ? []
-            : [
-                ...new Set(
-                  Array.from({ length: componentCount }, (_, offset) =>
-                    pick(`component:${index}:${offset}`, scale.components)
-                  )
-                )
-              ].map((value) => ({
-                id: `gen-component-${value}`,
-                name: `Component ${value}`
-              })),
-        fixVersions:
-          scale.versions === 0 || index % 3 !== 0
-            ? []
-            : [
-                {
-                  id: `gen-version-${pick(`fix:${index}`, scale.versions)}`,
-                  name: "fix"
-                }
-              ],
-        versions:
-          scale.versions === 0 || index % 5 !== 0
-            ? []
-            : [
-                {
-                  id: `gen-version-${pick(`affects:${index}`, scale.versions)}`,
-                  name: "affects"
-                }
-              ],
-        attachment: attachmentsOf(index).map((attachment) => ({
-          id: attachment.id,
-          filename: attachment.filename,
-          mimeType: attachment.mimeType,
-          size: attachment.size,
-          content: `${api}/attachment/content/${attachment.id}`,
-          self: `${api}/attachment/${attachment.id}`,
-          author: attachment.author,
-          created: iso(Date.UTC(2025, 2, 1) + index * 3_600_000)
-        })),
-        issuelinks: linksOf(index),
-        subtasks:
-          isSubtask(index + 1) && index + 1 <= scale.issues
-            ? [{ id: issueId(index + 1), key: issueKey(index + 1) }]
-            : [],
-        ...(parent === null
-          ? {}
+      fields:
+        parent === null
+          ? fields
           : {
+              ...fields,
               parent: {
                 id: issueId(parent),
                 key: issueKey(parent),
@@ -971,80 +1088,8 @@ export const buildGeneratedSite = (
                   issuetype: issueType(parent)
                 }
               }
-            }),
-        security:
-          index % 97 === 0
-            ? { id: "gen-security-1", name: "Confidential" }
-            : null,
-        customfield_10001: `0|i${index.toString(36).padStart(5, "0")}:`,
-        customfield_10020: sprints
-          .filter((sprint) => sprintIds.includes(sprint.id))
-          .map(sprintBody),
-        customfield_10030: index % 4 === 0 ? null : pick(`points:${index}`, 13),
-        customfield_10040:
-          index % 6 === 0 ? { id: "gen-option-1", value: "Customer" } : null,
-        environment:
-          index % 11 === 0 ? simpleAdf("Production, eu-west-1") : null,
-        duedate: index % 9 === 0 ? "2026-12-31" : null,
-        resolution:
-          statusIndex % 3 === 2 ? { id: "10000", name: "Done" } : null,
-        timetracking:
-          index % 8 === 0 ? { originalEstimateSeconds: 28_800 } : {},
-        comment: {
-          comments: Array.from(
-            { length: Math.min(20, comments) },
-            (_, position) => comment(index, position)
-          ),
-          maxResults: Math.min(20, comments),
-          total: comments,
-          startAt: 0
-        },
-        worklog: {
-          worklogs: Array.from(
-            { length: Math.min(20, worklogs) },
-            (_, position) => worklog(index, position)
-          ),
-          maxResults: 20,
-          total: worklogs,
-          startAt: 0
-        },
-        watches: {
-          watchCount: watchers,
-          isWatching: false,
-          self: `${api}/issue/${issueKey(index)}/watchers`
-        },
-        votes: {
-          votes,
-          hasVoted: false,
-          self: `${api}/issue/${issueKey(index)}/votes`
-        },
-        created: iso(Date.UTC(2024, 0, 1) + index * 3_600_000),
-        updated: iso(Date.UTC(2025, 6, 1) + index * 60_000)
-      }
+            }
     }
-    return body
-  }
-
-  const offset = (
-    field: string,
-    startAt: number,
-    maxResults: number,
-    total: number,
-    item: (position: number) => Schema.Json,
-    withIsLast = true
-  ) => {
-    const size = Math.max(1, Math.min(100, maxResults))
-    const end = Math.min(total, startAt + size)
-    return json({
-      [field]: Array.from(
-        { length: Math.max(0, end - startAt) },
-        (_, position) => item(startAt + position)
-      ),
-      startAt,
-      maxResults: size,
-      total,
-      ...(withIsLast ? { isLast: end >= total } : {})
-    })
   }
 
   const projectBody = () => ({
@@ -1079,16 +1124,15 @@ export const buildGeneratedSite = (
   const projects = (first: JsonObject) => {
     const all = (startAt: number, maxResults: number) => {
       const size = Math.max(1, Math.min(50, maxResults))
-      const total = 2 + scale.extraProjects
+      const named = [first, projectBody()]
+      const total = named.length + scale.extraProjects
       const values = Array.from(
         { length: Math.max(0, Math.min(total, startAt + size) - startAt) },
         (_, position) => {
           const index = startAt + position
-          return index === 0
-            ? first
-            : index === 1
-              ? projectBody()
-              : extraProject(index - 2)
+          return index < named.length
+            ? named[index]
+            : extraProject(index - named.length)
         }
       )
       return json({
@@ -1136,7 +1180,7 @@ export const buildGeneratedSite = (
   const route = (
     method: "GET" | "POST",
     url: URL,
-    body: Schema.Json | undefined,
+    body: Transport.JiraTransportRequest["body"],
     smallProject: Readonly<{ id: string; key: string; body: JsonObject }>
   ) => {
     const path = url.pathname
@@ -1169,13 +1213,15 @@ export const buildGeneratedSite = (
       )
       const total = generated ? scale.issues : 0
       const end = Math.min(total, from + size)
-      return json({
+      const page = {
         issues: Array.from({ length: Math.max(0, end - from) }, (_, position) =>
           issue(from + position + 1)
         ),
-        ...(end < total ? { nextPageToken: `gen-page-${end}` } : {}),
         isLast: end >= total
-      })
+      }
+      return json(
+        end < total ? { ...page, nextPageToken: `gen-page-${end}` } : page
+      )
     }
     const boardSprintIssues = path.match(
       /\/board\/(\d+)\/sprint\/(\d+)\/issue$/
@@ -1188,12 +1234,14 @@ export const buildGeneratedSite = (
       const from =
         token === null ? 0 : Number(token.replace(/^gen-sprint-/, ""))
       const end = Math.min(members.length, from + 100)
-      return json({
-        issues: members
-          .slice(from, end)
-          .map((index) => ({ id: issueId(index), key: issueKey(index) })),
-        ...(end < members.length ? { nextPageToken: `gen-sprint-${end}` } : {})
-      })
+      const issues = members
+        .slice(from, end)
+        .map((index) => ({ id: issueId(index), key: issueKey(index) }))
+      return json(
+        end < members.length
+          ? { issues, nextPageToken: `gen-sprint-${end}` }
+          : { issues }
+      )
     }
     const sprintList = path.match(/\/board\/(\d+)\/sprint$/)
     if (sprintList) {

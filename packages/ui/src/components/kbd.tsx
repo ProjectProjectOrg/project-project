@@ -140,6 +140,7 @@ function KbdCaps({
     >
       {caps.map((cap, i) => (
         <Kbd
+          // oxlint-disable-next-line react/no-array-index-key -- a sequence can repeat a key, and caps never reorder
           key={`${cap.label}-${i}`}
           size={size}
           data-key={cap.key}

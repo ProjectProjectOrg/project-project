@@ -86,11 +86,14 @@ export async function location() {
   return { root, directory: path.join(common, "pp-agent") }
 }
 
-export async function readJson<A>(file: string, decode: (input: unknown) => A) {
+export async function readJson<A>(
+  file: string,
+  decode: (input: Schema.Json) => A
+) {
   return decode(JSON.parse(await readFile(file, "utf8")))
 }
 
-export async function writeJson(file: string, value: object) {
+export async function writeJson(file: string, value: Schema.Json) {
   const temporary = `${file}.${crypto.randomUUID()}.tmp`
   await Bun.write(temporary, `${JSON.stringify(value, null, 2)}\n`, {
     mode: 0o600
@@ -98,9 +101,9 @@ export async function writeJson(file: string, value: object) {
   await rename(temporary, file)
 }
 
-export async function exists(file: string) {
+export async function exists(target: string) {
   try {
-    await stat(file)
+    await stat(target)
     return true
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT")

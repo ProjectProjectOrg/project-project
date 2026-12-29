@@ -1,5 +1,5 @@
 import { useAtomSet } from "@effect/atom-react"
-import type { InboxEntry, InboxEntryId } from "@pp/shared"
+import { InboxEntryId, type InboxEntry } from "@pp/shared"
 import { useItemListKeyboard } from "@pp/ui/item-list"
 import { useHotkey } from "@tanstack/react-hotkeys"
 import * as DateTime from "effect/DateTime"
@@ -14,6 +14,8 @@ import {
 } from "@/features/inbox/atoms/inbox"
 import { stepEntry, type ShownEntry } from "@/features/inbox/lib/visit"
 import { appHotkeys } from "@/lib/appHotkeys"
+
+const NO_ENTRY = InboxEntryId.make("")
 
 export function InboxEntryKeys({
   req,
@@ -33,7 +35,7 @@ export function InboxEntryKeys({
     keyboard.ignoreHoverUntilMouseMoves()
     if (entry === null || !keyboard.focus(entry.id)) select(entry)
   }
-  const key = { req, id: selected?.id ?? ("" as InboxEntryId) }
+  const key = { req, id: selected?.id ?? NO_ENTRY }
   const read = useAtomSet(readInboxEntry(key))
   const unread = useAtomSet(unreadInboxEntry(key))
   const remove = useAtomSet(deleteInboxEntry(key))

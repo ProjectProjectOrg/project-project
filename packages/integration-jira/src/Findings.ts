@@ -94,30 +94,34 @@ const PARENT_DROP_CONSEQUENCES: Readonly<
     `Its Jira parent ${parent} is also one of its descendants, so this parent link was not kept.`
 }
 
-const TEXT_WARNING_PHRASES: Readonly<Record<string, string>> = {
-  "mark-dropped": "formatting dropped",
-  "layout-flattened": "columns flattened",
-  "unsupported-node": "kept as plain text",
-  "invalid-date": "date dropped",
-  "card-without-url": "link preview without a link",
-  "reserved-marker-neutralized": "comment markers neutralised",
-  "invalid-document": "could not be read"
-}
+const TEXT_WARNING_PHRASES = new Map([
+  ["mark-dropped", "formatting dropped"],
+  ["layout-flattened", "columns flattened"],
+  ["unsupported-node", "kept as plain text"],
+  ["invalid-date", "date dropped"],
+  ["card-without-url", "link preview without a link"],
+  ["reserved-marker-neutralized", "comment markers neutralised"],
+  ["invalid-document", "could not be read"]
+])
 
 const textWarningPhrase = (
   warning: Readonly<{ nodeType: string; reason: string }>
 ) =>
-  `${warning.nodeType} ${TEXT_WARNING_PHRASES[warning.reason] ?? warning.reason}`
+  `${warning.nodeType} ${TEXT_WARNING_PHRASES.get(warning.reason) ?? warning.reason}`
 
 export const ATTACHMENT_MAX_LABEL = `${ATTACHMENT_MAX_BYTES / 1024 / 1024} MB`
 
-const ATTACHMENT_FAILURE_PHRASES: Readonly<Record<string, string>> = {
-  missing:
-    "The file no longer exists in Jira, or you no longer have access to it.",
-  forbidden: "Jira did not allow the file to be downloaded.",
-  size_mismatch:
+const ATTACHMENT_FAILURE_PHRASES = new Map([
+  [
+    "missing",
+    "The file no longer exists in Jira, or you no longer have access to it."
+  ],
+  ["forbidden", "Jira did not allow the file to be downloaded."],
+  [
+    "size_mismatch",
     "The file's size did not match what Jira reported, so the copy was discarded."
-}
+  ]
+])
 
 export const attachmentFailedFinding = (
   attachment: Readonly<{
@@ -132,7 +136,7 @@ export const attachmentFailedFinding = (
   jiraFinding(
     "attachment-failed",
     `${attachment.filename} (${attachment.issueKey})`,
-    `${ATTACHMENT_FAILURE_PHRASES[reason] ?? "Copying it from Jira failed."} Download it from the Jira issue and add it to the ticket by hand if you need it.`,
+    `${ATTACHMENT_FAILURE_PHRASES.get(reason) ?? "Copying it from Jira failed."} Download it from the Jira issue and add it to the ticket by hand if you need it.`,
     attachment.sourceAttachmentId,
     attachment.ticketId,
     jiraIssueUrl(attachment.siteUrl, attachment.issueKey)

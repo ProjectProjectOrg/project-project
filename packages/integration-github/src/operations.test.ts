@@ -28,7 +28,7 @@ const { authenticate, fetch } = vi.hoisted(() => ({
   fetch: vi.fn<typeof globalThis.fetch>()
 }))
 
-// oxlint-disable-next-line typescript/no-floating-promises -- bun hoists vi.mock above the imports, where it cannot be awaited
+// oxlint-disable-next-line typescript/no-floating-promises, anti-slop/no-module-mocking -- bun hoists vi.mock above the imports, where it cannot be awaited; GitHub.ts takes no client factory to inject
 vi.mock("./clients", () => ({
   octokitFor: (token: string) =>
     new Octokit({
@@ -43,14 +43,16 @@ const fakeHost: Pick<GitHubHost["Service"], "userAccessToken"> = {
   userAccessToken: () => Effect.succeed("user-token")
 }
 
+// oxlint-disable-next-line anti-slop/no-chained-type-assertions, typescript/no-unsafe-type-assertion -- octokit's generic auth overloads cannot be implemented by a mock
+const appAuth = authenticate as unknown as GitHubAppAuth
+
 const layer = GitHub.layer.pipe(
   Layer.provide(
     Layer.mergeAll(
       Layer.mock(GitHubHost, fakeHost),
       Layer.mock(GitHubApps.GitHubApps, {
-        auth: () => Effect.succeed(authenticate as unknown as GitHubAppAuth),
-        authForInstallation: () =>
-          Effect.succeed(authenticate as unknown as GitHubAppAuth)
+        auth: () => Effect.succeed(appAuth),
+        authForInstallation: () => Effect.succeed(appAuth)
       }),
       GitHubRequest.layer,
       GitHubBudget.layerIgnore,

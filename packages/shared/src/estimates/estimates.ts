@@ -1,6 +1,5 @@
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
-import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 
 import type { StatusPhaseOf } from "../statuses/phase"
@@ -47,10 +46,8 @@ export const estimateToken = (estimate: Estimate) =>
 
 const decodeEstimate = Schema.decodeUnknownOption(Estimate)
 
-export const parseEstimateToken = (token: unknown) => {
-  const raw = Predicate.isNumber(token) ? String(token) : token
-  if (!Predicate.isString(raw)) return null
-  const trimmed = raw.trim()
+export const parseEstimateToken = (token: string | number) => {
+  const trimmed = String(token).trim()
   const minutes = /^([1-9][0-9]*)m$/.exec(trimmed)
   const candidate = minutes
     ? { unit: "time", minutes: Number(minutes[1]) }

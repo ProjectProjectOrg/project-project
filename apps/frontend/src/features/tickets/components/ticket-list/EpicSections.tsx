@@ -146,9 +146,9 @@ export function EpicSections(props: Props) {
         className="h-32 animate-pulse rounded-lg bg-muted/40 motion-reduce:animate-none"
       />
     )
-  const renderFailure = (error: unknown) => (
+  const renderFailure = (cause: unknown) => (
     <>
-      <ErrorPage error={error} reset={refresh} contained />
+      <ErrorPage error={cause} reset={refresh} contained />
       {active && renderSections()}
     </>
   )

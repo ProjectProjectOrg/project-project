@@ -145,6 +145,58 @@ const scan = {
   }
 }
 
+const artifacts = (issueNumbers: ReadonlyArray<number> = []) => ({
+  readJson: <A>(
+    _orgSlug: string,
+    _ref: MigrationArtifacts.JiraArtifactRef,
+    decode: ReturnType<typeof Schema.decodeUnknownEffect<Schema.Decoder<A>>>
+  ) =>
+    decode({
+      issues: issueNumbers.map((issueNumber) => ({ issueNumber }))
+    }).pipe(
+      Effect.mapError(
+        () =>
+          new MigrationArtifacts.JiraArtifactError({
+            key: "manifest",
+            reason: "schema"
+          })
+      )
+    )
+})
+
+const scanningWorkflow = (
+  p: MigrationProjection.JiraMigrationProjection["Service"],
+  owner: Readonly<{ organizationId: string; userId: string }>,
+  currentScan = scan
+) =>
+  makeJiraMigrationWorkflow(
+    makeProjectionMigrationActivities(
+      p,
+      () => Effect.void,
+      ({ executionId }) =>
+        p.owned(owner, executionId).pipe(
+          Effect.flatMap((row) =>
+            p.completeScan(MigrationProjection.fenceFor(row)!, currentScan)
+          ),
+          Effect.asVoid,
+          Effect.orDie
+        ),
+      () =>
+        DurableDeferred.await(retryDeferred(999)).pipe(
+          Effect.as(readyPublication)
+        ),
+      () => Effect.void
+    )
+  )
+
+const settled = <A, E>(fiber: Fiber.Fiber<A, E>, name: string) =>
+  Fiber.join(fiber).pipe(
+    Effect.timeoutOrElse({
+      duration: "5 seconds",
+      orElse: () => Effect.die(`${name} did not finish`)
+    })
+  )
+
 describe.skipIf(!databaseUrl)("atomic Jira durable commands", () => {
   let pool: Pool
   let commandTestLayer: () => Layer.Layer<
@@ -225,24 +277,6 @@ describe.skipIf(!databaseUrl)("atomic Jira durable commands", () => {
     start: () => Effect.die("Unexpected cleanup start"),
     awaitReset: () => Effect.die("Unexpected reset wait")
   }
-  const artifacts = (issueNumbers: ReadonlyArray<number> = []) => ({
-    readJson: <A>(
-      _orgSlug: string,
-      _ref: MigrationArtifacts.JiraArtifactRef,
-      decode: ReturnType<typeof Schema.decodeUnknownEffect<Schema.Decoder<A>>>
-    ) =>
-      decode({
-        issues: issueNumbers.map((issueNumber) => ({ issueNumber }))
-      }).pipe(
-        Effect.mapError(
-          () =>
-            new MigrationArtifacts.JiraArtifactError({
-              key: "manifest",
-              reason: "schema"
-            })
-        )
-      )
-  })
   const commandLayer = (
     cleanup = unexpectedCleanup,
     unresolvedFailedAttachmentIds: ReadonlyArray<string> = [],
@@ -256,30 +290,6 @@ describe.skipIf(!databaseUrl)("atomic Jira durable commands", () => {
       },
       artifacts(issueNumbers)
     ).pipe(Layer.provide(JiraDestinationQueriesLive))
-  const scanningWorkflow = (
-    p: MigrationProjection.JiraMigrationProjection["Service"],
-    owner: Readonly<{ organizationId: string; userId: string }>,
-    currentScan = scan
-  ) =>
-    makeJiraMigrationWorkflow(
-      makeProjectionMigrationActivities(
-        p,
-        () => Effect.void,
-        ({ executionId }) =>
-          p.owned(owner, executionId).pipe(
-            Effect.flatMap((row) =>
-              p.completeScan(MigrationProjection.fenceFor(row)!, currentScan)
-            ),
-            Effect.asVoid,
-            Effect.orDie
-          ),
-        () =>
-          DurableDeferred.await(retryDeferred(999)).pipe(
-            Effect.as(readyPublication)
-          ),
-        () => Effect.void
-      )
-    )
   const createScanned = Effect.fn(function* (
     m: Migrations.JiraMigrations["Service"],
     p: MigrationProjection.JiraMigrationProjection["Service"],
@@ -1145,6 +1155,7 @@ describe.skipIf(!databaseUrl)("atomic Jira durable commands", () => {
                       attachmentScan
                     )
                     .pipe(Effect.orDie)
+                  return undefined
                 }),
               () =>
                 DurableDeferred.await(retryDeferred(999)).pipe(
@@ -1907,13 +1918,6 @@ describe.skipIf(!databaseUrl)("atomic Jira durable commands", () => {
               Deferred.await(publishRead),
               Fiber.join(publish).pipe(Effect.flatMap(Effect.die))
             )
-            const settled = <A, E>(fiber: Fiber.Fiber<A, E>, name: string) =>
-              Fiber.join(fiber).pipe(
-                Effect.timeoutOrElse({
-                  duration: "5 seconds",
-                  orElse: () => Effect.die(`${name} did not finish`)
-                })
-              )
             if (winner === "cancel") {
               yield* Deferred.succeed(allowCancel, undefined)
               expect(yield* settled(cancel, "cancel")).toMatchObject({

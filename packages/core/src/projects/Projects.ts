@@ -108,6 +108,11 @@ export class Projects extends Context.Service<
   }>
 >()("@pp/core/projects/Projects") {}
 
+const projectSortKey = (p: { createdAt: Date; slug: string }) =>
+  `${(Number.MAX_SAFE_INTEGER - p.createdAt.getTime())
+    .toString()
+    .padStart(20, "0")}|${p.slug}`
+
 const make = Effect.gen(function* () {
   const db = yield* Db
 
@@ -214,11 +219,6 @@ const make = Effect.gen(function* () {
       })
     )
   })
-
-  const projectSortKey = (p: { createdAt: Date; slug: string }) =>
-    `${(Number.MAX_SAFE_INTEGER - p.createdAt.getTime())
-      .toString()
-      .padStart(20, "0")}|${p.slug}`
 
   const listPaged = Effect.fn("Projects.listPaged")(function* (
     cursor: CursorPayload | undefined,

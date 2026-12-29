@@ -42,12 +42,13 @@ const requireOrgTypes = Effect.fn("JiraMigrations.requireOrgTypes")(function* (
   const custom = configuration.issueTypes.flatMap(({ projectType }) =>
     projectType === null || isBuiltinTypeKey(projectType) ? [] : [projectType]
   )
-  if (custom.length === 0) return
+  if (custom.length === 0) return undefined
   const library = yield* Library.Library
   const { types } = yield* dieOnMarkdown(library.orgLibrary())
   const known = new Set(types.map(({ key }) => key))
   const unknown = custom.find((key) => !known.has(key))
   if (unknown !== undefined) return yield* new UnknownType({ key: unknown })
+  return undefined
 })
 
 const context = Effect.gen(function* () {

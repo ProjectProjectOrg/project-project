@@ -821,15 +821,14 @@ const make = Effect.gen(function* () {
               where: { projectIntegrationLinkId, everhourEntryId: entry.id }
             })
             .pipe(Effect.orDie)
-    if (timer === undefined || recorded !== undefined)
-      return yield* recordEverhourEdits(projectIntegrationLinkId, record, now)
-    if (yield* stillRunning(timer))
-      return yield* recordEverhourEdits(
-        projectIntegrationLinkId,
-        record,
-        now,
-        timer
-      )
+    if (timer === undefined || recorded !== undefined) {
+      yield* recordEverhourEdits(projectIntegrationLinkId, record, now)
+      return
+    }
+    if (yield* stillRunning(timer)) {
+      yield* recordEverhourEdits(projectIntegrationLinkId, record, now, timer)
+      return
+    }
     yield* writeAttribution(
       record,
       {

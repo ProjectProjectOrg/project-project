@@ -40,9 +40,14 @@ import { m } from "@/paraglide/messages"
 
 import { Crumb, type CrumbData } from "./crumb"
 
+const isStatic = Crumb.$is("static")
+const isOrg = Crumb.$is("org")
+const isProject = Crumb.$is("project")
+const isDocSpace = Crumb.$is("docSpace")
+
 // A crumb without its own target links to the route that declared it.
 const withTarget = (crumb: Crumb, pathname: string) =>
-  crumb._tag === "static" || crumb._tag === "org" || crumb._tag === "project"
+  isStatic(crumb) || isOrg(crumb) || isProject(crumb)
     ? { ...crumb, to: crumb.to ?? pathname }
     : crumb
 
@@ -58,15 +63,10 @@ const withTarget = (crumb: Crumb, pathname: string) =>
 const crumbKeys = (crumbs: ReadonlyArray<Crumb>) => {
   let anchor = -1
   return crumbs.map((crumb, index) => {
-    if (
-      crumb._tag === "docSpace" ||
-      (crumb._tag === "static" && crumb.role === undefined)
-    )
+    if (isDocSpace(crumb) || (isStatic(crumb) && crumb.role === undefined))
       return `page-${index - anchor - 1}`
     anchor = index
-    return crumb._tag === "static" || crumb._tag === "org"
-      ? "scope"
-      : crumb._tag
+    return isStatic(crumb) || isOrg(crumb) ? "scope" : crumb._tag
   })
 }
 
@@ -273,13 +273,13 @@ type ScopeCrumbData =
 // moving between them keeps the crumb mounted and rolls the name.
 function ScopeCrumb({ crumb }: Readonly<{ crumb: ScopeCrumbData }>) {
   const result = useAtomValue(
-    crumb._tag === "org" ? orgDetail(orgRequest(crumb.orgSlug)) : noOrg
+    isOrg(crumb) ? orgDetail(orgRequest(crumb.orgSlug)) : noOrg
   )
-  const loadingKey = crumb._tag === "org" ? crumb.orgSlug : crumb.label
+  const loadingKey = isOrg(crumb) ? crumb.orgSlug : crumb.label
   return (
     <BreadcrumbItem
       label={
-        crumb._tag === "static"
+        isStatic(crumb)
           ? crumb.label
           : Result.isSuccess(result)
             ? result.value.name

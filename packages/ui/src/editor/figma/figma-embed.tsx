@@ -80,6 +80,7 @@ function FigmaEmbedContent({
             title={resolvedName}
             loading="lazy"
             allowFullScreen
+            // oxlint-disable-next-line react/iframe-missing-sandbox -- Figma is another origin, so allow-same-origin never reaches this page, and its embed needs both
             sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms allow-downloads"
             className="absolute inset-0 block size-full border-0"
           />

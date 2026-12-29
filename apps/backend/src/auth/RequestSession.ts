@@ -12,7 +12,9 @@ export const ActiveOrganization = Context.Reference<
   defaultValue: () => Option.none()
 })
 
-export const activeOrganizationOf = (ba: BetterAuth.BetterAuth["Service"]) =>
+export const activeOrganizationOf = (
+  ba: Pick<BetterAuth.BetterAuth["Service"], "getSession">
+) =>
   Effect.gen(function* () {
     const known = yield* ActiveOrganization
     if (Option.isSome(known)) return known.value

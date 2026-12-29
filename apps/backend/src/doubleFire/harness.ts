@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect"
 import { HttpRouter, HttpServer } from "effect/http"
 import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"
+import * as Predicate from "effect/Predicate"
 import { Pool } from "pg"
 import { vi } from "vitest"
 
@@ -128,7 +129,7 @@ export const boot = async (databaseUrl: string) => {
         : call.body === undefined
           ? undefined
           : JSON.stringify(call.body)
-    if (typeof raw === "string" && !headers.has("content-type"))
+    if (Predicate.isString(raw) && !headers.has("content-type"))
       headers.set("content-type", "application/json")
     return dispatch(
       new Request(`http://localhost:3000${call.path}`, {

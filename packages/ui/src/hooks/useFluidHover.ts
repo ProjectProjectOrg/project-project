@@ -3,6 +3,7 @@ import {
   useState,
   useCallback,
   useEffect,
+  useLayoutEffect,
   type Dispatch,
   type MouseEvent as ReactMouseEvent,
   type RefObject,
@@ -171,20 +172,21 @@ export function useFluidHover<T extends HTMLElement>(
   const itemsRef = useRef(new Map<number, HTMLElement>())
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
   const activeIndexRef = useRef<number | null>(null)
-  activeIndexRef.current = activeIndex
+  useLayoutEffect(() => {
+    activeIndexRef.current = activeIndex
+  }, [activeIndex])
 
   useEffect(() => {
+    const items = itemsRef.current
     const container = containerRef.current
     if (activeIndex === null) container?.removeAttribute(ACTIVE_INDEX_ATTR)
     else container?.setAttribute(ACTIVE_INDEX_ATTR, String(activeIndex))
-    const active =
-      activeIndex === null ? undefined : itemsRef.current.get(activeIndex)
+    const active = activeIndex === null ? undefined : items.get(activeIndex)
     active?.setAttribute(ACTIVE_ATTR, "")
     return () => {
       active?.removeAttribute(ACTIVE_ATTR)
       if (activeIndex !== null)
-        // oxlint-disable-next-line react-hooks/exhaustive-deps -- reads the element registered now, by design
-        itemsRef.current.get(activeIndex)?.removeAttribute(ACTIVE_ATTR)
+        items.get(activeIndex)?.removeAttribute(ACTIVE_ATTR)
     }
   }, [activeIndex, containerRef])
   const [itemRects, setItemRects] = useState<
@@ -212,8 +214,8 @@ export function useFluidHover<T extends HTMLElement>(
     return true
   }, [containerRef])
 
-  const scheduleMeasurement = useCallback(
-    (attemptsLeft: number) => {
+  const scheduleMeasurement = useCallback(() => {
+    const attempt = (attemptsLeft: number) => {
       if (remeasureRafIdRef.current !== null) {
         cancelAnimationFrame(remeasureRafIdRef.current)
       }
@@ -222,24 +224,22 @@ export function useFluidHover<T extends HTMLElement>(
         if (runMeasurement()) {
           setIsMeasured(true)
         } else if (attemptsLeft > 1) {
-          scheduleMeasurement(attemptsLeft - 1)
+          attempt(attemptsLeft - 1)
         }
       })
-    },
-    [runMeasurement]
-  )
+    }
+    attempt(measurementAttempts)
+  }, [runMeasurement])
 
   const remeasure = useCallback(() => {
     setIsMeasured(false)
-    scheduleMeasurement(measurementAttempts)
+    scheduleMeasurement()
   }, [scheduleMeasurement])
 
   const itemRoRef = useRef<ResizeObserver | null>(null)
   const getItemRo = useCallback(() => {
     if (itemRoRef.current === null && typeof ResizeObserver !== "undefined") {
-      itemRoRef.current = new ResizeObserver(() =>
-        scheduleMeasurement(measurementAttempts)
-      )
+      itemRoRef.current = new ResizeObserver(() => scheduleMeasurement())
     }
     return itemRoRef.current
   }, [scheduleMeasurement])
@@ -349,9 +349,7 @@ export function useFluidHover<T extends HTMLElement>(
   useEffect(() => {
     const container = containerRef.current
     if (!container || typeof ResizeObserver === "undefined") return undefined
-    const ro = new ResizeObserver(() =>
-      scheduleMeasurement(measurementAttempts)
-    )
+    const ro = new ResizeObserver(() => scheduleMeasurement())
     ro.observe(container)
     return () => ro.disconnect()
   }, [containerRef, scheduleMeasurement])

@@ -75,6 +75,17 @@ const notConnectedStatus: OrgStorageStatus = {
   lastCheckError: null
 }
 
+const connectionCheckKey = (keyPrefix: string | null) => {
+  const prefix = (keyPrefix ?? "").replace(/^\/+|\/+$/g, "")
+  const tail = `.projectproject-connection-check/${ulid()}`
+  return prefix === "" ? tail : `${prefix}/${tail}`
+}
+
+const mapS3Unavailable = (error: { reason: string }) =>
+  error.reason === "auth"
+    ? new StorageAuthInvalid()
+    : new StorageError({ reason: error.reason })
+
 const make = Effect.gen(function* () {
   const db = yield* Db
   const sql = yield* SqlClient.SqlClient
@@ -145,17 +156,6 @@ const make = Effect.gen(function* () {
     } satisfies OrgStorageStatus
   })
 
-  const connectionCheckKey = (keyPrefix: string | null) => {
-    const prefix = (keyPrefix ?? "").replace(/^\/+|\/+$/g, "")
-    const tail = `.projectproject-connection-check/${ulid()}`
-    return prefix === "" ? tail : `${prefix}/${tail}`
-  }
-
-  const mapS3Unavailable = (error: { reason: string }) =>
-    error.reason === "auth"
-      ? new StorageAuthInvalid()
-      : new StorageError({ reason: error.reason })
-
   const roundTripCheck = (connection: S3Storage.S3Connection) =>
     Effect.gen(function* () {
       yield* s3.checkConnection(connection)
@@ -186,6 +186,7 @@ const make = Effect.gen(function* () {
           reason: "connection_check_missing_object"
         })
       }
+      return undefined
     }).pipe(
       Effect.catchTag("S3Unavailable", (error) =>
         Effect.fail(mapS3Unavailable(error))

@@ -1,4 +1,5 @@
 import * as Effect from "effect/Effect"
+import type * as Schema from "effect/Schema"
 
 import {
   human,
@@ -11,7 +12,7 @@ import { withLoading } from "../output/loading"
 import { type PagerSink, withPager } from "../output/pager"
 
 type Page = Readonly<{
-  items: ReadonlyArray<unknown>
+  items: ReadonlyArray<Schema.Json>
   nextCursor: string | null
 }>
 
@@ -20,7 +21,7 @@ type Layout = NonNullable<ReturnType<typeof tableLayout>>
 const countText = (count: number, noun: string) =>
   `${count} ${count === 1 ? noun.replace(/s$/, "") : noun}`
 
-const rowsText = (items: ReadonlyArray<unknown>, layout: Layout) =>
+const rowsText = (items: ReadonlyArray<Schema.Json>, layout: Layout) =>
   isRows(items) ? items.map((row) => `${layout.laterRow(row)}\n`).join("") : ""
 
 const streamRest = <E, R>(
@@ -58,7 +59,7 @@ export const pagedList = <E, R>(
         : layout === undefined
           ? ""
           : rowsText(page.items, layout)
-    yield* withPager((sink) =>
+    return yield* withPager((sink) =>
       Effect.gen(function* () {
         const open = yield* sink.write(
           `${format === "table" && layout !== undefined ? `${layout.header}\n` : ""}${pageText(first)}`

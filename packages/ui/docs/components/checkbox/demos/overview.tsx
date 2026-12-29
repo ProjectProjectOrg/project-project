@@ -13,21 +13,26 @@ function Cell({
   )
 }
 
+function LargeCheckbox({
+  label,
+  defaultChecked = false
+}: Readonly<{ label: string; defaultChecked?: boolean }>) {
+  const [checked, setChecked] = useState(defaultChecked)
+  return (
+    <Checkbox
+      aria-label={label}
+      checked={checked}
+      onCheckedChange={setChecked}
+    />
+  )
+}
+
 function Large() {
-  const [values, setValues] = useState<ReadonlyArray<boolean>>([false, true])
   const [mixed, setMixed] = useState(true)
   return (
     <div className="flex [zoom:3] justify-center gap-10 py-2">
-      {values.map((checked, index) => (
-        <Checkbox
-          key={index}
-          aria-label={`Large ${index + 1}`}
-          checked={checked}
-          onCheckedChange={(next) =>
-            setValues(values.map((value, i) => (i === index ? next : value)))
-          }
-        />
-      ))}
+      <LargeCheckbox label="Large 1" />
+      <LargeCheckbox label="Large 2" defaultChecked />
       <Checkbox
         aria-label="Large mixed"
         checked={false}

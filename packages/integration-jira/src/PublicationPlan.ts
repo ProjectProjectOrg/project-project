@@ -30,12 +30,12 @@ import {
   type TypeKey,
   StatusPhase
 } from "@pp/shared"
-import { Data, DateTime, Effect, Option, Schema } from "effect"
+import { Data, DateTime, Effect, Option, Predicate, Schema } from "effect"
 import { generateKeyBetween, generateNKeysBetween } from "fractional-indexing"
 import { ulid } from "ulid"
 
 import { escapeMarkdownText, rewriteJiraReferences } from "./Adf"
-import { compareStrings, groupBy } from "./collections"
+import { compareStrings, groupBy, omitUndefined } from "./collections"
 import {
   attachmentFailedFinding,
   buildJiraFindings,
@@ -301,7 +301,7 @@ export function aliasJiraMediaReferences(
   manifest: JiraPublicationSource,
   urlsByAttachmentId: Readonly<Record<string, string>>
 ) {
-  const aliased: Record<string, string> = { ...urlsByAttachmentId }
+  const aliased = Object.fromEntries(Object.entries(urlsByAttachmentId))
   const byFilename = groupBy(
     manifest.attachments,
     (attachment) => attachment.filename,
@@ -753,15 +753,14 @@ function stageJiraInvites(
     accountOf: (issue: (typeof issues)[number]) => string | null | undefined
   ) =>
     issues
-      .filter((issue) => {
+      .flatMap((issue) => {
         const accountId = accountOf(issue)
-        return (
-          accountId !== null &&
+        return accountId !== null &&
           accountId !== undefined &&
           accounts.has(accountId)
-        )
+          ? [requireMapped(ticketMappings, issue.id)]
+          : []
       })
-      .map((issue) => requireMapped(ticketMappings, issue.id))
       .toSorted(compareStrings)
   return [...accountsByEmail]
     .map(([email, sourceAccountIds]) => {
@@ -1460,9 +1459,14 @@ const documentFor = (path: string, content: string) => ({
 })
 const markdownDocument = (
   path: string,
-  frontmatter: Schema.Json,
+  frontmatter: Readonly<Record<string, Schema.Json | undefined>>,
   body: string
-) => documentFor(path, `---\n${canonicalJiraJson(frontmatter)}\n---\n${body}`)
+) => {
+  const present: Record<string, Schema.Json> = {}
+  for (const [key, value] of Object.entries(frontmatter))
+    if (value !== undefined) present[key] = value
+  return documentFor(path, `---\n${canonicalJiraJson(present)}\n---\n${body}`)
+}
 
 const STORY_POINT_FIELDS = new Set(["story points", "story point estimate"])
 
@@ -1486,7 +1490,7 @@ function planJiraEstimates(
       values.get(field.valuesArtifact.key)
     ))
       if (
-        typeof row.value === "number" &&
+        Predicate.isNumber(row.value) &&
         importedIssueIds.has(row.issueId) &&
         !points.has(row.issueId)
       )
@@ -1755,13 +1759,11 @@ export const finalizeJiraPublication = Effect.fn("finalizeJiraPublication")(
     const ranks = publicationRanks(draft.plan.tickets, manifest.ranks)
     const tickets = draft.plan.tickets.map((ticket) => {
       const issue = manifestIssues.get(ticket.sourceIssueId)!
-      const estimate = estimates.byIssue.get(ticket.sourceIssueId)
-      const due = Option.getOrUndefined(decodeJiraDueDate(issue.dueDate))
-      return {
+      return omitUndefined({
         ...ticket,
         rank: requireMapped(ranks, ticket.id),
-        ...(estimate === undefined ? {} : { estimate }),
-        ...(due === undefined ? {} : { due }),
+        estimate: estimates.byIssue.get(ticket.sourceIssueId),
+        due: Option.getOrUndefined(decodeJiraDueDate(issue.dueDate)),
         body: withImportNote(
           ticket.body,
           jiraImportNote({
@@ -1773,7 +1775,7 @@ export const finalizeJiraPublication = Effect.fn("finalizeJiraPublication")(
             resolvedAt: issue.resolvedAt ?? null
           })
         )
-      }
+      })
     })
     const ticketsById = new Map<string, (typeof tickets)[number]>(
       tickets.map((ticket) => [ticket.id, ticket])
@@ -1782,7 +1784,10 @@ export const finalizeJiraPublication = Effect.fn("finalizeJiraPublication")(
       ...comment,
       id: `c_jira_${sha256Hex(JSON.stringify([manifest.migrationId, comment.sourceCommentId])).slice(0, 32)}`
     }))
-    const commentsByTicket = groupBy(comments, (comment) => comment.ticketId)
+    const commentsByTicket = Map.groupBy(
+      comments,
+      (comment) => comment.ticketId
+    )
     const documents = [
       markdownDocument(
         "project.md",
@@ -1795,7 +1800,7 @@ export const finalizeJiraPublication = Effect.fn("finalizeJiraPublication")(
           color: identity.color,
           createdBy: prepared.ownerId,
           createdAt: project.createdAt,
-          ...(estimates.mode === "off" ? {} : { estimation: estimates.mode }),
+          estimation: estimates.mode === "off" ? undefined : estimates.mode,
           setup: {
             workflowReviewedAt: null,
             invitePeopleDismissedAt: null,
@@ -1829,14 +1834,12 @@ export const finalizeJiraPublication = Effect.fn("finalizeJiraPublication")(
             rank: ticket.rank,
             tags: ticket.tags,
             assignees: ticket.assignees,
-            ...(ticket.parent ? { parent: ticket.parent } : {}),
-            ...(sprintOf.has(ticket.id)
-              ? { sprint: sprintOf.get(ticket.id) }
-              : {}),
-            ...(ticket.estimate
-              ? { estimate: estimateToken(ticket.estimate) }
-              : {}),
-            ...(ticket.due ? { due: ticket.due } : {}),
+            parent: ticket.parent || undefined,
+            sprint: sprintOf.get(ticket.id),
+            estimate: ticket.estimate
+              ? estimateToken(ticket.estimate)
+              : undefined,
+            due: ticket.due || undefined,
             branch: null,
             pr: null,
             prState: null,
@@ -1857,25 +1860,18 @@ export const finalizeJiraPublication = Effect.fn("finalizeJiraPublication")(
             id: group.id,
             kind: group.kind,
             name: group.name,
-            ...(group.kind === "sprint" ? {} : { tickets: group.ticketIds }),
-            ...(group.kind === "sprint" && group.completedAt !== null
-              ? {
-                  snapshot: group.ticketIds.flatMap((id) => {
+            tickets: group.kind === "sprint" ? undefined : group.ticketIds,
+            snapshot:
+              group.kind === "sprint" && group.completedAt !== null
+                ? group.ticketIds.flatMap((id) => {
                     const ticket = ticketsById.get(id)
-                    return ticket === undefined
-                      ? []
-                      : [
-                          {
-                            id,
-                            status: ticket.status,
-                            ...(ticket.estimate
-                              ? { estimate: estimateToken(ticket.estimate) }
-                              : {})
-                          }
-                        ]
+                    if (ticket === undefined) return []
+                    const { status, estimate } = ticket
+                    return estimate
+                      ? [{ id, status, estimate: estimateToken(estimate) }]
+                      : [{ id, status }]
                   })
-                }
-              : {}),
+                : undefined,
             color: group.color,
             startsAt: group.startsAt,
             endsAt: group.endsAt,
@@ -2194,7 +2190,7 @@ export const jiraReportPath = (migrationId: string) =>
   `${jiraImportPath(migrationId)}/report.md`
 
 const freezeJiraValue = <A>(value: A) => {
-  if (value !== null && typeof value === "object") {
+  if (Predicate.isObjectOrArray(value)) {
     for (const child of Object.values(value)) freezeJiraValue(child)
     Object.freeze(value)
   }

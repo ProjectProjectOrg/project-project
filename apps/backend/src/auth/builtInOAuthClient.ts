@@ -1,5 +1,6 @@
 import { DEVICE_CODE_GRANT_TYPE } from "@better-auth/oauth-provider"
 import { sql } from "drizzle-orm"
+import type { NodePgDatabase } from "drizzle-orm/node-postgres"
 import * as Schema from "effect/Schema"
 
 const decodeResult = Schema.decodeUnknownSync(
@@ -7,9 +8,7 @@ const decodeResult = Schema.decodeUnknownSync(
 )
 
 type BuiltInOAuthClientInput = Readonly<{
-  db: Readonly<{
-    execute: (query: ReturnType<typeof sql>) => Promise<unknown>
-  }>
+  db: Pick<NodePgDatabase, "execute">
   client: Readonly<{
     id: string
     name: string

@@ -83,6 +83,8 @@ export function StatusActionsMenu({
   )
 }
 
+const describeError = () => m.tickets_status_delete_error_fallback()
+
 // Delete, confirmed in place. A status with tickets opens a submenu of
 // where to move them; each target is a confirm item ("Move to Done and
 // delete?"). A status git automation moves tickets into says so at the top
@@ -102,7 +104,6 @@ function DeleteStatusItems({ status, statuses }: Props) {
     : 0
   const automation = useAutomationReset(status)
   const icon = <Trash2 className="size-4" strokeWidth={1.75} />
-  const describeError = () => m.tickets_status_delete_error_fallback()
 
   if (affected === 0 && !automation.resets)
     return (

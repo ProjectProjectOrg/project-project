@@ -138,7 +138,7 @@ export class ServerStore extends Context.Service<
             Effect.as(true),
             Effect.orElseSucceed(() => false)
           )
-          if (acquired) return
+          if (acquired) return undefined
           if (attempt >= LOCK_ATTEMPTS) {
             return yield* new CliFailure({
               message: `Another pp is still updating ${file}. If none is running, delete ${lockPath}.`,
@@ -229,7 +229,7 @@ export class ServerStore extends Context.Service<
                 `You're not signed in to ${origin}. Run \`pp login ${origin}\`.`
               )
             }
-            yield* write({ ...catalog, defaultServer: origin })
+            return yield* write({ ...catalog, defaultServer: origin })
           })
         )
 
@@ -250,7 +250,7 @@ export class ServerStore extends Context.Service<
               onNone: () => rest,
               onSome: (value) => ({ ...rest, scope: value })
             })
-            yield* write({
+            return yield* write({
               ...catalog,
               servers: catalog.servers.map((saved) =>
                 saved.origin === origin ? updated : saved

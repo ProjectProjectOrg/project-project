@@ -19,6 +19,7 @@ import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import { DateTime, Layer, Option, Redacted, Schema } from "effect"
 import { HttpRouter } from "effect/http"
+import * as Predicate from "effect/Predicate"
 import { Pool } from "pg"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 
@@ -47,9 +48,10 @@ const decodeUnknownClientMetadataSupportSync = Schema.decodeUnknownSync(
   Schema.Struct({ client_id_metadata_document_supported: Schema.Boolean })
 )
 
-// oxlint-disable-next-line typescript/no-floating-promises -- bun hoists vi.mock above the imports, where it cannot be awaited
+// oxlint-disable-next-line typescript/no-floating-promises, anti-slop/no-module-mocking -- bun hoists vi.mock above the imports, where it cannot be awaited; cimdTransport exists as the place to replace the network fetch, and makeAuth takes no transport
 vi.mock("./cimdTransport", () => ({
-  fetchClientMetadataResource: vi.fn()
+  fetchClientMetadataResource:
+    vi.fn<typeof import("./cimdTransport").fetchClientMetadataResource>()
 }))
 
 const httpFetch = globalThis.fetch.bind(globalThis)
@@ -104,7 +106,7 @@ describe.skipIf(!databaseUrl)("MCP OAuth provider compatibility", () => {
   let clientId: string | undefined
   let projectsDir: string
   let handleApi: (request: Request) => Promise<Response>
-  let disposeApi = async () => {}
+  let disposeApi: (() => Promise<void>) | undefined
   const migratedClientId = randomUUID()
   const unrelatedClientId = randomUUID()
   const cimdClientId = "https://agent.example/oauth/client.json"
@@ -128,7 +130,7 @@ describe.skipIf(!databaseUrl)("MCP OAuth provider compatibility", () => {
     server = createServer()
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
     const address = server.address()
-    if (!address || typeof address === "string")
+    if (!address || Predicate.isString(address))
       throw new Error("Missing test server address")
     baseUrl = `http://127.0.0.1:${address.port}`
     vi.stubEnv("DATABASE_URL", databaseUrl)
@@ -196,7 +198,7 @@ describe.skipIf(!databaseUrl)("MCP OAuth provider compatibility", () => {
 
   afterAll(async () => {
     const results = await Promise.allSettled([
-      disposeApi(),
+      disposeApi?.(),
       projectsDir
         ? rm(projectsDir, { recursive: true, force: true })
         : Promise.resolve(),

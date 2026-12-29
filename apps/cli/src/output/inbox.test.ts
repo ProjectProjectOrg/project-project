@@ -1,9 +1,13 @@
 import { describe, expect, it } from "@effect/vitest"
+import { type InboxEntry, T3CodeReconnectRequired } from "@pp/shared"
+import * as Schema from "effect/Schema"
 
 import { human } from "./format"
 import { presentInboxEntry } from "./inbox"
 
-const entry = {
+const encodeReconnectRequired = Schema.encodeSync(T3CodeReconnectRequired)
+
+const entry: typeof InboxEntry.Encoded = {
   id: "entry-1",
   revision: 3,
   kind: "mentioned",
@@ -57,7 +61,9 @@ describe("pp inbox list", () => {
           latest: {
             kind: "agent_start_failed",
             provider: "t3code",
-            error: { _tag: "T3CodeReconnectRequired", reason: "revoked" }
+            error: encodeReconnectRequired(
+              new T3CodeReconnectRequired({ reason: "revoked" })
+            )
           },
           excerpt: null
         })

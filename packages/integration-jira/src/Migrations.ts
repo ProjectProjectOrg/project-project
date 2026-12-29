@@ -500,6 +500,7 @@ const make = (
           expectedRevision: row.revision,
           mode: "discard"
         })
+        return undefined
       },
       Effect.catchTag("JiraMigrationChanged", () =>
         Effect.fail(new JiraMigrationRejected({ kind: "discard_not_allowed" }))

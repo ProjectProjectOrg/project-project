@@ -139,12 +139,9 @@ export function AddMemberForm({
           </span>
         ) : null}
         {!error && submitted ? (
-          <span
-            className="shrink-0 text-caption text-muted-foreground"
-            role="status"
-          >
+          <output className="shrink-0 text-caption text-muted-foreground">
             {m.members_add_success()}
-          </span>
+          </output>
         ) : null}
       </InputGroup>
       <Button

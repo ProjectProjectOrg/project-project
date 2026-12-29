@@ -40,6 +40,7 @@ import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Base64Url from "effect/encoding/Base64Url"
+import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
 import * as Schedule from "effect/Schedule"
@@ -199,6 +200,11 @@ export const workTypeTaskAction = (
   }
   return "noop"
 }
+
+const later = (duration: Duration.Duration) =>
+  Effect.map(DateTime.now, (now) =>
+    DateTime.toDate(DateTime.addDuration(now, duration))
+  )
 
 const toStatus = (row: ActiveLink | null) =>
   row === null
@@ -401,9 +407,8 @@ const make = Effect.gen(function* () {
           lastSyncedAt: now,
           lastSyncStatus: syncStatus,
           lastSyncError: error,
-          ...(syncStatus === "ok"
-            ? { lastSyncActorUserId: actorUserId, syncRetryAt: null }
-            : {})
+          lastSyncActorUserId: syncStatus === "ok" ? actorUserId : undefined,
+          syncRetryAt: syncStatus === "ok" ? null : undefined
         })
         .where(
           and(
@@ -992,11 +997,6 @@ const make = Effect.gen(function* () {
       })
     })
 
-  const later = (duration: Duration.Duration) =>
-    Effect.map(DateTime.now, (now) =>
-      DateTime.toDate(DateTime.addDuration(now, duration))
-    )
-
   const renewClaim = (linkId: string) =>
     Effect.flatMap(later(SYNC_LEASE), (until) =>
       updateSyncState(linkId, { syncClaimedUntil: until })
@@ -1052,7 +1052,7 @@ const make = Effect.gen(function* () {
         renewClaim(linkId).pipe(Effect.delay(SYNC_RENEW), Effect.forever)
       ),
       Effect.onExit((exit) =>
-        exit._tag === "Success"
+        Exit.isSuccess(exit)
           ? completeSync(linkId, requestedAt)
           : retryAfter === null
             ? releaseClaim(linkId)
@@ -1075,7 +1075,8 @@ const make = Effect.gen(function* () {
         yield* Effect.logWarning(
           "Everhour sync postponed: no published project or syncing manager"
         ).pipe(Effect.annotateLogs({ linkId: request.linkId }))
-        return yield* deferSync(request.linkId, STALE_AFTER)
+        yield* deferSync(request.linkId, STALE_AFTER)
+        return
       }
       yield* whileClaimed(
         request.linkId,

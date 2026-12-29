@@ -15,7 +15,7 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
-import pg from "pg"
+import { Client } from "pg"
 import { describe, expect } from "vitest"
 
 import { projectScope } from "../access/testing"
@@ -26,7 +26,6 @@ import * as Users from "../users/Users"
 import * as TicketActivity from "./TicketActivity"
 import * as TicketActivityFeed from "./TicketActivityFeed"
 
-const { Client } = pg
 const databaseUrl = process.env.PROJECTPROJECT_TEST_DATABASE_URL
 
 if (databaseUrl) {
@@ -40,7 +39,7 @@ if (databaseUrl) {
   process.env.DATABASE_URL = databaseUrl
 }
 
-const withClient = <A>(use: (client: pg.Client) => Promise<A>) =>
+const withClient = <A>(use: (client: Client) => Promise<A>) =>
   Effect.tryPromise(async () => {
     const client = new Client({ connectionString: databaseUrl })
     await client.connect()

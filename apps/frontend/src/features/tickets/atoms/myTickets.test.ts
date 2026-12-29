@@ -372,12 +372,8 @@ describe("updateMyTicket", () => {
       nextCursor: null,
       recent: []
     }
-    let finish = (_r: Response) => {}
-    serve(
-      served,
-      calls,
-      () => new Promise<Response>((resolve) => (finish = resolve))
-    )
+    const finish = Promise.withResolvers<Response>()
+    serve(served, calls, () => finish.promise)
     const registry = AtomRegistry.make()
     const list = myTickets(req)
     const board = myTicketBoard(req)
@@ -414,7 +410,7 @@ describe("updateMyTicket", () => {
         row("web", "WEB-1", "in_progress"),
         row("api", "WEB-1", "todo")
       ]
-      finish(
+      finish.resolve(
         Response.json(
           encodeUpdate({
             ticket: makeTicketDetail(ticketOf("WEB-1", "in_progress")),
@@ -461,13 +457,17 @@ it("bulk unassignment updates the selected dashboard list and rolls it back on f
       expect(successOf(registry.get(list)).total).toBe(3)
       expect(successOf(registry.get(recent)).total).toBe(3)
     })
-    const entries = mine
-      .filter((item) => item.projectSlug === scope.projectSlug)
-      .map(({ ticket }) => ({
-        ...myTicketUpdates(req)(scope),
-        key: selectionKey(scope.projectSlug, ticket.id),
-        ticket
-      }))
+    const entries = mine.flatMap(({ projectSlug, ticket }) =>
+      projectSlug === scope.projectSlug
+        ? [
+            {
+              ...myTicketUpdates(req)(scope),
+              key: selectionKey(projectSlug, ticket.id),
+              ticket
+            }
+          ]
+        : []
+    )
     for (const entry of entries)
       store.views.set(entry.key, myTicketUpdates(req)(scope))
     selectFromOrder(

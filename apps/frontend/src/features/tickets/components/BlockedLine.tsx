@@ -1,8 +1,7 @@
 import type { LinkedTicket, ProjectStatus } from "@pp/shared"
 import { OctagonMinus } from "@pp/ui/icons"
-import { cn } from "@pp/ui/lib/utils"
 
-import { statusMetaFor } from "@/features/tickets/lib/ticketMeta"
+import { StatusIcon } from "@/features/tickets/components/ticket-marks/TicketStatusIcon"
 import { m } from "@/paraglide/messages"
 
 export function BlockedLine({
@@ -14,8 +13,6 @@ export function BlockedLine({
 }) {
   const [first] = blockers
   if (first === undefined) return null
-  const meta = statusMetaFor(first.status, statuses)
-  const StatusIcon = meta.icon
   return (
     <div className="flex min-w-0 items-center gap-1.5 rounded-md bg-hover px-2 py-1.5 text-caption">
       <OctagonMinus
@@ -36,13 +33,7 @@ export function BlockedLine({
           {m.tickets_hover_blocked_more({ count: blockers.length - 1 })}
         </span>
       ) : (
-        <StatusIcon
-          role="img"
-          aria-label={meta.label}
-          className={cn("size-3.5 shrink-0", meta.className)}
-          style={meta.color ? { color: meta.color } : undefined}
-          strokeWidth={1.75}
-        />
+        <StatusIcon status={first.status} statuses={statuses} />
       )}
     </div>
   )

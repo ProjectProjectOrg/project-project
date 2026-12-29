@@ -43,7 +43,7 @@ export function Pagination({
           {pageWindow({ page, pages, span: WINDOW_SPAN }).map((slot, index) =>
             slot === "gap" ? (
               <span
-                key={`gap-${index}`}
+                key={index === 1 ? "gap-start" : "gap-end"}
                 aria-hidden
                 className="px-1 text-caption text-muted-foreground"
               >

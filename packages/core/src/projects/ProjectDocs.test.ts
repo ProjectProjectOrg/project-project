@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import { expect } from "vitest"
 
+import type { Frontmatter } from "../markdown/fileContent"
 import * as Markdown from "../markdown/Markdown"
 import * as ProjectDocs from "./ProjectDocs"
 
@@ -29,7 +30,7 @@ const legacy = {
   }
 }
 
-const docsWith = (initial: Record<string, unknown>) => {
+const docsWith = (initial: Frontmatter) => {
   let data = initial
   const layer = ProjectDocs.layer.pipe(
     Layer.provide(

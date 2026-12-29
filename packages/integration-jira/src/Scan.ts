@@ -28,7 +28,7 @@ import type {
   JiraVersion,
   JiraWorklog
 } from "./ClientSchemas"
-import { countBy, groupBy } from "./collections"
+import { countBy, groupBy, omitUndefined } from "./collections"
 import { jiraFinding } from "./Findings"
 import { resolveJiraHierarchy } from "./Hierarchy"
 import {
@@ -80,7 +80,7 @@ export type JiraScanInput = Readonly<{
 }>
 
 const convertedText = (value: Schema.Json | undefined) => {
-  if (typeof value === "string") {
+  if (Predicate.isString(value)) {
     return { markdown: value, warnings: [], references: [], adf: value }
   }
   if (value === null || value === undefined) return null
@@ -270,13 +270,8 @@ export const buildJiraScanArtifacts = (input: JiraScanInput) =>
         value: issue.fields.status,
         required: true
       })),
-      (id, name, reference) => ({
-        id,
-        name,
-        ...(reference?.statusCategory === undefined
-          ? {}
-          : { statusCategory: reference.statusCategory })
-      })
+      (id, name, reference) =>
+        omitUndefined({ id, name, statusCategory: reference?.statusCategory })
     )
     const repairedIssueTypes = repairEntities(
       "issue type",

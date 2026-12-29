@@ -10,13 +10,7 @@ import {
   X
 } from "@pp/ui/icons"
 import { Popover, PopoverContent, PopoverTrigger } from "@pp/ui/popover"
-import {
-  useCallback,
-  useEffect,
-  useState,
-  type ReactNode,
-  type RefObject
-} from "react"
+import { useEffect, useState, type ReactNode, type RefObject } from "react"
 
 import {
   AA_CONTRAST_RULE,
@@ -35,14 +29,25 @@ const plural = (count: number, one: string, many: string) =>
 export function AccessibilityBadge({
   target
 }: Readonly<{ target: RefObject<HTMLElement | null> }>) {
-  const [report, setReport] = useState<AccessibilityReport | null>(null)
   const [run, setRun] = useState(0)
+  return (
+    <AccessibilityRun
+      key={run}
+      target={target}
+      onRerun={() => setRun(run + 1)}
+    />
+  )
+}
+
+function AccessibilityRun({
+  target,
+  onRerun
+}: Readonly<{
+  target: RefObject<HTMLElement | null>
+  onRerun: () => void
+}>) {
+  const [report, setReport] = useState<AccessibilityReport | null>(null)
   const [open, setOpen] = useState(false)
-  const rerun = useCallback(() => {
-    setOpen(false)
-    setReport(null)
-    setRun((count) => count + 1)
-  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -57,7 +62,7 @@ export function AccessibilityBadge({
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [target, run])
+  }, [target])
 
   if (report === null) return <Badge size="xs">Checking</Badge>
 
@@ -95,7 +100,7 @@ export function AccessibilityBadge({
         data-gallery-chrome=""
         className="w-[26rem] p-0"
       >
-        <ReportView report={report} onRerun={rerun} />
+        <ReportView report={report} onRerun={onRerun} />
       </PopoverContent>
     </Popover>
   )
@@ -255,12 +260,12 @@ function RuleList({
             )}
             {compact
               ? null
-              : rule.samples.map((sample, index) => (
+              : rule.samples.map((sample) => (
                   <code
-                    key={`${rule.id}-${index}`}
+                    key={sample.target}
                     className="mt-1.5 block rounded-md surface-2 px-2 py-1 font-mono text-micro break-all text-muted-foreground"
                   >
-                    {sample}
+                    {sample.text}
                   </code>
                 ))}
           </span>

@@ -1,13 +1,14 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
+import type * as Schema from "effect/Schema"
 
 import { fakeHttp } from "../testing"
 import { serverRelease } from "./serverRelease"
 
 const origin = "https://pp.example.com"
 
-const answering = (status: number, body: unknown) =>
+const answering = (status: number, body: Schema.Json) =>
   fakeHttp((url) =>
     url.pathname === "/api/cli/release"
       ? Response.json(body, { status })

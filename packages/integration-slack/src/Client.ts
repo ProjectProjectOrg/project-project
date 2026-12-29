@@ -46,6 +46,16 @@ export type SlackMessage = Readonly<{
   >
 }>
 export type SlackUnfurl = Pick<SlackMessage, "blocks">
+type SlackRequestBody = Readonly<
+  Record<
+    string,
+    | string
+    | number
+    | boolean
+    | SlackMessage["blocks"]
+    | Readonly<Record<string, SlackUnfurl>>
+  >
+>
 type UnfurlTarget = Readonly<
   { channel: string; ts: string } | { unfurl_id: string; source: string }
 >
@@ -147,21 +157,14 @@ export class SlackClient extends Context.Service<
         function* <A>(
           token: string,
           method: string,
-          body: Readonly<Record<string, unknown>>,
+          body: SlackRequestBody | URLSearchParams,
           decode: ReturnType<
             typeof Schema.decodeUnknownEffect<Schema.Decoder<A>>
-          >,
-          form = false
+          >
         ) {
+          const form = body instanceof URLSearchParams
           const encodedBody = form
-            ? new URLSearchParams(
-                Object.fromEntries(
-                  Object.entries(body).map(([key, value]) => [
-                    key,
-                    String(value)
-                  ])
-                )
-              ).toString()
+            ? body.toString()
             : yield* encodeUnknownJson(body).pipe(
                 Effect.mapError(
                   () => new SlackError({ reason: "invalid_request" })
@@ -254,9 +257,8 @@ export class SlackClient extends Context.Service<
           request(
             token,
             "bots.info",
-            { bot },
-            decodeUnknownBotsInfoResponse,
-            true
+            new URLSearchParams({ bot }),
+            decodeUnknownBotsInfoResponse
           ).pipe(Effect.map((r) => r.bot.app_id)),
         socketUrl: (token) =>
           request(
@@ -269,22 +271,20 @@ export class SlackClient extends Context.Service<
           request(
             token,
             "conversations.list",
-            {
+            new URLSearchParams({
               types: "public_channel,private_channel",
-              exclude_archived: true,
-              limit: 200,
+              exclude_archived: "true",
+              limit: "200",
               cursor
-            },
-            decodeUnknownChannelPage,
-            true
+            }),
+            decodeUnknownChannelPage
           ),
         channel: (token, channel) =>
           request(
             token,
             "conversations.info",
-            { channel },
-            decodeUnknownConversationsInfoResponse,
-            true
+            new URLSearchParams({ channel }),
+            decodeUnknownConversationsInfoResponse
           ).pipe(Effect.map((r) => r.channel)),
         send: (token, channel, id, message) =>
           request(
@@ -320,15 +320,14 @@ export class SlackClient extends Context.Service<
           request(
             "",
             "openid.connect.token",
-            {
+            new URLSearchParams({
               client_id: clientId,
               client_secret: clientSecret,
               code,
               redirect_uri: redirectUri,
               grant_type: "authorization_code"
-            },
-            decodeUnknownOpenidConnectTokenResponse,
-            true
+            }),
+            decodeUnknownOpenidConnectTokenResponse
           ).pipe(Effect.map((r) => r.access_token)),
         oauthIdentity: (token) =>
           request(

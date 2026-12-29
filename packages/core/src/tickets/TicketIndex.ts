@@ -59,6 +59,7 @@ import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
 
@@ -613,7 +614,7 @@ const make = Effect.gen(function* () {
         : (row) => sectionExpression(sections, row)
     const whereOptions = { ...options, nestWithin }
     const explicitIds =
-      typeof sections !== "string" &&
+      !Predicate.isString(sections) &&
       sections.every((entry) => entry.members !== undefined)
         ? [
             or(

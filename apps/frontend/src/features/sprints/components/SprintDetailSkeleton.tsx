@@ -1,3 +1,5 @@
+const ROW_DELAYS = ["0ms", "80ms", "160ms", "240ms"]
+
 export function SprintDetailSkeleton() {
   return (
     <div className="flex flex-col gap-4">
@@ -18,11 +20,11 @@ export function SprintDetailSkeleton() {
       <div className="flex flex-col gap-3">
         <div className="h-10 skeleton rounded-xl border border-border surface-background" />
         <div className="flex flex-col gap-2">
-          {Array.from({ length: 4 }).map((_, i) => (
+          {ROW_DELAYS.map((animationDelay) => (
             <div
-              key={i}
+              key={animationDelay}
               className="h-12 skeleton rounded-xl border border-border surface-background"
-              style={{ animationDelay: `${i * 80}ms` }}
+              style={{ animationDelay }}
             />
           ))}
         </div>

@@ -11,6 +11,7 @@ import { Argument, Command, Flag } from "effect/cli"
 import * as Console from "effect/Console"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Match from "effect/Match"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
@@ -33,7 +34,7 @@ import {
   resolveScope
 } from "./context"
 import { type Field, fieldsOf, flagName } from "./fields"
-import { toolInput } from "./input"
+import { type RawFlags, toolInput } from "./input"
 import { pagedList } from "./pagedList"
 import { root } from "./root"
 import { shapings } from "./shaping"
@@ -90,30 +91,31 @@ const flagFor = (field: Field) => {
       Flag.withDescription
     ).pipe(Flag.atLeast(field.required ? 1 : 0))
   }
-  switch (field.kind) {
-    case "integer":
-      return Flag.optional(
-        describe(Flag.Int(name), field, Flag.withDescription)
-      )
-    case "number":
-      return Flag.optional(
-        describe(Flag.Finite(name), field, Flag.withDescription)
-      )
-    case "boolean":
-      return Flag.optional(
-        describe(Flag.Boolean(name), field, Flag.withDescription)
-      )
-    case "strings":
-      return describe(Flag.String(name), field, Flag.withDescription).pipe(
+  return Match.value(field.kind).pipe(
+    Match.when("integer", () =>
+      Flag.optional(describe(Flag.Int(name), field, Flag.withDescription))
+    ),
+    Match.when("number", () =>
+      Flag.optional(describe(Flag.Finite(name), field, Flag.withDescription))
+    ),
+    Match.when("boolean", () =>
+      Flag.optional(describe(Flag.Boolean(name), field, Flag.withDescription))
+    ),
+    Match.when("strings", () =>
+      describe(Flag.String(name), field, Flag.withDescription).pipe(
         Flag.atLeast(field.required ? 1 : 0)
       )
-    case "string":
-    case "json":
-      return Flag.optional(
-        describe(Flag.String(name), field, Flag.withDescription)
-      )
-  }
+    ),
+    Match.whenOr("string", "json", () =>
+      Flag.optional(describe(Flag.String(name), field, Flag.withDescription))
+    ),
+    Match.exhaustive
+  )
 }
+
+type CommandParam =
+  | Flag.Flag<RawFlags[string]>
+  | Argument.Argument<RawFlags[string]>
 
 export type CatalogEntry = Readonly<{
   name: ToolName
@@ -125,9 +127,20 @@ export type CatalogEntry = Readonly<{
 }>
 
 const UnknownPage = Schema.Struct({
-  items: Schema.Array(Schema.Unknown),
+  items: Schema.Array(Schema.Json),
   nextCursor: Schema.NullOr(Schema.String)
 }).annotate({ parseOptions: { onExcessProperty: "preserve" } })
+
+const decodeUnknownPage = Schema.decodeUnknownEffect(UnknownPage)
+const decodeActivityPage = Schema.decodeUnknownEffect(
+  Schema.toEncoded(TicketActivityPage)
+)
+const decodeDescriptionHistory = Schema.decodeUnknownEffect(
+  Schema.toEncoded(TicketDescriptionHistory)
+)
+const decodeDescriptionRevision = Schema.decodeUnknownEffect(
+  Schema.toEncoded(TicketDescriptionRevisionContent)
+)
 
 const allFlag = Flag.Boolean("all").pipe(
   Flag.withDescription("Follow every page and print all results."),
@@ -192,23 +205,20 @@ export const commandFor = (entry: CatalogEntry) => {
   )
   const fields = inputFields.filter((field) => !SCOPE_FIELDS.has(field.name))
   const paginated = fields.some((field) => field.name === "cursor")
-  const config = Object.fromEntries([
-    ...(paginated
-      ? [
-          ["all", allFlag],
-          ["pager", pagerFlag]
-        ]
-      : []),
-    ...Object.entries(shaping?.flags ?? {}),
-    ...entry.args.flatMap((arg) => {
-      const field = fields.find((candidate) => candidate.name === arg)
-      return field === undefined ? [] : [[field.name, argumentFor(field)]]
-    }),
-    ...fields
-      .filter((field) => !entry.args.includes(field.name))
-      .map((field) => [field.name, flagFor(field)])
-  ])
-  return Command.make(name, config, (raw) =>
+  const params: Record<string, CommandParam> = {}
+  if (paginated) {
+    params["all"] = allFlag
+    params["pager"] = pagerFlag
+  }
+  Object.assign(params, shaping?.flags)
+  for (const arg of entry.args) {
+    const field = fields.find((candidate) => candidate.name === arg)
+    if (field !== undefined) params[field.name] = argumentFor(field)
+  }
+  for (const field of fields) {
+    if (!entry.args.includes(field.name)) params[field.name] = flagFor(field)
+  }
+  return Command.make(name, params, (raw) =>
     Effect.gen(function* () {
       const flags = yield* root
       const server = yield* currentServer
@@ -236,12 +246,7 @@ export const commandFor = (entry: CatalogEntry) => {
       const page = (cursor: string | undefined) => {
         const pageInput = { limit: 200, ...input, cursor }
         return entry.name === "list_ticket_activity"
-          ? callToolAs(
-              server,
-              entry.name,
-              pageInput,
-              Schema.toEncoded(TicketActivityPage)
-            ).pipe(
+          ? callToolAs(server, entry.name, pageInput, decodeActivityPage).pipe(
               Effect.tap((page) =>
                 Effect.sync(() => {
                   for (const person of page.people)
@@ -249,7 +254,7 @@ export const commandFor = (entry: CatalogEntry) => {
                 })
               )
             )
-          : callToolAs(server, entry.name, pageInput, UnknownPage).pipe(
+          : callToolAs(server, entry.name, pageInput, decodeUnknownPage).pipe(
               Effect.tap((found) =>
                 Effect.sync(() => {
                   firstPage ??= found
@@ -293,21 +298,15 @@ export const commandFor = (entry: CatalogEntry) => {
           server,
           entry.name,
           input,
-          Schema.toEncoded(TicketDescriptionRevisionContent)
+          decodeDescriptionRevision
         ).pipe(explainDefault(scope))
-        yield* Console.log(formatDescriptionRevision(revision))
-        return
+        return yield* Console.log(formatDescriptionRevision(revision))
       }
       const single = flags.json
         ? callTool(server, entry.name, input)
         : entry.name === "list_ticket_description_history"
           ? Effect.map(
-              callToolAs(
-                server,
-                entry.name,
-                input,
-                Schema.toEncoded(TicketDescriptionHistory)
-              ),
+              callToolAs(server, entry.name, input, decodeDescriptionHistory),
               presentDescriptionHistory
             )
           : callTool(server, entry.name, input)
@@ -319,7 +318,7 @@ export const commandFor = (entry: CatalogEntry) => {
                 Predicate.isString(firstCursor) ? firstCursor : undefined
               ).pipe(explainDefault(scope))
             : yield* single.pipe(explainDefault(scope))
-      yield* printResult(
+      return yield* printResult(
         flags.json ? result : (shaping?.present?.(result) ?? result),
         flags.json,
         layout

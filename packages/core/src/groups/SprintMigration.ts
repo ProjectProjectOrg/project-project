@@ -5,6 +5,7 @@ import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 
+import type { Frontmatter } from "../markdown/fileContent"
 import * as Markdown from "../markdown/Markdown"
 import * as TicketIndex from "../tickets/TicketIndex"
 import * as TicketIndexMaintenance from "../tickets/TicketIndexMaintenance"
@@ -27,9 +28,14 @@ const decodeGroupId = Schema.decodeUnknownSync(GroupId)
 type LegacySprintFile = Readonly<{
   id: GroupId
   sprint: typeof LegacySprint.Type
-  data: Record<string, unknown>
+  data: Frontmatter
   body: string
 }>
+
+const snapshotEntry = (id: TicketId, ticket: Frontmatter) =>
+  ticket.estimate === undefined
+    ? { id, status: ticket.status }
+    : { id, status: ticket.status, estimate: ticket.estimate }
 
 export const migrateProjectSprints = (orgSlug: string, projectSlug: string) =>
   Effect.gen(function* () {
@@ -117,15 +123,7 @@ export const migrateProjectSprints = (orgSlug: string, projectSlug: string) =>
                   const ticket = tickets.get(ticketId)?.data
                   return ticket === undefined
                     ? []
-                    : [
-                        {
-                          id: ticketId,
-                          status: ticket.status,
-                          ...(ticket.estimate === undefined
-                            ? {}
-                            : { estimate: ticket.estimate })
-                        }
-                      ]
+                    : [snapshotEntry(ticketId, ticket)]
                 })
               }
         return markdown.writeGroupFile(

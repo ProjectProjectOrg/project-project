@@ -2,7 +2,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { describe, expect, it, vi } from "vitest"
 
-import { stubFetch } from "@/api/testFetch"
+import { stubFetch, type FetchHandler } from "@/api/testFetch"
 
 import { countsRequest, ticketCounts } from "./ticketCounts"
 
@@ -10,7 +10,7 @@ const fetchStub = stubFetch()
 
 describe("ticketCounts", () => {
   it("reads the counts endpoint and shares structurally equal requests", async () => {
-    const fetchSpy = vi.fn(() =>
+    const fetchSpy = vi.fn<FetchHandler>(() =>
       Promise.resolve(Response.json({ total: 3, byStatus: { todo: 3 } }))
     )
     fetchStub.set(fetchSpy)

@@ -1,6 +1,8 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off
 import { createHash } from "node:crypto"
 
+import * as Predicate from "effect/Predicate"
+
 import type { Json } from "./harness"
 
 let mails: ReadonlyArray<string> = []
@@ -28,7 +30,13 @@ const parseBody = (text: string) => {
 }
 
 const textOf = (value: Json | undefined, fallback: string) =>
-  typeof value === "string" ? value : fallback
+  Predicate.isString(value) ? value : fallback
+
+const xml = (body: string) =>
+  new Response(body, { headers: { "content-type": "application/xml" } })
+
+const notServing = async (_request: Request) =>
+  new Response(null, { status: 503 })
 
 export const t3Url = "http://127.0.0.1:9/mcp"
 const t3 = "http://127.0.0.1:9"
@@ -47,8 +55,8 @@ export const startOutbound = async (gitHubState: string) => {
   let timer: Readonly<{ id: string; task: string }> | null = null
   const threads = new Map<string, string>()
 
+  const nextId = () => String(++ids)
   const everhour = ({ method, path, body }: Sent) => {
-    const id = () => String(++ids)
     const entry = (seconds: number) => ({
       id: ++ids,
       task: { id: textOf(body.task, timer?.task ?? "task") },
@@ -62,7 +70,7 @@ export const startOutbound = async (gitHubState: string) => {
       return { json: { id: 1, name: "Everhour", email: "e@example.test" } }
     if (path === "/team/users") return { json: [{ id: 1 }] }
     if (path === "/timers" && method === "POST") {
-      timer = { id: id(), task: textOf(body.task, "") }
+      timer = { id: nextId(), task: textOf(body.task, "") }
       return {
         json: {
           id: timer.id,
@@ -89,7 +97,7 @@ export const startOutbound = async (gitHubState: string) => {
     if (path === "/time") return { json: entry(Number(body.time)) }
     if (path === "/hooks")
       everhourHooks = [...everhourHooks, textOf(body.targetUrl, "")]
-    if (path === "/hooks") return { json: { id: id() } }
+    if (path === "/hooks") return { json: { id: nextId() } }
     const named = {
       name: textOf(body.name, "Existing"),
       status: body.status ?? "open"
@@ -103,7 +111,7 @@ export const startOutbound = async (gitHubState: string) => {
         json: { ...named, id: path.split("/")[2], type: "board", users: [1] }
       }
     if (method === "DELETE") return { status: 204 }
-    return { json: { ...named, id: id(), type: "board", users: [1] } }
+    return { json: { ...named, id: nextId(), type: "board", users: [1] } }
   }
 
   const slack = ({ path, body }: Sent) => {
@@ -242,21 +250,21 @@ export const startOutbound = async (gitHubState: string) => {
     }
   }
 
-  const providers: Readonly<Record<string, (sent: Sent) => Reply>> = {
-    "api.everhour.com": everhour,
-    "slack.com": slack,
-    "api.figma.com": figma,
-    "127.0.0.1:9": t3code,
-    "feedback.example.test": () => ({ status: 204 })
-  }
+  const providers = new Map<string, (sent: Sent) => Reply>(
+    Object.entries({
+      "api.everhour.com": everhour,
+      "slack.com": slack,
+      "api.figma.com": figma,
+      "127.0.0.1:9": t3code,
+      "feedback.example.test": () => ({ status: 204 })
+    })
+  )
 
   const storage = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
     fetch: async (request) => {
       const { pathname, searchParams } = new URL(request.url)
-      const xml = (body: string) =>
-        new Response(body, { headers: { "content-type": "application/xml" } })
       if (request.method === "PUT") {
         const body = new Uint8Array(await request.arrayBuffer())
         const type = request.headers.get("content-type") ?? ""
@@ -297,7 +305,7 @@ export const startOutbound = async (gitHubState: string) => {
   })
   const storageUrl = `http://127.0.0.1:${storage.port}`
 
-  let self = async (_request: Request) => new Response(null, { status: 503 })
+  let self = notServing
   const realFetch = globalThis.fetch
   const readOnly =
     /oauth|token|register|users\/me|auth\.test|\.info|connections\.open|well-known|t3_environment/
@@ -313,7 +321,7 @@ export const startOutbound = async (gitHubState: string) => {
     // @effect-diagnostics-next-line globalFetch:off
     if (url.origin === storageUrl) return realFetch(request)
     if (url.host === "localhost:3000") return self(request)
-    const provider = providers[url.host]
+    const provider = providers.get(url.host)
     if (!provider) throw new Error(`Unexpected outbound request to ${url.host}`)
     const text = await request.text()
     const path = url.pathname.replace(/^\/api\//, "/")

@@ -18,6 +18,12 @@ import { SYNC_PRIORITY } from "./syncSchedule"
 
 const databaseUrl = process.env.PROJECTPROJECT_TEST_DATABASE_URL
 
+const check = (
+  ticketId: string,
+  load: GitTicketSchedule.TicketCheck["load"],
+  changed = false
+) => ({ ticketId, load, changed, failed: false, retryAt: null })
+
 describe.skipIf(!databaseUrl)("GitTicketSchedule", () => {
   const organizationIds: Array<string> = []
   let projectIds: Array<string> = []
@@ -103,12 +109,6 @@ describe.skipIf(!databaseUrl)("GitTicketSchedule", () => {
       .filter((project) => projectIds.includes(project.projectId))
       .flatMap((project) => project.ticketIds)
   })
-
-  const check = (
-    ticketId: string,
-    load: GitTicketSchedule.TicketCheck["load"],
-    changed = false
-  ) => ({ ticketId, load, changed, failed: false, retryAt: null })
 
   it.live(
     "lists unsettled tickets of connected projects that were never checked",

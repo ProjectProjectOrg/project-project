@@ -6,7 +6,7 @@ import * as Registry from "effect/reactivity/AtomRegistry"
 import * as Schema from "effect/Schema"
 import { expect, vi } from "vitest"
 
-import { stubFetch } from "@/api/testFetch"
+import { stubFetch, type FetchHandler } from "@/api/testFetch"
 
 import { ticketProvider } from "./ticketProvider"
 
@@ -17,7 +17,7 @@ it.effect("deduplicates identical ticket mention searches", () =>
   Effect.acquireUseRelease(
     Effect.sync(() => Registry.make()),
     (registry) => {
-      const fetch = vi.fn(() =>
+      const fetch = vi.fn<FetchHandler>(() =>
         Promise.resolve(
           Response.json(
             encodePage({

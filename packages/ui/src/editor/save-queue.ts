@@ -14,7 +14,7 @@ export function createCoalescedSaveQueue<A>(options: {
   readonly save: (value: A) => Promise<void> | void
   readonly schedule: () => void
   readonly onStatus: (status: SaveStatus) => void
-  readonly onError: (error: unknown) => void
+  readonly onError: (cause: unknown) => void
 }) {
   let pending: A | null = null
   let inflight = false
@@ -37,12 +37,12 @@ export function createCoalescedSaveQueue<A>(options: {
       .then(() => {
         if (notify && pending === null) options.onStatus("saved")
       })
-      .catch((error: unknown) => {
+      .catch((cause: unknown) => {
         if (pending === null) {
           pending = next
           retainedFailure = true
         }
-        options.onError(error)
+        options.onError(cause)
         if (notify) options.onStatus("failed")
       })
       .finally(() => {

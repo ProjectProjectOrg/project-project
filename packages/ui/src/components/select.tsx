@@ -1,8 +1,10 @@
 import { mergeProps } from "@base-ui/react/merge-props"
 import { Select as SelectPrimitive } from "@base-ui/react/select"
+import * as Predicate from "effect/Predicate"
 import {
   createContext,
   use,
+  useMemo,
   useState,
   type ComponentProps,
   type ReactElement,
@@ -143,6 +145,11 @@ function Select<const Items extends ReadonlyArray<SelectOption<string>>>(
     </SelectContent>
   )
 
+  const itemsContext = useMemo(
+    () => ({ items, value: chosen }),
+    [items, chosen]
+  )
+
   if (props.multiple) {
     return (
       <SelectPrimitive.Root<Items[number]["value"], true>
@@ -156,7 +163,7 @@ function Select<const Items extends ReadonlyArray<SelectOption<string>>>(
         }}
       >
         <PopupAnchorProvider>
-          <SelectItemsContext value={{ items, value: chosen }}>
+          <SelectItemsContext value={itemsContext}>
             {children}
           </SelectItemsContext>
           {content}
@@ -177,9 +184,7 @@ function Select<const Items extends ReadonlyArray<SelectOption<string>>>(
       }}
     >
       <PopupAnchorProvider>
-        <SelectItemsContext value={{ items, value: chosen }}>
-          {children}
-        </SelectItemsContext>
+        <SelectItemsContext value={itemsContext}>{children}</SelectItemsContext>
         {content}
       </PopupAnchorProvider>
     </SelectPrimitive.Root>
@@ -212,7 +217,7 @@ function ChosenLabel({
   label,
   className
 }: Readonly<{ label: ReactNode; className?: string }>) {
-  if (typeof label === "string")
+  if (Predicate.isString(label))
     return <TextSwap className={className}>{label}</TextSwap>
   return (
     <span className={cn("flex min-w-0 items-center truncate", className)}>
@@ -225,7 +230,7 @@ const labelFor = (
   items: ReadonlyArray<SelectOption<string>>,
   value: string | ReadonlyArray<string>
 ) => {
-  if (typeof value === "string")
+  if (Predicate.isString(value))
     return items.find((option) => option.value === value)?.label ?? value
   return value
     .map(
@@ -413,7 +418,7 @@ function SelectItem({
   const item = (
     <SelectPrimitive.Item
       value={value}
-      label={label ?? (typeof children === "string" ? children : undefined)}
+      label={label ?? (Predicate.isString(children) ? children : undefined)}
       className={cn(
         menuItemClass,
         "group/choice",

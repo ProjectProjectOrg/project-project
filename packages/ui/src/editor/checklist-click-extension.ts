@@ -32,27 +32,28 @@ function isCheckboxClick(event: MouseEvent | PointerEvent) {
   return offsetX <= fontSize * CHECKBOX_ZONE_EM ? target : null
 }
 
+const onPointerDown = (event: PointerEvent) => {
+  if (isCheckboxClick(event) === null) return
+  event.preventDefault()
+  event.stopPropagation()
+}
+
 export const ChecklistClickExtension = defineExtension({
   name: "@pp/checklist-click",
   dependencies: [CheckListExtension, ChecklistBoxExtension],
   register: (editor: LexicalEditor) => {
+    const onClick = (event: MouseEvent) => {
+      const li = isCheckboxClick(event)
+      if (li === null) return
+      event.preventDefault()
+      event.stopPropagation()
+      editor.update(() => {
+        const node = $getNearestNodeFromDOMNode(li)
+        if ($isListItemNode(node)) node.toggleChecked()
+      })
+    }
     return editor.registerRootListener((rootElement) => {
-      if (rootElement === null) return
-      const onPointerDown = (event: PointerEvent) => {
-        if (isCheckboxClick(event) === null) return
-        event.preventDefault()
-        event.stopPropagation()
-      }
-      const onClick = (event: MouseEvent) => {
-        const li = isCheckboxClick(event)
-        if (li === null) return
-        event.preventDefault()
-        event.stopPropagation()
-        editor.update(() => {
-          const node = $getNearestNodeFromDOMNode(li)
-          if ($isListItemNode(node)) node.toggleChecked()
-        })
-      }
+      if (rootElement === null) return undefined
       rootElement.addEventListener("pointerdown", onPointerDown, true)
       rootElement.addEventListener("click", onClick, true)
       return () => {

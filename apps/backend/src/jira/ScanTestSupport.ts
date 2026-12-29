@@ -2,7 +2,10 @@ import * as OrgStorage from "@pp/core/storage/OrgStorage"
 import * as S3Storage from "@pp/core/storage/S3Storage"
 import * as Client from "@pp/integration-jira/Client"
 import * as Credentials from "@pp/integration-jira/Credentials"
-import { AUTOMATIC_RETRY_BUDGET } from "@pp/integration-jira/MigrationActivities"
+import {
+  AUTOMATIC_RETRY_BUDGET,
+  type MigrationActivityInput
+} from "@pp/integration-jira/MigrationActivities"
 import type * as MigrationArtifacts from "@pp/integration-jira/MigrationArtifacts"
 import {
   JiraMigrationWorkflowFailure,
@@ -213,7 +216,7 @@ export const withScanTestWorkflow = <E, R>(
 export const activityDefaults = {
   heartbeat: () => Effect.void,
   recordImportFailure: (
-    _input: unknown,
+    _input: MigrationActivityInput,
     _operationKey: string,
     failure: JiraMigrationWorkflowFailureValue
   ) => Effect.fail(failure),

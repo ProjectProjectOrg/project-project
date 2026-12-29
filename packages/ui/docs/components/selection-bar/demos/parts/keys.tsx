@@ -22,13 +22,13 @@ export const KEY_LABELS: KeyLabels = {
 
 export type Field = "status" | "assignee" | "priority" | "sprint" | "labels"
 
-export const FIELD_KEYS: Readonly<Record<string, Field>> = {
-  S: "status",
-  A: "assignee",
-  P: "priority",
-  "Shift+S": "sprint",
-  T: "labels"
-}
+export const FIELD_KEYS = new Map<string, Field>([
+  ["S", "status"],
+  ["A", "assignee"],
+  ["P", "priority"],
+  ["Shift+S", "sprint"],
+  ["T", "labels"]
+])
 
 // Applies the suggestion.
 export const SUGGESTION_KEYS = "N"

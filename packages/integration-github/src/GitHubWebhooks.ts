@@ -306,10 +306,12 @@ const repositoryMetadata = (
 
 const parseJson = (body: string) => decodeUnknownJson(body)
 
+type WebhookLogFields = Readonly<Record<string, string | number>>
+
 const logIgnored = (
   message: string,
   delivery: GitHubWebhookDelivery,
-  extra: Record<string, unknown> = {}
+  extra: WebhookLogFields = {}
 ) =>
   Effect.logDebug(message).pipe(
     Effect.annotateLogs({
@@ -323,7 +325,7 @@ const logIgnored = (
 const logMalformed = (
   delivery: GitHubWebhookDelivery,
   reason: string,
-  extra: Record<string, unknown> = {}
+  extra: WebhookLogFields = {}
 ) =>
   Effect.logWarning("github webhook payload ignored").pipe(
     Effect.annotateLogs({

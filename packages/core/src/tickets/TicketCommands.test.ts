@@ -263,7 +263,7 @@ const FakeDb = databaseLayer(({ sql }) =>
   })
 )
 
-const removingActivity: { run: Effect.Effect<void> } = { run: Effect.void }
+const removingActivity = { run: Effect.void }
 
 const ActivityWithRemoval = Layer.effect(
   TicketActivity.TicketActivity,
@@ -670,7 +670,7 @@ const SYNCED_DONE = [
   "</block>"
 ].join("\n")
 
-const projectType = (overrides: Readonly<Record<string, unknown>>) =>
+const projectType = (overrides: Partial<typeof TypeDraft.Encoded>) =>
   decodeTypeDraft({
     key: "incident-lite",
     name: "Incident lite",

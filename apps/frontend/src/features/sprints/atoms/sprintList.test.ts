@@ -126,12 +126,10 @@ describe("sprintList", () => {
 
 describe("updateSprint", () => {
   it("paints the rename instantly and holds until the refetch lands", async () => {
-    let finish = (_r: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     fetchStub.set((_input, init) => {
       if (init?.method === "PATCH") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       return Promise.resolve(listResponse([sprint]))
     })
@@ -156,7 +154,7 @@ describe("updateSprint", () => {
       expect(optimistic.waiting).toBe(true)
       expect(optimistic.value[0].name).toBe("Renamed")
 
-      finish(
+      finish.resolve(
         Response.json(
           encodeGroupDetail(asDetail({ ...sprint, name: "Renamed" }))
         )
@@ -169,14 +167,12 @@ describe("updateSprint", () => {
 
   it("sends body in the payload without previewing it on the list row", async () => {
     let capturedBody: unknown
-    let finish = (_r: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     fetchStub.set((_input, init) => {
       if (init?.method === "PATCH") {
         return new Response(init.body).json().then((body) => {
           capturedBody = body
-          return new Promise<Response>((resolve) => {
-            finish = resolve
-          })
+          return finish.promise
         })
       }
       return Promise.resolve(listResponse([sprint]))
@@ -205,7 +201,7 @@ describe("updateSprint", () => {
       }
       expect(optimistic.value[0]).not.toHaveProperty("body")
 
-      finish(Response.json(encodeGroupDetail(asDetail(sprint))))
+      finish.resolve(Response.json(encodeGroupDetail(asDetail(sprint))))
       await vi.waitFor(() => expect(registry.get(mutation).waiting).toBe(false))
     } finally {
       registry.dispose()
@@ -213,12 +209,10 @@ describe("updateSprint", () => {
   })
 
   it("reverts the row when the mutation fails", async () => {
-    let finish = (_r: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     fetchStub.set((_input, init) => {
       if (init?.method === "PATCH") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       return Promise.resolve(listResponse([sprint]))
     })
@@ -235,7 +229,7 @@ describe("updateSprint", () => {
         })
       )
       registry.set(mutation, { name: "Renamed" })
-      finish(new Response("nope", { status: 500 }))
+      finish.resolve(new Response("nope", { status: 500 }))
       await vi.waitFor(() => expect(registry.get(mutation).waiting).toBe(false))
 
       const settled = registry.get(view)
@@ -250,12 +244,10 @@ describe("updateSprint", () => {
 describe("createSprint", () => {
   it("prepends a synthetic sprint optimistically", async () => {
     let served: ReadonlyArray<Group> = [sprint]
-    let finish = (_r: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     fetchStub.set((_input, init) => {
       if (init?.method === "POST") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       return Promise.resolve(listResponse(served))
     })
@@ -286,7 +278,7 @@ describe("createSprint", () => {
         name: "New sprint"
       }
       served = [createdSprint, sprint]
-      finish(Response.json(encodeGroup(createdSprint)))
+      finish.resolve(Response.json(encodeGroup(createdSprint)))
       await vi.waitFor(() => expect(registry.get(create).waiting).toBe(false))
 
       const confirmed = registry.get(view)
@@ -310,12 +302,10 @@ describe("createSprint", () => {
 
 describe("deleteSprint", () => {
   it("removes the sprint optimistically", async () => {
-    let finish = (_r: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     fetchStub.set((_input, init) => {
       if (init?.method === "DELETE") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       return Promise.resolve(listResponse([sprint]))
     })
@@ -338,7 +328,7 @@ describe("deleteSprint", () => {
       }
       expect(optimistic.value).toHaveLength(0)
 
-      finish(new Response(null, { status: 204 }))
+      finish.resolve(new Response(null, { status: 204 }))
       await vi.waitFor(() => expect(registry.get(mutation).waiting).toBe(false))
     } finally {
       registry.dispose()
@@ -349,12 +339,10 @@ describe("deleteSprint", () => {
 describe("completeSprint", () => {
   it("paints completedAt instantly, without predicting which tickets move", async () => {
     let served: ReadonlyArray<Group> = [sprint, otherSprint]
-    let finish = (_r: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     fetchStub.set((_input, init) => {
       if (init?.method === "POST") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       return Promise.resolve(listResponse(served))
     })
@@ -389,7 +377,7 @@ describe("completeSprint", () => {
         completedAt: DateTime.toDate(DateTime.nowUnsafe())
       }
       served = [completedSprint, { ...otherSprint, tickets: [ticketA] }]
-      finish(completeResponse(completedSprint, [ticketA]))
+      finish.resolve(completeResponse(completedSprint, [ticketA]))
       await vi.waitFor(() => expect(registry.get(mutation).waiting).toBe(false))
 
       const settled = registry.get(view)
@@ -408,12 +396,10 @@ describe("completeSprint carryover", () => {
   it("applies the exact server-computed stay/carry partition to source and destination", async () => {
     const sprintWithBoth: Group = { ...sprint, tickets: [ticketA, ticketB] }
     let served: ReadonlyArray<Group> = [sprintWithBoth, otherSprint]
-    let finish = (_r: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     fetchStub.set((_input, init) => {
       if (init?.method === "POST") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       return Promise.resolve(listResponse(served))
     })
@@ -440,7 +426,7 @@ describe("completeSprint carryover", () => {
         completedAt: DateTime.toDate(DateTime.nowUnsafe())
       }
       served = [completedSprint, { ...otherSprint, tickets: [ticketB] }]
-      finish(completeResponse(completedSprint, [ticketB]))
+      finish.resolve(completeResponse(completedSprint, [ticketB]))
       await vi.waitFor(() => expect(registry.get(mutation).waiting).toBe(false))
 
       const settled = registry.get(view)
@@ -461,15 +447,13 @@ describe("completeSprint carryover", () => {
     let servedList: ReadonlyArray<Group> = [sprintWithBoth, otherSprint]
     let servedDest: Group = otherSprint
     let servedDestTickets: ReadonlyArray<Ticket> = []
-    let finish = (_r: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     fetchStub.set((input, init) => {
       const url = new URL(input instanceof Request ? input.url : String(input))
       const method =
         init?.method ?? (input instanceof Request ? input.method : "GET")
       if (method === "POST") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       if (url.pathname.endsWith(`/${otherGroupId}/tickets`)) {
         return Promise.resolve(
@@ -519,7 +503,7 @@ describe("completeSprint carryover", () => {
       servedList = [completedSprint, { ...otherSprint, tickets: [ticketB] }]
       servedDest = { ...otherSprint, tickets: [ticketB] }
       servedDestTickets = [makeTicket({ id: ticketB })]
-      finish(completeResponse(completedSprint, [ticketB]))
+      finish.resolve(completeResponse(completedSprint, [ticketB]))
       await vi.waitFor(() => expect(registry.get(mutation).waiting).toBe(false))
 
       await vi.waitFor(() => {
@@ -535,12 +519,10 @@ describe("completeSprint carryover", () => {
   it("drops carried tickets off every sprint when the destination is the backlog", async () => {
     const sprintWithBoth: Group = { ...sprint, tickets: [ticketA, ticketB] }
     let served: ReadonlyArray<Group> = [sprintWithBoth, otherSprint]
-    let finish = (_r: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     fetchStub.set((_input, init) => {
       if (init?.method === "POST") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       return Promise.resolve(listResponse(served))
     })
@@ -565,7 +547,7 @@ describe("completeSprint carryover", () => {
         completedAt: DateTime.toDate(DateTime.nowUnsafe())
       }
       served = [completedSprint, otherSprint]
-      finish(completeResponse(completedSprint, [ticketB]))
+      finish.resolve(completeResponse(completedSprint, [ticketB]))
       await vi.waitFor(() => expect(registry.get(mutation).waiting).toBe(false))
 
       const settled = registry.get(view)
@@ -734,12 +716,10 @@ describe("ticket membership mutations", () => {
 
   it("adds tickets to the target sprint and evicts them from other open sprints", async () => {
     const withTicketB: Group = { ...otherSprint, tickets: [ticketB] }
-    let finish = (_r: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     fetchStub.set((_input, init) => {
       if (init?.method === "PATCH") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       return Promise.resolve(listResponse([sprint, withTicketB]))
     })
@@ -765,7 +745,7 @@ describe("ticket membership mutations", () => {
       expect(target?.tickets).toEqual([ticketA, ticketB])
       expect(evicted?.tickets).toEqual([])
 
-      finish(
+      finish.resolve(
         Response.json({
           target: encodeGroupDetail(
             asDetail({ ...sprint, tickets: [ticketA, ticketB] })
@@ -912,12 +892,10 @@ describe("ticket membership mutations", () => {
   })
 
   it("removes tickets from the sprint", async () => {
-    let finish = (_r: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     fetchStub.set((_input, init) => {
       if (init?.method === "PATCH") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       return Promise.resolve(listResponse([sprint]))
     })
@@ -940,7 +918,7 @@ describe("ticket membership mutations", () => {
       }
       expect(optimistic.value[0].tickets).toEqual([])
 
-      finish(
+      finish.resolve(
         Response.json({
           target: encodeGroupDetail(asDetail({ ...sprint, tickets: [] })),
           evicted: []
@@ -959,10 +937,11 @@ describe("ticket membership mutations", () => {
         resolve: (response: Response) => void
       }>
     > = []
+    const paths: Array<string> = []
     fetchStub.set(async (input, init) => {
       if (init?.method === "PATCH") {
         const request = new Request(input, init)
-        expect(new URL(request.url).pathname).toContain("/tickets/add")
+        paths.push(new URL(request.url).pathname)
         const payload = decodeUnknownUpdateGroupTicketsInputSync(
           await request.json()
         )
@@ -992,6 +971,10 @@ describe("ticket membership mutations", () => {
       expect(pending.map(({ tickets }) => tickets)).toEqual(
         expect.arrayContaining([[ticketA], [ticketB]])
       )
+      expect(paths).toEqual([
+        expect.stringContaining("/tickets/add"),
+        expect.stringContaining("/tickets/add")
+      ])
 
       const stale = pending.find((entry) => entry.tickets[0] === ticketA)
       if (stale === undefined) throw new Error("missing T-1 request")
@@ -1020,12 +1003,10 @@ describe("ticket membership mutations", () => {
   })
 
   it("rolls back and surfaces a failure when the assignment request fails", async () => {
-    let finish = (_r: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     fetchStub.set((_input, init) => {
       if (init?.method === "PATCH") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       return Promise.resolve(listResponse([sprint, otherSprint]))
     })
@@ -1050,7 +1031,7 @@ describe("ticket membership mutations", () => {
         optimistic.value.find((s) => s.id === otherGroupId)?.tickets
       ).toEqual([ticketA])
 
-      finish(new Response("nope", { status: 500 }))
+      finish.resolve(new Response("nope", { status: 500 }))
 
       await vi.waitFor(() => expect(registry.get(mutation).waiting).toBe(false))
       expect(AsyncResult.isFailure(registry.get(mutation))).toBe(true)
@@ -1065,12 +1046,10 @@ describe("ticket membership mutations", () => {
   })
 
   it("does not mark a second ticket's mutation atom as failed when the first ticket's assignment fails", async () => {
-    let finishFirst = (_r: Response) => {}
+    const finishFirst = Promise.withResolvers<Response>()
     fetchStub.set((_input, init) => {
       if (init?.method === "PATCH") {
-        return new Promise<Response>((resolve) => {
-          finishFirst = resolve
-        })
+        return finishFirst.promise
       }
       return Promise.resolve(listResponse([sprint, otherSprint]))
     })
@@ -1089,7 +1068,7 @@ describe("ticket membership mutations", () => {
         })
       )
       registry.set(mutationA, { groupId: otherGroupId })
-      finishFirst(new Response("nope", { status: 500 }))
+      finishFirst.resolve(new Response("nope", { status: 500 }))
       await vi.waitFor(() =>
         expect(registry.get(mutationA).waiting).toBe(false)
       )

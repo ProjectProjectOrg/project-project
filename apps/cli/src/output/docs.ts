@@ -22,10 +22,10 @@ const withSpaceText = <
 
 const presenter = <A, I>(
   schema: Schema.Codec<A, I>,
-  present: (value: I) => unknown
+  present: (value: I) => Schema.Json
 ) => {
   const decode = Schema.decodeUnknownOption(Schema.toEncoded(schema))
-  return (result: unknown) =>
+  return (result: Schema.Json) =>
     Option.match(decode(result), { onNone: () => result, onSome: present })
 }
 

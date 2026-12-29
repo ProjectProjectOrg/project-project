@@ -176,6 +176,16 @@ const olderThan = (cursor: ActivityPageCursor) =>
     )
   )
 
+const hashesOfEdits = (edits: ReadonlyArray<StoredTicketActivity>) => [
+  ...new Set(
+    edits.flatMap(({ change }) =>
+      change.kind === "description_edited"
+        ? [change.fromHash, change.toHash].filter((hash) => hash !== undefined)
+        : []
+    )
+  )
+]
+
 const make = Effect.gen(function* () {
   const db = yield* Db
   const markdown = yield* Markdown.Markdown
@@ -417,11 +427,11 @@ const make = Effect.gen(function* () {
       { concurrency: 2 }
     )
     const selected = subscriptions.flatMap((subscription) =>
-      requested
-        .filter((event) =>
-          subscription.events.some((kind) => kind === event.kind)
-        )
-        .map((event) => ({ linkId: subscription.id, event }))
+      requested.flatMap((event) =>
+        subscription.events.some((kind) => kind === event.kind)
+          ? [{ linkId: subscription.id, event }]
+          : []
+      )
     )
     const intents = effects.subscriptions ?? []
     const notices = effects.notices ?? []
@@ -569,18 +579,6 @@ const make = Effect.gen(function* () {
       })
     }
   })
-
-  const hashesOfEdits = (edits: ReadonlyArray<StoredTicketActivity>) => [
-    ...new Set(
-      edits.flatMap(({ change }) =>
-        change.kind === "description_edited"
-          ? [change.fromHash, change.toHash].filter(
-              (hash) => hash !== undefined
-            )
-          : []
-      )
-    )
-  ]
 
   const pruneUnreferencedSnapshots = Effect.fnUntraced(function* (
     projectId: string,

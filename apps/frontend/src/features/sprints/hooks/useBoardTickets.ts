@@ -52,13 +52,12 @@ export function useBoardTickets(
   )
 
   const counts = useMemo(() => {
-    const next: Record<string, number> = { all: 0 }
-    for (const status of statusSlugs) next[status] = 0
-    for (const ticket of matchingTickets) {
-      next.all += 1
-      if (ticket.status in next) next[ticket.status] += 1
+    const byStatus = new Map(statusSlugs.map((status) => [status, 0]))
+    for (const { status } of matchingTickets) {
+      const count = byStatus.get(status)
+      if (count !== undefined) byStatus.set(status, count + 1)
     }
-    return next
+    return { all: matchingTickets.length, ...Object.fromEntries(byStatus) }
   }, [matchingTickets, statusSlugs])
 
   const visibleTickets = useMemo(

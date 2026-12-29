@@ -129,21 +129,16 @@ async function main() {
     if (!(await fileExists(file))) continue
     const raw = await fs.readFile(file, "utf8")
     const parsed = parseMarkdownFile(raw)
-    const data = parsed.data
-    let changed = false
-    if (data.org !== orgSlug) {
-      data.org = orgSlug
-      changed = true
-    }
-    if ("ownerId" in data && !("createdBy" in data)) {
-      data.createdBy = data.ownerId
-      delete data.ownerId
-      changed = true
-    }
-    if (changed) {
+    const { ownerId, ...unowned } = parsed.data
+    const renamesOwner =
+      "ownerId" in parsed.data && !("createdBy" in parsed.data)
+    if (renamesOwner || parsed.data.org !== orgSlug) {
+      const owned = renamesOwner
+        ? { ...unowned, createdBy: ownerId }
+        : parsed.data
       await fs.writeFile(
         file,
-        markdownFileContent(data, parsed.content),
+        markdownFileContent({ ...owned, org: orgSlug }, parsed.content),
         "utf8"
       )
       rewritten++
@@ -164,7 +159,9 @@ async function main() {
     const parsed = parseMarkdownFile(await fs.readFile(file, "utf8"))
     const data = parsed.data
     if (data.org !== orgSlug) {
-      throw new Error(`verify failed: ${file} has org=${String(data.org)}`)
+      throw new Error(
+        `verify failed: ${file} has org=${JSON.stringify(data.org)}`
+      )
     }
     if ("ownerId" in data) {
       throw new Error(`verify failed: ${file} still has 'ownerId'`)

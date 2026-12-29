@@ -3,13 +3,14 @@ import { expect, it } from "vitest"
 
 import { installKeyCapHighlight } from "./keyCapHighlight"
 
+const press = (type: string, key: string, code: string) =>
+  document.dispatchEvent(new KeyboardEvent(type, { key, code }))
+
 it("lights the caps showing a key while it is held, and only those", () => {
   document.body.innerHTML =
     '<kbd data-key="shift"></kbd><kbd data-key="?"></kbd><kbd data-key="k"></kbd>'
   installKeyCapHighlight()
   const [shift, question, k] = document.querySelectorAll("kbd")
-  const press = (type: string, key: string, code: string) =>
-    document.dispatchEvent(new KeyboardEvent(type, { key, code }))
 
   press("keydown", "Shift", "ShiftLeft")
   press("keydown", "?", "Slash")
@@ -27,8 +28,6 @@ it("keeps the first key of a sequence lit until the next key", () => {
     '<kbd data-key="g" data-sequence-start></kbd><kbd data-key="b"></kbd>'
   installKeyCapHighlight()
   const [g, b] = document.querySelectorAll("kbd")
-  const press = (type: string, key: string, code: string) =>
-    document.dispatchEvent(new KeyboardEvent(type, { key, code }))
 
   press("keydown", "g", "KeyG")
   press("keyup", "g", "KeyG")

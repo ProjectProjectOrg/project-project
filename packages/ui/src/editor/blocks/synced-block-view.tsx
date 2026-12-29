@@ -77,7 +77,7 @@ function SyncedBlock({
 
   useEffect(() => {
     const element = editor.getElementByKey(nodeKey)
-    if (element === null) return
+    if (element === null) return undefined
     let start: Readonly<{ x: number; y: number }> | null = null
     const press = (event: MouseEvent) => {
       if (isInteractiveTarget(event.target, INTERACTIVE_SELECTOR)) return

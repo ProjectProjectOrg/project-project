@@ -52,15 +52,8 @@ export function EditableImage({
 }>) {
   const [viewerOpen, setViewerOpen] = useState(false)
   const viewer = useRef<HTMLDivElement>(null)
-  const {
-    zoom,
-    viewport,
-    scale,
-    toggleZoom,
-    animation,
-    setZoom,
-    reduceMotion
-  } = useImageZoom()
+  const { zoom, viewport, toggleZoom, animation, resetZoom, reduceMotion } =
+    useImageZoom()
   const source = useRef<HTMLSpanElement>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
   const fullImage = useRef<HTMLImageElement>(null)
@@ -79,9 +72,8 @@ export function EditableImage({
         setViewerOpen(false)
         return
       }
-      scale.current = 100
       flushSync(() => {
-        setZoom(100)
+        resetZoom()
         setViewerOpen(true)
       })
       panel.showPopover()
@@ -257,6 +249,7 @@ export function EditableImage({
       </ContextMenuTrigger>
       <ContextMenuContent className="w-48">{items}</ContextMenuContent>
       {createPortal(
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the viewer keeps Tab inside and closes on Escape, whichever button has focus
         <div
           ref={viewer}
           role="dialog"

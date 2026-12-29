@@ -7,6 +7,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
+import type * as Schema from "effect/Schema"
 
 import { Browser } from "../auth/Browser"
 import { Loopback } from "../auth/Loopback"
@@ -16,7 +17,7 @@ import {
   type SavedServer,
   ServerStore
 } from "../servers/ServerStore"
-import { fakeHttp, jsonBody } from "../testing"
+import { fakeHttp, jsonBody, toolFailureBody } from "../testing"
 import { pp } from "./tree"
 
 const origin = "https://pp.example.com"
@@ -55,7 +56,7 @@ const project = (org: string, slug: string) => ({
   createdAt: "2026-01-01T00:00:00.000Z"
 })
 
-const onePerPage = <A>(input: unknown, items: ReadonlyArray<A>) => {
+const onePerPage = <A>(input: Schema.Json, items: ReadonlyArray<A>) => {
   const start =
     Predicate.hasProperty(input, "cursor") && Predicate.isString(input.cursor)
       ? Number(input.cursor)
@@ -75,7 +76,7 @@ type World = Readonly<{
 }>
 
 const run = (world: World, args: ReadonlyArray<string>) => {
-  const calls: Array<Readonly<{ tool: string; input: unknown }>> = []
+  const calls: Array<Readonly<{ tool: string; input: Schema.Json }>> = []
   const saved: Array<Option.Option<SavedScope>> = []
   const signedIn: SavedServer = {
     origin,
@@ -146,10 +147,9 @@ const run = (world: World, args: ReadonlyArray<string>) => {
       default:
         return world.ticketsStatus === undefined
           ? Response.json({ items: [], nextCursor: null })
-          : Response.json(
-              { _tag: "ToolFailure", error: "NotFound", message: "Not found." },
-              { status: world.ticketsStatus }
-            )
+          : Response.json(toolFailureBody("NotFound", "Not found."), {
+              status: world.ticketsStatus
+            })
     }
   })
   const effect = Command.runWith(pp, { version: "test" })(args).pipe(
@@ -300,7 +300,13 @@ describe("choosing where docs go", () => {
   const { scope: _scope, ...unsaved } = saved
   const website = { orgSlug: "acme", projectSlug: "website" }
 
-  it.effect.each([
+  it.effect.each<
+    Readonly<{
+      world: World
+      args: ReadonlyArray<string>
+      input: Schema.JsonObject
+    }>
+  >([
     { world: saved, args: ["list"], input: website },
     { world: unsaved, args: ["list"], input: { orgSlug: "acme" } },
     {

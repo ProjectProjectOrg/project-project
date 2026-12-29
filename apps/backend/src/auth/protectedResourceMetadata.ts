@@ -26,7 +26,7 @@ export const protectedResourceMetadata = (resource: ProtectedResourceInput) =>
         new URL(request.url).pathname !==
         new URL(protectedResourceMetadataUrl(resource.identifier)).pathname
       ) {
-        return
+        return undefined
       }
       if (request.method !== "GET" && request.method !== "HEAD") {
         return {

@@ -1,6 +1,7 @@
 import { Argument, Command, Flag, Prompt } from "effect/cli"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import * as Match from "effect/Match"
 import * as Option from "effect/Option"
 import * as Stdio from "effect/Stdio"
 
@@ -138,7 +139,7 @@ const checkScope = (server: SavedServer, scope: SavedScope) =>
         code: ExitCode.notFound
       })
     }
-    if (scope.project === undefined) return
+    if (scope.project === undefined) return undefined
     const projects = yield* orgProjects(server, scope.org)
     if (!projects.some((project) => project.slug === scope.project)) {
       return yield* new CliFailure({
@@ -146,6 +147,7 @@ const checkScope = (server: SavedServer, scope: SavedScope) =>
         code: ExitCode.notFound
       })
     }
+    return undefined
   })
 
 export const useCommand = Command.make(
@@ -202,7 +204,7 @@ export const useCommand = Command.make(
       if (flags.json) {
         return yield* printResult({ server: server.origin, scope }, true)
       }
-      yield* Console.log(
+      return yield* Console.log(
         `Commands on ${server.origin} now use ${scopeText(scope)} by default.`
       )
     })
@@ -224,18 +226,18 @@ export const useCommand = Command.make(
   ])
 )
 
-const sourceText = (source: Source, kind: "server" | "org" | "project") => {
-  switch (source) {
-    case "flag":
-      return `--${kind}`
-    case "environment":
-      return `PP_${kind.toUpperCase()}`
-    case "default":
-      return kind === "server" ? "default server" : "default from `pp use`"
-    case "only":
-      return kind === "org" ? "your only org" : "the org's only project"
-  }
-}
+const sourceText = (source: Source, kind: "server" | "org" | "project") =>
+  Match.value(source).pipe(
+    Match.when("flag", () => `--${kind}`),
+    Match.when("environment", () => `PP_${kind.toUpperCase()}`),
+    Match.when("default", () =>
+      kind === "server" ? "default server" : "default from `pp use`"
+    ),
+    Match.when("only", () =>
+      kind === "org" ? "your only org" : "the org's only project"
+    ),
+    Match.exhaustive
+  )
 
 const settled = <E extends CliFailure, R>(
   effect: Effect.Effect<Sourced, E, R>
@@ -293,7 +295,7 @@ export const statusCommand = Command.make("status", {}, () =>
         onSome: (sourced) =>
           `${sourced.value} (${sourceText(sourced.source, kind)})`
       })}`
-    yield* Console.log(
+    return yield* Console.log(
       [
         `${"server".padEnd(9)}${server.origin} (${sourceText(serverSource, "server")})`,
         `${"account".padEnd(9)}${server.user.name} <${server.user.email}>`,

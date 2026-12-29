@@ -10,7 +10,7 @@ export function RootComponent() {
 
   useEffect(() => {
     const boot = document.getElementById("app-loader")
-    if (!boot) return
+    if (!boot) return undefined
     const remove = () => boot.remove()
     boot.addEventListener("transitionend", remove, { once: true })
     return () => boot.removeEventListener("transitionend", remove)

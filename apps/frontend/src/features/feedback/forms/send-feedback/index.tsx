@@ -183,6 +183,7 @@ function FeedbackComposer({
                 <Input
                   ref={titleRef}
                   variant="bare"
+                  // oxlint-disable-next-line jsx-a11y/no-autofocus -- focus follows the command that opened the form
                   autoFocus
                   value={field.value}
                   maxLength={200}

@@ -41,6 +41,16 @@ const source = {
   projectName: "Application"
 }
 
+const fence = (row: {
+  id: string
+  workflowExecutionId: string | null
+  workflowAttempt: number
+}) => ({
+  migrationId: row.id,
+  workflowExecutionId: row.workflowExecutionId!,
+  workflowAttempt: row.workflowAttempt
+})
+
 describe.skipIf(!databaseUrl)("Jira migration projection CAS", () => {
   let pool: Pool
   let layer: Layer.Layer<MigrationProjection.JiraMigrationProjection>
@@ -92,15 +102,6 @@ describe.skipIf(!databaseUrl)("Jira migration projection CAS", () => {
       executionId: randomUUID()
     }
   }
-  const fence = (row: {
-    id: string
-    workflowExecutionId: string | null
-    workflowAttempt: number
-  }) => ({
-    migrationId: row.id,
-    workflowExecutionId: row.workflowExecutionId!,
-    workflowAttempt: row.workflowAttempt
-  })
 
   it.effect(
     "retains only failed attachment IDs for the current fenced configuration",

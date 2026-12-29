@@ -1,5 +1,6 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
+  "attachments_column_actions": "Actions",
   "attachments_column_file": "File",
   "attachments_column_project": "Project",
   "attachments_column_size": "Size",

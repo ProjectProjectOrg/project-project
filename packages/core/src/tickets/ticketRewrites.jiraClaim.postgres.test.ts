@@ -31,6 +31,20 @@ import * as TicketRewrites from "./TicketRewrites"
 
 const databaseUrl = process.env.PROJECTPROJECT_TEST_DATABASE_URL
 
+const jiraComment = (commentId: string, sourceId: string) => ({
+  id: commentId,
+  author: {
+    kind: "imported" as const,
+    source: "jira" as const,
+    displayName: sourceId,
+    sourceId
+  },
+  origin: "jira" as const,
+  createdAt: isoDate("2026-09-01T10:00:00.000Z"),
+  editedAt: null,
+  body: `From ${sourceId}`
+})
+
 describe.skipIf(!databaseUrl)("claiming an invited Jira identity", () => {
   const id = randomUUID()
   const invitee = `${id}-invitee`
@@ -74,20 +88,6 @@ describe.skipIf(!databaseUrl)("claiming an invited Jira identity", () => {
     await pool.query("DELETE FROM organization WHERE id = $1", [id])
     await pool.query('DELETE FROM "user" WHERE id = ANY($1)', [[id, invitee]])
     await pool.end()
-  })
-
-  const jiraComment = (commentId: string, sourceId: string) => ({
-    id: commentId,
-    author: {
-      kind: "imported" as const,
-      source: "jira" as const,
-      displayName: sourceId,
-      sourceId
-    },
-    origin: "jira" as const,
-    createdAt: isoDate("2026-09-01T10:00:00.000Z"),
-    editedAt: null,
-    body: `From ${sourceId}`
   })
 
   it.effect(

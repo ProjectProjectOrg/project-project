@@ -1,4 +1,5 @@
 import type { GitState, GitStatesResponse, StackLayerState } from "@pp/shared"
+import * as Match from "effect/Match"
 
 export const shouldInvalidateTicketsForGitStates = (
   states: Pick<GitStatesResponse, "transitioned"> &
@@ -6,22 +7,26 @@ export const shouldInvalidateTicketsForGitStates = (
 ) =>
   states.transitioned.length > 0 || (states.changedTicketIds?.length ?? 0) > 0
 
-const gitStateIdentity = (state: GitState) => {
-  switch (state.tag) {
-    case "branch_no_pr":
-    case "branch_pending":
-    case "stale_branch":
-      return `${state.tag}:${state.name}`
-    case "pr_open":
-      return `${state.tag}:${state.branch}:${state.number}:${state.draft}`
-    case "pr_closed":
-    case "pr_merged":
-    case "pr_pending":
-      return `${state.tag}:${state.branch}:${state.number}`
-    case "no_branch":
-      return state.tag
-  }
-}
+const gitStateIdentity = Match.type<GitState>().pipe(
+  Match.discriminator("tag")(
+    "branch_no_pr",
+    "branch_pending",
+    "stale_branch",
+    (state) => `${state.tag}:${state.name}`
+  ),
+  Match.discriminator("tag")(
+    "pr_open",
+    (state) => `${state.tag}:${state.branch}:${state.number}:${state.draft}`
+  ),
+  Match.discriminator("tag")(
+    "pr_closed",
+    "pr_merged",
+    "pr_pending",
+    (state) => `${state.tag}:${state.branch}:${state.number}`
+  ),
+  Match.discriminator("tag")("no_branch", (state) => state.tag),
+  Match.exhaustive
+)
 
 const stackIdentity = (stack: ReadonlyArray<StackLayerState> = []) =>
   JSON.stringify(

@@ -199,6 +199,9 @@ describe("mergeStatusColumns", () => {
   })
 })
 
+const locate = (item: Readonly<{ project: string; status: string }>) =>
+  [item.project, slug(item.status)] as const
+
 describe("placeInColumns", () => {
   const merged = mergeStatusColumns([
     project("web", [
@@ -207,8 +210,6 @@ describe("placeInColumns", () => {
     ]),
     project("api", [...baseline(), status("qa", "QA", "started", "a1")])
   ])
-  const locate = (item: Readonly<{ project: string; status: string }>) =>
-    [item.project, slug(item.status)] as const
 
   it("groups items into their merged column in column order", () => {
     const placed = placeInColumns(

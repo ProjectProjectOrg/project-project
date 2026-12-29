@@ -23,9 +23,6 @@ type Entry<Draft extends Keyed> = Draft & Placed
 const byNameThenKey = (a: Keyed, b: Keyed) =>
   a.name.localeCompare(b.name, "en") || a.key.localeCompare(b.key, "en")
 
-const definedFields = <A extends object>(patch: A) =>
-  Record.filter(patch, (value) => value !== undefined)
-
 const upsert = <A extends Keyed>(entries: ReadonlyArray<A>, entry: A) =>
   [...entries.filter((current) => current.key !== entry.key), entry].toSorted(
     byNameThenKey
@@ -50,10 +47,12 @@ const updated = <Draft extends Keyed>(
   entries: ReadonlyArray<Entry<Draft>>,
   key: string,
   patch: Partial<Draft>
-) =>
-  entries
-    .map((entry) => (entry.key === key ? { ...entry, ...patch } : entry))
+) => {
+  const defined = Record.filter(patch, (value) => value !== undefined)
+  return entries
+    .map((entry) => (entry.key === key ? { ...entry, ...defined } : entry))
     .toSorted(byNameThenKey)
+}
 
 const removed = <Draft extends Keyed>(
   entries: ReadonlyArray<Entry<Draft>>,
@@ -125,19 +124,13 @@ export const applyBlockUpdate = (
   library: Library,
   key: string,
   patch: UpdateBlockInput
-) =>
-  withBlocks(library, (blocks) =>
-    updated<BlockDraft>(blocks, key, definedFields(patch))
-  )
+) => withBlocks(library, (blocks) => updated<BlockDraft>(blocks, key, patch))
 
 export const applyTypeUpdate = (
   library: Library,
   key: string,
   patch: UpdateTypeInput
-) =>
-  withTypes(library, (types) =>
-    updated<TypeDraft>(types, key, definedFields(patch))
-  )
+) => withTypes(library, (types) => updated<TypeDraft>(types, key, patch))
 
 export const applyBlockRemove = (
   library: Library,

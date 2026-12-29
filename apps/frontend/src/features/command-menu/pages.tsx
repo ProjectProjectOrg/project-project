@@ -73,6 +73,7 @@ import type { CommandPageProps } from "./lib/commandPages"
 const selectionPage = (
   Page: ComponentType<ComponentProps<typeof TicketStatusCommands>>
 ) =>
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- it renders the Page it closes over, a use the rule doesn't see in JSX
   function SelectionCommandPage({
     context,
     chip,
@@ -104,6 +105,7 @@ function TicketSprintPage({ context, chip, onBack, env }: CommandPageProps) {
 }
 
 const ticketPage = (Page: ComponentType<TicketPageProps>) =>
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- it renders the Page it closes over, a use the rule doesn't see in JSX
   function TicketCommandPage(props: CommandPageProps) {
     return props.context.ticket === null ? null : (
       <Page {...props} ticket={props.context.ticket} />
@@ -125,6 +127,7 @@ const markPage = (kind: MarkPickKind) =>
   }
 
 const sprintPage = (Page: ComponentType<SprintPageProps>) =>
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- it renders the Page it closes over, a use the rule doesn't see in JSX
   function SprintCommandPage(props: CommandPageProps) {
     return props.context.sprint === null ? null : (
       <Page {...props} sprint={props.context.sprint} />

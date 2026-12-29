@@ -342,6 +342,7 @@ export function TicketPage({
               ref={descriptionRef}
               ticket={ticket}
               members={members}
+              // oxlint-disable-next-line jsx-a11y/no-autofocus -- only when the ticket was just created without a description
               autoFocus={autoFocusBody}
               onStartType={(type) => onTypePatch({ type })}
             />

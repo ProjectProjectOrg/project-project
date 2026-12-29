@@ -20,6 +20,8 @@ import { toolInput } from "./input"
 import { groupFilter, parseSort } from "./shaping"
 import { pp } from "./tree"
 
+const decodeJson = Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))
+
 const entry = (name: string) => {
   const found = catalogEntries.find((candidate) => candidate.name === name)
   if (found === undefined) throw new Error(`no ${name}`)
@@ -360,11 +362,9 @@ it.effect.each(
     )
     const output = printed.join("\n")
     if (json)
-      expect(
-        yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))(
-          output
-        )
-      ).toEqual("expected" in fixture ? fixture.expected : response)
+      expect(yield* decodeJson(output)).toEqual(
+        "expected" in fixture ? fixture.expected : response
+      )
     else for (const text of visible) expect(output).toContain(text)
   })
 )

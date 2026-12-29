@@ -161,7 +161,7 @@ export function useDecoratorSelection(
   )
 
   useEffect(() => {
-    if (!isSelected) return
+    if (!isSelected) return undefined
     const onDelete = (event: KeyboardEvent | null) => {
       if (!removable || !$isNodeSelection($getSelection())) return false
       event?.preventDefault()

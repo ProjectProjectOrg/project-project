@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { join, relative } from "node:path"
 import { runInNewContext } from "node:vm"
 
+import * as Schema from "effect/Schema"
 import { toHtml } from "hast-util-to-html"
 import { toHast } from "mdast-util-to-hast"
 import remarkGfm from "remark-gfm"
@@ -9,28 +10,32 @@ import remarkParse from "remark-parse"
 import { unified } from "unified"
 import type { Plugin, ViteDevServer } from "vite"
 
-type Source = Readonly<{
-  kind: string
-  name: string
-  href?: string
-  note?: string
-}>
+const Source = Schema.Struct({
+  kind: Schema.String,
+  name: Schema.String,
+  href: Schema.optionalKey(Schema.String),
+  note: Schema.optionalKey(Schema.String)
+})
+type Source = typeof Source.Type
 
-type Meta = Readonly<{
-  title: string
-  group: string
-  description?: string
-  sources?: ReadonlyArray<Source>
-}>
+const Meta = Schema.Struct({
+  title: Schema.String,
+  group: Schema.String,
+  description: Schema.optionalKey(Schema.String),
+  sources: Schema.optionalKey(Schema.Array(Source))
+})
+type Meta = typeof Meta.Type
+
+const decodeMeta = Schema.decodeUnknownSync(Meta)
 
 type MarkdownPage = Readonly<{ path: string; meta: Meta; markdown: string }>
 
-const LIBRARY: Readonly<Record<string, string>> = {
-  "base-ui": "Base UI",
-  shadcn: "shadcn/ui",
-  fluid: "Fluid Functionalism",
-  own: "ProjectProject"
-}
+const LIBRARY = new Map([
+  ["base-ui", "Base UI"],
+  ["shadcn", "shadcn/ui"],
+  ["fluid", "Fluid Functionalism"],
+  ["own", "ProjectProject"]
+])
 
 const META_PATTERN = /export const meta = (\{[\s\S]*?\n\});?\n/
 const DEMO_PATTERN = /^<Demo\s+([\s\S]*?)\/>/gm
@@ -46,7 +51,7 @@ const attribute = (attributes: string, name: string) =>
   new RegExp(`${name}="([^"]*)"`).exec(attributes)?.[1]
 
 const sourceLine = (source: Source) => {
-  const label = `${LIBRARY[source.kind] ?? source.kind} ${source.name}`
+  const label = `${LIBRARY.get(source.kind) ?? source.kind} ${source.name}`
   const linked =
     source.href === undefined ? label : `[${label}](${source.href})`
   return source.note === undefined
@@ -57,7 +62,7 @@ const sourceLine = (source: Source) => {
 const readMeta = (raw: string) => {
   const metaMatch = META_PATTERN.exec(raw)
   if (metaMatch?.[1] === undefined) return null
-  return runInNewContext(`(${metaMatch[1]})`) as Meta
+  return decodeMeta(runInNewContext(`(${metaMatch[1]})`))
 }
 
 const slugOf = (docsRoot: string, file: string) =>

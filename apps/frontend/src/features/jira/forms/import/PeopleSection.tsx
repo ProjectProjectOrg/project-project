@@ -281,6 +281,7 @@ function PersonChoice({
       <Input
         size="sm"
         type="email"
+        // oxlint-disable-next-line jsx-a11y/no-autofocus -- focus follows the choice to invite by email, which swaps the select for this field
         autoFocus
         aria-label={m.jira_import_people_invite_email_label({
           name: identity.displayName

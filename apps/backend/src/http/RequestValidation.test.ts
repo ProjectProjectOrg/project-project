@@ -56,6 +56,10 @@ const send = (request: Request) =>
     ({ dispose }) => Effect.promise(dispose)
   )
 
+const decodeInvalidRequest = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(InvalidRequest)
+)
+
 describe("RequestValidationLive", () => {
   it.effect("tells the caller which part of the request is invalid", () =>
     Effect.gen(function* () {
@@ -67,9 +71,7 @@ describe("RequestValidationLive", () => {
         })
       )
       expect(reply.status).toBe(400)
-      const error = yield* Schema.decodeUnknownEffect(
-        Schema.fromJsonString(InvalidRequest)
-      )(reply.body)
+      const error = yield* decodeInvalidRequest(reply.body)
       expect(error).toMatchObject({
         part: "payload",
         message: expect.stringContaining("title")

@@ -3,6 +3,7 @@ import { mergeProps } from "@base-ui/react/merge-props"
 import type { Hotkey, HotkeyChord } from "@tanstack/react-hotkeys"
 import type * as Cause from "effect/Cause"
 import * as Exit from "effect/Exit"
+import * as Predicate from "effect/Predicate"
 import * as React from "react"
 import { flushSync } from "react-dom"
 
@@ -99,7 +100,7 @@ function DropdownMenu({
     <MenuControlProvider value={root.control}>
       <MenuPickedContext value={root.picked}>
         <PopupAnchorProvider>
-          {defer && !props.handle && typeof props.children !== "function" ? (
+          {defer && !props.handle && !Predicate.isFunction(props.children) ? (
             <DeferredDropdownMenu {...props} filterable={filterable}>
               {props.children}
             </DeferredDropdownMenu>
@@ -151,19 +152,12 @@ function DeferredDropdownMenu({
   const activate = React.useCallback(() => {
     if (!mounted) flushSync(() => setMounted(true))
   }, [mounted])
-  return (
-    <DeferredMenuContext
-      value={{
-        handle,
-        mounted: mounted || rootProps.open === true,
-        activate,
-        rootProps,
-        filterable
-      }}
-    >
-      {children}
-    </DeferredMenuContext>
+  const shown = mounted || rootProps.open === true
+  const deferred = React.useMemo(
+    () => ({ handle, mounted: shown, activate, rootProps, filterable }),
+    [handle, shown, activate, rootProps, filterable]
   )
+  return <DeferredMenuContext value={deferred}>{children}</DeferredMenuContext>
 }
 
 function DropdownMenuPortal({
@@ -540,12 +534,7 @@ function DropdownMenuConfirmItem<E = unknown>({
         iconKey={phase === "busy" ? "busy" : error !== null ? "error" : "icon"}
         announce
       >
-        {error ??
-          (phase === "idle"
-            ? label
-            : phase === "busy"
-              ? busyLabel
-              : confirmLabel)}
+        {error ?? { idle: label, armed: confirmLabel, busy: busyLabel }[phase]}
       </TextSwap>
       {error === null ? null : (
         <span role="alert" className="sr-only">

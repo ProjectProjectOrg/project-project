@@ -38,7 +38,7 @@ const meanDistance = (
 ) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
 
 const median = (values: ReadonlyArray<number>) => {
-  const sorted = [...values].sort((a, b) => a - b)
+  const sorted = values.toSorted((a, b) => a - b)
   const mid = sorted.length >> 1
   return sorted.length % 2 === 0
     ? (sorted[mid - 1] + sorted[mid]) / 2

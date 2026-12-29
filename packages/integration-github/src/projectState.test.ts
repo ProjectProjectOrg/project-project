@@ -12,11 +12,14 @@ import * as GitHubRequest from "./request"
 const { graphql } = vi.hoisted(() => ({
   graphql:
     vi.fn<
-      (query: string, variables: Record<string, unknown>) => Promise<unknown>
+      (
+        query: string,
+        variables: Readonly<Record<string, Schema.Json>>
+      ) => Promise<Schema.Json>
     >()
 }))
 
-// oxlint-disable-next-line typescript/no-floating-promises -- bun hoists vi.mock above the imports, where it cannot be awaited
+// oxlint-disable-next-line typescript/no-floating-promises, anti-slop/no-module-mocking -- bun hoists vi.mock above the imports, where it cannot be awaited; projectState.ts takes no client factory to inject
 vi.mock("./clients", () => ({
   graphqlFor: () => graphql
 }))

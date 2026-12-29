@@ -108,14 +108,15 @@ describe("descriptionVersions", () => {
   })
 })
 
+const local = (iso: string) =>
+  DateTime.toDateUtc(
+    DateTime.makeZonedUnsafe(iso, {
+      timeZone: DateTime.zoneMakeLocal(),
+      adjustForTimeZone: true
+    })
+  )
+
 describe("dateBucket", () => {
-  const local = (iso: string) =>
-    DateTime.toDateUtc(
-      DateTime.makeZonedUnsafe(iso, {
-        timeZone: DateTime.zoneMakeLocal(),
-        adjustForTimeZone: true
-      })
-    )
   const now = local("2026-12-10T09:00:00")
 
   it.each([

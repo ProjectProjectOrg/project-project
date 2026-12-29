@@ -22,6 +22,7 @@ import { type FileCache, createFileCache } from "./fileCache"
 import {
   contentHash,
   descriptionContent,
+  type Frontmatter,
   markdownFileContent,
   MAX_DESCRIPTION_SNAPSHOT_BYTES,
   parseMarkdownFile,
@@ -38,12 +39,12 @@ export class TicketIdTaken extends Data.TaggedError("TicketIdTaken")<{}> {}
 export class GroupIdTaken extends Data.TaggedError("GroupIdTaken")<{}> {}
 
 export type ParsedMarkdown = Readonly<{
-  data: Record<string, unknown>
+  data: Frontmatter
   body: string
 }>
 
 export type TicketParts = Readonly<{
-  data: Record<string, unknown>
+  data: Frontmatter
   description: string
   region: string
 }>
@@ -75,7 +76,7 @@ export class Markdown extends Context.Service<
     writeProjectFile: (
       orgSlug: string,
       slug: string,
-      frontmatter: Record<string, unknown>,
+      frontmatter: Frontmatter,
       body: string
     ) => Effect.Effect<void, MarkdownError>
     removeProjectDir: (
@@ -104,14 +105,14 @@ export class Markdown extends Context.Service<
       orgSlug: string,
       slug: string,
       id: string,
-      frontmatter: Record<string, unknown>,
+      frontmatter: Frontmatter,
       body: string
     ) => Effect.Effect<void, MarkdownError | TicketIdTaken>
     writeTicketFile: (
       orgSlug: string,
       slug: string,
       id: string,
-      frontmatter: Record<string, unknown>,
+      frontmatter: Frontmatter,
       body: string
     ) => Effect.Effect<void, MarkdownError>
     writeTicketFileRaw: (
@@ -124,7 +125,7 @@ export class Markdown extends Context.Service<
       orgSlug: string,
       slug: string,
       id: string,
-      frontmatter: Record<string, unknown>,
+      frontmatter: Frontmatter,
       description: string,
       region: string
     ) => Effect.Effect<void, MarkdownError>
@@ -160,21 +161,21 @@ export class Markdown extends Context.Service<
       orgSlug: string,
       slug: string,
       id: string,
-      frontmatter: Record<string, unknown>,
+      frontmatter: Frontmatter,
       body: string
     ) => Effect.Effect<void, MarkdownError | GroupIdTaken>
     writeGroupFile: (
       orgSlug: string,
       slug: string,
       id: string,
-      frontmatter: Record<string, unknown>,
+      frontmatter: Frontmatter,
       body: string
     ) => Effect.Effect<void, MarkdownError>
     writeGroupFileIfExists: (
       orgSlug: string,
       slug: string,
       id: string,
-      frontmatter: Record<string, unknown>,
+      frontmatter: Frontmatter,
       body: string
     ) => Effect.Effect<void, NotFound | MarkdownError>
     removeGroupFile: (
@@ -286,6 +287,30 @@ function ensureSafeSlug(slug: string) {
   return Effect.void
 }
 
+const ensureSafeOrgAndProject = (orgSlug: string, slug: string) =>
+  Effect.gen(function* () {
+    yield* ensureSafeSlug(orgSlug)
+    yield* ensureSafeSlug(slug)
+  })
+
+const isSafeLibraryKey = (key: string) =>
+  SAFE_SLUG.test(key) && key.length <= LIBRARY_KEY_MAX_LENGTH
+
+const ensureSafeLibraryScope = (orgSlug: string, projectSlug: string | null) =>
+  projectSlug === null
+    ? ensureSafeSlug(orgSlug)
+    : ensureSafeOrgAndProject(orgSlug, projectSlug)
+
+const ensureSafeLibraryKey = (key: string) =>
+  isSafeLibraryKey(key)
+    ? Effect.void
+    : Effect.fail(
+        new MarkdownError({
+          cause: undefined,
+          message: `unsafe library key: ${key}`
+        })
+      )
+
 const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
@@ -373,12 +398,6 @@ const make = Effect.gen(function* () {
   const projectFilePath = (orgSlug: string, slug: string) =>
     path.join(projectDir(orgSlug, slug), "project.md")
 
-  const ensureSafeOrgAndProject = (orgSlug: string, slug: string) =>
-    Effect.gen(function* () {
-      yield* ensureSafeSlug(orgSlug)
-      yield* ensureSafeSlug(slug)
-    })
-
   const personalDir = (orgSlug: string) =>
     path.join(absoluteRoot, "personal", orgSlug)
 
@@ -423,7 +442,7 @@ const make = Effect.gen(function* () {
   const writeProjectFile = Effect.fn("Markdown.writeProjectFile")(function* (
     orgSlug: string,
     slug: string,
-    frontmatter: Record<string, unknown>,
+    frontmatter: Frontmatter,
     body: string
   ) {
     yield* ensureSafeOrgAndProject(orgSlug, slug)
@@ -541,15 +560,12 @@ const make = Effect.gen(function* () {
         const file = ticketFilePath(orgSlug, slug, id)
         return fs.readFileString(file, "utf8").pipe(
           Effect.map((content) => select(id, content)),
-          Effect.catch((cause) =>
-            cause.reason._tag === "NotFound"
-              ? Effect.succeed(null)
-              : Effect.fail(
-                  new MarkdownError({
-                    cause,
-                    message: `read failed: ${file}`
-                  })
-                )
+          Effect.catchReason("PlatformError", "NotFound", () =>
+            Effect.succeed(null)
+          ),
+          Effect.mapError(
+            (cause) =>
+              new MarkdownError({ cause, message: `read failed: ${file}` })
           )
         )
       },
@@ -567,7 +583,7 @@ const make = Effect.gen(function* () {
     orgSlug: string,
     slug: string,
     id: string,
-    frontmatter: Record<string, unknown>,
+    frontmatter: Frontmatter,
     body: string
   ) {
     yield* ensureSafeOrgAndProject(orgSlug, slug)
@@ -649,7 +665,7 @@ const make = Effect.gen(function* () {
     orgSlug: string,
     slug: string,
     id: string,
-    frontmatter: Record<string, unknown>,
+    frontmatter: Frontmatter,
     body: string
   ) {
     return yield* writeTicketContent(
@@ -671,7 +687,7 @@ const make = Effect.gen(function* () {
       orgSlug: string,
       slug: string,
       id: string,
-      frontmatter: Record<string, unknown>,
+      frontmatter: Frontmatter,
       description: string,
       region: string
     ) {
@@ -781,7 +797,7 @@ const make = Effect.gen(function* () {
     orgSlug: string,
     slug: string,
     id: string,
-    frontmatter: Record<string, unknown>,
+    frontmatter: Frontmatter,
     body: string
   ) {
     yield* ensureSafeOrgAndProject(orgSlug, slug)
@@ -818,7 +834,7 @@ const make = Effect.gen(function* () {
     orgSlug: string,
     slug: string,
     id: string,
-    frontmatter: Record<string, unknown>,
+    frontmatter: Frontmatter,
     body: string
   ) {
     yield* ensureSafeOrgAndProject(orgSlug, slug)
@@ -839,7 +855,7 @@ const make = Effect.gen(function* () {
       orgSlug: string,
       slug: string,
       id: string,
-      frontmatter: Record<string, unknown>,
+      frontmatter: Frontmatter,
       body: string
     ) {
       yield* ensureSafeOrgAndProject(orgSlug, slug)
@@ -862,6 +878,7 @@ const make = Effect.gen(function* () {
         ),
         forgetting(file)
       )
+      return undefined
     }
   )
 
@@ -913,27 +930,6 @@ const make = Effect.gen(function* () {
       .map((f) => f.slice(0, -3))
       .filter((id) => SAFE_GROUP_ID.test(id))
   })
-
-  const isSafeLibraryKey = (key: string) =>
-    SAFE_SLUG.test(key) && key.length <= LIBRARY_KEY_MAX_LENGTH
-
-  const ensureSafeLibraryScope = (
-    orgSlug: string,
-    projectSlug: string | null
-  ) =>
-    projectSlug === null
-      ? ensureSafeSlug(orgSlug)
-      : ensureSafeOrgAndProject(orgSlug, projectSlug)
-
-  const ensureSafeLibraryKey = (key: string) =>
-    isSafeLibraryKey(key)
-      ? Effect.void
-      : Effect.fail(
-          new MarkdownError({
-            cause: undefined,
-            message: `unsafe library key: ${key}`
-          })
-        )
 
   const libraryScopeDir = (
     orgSlug: string,

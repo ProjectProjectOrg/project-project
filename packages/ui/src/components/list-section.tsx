@@ -138,6 +138,7 @@ export function ListSectionHeader({
           aria-hidden="true"
           className="pointer-events-none absolute top-[calc(-1px-var(--list-sticky-top,0px))] left-0 h-0.5 w-px"
         />
+        {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a bigger pointer target; the keyboard reaches the chevron itself */}
         <div
           onClick={
             creating ? undefined : (event) => toggle(event.currentTarget)

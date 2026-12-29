@@ -339,6 +339,7 @@ const make = Effect.gen(function* () {
         )
       )
       .pipe(Effect.orDie)
+    return undefined
   })
 
   return ProjectStatuses.of({ list, create, update, reorder, remove })

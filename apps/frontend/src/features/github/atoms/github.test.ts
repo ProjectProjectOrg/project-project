@@ -1,4 +1,4 @@
-import { TicketDetail, TicketId } from "@pp/shared"
+import { GitHubError, TicketDetail, TicketId } from "@pp/shared"
 import type { GitStatesResponse } from "@pp/shared"
 import { makeTicketDetail } from "@pp/shared/tickets/testing"
 import * as Option from "effect/Option"
@@ -29,11 +29,19 @@ import {
 } from "./github"
 
 const { listAccounts, unlinkAccount } = vi.hoisted(() => ({
-  listAccounts: vi.fn(),
-  unlinkAccount: vi.fn()
+  listAccounts: vi.fn<
+    () => Promise<
+      Readonly<{
+        data: ReadonlyArray<Readonly<{ id: string; providerId: string }>>
+        error: null
+      }>
+    >
+  >(),
+  unlinkAccount:
+    vi.fn<() => Promise<Readonly<{ data: { status: boolean }; error: null }>>>()
 }))
 
-// oxlint-disable-next-line typescript/no-floating-promises -- bun hoists vi.mock above the imports, where it cannot be awaited
+// oxlint-disable-next-line anti-slop/no-module-mocking, typescript/no-floating-promises -- better-auth's client keeps the fetch it finds at import, before a test can stub it; bun hoists vi.mock, where it cannot be awaited
 vi.mock("@/services/AuthClient", () => ({
   authClient: { listAccounts, unlinkAccount }
 }))
@@ -95,8 +103,10 @@ const rateLimited: GitStatesResponse = {
   refreshStatus: "rate_limited"
 }
 
+const encodeTicketDetail = Schema.encodeSync(TicketDetail)
+
 const ticketDetail = (overrides: Partial<TicketDetail> = {}) =>
-  Schema.encodeSync(TicketDetail)(
+  encodeTicketDetail(
     makeTicketDetail({
       branch: "feat/T-1",
       gitState: { tag: "branch_no_pr", name: "feat/T-1", baseBranch: "main" },
@@ -721,10 +731,7 @@ describe("branch page failures", () => {
       secondPageCalls += 1
       return Promise.resolve(
         secondPageCalls === 1
-          ? Response.json(
-              { _tag: "GitHubError", message: "boom" },
-              { status: 424 }
-            )
+          ? Response.json(new GitHubError({ message: "boom" }), { status: 424 })
           : Response.json({
               items: [{ name: "feat/next", isProtected: false }],
               nextCursor: null,

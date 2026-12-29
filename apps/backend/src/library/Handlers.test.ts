@@ -208,20 +208,20 @@ const sendAs = (
   method: string,
   path: string,
   body?: Schema.Json
-) =>
-  Effect.promise(() =>
+) => {
+  const headers = new Headers({ cookie: "better-auth.session_token=t" })
+  if (body !== undefined) headers.set("content-type", "application/json")
+  return Effect.promise(() =>
     app.handler(
       new Request(`http://localhost${path}`, {
         method,
-        headers: {
-          cookie: "better-auth.session_token=t",
-          ...(body === undefined ? {} : { "content-type": "application/json" })
-        },
-        ...(body === undefined ? {} : { body: encodeJson(body) })
+        headers,
+        body: body === undefined ? undefined : encodeJson(body)
       }),
       services
     )
   )
+}
 
 const send = (method: string, path: string, body?: Schema.Json) =>
   sendAs(ownerApp, method, path, body)

@@ -451,7 +451,9 @@ async function main() {
   }
 }
 
-main().catch((error: unknown) => {
+try {
+  await main()
+} catch (error) {
   console.error(error instanceof Error ? error.message : String(error))
   process.exitCode = 1
-})
+}

@@ -10,6 +10,7 @@ import {
   registerCodeGutter
 } from "@lexical/code-core"
 import { PLAIN_CODE_LANGUAGE } from "@pp/editor-schema/markdown-extension"
+import * as Predicate from "effect/Predicate"
 import {
   $createLineBreakNode,
   $createTabNode,
@@ -183,10 +184,8 @@ const $highlightText = (state: Highlighting, node: TextNode) => {
 const compactNodeMap = (editor: LexicalEditor) => {
   const map: unknown = editor.getEditorState()._nodeMap
   if (
-    typeof map === "object" &&
-    map !== null &&
-    "compact" in map &&
-    typeof map.compact === "function"
+    Predicate.hasProperty(map, "compact") &&
+    Predicate.isFunction(map.compact)
   )
     map.compact(true)
 }

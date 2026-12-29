@@ -1467,46 +1467,46 @@ describe("tag renaming", () => {
   })
 })
 
-describe("aliasJiraMediaReferences", () => {
-  const mediaManifest = () => {
-    const base = manifest()
-    return {
-      ...base,
-      attachments: [
-        {
-          id: "10348",
-          issueId: "issue-1",
-          filename: "Screenshot.png",
-          mimeType: "image/png",
-          byteSize: 100,
-          downloadUrl: null,
-          jiraUrl: null,
-          downloadAllowed: true,
-          raw: {}
+const mediaManifest = () => {
+  const base = manifest()
+  return {
+    ...base,
+    attachments: [
+      {
+        id: "10348",
+        issueId: "issue-1",
+        filename: "Screenshot.png",
+        mimeType: "image/png",
+        byteSize: 100,
+        downloadUrl: null,
+        jiraUrl: null,
+        downloadAllowed: true,
+        raw: {}
+      }
+    ],
+    comments: [
+      {
+        ...base.comments[0],
+        body: {
+          markdown: "see jira-reference:000000",
+          references: [
+            {
+              kind: "jira-attachment",
+              sourceId: "573670c8-28f0-460c-93bc-5d0992659b8d",
+              placeholder: "jira-reference:000000",
+              originalUrl: null,
+              fallbackText: "Screenshot.png"
+            }
+          ],
+          warnings: [],
+          adf: {}
         }
-      ],
-      comments: [
-        {
-          ...base.comments[0],
-          body: {
-            markdown: "see jira-reference:000000",
-            references: [
-              {
-                kind: "jira-attachment",
-                sourceId: "573670c8-28f0-460c-93bc-5d0992659b8d",
-                placeholder: "jira-reference:000000",
-                originalUrl: null,
-                fallbackText: "Screenshot.png"
-              }
-            ],
-            warnings: [],
-            adf: {}
-          }
-        }
-      ]
-    } satisfies JiraMigrationManifest
-  }
+      }
+    ]
+  } satisfies JiraMigrationManifest
+}
 
+describe("aliasJiraMediaReferences", () => {
   it("maps the ADF media uuid onto the copied attachment url", () => {
     const aliased = aliasJiraMediaReferences(mediaManifest(), {
       "10348": "/api/attachments/example/ATT1"

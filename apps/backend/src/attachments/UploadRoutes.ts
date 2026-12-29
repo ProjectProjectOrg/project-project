@@ -6,7 +6,7 @@ import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 
-import { toolErrorMessage } from "../tools/errorText"
+import { toolFailureOf } from "../tools/errorText"
 
 const AttachmentUploadQuery = Schema.fromURLSearchParams(
   Schema.Struct({ token: Schema.NonEmptyString })
@@ -22,7 +22,7 @@ type UploadFailure = Effect.Error<
 
 const failure = (error: UploadFailure, status: number) =>
   HttpServerResponse.jsonUnsafe(
-    { error: toolErrorMessage(error) ?? "Internal error." },
+    { error: toolFailureOf(error)?.message ?? "Internal error." },
     { status, headers: { "cache-control": "no-store" } }
   )
 

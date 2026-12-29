@@ -1,7 +1,7 @@
 import type { TicketId } from "@pp/shared"
 import { ItemList, useItemListKeyboard } from "@pp/ui/item-list"
 import { useHotkey } from "@tanstack/react-hotkeys"
-import { useLayoutEffect, useRef, type ReactNode } from "react"
+import { useImperativeHandle, useRef, type ReactNode, type Ref } from "react"
 
 import { useReturnToTicket } from "@/features/tickets/hooks/useReturnToTicket"
 import { appHotkeys } from "@/lib/appHotkeys"
@@ -35,26 +35,22 @@ export function TicketListKeyboard({
   )
 }
 
-function ReturnToTicket({
-  attempt
-}: Readonly<{ attempt: { current: () => void } }>) {
+function ReturnToTicket({ ref }: Readonly<{ ref: Ref<() => void> }>) {
   const { focus } = useItemListKeyboard()
   const returnToTicket = useReturnToTicket((ticketId: TicketId) =>
     focus(ticketId)
   )
-  useLayoutEffect(() => {
-    attempt.current = returnToTicket
-  })
+  useImperativeHandle(ref, () => returnToTicket, [returnToTicket])
   return null
 }
 
 export function ListKeyboardProvider({
   children
 }: Readonly<{ children: ReactNode }>) {
-  const attempt = useRef(() => {})
+  const attempt = useRef<() => void>(null)
   return (
-    <TicketListKeyboard onSectionsChange={() => attempt.current()}>
-      <ReturnToTicket attempt={attempt} />
+    <TicketListKeyboard onSectionsChange={() => attempt.current?.()}>
+      <ReturnToTicket ref={attempt} />
       {children}
     </TicketListKeyboard>
   )

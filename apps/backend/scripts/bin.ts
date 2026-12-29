@@ -1,10 +1,27 @@
 // The entry point of the app image's `projectproject` executable: one
 // compiled binary for the server and the commands operators run in the image.
-const commands = new Map<string, () => Promise<unknown>>([
+import process from "node:process"
+
+const commands = new Map([
   ["serve", async () => (await import("../src/main")).serve()],
-  ["migrate", () => import("@pp/db/migrate")],
-  ["bootstrap-org", () => import("./bootstrap-org")],
-  ["rebuild-ticket-index", () => import("./rebuild-ticket-index")]
+  [
+    "migrate",
+    async () => {
+      await import("@pp/db/migrate")
+    }
+  ],
+  [
+    "bootstrap-org",
+    async () => {
+      await import("./bootstrap-org")
+    }
+  ],
+  [
+    "rebuild-ticket-index",
+    async () => {
+      await import("./rebuild-ticket-index")
+    }
+  ]
 ])
 
 const name = process.argv[2] ?? "serve"
@@ -18,5 +35,3 @@ if (command === undefined) {
 }
 
 await command()
-
-export {}

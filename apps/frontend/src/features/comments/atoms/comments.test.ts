@@ -60,10 +60,8 @@ it("inserts a comment placeholder immediately and swaps in the response", async 
     tickets: []
   }
   let persisted = false
-  let finish = (_response: Response) => {}
-  const created = new Promise<Response>((resolve) => {
-    finish = resolve
-  })
+  const finish = Promise.withResolvers<Response>()
+  const created = finish.promise
   fetchStub.set(async (input, init) => {
     const request = input instanceof Request ? input : new Request(input, init)
     return request.method === "POST"
@@ -127,7 +125,7 @@ it("inserts a comment placeholder immediately and swaps in the response", async 
     })
 
     persisted = true
-    finish(Response.json(serverComment))
+    finish.resolve(Response.json(serverComment))
 
     await vi.waitFor(() =>
       expect(registry.get(list)).toMatchObject({

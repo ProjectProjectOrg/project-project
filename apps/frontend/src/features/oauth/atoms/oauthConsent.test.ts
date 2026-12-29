@@ -2,7 +2,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { describe, expect, it, vi } from "vitest"
 
-import { stubFetch } from "@/api/testFetch"
+import { stubFetch, type FetchHandler } from "@/api/testFetch"
 
 import {
   oauthApplicationsAtom,
@@ -29,7 +29,9 @@ const requestUrl = (input: RequestInfo | URL) =>
 
 describe("OAuth consent", () => {
   it("does not request client metadata when client_id is absent", () => {
-    const fetch = vi.fn(() => Promise.reject(new Error("unexpected request")))
+    const fetch = vi.fn<FetchHandler>(() =>
+      Promise.reject(new Error("unexpected request"))
+    )
     fetchStub.set(fetch)
     const registry = AtomRegistry.make()
     const client = oauthClientNameAtom(oauthClientRequest(undefined))
@@ -37,10 +39,8 @@ describe("OAuth consent", () => {
 
     try {
       const result = registry.get(client)
-      expect(AsyncResult.isSuccess(result)).toBe(true)
-      if (AsyncResult.isSuccess(result)) {
-        expect(result.value).toEqual({ name: null })
-      }
+      if (!AsyncResult.isSuccess(result)) throw new Error("client not loaded")
+      expect(result.value).toEqual({ name: null })
       expect(fetch).not.toHaveBeenCalled()
     } finally {
       registry.dispose()
@@ -48,7 +48,7 @@ describe("OAuth consent", () => {
   })
 
   it("refreshes connected applications after accepted consent", async () => {
-    const fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    const fetch = vi.fn<FetchHandler>((input, init) => {
       const url = requestUrl(input)
       const method = input instanceof Request ? input.method : init?.method
       if (url.pathname.endsWith("/consent") && method === "POST") {

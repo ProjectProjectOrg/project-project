@@ -175,6 +175,26 @@ const environment = {
 
 const decodeMappings = Schema.decodeSync(JiraMigrationMappings)
 
+const statusOnlyMappings = (projectStatusSlug: string) =>
+  decodeMappings({
+    project: { slug: "application", key: "APP", name: "Application" },
+    identities: [],
+    statuses: [
+      {
+        sourceStatusId: "status-1",
+        destinationStatusSlug: projectStatusSlug,
+        createStatus: true
+      }
+    ],
+    issueTypes: [],
+    priorities: [],
+    ticketIds: [],
+    restrictions: [],
+    acknowledgedSkippedAttachmentIds: [],
+    tagCollisions: [],
+    openSprintMemberships: []
+  })
+
 describe("preflightJiraMigration", () => {
   it("blocks every unresolved explicit decision and classifies attachment skips", () => {
     const mappings = decodeMappings({
@@ -335,25 +355,6 @@ describe("preflightJiraMigration", () => {
   })
 
   it("accepts only the server-derived created status and blocks destination collisions", () => {
-    const statusOnlyMappings = (projectStatusSlug: string) =>
-      decodeMappings({
-        project: { slug: "application", key: "APP", name: "Application" },
-        identities: [],
-        statuses: [
-          {
-            sourceStatusId: "status-1",
-            destinationStatusSlug: projectStatusSlug,
-            createStatus: true
-          }
-        ],
-        issueTypes: [],
-        priorities: [],
-        ticketIds: [],
-        restrictions: [],
-        acknowledgedSkippedAttachmentIds: [],
-        tagCollisions: [],
-        openSprintMemberships: []
-      })
     const candidateSlug = "in_progress_eb9ac9db"
     const valid = preflightJiraMigration(
       makeManifest(),

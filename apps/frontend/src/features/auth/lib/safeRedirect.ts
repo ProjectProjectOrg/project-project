@@ -1,3 +1,6 @@
+import * as Predicate from "effect/Predicate"
+import type * as Schema from "effect/Schema"
+
 const hasControlOrSpace = (value: string) => {
   for (let index = 0; index < value.length; index += 1) {
     if (value.charCodeAt(index) <= 0x20) return true
@@ -5,8 +8,11 @@ const hasControlOrSpace = (value: string) => {
   return false
 }
 
-export const safeInternalPath = (value: unknown, fallback = "/") => {
-  if (typeof value !== "string") return fallback
+export const safeInternalPath = (
+  value: Schema.Json | undefined,
+  fallback = "/"
+) => {
+  if (!Predicate.isString(value)) return fallback
   if (!value.startsWith("/")) return fallback
   if (value.startsWith("//")) return fallback
   if (value.includes("\\")) return fallback

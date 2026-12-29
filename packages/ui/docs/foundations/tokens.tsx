@@ -1,4 +1,11 @@
-import { useEffect, useState, type RefObject } from "react"
+import { useThemeChange } from "@pp/ui/hooks/useThemeChange"
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type RefObject
+} from "react"
 
 /*
  * Reading the theme's tokens as the browser resolves them, for the design
@@ -52,36 +59,26 @@ export const tokenColor = (scope: HTMLElement, token: string) => {
   return color
 }
 
-// Bumps when the page's theme changes, so readings refresh.
-export function useThemeVersion() {
-  const [version, setVersion] = useState(0)
-  useEffect(() => {
-    const observer = new MutationObserver(() => setVersion((v) => v + 1))
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["class", "data-theme", "style"]
-    })
-    return () => observer.disconnect()
-  }, [])
-  return version
-}
-
 // Reads `read(scope)` after mount and whenever the theme changes.
 export function useTokenReading<T>(
   scope: RefObject<HTMLElement | null>,
   read: (scope: HTMLElement) => T
 ) {
-  const version = useThemeVersion()
   const [value, setValue] = useState<T | null>(null)
-  useEffect(() => {
-    if (scope.current === null) return undefined
-    // A frame later, so the theme's styles have applied.
-    const frame = requestAnimationFrame(() => {
+  const frame = useRef(0)
+  // A frame later, so the theme's styles have applied.
+  const readSoon = () => {
+    cancelAnimationFrame(frame.current)
+    frame.current = requestAnimationFrame(() => {
       if (scope.current !== null) setValue(read(scope.current))
     })
-    return () => cancelAnimationFrame(frame)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reads on theme change
-  }, [version])
+  }
+  useThemeChange(readSoon)
+  const readFirst = useEffectEvent(readSoon)
+  useEffect(() => {
+    readFirst()
+    return () => cancelAnimationFrame(frame.current)
+  }, [])
   return value
 }
 

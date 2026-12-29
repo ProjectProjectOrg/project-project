@@ -21,7 +21,7 @@ export function useTemplateSwap(
   const [note, setNote] = useState<TemplateSwapNote | null>(null)
 
   useEffect(() => {
-    if (note === null) return
+    if (note === null) return undefined
     const timer = window.setTimeout(() => setNote(null), TEMPLATE_SWAP_NOTE_MS)
     const stopWatching = descriptionRef.current?.onEdit(note.swapped, () =>
       setNote(null)

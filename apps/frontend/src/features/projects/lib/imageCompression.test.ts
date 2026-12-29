@@ -8,23 +8,22 @@ import {
   compressImage
 } from "./imageCompression"
 
-interface FakeBitmap {
-  width: number
+type DrawImage = (
+  bitmap: ReturnType<typeof stubBitmap>,
+  x: number,
+  y: number,
+  width: number,
   height: number
-  close: () => void
-}
+) => void
 
 const stubBitmap = (width: number, height: number) =>
   ({
     width,
     height,
-    close: vi.fn()
-  }) satisfies FakeBitmap
+    close: vi.fn<() => void>()
+  }) satisfies ImageBitmap
 
-const stubCanvas = (
-  drawImage: (...args: Array<unknown>) => void,
-  blob: Blob | null
-) => {
+const stubCanvas = (drawImage: DrawImage, blob: Blob | null) => {
   const originalCreateElement = document.createElement.bind(document)
   return vi
     .spyOn(document, "createElement")
@@ -57,7 +56,7 @@ describe("compressImage", () => {
       "createImageBitmap",
       vi.fn(() => Promise.resolve(bitmap))
     )
-    const drawImage = vi.fn()
+    const drawImage = vi.fn<DrawImage>()
     stubCanvas(drawImage, new Blob([new Uint8Array(1)], { type: "image/webp" }))
 
     const file = new File([new Uint8Array(4096)], "photo.jpg", {
@@ -108,7 +107,7 @@ describe("compressImage", () => {
       "createImageBitmap",
       vi.fn(() => Promise.resolve(bitmap))
     )
-    const drawImage = vi.fn()
+    const drawImage = vi.fn<DrawImage>()
     stubCanvas(drawImage, new Blob([new Uint8Array(1)], { type: "image/webp" }))
 
     const file = new File([new Uint8Array(999999)], "big.jpg", {
@@ -126,18 +125,14 @@ describe("compressImage", () => {
       vi.fn(() => Promise.resolve(bitmap))
     )
     const originalCreateElement = document.createElement.bind(document)
-    const toBlob = vi.fn(
-      (
-        callback: (blob: Blob | null) => void,
-        _type?: string,
-        _quality?: number
-      ) => callback(new Blob([new Uint8Array(1)], { type: "image/webp" }))
+    const toBlob = vi.fn<HTMLCanvasElement["toBlob"]>((callback) =>
+      callback(new Blob([new Uint8Array(1)], { type: "image/webp" }))
     )
     vi.spyOn(document, "createElement").mockImplementation((tag: string) => {
       const element = originalCreateElement(tag)
       if (tag !== "canvas") return element
       Object.defineProperty(element, "getContext", {
-        value: () => ({ drawImage: vi.fn() })
+        value: () => ({ drawImage: vi.fn<DrawImage>() })
       })
       Object.defineProperty(element, "toBlob", { value: toBlob })
       return element
@@ -159,7 +154,7 @@ describe("compressBanner", () => {
       "createImageBitmap",
       vi.fn(() => Promise.resolve(bitmap))
     )
-    const drawImage = vi.fn()
+    const drawImage = vi.fn<DrawImage>()
     stubCanvas(
       drawImage,
       new Blob([new Uint8Array(64)], { type: "image/webp" })

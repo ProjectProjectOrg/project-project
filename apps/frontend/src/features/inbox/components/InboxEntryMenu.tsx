@@ -1,5 +1,5 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
-import type { InboxEntry } from "@pp/shared"
+import { PinTarget, type InboxEntry } from "@pp/shared"
 import {
   DropdownMenuConfirmItem,
   DropdownMenuItem,
@@ -8,7 +8,9 @@ import {
 } from "@pp/ui/dropdown-menu"
 import { InboxRemove, InboxUnread, Pin, PinOff } from "@pp/ui/icons"
 import { Inbox } from "@pp/ui/inbox"
+import * as Predicate from "effect/Predicate"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
+import { useMemo } from "react"
 
 import {
   actedInboxEntry,
@@ -54,7 +56,7 @@ function PinItem({
     AsyncResult.isSuccess(pins) &&
     pins.value.some(
       (item) =>
-        item._tag === "ticket" &&
+        Predicate.isTagged(item, "ticket") &&
         item.projectSlug === slug &&
         item.ref === entry.ticket.id
     )
@@ -72,7 +74,7 @@ function PinItem({
         if (!AsyncResult.isSuccess(detail)) return
         const ticket = detail.value
         pin({
-          payload: { _tag: "ticket", ref: ticket.id },
+          payload: PinTarget.cases.ticket.make({ ref: ticket.id }),
           prediction: {
             ticket: {
               id: ticket.id,
@@ -101,12 +103,15 @@ export function InboxEntryMenu({
   const remove = useAtomSet(deleteInboxEntry(key), { mode: "promiseExit" })
   const act = useAtomSet(actedInboxEntry(req))
   const { orgSlug } = req.params
+  const { projectSlug } = entry.ticket
+  const projectReq = useMemo(
+    () => projectRequest(orgSlug, projectSlug),
+    [orgSlug, projectSlug]
+  )
   const isUnread = entry.state === "unread"
   return (
     <Inbox.ContextMenu>
-      <ProjectContext.Provider
-        value={projectRequest(orgSlug, entry.ticket.projectSlug)}
-      >
+      <ProjectContext.Provider value={projectReq}>
         <DropdownMenuItem
           onClick={() => {
             act(entry.id)

@@ -21,7 +21,7 @@ export class EverhourWebhooks extends Context.Service<
   }>
 >()("@pp/integration-everhour/Webhooks/EverhourWebhooks") {}
 
-const wrapped = <K extends string>(key: K) =>
+const wrapped = (key: string) =>
   Schema.Struct({ [key]: Client.TimeRecordResponse }).pipe(
     Schema.decodeTo(
       Schema.toType(Client.TimeRecordResponse),

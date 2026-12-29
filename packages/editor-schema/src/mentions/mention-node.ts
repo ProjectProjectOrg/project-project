@@ -73,11 +73,11 @@ export class MentionNode extends DecoratorNode<unknown> {
   }
 
   getTextContent() {
-    return this.__mentionType === "ticket"
-      ? parseTicketMentionId(this.__mentionId).ticketId
-      : this.__mentionType === "user"
-        ? `@${this.__mentionLabel}`
-        : this.__mentionLabel
+    if (this.__mentionType === "ticket")
+      return parseTicketMentionId(this.__mentionId).ticketId
+    return this.__mentionType === "user"
+      ? `@${this.__mentionLabel}`
+      : this.__mentionLabel
   }
 
   exportDOM() {

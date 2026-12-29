@@ -1,5 +1,8 @@
 import {
+  DocId,
+  DocTitle,
   DocTree,
+  PinOrderKey,
   SidebarPin,
   type DocSpaceRef,
   type DocSummary
@@ -10,7 +13,6 @@ import { expect, it } from "vitest"
 import { cardDocs } from "./docsView"
 
 const decodeTree = Schema.decodeUnknownSync(DocTree)
-const decodePin = Schema.decodeUnknownSync(SidebarPin)
 
 const personal: DocSpaceRef = { kind: "personal" }
 const general: DocSpaceRef = { kind: "general" }
@@ -41,12 +43,11 @@ const tree = decodeTree({
 })
 
 const pin = (ref: string, orderKey: string, space: DocSpaceRef) =>
-  decodePin({
-    _tag: "doc",
+  SidebarPin.cases.doc.make({
     projectSlug: null,
-    ref,
-    orderKey,
-    doc: { title: ref, space }
+    ref: DocId.make(ref),
+    orderKey: PinOrderKey.make(orderKey),
+    doc: { title: DocTitle.make(ref), space }
   })
 
 const pins = [

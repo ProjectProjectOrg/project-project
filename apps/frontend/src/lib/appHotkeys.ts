@@ -1,4 +1,5 @@
 import { defineAppHotkeys } from "@tanstack/react-hotkeys"
+import * as Predicate from "effect/Predicate"
 
 import { m } from "@/paraglide/messages"
 
@@ -267,5 +268,5 @@ declare module "@tanstack/react-hotkeys" {
 
 export const hotkeyKeys = (id: keyof typeof appHotkeys) => {
   const { hotkey } = appHotkeys[id]
-  return typeof hotkey === "string" ? hotkey : undefined
+  return Predicate.isString(hotkey) ? hotkey : undefined
 }

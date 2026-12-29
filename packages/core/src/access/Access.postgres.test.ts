@@ -48,6 +48,9 @@ const userFor = (id: string) =>
     avatarOptions: []
   })
 
+const as = (userId: string) =>
+  Effect.provideService(CurrentUser, userFor(userId))
+
 describe.skipIf(!databaseUrl)("Access", () => {
   const suffix = randomUUID().slice(0, 8)
   const orgSlug = `access-${suffix}`
@@ -67,9 +70,6 @@ describe.skipIf(!databaseUrl)("Access", () => {
   const deletedWebsite = randomUUID()
   let pool: Pool
   let layer: Layer.Layer<Access.Access>
-
-  const as = (userId: string) =>
-    Effect.provideService(CurrentUser, userFor(userId))
 
   const project = (userId: string, org = orgSlug) =>
     Effect.flatMap(Access.Access, (access) =>

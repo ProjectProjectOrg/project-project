@@ -1,28 +1,27 @@
+import * as schema from "@pp/db/schema"
+import type { BetterAuthOptions } from "better-auth"
 import { APIError } from "better-auth/api"
 import { magicLinkClient, organizationClient } from "better-auth/client/plugins"
 import { organization } from "better-auth/plugins"
 import { getTestInstance } from "better-auth/test"
+import { drizzle } from "drizzle-orm/node-postgres"
 import * as DateTime from "effect/DateTime"
 import * as Option from "effect/Option"
 import * as Redacted from "effect/Redacted"
+import { Pool } from "pg"
 import { describe, expect, it, vi } from "vitest"
 
-// oxlint-disable-next-line typescript/no-floating-promises -- bun hoists vi.mock above the imports, where it cannot be awaited
+// oxlint-disable-next-line typescript/no-floating-promises, anti-slop/no-module-mocking -- bun hoists vi.mock above the imports, where it cannot be awaited; the real betterAuth writes to the database on creation, and makeAuth has no seam to replace it
 vi.mock("better-auth", async () => {
   const actual =
     await vi.importActual<typeof import("better-auth")>("better-auth")
   return {
     ...actual,
-    betterAuth: vi.fn((options: Record<string, unknown>) => ({
-      options,
-      api: new Proxy({}, { get: () => vi.fn() }),
-      handler: vi.fn()
-    }))
+    betterAuth: (options: BetterAuthOptions) => ({ options })
   }
 })
 
 import {
-  type AuthDb,
   lastOrgOwnerBlocked,
   lastProjectPmError,
   makeAuth,
@@ -45,7 +44,10 @@ const auth = makeAuth(
     microsoftTenantId: "common",
     appVersion: "dev"
   },
-  { query: {} } as unknown as AuthDb
+  drizzle({
+    client: new Pool({ connectionString: "postgres://unused" }),
+    relations: schema.relations
+  })
 )
 
 const hookTimestamp = DateTime.toDate(
@@ -129,7 +131,11 @@ describe("Better Auth plugin wiring", () => {
       disabledPaths,
       session
     })
-    const post = (path: string, body: unknown, cookie = "") =>
+    const post = (
+      path: string,
+      body: Readonly<{ name: string; email?: string; password?: string }>,
+      cookie = ""
+    ) =>
       customFetchImpl(`http://localhost:3000/api/auth${path}`, {
         method: "POST",
         headers: {
@@ -216,7 +222,9 @@ describe("Better Auth plugin wiring", () => {
     const hooks = options?.organizationHooks
     expect(options?.disableOrganizationDeletion).toBe(true)
     expect(options?.roles).toBe(orgRoles)
-    const update = (organization: Readonly<Record<string, unknown>>) =>
+    const update = (
+      organization: Readonly<{ name?: string; slug?: string; logo?: string }>
+    ) =>
       hooks?.beforeUpdateOrganization?.({
         organization,
         user: hookUser,
@@ -389,7 +397,7 @@ describe("organization role assignment access control", () => {
       select: ["id"]
     })
     const targetMember = await db.create<
-      Record<string, unknown>,
+      Omit<typeof hookMember, "id">,
       { id: string }
     >({
       model: "member",

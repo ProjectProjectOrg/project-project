@@ -187,9 +187,9 @@ function StatusSections({
       />
     )
 
-  const renderFailure = (error: unknown) => (
+  const renderFailure = (cause: unknown) => (
     <>
-      <ErrorPage error={error} reset={refresh} contained />
+      <ErrorPage error={cause} reset={refresh} contained />
       {active && renderSections()}
     </>
   )

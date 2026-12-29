@@ -485,34 +485,34 @@ describe("created status colours", () => {
   })
 })
 
-describe("jiraConfigurationToMappings priority gaps", () => {
-  const withUnprioritised = (priorityId: string | null) =>
-    ({
-      ...emptyManifest(),
-      issues: [
-        {
-          id: "10001",
-          key: "APP-1",
-          issueNumber: 1,
-          summary: "First",
-          description: null,
-          statusId: "1",
-          issueTypeId: "10",
-          priorityId,
-          assigneeAccountId: null,
-          labels: [],
-          componentIds: [],
-          groupIds: [],
-          parentIssueId: null,
-          attachmentIds: [],
-          restricted: false,
-          createdAt: "2026-09-01T10:00:00Z",
-          updatedAt: "2026-09-01T10:00:00Z",
-          raw: {}
-        }
-      ]
-    }) satisfies JiraMigrationManifest
+const withUnprioritised = (priorityId: string | null) =>
+  ({
+    ...emptyManifest(),
+    issues: [
+      {
+        id: "10001",
+        key: "APP-1",
+        issueNumber: 1,
+        summary: "First",
+        description: null,
+        statusId: "1",
+        issueTypeId: "10",
+        priorityId,
+        assigneeAccountId: null,
+        labels: [],
+        componentIds: [],
+        groupIds: [],
+        parentIssueId: null,
+        attachmentIds: [],
+        restricted: false,
+        createdAt: "2026-09-01T10:00:00Z",
+        updatedAt: "2026-09-01T10:00:00Z",
+        raw: {}
+      }
+    ]
+  }) satisfies JiraMigrationManifest
 
+describe("jiraConfigurationToMappings priority gaps", () => {
   const configuration = {
     destination: { name: "Application", slug: "application", key: "APP" },
     identities: [],

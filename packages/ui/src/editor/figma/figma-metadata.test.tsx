@@ -27,7 +27,7 @@ const advanceSeconds = (seconds: number) => {
 }
 
 const setup = () => {
-  const refresh = vi.fn()
+  const refresh = vi.fn<() => void>()
   return { links: [], refresh }
 }
 

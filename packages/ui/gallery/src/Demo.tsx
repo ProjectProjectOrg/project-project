@@ -69,7 +69,11 @@ export function Demo({
             variant="secondary"
             size="square-7"
             aria-label="Open on its own"
-            render={<a href={`/demo/${demo.id}`} />}
+            render={({ children, ...props }) => (
+              <a href={`/demo/${demo.id}`} {...props}>
+                {children}
+              </a>
+            )}
             className="rounded-[8px] corner-squircle"
           >
             <Maximize2 className="size-3.5" strokeWidth={2} />

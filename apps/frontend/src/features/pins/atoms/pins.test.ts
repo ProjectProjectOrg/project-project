@@ -1,8 +1,11 @@
 import {
   DocId,
+  Forbidden,
   PersonalViewId,
+  PinOrderKey,
   PinTarget,
   SidebarPin,
+  Slug,
   StatusSlug,
   TicketId,
   ViewDefinition
@@ -23,20 +26,25 @@ import {
   unpinItem
 } from "./pins"
 
-const decodePin = Schema.decodeSync(SidebarPin)
 const decodeDefinition = Schema.decodeSync(ViewDefinition)
 const encodePins = Schema.encodeSync(Schema.Array(SidebarPin))
 const encodePin = Schema.encodeSync(SidebarPin)
 const fetchStub = stubFetch()
 const req = pinsRequest("acme")
 
+const web = Slug.make("web")
+
 const ticketPin = (id: string, orderKey: string) =>
-  decodePin({
-    projectSlug: "web",
-    _tag: "ticket",
-    ref: id,
-    orderKey,
-    ticket: { id, title: `Ticket ${id}`, status: "todo", archivedAt: null }
+  SidebarPin.cases.ticket.make({
+    projectSlug: web,
+    ref: TicketId.make(id),
+    orderKey: PinOrderKey.make(orderKey),
+    ticket: {
+      id: TicketId.make(id),
+      title: `Ticket ${id}`,
+      status: StatusSlug.make("todo"),
+      archivedAt: null
+    }
   })
 
 const refs = (registry: AtomRegistry.AtomRegistry) => {
@@ -76,14 +84,14 @@ describe("pinItem", () => {
       const post = deferred()
       fetchStub.set(() => post.promise)
       const added = ticketPin("WEB-2", "Zz")
-      const ref = Schema.decodeSync(TicketId)("WEB-2")
+      const ref = TicketId.make("WEB-2")
       registry.set(mutation, {
         payload: PinTarget.cases.ticket.make({ ref }),
         prediction: {
           ticket: {
             id: ref,
             title: "Ticket WEB-2",
-            status: Schema.decodeSync(StatusSlug)("todo"),
+            status: StatusSlug.make("todo"),
             archivedAt: null
           }
         }
@@ -148,7 +156,7 @@ describe("unpinItem", () => {
       expect(refs(registry)).toEqual([])
 
       fetchStub.set(() => Promise.resolve(Response.json(encodePins([pin]))))
-      del.resolve(Response.json({ _tag: "Forbidden" }, { status: 403 }))
+      del.resolve(Response.json(new Forbidden(), { status: 403 }))
       await vi.waitFor(() =>
         expect(AsyncResult.isFailure(registry.get(mutation))).toBe(true)
       )
@@ -160,7 +168,7 @@ describe("unpinItem", () => {
 })
 
 describe("pinDocToSidebar", () => {
-  const id = Schema.decodeSync(DocId)("handbook")
+  const id = DocId.make("handbook")
   const doc = { title: "Handbook", space: { kind: "general" } } as const
 
   it("pins a doc outside any project at once, through the organization", async () => {

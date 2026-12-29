@@ -26,16 +26,6 @@ export const githubErrorMessage = (cause: unknown) => {
   return Predicate.isString(message) ? message : "GitHub error"
 }
 
-const header = (
-  headers: Readonly<{ [key: PropertyKey]: unknown }> | undefined,
-  name: string
-) => {
-  const found = headers
-    ? Object.entries(headers).find(([key]) => key.toLowerCase() === name)
-    : undefined
-  return found && Predicate.isString(found[1]) ? found[1] : undefined
-}
-
 const parseRetryAfter = (value: string | undefined, nowSeconds: number) => {
   if (!value) return undefined
   const trimmed = value.trim()
@@ -50,14 +40,9 @@ const parseRetryAfter = (value: string | undefined, nowSeconds: number) => {
   return retryAt > nowSeconds ? retryAt : undefined
 }
 
-const graphqlErrorCodes = (
-  error: Readonly<{
-    [key: PropertyKey]: unknown
-  }>
-) => {
-  const errors = error.errors
-  if (!Array.isArray(errors)) return []
-  return errors.flatMap((entry) => {
+const graphqlErrorCodes = (cause: unknown) => {
+  if (!Predicate.isObject(cause) || !Array.isArray(cause.errors)) return []
+  return cause.errors.flatMap((entry) => {
     if (!Predicate.isObject(entry)) return []
     const extensions = entry.extensions
     const code = Predicate.isObject(extensions) ? extensions.code : undefined
@@ -88,22 +73,27 @@ export function mapHttpError(
       ? responseStatus
       : undefined
   const message = githubErrorMessage(cause)
-  const headers = Predicate.isObject(response?.headers)
+  const rawHeaders = Predicate.isObject(response?.headers)
     ? response.headers
-    : err && Predicate.isObject(err.headers)
-      ? err.headers
-      : undefined
-  const retryAfter = parseRetryAfter(header(headers, "retry-after"), nowSeconds)
-  const resetHeader = header(headers, "x-ratelimit-reset")
+    : err?.headers
+  const headers = new Map(
+    Predicate.isObject(rawHeaders)
+      ? Object.entries(rawHeaders).flatMap(([key, value]) =>
+          Predicate.isString(value) ? [[key.toLowerCase(), value]] : []
+        )
+      : []
+  )
+  const retryAfter = parseRetryAfter(headers.get("retry-after"), nowSeconds)
+  const resetHeader = headers.get("x-ratelimit-reset")
   const parsedResetAt = resetHeader ? Number(resetHeader) : undefined
   const resetAt =
     parsedResetAt !== undefined && Number.isFinite(parsedResetAt)
       ? parsedResetAt
       : nowSeconds + 60
   const rateLimitResetAt = retryAfter ?? resetAt
-  const remaining = header(headers, "x-ratelimit-remaining")
+  const remaining = headers.get("x-ratelimit-remaining")
   const remainingIsZero = remaining !== undefined && Number(remaining) === 0
-  const graphqlCodes = err ? graphqlErrorCodes(err) : []
+  const graphqlCodes = graphqlErrorCodes(cause)
   const graphqlNotFound = graphqlCodes.includes("NOT_FOUND")
   const graphqlRateLimited = graphqlCodes.includes("RATE_LIMITED")
 

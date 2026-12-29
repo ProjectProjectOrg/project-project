@@ -43,10 +43,8 @@ const encoded = (id: string, revision = 1) =>
 
 describe("Jira migration atoms", () => {
   it("keeps mutation progress with the migration that was edited", async () => {
-    let complete = (_response: Response) => {}
-    const pending = new Promise<Response>((resolve) => {
-      complete = resolve
-    })
+    const complete = Promise.withResolvers<Response>()
+    const pending = complete.promise
     fetchStub.set(async (input, init) => {
       const request =
         input instanceof Request ? input : new Request(input, init)
@@ -82,10 +80,10 @@ describe("Jira migration atoms", () => {
       expect(registry.get(secondRun).waiting).toBe(false)
       expect(registry.get(firstView).waiting).toBe(true)
       expect(registry.get(secondView).waiting).toBe(false)
-      complete(encoded("migration-a"))
+      complete.resolve(encoded("migration-a"))
       await vi.waitFor(() => expect(registry.get(firstRun).waiting).toBe(false))
     } finally {
-      complete(encoded("migration-a"))
+      complete.resolve(encoded("migration-a"))
       registry.dispose()
     }
   })

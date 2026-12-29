@@ -23,6 +23,9 @@ const ticket = (
   status
 })
 
+const phaseOf = (status: string) =>
+  status === "done" ? ("finished" as const) : ("unstarted" as const)
+
 describe("planTotals", () => {
   it("adds estimates and counts the tickets that have none", () => {
     expect(planTotals([ticket(3), ticket(5), ticket(null)], points)).toEqual({
@@ -34,8 +37,6 @@ describe("planTotals", () => {
 
 describe("averageDone", () => {
   it("averages only finished work across sprints, with no basis when nothing finished", () => {
-    const phaseOf = (status: string) =>
-      status === "done" ? ("finished" as const) : ("unstarted" as const)
     const sprints = [
       [ticket(5, [], "done"), ticket(8, [], "todo")],
       [ticket(10, [], "done")]
@@ -69,9 +70,6 @@ describe("loadByAssignee", () => {
 })
 
 describe("usualDone", () => {
-  const phaseOf = (status: string) =>
-    status === "done" ? ("finished" as const) : ("unstarted" as const)
-
   it("averages one person's finished work, and needs two sprints of history", () => {
     const sprints = [
       [ticket(4, ["a"], "done"), ticket(9, ["b"], "done")],

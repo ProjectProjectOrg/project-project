@@ -85,7 +85,7 @@ export const loginCommand = Command.make(
             "Choose the org and project commands use with `pp use`, or pass --org and --project."
         })
       ]
-      yield* printSignedIn(lines, stdoutTerminal())
+      return yield* printSignedIn(lines, stdoutTerminal())
     })
 ).pipe(
   Command.withDescription("Sign in to a ProjectProject server and save it."),
@@ -114,7 +114,7 @@ export const logoutCommand = Command.make("logout", {}, () =>
         true
       )
     }
-    yield* Console.log(`Signed out of ${server.origin}.`)
+    return yield* Console.log(`Signed out of ${server.origin}.`)
   })
 ).pipe(
   Command.withDescription(
@@ -146,7 +146,7 @@ const useServer = Command.make(
       if ((yield* root).json) {
         return yield* printResult({ server: origin, default: true }, true)
       }
-      yield* Console.log(`${origin} is now your default server.`)
+      return yield* Console.log(`${origin} is now your default server.`)
     })
 ).pipe(Command.withDescription("Make a saved server the default."))
 

@@ -1,6 +1,7 @@
 import {
   draggable,
   dropTargetForElements,
+  type ElementDropTargetEventBasePayload,
   monitorForElements
 } from "@atlaskit/pragmatic-drag-and-drop/element/adapter"
 import { DocId, type DocTree } from "@pp/shared"
@@ -15,7 +16,9 @@ const DocDragData = Schema.TaggedStruct("doc-tree-page", { id: DocId })
 
 const decodeDrag = Schema.decodeUnknownOption(DocDragData)
 
-const readDraggedId = (data: Record<string | symbol, unknown>) =>
+type ElementDragPayload = ElementDropTargetEventBasePayload["source"]
+
+const readDraggedId = ({ data }: ElementDragPayload) =>
   Option.getOrNull(Option.map(decodeDrag(data), (drag) => drag.id))
 
 export function useDocDrag(
@@ -38,7 +41,7 @@ export function useDraggedDoc(docs: DocTree) {
   useEffect(
     () =>
       monitorForElements({
-        onDragStart: ({ source }) => setDragged(readDraggedId(source.data)),
+        onDragStart: ({ source }) => setDragged(readDraggedId(source)),
         onDrop: () => setDragged(null)
       }),
     []
@@ -55,12 +58,12 @@ export function useDocDrop(
   enabled: boolean
 ) {
   const [over, setOver] = useState(false)
-  const accepts = useEffectEvent((data: Record<string | symbol, unknown>) => {
-    const dragged = readDraggedId(data)
+  const accepts = useEffectEvent((source: ElementDragPayload) => {
+    const dragged = readDraggedId(source)
     return dragged !== null && canMoveUnder(tree.docs, dragged, parentId)
   })
-  const drop = useEffectEvent((data: Record<string | symbol, unknown>) => {
-    const dragged = readDraggedId(data)
+  const drop = useEffectEvent((source: ElementDragPayload) => {
+    const dragged = readDraggedId(source)
     if (dragged !== null) void tree.move(dragged, parentId)
   })
   useEffect(() => {
@@ -68,12 +71,12 @@ export function useDocDrop(
     if (element === null || !enabled) return undefined
     return dropTargetForElements({
       element,
-      canDrop: ({ source }) => accepts(source.data),
+      canDrop: ({ source }) => accepts(source),
       onDragEnter: () => setOver(true),
       onDragLeave: () => setOver(false),
       onDrop: ({ source }) => {
         setOver(false)
-        drop(source.data)
+        drop(source)
       }
     })
   }, [ref, enabled])

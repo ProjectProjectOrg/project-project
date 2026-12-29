@@ -256,13 +256,13 @@ const make = Effect.gen(function* () {
       yield* Effect.logInfo("feedback already received", {
         reportId: report.id
       })
-      return
+      return undefined
     }
     if (ticketId === null) {
       return yield* new FeedbackInProgress()
     }
     const scope = yield* feedbackScope(intake)
-    yield* finish(scope, report, { ticketId, verbatim }, files)
+    return yield* finish(scope, report, { ticketId, verbatim }, files)
   })
 
   return FeedbackIntake.of({ receive })

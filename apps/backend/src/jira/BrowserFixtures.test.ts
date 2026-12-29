@@ -37,6 +37,18 @@ const fixtureClient = Effect.fn("fixtureClient")(function* (
   return { client, fixture }
 })
 
+const bothPages = <A>(
+  page: (
+    startAt: number
+  ) => Effect.Effect<
+    Readonly<{ values: ReadonlyArray<A> }>,
+    Client.JiraCallError
+  >
+) =>
+  Effect.all([page(0), page(100)]).pipe(
+    Effect.map((pages) => pages.flatMap(({ values }) => values))
+  )
+
 describe("Jira browser fixtures", () => {
   it.effect(
     "decodes paginated issues and dependent collections through the real client",
@@ -56,17 +68,6 @@ describe("Jira browser fixtures", () => {
           nextPageToken: firstIssues.nextPageToken
         })
         const issues = [...firstIssues.values, ...secondIssues.values]
-        const bothPages = <A>(
-          page: (
-            startAt: number
-          ) => Effect.Effect<
-            Readonly<{ values: ReadonlyArray<A> }>,
-            Client.JiraCallError
-          >
-        ) =>
-          Effect.all([page(0), page(100)]).pipe(
-            Effect.map((pages) => pages.flatMap(({ values }) => values))
-          )
         const issue = { ...scope, issueIdOrKey: "APP-1" }
         const comments = yield* bothPages((startAt) =>
           client.commentsPage({ ...issue, startAt })

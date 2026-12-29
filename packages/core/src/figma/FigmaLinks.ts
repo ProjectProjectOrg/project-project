@@ -327,7 +327,7 @@ const make = Effect.gen(function* () {
           fetchedAt: now,
           lastCheckStatus: "ok",
           lastCheckError: null,
-          ...(thumbnailKey === null ? {} : { thumbnailKey })
+          thumbnailKey: thumbnailKey ?? undefined
         })
         .where(eq(figmaLinkIndex.id, entry.linkId))
     }).pipe(

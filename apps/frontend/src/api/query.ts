@@ -4,6 +4,7 @@ import type * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as HttpClientError from "effect/http/HttpClientError"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -38,7 +39,7 @@ const unreachable = <E>(cause: Cause.Cause<E>) => {
   return (
     Result.isSuccess(die) &&
     HttpClientError.isHttpClientError(die.success.defect) &&
-    die.success.defect.reason._tag === "TransportError"
+    Predicate.isTagged(die.success.defect.reason, "TransportError")
   )
 }
 
@@ -210,8 +211,11 @@ const build = Atom.family((args: Parameters<typeof Api.query>) => {
   return wrapped
 })
 
-export const query = ((...args: Parameters<typeof Api.query>) =>
-  build(args)) as unknown as typeof Api.query
+const queryOfAnyEndpoint = (...args: Parameters<typeof Api.query>) =>
+  build(args)
+
+// oxlint-disable-next-line anti-slop/no-chained-type-assertions, typescript/no-unsafe-type-assertion -- the family is keyed by the arguments of any endpoint, so its atoms lose the types Api.query infers for one
+export const query = queryOfAnyEndpoint as unknown as typeof Api.query
 
 export const querySourceOf = (atom: Atom.Atom<unknown>) =>
   retainedSources.get(atom)

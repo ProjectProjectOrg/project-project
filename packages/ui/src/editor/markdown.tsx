@@ -12,6 +12,7 @@ import {
   stripHints,
   TicketBlockSegment
 } from "@pp/shared"
+import * as Predicate from "effect/Predicate"
 import {
   Children,
   cloneElement,
@@ -175,6 +176,7 @@ export function Markdown({
             if (plain || !framed)
               return (
                 <MarkdownSegment
+                  // oxlint-disable-next-line react/no-array-index-key -- a segment is its place in the text; edits write back to that place
                   key={index}
                   text={display}
                   morphId={id}
@@ -184,6 +186,7 @@ export function Markdown({
             if (segment.sync === true)
               return (
                 <SyncedMarkdownBlock
+                  // oxlint-disable-next-line react/no-array-index-key -- a segment is its place in the text; edits write back to that place
                   key={index}
                   blockType={segment.type}
                   snapshot={segment.content}
@@ -205,6 +208,7 @@ export function Markdown({
             const heading = blankBlockHeading(display)
             return (
               <BlockFrame
+                // oxlint-disable-next-line react/no-array-index-key -- a segment is its place in the text; edits write back to that place
                 key={index}
                 blockType={segment.type}
                 blank={heading !== null}
@@ -436,7 +440,7 @@ export function MarkdownSegment({
               </a>
             )
           }
-          const label = typeof linkChildren === "string" ? linkChildren : ref.id
+          const label = Predicate.isString(linkChildren) ? linkChildren : ref.id
           return (
             <MentionChip
               type={ref.type}

@@ -685,7 +685,7 @@ describe("immutable v2 publication", () => {
     () =>
       Effect.gen(function* () {
         const prepared = yield* prepareJiraPublication(preparationInput())
-        let stored: unknown = null
+        let stored: Schema.Json = null
         let identity = ""
         const ref = {
           key: "migrations/jira/migration-1/scan-1/publication/prepared-v1/test.json",

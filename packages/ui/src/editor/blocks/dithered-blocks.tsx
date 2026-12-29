@@ -44,7 +44,6 @@ export function DitheredBlocks({
     <svg
       width={size}
       viewBox={`0 0 ${COLS * CELL} ${ROWS * CELL}`}
-      role="img"
       aria-hidden
       className={className}
     >

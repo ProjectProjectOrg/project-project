@@ -5,8 +5,11 @@ import { Tool } from "effect/ai"
 import * as Context from "effect/Context"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
+import * as Schema from "effect/Schema"
 
 import legacy from "./__fixtures__/legacyInputSchemas.json"
+
+const decodeJson = Schema.decodeUnknownSync(Schema.Json)
 
 const fixtures = {
   me: [{}, [], { extra: 1 }],
@@ -31,9 +34,9 @@ describe("Tools", () => {
     for (const [name, { $defs, ...before }] of Record.toEntries(legacy)) {
       expect($defs).toEqual({})
       expect(
-        withoutDescriptions(Tool.getJsonSchema(Tools.tools[name])),
+        withoutDescriptions(decodeJson(Tool.getJsonSchema(Tools.tools[name]))),
         name
-      ).toEqual(before)
+      ).toEqual(decodeJson(before))
     }
   })
 

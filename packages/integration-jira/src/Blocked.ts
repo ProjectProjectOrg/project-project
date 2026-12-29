@@ -2,6 +2,8 @@ import * as DateTime from "effect/DateTime"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 
+import { omitUndefined } from "./collections"
+
 export class JiraMigrationBlocked extends Schema.TaggedError<JiraMigrationBlocked>()(
   "JiraMigrationBlocked",
   {
@@ -115,13 +117,15 @@ export const rateLimitFromHeaders = (
 ) => {
   const parsed = parseRetryAfter(headers["retry-after"], now)
   const limitReason = headers["ratelimit-reason"]
-  return new JiraRateLimited({
-    operation,
-    retryAfterMillis:
-      parsed === null
-        ? DEFAULT_RETRY_AFTER_MILLIS
-        : Math.max(MIN_RETRY_AFTER_MILLIS, parsed),
-    retryAfterSource: parsed === null ? "default" : "header",
-    ...(limitReason === undefined ? {} : { limitReason })
-  })
+  return new JiraRateLimited(
+    omitUndefined({
+      operation,
+      retryAfterMillis:
+        parsed === null
+          ? DEFAULT_RETRY_AFTER_MILLIS
+          : Math.max(MIN_RETRY_AFTER_MILLIS, parsed),
+      retryAfterSource: parsed === null ? "default" : "header",
+      limitReason
+    })
+  )
 }

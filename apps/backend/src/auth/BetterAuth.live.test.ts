@@ -27,6 +27,29 @@ type OwnerRow = Readonly<{ user_id: string; email: string }>
 
 const databaseUrl = process.env.PROJECTPROJECT_TEST_DATABASE_URL
 
+const cookieOf = (headers: Headers) =>
+  headers
+    .getSetCookie()
+    .map((value) => value.split(";")[0])
+    .join("; ")
+
+const requestWith = (cookie: string) =>
+  new Request("http://localhost:15999/api/auth", {
+    headers: { cookie, origin: "http://localhost:15999" }
+  })
+
+const merged = (request: Request, setCookies: ReadonlyArray<string>) =>
+  requestWith(
+    [
+      ...new Map(
+        [
+          ...(request.headers.get("cookie") ?? "").split("; "),
+          ...setCookies.map((value) => value.split(";")[0])
+        ].map((pair) => [pair.split("=")[0], pair] as const)
+      ).values()
+    ].join("; ")
+  )
+
 describe.skipIf(!databaseUrl)("BetterAuth live", () => {
   const orgId = randomUUID()
   const inviterId = randomUUID()
@@ -59,6 +82,59 @@ describe.skipIf(!databaseUrl)("BetterAuth live", () => {
         ownerId
       )
     }).pipe(Effect.provide(betterAuthLive))
+
+  const activate = (orgSlugToActivate: string, request: Request) =>
+    Effect.gen(function* () {
+      const betterAuth = yield* BetterAuth.BetterAuth
+      const refreshed = merged(
+        request,
+        yield* betterAuth.setActiveOrganization(request, orgSlugToActivate)
+      )
+      const session = yield* Effect.promise(() =>
+        auth.api.getSession({ headers: refreshed.headers })
+      )
+      return {
+        request: refreshed,
+        active: session?.session.activeOrganizationId
+      }
+    }).pipe(Effect.provide(betterAuthLive))
+
+  const accept = (request: Request, invitationId: string) =>
+    Effect.flatMap(BetterAuth.BetterAuth, (betterAuth) =>
+      betterAuth.acceptInvitation(request, invitationId)
+    ).pipe(Effect.provide(betterAuthLive))
+
+  const roleOf = (userId: string) =>
+    Effect.promise(async () => {
+      const { rows } = await pool.query<RoleRow>(
+        "SELECT role FROM member WHERE organization_id = $1 AND user_id = $2",
+        [orgId, userId]
+      )
+      return rows.map((row) => row.role)
+    })
+
+  const signIn = (email: string) =>
+    Effect.promise(async () => {
+      let signInUrl = ""
+      const writeSpy = vi
+        .spyOn(process.stdout, "write")
+        .mockImplementation((chunk: string | Uint8Array) => {
+          const text = String(chunk)
+          if (text.includes("[magic-link]")) signInUrl = text
+          return true
+        })
+      try {
+        await auth.api.signInMagicLink({
+          body: { email },
+          headers: new Headers({ origin: "http://localhost:15999" })
+        })
+        const url = signInUrl.match(/url=(?<url>\S+)/)?.groups?.url
+        const response = await auth.handler(new Request(url!))
+        return requestWith(cookieOf(response.headers))
+      } finally {
+        writeSpy.mockRestore()
+      }
+    })
 
   beforeAll(async () => {
     if (!databaseUrl) throw new Error("Test database URL is required")
@@ -357,15 +433,6 @@ describe.skipIf(!databaseUrl)("BetterAuth live", () => {
           if (text.includes("[magic-link]")) signInUrl = text
           return true
         })
-      const cookieOf = (headers: Headers) =>
-        headers
-          .getSetCookie()
-          .map((value) => value.split(";")[0])
-          .join("; ")
-      const requestWith = (cookie: string) =>
-        new Request("http://localhost:15999/api/auth", {
-          headers: { cookie, origin: "http://localhost:15999" }
-        })
       const signedIn = yield* Effect.promise(async () => {
         const db = drizzle({ client: pool })
         await db.insert(organization).values({
@@ -389,32 +456,6 @@ describe.skipIf(!databaseUrl)("BetterAuth live", () => {
         const response = await auth.handler(new Request(url!))
         return requestWith(cookieOf(response.headers))
       }).pipe(Effect.ensuring(Effect.sync(() => writeSpy.mockRestore())))
-      const merged = (request: Request, setCookies: ReadonlyArray<string>) =>
-        requestWith(
-          [
-            ...new Map(
-              [
-                ...(request.headers.get("cookie") ?? "").split("; "),
-                ...setCookies.map((value) => value.split(";")[0])
-              ].map((pair) => [pair.split("=")[0], pair] as const)
-            ).values()
-          ].join("; ")
-        )
-      const activate = (orgSlugToActivate: string, request: Request) =>
-        Effect.gen(function* () {
-          const betterAuth = yield* BetterAuth.BetterAuth
-          const refreshed = merged(
-            request,
-            yield* betterAuth.setActiveOrganization(request, orgSlugToActivate)
-          )
-          const session = yield* Effect.promise(() =>
-            auth.api.getSession({ headers: refreshed.headers })
-          )
-          return {
-            request: refreshed,
-            active: session?.session.activeOrganizationId
-          }
-        }).pipe(Effect.provide(betterAuthLive))
 
       const other = yield* activate(otherSlug, signedIn)
       expect(other.active).toBe(otherOrgId)
@@ -488,38 +529,6 @@ describe.skipIf(!databaseUrl)("BetterAuth live", () => {
             { invitationId: memberInvite, projectId, roleId: "developer" }
           ])
         })
-        const signIn = (email: string) =>
-          Effect.promise(async () => {
-            let signInUrl = ""
-            const writeSpy = vi
-              .spyOn(process.stdout, "write")
-              .mockImplementation((chunk: string | Uint8Array) => {
-                const text = String(chunk)
-                if (text.includes("[magic-link]")) signInUrl = text
-                return true
-              })
-            try {
-              await auth.api.signInMagicLink({
-                body: { email },
-                headers: new Headers({ origin: "http://localhost:15999" })
-              })
-              const url = signInUrl.match(/url=(?<url>\S+)/)?.groups?.url
-              const response = await auth.handler(new Request(url!))
-              const cookie = response.headers
-                .getSetCookie()
-                .map((value) => value.split(";")[0])
-                .join("; ")
-              return new Request("http://localhost:15999/api/auth", {
-                headers: { cookie, origin: "http://localhost:15999" }
-              })
-            } finally {
-              writeSpy.mockRestore()
-            }
-          })
-        const accept = (request: Request, invitationId: string) =>
-          Effect.flatMap(BetterAuth.BetterAuth, (betterAuth) =>
-            betterAuth.acceptInvitation(request, invitationId)
-          ).pipe(Effect.provide(betterAuthLive))
         const projectRoles = Effect.promise(async () => {
           const { rows } = await pool.query<ProjectMemberRow>(
             "SELECT user_id, role_id FROM project_member WHERE project_id = $1 ORDER BY role_id",
@@ -532,14 +541,6 @@ describe.skipIf(!databaseUrl)("BetterAuth live", () => {
         expect(yield* accept(newcomer, newcomerInvite)).toMatchObject({
           role: "guest"
         })
-        const roleOf = (userId: string) =>
-          Effect.promise(async () => {
-            const { rows } = await pool.query<RoleRow>(
-              "SELECT role FROM member WHERE organization_id = $1 AND user_id = $2",
-              [orgId, userId]
-            )
-            return rows.map((row) => row.role)
-          })
         const [targetRole] = yield* roleOf(targetId)
         const target = yield* signIn(targetEmail)
         expect(yield* accept(target, memberInvite)).toMatchObject({

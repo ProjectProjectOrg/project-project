@@ -1,4 +1,5 @@
 import { cn } from "@pp/ui/lib/utils"
+import * as Predicate from "effect/Predicate"
 import type { MDXComponents } from "mdx/types"
 import {
   Children,
@@ -25,9 +26,7 @@ const languageOf = (children: ReactNode) =>
 
 const codeOf = (children: ReactNode) => {
   const code = codeElementOf(children)?.props.children
-  return Children.toArray(code)
-    .filter((part) => typeof part === "string")
-    .join("")
+  return Children.toArray(code).filter(Predicate.isString).join("")
 }
 
 export const mdxComponents: MDXComponents = {

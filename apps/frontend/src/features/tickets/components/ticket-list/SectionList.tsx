@@ -304,8 +304,7 @@ export function TicketPagination({
               {m.tickets_section_load_more_button({ remaining })}
             </Button>
           ) : (
-            <div
-              role="status"
+            <output
               className={cn(
                 "flex h-7 items-center gap-2 text-caption text-muted-foreground",
                 !loadingMore && "invisible"
@@ -319,7 +318,7 @@ export function TicketPagination({
                 strokeWidth={1.75}
               />
               {m.tickets_load_more_loading()}
-            </div>
+            </output>
           )}
         </ItemList.AutoLoad>
       )}

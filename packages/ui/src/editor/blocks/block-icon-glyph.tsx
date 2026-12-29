@@ -1,7 +1,7 @@
 import type { BlockIconName } from "@pp/shared"
 
 import { cn } from "../../lib/utils"
-import { blockIconComponent } from "./block-icons"
+import { BLOCK_ICON_MAP } from "./block-icons"
 
 export function BlockIconGlyph({
   icon,
@@ -12,7 +12,7 @@ export function BlockIconGlyph({
   color?: string | null
   className?: string
 }>) {
-  const Icon = blockIconComponent(icon)
+  const Icon = BLOCK_ICON_MAP[icon]
   return (
     <Icon
       aria-hidden

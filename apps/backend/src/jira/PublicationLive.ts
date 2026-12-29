@@ -328,13 +328,14 @@ export const verifyJiraPermanentArchive = Effect.fn(
     return yield* new JiraPublicationInvalid({
       reasons: ["published-archive-checksum-conflict"]
     })
+  return undefined
 })
 
 const PER_ATTACHMENT_INVALID_REASONS = new Set(["attachment-size-mismatch"])
 
 const isJiraMigrationWorkflowFailure = Schema.is(JiraMigrationWorkflowFailure)
 
-export const classifyMaterializationError = (error: unknown) => {
+export const classifyMaterializationError = (error: Error) => {
   if (isJiraMigrationWorkflowFailure(error)) return error
   const detail = errorDetail(error)
   const make = (
@@ -342,12 +343,11 @@ export const classifyMaterializationError = (error: unknown) => {
     retryable: boolean,
     extra: Partial<JiraMigrationWorkflowFailureValue> = {}
   ) =>
-    JiraMigrationWorkflowFailure.make({
-      reason,
-      retryable,
-      ...(detail === undefined ? {} : { detail }),
-      ...extra
-    })
+    JiraMigrationWorkflowFailure.make(
+      detail === undefined
+        ? { reason, retryable, ...extra }
+        : { reason, retryable, detail, ...extra }
+    )
   if (isJiraPublicationInvalid(error))
     return error.reasons.includes("stale-materialization-attempt")
       ? make("jira_migration_attempt_paused", true)
@@ -363,7 +363,7 @@ export const classifyMaterializationError = (error: unknown) => {
     : JiraMigrationWorkflowFailure.make(classified)
 }
 
-export const materializationFailure = (error: unknown) => {
+export const materializationFailure = (error: Error) => {
   const failure = classifyMaterializationError(error)
   return Effect.logWarning("Jira import unit failed", {
     reason: failure.reason,
@@ -371,18 +371,21 @@ export const materializationFailure = (error: unknown) => {
   }).pipe(Effect.andThen(Effect.fail(failure)))
 }
 
-const isPerAttachmentFailure = (error: unknown) =>
+const isPerAttachmentFailure = (error: Error) =>
   Predicate.isTagged(error, "JiraAccessDenied") ||
   Predicate.isTagged(error, "JiraResourceNotFound") ||
   (isJiraPublicationInvalid(error) &&
     error.reasons.some((reason) => PER_ATTACHMENT_INVALID_REASONS.has(reason)))
 
-const perAttachmentFailureReason = (error: unknown) =>
+const perAttachmentFailureReason = (error: Error) =>
   Predicate.isTagged(error, "JiraAccessDenied")
     ? "forbidden"
     : Predicate.isTagged(error, "JiraResourceNotFound")
       ? "missing"
       : "size_mismatch"
+
+const mapFailure = <A, E extends Error, R>(effect: Effect.Effect<A, E, R>) =>
+  effect.pipe(Effect.catch(materializationFailure))
 
 export const makeJiraMaterializationDependencies = (
   prepared: JiraPreparedPublicationV1,
@@ -416,8 +419,6 @@ export const makeJiraMaterializationDependencies = (
     createdBy: prepared.ownerId,
     createdAt: prepared.migrationCreatedAt
   }
-  const mapFailure = <A, E extends Error, R>(effect: Effect.Effect<A, E, R>) =>
-    effect.pipe(Effect.catch(materializationFailure))
   const load = (ref: MigrationArtifacts.JiraArtifactRef) =>
     loadJiraPublicationPlan(prepared.orgSlug, ref, services.artifacts)
   const write = (documents: JiraPublicationPlanV1["documents"]) =>
@@ -886,6 +887,7 @@ export const publishJiraMigrationAtomically = Effect.fn(
           return yield* new JiraPublicationInvalid({
             reasons: ["publication-race-lost"]
           })
+        return undefined
       })
   }).pipe(asJiraInvalid)
 })

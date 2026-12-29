@@ -308,12 +308,10 @@ describe("backlog optimistic update", () => {
 
   it("holds the preview until the sections refetch lands", async () => {
     let served: ReadonlyArray<Ticket> = [ticket]
-    let finish = (_r: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     fetchStub.set((_input: RequestInfo | URL, init?: RequestInit) => {
       if (init?.method === "PATCH") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       return Promise.resolve(sections(served))
     })
@@ -341,7 +339,9 @@ describe("backlog optimistic update", () => {
 
       const confirmed = { ...ticket, priority: "high" as const }
       served = [confirmed]
-      finish(Response.json(encodeUpdateResponse(asUpdateResult(confirmed))))
+      finish.resolve(
+        Response.json(encodeUpdateResponse(asUpdateResult(confirmed)))
+      )
 
       await vi.waitFor(() =>
         expect(registry.get(view)).toMatchObject({ waiting: false })
@@ -510,12 +510,10 @@ describe("backlog optimistic update", () => {
   })
 
   it("reverts the row when the mutation fails", async () => {
-    let finish = (_r: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     fetchStub.set((_input: RequestInfo | URL, init?: RequestInit) => {
       if (init?.method === "PATCH") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       return Promise.resolve(sections([ticket]))
     })
@@ -532,7 +530,7 @@ describe("backlog optimistic update", () => {
         })
       )
       registry.set(mutation, { priority: "high" })
-      finish(new Response("nope", { status: 500 }))
+      finish.resolve(new Response("nope", { status: 500 }))
       await vi.waitFor(() => expect(registry.get(mutation).waiting).toBe(false))
 
       const settled = registry.get(view)
@@ -611,12 +609,10 @@ describe("backlog bulk update", () => {
 describe("backlog status move", () => {
   it("moves the row between sections and adjusts counts", async () => {
     const doing = decodeTicketStatusSync("in_progress")
-    let finish = (_r: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     fetchStub.set((_input: RequestInfo | URL, init?: RequestInit) => {
       if (init?.method === "PATCH") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       return Promise.resolve(
         Response.json({
@@ -652,7 +648,7 @@ describe("backlog status move", () => {
       expect(moved.value.counts.byStatus[doing]).toBe(1)
       expect(moved.value.counts.total).toBe(1)
 
-      finish(
+      finish.resolve(
         Response.json(
           encodeUpdateResponse(asUpdateResult({ ...ticket, status: doing }))
         )
@@ -883,16 +879,14 @@ describe("backlog status move", () => {
 describe("backlog pagination", () => {
   it("keeps loaded pages across an optimistic commit refresh", async () => {
     const second = { ...ticket, id: decodeTicketIdSync("T-2") }
-    let finish = (_r: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     fetchStub.set((input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(
         input instanceof Request ? input.url : String(input),
         "http://localhost"
       )
       if (init?.method === "PATCH") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       if (url.pathname.endsWith("/sections")) {
         return Promise.resolve(
@@ -928,7 +922,7 @@ describe("backlog pagination", () => {
       })
 
       registry.set(mutation, { priority: "high" })
-      finish(
+      finish.resolve(
         Response.json(
           encodeUpdateResponse(asUpdateResult({ ...ticket, priority: "high" }))
         )
@@ -946,16 +940,14 @@ describe("backlog pagination", () => {
   })
 
   it("does not drop the optimistic overlay early when a load-more page has not settled yet", async () => {
-    let finishPatch = (_r: Response) => {}
+    const finishPatch = Promise.withResolvers<Response>()
     fetchStub.set((input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(
         input instanceof Request ? input.url : String(input),
         "http://localhost"
       )
       if (init?.method === "PATCH") {
-        return new Promise<Response>((resolve) => {
-          finishPatch = resolve
-        })
+        return finishPatch.promise
       }
       if (url.pathname.endsWith("/sections")) {
         return Promise.resolve(
@@ -987,7 +979,7 @@ describe("backlog pagination", () => {
       await vi.waitFor(() => expect(registry.get(loadMore).waiting).toBe(false))
 
       registry.set(mutation, { priority: "high" })
-      finishPatch(
+      finishPatch.resolve(
         Response.json(
           encodeUpdateResponse(asUpdateResult({ ...ticket, priority: "high" }))
         )
@@ -1269,12 +1261,10 @@ describe("backlog quick create", () => {
       title: "Created"
     }
     let served = [ticket]
-    let finish = (_r: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     fetchStub.set((_input: RequestInfo | URL, init?: RequestInit) => {
       if (init?.method === "POST") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       return Promise.resolve(sections(served))
     })
@@ -1310,7 +1300,7 @@ describe("backlog quick create", () => {
       })
 
       served = [created, ticket]
-      finish(Response.json(encodeDetail(makeTicketDetail(created))))
+      finish.resolve(Response.json(encodeDetail(makeTicketDetail(created))))
       await vi.waitFor(() => expect(registry.get(create).waiting).toBe(false))
 
       const settled = registry.get(view)
@@ -1444,13 +1434,11 @@ describe("backlog quick create", () => {
   })
 
   it("removes the optimistic row and restores the counts when creation fails", async () => {
-    let finish = (_r: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     let stallReads = false
     fetchStub.set((_input: RequestInfo | URL, init?: RequestInit) => {
       if (init?.method === "POST") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       if (stallReads) return new Promise<Response>(() => {})
       return Promise.resolve(sections([ticket]))
@@ -1496,7 +1484,7 @@ describe("backlog quick create", () => {
         byStatus: { todo: 2 }
       })
 
-      finish(new Response("nope", { status: 500 }))
+      finish.resolve(new Response("nope", { status: 500 }))
       await vi.waitFor(() => expect(registry.get(create).waiting).toBe(false))
 
       const settled = registry.get(view)
@@ -1749,12 +1737,10 @@ describe("backlog status move places the row inside the target section", () => {
       title: "Gamma",
       status: inProgressStatus
     })
-    let finish = (_r: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     fetchStub.set((_input: RequestInfo | URL, init?: RequestInit) => {
       if (init?.method === "PATCH") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       return Promise.resolve(
         Response.json({
@@ -1795,7 +1781,7 @@ describe("backlog status move places the row inside the target section", () => {
         moved.value.sections.in_progress.items.map((row) => row.ticket.id)
       ).toEqual(["T-1", "T-2", "T-3"])
 
-      finish(
+      finish.resolve(
         Response.json(
           encodeUpdateResponse(
             asUpdateResult({ ...beta, status: inProgressStatus })
@@ -1841,7 +1827,7 @@ const orderAfterFieldEdit = async (
   response: (edited: Ticket) => TicketUpdateResult
 ) => {
   let sectionsServed = 0
-  let finish = (_r: Response) => {}
+  const finish = Promise.withResolvers<Response>()
   let patchUrl: URL | undefined
   fetchStub.set((input: RequestInfo | URL, init?: RequestInit) => {
     if (init?.method === "PATCH") {
@@ -1849,9 +1835,7 @@ const orderAfterFieldEdit = async (
         input instanceof Request ? input.url : String(input),
         "http://localhost"
       )
-      return new Promise<Response>((resolve) => {
-        finish = resolve
-      })
+      return finish.promise
     }
     sectionsServed++
     if (sectionsServed > 1) return new Promise<Response>(() => {})
@@ -1888,7 +1872,7 @@ const orderAfterFieldEdit = async (
     )
 
     const before = items.find(([t]) => t.id === editedId)![0]
-    finish(
+    finish.resolve(
       Response.json(
         encodeUpdateResponse(response(applyTicketPatch(before, patch)))
       )

@@ -8,9 +8,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-class FakeImage {
-  onload: (() => void) | null = null
-  onerror: (() => void) | null = null
+class FakeImage extends EventTarget {
   src = ""
   crossOrigin = ""
   decode = () => Promise.resolve()
@@ -35,7 +33,7 @@ describe("preloadImage", () => {
     expect(first).toBe(second)
     expect(created).toHaveLength(1)
 
-    created[0].onload?.()
+    created[0].dispatchEvent(new Event("load"))
     await first
   })
 
@@ -57,7 +55,7 @@ describe("preloadImage", () => {
       rejected = true
     })
 
-    created[0].onerror?.()
+    created[0].dispatchEvent(new Event("error"))
 
     await expect(promise).resolves.toBeUndefined()
     expect(rejected).toBe(false)
@@ -76,7 +74,7 @@ describe("preloadImage", () => {
     )
 
     const first = preloadImage("https://example.com/dead.png")
-    created[0].onerror?.()
+    created[0].dispatchEvent(new Event("error"))
     await first
 
     const second = preloadImage("https://example.com/dead.png")

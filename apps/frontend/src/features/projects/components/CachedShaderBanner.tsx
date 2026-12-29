@@ -28,7 +28,7 @@ const RENDER_QUALITY = 0.9
 
 const toBlob = (canvas: HTMLCanvasElement) =>
   new Promise<Blob | null>((resolve) => {
-    if (typeof canvas.toBlob !== "function") return resolve(null)
+    if (!("toBlob" in canvas)) return resolve(null)
     canvas.toBlob(resolve, "image/webp", RENDER_QUALITY)
   })
 

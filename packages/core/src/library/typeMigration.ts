@@ -11,6 +11,7 @@ import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 
+import type { Frontmatter } from "../markdown/fileContent"
 import type * as Markdown from "../markdown/Markdown"
 import { decodeTypeFields, isTombstone, parseLibraryFile } from "./LibraryDocs"
 
@@ -82,7 +83,7 @@ export const EMPTY_LEGACY_LAYER: LegacyLayer = {
   defaults: {}
 }
 
-export const legacyDefaultsFrom = (data: Record<string, unknown>) => {
+export const legacyDefaultsFrom = (data: Frontmatter) => {
   const raw = data[LEGACY_DEFAULTS_KEY]
   if (!Predicate.isObject(raw)) return {}
   return Object.fromEntries(
@@ -97,7 +98,7 @@ export const legacyDefaultsFrom = (data: Record<string, unknown>) => {
   )
 }
 
-export const withoutLegacyDefaults = (data: Record<string, unknown>) => {
+export const withoutLegacyDefaults = (data: Frontmatter) => {
   const { [LEGACY_DEFAULTS_KEY]: _defaults, ...rest } = data
   return rest
 }

@@ -50,12 +50,10 @@ const fetchStub = stubFetch()
 describe("tags optimistic updates", () => {
   it("holds a rename until the list refetch lands", async () => {
     let served: ReadonlyArray<Tag> = [tag]
-    let finish = (_response: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     fetchStub.set((_input, init) => {
       if (init?.method === "PATCH") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       return Promise.resolve(Response.json(served.map((tag) => encode(tag))))
     })
@@ -81,7 +79,7 @@ describe("tags optimistic updates", () => {
       expect(optimistic.value[0].name).toBe(nextName)
 
       served = [renamed]
-      finish(Response.json(encode(renamed)))
+      finish.resolve(Response.json(encode(renamed)))
 
       await vi.waitFor(() =>
         expect(registry.get(view)).toMatchObject({ waiting: false })
@@ -97,12 +95,10 @@ describe("tags optimistic updates", () => {
   it("renames an applied tag through the editor view", async () => {
     let servedTags: ReadonlyArray<Tag> = [tag]
     let servedTicket: TicketDetail = ticket
-    let finish = (_response: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     fetchStub.set((input, init) => {
       if (init?.method === "PATCH") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       return Promise.resolve(
         Response.json(
@@ -138,7 +134,7 @@ describe("tags optimistic updates", () => {
 
       servedTags = [renamed]
       servedTicket = { ...ticket, tags: [nextName] }
-      finish(Response.json(encode(renamed)))
+      finish.resolve(Response.json(encode(renamed)))
 
       await vi.waitFor(() =>
         expect(registry.get(view)).toMatchObject({ waiting: false })
@@ -157,12 +153,10 @@ describe("tags optimistic updates", () => {
   it("applies tags through the editor view", async () => {
     let servedTags: ReadonlyArray<Tag> = [tag]
     let servedTicket: TicketDetail = ticket
-    let finish = (_response: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     fetchStub.set((input, init) => {
       if (init?.method === "PATCH") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       return Promise.resolve(
         Response.json(
@@ -194,7 +188,7 @@ describe("tags optimistic updates", () => {
       })
 
       servedTicket = { ...ticket, tags: [] }
-      finish(Response.json(encodeUpdate(servedTicket)))
+      finish.resolve(Response.json(encodeUpdate(servedTicket)))
 
       await vi.waitFor(() =>
         expect(registry.get(view)).toMatchObject({ waiting: false })
@@ -210,12 +204,10 @@ describe("tags optimistic updates", () => {
   it("removes an applied tag through the editor view", async () => {
     let servedTags: ReadonlyArray<Tag> = [tag]
     let servedTicket: TicketDetail = ticket
-    let finish = (_response: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     fetchStub.set((input, init) => {
       if (init?.method === "DELETE") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       return Promise.resolve(
         Response.json(
@@ -248,7 +240,7 @@ describe("tags optimistic updates", () => {
 
       servedTags = []
       servedTicket = { ...ticket, tags: [] }
-      finish(new Response(null, { status: 204 }))
+      finish.resolve(new Response(null, { status: 204 }))
 
       await vi.waitFor(() =>
         expect(registry.get(view)).toMatchObject({ waiting: false })
@@ -263,12 +255,10 @@ describe("tags optimistic updates", () => {
 
   it("removes a deleted tag immediately", async () => {
     let served: ReadonlyArray<Tag> = [tag]
-    let finish = (_response: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     fetchStub.set((_input, init) => {
       if (init?.method === "DELETE") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       return Promise.resolve(Response.json(served.map((tag) => encode(tag))))
     })
@@ -294,7 +284,7 @@ describe("tags optimistic updates", () => {
       expect(optimistic.value).toEqual([])
 
       served = []
-      finish(new Response(null, { status: 204 }))
+      finish.resolve(new Response(null, { status: 204 }))
       await vi.waitFor(() =>
         expect(registry.get(view)).toMatchObject({ waiting: false })
       )
@@ -307,12 +297,10 @@ describe("tags optimistic updates", () => {
   })
 
   it("reverts a failed rename", async () => {
-    let finish = (_response: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     fetchStub.set((_input, init) => {
       if (init?.method === "PATCH") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       return Promise.resolve(Response.json([encode(tag)]))
     })
@@ -330,7 +318,7 @@ describe("tags optimistic updates", () => {
       )
 
       registry.set(mutation, { name: nextName })
-      finish(new Response("nope", { status: 500 }))
+      finish.resolve(new Response("nope", { status: 500 }))
       await vi.waitFor(() => expect(registry.get(mutation).waiting).toBe(false))
 
       const settled = registry.get(view)

@@ -1,4 +1,7 @@
+import type { Popover } from "@base-ui/react/popover"
 import * as React from "react"
+
+import { assignRef } from "./assignRef"
 
 // A popup positions itself from its trigger's box. Triggers scale to 97% on
 // press, and a scaled box is smaller, so a popup measured mid-press would
@@ -77,42 +80,32 @@ function PopupAnchorProvider({ children }: { children: React.ReactNode }) {
 
 /** A ref for the trigger, merged with any ref the caller passed. */
 function useTriggerAnchorRef<T extends Element>(ref: React.Ref<T> | undefined) {
-  const trigger = React.useContext(TriggerElementContext)
+  const triggerRef = React.useContext(TriggerElementContext)
   return React.useCallback(
     (element: T | null) => {
-      if (trigger) trigger.current = element
-      if (typeof ref === "function") {
-        const cleanup = ref(element)
-        return typeof cleanup === "function" ? cleanup : undefined
-      }
-      if (ref) ref.current = element
-      return undefined
+      if (triggerRef) triggerRef.current = element
+      return assignRef(ref, element)
     },
-    [trigger, ref]
+    [triggerRef, ref]
   )
 }
 
 // Anything Base UI's positioners take as an anchor.
-type Anchor =
-  | Element
-  | null
-  | { getBoundingClientRect: () => unknown; contextElement?: Element }
-  | React.RefObject<Element | null>
-  | (() => unknown)
+type Anchor = Popover.Positioner.Props["anchor"]
 
 /**
  * The anchor for a positioner, measured without any press scale: the
  * trigger by default, or the caller's element when they pass one (a gutter
  * grip, say). Refs, functions and virtual anchors pass through unchanged.
  */
-function usePopupAnchor<A extends Anchor | undefined>(anchor: A) {
-  const trigger = React.useContext(TriggerElementContext)
+function usePopupAnchor(anchor: Anchor) {
+  const triggerRef = React.useContext(TriggerElementContext)
   const unscaled = React.useCallback(() => {
-    const element = trigger?.current
+    const element = triggerRef?.current
     return element ? triggerAnchorFor(element) : null
-  }, [trigger])
+  }, [triggerRef])
   if (anchor instanceof Element) return anchorFor(anchor)
-  return anchor ?? (trigger ? unscaled : undefined)
+  return anchor ?? (triggerRef ? unscaled : undefined)
 }
 
 export {

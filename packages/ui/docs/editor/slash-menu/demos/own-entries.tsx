@@ -85,8 +85,6 @@ export default function SlashMenuOwnEntries() {
           ref={setInput}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          role="combobox"
-          aria-expanded
           aria-label="Filter fields"
           placeholder="Type to filter: “title”, “branch”…"
           className="flex-1"

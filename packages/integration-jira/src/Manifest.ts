@@ -1,7 +1,10 @@
+import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
+const isJsonObject = (value: Schema.Json): value is Schema.JsonObject =>
+  Predicate.isObject(value)
 export const canonicalJiraJson: (value: Schema.Json) => string = (value) => {
   if (Array.isArray(value)) return `[${value.map(canonicalJiraJson).join(",")}]`
-  if (value !== null && typeof value === "object")
+  if (isJsonObject(value))
     return `{${Object.entries(value)
       .toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       .map(([key, item]) => `${JSON.stringify(key)}:${canonicalJiraJson(item)}`)

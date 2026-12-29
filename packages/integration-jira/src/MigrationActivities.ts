@@ -18,6 +18,7 @@ import { Activity } from "effect/workflow"
 import { JiraRateLimited, JiraTransientFailure } from "./Blocked"
 import type * as Client from "./Client"
 import type { JiraOffsetPage } from "./ClientSchemas"
+import { omitUndefined } from "./collections"
 import { jiraFinding } from "./Findings"
 import { canonicalJiraJson, isCoverageLimited } from "./Manifest"
 import * as MigrationArtifacts from "./MigrationArtifacts"
@@ -704,11 +705,11 @@ const ErrorFacts = Schema.Struct({
 })
 const decodeErrorFacts = Schema.decodeUnknownOption(ErrorFacts)
 const noErrorFacts: typeof ErrorFacts.Type = {}
-const errorFacts = (error: unknown) =>
-  Option.getOrElse(decodeErrorFacts(error), () => noErrorFacts)
+const errorFacts = (cause: unknown) =>
+  Option.getOrElse(decodeErrorFacts(cause), () => noErrorFacts)
 
-export const errorDetail = (error: unknown) => {
-  const facts = errorFacts(error)
+export const errorDetail = (cause: unknown) => {
+  const facts = errorFacts(cause)
   const parts = [
     facts._tag,
     facts.reason,
@@ -732,83 +733,87 @@ export type JiraFailureClassification = Readonly<{
 }>
 
 const classified = (
-  error: unknown,
+  cause: unknown,
   reason: string,
   retryable: boolean,
   extra: Omit<JiraFailureClassification, "reason" | "retryable"> = {}
 ) => {
-  const detail = errorDetail(error)
-  return {
+  return omitUndefined({
     reason,
     retryable,
     ...extra,
-    ...(detail === undefined ? {} : { detail })
-  } satisfies JiraFailureClassification
+    detail: errorDetail(cause)
+  }) satisfies JiraFailureClassification
 }
 
-const transientClassified = (error: unknown, reason: string) => {
-  const retryAfterMillis = errorFacts(error).retryAfterMillis
-  return classified(error, reason, true, {
+const transientClassified = (cause: unknown, reason: string) => {
+  return classified(cause, reason, true, {
     transient: true,
-    ...(retryAfterMillis == null ? {} : { retryAfterMillis })
+    retryAfterMillis: errorFacts(cause).retryAfterMillis ?? undefined
   })
 }
 
-export const classifyJiraFailure = (error: unknown) => {
-  const facts = errorFacts(error)
-  switch (facts._tag) {
-    case "JiraNotConnected":
-    case "JiraReconnectRequired":
-      return classified(error, "jira_reconnect_required", true, {
-        reconnect: true
-      })
-    case "StorageNotConnected":
-    case "StorageConfigMissing":
-      return classified(error, "jira_migration_storage_unavailable", true)
-    case "S3Unavailable":
-      return transientClassified(error, "jira_migration_storage_failed")
-    case "JiraArtifactError":
-      return facts.reason === "write_intent"
-        ? transientClassified(error, "jira_migration_database_failed")
-        : classified(error, "jira_migration_storage_failed", true)
-    case "MarkdownError":
-      return classified(error, "jira_migration_markdown_failed", true)
-    case "JiraAccessDenied":
-      return classified(error, "jira_project_access_lost", true)
-    case "JiraResourceNotFound":
-      return classified(error, "jira_project_not_found", true)
-    case "JiraRateLimited":
-      return transientClassified(error, "jira_rate_limited")
-    case "JiraTransientFailure":
-      return transientClassified(error, "jira_unavailable")
-    case "SqlError":
-      return transientClassified(error, "jira_migration_database_failed")
-    case "JiraError":
-      return TRANSIENT_JIRA_ERROR_REASONS.has(facts.reason ?? "")
-        ? classified(error, "jira_migration_temporarily_unavailable", true, {
+export const classifyJiraFailure = (cause: unknown) => {
+  const facts = errorFacts(cause)
+  return Match.value(facts._tag).pipe(
+    Match.whenOr("JiraNotConnected", "JiraReconnectRequired", () =>
+      classified(cause, "jira_reconnect_required", true, { reconnect: true })
+    ),
+    Match.whenOr("StorageNotConnected", "StorageConfigMissing", () =>
+      classified(cause, "jira_migration_storage_unavailable", true)
+    ),
+    Match.when("S3Unavailable", () =>
+      transientClassified(cause, "jira_migration_storage_failed")
+    ),
+    Match.when("JiraArtifactError", () =>
+      facts.reason === "write_intent"
+        ? transientClassified(cause, "jira_migration_database_failed")
+        : classified(cause, "jira_migration_storage_failed", true)
+    ),
+    Match.when("MarkdownError", () =>
+      classified(cause, "jira_migration_markdown_failed", true)
+    ),
+    Match.when("JiraAccessDenied", () =>
+      classified(cause, "jira_project_access_lost", true)
+    ),
+    Match.when("JiraResourceNotFound", () =>
+      classified(cause, "jira_project_not_found", true)
+    ),
+    Match.when("JiraRateLimited", () =>
+      transientClassified(cause, "jira_rate_limited")
+    ),
+    Match.when("JiraTransientFailure", () =>
+      transientClassified(cause, "jira_unavailable")
+    ),
+    Match.when("SqlError", () =>
+      transientClassified(cause, "jira_migration_database_failed")
+    ),
+    Match.when("JiraError", () =>
+      TRANSIENT_JIRA_ERROR_REASONS.has(facts.reason ?? "")
+        ? classified(cause, "jira_migration_temporarily_unavailable", true, {
             transient: true
           })
         : facts.reason === "cursor_expired"
-          ? classified(error, "jira_migration_scan_incomplete", true)
+          ? classified(cause, "jira_migration_scan_incomplete", true)
           : null
-    default:
-      return null
-  }
+    ),
+    Match.orElse(() => null)
+  )
 }
 
-export const scanError = (error: unknown) => {
+export const scanError = (cause: unknown) => {
   const failure =
-    classifyJiraFailure(error) ??
-    classified(error, "jira_migration_invalid_response", false)
-  return new JiraScanFailure({
-    reason: failure.reason,
-    retryable: failure.retryable,
-    reconnect: failure.reconnect === true,
-    ...(failure.transient === undefined
-      ? {}
-      : { transient: failure.transient }),
-    ...(failure.detail === undefined ? {} : { detail: failure.detail })
-  })
+    classifyJiraFailure(cause) ??
+    classified(cause, "jira_migration_invalid_response", false)
+  return new JiraScanFailure(
+    omitUndefined({
+      reason: failure.reason,
+      retryable: failure.retryable,
+      reconnect: failure.reconnect === true,
+      transient: failure.transient,
+      detail: failure.detail
+    })
+  )
 }
 
 export const cursorHash = (cursor: string | null) => sha256Hex(cursor ?? "")
@@ -1246,7 +1251,7 @@ export const defineBuildManifestActivity = (
         const refs = new Map<string, MigrationArtifacts.JiraArtifactRef>(
           prepared.documents.map((document, index) => [
             `${document.kind}:${document.id}`,
-            documentRefs[index]!
+            documentRefs[index]
           ])
         )
         const built = yield* buildScanManifestV2(prepared, refs)

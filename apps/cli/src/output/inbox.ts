@@ -47,7 +47,7 @@ const present = (entry: Entry) => ({
   revision: entry.revision
 })
 
-export const presentInboxEntry = (item: unknown) =>
+export const presentInboxEntry = (item: Schema.Json) =>
   Option.match(decodeEntry(item), {
     onNone: () => item,
     onSome: present

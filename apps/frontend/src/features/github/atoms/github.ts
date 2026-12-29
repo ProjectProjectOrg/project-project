@@ -275,7 +275,7 @@ const branchPage = (req: BranchesRequest, after: string | null) =>
     query: {
       ...req.query,
       first: BRANCH_PAGE_SIZE,
-      ...(after === null ? {} : { after })
+      after: after ?? undefined
     },
     reactivityKeys: [
       Keys.branches(scopeOf(req)),

@@ -183,7 +183,7 @@ describe.skipIf(!databaseUrl)("GitSyncSchedule", () => {
         changed: true
       })
       const [row] = yield* Effect.promise(() =>
-        pool.query<{ minutes: number }>(
+        pool.query<{ minutes: string }>(
           "SELECT extract(epoch FROM next_sync_at - now()) / 60 AS minutes FROM github_project_sync WHERE project_id = $1",
           [projectIds[0]]
         )

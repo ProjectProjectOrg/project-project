@@ -108,9 +108,10 @@ describe("project banner input", () => {
     ).toBe("Failure")
   })
 
+  const withPlaceholder = (placeholder: string) =>
+    decode({ banner: { ...banner, placeholder } })._tag
+
   it("accepts an inline webp placeholder and rejects other payloads", () => {
-    const withPlaceholder = (placeholder: string) =>
-      decode({ banner: { ...banner, placeholder } })._tag
     expect(withPlaceholder("data:image/webp;base64,UklGRhoAAABXRUJQ")).toBe(
       "Success"
     )

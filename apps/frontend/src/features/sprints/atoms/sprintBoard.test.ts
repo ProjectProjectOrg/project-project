@@ -194,18 +194,12 @@ describe("sprintBoard", () => {
   })
 
   it("reorders within a column instantly", async () => {
-    let finishOrder = (_r: Response) => {}
+    const finishOrder = Promise.withResolvers<Response>()
     fetchStub.set((input, init) =>
       routeByPath(
         input,
         [
-          [
-            (_url, method) => method === "PATCH",
-            () =>
-              new Promise<Response>((resolve) => {
-                finishOrder = resolve
-              })
-          ],
+          [(_url, method) => method === "PATCH", () => finishOrder.promise],
           [
             (url, method) =>
               method === "GET" && url.pathname.endsWith("/tickets"),
@@ -247,7 +241,7 @@ describe("sprintBoard", () => {
         ticketAId
       ])
 
-      finishOrder(
+      finishOrder.resolve(
         Response.json(
           encodeTicketUpdate(
             makeTicketDetail({ ...ticketB, rank: TicketRank.make("Zy") })

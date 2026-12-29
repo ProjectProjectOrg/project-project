@@ -6,7 +6,7 @@ export type RuleResult = Readonly<{
   helpUrl: string
   impact: string | null
   elements: number
-  samples: ReadonlyArray<string>
+  samples: ReadonlyArray<Readonly<{ target: string; text: string }>>
 }>
 
 export type StandardRun = Readonly<{
@@ -40,7 +40,10 @@ const toRule = (result: Result) => ({
   elements: result.nodes.length,
   samples: result.nodes.slice(0, 3).map((node) => {
     const detail = node.any[0]?.message ?? node.failureSummary ?? ""
-    return `${node.html.slice(0, 80)} ${detail.split("\n")[0] ?? ""}`.trim()
+    return {
+      target: node.target.join(" "),
+      text: `${node.html.slice(0, 80)} ${detail.split("\n")[0] ?? ""}`.trim()
+    }
   })
 })
 

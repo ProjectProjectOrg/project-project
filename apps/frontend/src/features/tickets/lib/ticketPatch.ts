@@ -15,6 +15,7 @@ import {
   type UpdateTicketInput
 } from "@pp/shared"
 import * as DateTime from "effect/DateTime"
+import type * as Types from "effect/Types"
 
 import { flagFor } from "./ticketFlag"
 
@@ -65,12 +66,13 @@ export const toUpdateInput = ({
   flag,
   position,
   ...edit
-}: TicketEdit) => ({
-  ...edit,
-  ...(parent === undefined ? {} : { parent: parent?.id ?? null }),
-  ...(position === undefined ? {} : { position: position.to }),
-  ...(flag === undefined ? {} : { flag: flagInput(flag) })
-})
+}: TicketEdit) => {
+  const input: Types.Mutable<UpdateTicketInput> = edit
+  if (parent !== undefined) input.parent = parent?.id ?? null
+  if (position !== undefined) input.position = position.to
+  if (flag !== undefined) input.flag = flagInput(flag)
+  return input
+}
 
 const composed = <A>(
   pending: ListEdit<A> | undefined,
@@ -110,23 +112,20 @@ export const toBulkPatch = (edit: TicketEdit) => {
 }
 
 export const fromBulkPatch = (
-  { parent, position: _position, flag, ...edit }: BulkTicketPatch,
+  { parent, position: _position, flag, ...rest }: BulkTicketPatch,
   viewerId?: string
-) => ({
-  ...edit,
-  ...(parent === null ? { parent: null } : {}),
-  ...(flag === null
-    ? { flag: null }
-    : flag && viewerId
-      ? {
-          flag: flagFor(
-            flag.reason ?? "",
-            viewerId,
-            DateTime.toDate(DateTime.nowUnsafe())
-          )
-        }
-      : {})
-})
+) => {
+  const edit: Types.Mutable<TicketEdit> = rest
+  if (parent === null) edit.parent = null
+  if (flag === null) edit.flag = null
+  if (flag && viewerId)
+    edit.flag = flagFor(
+      flag.reason ?? "",
+      viewerId,
+      DateTime.toDate(DateTime.nowUnsafe())
+    )
+  return edit
+}
 
 const openCount = (links: ReadonlyArray<TicketLink>) =>
   links.filter((link) => link.open).length
@@ -170,6 +169,8 @@ const applyRelation = (ticket: Ticket, change: RelationChange) => {
       return relink(ticket, (_field, links) =>
         links.filter((link) => link.id !== change.other)
       )
+    default:
+      return change satisfies never
   }
 }
 

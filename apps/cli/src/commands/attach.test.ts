@@ -3,6 +3,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 
 import { notSignedIn } from "../CliFailure"
@@ -63,7 +64,7 @@ describe("attachFile", () => {
               "![screen.png](/api/attachments/acme/01JBX7Q2K9ZWCVE8MTQ4RXPGHN)"
           })
         }
-        if (request.body._tag === "Uint8Array") {
+        if (Predicate.isTagged(request.body, "Uint8Array")) {
           if (url.pathname.endsWith("/update_ticket")) {
             updates.push(decoder.decode(request.body.body))
           } else {

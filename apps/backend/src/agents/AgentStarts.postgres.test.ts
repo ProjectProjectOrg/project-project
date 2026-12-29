@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto"
 import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import { it } from "@effect/vitest"
+import { projectScope } from "@pp/core/access/testing"
 import { TicketActivity } from "@pp/core/activity/TicketActivity"
 import { InboxNotice } from "@pp/core/inbox/events"
 import * as KeyedLock from "@pp/core/locks/KeyedLock"
@@ -217,13 +218,13 @@ const opus = {
 }
 
 const scopeOf = (fixture: Fixture) =>
-  ({
+  projectScope("member", "developer", {
     userId: fixture.userId,
     organizationId: fixture.organizationId,
     orgSlug: fixture.orgSlug,
     projectId: fixture.projectId,
     slug: fixture.slug
-  }) as ProjectScope["Service"]
+  })
 
 const start = (
   fixture: Fixture,
