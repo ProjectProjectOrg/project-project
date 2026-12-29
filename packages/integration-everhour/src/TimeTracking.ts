@@ -776,13 +776,20 @@ const make = Effect.gen(function* () {
   )
 
   const stillRunning = (
-    timer: Readonly<{ userId: string; everhourTaskId: string }>
+    timer: Pick<
+      typeof everhourActiveTimer.$inferSelect,
+      "userId" | "everhourTaskId" | "everhourTimerId"
+    >
   ) =>
     actorApiKey(timer.userId).pipe(
       Effect.flatMap(({ apiKey }) => everhour.currentTimer(apiKey)),
       Effect.map(
-        ({ status, taskId }) =>
-          status === "active" && taskId === timer.everhourTaskId
+        ({ id, status, taskId }) =>
+          status === "active" &&
+          taskId === timer.everhourTaskId &&
+          (id === null ||
+            timer.everhourTimerId === null ||
+            id === timer.everhourTimerId)
       ),
       Effect.orElseSucceed(() => false)
     )
