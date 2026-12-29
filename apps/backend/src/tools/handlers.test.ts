@@ -210,10 +210,6 @@ const ticketIndexProject: TicketProject = {
 }
 
 const TicketIndexStub = Layer.mock(TicketIndex.TicketIndex, {
-  assignedTo: () => Effect.succeed([]),
-  touchedBy: () => Effect.succeed([]),
-  countAssignedByStatus: () => Effect.succeed([]),
-  assignedPerProject: () => Effect.succeed([]),
   projectFor: (_o, _s) => Effect.succeed(ticketIndexProject),
   syncFormerKeys: () => Effect.succeed([])
 })

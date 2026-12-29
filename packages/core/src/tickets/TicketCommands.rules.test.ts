@@ -13,7 +13,6 @@ import {
   isoDate,
   ticketId,
   ticketStatus,
-  unexpected,
   makeTicketDocument,
   makeFakeTicketDocs,
   makeFakeGroups,
@@ -52,9 +51,7 @@ it.effect(
     const docs = makeFakeTicketDocs(["FOO-2"])
     const indexed = new Map([["FOO-1", makeTicketDocument("FOO-1")]])
     const layer = makeTicketsLayer("FOO", docs.layer, {
-      ticketIndex: makeFakeTicketIndex(indexed, {
-        listIds: () => unexpected("TicketIndex.listIds")
-      })
+      ticketIndex: makeFakeTicketIndex(indexed)
     })
 
     return Effect.gen(function* () {

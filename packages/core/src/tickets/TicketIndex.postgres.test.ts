@@ -40,6 +40,8 @@ import * as ProjectMembers from "../projects/ProjectMembers"
 import * as Projects from "../projects/Projects"
 import * as Users from "../users/Users"
 import * as TicketIndexServices from "./indexLayer"
+import { TICKET_ORDER_KEY_SEPARATOR } from "./indexSql"
+import * as MyTickets from "./MyTickets"
 import {
   isoDate,
   makeFakeAttachments,
@@ -51,6 +53,7 @@ import {
 import * as TicketDocs from "./TicketDocs"
 import * as TicketIndex from "./TicketIndex"
 import * as TicketIndexMaintenance from "./TicketIndexMaintenance"
+import * as TicketIndexWriter from "./TicketIndexWriter"
 
 const databaseUrl = process.env.PROJECTPROJECT_TEST_DATABASE_URL
 
@@ -250,6 +253,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
       Effect.gen(function* () {
         const organizationId = yield* seedRebuildProject
         const index = yield* TicketIndex.TicketIndex
+        const writer = yield* TicketIndexWriter.TicketIndexWriter
         const project = yield* index.projectFor(organizationId, organizationId)
         const sprintOf = new Map([
           ["T-1", GroupId.make("G-1")],
@@ -259,7 +263,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
         yield* Effect.forEach(
           ["T-1", "T-2", "T-3", "T-4"],
           (id) =>
-            index.upsertTicket(
+            writer.upsertTicket(
               project,
               indexedDocument(id, {
                 sprint: sprintOf.get(id)
@@ -309,9 +313,10 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
       } satisfies TicketDocs.TicketDocs["Service"])
       yield* Effect.gen(function* () {
         const index = yield* TicketIndex.TicketIndex
+        const writer = yield* TicketIndexWriter.TicketIndexWriter
         const maintenance = yield* TicketIndexMaintenance.TicketIndexMaintenance
         const project = yield* index.projectFor(organizationId, organizationId)
-        yield* index.upsertTicket(project, {
+        yield* writer.upsertTicket(project, {
           ...rebuiltDocument,
           title: "Rolled back",
           updatedAt: DateTime.toDate(
@@ -357,9 +362,10 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
       } satisfies TicketDocs.TicketDocs["Service"])
       yield* Effect.gen(function* () {
         const index = yield* TicketIndex.TicketIndex
+        const writer = yield* TicketIndexWriter.TicketIndexWriter
         const maintenance = yield* TicketIndexMaintenance.TicketIndexMaintenance
         const project = yield* index.projectFor(organizationId, organizationId)
-        yield* index.upsertTicket(project, {
+        yield* writer.upsertTicket(project, {
           ...rebuiltDocument,
           branch: "feat/old"
         })
@@ -420,6 +426,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
       } satisfies TicketDocs.TicketDocs["Service"])
       yield* Effect.gen(function* () {
         const index = yield* TicketIndex.TicketIndex
+        const writer = yield* TicketIndexWriter.TicketIndexWriter
         const maintenance = yield* TicketIndexMaintenance.TicketIndexMaintenance
         const project = yield* index.projectFor(organizationId, organizationId)
         const fiber = yield* Effect.forkChild(
@@ -429,12 +436,12 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
         const updatedAt = DateTime.toDate(
           DateTime.makeUnsafe("2026-02-01T00:00:00.000Z")
         )
-        yield* index.upsertTicket(project, {
+        yield* writer.upsertTicket(project, {
           ...rebuiltDocument,
           title: "Newer",
           updatedAt
         })
-        yield* index.upsertTicket(
+        yield* writer.upsertTicket(
           project,
           indexedDocument("T-42", { title: "Created", updatedAt })
         )
@@ -536,9 +543,10 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
         })
 
       const index = yield* TicketIndex.TicketIndex
+      const writer = yield* TicketIndexWriter.TicketIndexWriter
       const branchIndex = yield* TicketBranchIndex.TicketBranchIndex
       const project = yield* index.projectFor(orgSlug, projectSlug)
-      yield* index.upsertTicket(
+      yield* writer.upsertTicket(
         project,
         indexedDocument("T-1", {
           branch: "api",
@@ -559,7 +567,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
           ]
         })
       )
-      yield* index.upsertTicket(
+      yield* writer.upsertTicket(
         project,
         indexedDocument("T-1", {
           branch: "api",
@@ -651,7 +659,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
         )
       ).toEqual([true, true, false, false])
 
-      yield* index.upsertTicket(
+      yield* writer.upsertTicket(
         project,
         indexedDocument("T-2", {
           branch: "feat/two",
@@ -696,7 +704,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
         )
       ).toEqual([])
 
-      yield* index.deleteTicket(project, "T-1")
+      yield* writer.deleteTicket(project, "T-1")
       expect(yield* layers()).toEqual([])
     }).pipe(Effect.provide(TestLayer))
   )
@@ -726,6 +734,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
           )
         )
         const index = yield* TicketIndex.TicketIndex
+        const writer = yield* TicketIndexWriter.TicketIndexWriter
         const branchIndex = yield* TicketBranchIndex.TicketBranchIndex
         const project = yield* index.projectFor(organizationId, organizationId)
         const merged = {
@@ -743,7 +752,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
               stack: [{ branch: "feat/login-ui", base: "feat/login" }]
             })
           ],
-          (document) => index.upsertTicket(project, document)
+          (document) => writer.upsertTicket(project, document)
         )
         const repoA = { repoId: "repo-a", isDefault: true }
         const repoB = { repoId: "repo-b", isDefault: false }
@@ -1363,6 +1372,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
       )
 
       const index = yield* TicketIndex.TicketIndex
+      const writer = yield* TicketIndexWriter.TicketIndexWriter
       const branchIndex = yield* TicketBranchIndex.TicketBranchIndex
       const project = yield* index.projectFor(orgSlug, projectSlug)
       const januaryTenth = DateTime.toDate(
@@ -1415,7 +1425,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
         })
       ]
       yield* Effect.forEach(documents, (document) =>
-        index.upsertTicket(project, document)
+        writer.upsertTicket(project, document)
       )
 
       yield* branchIndex.markBranchStale(
@@ -1723,6 +1733,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
       )
 
       const index = yield* TicketIndex.TicketIndex
+      const writer = yield* TicketIndexWriter.TicketIndexWriter
       const project = yield* index.projectFor(orgSlug, projectSlug)
       const epic = ticketId("T-1")
       yield* Effect.forEach(
@@ -1736,7 +1747,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
           indexedDocument("T-4", { parent: epic }),
           indexedDocument("T-5", {})
         ],
-        (document) => index.upsertTicket(project, document)
+        (document) => writer.upsertTicket(project, document)
       )
 
       const grouped = yield* index.querySections(
@@ -1773,6 +1784,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
     Effect.gen(function* () {
       const organizationId = yield* seedRebuildProject
       const index = yield* TicketIndex.TicketIndex
+      const writer = yield* TicketIndexWriter.TicketIndexWriter
       const project = yield* index.projectFor(organizationId, organizationId)
       const epic = ticketId("T-1")
       const parent = ticketId("T-2")
@@ -1783,7 +1795,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
           indexedDocument("T-3", { parent }),
           indexedDocument("T-4", {})
         ],
-        (document) => index.upsertTicket(project, document)
+        (document) => writer.upsertTicket(project, document)
       )
 
       const query = {
@@ -1824,6 +1836,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
     Effect.gen(function* () {
       const organizationId = yield* seedRebuildProject
       const index = yield* TicketIndex.TicketIndex
+      const writer = yield* TicketIndexWriter.TicketIndexWriter
       const project = yield* index.projectFor(organizationId, organizationId)
       yield* Effect.forEach(
         [
@@ -1834,7 +1847,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
           indexedDocument("T-2", { parent: ticketId("T-1"), title: "Billing" }),
           indexedDocument("T-3", { parent: ticketId("T-2") })
         ],
-        (document) => index.upsertTicket(project, document)
+        (document) => writer.upsertTicket(project, document)
       )
 
       const rows = yield* index.query(
@@ -1855,9 +1868,10 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
     Effect.gen(function* () {
       const organizationId = yield* seedRebuildProject
       const index = yield* TicketIndex.TicketIndex
+      const writer = yield* TicketIndexWriter.TicketIndexWriter
       const project = yield* index.projectFor(organizationId, organizationId)
-      yield* index.upsertTicket(project, indexedDocument("T-1"))
-      yield* index.upsertTicket(
+      yield* writer.upsertTicket(project, indexedDocument("T-1"))
+      yield* writer.upsertTicket(
         project,
         indexedDocument("T-2", {
           parent: ticketId("T-1"),
@@ -1899,6 +1913,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
       Effect.gen(function* () {
         const organizationId = yield* seedRebuildProject
         const index = yield* TicketIndex.TicketIndex
+        const writer = yield* TicketIndexWriter.TicketIndexWriter
         const project = yield* index.projectFor(organizationId, organizationId)
         const incident = TypeKey.make("incident-lite")
         yield* Effect.forEach(
@@ -1915,7 +1930,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
               status: ticketStatus("in_progress")
             })
           ],
-          (document) => index.upsertTicket(project, document)
+          (document) => writer.upsertTicket(project, document)
         )
         const options = { viewerId: "viewer", limit: 10 }
         const sort = { key: "id", dir: "asc" } as const
@@ -1990,6 +2005,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
     Effect.gen(function* () {
       const organizationId = yield* seedRebuildProject
       const index = yield* TicketIndex.TicketIndex
+      const writer = yield* TicketIndexWriter.TicketIndexWriter
       const project = yield* index.projectFor(organizationId, organizationId)
       const epic = ticketId("T-1")
       yield* Effect.forEach(
@@ -2002,7 +2018,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
           }),
           indexedDocument("T-4", { assignees: ["viewer"] })
         ],
-        (document) => index.upsertTicket(project, document)
+        (document) => writer.upsertTicket(project, document)
       )
 
       const mine = {
@@ -2066,6 +2082,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
       )
 
       const index = yield* TicketIndex.TicketIndex
+      const writer = yield* TicketIndexWriter.TicketIndexWriter
       const project = yield* index.projectFor(orgSlug, projectSlug)
       const epic = ticketId("T-1")
       const parent = ticketId("T-2")
@@ -2080,7 +2097,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
           }),
           indexedDocument("T-5", { parent, status: ticketStatus("done") })
         ],
-        (document) => index.upsertTicket(project, document)
+        (document) => writer.upsertTicket(project, document)
       )
 
       const ids = (status: string) =>
@@ -2186,6 +2203,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
         )
 
         const index = yield* TicketIndex.TicketIndex
+        const writer = yield* TicketIndexWriter.TicketIndexWriter
         const project = yield* index.projectFor(organizationId, organizationId)
         const archived = DateTime.toDate(DateTime.nowUnsafe())
         yield* Effect.forEach(
@@ -2203,7 +2221,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
             }),
             indexedDocument("T-7", { blockedBy: [ticketId("T-99")] })
           ],
-          (document) => index.upsertTicket(project, document)
+          (document) => writer.upsertTicket(project, document)
         )
 
         const blocked = (value: boolean) =>
@@ -2247,7 +2265,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
         ).toEqual(["T-1"])
         expect((yield* index.relationsOf(project, "T-7")).blockedBy).toEqual([])
 
-        yield* index.upsertTicket(
+        yield* writer.upsertTicket(
           project,
           indexedDocument("T-2", { status: ticketStatus("done") })
         )
@@ -2281,6 +2299,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
       )
 
       const index = yield* TicketIndex.TicketIndex
+      const writer = yield* TicketIndexWriter.TicketIndexWriter
       const project = yield* index.projectFor(organizationId, organizationId)
       const flag = {
         reason: "Waiting on the customer",
@@ -2289,7 +2308,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
       }
       yield* Effect.forEach(
         [indexedDocument("T-1", { flag }), indexedDocument("T-2")],
-        (document) => index.upsertTicket(project, document)
+        (document) => writer.upsertTicket(project, document)
       )
 
       const flagged = (value: boolean) =>
@@ -2340,6 +2359,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
         )
 
         const index = yield* TicketIndex.TicketIndex
+        const writer = yield* TicketIndexWriter.TicketIndexWriter
         const project = yield* index.projectFor(orgSlug, projectSlug)
         const epic = ticketId("T-1")
         const target = ticketId("T-4")
@@ -2352,7 +2372,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
             indexedDocument("T-5", { parent: target }),
             indexedDocument("T-6", {})
           ],
-          (document) => index.upsertTicket(project, document)
+          (document) => writer.upsertTicket(project, document)
         )
 
         const attachable = (parent: string, leavesOnly: boolean) =>
@@ -2456,9 +2476,10 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
         })
       ]
       const index = yield* TicketIndex.TicketIndex
+      const writer = yield* TicketIndexWriter.TicketIndexWriter
       const project = yield* index.projectFor(orgSlug, projectSlug)
       yield* Effect.forEach(documents, (document) =>
-        index.upsertTicket(project, document)
+        writer.upsertTicket(project, document)
       )
 
       const sorts: ReadonlyArray<TicketSort> = [
@@ -2491,7 +2512,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
           expect(new Set(orderKeys).size).toBe(orderKeys.length)
           for (const row of rows) {
             expect(row.orderKey).toBe(
-              `${row.sortValue}${TicketIndex.TICKET_ORDER_KEY_SEPARATOR}${row.entry.id}`
+              `${row.sortValue}${TICKET_ORDER_KEY_SEPARATOR}${row.entry.id}`
             )
           }
 
@@ -2564,6 +2585,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
       )
 
       const index = yield* TicketIndex.TicketIndex
+      const writer = yield* TicketIndexWriter.TicketIndexWriter
       const project = yield* index.projectFor(orgSlug, projectSlug)
       yield* Effect.forEach(
         [
@@ -2572,7 +2594,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
           indexedDocument("T-3", { estimate: { unit: "time", minutes: 90 } }),
           indexedDocument("T-4")
         ],
-        (document) => index.upsertTicket(project, document)
+        (document) => writer.upsertTicket(project, document)
       )
 
       const matching = (estimate: NonNullable<TicketFilter["estimate"]>) =>
@@ -2630,15 +2652,17 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
         )
       )
       const index = yield* TicketIndex.TicketIndex
+      const myTickets = yield* MyTickets.MyTickets
+      const writer = yield* TicketIndexWriter.TicketIndexWriter
       const project = yield* index.projectFor(name, name)
-      yield* index.upsertTicket(
+      yield* writer.upsertTicket(
         project,
         indexedDocument("T-1", { due: "2027-02-12", createdBy: "viewer" })
       )
-      yield* index.upsertTicket(project, indexedDocument("T-2"))
+      yield* writer.upsertTicket(project, indexedDocument("T-2"))
 
       const listed = yield* index.list(project)
-      const touched = yield* index.touchedBy([project], {
+      const touched = yield* myTickets.touchedBy([project], {
         viewerId: "viewer",
         gitProjectIds: [],
         limit: 10
@@ -2677,6 +2701,8 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
         )
 
         const index = yield* TicketIndex.TicketIndex
+        const myTickets = yield* MyTickets.MyTickets
+        const writer = yield* TicketIndexWriter.TicketIndexWriter
         const project = yield* index.projectFor(name, name)
         yield* Effect.forEach(
           [
@@ -2691,7 +2717,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
             indexedDocument("T-6", { due: inDays(0) })
           ],
           (document) =>
-            index.upsertTicket(project, { ...document, assignees: [viewerId] })
+            writer.upsertTicket(project, { ...document, assignees: [viewerId] })
         )
 
         const scope = {
@@ -2699,14 +2725,14 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
           doneAfter: isoDate("2020-01-01T00:00:00.000Z")
         }
         const sort = { key: "due", dir: "asc" } as const
-        const soon = yield* index.assignedTo([project], {
+        const soon = yield* myTickets.assignedTo([project], {
           ...scope,
           due: "soon",
           sort,
           limit: 2
         })
         expect(soon.map(({ entry }) => entry.id)).toEqual(["T-3", "T-6"])
-        const next = yield* index.assignedTo([project], {
+        const next = yield* myTickets.assignedTo([project], {
           ...scope,
           due: "soon",
           sort,
@@ -2717,7 +2743,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
           limit: 10
         })
         expect(next.map(({ entry }) => entry.id)).toEqual(["T-1"])
-        const rest = yield* index.assignedTo([project], {
+        const rest = yield* myTickets.assignedTo([project], {
           ...scope,
           due: "rest",
           limit: 10
@@ -2779,13 +2805,14 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
       )
 
       const index = yield* TicketIndex.TicketIndex
+      const writer = yield* TicketIndexWriter.TicketIndexWriter
       const project = yield* index.projectFor(name, name)
       const today = DateTime.nowUnsafe()
       const statuses = ["todo", "done", "shipped"]
       yield* Effect.forEach(
         Array.from({ length: 30 }, (_, day) => day - 12),
         (days, position) =>
-          index.upsertTicket(
+          writer.upsertTicket(
             project,
             indexedDocument(`T-${position + 1}`, {
               status: ticketStatus(statuses[position % 4] ?? "todo"),
@@ -2793,8 +2820,8 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
             })
           )
       )
-      yield* index.upsertTicket(project, indexedDocument("T-31"))
-      yield* index.upsertTicket(
+      yield* writer.upsertTicket(project, indexedDocument("T-31"))
+      yield* writer.upsertTicket(
         project,
         indexedDocument("T-32", {
           due: "2020-01-01",
@@ -2873,9 +2900,10 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
         indexedDocument("T-6", { title: "Z zz" })
       ]
       const index = yield* TicketIndex.TicketIndex
+      const writer = yield* TicketIndexWriter.TicketIndexWriter
       const project = yield* index.projectFor(orgSlug, projectSlug)
       yield* Effect.forEach(documents, (document) =>
-        index.upsertTicket(project, document)
+        writer.upsertTicket(project, document)
       )
 
       const ascending = yield* index.query(
@@ -2980,9 +3008,10 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres", () => {
           indexedDocument("T-30", { title: "dup", priority: "med" })
         ]
         const index = yield* TicketIndex.TicketIndex
+        const writer = yield* TicketIndexWriter.TicketIndexWriter
         const project = yield* index.projectFor(orgSlug, projectSlug)
         yield* Effect.forEach(documents, (document) =>
-          index.upsertTicket(project, document)
+          writer.upsertTicket(project, document)
         )
 
         const sorts: ReadonlyArray<TicketSort> = [
@@ -3065,6 +3094,7 @@ const seedStatusProject = (ranks: Readonly<Record<string, string>> = {}) =>
       })
     )
     const index = yield* TicketIndex.TicketIndex
+    const writer = yield* TicketIndexWriter.TicketIndexWriter
     const project = yield* index.projectFor(organizationId, organizationId)
     yield* Effect.forEach(
       [
@@ -3074,7 +3104,7 @@ const seedStatusProject = (ranks: Readonly<Record<string, string>> = {}) =>
         indexedDocument("T-4", { status: ticketStatus("in_progress") })
       ],
       (document) =>
-        index.upsertTicket(project, {
+        writer.upsertTicket(project, {
           ...document,
           rank: TicketRank.make(ranks[document.id] ?? "a0")
         })
@@ -3141,6 +3171,8 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
         )
 
         const index = yield* TicketIndex.TicketIndex
+        const myTickets = yield* MyTickets.MyTickets
+        const writer = yield* TicketIndexWriter.TicketIndexWriter
         const [alpha, beta, hidden] = yield* Effect.forEach(
           [alphaSlug, betaSlug, hiddenSlug],
           (slug) => index.projectFor(orgSlug, slug)
@@ -3205,7 +3237,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
               })
             ]
           ] as const,
-          ([project, document]) => index.upsertTicket(project, document)
+          ([project, document]) => writer.upsertTicket(project, document)
         )
         yield* withClient((client) =>
           client.query(
@@ -3217,7 +3249,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
 
         const visible = [alpha, beta]
 
-        const assigned = yield* index.assignedTo(visible, {
+        const assigned = yield* myTickets.assignedTo(visible, {
           viewerId,
           doneAfter: dateAt("2026-03-01T00:00:00.000Z"),
           limit: 10
@@ -3227,13 +3259,13 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
           `${betaSlug}:BE-1`
         ])
 
-        const firstPage = yield* index.assignedTo(visible, {
+        const firstPage = yield* myTickets.assignedTo(visible, {
           viewerId,
           doneAfter: dateAt("2026-01-01T00:00:00.000Z"),
           limit: 1
         })
         expect(projectEntryIds(firstPage)).toEqual([`${alphaSlug}:AL-1`])
-        const rest = yield* index.assignedTo(visible, {
+        const rest = yield* myTickets.assignedTo(visible, {
           viewerId,
           doneAfter: dateAt("2026-01-01T00:00:00.000Z"),
           cursor: encodeCursor({
@@ -3247,7 +3279,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
           `${alphaSlug}:AL-2`
         ])
 
-        const touched = yield* index.touchedBy(visible, {
+        const touched = yield* myTickets.touchedBy(visible, {
           viewerId,
           gitProjectIds: [],
           limit: 10
@@ -3276,7 +3308,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
             [alpha.projectId, beta.projectId, viewerId]
           )
         )
-        const withoutGit = yield* index.touchedBy(visible, {
+        const withoutGit = yield* myTickets.touchedBy(visible, {
           viewerId,
           gitProjectIds: [],
           limit: 10
@@ -3299,7 +3331,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
         })
         expect(withoutGit[4].statusEvent).toBeNull()
 
-        const withGit = yield* index.touchedBy(visible, {
+        const withGit = yield* myTickets.touchedBy(visible, {
           viewerId,
           gitProjectIds: [beta.projectId],
           limit: 10
@@ -3318,7 +3350,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
           viewerId,
           doneAfter: dateAt("2026-01-01T00:00:00.000Z")
         }
-        const statusCounts = yield* index.countAssignedByStatus(
+        const statusCounts = yield* myTickets.countAssignedByStatus(
           visible,
           allTime
         )
@@ -3336,7 +3368,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
             `${betaSlug}:done=1`
           ].toSorted()
         )
-        const previews = yield* index.assignedPerProject(visible, {
+        const previews = yield* myTickets.assignedPerProject(visible, {
           ...allTime,
           perProject: 1
         })
@@ -3357,7 +3389,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
 
         expect(
           projectEntryIds(
-            yield* index.assignedTo(visible, {
+            yield* myTickets.assignedTo(visible, {
               viewerId,
               doneAfter: null,
               limit: 10
@@ -3368,16 +3400,16 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
         const searched = { ...allTime, q: "al-2" }
         expect(
           projectEntryIds(
-            yield* index.assignedTo(visible, { ...searched, limit: 10 })
+            yield* myTickets.assignedTo(visible, { ...searched, limit: 10 })
           )
         ).toEqual([`${alphaSlug}:AL-2`])
         expect(
-          (yield* index.countAssignedByStatus(visible, searched)).map(
+          (yield* myTickets.countAssignedByStatus(visible, searched)).map(
             ({ project, count }) => `${project.slug}=${count}`
           )
         ).toEqual([`${alphaSlug}=1`])
         expect(
-          (yield* index.assignedPerProject(visible, {
+          (yield* myTickets.assignedPerProject(visible, {
             ...searched,
             perProject: 5
           })).map(({ project, total }) => `${project.slug}=${total}`)
@@ -3393,7 +3425,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
         expect(hasComment.get(ticketId("AL-1"))).toBe(false)
 
         expect(
-          yield* index.assignedTo([], {
+          yield* myTickets.assignedTo([], {
             viewerId,
             doneAfter: dateAt("2026-01-01T00:00:00.000Z"),
             limit: 10
@@ -3422,9 +3454,9 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
               updatedAt: dateAt("2026-02-16T00:00:00.000Z")
             })
           ],
-          (document) => index.upsertTicket(alpha, document)
+          (document) => writer.upsertTicket(alpha, document)
         )
-        const withPhases = yield* index.assignedTo(visible, {
+        const withPhases = yield* myTickets.assignedTo(visible, {
           viewerId,
           doneAfter: dateAt("2026-03-01T00:00:00.000Z"),
           limit: 10
@@ -3506,7 +3538,8 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
             "T-4": "a3",
             "T-3": "a4"
           })
-          yield* index.upsertTicket(
+          const writer = yield* TicketIndexWriter.TicketIndexWriter
+          yield* writer.upsertTicket(
             project,
             indexedDocument("T-5", {
               parent: ticketId("T-1"),
@@ -3629,21 +3662,22 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
         )
 
         const index = yield* TicketIndex.TicketIndex
+        const writer = yield* TicketIndexWriter.TicketIndexWriter
         const inbox = yield* index.projectFor(organizationId, "inbox")
         const product = yield* index.projectFor(organizationId, "product")
         const elsewhere = yield* index.projectFor(
           otherOrganizationId,
           "product"
         )
-        yield* index.upsertTicket(inbox, indexedDocument("T-1"))
-        yield* index.upsertTicket(inbox, indexedDocument("T-50"))
-        yield* index.upsertTicket(
+        yield* writer.upsertTicket(inbox, indexedDocument("T-1"))
+        yield* writer.upsertTicket(inbox, indexedDocument("T-50"))
+        yield* writer.upsertTicket(
           product,
           indexedDocument("PRD-7", {
             movedFrom: ["inbox/T-5", "product/PRD-2"]
           })
         )
-        yield* index.upsertTicket(elsewhere, indexedDocument("PRD-9"))
+        yield* writer.upsertTicket(elsewhere, indexedDocument("PRD-9"))
 
         expect(
           yield* index.mentionableIds(inbox, [
@@ -3709,6 +3743,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
       )
 
       const index = yield* TicketIndex.TicketIndex
+      const writer = yield* TicketIndexWriter.TicketIndexWriter
       const project = yield* index.projectFor(organizationId, organizationId)
       yield* Effect.forEach(
         [
@@ -3723,7 +3758,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
             archivedAt: DateTime.toDate(DateTime.nowUnsafe())
           })
         ],
-        (document) => index.upsertTicket(project, document)
+        (document) => writer.upsertTicket(project, document)
       )
 
       expect(yield* index.archivedIds(project)).toEqual(["T-3"])
@@ -3762,6 +3797,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
       )
 
       const index = yield* TicketIndex.TicketIndex
+      const writer = yield* TicketIndexWriter.TicketIndexWriter
       const project = yield* index.projectFor(organizationId, organizationId)
       const rowVersions = withClient(async (client) => {
         const branches = await client.query<{ key: string; xmin: string }>(
@@ -3799,15 +3835,15 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
           indexedDocument("T-3"),
           indexedDocument("T-4")
         ],
-        (other) => index.upsertTicket(project, other)
+        (other) => writer.upsertTicket(project, other)
       )
-      yield* index.upsertTicket(project, document)
+      yield* writer.upsertTicket(project, document)
       const before = yield* rowVersions
 
-      yield* index.upsertTicket(project, { ...document, title: "Renamed" })
+      yield* writer.upsertTicket(project, { ...document, title: "Renamed" })
       expect(yield* rowVersions).toEqual(before)
 
-      yield* index.upsertTicket(project, {
+      yield* writer.upsertTicket(project, {
         ...document,
         stack: [
           { branch: "ui", base: "api", pr: 8, prState: "merged" },
@@ -3856,6 +3892,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
       )
 
       const index = yield* TicketIndex.TicketIndex
+      const writer = yield* TicketIndexWriter.TicketIndexWriter
       const project = yield* index.projectFor(organizationId, organizationId)
       yield* Effect.forEach(
         [
@@ -3865,7 +3902,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
             archivedAt: DateTime.toDate(DateTime.nowUnsafe())
           })
         ],
-        (document) => index.upsertTicket(project, document)
+        (document) => writer.upsertTicket(project, document)
       )
 
       const full = sortedById(yield* index.list(project))
@@ -3896,11 +3933,13 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
       Effect.gen(function* () {
         const organizationId = yield* seedRebuildProject
         const index = yield* TicketIndex.TicketIndex
+        const myTickets = yield* MyTickets.MyTickets
+        const writer = yield* TicketIndexWriter.TicketIndexWriter
         const project = yield* index.projectFor(organizationId, organizationId)
         yield* Effect.forEach(
           ["T-1", "T-2", "T-3"],
           (id, day) =>
-            index.upsertTicket(
+            writer.upsertTicket(
               project,
               indexedDocument(id, {
                 assignees: ["viewer"],
@@ -3909,9 +3948,9 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
             ),
           { discard: true }
         )
-        yield* index.upsertTicket(project, indexedDocument("T-4"))
+        yield* writer.upsertTicket(project, indexedDocument("T-4"))
 
-        const previews = yield* index.assignedPerProject([project], {
+        const previews = yield* myTickets.assignedPerProject([project], {
           viewerId: "viewer",
           doneAfter: null,
           perProject: 2
@@ -3932,6 +3971,8 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
       Effect.gen(function* () {
         const organizationId = yield* seedRebuildProject
         const index = yield* TicketIndex.TicketIndex
+        const myTickets = yield* MyTickets.MyTickets
+        const writer = yield* TicketIndexWriter.TicketIndexWriter
         const project = yield* index.projectFor(organizationId, organizationId)
         yield* Effect.forEach(
           [
@@ -3946,12 +3987,12 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
             }),
             indexedDocument("T-4")
           ],
-          (document) => index.upsertTicket(project, document),
+          (document) => writer.upsertTicket(project, document),
           { discard: true }
         )
 
         const touched = (limit: number) =>
-          index
+          myTickets
             .touchedBy([project], {
               viewerId: "viewer",
               gitProjectIds: [],
@@ -3970,6 +4011,8 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
       Effect.gen(function* () {
         const organizationId = yield* seedRebuildProject
         const index = yield* TicketIndex.TicketIndex
+        const myTickets = yield* MyTickets.MyTickets
+        const writer = yield* TicketIndexWriter.TicketIndexWriter
         const project = yield* index.projectFor(organizationId, organizationId)
         const stale = {
           createdAt: isoDate("2025-12-01T00:00:00.000Z"),
@@ -3991,7 +4034,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
             indexedDocument("T-6", stale),
             indexedDocument("T-7", { ...stale, assignees: ["viewer"] })
           ],
-          (document) => index.upsertTicket(project, document),
+          (document) => writer.upsertTicket(project, document),
           { discard: true }
         )
         yield* withClient((client) =>
@@ -4011,7 +4054,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
           )
         )
 
-        const touched = yield* index.touchedBy([project], {
+        const touched = yield* myTickets.touchedBy([project], {
           viewerId: "viewer",
           gitProjectIds: [],
           limit: 2
@@ -4028,6 +4071,8 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
     Effect.gen(function* () {
       const organizationId = yield* seedRebuildProject
       const index = yield* TicketIndex.TicketIndex
+      const myTickets = yield* MyTickets.MyTickets
+      const writer = yield* TicketIndexWriter.TicketIndexWriter
       const project = yield* index.projectFor(organizationId, organizationId)
       yield* Effect.forEach(
         [
@@ -4037,7 +4082,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
           ["T-4", "2026-02-01T00:00:00.000Z"]
         ] as const,
         ([id, updatedAt]) =>
-          index.upsertTicket(
+          writer.upsertTicket(
             project,
             indexedDocument(id, {
               createdBy: "viewer",
@@ -4048,7 +4093,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
         { discard: true }
       )
 
-      const touched = yield* index.touchedBy([project], {
+      const touched = yield* myTickets.touchedBy([project], {
         viewerId: "viewer",
         gitProjectIds: [],
         limit: 3
@@ -4062,6 +4107,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
     Effect.gen(function* () {
       const organizationId = yield* seedRebuildProject
       const index = yield* TicketIndex.TicketIndex
+      const writer = yield* TicketIndexWriter.TicketIndexWriter
       const project = yield* index.projectFor(organizationId, organizationId)
       yield* Effect.forEach(
         [
@@ -4069,7 +4115,7 @@ describe.skipIf(!databaseUrl)("TicketIndex Postgres across projects", () => {
           indexedDocument("T-2", { tags: [tagName("bug")] }),
           indexedDocument("T-3")
         ],
-        (document) => index.upsertTicket(project, document),
+        (document) => writer.upsertTicket(project, document),
         { discard: true }
       )
 

@@ -53,6 +53,7 @@ import * as TicketCommands from "./TicketCommands"
 import * as TicketDocs from "./TicketDocs"
 import * as TicketDocumentLock from "./ticketDocumentLock"
 import * as TicketIndex from "./TicketIndex"
+import * as TicketIndexWriter from "./TicketIndexWriter"
 import * as TicketView from "./TicketView"
 
 const decodeProjectKey = Schema.decodeUnknownSync(ProjectKey)
@@ -222,10 +223,6 @@ const FakeUsers = Layer.succeed(Users.Users, {
 } satisfies Users.Users["Service"])
 
 const FakeTicketIndex = Layer.succeed(TicketIndex.TicketIndex, {
-  assignedTo: () => Effect.succeed([]),
-  touchedBy: () => Effect.succeed([]),
-  countAssignedByStatus: () => Effect.succeed([]),
-  assignedPerProject: () => Effect.succeed([]),
   projectFor: () => Effect.succeed(ticketIndexProject),
   list: (_project, ids) =>
     Effect.sync(() =>
@@ -269,7 +266,6 @@ const FakeTicketIndex = Layer.succeed(TicketIndex.TicketIndex, {
   orderKeyFor: () => Effect.succeed(null),
   ...fakeRanks(indexed),
   count: () => Effect.succeed({ total: 0, byStatus: {} }),
-  listIds: () => Effect.succeed([]),
   sprintTickets: () => Effect.succeed([]),
   existingIds: () => Effect.succeed(new Set()),
   mentionableIds: () => Effect.succeed(new Set()),
@@ -280,21 +276,27 @@ const FakeTicketIndex = Layer.succeed(TicketIndex.TicketIndex, {
   tagUsageCounts: () => Effect.succeed({}),
   findTicketIdsByTag: () => Effect.succeed([]),
   findTicketIdsByStatus: () => Effect.succeed([]),
-  upsertTicket: (_project, document) =>
-    Effect.suspend(() => {
-      upserts += 1
-      if (upserts > failUpsertAfter)
-        return Effect.die(new Error("index write failed"))
-      indexed.set(document.id, document)
-      if (document.sprint === undefined) sprintMemberships.delete(document.id)
-      else sprintMemberships.set(document.id, document.sprint)
-      return Effect.void
-    }),
   relationsOf: () => Effect.succeed(EMPTY_TICKET_RELATIONS),
   relationsOfMany: () => Effect.succeed(new Map()),
-  relationEdges: () => Effect.succeed([]),
-  deleteTicket: () => Effect.void
+  relationEdges: () => Effect.succeed([])
 } satisfies TicketIndex.TicketIndex["Service"])
+
+const FakeTicketIndexWriter = Layer.succeed(
+  TicketIndexWriter.TicketIndexWriter,
+  {
+    upsertTicket: (_project, document) =>
+      Effect.suspend(() => {
+        upserts += 1
+        if (upserts > failUpsertAfter)
+          return Effect.die(new Error("index write failed"))
+        indexed.set(document.id, document)
+        if (document.sprint === undefined) sprintMemberships.delete(document.id)
+        else sprintMemberships.set(document.id, document.sprint)
+        return Effect.void
+      }),
+    deleteTicket: () => Effect.void
+  }
+)
 
 const FakeTicketBranchIndex = Layer.succeed(
   TicketBranchIndex.TicketBranchIndex,
@@ -375,6 +377,7 @@ const TestLayer = Layer.unwrap(
       Layer.provide(FakeGroups),
       Layer.provide(FakeUsers),
       Layer.provide(FakeTicketIndex),
+      Layer.provide(FakeTicketIndexWriter),
       Layer.provide(FakeTicketBranchIndex),
       Layer.provide(FakeDb),
       Layer.provide(TicketDocumentLock.layer),

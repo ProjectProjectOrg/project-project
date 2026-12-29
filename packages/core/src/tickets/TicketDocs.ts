@@ -48,7 +48,7 @@ import { markdownFileContent, ticketFileBody } from "../markdown/fileContent"
 import * as Markdown from "../markdown/Markdown"
 import { FinishedStatuses } from "../projects/FinishedStatuses"
 import { commentChanges, subscriptionIntents } from "../subscriptions/intents"
-import * as TicketIndex from "./TicketIndex"
+import * as TicketIndexWriter from "./TicketIndexWriter"
 import { clearFlagWhenFinished } from "./ticketPatch"
 import type { TicketProject } from "./ticketProject"
 
@@ -295,12 +295,16 @@ export const TicketFrontmatter = TicketFrontmatterOnDisk.pipe(
                 ? []
                 : [input.assignee]),
             updatedBy: input.updatedBy ?? input.createdBy,
-            ...(input.parent ? { parent: input.parent } : {}),
-            ...(input.sprint ? { sprint: input.sprint } : {}),
-            ...(input.splitFrom ? { splitFrom: input.splitFrom } : {}),
-            ...(input.blockedBy?.length ? { blockedBy: input.blockedBy } : {}),
-            ...(input.relatedTo?.length ? { relatedTo: input.relatedTo } : {}),
-            ...(input.duplicateOf ? { duplicateOf: input.duplicateOf } : {})
+            ...(input.parent ? { parent: input.parent } : null),
+            ...(input.sprint ? { sprint: input.sprint } : null),
+            ...(input.splitFrom ? { splitFrom: input.splitFrom } : null),
+            ...(input.blockedBy?.length
+              ? { blockedBy: input.blockedBy }
+              : null),
+            ...(input.relatedTo?.length
+              ? { relatedTo: input.relatedTo }
+              : null),
+            ...(input.duplicateOf ? { duplicateOf: input.duplicateOf } : null)
           },
           gitFromDisk(input),
           decodedEstimate(input.estimate),
@@ -498,7 +502,7 @@ const make = Effect.gen(function* () {
   const finishedStatuses = yield* FinishedStatuses
   const attachments = yield* Attachments.Attachments
   const figmaLinks = yield* FigmaLinks.FigmaLinks
-  const ticketIndex = yield* TicketIndex.TicketIndex
+  const indexWriter = yield* TicketIndexWriter.TicketIndexWriter
 
   const syncAttachments = (project: TicketProject, document: TicketDocument) =>
     ticketActivity.descriptionSnapshotTexts(project, document.id).pipe(
@@ -544,7 +548,7 @@ const make = Effect.gen(function* () {
           : Effect.void
       ],
       { concurrency: 2, discard: true }
-    ).pipe(Effect.andThen(ticketIndex.upsertTicket(project, document)))
+    ).pipe(Effect.andThen(indexWriter.upsertTicket(project, document)))
   }
 
   const removeFile = (project: TicketProject, id: string) =>
@@ -571,7 +575,7 @@ const make = Effect.gen(function* () {
             { concurrency: 2, discard: true }
           )
         ),
-        Effect.andThen(ticketIndex.deleteTicket(project, id))
+        Effect.andThen(indexWriter.deleteTicket(project, id))
       )
 
   const withMutationLock = <A, E, R>(
@@ -733,7 +737,7 @@ const make = Effect.gen(function* () {
           { concurrency: 2, discard: true }
         )
       ),
-      Effect.andThen(ticketIndex.upsertTicket(project, document))
+      Effect.andThen(indexWriter.upsertTicket(project, document))
     )
 
   const update = Effect.fn("TicketDocs.update")(function* <E, R>(

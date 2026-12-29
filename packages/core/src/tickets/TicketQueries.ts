@@ -82,6 +82,7 @@ import {
   tryParseTicketTextFast
 } from "../search/textMatch"
 import * as Users from "../users/Users"
+import * as MyTickets from "./MyTickets"
 import { compareByRank } from "./ranks"
 import * as TicketDocs from "./TicketDocs"
 import * as TicketIndex from "./TicketIndex"
@@ -106,7 +107,7 @@ type RecentCandidate = Readonly<{
 }>
 
 const touchedEventCandidate = (
-  event: TicketIndex.TicketIndexTouchedEvent | null,
+  event: MyTickets.TouchedEvent | null,
   users: ReadonlyMap<string, UserSummary>
 ) => {
   if (event === null) return null
@@ -138,7 +139,7 @@ const touchedEventCandidate = (
 
 export function recentActivityOf(
   entry: Pick<
-    TicketIndex.TicketIndexTouchedEntry,
+    MyTickets.TouchedEntry,
     "lastCommentAt" | "assignedEvent" | "statusEvent"
   > &
     Readonly<{
@@ -177,9 +178,7 @@ export function recentActivityOf(
   return latest?.activity ?? RecentTicketActivity.cases.assigned.make({})
 }
 
-const touchedActorIds = (
-  entries: ReadonlyArray<TicketIndex.TicketIndexTouchedEntry>
-) => [
+const touchedActorIds = (entries: ReadonlyArray<MyTickets.TouchedEntry>) => [
   ...new Set(
     entries.flatMap(({ assignedEvent, statusEvent }) =>
       [assignedEvent, statusEvent].flatMap((event) => {
@@ -397,6 +396,7 @@ const groupMembers = (
 
 const make = Effect.gen(function* () {
   const ticketIndex = yield* TicketIndex.TicketIndex
+  const myTickets = yield* MyTickets.MyTickets
   const groups = yield* Groups.Groups
   const db = yield* Db
   const projectDocs = yield* ProjectDocs.ProjectDocs
@@ -503,13 +503,13 @@ const make = Effect.gen(function* () {
     const sort = query.due === "soon" ? DUE_FIRST : RECENTLY_UPDATED_FIRST
     const [entries, counts, views] = yield* Effect.all(
       [
-        ticketIndex.assignedTo(visible, {
+        myTickets.assignedTo(visible, {
           ...scope,
           sort,
           cursor: query.cursor,
           limit: MY_TICKETS_PAGE_SIZE + 1
         }),
-        ticketIndex.countAssignedByStatus(visible, scope),
+        myTickets.countAssignedByStatus(visible, scope),
         gitViewsFor(visible)
       ],
       { concurrency: "unbounded" }
@@ -549,7 +549,7 @@ const make = Effect.gen(function* () {
     const { userId } = yield* OrgScope
     const { projects: visible, scopeOf } = yield* readableProjects
     const scope = yield* assignedScope(userId, query)
-    const previews = yield* ticketIndex.assignedPerProject(visible, {
+    const previews = yield* myTickets.assignedPerProject(visible, {
       ...scope,
       perProject: MY_TICKETS_PER_PROJECT
     })
@@ -573,7 +573,7 @@ const make = Effect.gen(function* () {
     const { projects: visible, scopeOf } = yield* readableProjects
     const [entries, views] = yield* Effect.all(
       [
-        ticketIndex.touchedBy(visible, {
+        myTickets.touchedBy(visible, {
           viewerId: userId,
           gitProjectIds: [...scopeOf.values()].flatMap((scope) =>
             scope.permissions.can({ github: ["read"] }) ? [scope.projectId] : []

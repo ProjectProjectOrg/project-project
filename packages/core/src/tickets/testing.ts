@@ -65,10 +65,14 @@ import * as ProjectDocs from "../projects/ProjectDocs"
 import * as ProjectMembers from "../projects/ProjectMembers"
 import * as Projects from "../projects/Projects"
 import * as Users from "../users/Users"
+import { ticketRelationRowsFor } from "./indexRows"
+import { TICKET_ORDER_KEY_SEPARATOR } from "./indexSql"
 import * as TicketServices from "./layer"
+import * as MyTickets from "./MyTickets"
 import * as TicketDocs from "./TicketDocs"
 import * as TicketDocumentLock from "./ticketDocumentLock"
 import * as TicketIndex from "./TicketIndex"
+import * as TicketIndexWriter from "./TicketIndexWriter"
 import type { TicketProject } from "./ticketProject"
 import {
   relationsFromRows,
@@ -731,7 +735,7 @@ export const relationEdgesOfDocuments = (
   documents: Map<string, TicketDocs.TicketDocument>
 ) =>
   [...documents.values()].flatMap((document) =>
-    TicketIndex.ticketRelationRowsFor(
+    ticketRelationRowsFor(
       { orgSlug: "", organizationId: "", projectId: "", slug: "" },
       document
     ).map(
@@ -811,6 +815,8 @@ export const fakeRanks = (
   }) satisfies Pick<TicketIndex.TicketIndex["Service"], "topRank" | "rankGap">
 
 export type FakeTicketIndexShape = TicketIndex.TicketIndex["Service"] &
+  MyTickets.MyTickets["Service"] &
+  TicketIndexWriter.TicketIndexWriter["Service"] &
   TicketBranchIndex.TicketBranchIndex["Service"]
 
 export const makeFakeTicketIndex = (
@@ -892,7 +898,7 @@ export const makeFakeTicketIndex = (
           return {
             entry: entryFromDocument(document, (id) => documents.get(id)),
             sortValue,
-            orderKey: `${sortValue}${TicketIndex.TICKET_ORDER_KEY_SEPARATOR}${document.id}`
+            orderKey: `${sortValue}${TICKET_ORDER_KEY_SEPARATOR}${document.id}`
           }
         })
       }),
@@ -902,7 +908,7 @@ export const makeFakeTicketIndex = (
         const document = documents.get(ticketId)
         if (document === undefined) return null
         const sortValue = ticketSortValue(document, { sort })
-        return `${sortValue}${TicketIndex.TICKET_ORDER_KEY_SEPARATOR}${ticketId}`
+        return `${sortValue}${TICKET_ORDER_KEY_SEPARATOR}${ticketId}`
       }),
     count: (_project, query: TicketCountQuery, options) =>
       Effect.sync(() => {
@@ -920,7 +926,6 @@ export const makeFakeTicketIndex = (
         }
         return { total: matching.length, byStatus }
       }),
-    listIds: () => Effect.sync(() => [...documents.keys()]),
     sprintTickets: (_project, sprintIds) =>
       Effect.sync(() =>
         [...documents.values()]
@@ -1080,6 +1085,8 @@ export const makeFakeTicketIndex = (
   }
   return Layer.mergeAll(
     Layer.succeed(TicketIndex.TicketIndex, index),
+    Layer.succeed(MyTickets.MyTickets, index),
+    Layer.succeed(TicketIndexWriter.TicketIndexWriter, index),
     Layer.succeed(TicketBranchIndex.TicketBranchIndex, index)
   )
 }
@@ -1108,7 +1115,10 @@ export type TicketsLayerOptions = Readonly<{
   groups?: Layer.Layer<Groups.Groups>
   github?: Layer.Layer<GitHub.GitHub>
   ticketIndex?: Layer.Layer<
-    TicketIndex.TicketIndex | TicketBranchIndex.TicketBranchIndex
+    | TicketIndex.TicketIndex
+    | MyTickets.MyTickets
+    | TicketIndexWriter.TicketIndexWriter
+    | TicketBranchIndex.TicketBranchIndex
   >
   attachments?: Layer.Layer<Attachments.Attachments>
   gitSyncSchedule?: Layer.Layer<GitSyncSchedule.GitSyncSchedule>

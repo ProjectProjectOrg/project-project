@@ -96,7 +96,7 @@ function makeFakeDocs(initial?: {
         ),
         ...(initial?.epicIds?.includes(id)
           ? { type: TypeKey.make("epic") }
-          : {}),
+          : null),
         estimate: initial?.ticketEstimates?.[id]
       }
     ])
@@ -198,10 +198,6 @@ function makeFakeDocs(initial?: {
   }
 
   const ticketIndexService = {
-    assignedTo: () => Effect.succeed([]),
-    touchedBy: () => Effect.succeed([]),
-    countAssignedByStatus: () => Effect.succeed([]),
-    assignedPerProject: () => Effect.succeed([]),
     projectFor: () => Effect.succeed(indexProject),
     list: (_project, requestedIds) =>
       Effect.sync(() => {
@@ -226,7 +222,6 @@ function makeFakeDocs(initial?: {
     topRank: () => Effect.die(new Error("unexpected TicketIndex.topRank")),
     rankGap: () => Effect.die(new Error("unexpected TicketIndex.rankGap")),
     count: () => Effect.die(new Error("unexpected TicketIndex.count")),
-    listIds: () => Effect.succeed([...ticketsById.keys()]),
     sprintTickets: (_project, sprintIds) =>
       Effect.sync(() =>
         [...ticketsById.values()]
@@ -268,17 +263,9 @@ function makeFakeDocs(initial?: {
     tagUsageCounts: () => Effect.succeed({}),
     findTicketIdsByTag: () => Effect.succeed([]),
     findTicketIdsByStatus: () => Effect.succeed([]),
-    upsertTicket: (_project, document) =>
-      Effect.sync(() => {
-        ticketsById.set(document.id, document)
-      }),
     relationsOf: () => Effect.succeed(EMPTY_TICKET_RELATIONS),
     relationsOfMany: () => Effect.succeed(new Map()),
     relationEdges: () => Effect.succeed([]),
-    deleteTicket: (_project, id) =>
-      Effect.sync(() => {
-        ticketsById.delete(id)
-      }),
     detailMeta: () => Effect.succeed(new Map())
   } satisfies TicketIndex.TicketIndex["Service"]
   const ticketBranchIndexService = {

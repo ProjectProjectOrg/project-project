@@ -58,10 +58,10 @@ import * as S3Storage from "@pp/core/storage/S3Storage"
 import * as SecretCrypto from "@pp/core/storage/SecretCrypto"
 import * as TicketSubscriptions from "@pp/core/subscriptions/TicketSubscriptions"
 import * as Tags from "@pp/core/tags/Tags"
+import * as TicketIndexServices from "@pp/core/tickets/indexLayer"
 import * as TicketServices from "@pp/core/tickets/layer"
 import * as TicketDocs from "@pp/core/tickets/TicketDocs"
 import * as TicketDocumentLock from "@pp/core/tickets/ticketDocumentLock"
-import * as TicketIndex from "@pp/core/tickets/TicketIndex"
 import * as TicketIndexMaintenance from "@pp/core/tickets/TicketIndexMaintenance"
 import * as TicketIndexRepairs from "@pp/core/tickets/TicketIndexRepairs"
 import * as TicketRewrites from "@pp/core/tickets/TicketRewrites"
@@ -262,7 +262,7 @@ export const makeBackendServicesLive = <TE, TR, EE, ER, CE, CR>(
             FigmaIntegrations.layer.pipe(Layer.provideMerge(Figma.layer))
           ),
           Layer.provideMerge(Access.layer),
-          Layer.provideMerge(TicketIndex.layer),
+          Layer.provideMerge(TicketIndexServices.storeLayer),
           Layer.provideMerge(TicketIndexRepairs.layer)
         )
       ),

@@ -28,16 +28,52 @@ import * as SqlClient from "effect/sql/SqlClient"
 
 import { parseCommentsRegion } from "../comments/comments-region"
 import type * as Markdown from "../markdown/Markdown"
+import {
+  ticketBranchRowsFor,
+  ticketIndexRowFor,
+  ticketRelationRowsFor
+} from "./indexRows"
 import * as TicketDocs from "./TicketDocs"
-import * as TicketIndex from "./TicketIndex"
 import * as TicketIndexRepairs from "./TicketIndexRepairs"
 import type { TicketProject } from "./ticketProject"
+
+export interface TicketIndexRebuildProjectSummary {
+  readonly project: TicketProject
+  readonly indexed: number
+  readonly skipped: number
+}
+
+export interface TicketIndexRebuildSummary {
+  readonly projects: ReadonlyArray<TicketIndexRebuildProjectSummary>
+}
+
+export interface TicketIndexDrift {
+  readonly missing: ReadonlyArray<string>
+  readonly orphaned: ReadonlyArray<string>
+  readonly stale: ReadonlyArray<string>
+}
+
+export interface TicketIndexReconcileProjectSummary {
+  readonly project: TicketProject
+  readonly drift: TicketIndexDrift
+  readonly rebuilt: boolean
+  readonly indexed: number
+  readonly skipped: number
+}
+
+export interface TicketIndexReconcileSummary {
+  readonly projects: ReadonlyArray<TicketIndexReconcileProjectSummary>
+  readonly reconciled: number
+}
+
+export interface TicketIndexReconcileOptions {
+  readonly force?: boolean
+}
 
 export const ticketIndexRowsFor = (
   project: TicketProject,
   documents: ReadonlyArray<TicketDocs.TicketDocument>
-) =>
-  documents.map((document) => TicketIndex.ticketIndexRowFor(project, document))
+) => documents.map((document) => ticketIndexRowFor(project, document))
 
 const commentIndexRowsForDocument = (
   project: TicketProject,
@@ -120,13 +156,13 @@ export const detectTicketIndexDrift = (
     if (!documentsById.has(id)) orphaned.push(id)
   }
   return {
-    missing: missing.sort(),
-    orphaned: orphaned.sort(),
-    stale: stale.sort()
+    missing: missing.toSorted(),
+    orphaned: orphaned.toSorted(),
+    stale: stale.toSorted()
   }
 }
 
-export const ticketIndexHasDrift = (drift: TicketIndex.TicketIndexDrift) =>
+export const ticketIndexHasDrift = (drift: TicketIndexDrift) =>
   drift.missing.length > 0 ||
   drift.orphaned.length > 0 ||
   drift.stale.length > 0
@@ -152,7 +188,7 @@ export interface TicketIndexReconcilerDeps {
 export const makeTicketIndexReconciler = (deps: TicketIndexReconcilerDeps) => {
   const reconcileProject = (
     project: TicketProject,
-    options?: TicketIndex.TicketIndexReconcileOptions
+    options?: TicketIndexReconcileOptions
   ) =>
     Effect.gen(function* () {
       const indexedBefore = yield* deps.indexedRefs(project)
@@ -237,22 +273,22 @@ export class TicketIndexMaintenance extends Context.Service<
     rebuildProject: (
       project: TicketProject
     ) => Effect.Effect<
-      TicketIndex.TicketIndexRebuildProjectSummary,
+      TicketIndexRebuildProjectSummary,
       Markdown.MarkdownError | TicketDocs.MalformedTicketDocument
     >
     rebuildAllProjects: () => Effect.Effect<
-      TicketIndex.TicketIndexRebuildSummary,
+      TicketIndexRebuildSummary,
       Markdown.MarkdownError | TicketDocs.MalformedTicketDocument
     >
     reconcileProject: (
       project: TicketProject,
-      options?: TicketIndex.TicketIndexReconcileOptions
+      options?: TicketIndexReconcileOptions
     ) => Effect.Effect<
-      TicketIndex.TicketIndexReconcileProjectSummary,
+      TicketIndexReconcileProjectSummary,
       Markdown.MarkdownError | TicketDocs.MalformedTicketDocument
     >
     reconcileAllProjects: () => Effect.Effect<
-      TicketIndex.TicketIndexReconcileSummary,
+      TicketIndexReconcileSummary,
       Markdown.MarkdownError | TicketDocs.MalformedTicketDocument
     >
   }>
@@ -422,7 +458,7 @@ const make = Effect.gen(function* () {
               )
             for (const branches of Arr.chunksOf(
               writtenDocuments.flatMap((document) =>
-                TicketIndex.ticketBranchRowsFor(project, document)
+                ticketBranchRowsFor(project, document)
               ),
               REBUILD_BATCH_SIZE
             )) {
@@ -443,7 +479,7 @@ const make = Effect.gen(function* () {
               )
             for (const relations of Arr.chunksOf(
               writtenDocuments.flatMap((document) =>
-                TicketIndex.ticketRelationRowsFor(project, document)
+                ticketRelationRowsFor(project, document)
               ),
               REBUILD_BATCH_SIZE
             )) {
@@ -606,10 +642,7 @@ const make = Effect.gen(function* () {
   )
 
   const reconcileProject = Effect.fn("TicketIndexMaintenance.reconcileProject")(
-    function* (
-      project: TicketProject,
-      options?: TicketIndex.TicketIndexReconcileOptions
-    ) {
+    function* (project: TicketProject, options?: TicketIndexReconcileOptions) {
       return yield* reconciler.reconcileProject(project, options)
     }
   )

@@ -11,7 +11,7 @@ import { databaseLayer } from "../../test/database"
 import * as TicketIndexServices from "./indexLayer"
 import { makeTicketDocument } from "./testing"
 import * as TicketDocs from "./TicketDocs"
-import * as TicketIndex from "./TicketIndex"
+import * as TicketIndexWriter from "./TicketIndexWriter"
 import type { TicketProject } from "./ticketProject"
 
 const project: TicketProject = {
@@ -59,9 +59,9 @@ const layerFor = (
 it.effect("retries a transient index publication failure", () => {
   const { layer, state } = makeDb(2)
   return Effect.gen(function* () {
-    const index = yield* TicketIndex.TicketIndex
+    const writer = yield* TicketIndexWriter.TicketIndexWriter
     const publishing = yield* Effect.forkChild(
-      index.upsertTicket(project, document)
+      writer.upsertTicket(project, document)
     )
     yield* TestClock.adjust("1 second")
     yield* Fiber.join(publishing)
@@ -72,9 +72,9 @@ it.effect("retries a transient index publication failure", () => {
 it.effect("does not fail the request when publication stays broken", () => {
   const { layer, state } = makeDb(Number.POSITIVE_INFINITY)
   return Effect.gen(function* () {
-    const index = yield* TicketIndex.TicketIndex
+    const writer = yield* TicketIndexWriter.TicketIndexWriter
     const publishing = yield* Effect.forkChild(
-      index.upsertTicket(project, document).pipe(Effect.exit)
+      writer.upsertTicket(project, document).pipe(Effect.exit)
     )
     yield* TestClock.adjust("2 seconds")
     const exit = yield* Fiber.join(publishing)
@@ -95,9 +95,9 @@ it.effect("reconciles a project whose publication never landed", () => {
   })
 
   return Effect.gen(function* () {
-    const index = yield* TicketIndex.TicketIndex
+    const writer = yield* TicketIndexWriter.TicketIndexWriter
     const publishing = yield* Effect.forkChild(
-      index.upsertTicket(project, document)
+      writer.upsertTicket(project, document)
     )
     yield* TestClock.adjust("2 seconds")
     yield* Fiber.join(publishing)
@@ -120,8 +120,10 @@ it.effect("reconciles a project whose ticket deletion never landed", () => {
   })
 
   return Effect.gen(function* () {
-    const index = yield* TicketIndex.TicketIndex
-    const deleting = yield* Effect.forkChild(index.deleteTicket(project, "T-1"))
+    const writer = yield* TicketIndexWriter.TicketIndexWriter
+    const deleting = yield* Effect.forkChild(
+      writer.deleteTicket(project, "T-1")
+    )
     yield* TestClock.adjust("2 seconds")
     yield* Fiber.join(deleting)
 

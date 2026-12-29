@@ -83,10 +83,6 @@ const FakeProjects = Layer.merge(
 )
 
 const FakeTicketIndex = Layer.succeed(TicketIndex.TicketIndex, {
-  assignedTo: () => unexpected("TicketIndex.assignedTo"),
-  touchedBy: () => unexpected("TicketIndex.touchedBy"),
-  countAssignedByStatus: () => unexpected("TicketIndex.countAssignedByStatus"),
-  assignedPerProject: () => unexpected("TicketIndex.assignedPerProject"),
   projectFor: () => unexpected("TicketIndex.projectFor"),
   list: () => unexpected("TicketIndex.list"),
   detailMeta: () => unexpected("TicketIndex.detailMeta"),
@@ -100,7 +96,6 @@ const FakeTicketIndex = Layer.succeed(TicketIndex.TicketIndex, {
   topRank: () => unexpected("TicketIndex.topRank"),
   rankGap: () => unexpected("TicketIndex.rankGap"),
   count: () => unexpected("TicketIndex.count"),
-  listIds: () => unexpected("TicketIndex.listIds"),
   sprintTickets: () => unexpected("TicketIndex.sprintTickets"),
   existingIds: () => unexpected("TicketIndex.existingIds"),
   mentionableIds: () => unexpected("TicketIndex.mentionableIds"),
@@ -111,11 +106,9 @@ const FakeTicketIndex = Layer.succeed(TicketIndex.TicketIndex, {
   tagUsageCounts: () => unexpected("TicketIndex.tagUsageCounts"),
   findTicketIdsByTag: () => unexpected("TicketIndex.findTicketIdsByTag"),
   findTicketIdsByStatus: () => unexpected("TicketIndex.findTicketIdsByStatus"),
-  upsertTicket: () => unexpected("TicketIndex.upsertTicket"),
   relationsOf: () => Effect.succeed(EMPTY_TICKET_RELATIONS),
   relationsOfMany: () => Effect.succeed(new Map()),
-  relationEdges: () => Effect.succeed([]),
-  deleteTicket: () => unexpected("TicketIndex.deleteTicket")
+  relationEdges: () => Effect.succeed([])
 } satisfies TicketIndex.TicketIndex["Service"])
 
 const FakeTicketBranchIndex = Layer.succeed(
