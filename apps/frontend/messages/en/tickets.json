@@ -116,6 +116,22 @@
     }
   ],
   "tickets_assignees_row_unassigned_aria_label": "Unassigned. Click to assign.",
+  "tickets_card_change_assigned": "Assigned",
+  "tickets_card_change_checked": "Checked off",
+  "tickets_card_change_checked_count": "{count} tasks",
+  "tickets_card_change_cleared": "Cleared the {field}",
+  "tickets_card_change_description": "Edited the description",
+  "tickets_card_change_flagged": "Flagged the ticket",
+  "tickets_card_change_more": "and {count} more",
+  "tickets_card_change_position": "Reordered the ticket",
+  "tickets_card_change_progress": "{done} of {total} done",
+  "tickets_card_change_set": "Set {field} to",
+  "tickets_card_change_sprint_added": "Moved to a sprint",
+  "tickets_card_change_sprint_removed": "Removed from its sprint",
+  "tickets_card_change_status": "Moved to",
+  "tickets_card_change_title": "Renamed the ticket",
+  "tickets_card_change_unassigned": "Unassigned",
+  "tickets_card_change_unflagged": "Removed the flag",
   "tickets_card_count": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
@@ -126,6 +142,12 @@
       }
     }
   ],
+  "tickets_card_created_in": "Created in",
+  "tickets_card_field_assignees": "assignees",
+  "tickets_card_field_blockers": "blockers",
+  "tickets_card_field_parent": "parent",
+  "tickets_card_field_related": "related tickets",
+  "tickets_card_field_tags": "tags",
   "tickets_card_list_empty": "No tickets found",
   "tickets_card_list_next_page": "More tickets on the next page",
   "tickets_card_open": "Open in ProjectProject",

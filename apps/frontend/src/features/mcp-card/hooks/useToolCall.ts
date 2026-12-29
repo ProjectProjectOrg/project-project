@@ -36,8 +36,10 @@ const Scope = Schema.Struct({
 export type Scope = typeof Scope.Type
 
 const decodeToolInput = Schema.decodeUnknownOption(
-  Schema.Struct({ arguments: Scope })
+  Schema.Struct({ arguments: Schema.Unknown })
 )
+
+const decodeScope = Schema.decodeUnknownOption(Scope)
 
 const HOST_FONTS = ["--font-sans", "--font-mono"] as const
 
@@ -71,15 +73,24 @@ const reportSize = () => {
 }
 
 export type ToolCall = Readonly<{
+  args: unknown
   scope: Scope | null
   result: ToolResult | null
 }>
 
 export const useToolCall = () => {
-  const [call, setCall] = useState<ToolCall>({ scope: null, result: null })
+  const [call, setCall] = useState<ToolCall>({
+    args: null,
+    scope: null,
+    result: null
+  })
   useEffect(() => {
     onNotification("ui/notifications/tool-input", decodeToolInput, (input) =>
-      setCall((current) => ({ ...current, scope: input.arguments }))
+      setCall((current) => ({
+        ...current,
+        args: input.arguments,
+        scope: Option.getOrNull(decodeScope(input.arguments))
+      }))
     )
     onNotification("ui/notifications/tool-result", decodeToolResult, (result) =>
       setCall((current) => ({ ...current, result }))
