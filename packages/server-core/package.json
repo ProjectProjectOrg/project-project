@@ -21,7 +21,7 @@
     "@pp/shared": "workspace:*",
     "@y/protocols": "1.0.6-rc.1",
     "@y/y": "14.0.0-rc.29",
-    "drizzle-orm": "1.0.0-rc.5",
+    "drizzle-orm": "1.0.0-rc.6",
     "effect": "4.2.1",
     "fractional-indexing": "^3.2.0",
     "gray-matter": "^4.0.3",

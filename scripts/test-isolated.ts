@@ -76,8 +76,9 @@ const compileMessagesIfStale = async () => {
 }
 
 if (process.env.CI !== "true") await compileMessagesIfStale()
-const workers = Math.max(1, navigator.hardwareConcurrency - 1)
 const ciAdmin = process.env.PROJECTPROJECT_TEST_ADMIN_URL
+const threads = navigator.hardwareConcurrency
+const workers = Math.max(1, ciAdmin ? threads - 1 : Math.floor(threads / 2))
 
 const args = process.argv.slice(2)
 const shardArg = args.find((arg) => arg.startsWith("--shard="))

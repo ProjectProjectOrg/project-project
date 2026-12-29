@@ -41,7 +41,7 @@
     "@pp/shared": "workspace:*",
     "better-auth": "1.7.17",
     "better-call": "1.4.5",
-    "drizzle-orm": "1.0.0-rc.5",
+    "drizzle-orm": "1.0.0-rc.6",
     "effect": "4.2.1",
     "gray-matter": "^4.0.3",
     "pg": "^8.20.0",

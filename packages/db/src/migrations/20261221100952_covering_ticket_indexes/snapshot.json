@@ -1,6 +1,6 @@
 {
   "type": "diff",
-  "version": "9",
+  "version": "10",
   "dialect": "postgres",
   "id": "e50ef6c3-ee06-4b45-a986-890ae457eb51",
   "prevIds": [
@@ -128,7 +128,6 @@
         "where": "\"archived_at\" is null and \"parent\" is not null",
         "with": "",
         "method": "btree",
-        "concurrently": false,
         "entityType": "indexes"
       }
     },
@@ -180,7 +179,6 @@
         "where": "\"archived_at\" is null and \"sprint_id\" is not null",
         "with": "",
         "method": "btree",
-        "concurrently": false,
         "entityType": "indexes"
       }
     },
