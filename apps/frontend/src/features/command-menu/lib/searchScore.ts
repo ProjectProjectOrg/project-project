@@ -1,3 +1,5 @@
+import { foldText } from "@pp/shared"
+
 export type Searchable = Readonly<{
   label: string
   parent?: ReadonlyArray<string>
@@ -89,18 +91,18 @@ const wordScore = (item: Searchable, label: string, word: string) =>
     ...[...(item.parent ?? []), item.prefix].map((text) =>
       text === undefined
         ? null
-        : textScore(text.toLowerCase(), word, { start: 40, contains: 20 })
+        : textScore(foldText(text), word, { start: 40, contains: 20 })
     ),
     ...(item.keywords ?? []).map((keyword) =>
-      textScore(keyword.toLowerCase(), word, { start: 15, contains: 10 })
+      textScore(foldText(keyword), word, { start: 15, contains: 10 })
     )
   ]) ?? fuzzyScore(label, word)
 
 export const scoreSearch = (item: Searchable, query: string) => {
-  const needle = query.trim().toLowerCase()
+  const needle = foldText(query.trim())
   const words = needle.split(/\s+/).filter(Boolean)
   if (words.length === 0) return null
-  const label = item.label.toLowerCase()
+  const label = foldText(item.label)
   const scores = words.map((word) => wordScore(item, label, word))
   if (scores.some((score) => score === null)) return null
   const bonus = label === needle ? 100 : label.startsWith(needle) ? 50 : 0

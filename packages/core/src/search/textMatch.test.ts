@@ -73,6 +73,19 @@ describe("matchText", () => {
     expect(match("header", "Header polish")?.where).toBe("title")
   })
 
+  it.each([
+    ["creme", "Order the crème brûlée"],
+    ["crème", "Order the creme brulee"],
+    ["crème", "Order the cre\u0300me"],
+    ["doesn't", "It doesn’t load"]
+  ])("ignores accents and curly apostrophes: %s in %s", (query, body) => {
+    const result = matchText({ title: "", body }, searchWords(query))
+    expect(result).toMatchObject({ where: "description" })
+    if (result?.where !== "description") return
+    const [[from, to]] = result.snippet.ranges
+    expect(result.snippet.text.slice(from, to)).toHaveLength(query.length)
+  })
+
   it("matches words only from their start", () => {
     expect(match("licker")).toBeNull()
     expect(match("flick")).not.toBeNull()
@@ -221,7 +234,12 @@ describe("rawTextFilter", () => {
     [file("Comments", body), "@wouter"],
     [file("Comments", body), "flickers cold"],
     [file("Kelvin", "\u212Aey points"), "key"],
+    [file("Angstrom", "\u212Bngstrom"), "angstrom"],
     [file("Accents", "Café **crème**"), "crème"],
+    [file("Accents", "Café **crème**"), "cafe creme"],
+    [file("Accents", "Cafe\u0301 cr**è**me"), "café creme"],
+    [file("Crème brûlée", "Body"), "brulee"],
+    [file("Apostrophe", "It doesn’t load"), "doesn't"],
     [file("Snake", "Call `snake_case` here"), "snake_case"],
     [file("Code link", "`[a](bc)d`"), "bc"],
     [file("Code link", "`[x](y`z)"), "yz"],
