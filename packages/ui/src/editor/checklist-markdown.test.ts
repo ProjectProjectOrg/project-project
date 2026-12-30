@@ -121,7 +121,7 @@ describe("typing a task marker into a bullet", () => {
     expect(listTypes(editor)).toEqual(["check", "bullet"])
     expect(
       editor.read(() =>
-        $getRoot().getChildren().filter($isListNode)[0].getTextContent()
+        $getRoot().getChildren().find($isListNode)?.getTextContent()
       )
     ).toContain("child")
     expect(markdownOf(editor)).toBe("- [ ] a\n  - child\n- b")

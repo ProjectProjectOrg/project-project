@@ -15,6 +15,7 @@ import {
   type TicketPatch
 } from "./ticketPatch"
 
+const groupId = Schema.decodeUnknownSync(GroupId)
 const tagName = Schema.decodeUnknownSync(TagName)
 const created = isoDate("2026-04-01T00:00:00.000Z")
 const now = isoDate("2026-04-02T00:00:00.000Z")
@@ -283,12 +284,11 @@ describe("batchChangeOf", () => {
 })
 
 describe("breaksEpicSprintRule", () => {
-  const sprintId = Schema.decodeUnknownSync(GroupId)
   const sprints = new Map(
     [
-      { id: sprintId("G-1"), kind: "sprint" as const, completedAt: null },
-      { id: sprintId("G-2"), kind: "sprint" as const, completedAt: null },
-      { id: sprintId("G-3"), kind: "sprint" as const, completedAt: created }
+      { id: groupId("G-1"), kind: "sprint" as const, completedAt: null },
+      { id: groupId("G-2"), kind: "sprint" as const, completedAt: null },
+      { id: groupId("G-3"), kind: "sprint" as const, completedAt: created }
     ].map((sprint) => [sprint.id, sprint])
   )
   const inSprint = (
@@ -296,7 +296,7 @@ describe("breaksEpicSprintRule", () => {
     id: string | undefined
   ) => ({
     ...document,
-    sprint: id === undefined ? undefined : sprintId(id)
+    sprint: id === undefined ? undefined : groupId(id)
   })
   const ticket = existing
   const epic = { ...existing, type: TypeKey.make("epic") }
@@ -504,7 +504,7 @@ describe("rebaseTicketPatch", () => {
   it("keeps a sprint set in the meantime when the patch leaves it alone", () => {
     const current = {
       ...existing,
-      sprint: Schema.decodeUnknownSync(GroupId)("G-2")
+      sprint: groupId("G-2")
     }
     expect(rebaseTicketPatch(existing, next, current).sprint).toBe("G-2")
   })
@@ -527,7 +527,7 @@ describe("rebaseTicketPatch", () => {
   it("leaves the editor stamp alone when the patch didn't bump it", () => {
     const moved = {
       ...existing,
-      sprint: Schema.decodeUnknownSync(GroupId)("G-1")
+      sprint: groupId("G-1")
     }
     const current = { ...existing, updatedAt: later, updatedBy: "user-3" }
     expect(rebaseTicketPatch(existing, moved, current)).toEqual({

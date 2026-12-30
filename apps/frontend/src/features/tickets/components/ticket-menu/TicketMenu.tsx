@@ -127,12 +127,12 @@ export type TicketMenuProps = Readonly<{
 
 type Flow = "archive" | "template" | "flag" | `related:${RelatedKind}` | null
 
-const RELATED_FLOWS: Readonly<Record<string, RelatedKind>> = {
-  "related:subTicket": "subTicket",
-  "related:blocking": "blocking",
-  "related:blockedBy": "blockedBy",
-  "related:related": "related"
-}
+const RELATED_KINDS = [
+  "subTicket",
+  "blocking",
+  "blockedBy",
+  "related"
+] as const satisfies ReadonlyArray<RelatedKind>
 
 type ContextTarget = Readonly<{
   "data-popup-open"?: string
@@ -590,7 +590,7 @@ function TicketMenuFlowPopovers({
   const project = { orgSlug, slug }
   const popupAnchor = anchor ?? undefined
   const forget = useForgetTicket(selectionKey(slug, ticket.id))
-  const relatedKind = flow === null ? undefined : RELATED_FLOWS[flow]
+  const relatedKind = RELATED_KINDS.find((kind) => flow === `related:${kind}`)
 
   const archiveAndClose = async (input: ArchiveTicketInput) => {
     if (remove || many) {

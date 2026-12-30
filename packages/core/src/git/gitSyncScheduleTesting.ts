@@ -1,5 +1,6 @@
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Predicate from "effect/Predicate"
 
 import {
   InstallationLimits,
@@ -85,7 +86,7 @@ export const installationLimitsTestLayer = (
   Layer.succeed(InstallationLimits, {
     background: (installationIds) =>
       Effect.succeed(
-        typeof budget === "function" ? budget(installationIds) : budget
+        Predicate.isFunction(budget) ? budget(installationIds) : budget
       ),
     webhooksArriving: () => Effect.succeed(webhooksArriving)
   })

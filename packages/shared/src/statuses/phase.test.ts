@@ -39,8 +39,8 @@ describe("finishedStatusSlugs", () => {
 describe("compareStatuses", () => {
   it("orders by phase, then by key within the phase", () => {
     expect(
-      [...statuses]
-        .reverse()
+      statuses
+        .toReversed()
         .toSorted(compareStatuses)
         .map((s) => s.slug)
     ).toEqual(["todo", "in_progress", "wont_do", "done"])

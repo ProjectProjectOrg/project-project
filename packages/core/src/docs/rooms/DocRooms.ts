@@ -64,7 +64,9 @@ export class DocRoomEditor extends Context.Service<
 >()("@pp/core/docs/rooms/DocRooms/DocRoomEditor") {}
 
 const decodeClientControl = Schema.decodeUnknownOption(DocRoomClientControl)
-const decodeHandshake = Schema.decodeUnknownOption(DocRoomHandshake)
+const decodeHandshake = Schema.decodeUnknownOption(
+  Schema.NullOr(DocRoomHandshake)
+)
 const encodeServerControl = Schema.encodeSync(DocRoomServerControl)
 
 type ServerControl = typeof DocRoomServerControl.Type
@@ -90,6 +92,8 @@ type Session = {
   syncs: number
   presenceClient: number | null
 }
+
+type UpdateOrigin = Session | string | null
 
 type Room = {
   readonly key: string
@@ -245,7 +249,7 @@ const make = Effect.gen(function* () {
     Y.applyUpdate(room.doc, update, author)
   })
 
-  const broadcast = (room: Room, data: Uint8Array, except: unknown) => {
+  const broadcast = (room: Room, data: Uint8Array, except: UpdateOrigin) => {
     for (const session of room.sessions)
       if (session.phase === "admitted" && session !== except)
         session.connection.send(data)
@@ -532,7 +536,7 @@ const make = Effect.gen(function* () {
           closed: false
         }
         room.awareness.setLocalState(null)
-        doc.on("update", (update: Uint8Array, origin: unknown) => {
+        doc.on("update", (update: Uint8Array, origin: UpdateOrigin) => {
           broadcast(
             room,
             frame(DocRoomFrame.sync, (encoder) =>
@@ -552,7 +556,7 @@ const make = Effect.gen(function* () {
               updated: number[]
               removed: number[]
             }>,
-            origin: unknown
+            origin: UpdateOrigin
           ) => {
             const clients = [
               ...changes.added,
@@ -623,10 +627,12 @@ const make = Effect.gen(function* () {
       )
   }
 
-  const handshake = (room: Room, session: Session, handshake: unknown) => {
-    const decoded =
-      handshake === null ? Option.some(null) : decodeHandshake(handshake)
-    const verdict = Option.match(decoded, {
+  const handshake = (
+    room: Room,
+    session: Session,
+    offered: Option.Option<typeof DocRoomHandshake.Type | null>
+  ) => {
+    const verdict = Option.match(offered, {
       onNone: () => "refuse-layout" as const,
       onSome: (client) =>
         checkYSession(
@@ -752,7 +758,7 @@ const make = Effect.gen(function* () {
         if (Option.isNone(message)) return Effect.void
         if (message.value.type === "handshake") {
           if (session.phase !== "admitted")
-            handshake(room, session, message.value.handshake)
+            handshake(room, session, decodeHandshake(message.value.handshake))
           return Effect.void
         }
         if (session.phase !== "stale" || !session.member.canWrite)

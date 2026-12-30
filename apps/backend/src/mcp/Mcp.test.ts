@@ -26,6 +26,7 @@ import * as DateTime from "effect/DateTime"
 import { HttpRouter } from "effect/http"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
 import { Pool } from "pg"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
@@ -228,7 +229,7 @@ describe.skipIf(!databaseUrl)("MCP endpoint", () => {
     server = createServer()
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
     const address = server.address()
-    if (!address || typeof address === "string")
+    if (!address || Predicate.isString(address))
       throw new Error("Missing test server address")
     baseUrl = `http://127.0.0.1:${address.port}`
     resource = `${baseUrl}/mcp`

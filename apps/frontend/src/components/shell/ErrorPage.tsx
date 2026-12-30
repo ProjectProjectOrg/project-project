@@ -72,13 +72,13 @@ export function ErrorPage({
   )
 }
 
-function detailMessage(error: unknown) {
-  if (!error) return null
-  if (Predicate.isObject(error) && "_tag" in error) return errorMessage(error)
-  if (error instanceof Error) return error.message
-  if (typeof error === "string") return error
+function detailMessage(cause: unknown) {
+  if (!cause) return null
+  if (Predicate.isObject(cause) && "_tag" in cause) return errorMessage(cause)
+  if (cause instanceof Error) return cause.message
+  if (Predicate.isString(cause)) return cause
   try {
-    return JSON.stringify(error)
+    return JSON.stringify(cause)
   } catch {
     return null
   }

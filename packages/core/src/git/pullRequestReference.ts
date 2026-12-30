@@ -81,8 +81,10 @@ export const pullRequestTicketPicks = (
       ...pick,
       closes: closingIds.has(pick.ticketId)
     })),
-    ...[...closingIds]
-      .filter((id) => !owner.some((pick) => pick.ticketId === id))
-      .map((ticketId) => ({ source: "body" as const, ticketId, closes: true }))
+    ...[...closingIds].flatMap((ticketId) =>
+      owner.some((pick) => pick.ticketId === ticketId)
+        ? []
+        : [{ source: "body" as const, ticketId, closes: true }]
+    )
   ]
 }

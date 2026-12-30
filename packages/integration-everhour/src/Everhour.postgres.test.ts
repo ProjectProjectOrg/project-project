@@ -8,13 +8,15 @@ import { DbLive, PgLive } from "@pp/db"
 import {
   EverhourError,
   EverhourProjectAccessDenied,
-  ProjectScope
+  ProjectScope,
+  TicketId
 } from "@pp/shared"
 import * as DateTime from "effect/DateTime"
 import type * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import pg from "pg"
+import * as Schema from "effect/Schema"
+import { Client } from "pg"
 import { describe, expect } from "vitest"
 
 import { EverhourApiKeys } from "./ApiKeys"
@@ -24,7 +26,6 @@ import { EverhourHost } from "./Host"
 import * as Integrations from "./Integrations"
 import * as TimeTracking from "./TimeTracking"
 
-const { Client } = pg
 const databaseUrl = process.env.PROJECTPROJECT_TEST_DATABASE_URL
 if (databaseUrl) {
   const url = new URL(databaseUrl)
@@ -37,7 +38,7 @@ if (databaseUrl) {
   process.env.DATABASE_URL = databaseUrl
 }
 
-const withClient = <A>(use: (client: pg.Client) => Promise<A>) =>
+const withClient = <A>(use: (client: Client) => Promise<A>) =>
   Effect.tryPromise(async () => {
     const client = new Client({ connectionString: databaseUrl })
     await client.connect()
@@ -211,7 +212,7 @@ const seed = Effect.gen(function* () {
         fixture.linkId,
         fixture.projectId,
         fixture.organizationId,
-        integration.rows[0]!.id
+        integration.rows[0].id
       ]
     )
     await client.query(
@@ -292,28 +293,42 @@ const scopeFor = (fixture: Fixture, userId: string) =>
     organizationId: fixture.organizationId,
     orgSlug: fixture.orgSlug,
     projectId: fixture.projectId,
-    slug: fixture.slug
-  }) as ProjectScope["Service"]
+    slug: fixture.slug,
+    orgRole: "member",
+    role: null,
+    permissions: { grants: {}, can: () => false }
+  }) satisfies ProjectScope["Service"]
 
 const as =
   (fixture: Fixture, userId: string) =>
   <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     effect.pipe(Effect.provideService(ProjectScope, scopeFor(fixture, userId)))
 
+const decodeTicketId = Schema.decodeSync(TicketId)
+
 const logTime = (ticketId: string, seconds: number) =>
   Effect.flatMap(TimeTracking.EverhourTimeTracking, (time) =>
     time.logTime({
-      ticketId,
+      ticketId: decodeTicketId(ticketId),
       workTypeKey: "development",
       seconds,
       date: "2026-10-23"
-    } as never)
+    })
   )
 
 const ticketSeconds = (ticketId: string) =>
   Effect.flatMap(TimeTracking.EverhourTimeTracking, (time) =>
     time.ticketTimeSummary(ticketId)
   ).pipe(Effect.map((summary) => summary.totalSeconds))
+
+const logged = (project: Fixture) =>
+  Effect.gen(function* () {
+    const developer = as(project, project.developer)
+    yield* developer(logTime("T-1", 600))
+    return yield* developer(ticketSeconds("T-1"))
+  }).pipe(
+    Effect.provide(servicesLayer(project, fakeEverhour([project.developer])))
+  )
 
 const sprintTime = (groupId: string) =>
   Effect.flatMap(TimeTracking.EverhourTimeTracking, (time) =>
@@ -441,7 +456,7 @@ describe.skipIf(!databaseUrl)("Everhour time tracking", () => {
         const [recordId] = yield* recordFor(fixture)
         const time = yield* TimeTracking.EverhourTimeTracking
         yield* time.applyWebhookTimeEvent(fixture.linkId, {
-          id: recordId!,
+          id: recordId,
           taskId: "ev:task-dev",
           userId: fixture.developer,
           seconds: 0,
@@ -469,7 +484,7 @@ describe.skipIf(!databaseUrl)("Everhour time tracking", () => {
         yield* startedTimer(fixture)
         const time = yield* TimeTracking.EverhourTimeTracking
         const forged = {
-          id: recordId!,
+          id: recordId,
           taskId: "ev:other",
           userId: fixture.developer,
           seconds: 9000,
@@ -509,7 +524,7 @@ describe.skipIf(!databaseUrl)("Everhour time tracking", () => {
           yield* startedTimer(fixture)
           const time = yield* TimeTracking.EverhourTimeTracking
           const reported = {
-            id: recordId!,
+            id: recordId,
             taskId: "ev:task-dev",
             userId: fixture.developer,
             seconds: 600,
@@ -629,16 +644,6 @@ describe.skipIf(!databaseUrl)("Everhour time tracking", () => {
     Effect.gen(function* () {
       const fixture = yield* seed
       const other = yield* seed
-      const logged = (project: Fixture) =>
-        Effect.gen(function* () {
-          const developer = as(project, project.developer)
-          yield* developer(logTime("T-1", 600))
-          return yield* developer(ticketSeconds("T-1"))
-        }).pipe(
-          Effect.provide(
-            servicesLayer(project, fakeEverhour([project.developer]))
-          )
-        )
       expect(yield* logged(other)).toBe(600)
       expect(yield* logged(fixture)).toBe(600)
     }).pipe(Effect.scoped)
@@ -656,7 +661,7 @@ describe.skipIf(!databaseUrl)("Everhour time tracking", () => {
           const [recordId] = yield* recordFor(fixture)
           const time = yield* TimeTracking.EverhourTimeTracking
           yield* time.applyWebhookTimeEvent(fixture.linkId, {
-            id: recordId!,
+            id: recordId,
             taskId: "ev:task-dev",
             userId: fixture.developer,
             seconds: 1800,
@@ -684,7 +689,7 @@ describe.skipIf(!databaseUrl)("Everhour time tracking", () => {
           const [recordId] = yield* recordFor(fixture)
           const time = yield* TimeTracking.EverhourTimeTracking
           yield* time.applyWebhookTimeEvent(fixture.linkId, {
-            id: recordId!,
+            id: recordId,
             taskId: "ev:task-dev",
             userId: fixture.developer,
             seconds: 900,
@@ -736,8 +741,8 @@ describe.skipIf(!databaseUrl)("Everhour time tracking", () => {
         ],
         { concurrency: "unbounded" }
       ).pipe(Effect.provide(servicesLayer(fixture, everhour)))
-      expect([...everhour.project.users].sort()).toEqual(
-        [fixture.manager, fixture.developer, fixture.newcomer].sort()
+      expect(everhour.project.users.toSorted()).toEqual(
+        [fixture.manager, fixture.developer, fixture.newcomer].toSorted()
       )
     }).pipe(Effect.scoped)
   )
@@ -841,7 +846,7 @@ const syncState = (fixture: Fixture) =>
          where project_integration_link_id = $1`,
       [fixture.linkId]
     )
-  ).pipe(Effect.map((result) => result.rows[0]!))
+  ).pipe(Effect.map((result) => result.rows[0]))
 
 const requestSync = (fixture: Fixture) =>
   withClient((client) =>

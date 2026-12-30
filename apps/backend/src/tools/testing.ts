@@ -9,17 +9,17 @@ import { ToolCaller } from "./ToolCaller"
 
 const decodeFailure = Schema.decodeUnknownEffect(ToolFailure)
 
-export const callTool = <A, I>(
+export const callTool = <A>(
   name: ToolName,
   input: Readonly<Record<string, Schema.Json>>,
   caller: User,
-  success: Schema.Codec<A, I>
+  decode: ReturnType<typeof Schema.decodeUnknownEffect<Schema.Decoder<A>>>
 ) =>
   Effect.flatMap(Tools, (toolkit) => invokeTool(toolkit, name, input)).pipe(
     Effect.flatMap((result) =>
       result.isFailure
         ? Effect.flatMap(decodeFailure(result.encoded), Effect.fail)
-        : Schema.decodeUnknownEffect(success)(result.encoded)
+        : decode(result.encoded)
     ),
     Effect.catchTags({ SchemaError: Effect.die, ToolInputInvalid: Effect.die }),
     Effect.provide(ToolHandlersLive),

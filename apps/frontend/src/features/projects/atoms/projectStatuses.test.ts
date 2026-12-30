@@ -38,12 +38,13 @@ const makeStatus = (slug: StatusSlug, orderKey: string) =>
     createdAt: "2026-01-01T00:00:00.000Z"
   })
 
+const list = (statuses: ReadonlyArray<ProjectStatus>) =>
+  Promise.resolve(Response.json(encode(statuses)))
+
 describe("dispatchStatusReorders", () => {
   it("reorders immediately and settles the mutation", async () => {
     const reviewStatus = makeStatus(review, "a")
     const qaStatus = makeStatus(qa, "b")
-    const list = (statuses: ReadonlyArray<ProjectStatus>) =>
-      Promise.resolve(Response.json(encode(statuses)))
     let served = [reviewStatus, qaStatus]
     fetchStub.set(() => list(served))
     const registry = AtomRegistry.make()

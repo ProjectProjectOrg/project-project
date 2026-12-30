@@ -1,3 +1,4 @@
+// oxlint-disable-next-line import/no-unassigned-import -- registers the custom element Scritto animates
 import "@scritto/react"
 import type { Scritto as ScrittoElement } from "@scritto/react"
 import { AnimatePresence, m as motion, useReducedMotion } from "motion/react"
@@ -256,14 +257,14 @@ function LiveText({
   const started = useRef(false)
   useLayoutEffect(() => {
     const element = ref.current
-    if (!isScritto(element)) return
+    if (!isScritto(element)) return undefined
     element.setOptions({ transition: { duration, easing: EASING } })
     if (!started.current) {
       started.current = true
       element.update(from, false)
     }
     element.update(value, animate)
-    if (onSettled === undefined) return
+    if (onSettled === undefined) return undefined
     let cancelled = false
     const frame = window.requestAnimationFrame(() => {
       const animations = [

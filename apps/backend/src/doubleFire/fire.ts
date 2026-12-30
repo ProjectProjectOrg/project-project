@@ -1,3 +1,5 @@
+import * as Predicate from "effect/Predicate"
+
 import type { App, Call, Reply } from "./harness"
 import { createWorld, type World } from "./world"
 
@@ -65,11 +67,12 @@ const observe = async (
 ) => {
   const world = await createWorld(app)
   const target = await prepare(world)
-  if (typeof target !== "function") await app.cookieOf(target.as ?? world.owner)
+  if (!Predicate.isFunction(target))
+    await app.cookieOf(target.as ?? world.owner)
   const before = await app.snapshot()
   const replies = await Promise.all(
     copies.map((copy) =>
-      typeof target === "function"
+      Predicate.isFunction(target)
         ? target(copy)
         : app.send({ as: world.owner, ...target })
     )
@@ -87,18 +90,19 @@ const observe = async (
   }
 }
 
+const normalizeReply = ({ status, text, location }: Reply) => ({
+  status,
+  text: normalize(text),
+  location: location === null ? null : normalize(location)
+})
+
 export const doubleFire = async (app: App, prepare: Case) => {
   const once = await observe(app, prepare, [0])
   const twice = await observe(app, prepare, [0, 1])
   const [single] = once.replies
-  const reply = ({ status, text, location }: Reply) => ({
-    status,
-    text: normalize(text),
-    location: location === null ? null : normalize(location)
-  })
   return {
-    single: reply(single),
-    replies: twice.replies.map(reply),
+    single: normalizeReply(single),
+    replies: twice.replies.map(normalizeReply),
     changed: once.delta.length > 0,
     extra: subtract(twice.delta, once.delta),
     missing: subtract(once.delta, twice.delta)

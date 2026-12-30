@@ -103,12 +103,13 @@ export const keepsPhases = (
 export type StatusReorderUpdate = Readonly<{ statusSlug: StatusSlug }> &
   ReorderStatusInput
 
+const fits = (key: string, last: string | null) => last === null || key > last
+
 export const boardReorders = (
   order: ReadonlyArray<StatusSlug>,
   statuses: ReadonlyArray<ProjectStatus>
 ) => {
   const bySlug = new Map(statuses.map((s) => [s.slug, s]))
-  const fits = (key: string, last: string | null) => last === null || key > last
   const updates: Array<StatusReorderUpdate> = []
   for (const phase of STATUS_PHASES) {
     const segment = order.flatMap((slug) => {

@@ -4,6 +4,7 @@ import {
   normalizeLineEndings,
   parseAttachmentUrl
 } from "@pp/shared"
+import * as Predicate from "effect/Predicate"
 import { Children, isValidElement, type ReactNode } from "react"
 
 // Text helpers for read-only Markdown: link references, empty task items, and reading a link's children.
@@ -17,7 +18,7 @@ export const allowMentionUrls = (url: string) => {
 export const attachmentLabel: (children: ReactNode) => string = (children) =>
   Children.toArray(children)
     .map((child) => {
-      if (typeof child === "string" || typeof child === "number")
+      if (Predicate.isString(child) || Predicate.isNumber(child))
         return String(child)
       if (isValidElement<{ children?: ReactNode }>(child))
         return attachmentLabel(child.props.children)
@@ -34,7 +35,7 @@ export const containsImage: (children: ReactNode) => boolean = (children) =>
 
 export const plainText = (children: ReactNode) => {
   const parts = Children.toArray(children)
-  return parts.every((part) => typeof part === "string") ? parts.join("") : null
+  return parts.every(Predicate.isString) ? parts.join("") : null
 }
 
 export const LINK_REFERENCE_DEFINITION = /^ {0,3}\[[^\]]+\]:[ \t]*\S/

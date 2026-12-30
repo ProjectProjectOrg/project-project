@@ -75,4 +75,5 @@ export const validateHierarchy = (
           : "ticket_has_sub_tickets"
       })
     }
+    return undefined
   })

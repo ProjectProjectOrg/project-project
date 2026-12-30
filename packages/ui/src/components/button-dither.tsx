@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useRef } from "react"
+
+import { useThemeChange } from "../hooks/useThemeChange"
 
 export type DitherDirection = "r" | "l" | "t" | "b" | "tr" | "tl" | "br" | "bl"
 
@@ -119,19 +121,19 @@ function parseColorToRgb(value: string) {
   return { r: data[0], g: data[1], b: data[2] }
 }
 
-function useThemeRevision() {
-  const [rev, setRev] = useState(0)
-  useEffect(() => {
-    if (typeof window === "undefined") return
-    const observer = new MutationObserver(() => setRev((r) => r + 1))
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["class", "data-theme", "style"]
-    })
-    return () => observer.disconnect()
-  }, [])
-  return rev
+function readRgb(from: string, to: string) {
+  return {
+    fromRgb: parseColorToRgb(resolveColor(from)),
+    toRgb: parseColorToRgb(resolveColor(to))
+  }
 }
+
+type DitherLook = Readonly<
+  ReturnType<typeof readRgb> & {
+    direction: DitherDirection
+    matrix: DitherMatrix
+  }
+>
 
 function lerp(a: number, b: number, t: number) {
   return a + (b - a) * t
@@ -200,7 +202,6 @@ export function DitherBackdrop({
   shape = "inherit"
 }: DitherBackdropProps) {
   const wrapRef = useRef<HTMLSpanElement | null>(null)
-  const themeRevision = useThemeRevision()
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const sizeRef = useRef<{ w: number; h: number }>({ w: 0, h: 0 })
   const stopsRef = useRef<DitherStops>(stops)
@@ -209,31 +210,12 @@ export function DitherBackdrop({
   const animFromRef = useRef<DitherStops>(stops)
   const animToRef = useRef<DitherStops>(stops)
 
-  const colors = useMemo(() => {
-    const fromRgb = parseColorToRgb(resolveColor(from))
-    const toRgb = parseColorToRgb(resolveColor(to))
-    return { fromRgb, toRgb }
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- themeRevision is the signal to re-resolve CSS vars
-  }, [from, to, themeRevision])
+  const lookRef = useRef<DitherLook | null>(null)
 
-  const colorsRef = useRef(colors)
-  useEffect(() => {
-    colorsRef.current = colors
-  }, [colors])
-
-  const directionRef = useRef(direction)
-  useEffect(() => {
-    directionRef.current = direction
-  }, [direction])
-
-  const matrixRef = useRef(matrix)
-  useEffect(() => {
-    matrixRef.current = matrix
-  }, [matrix])
-
-  const paint = (currentStops: DitherStops) => {
+  const paint = useCallback((currentStops: DitherStops) => {
     const canvas = canvasRef.current
-    if (!canvas) return
+    const look = lookRef.current
+    if (!canvas || !look) return
     const ctx = canvas.getContext("2d")
     if (!ctx) return
     const { w, h } = sizeRef.current
@@ -241,18 +223,27 @@ export function DitherBackdrop({
       ctx,
       w,
       h,
-      colorsRef.current.fromRgb,
-      colorsRef.current.toRgb,
-      directionRef.current,
+      look.fromRgb,
+      look.toRgb,
+      look.direction,
       currentStops,
-      matrixRef.current
+      look.matrix
     )
-  }
+  }, [])
+
+  useEffect(() => {
+    lookRef.current = { ...readRgb(from, to), direction, matrix }
+    paint(stopsRef.current)
+  }, [from, to, direction, matrix, paint])
+  useThemeChange(() => {
+    lookRef.current = { ...readRgb(from, to), direction, matrix }
+    paint(stopsRef.current)
+  })
 
   useEffect(() => {
     const wrap = wrapRef.current
     const canvas = canvasRef.current
-    if (!wrap || !canvas) return
+    if (!wrap || !canvas) return undefined
 
     const resize = () => {
       const rect = wrap.getBoundingClientRect()
@@ -269,25 +260,26 @@ export function DitherBackdrop({
     const ro = new ResizeObserver(resize)
     ro.observe(wrap)
     return () => ro.disconnect()
-  }, [pixelSize])
-
-  useEffect(() => {
-    paint(stopsRef.current)
-  }, [colors, direction, matrix, pixelSize])
+  }, [pixelSize, paint])
 
   const stops0 = stops[0]
   const stops1 = stops[1]
   const hoverStops0 = hoverStops?.[0]
   const hoverStops1 = hoverStops?.[1]
   useEffect(() => {
-    const target: DitherStops = hover && hoverStops ? hoverStops : stops
+    const hoverTarget: DitherStops | null =
+      hoverStops0 === undefined || hoverStops1 === undefined
+        ? null
+        : [hoverStops0, hoverStops1]
+    const target: DitherStops =
+      hover && hoverTarget ? hoverTarget : [stops0, stops1]
     const reduceMotion =
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-    if (!hoverStops || reduceMotion) {
+    if (!hoverTarget || reduceMotion) {
       stopsRef.current = target
       paint(target)
-      return
+      return undefined
     }
     animFromRef.current = [stopsRef.current[0], stopsRef.current[1]]
     animToRef.current = target
@@ -316,8 +308,7 @@ export function DitherBackdrop({
         rafRef.current = null
       }
     }
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- track stops/hoverStops by element to avoid array-identity churn
-  }, [hover, hoverStops0, hoverStops1, stops0, stops1, hoverDuration])
+  }, [hover, hoverStops0, hoverStops1, stops0, stops1, hoverDuration, paint])
 
   const fallbackCss = cssGradient(from, to, direction, stops)
 

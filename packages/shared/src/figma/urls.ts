@@ -15,13 +15,13 @@ const DENSITY_PARAM = "pp-density"
 
 const FILE_KEY_PATTERN = /^[A-Za-z0-9]{10,64}$/
 
-const SEGMENT_KINDS: Record<string, FigmaKind> = {
-  design: "design",
-  board: "board",
-  slides: "slides",
-  proto: "proto",
-  file: "design"
-}
+const SEGMENT_KINDS = new Map<string, FigmaKind>([
+  ["design", "design"],
+  ["board", "board"],
+  ["slides", "slides"],
+  ["proto", "proto"],
+  ["file", "design"]
+])
 
 const isFigmaHost = (host: string) => {
   const lower = host.toLowerCase()
@@ -53,7 +53,7 @@ export const parseFigmaUrl = (url: string) => {
   const [segment, fileKey, slug] = segments
   if (segment === undefined || fileKey === undefined) return null
 
-  const kind = SEGMENT_KINDS[segment]
+  const kind = SEGMENT_KINDS.get(segment)
   if (kind === undefined) return null
   if (!FILE_KEY_PATTERN.test(fileKey)) return null
 

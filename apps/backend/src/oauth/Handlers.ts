@@ -10,6 +10,7 @@ import { isAPIError } from "better-auth/api"
 import * as Effect from "effect/Effect"
 import { HttpServerRequest } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
+import * as Predicate from "effect/Predicate"
 
 export const consentErrorToFailure = (error: BetterAuth.BetterAuthError) => {
   const { cause } = error
@@ -25,7 +26,7 @@ export const consentErrorToFailure = (error: BetterAuth.BetterAuthError) => {
     status: cause.statusCode,
     code: body?.code,
     message: body?.message,
-    oauthError: typeof oauthError === "string" ? oauthError : undefined
+    oauthError: Predicate.isString(oauthError) ? oauthError : undefined
   }).pipe(Effect.andThen(Effect.fail(new OAuthConsentRejected())))
 }
 

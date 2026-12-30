@@ -26,7 +26,7 @@ export function CollapsingLabel({
 
   useLayoutEffect(() => {
     const el = innerRef.current
-    if (!el) return
+    if (!el) return undefined
     setSize({
       width: Math.ceil(el.getBoundingClientRect().width),
       instant: true

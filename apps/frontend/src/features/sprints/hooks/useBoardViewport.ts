@@ -6,7 +6,7 @@ export function useBoardViewport(ref: RefObject<HTMLDivElement | null>) {
 
   useLayoutEffect(() => {
     const el = ref.current
-    if (!el) return
+    if (!el) return undefined
     const scrollRoot = el.closest("[data-scroll-root]")
     const scrollContent = el.closest("[data-scroll-content]")
     const container =
@@ -39,7 +39,7 @@ export function useBoardViewport(ref: RefObject<HTMLDivElement | null>) {
 
   useEffect(() => {
     const el = ref.current
-    if (!el) return
+    if (!el) return undefined
     const update = () => {
       setHasRightOverflow(el.scrollLeft + el.clientWidth < el.scrollWidth - 1)
     }

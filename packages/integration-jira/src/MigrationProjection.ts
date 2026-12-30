@@ -36,7 +36,7 @@ import {
 import * as Function from "effect/Function"
 import * as Match from "effect/Match"
 
-import { countBy } from "./collections"
+import { countBy, omitUndefined } from "./collections"
 import { buildJiraStatusCreateOptions } from "./Mappings"
 import * as MigrationArtifacts from "./MigrationArtifacts"
 import type * as Migrations from "./Migrations"
@@ -253,7 +253,7 @@ export const toDetail = (row: JiraMigrationRow) =>
   Effect.gen(function* () {
     const checkpoint = yield* decodeCheckpoint(row.checkpoint)
     const configuration = yield* decodeConfiguration(row.configuration)
-    return {
+    return omitUndefined({
       ...toSummary(row),
       scanSummary: checkpoint.scan?.summary ?? null,
       requirements: checkpoint.scan?.requirements ?? null,
@@ -268,26 +268,21 @@ export const toDetail = (row: JiraMigrationRow) =>
       failure:
         row.failureReason === null
           ? null
-          : {
+          : omitUndefined({
               reason: row.failureReason,
               retryable: row.failureRetryable === true,
-              ...(checkpoint.lastFailure?.subject === undefined
-                ? {}
-                : { subject: checkpoint.lastFailure.subject }),
-              ...(checkpoint.lastFailure?.detail === undefined
-                ? {}
-                : { detail: checkpoint.lastFailure.detail })
-            },
-      ...(checkpoint.findings === undefined || checkpoint.findings.length === 0
-        ? {}
-        : { findings: checkpoint.findings }),
-      ...(checkpoint.result === undefined ? {} : { result: checkpoint.result }),
-      ...(row.scanAt === null && checkpoint.scanPages !== undefined
-        ? { scanCounts: scanCountsOf(checkpoint.scanPages) }
-        : {}),
+              subject: checkpoint.lastFailure?.subject,
+              detail: checkpoint.lastFailure?.detail
+            }),
+      findings: checkpoint.findings?.length ? checkpoint.findings : undefined,
+      result: checkpoint.result,
+      scanCounts:
+        row.scanAt === null && checkpoint.scanPages !== undefined
+          ? scanCountsOf(checkpoint.scanPages)
+          : undefined,
       reportPath: row.reportPath,
       finishedAt: row.finishedAt === null ? null : dateTime(row.finishedAt)
-    } satisfies JiraMigrationDetail
+    }) satisfies JiraMigrationDetail
   })
 
 const exactlyOne = <A>(
@@ -459,10 +454,9 @@ function enrichPersistedCheckpoint(value: Schema.Json) {
         isJsonObject(status) && !Object.hasOwn(status, "createOption")
           ? {
               ...status,
-              createOption:
-                typeof status.jiraStatusId === "string"
-                  ? (createOptions.get(status.jiraStatusId) ?? null)
-                  : null
+              createOption: Predicate.isString(status.jiraStatusId)
+                ? (createOptions.get(status.jiraStatusId) ?? null)
+                : null
             }
           : status
       )
@@ -569,10 +563,21 @@ const MAX_RECORDED_FINDINGS = 1000
 const lastFailureOf = (failure: ProjectedFailure) =>
   failure.subject === undefined && failure.detail === undefined
     ? undefined
-    : {
-        ...(failure.subject === undefined ? {} : { subject: failure.subject }),
-        ...(failure.detail === undefined ? {} : { detail: failure.detail })
-      }
+    : omitUndefined({ subject: failure.subject, detail: failure.detail })
+const newFailureColumns = (
+  failure: ProjectedFailure,
+  sequence: number,
+  now: DateTime.DateTime
+) => ({
+  status: failure.reconnect
+    ? ("reconnect_required" as const)
+    : ("failed" as const),
+  failureReason: failure.reason,
+  failureRetryable: failure.retryable,
+  failureSequence: sequence,
+  finishedAt: DateTime.toDate(now),
+  retainedUntil: DateTime.toDate(DateTime.add(now, { days: 30 }))
+})
 const withLastFailure = (
   checkpoint: JiraMigrationCheckpoint,
   failure: ProjectedFailure
@@ -1188,11 +1193,10 @@ const make = Effect.gen(function* () {
       .update(jiraMigration)
       .set({
         ...patch,
-        ...(patch.checkpoint === undefined
-          ? {}
-          : {
-              checkpoint: sqlFragment`coalesce(${jiraMigration.checkpoint}, '{}'::jsonb) || (${checkpointJson}::jsonb - 'scanFailureReceipts' - 'scanPages' - 'currentGate' - 'acceptedConfiguration' - 'remoteWritesMayStillCommit' - 'publishedPlan')`
-            }),
+        checkpoint:
+          patch.checkpoint === undefined
+            ? undefined
+            : sqlFragment`coalesce(${jiraMigration.checkpoint}, '{}'::jsonb) || (${checkpointJson}::jsonb - 'scanFailureReceipts' - 'scanPages' - 'currentGate' - 'acceptedConfiguration' - 'remoteWritesMayStillCommit' - 'publishedPlan')`,
         updatedAt: now,
         revision: sqlFragment`${jiraMigration.revision} + 1`
       })
@@ -1295,41 +1299,29 @@ const make = Effect.gen(function* () {
                 ? row.failureSequence
                 : row.failureSequence + 1
               const now = yield* DateTime.now
+              const failedColumns = alreadyFailed
+                ? undefined
+                : newFailureColumns(failure, sequence, now)
               yield* tx
                 .update(jiraMigration)
                 .set({
                   checkpoint: yield* encodeJiraMigrationCheckpoint({
                     ...(alreadyFailed
                       ? checkpoint
-                      : withLastFailure(checkpoint, failure)),
-                    ...(!alreadyFailed
-                      ? {
+                      : {
+                          ...withLastFailure(checkpoint, failure),
                           currentGate: JiraMigrationGate.cases.Retry.make({
                             version: 1 as const,
                             failureSequence: sequence,
                             phase: "scan" as const
                           })
-                        }
-                      : {}),
+                        }),
                     scanFailureReceipts: {
                       ...checkpoint.scanFailureReceipts,
                       [operationKey]: sequence
                     }
                   }),
-                  ...(!alreadyFailed
-                    ? {
-                        status: failure.reconnect
-                          ? ("reconnect_required" as const)
-                          : ("failed" as const),
-                        failureReason: failure.reason,
-                        failureRetryable: failure.retryable,
-                        failureSequence: sequence,
-                        finishedAt: DateTime.toDate(now),
-                        retainedUntil: DateTime.toDate(
-                          DateTime.add(now, { days: 30 })
-                        )
-                      }
-                    : {}),
+                  ...failedColumns,
                   updatedAt: DateTime.toDate(now),
                   revision: row.revision + 1
                 })
@@ -1368,6 +1360,9 @@ const make = Effect.gen(function* () {
                 ? row.failureSequence
                 : row.failureSequence + 1
               const now = yield* DateTime.now
+              const failedColumns = alreadyFailed
+                ? undefined
+                : newFailureColumns(failure, sequence, now)
               yield* tx
                 .update(jiraMigration)
                 .set({
@@ -1387,20 +1382,7 @@ const make = Effect.gen(function* () {
                       [operationKey]: sequence
                     }
                   }),
-                  ...(alreadyFailed
-                    ? {}
-                    : {
-                        status: failure.reconnect
-                          ? ("reconnect_required" as const)
-                          : ("failed" as const),
-                        failureReason: failure.reason,
-                        failureRetryable: failure.retryable,
-                        failureSequence: sequence,
-                        finishedAt: DateTime.toDate(now),
-                        retainedUntil: DateTime.toDate(
-                          DateTime.add(now, { days: 30 })
-                        )
-                      }),
+                  ...failedColumns,
                   updatedAt: DateTime.toDate(now),
                   revision: row.revision + 1
                 })
@@ -1723,7 +1705,7 @@ const make = Effect.gen(function* () {
         retainedUntil: active
           ? null
           : DateTime.toDate(DateTime.add(now, { days: 30 })),
-        ...(active ? {} : { checkpoint: withoutRemoteWrites })
+        checkpoint: active ? undefined : withoutRemoteWrites
       })
     }).pipe(
       Effect.retry({

@@ -1,4 +1,4 @@
-import { DateTime, Option, Schema } from "effect"
+import { DateTime, Option, Predicate, Schema } from "effect"
 
 export type AdfConversionWarning = Readonly<{
   path: ReadonlyArray<string | number>
@@ -82,14 +82,14 @@ const DROPPED_MARKS = new Set([
   "subsup"
 ])
 
-const PANEL_LABELS: Readonly<Record<string, string>> = {
-  info: "Info",
-  note: "Note",
-  tip: "Tip",
-  success: "Success",
-  warning: "Warning",
-  error: "Error"
-}
+const PANEL_LABELS = new Map([
+  ["info", "Info"],
+  ["note", "Note"],
+  ["tip", "Tip"],
+  ["success", "Success"],
+  ["warning", "Warning"],
+  ["error", "Error"]
+])
 
 const JIRA_KEY_IN_TEXT =
   /(?<![\p{L}\p{N}_/-])([A-Z][A-Z0-9_]{1,9}-[1-9][0-9]*)(?![\p{L}\p{N}_])/gu
@@ -151,8 +151,7 @@ function renderBlocks(
   path: Path
 ) {
   return nodes
-    .map((node, index) => renderBlock(node, state, [...path, index]))
-    .filter(Boolean)
+    .flatMap((node, index) => renderBlock(node, state, [...path, index]) || [])
     .join("\n\n")
     .trim()
 }
@@ -386,7 +385,8 @@ function renderCard(node: AdfNode, state: ConversionState, path: Path) {
 }
 
 function renderPanel(node: AdfNode, state: ConversionState, path: Path) {
-  const label = PANEL_LABELS[stringAttribute(node, "panelType") ?? ""] ?? "Note"
+  const label =
+    PANEL_LABELS.get(stringAttribute(node, "panelType") ?? "") ?? "Note"
   const content = renderChildBlocks(node, state, path)
   return quote(content ? `**${label}**\n\n${content}` : `**${label}**`)
 }
@@ -621,12 +621,12 @@ function stringAttribute(
   key: string
 ) {
   const attribute = value.attrs?.[key]
-  return typeof attribute === "string" ? attribute : null
+  return Predicate.isString(attribute) ? attribute : null
 }
 
 function numberAttribute(node: AdfNode, key: string) {
   const attribute = node.attrs?.[key]
-  return typeof attribute === "number" && Number.isFinite(attribute)
+  return Predicate.isNumber(attribute) && Number.isFinite(attribute)
     ? attribute
     : null
 }
@@ -748,7 +748,7 @@ function isTextMark(mark: string): mark is TextMark {
 }
 
 function supportedTextMarks(marks: ReadonlyArray<AdfMark>) {
-  return marks.map((mark) => mark.type).filter(isTextMark)
+  return marks.flatMap(({ type }) => (isTextMark(type) ? [type] : []))
 }
 
 function referenceMarks(placeholder: string) {

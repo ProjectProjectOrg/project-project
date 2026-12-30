@@ -35,12 +35,10 @@ const fetchStub = stubFetch()
 describe("sprintDetail", () => {
   it("refetches once updateSprint publishes this sprint's key", async () => {
     let served = sprintDetailValue
-    let finishPatch = (_r: Response) => {}
+    const finishPatch = Promise.withResolvers<Response>()
     fetchStub.set((_input, init) => {
       if (init?.method === "PATCH") {
-        return new Promise<Response>((resolve) => {
-          finishPatch = resolve
-        })
+        return finishPatch.promise
       }
       return Promise.resolve(Response.json(encode(served)))
     })
@@ -61,7 +59,7 @@ describe("sprintDetail", () => {
 
       registry.set(mutation, { body: "After" })
       served = { ...sprintDetailValue, body: "After" }
-      finishPatch(
+      finishPatch.resolve(
         Response.json(encode({ ...sprintDetailValue, body: "After" }))
       )
       await vi.waitFor(() => expect(registry.get(mutation).waiting).toBe(false))
@@ -81,12 +79,10 @@ describe("sprintDetail", () => {
 describe("updateSprintDetail", () => {
   it("paints a body edit instantly, before the request resolves", async () => {
     let served = sprintDetailValue
-    let finish = (_r: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     fetchStub.set((_input, init) => {
       if (init?.method === "PATCH") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       return Promise.resolve(Response.json(encode(served)))
     })
@@ -113,7 +109,7 @@ describe("updateSprintDetail", () => {
       expect(optimistic.value.body).toBe("After")
 
       served = { ...sprintDetailValue, body: "After" }
-      finish(Response.json(encode(served)))
+      finish.resolve(Response.json(encode(served)))
       await vi.waitFor(() => expect(registry.get(mutation).waiting).toBe(false))
       await vi.waitFor(() =>
         expect(registry.get(view)).toMatchObject({

@@ -23,6 +23,18 @@ import {
 } from "./ScanTestSupport"
 import { response } from "./ScanTestSupport"
 
+const issue = (id: string, fields: Readonly<Record<string, Schema.Json>>) => ({
+  id,
+  key: `APP-${id}`,
+  fields: {
+    summary: `Issue ${id}`,
+    issuetype: { id: "type-1" },
+    created: "2026-01-01T00:00:00Z",
+    updated: "2026-01-02T00:00:00Z",
+    ...fields
+  }
+})
+
 describe("buildJiraScanArtifacts", () => {
   it.effect("builds a versioned manifest and display-ready requirements", () =>
     Effect.gen(function* () {
@@ -159,20 +171,6 @@ describe("buildJiraScanArtifacts", () => {
     "adds entities missing from the project lists from the issues that use them",
     () =>
       Effect.gen(function* () {
-        const issue = (
-          id: string,
-          fields: Readonly<Record<string, Schema.Json>>
-        ) => ({
-          id,
-          key: `APP-${id}`,
-          fields: {
-            summary: `Issue ${id}`,
-            issuetype: { id: "type-1" },
-            created: "2026-01-01T00:00:00Z",
-            updated: "2026-01-02T00:00:00Z",
-            ...fields
-          }
-        })
         const artifacts = yield* buildJiraScanArtifacts({
           migrationId: "migration-1",
           cloudId: "cloud-1",

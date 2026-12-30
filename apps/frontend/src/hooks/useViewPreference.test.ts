@@ -7,11 +7,12 @@ import { readViewPreference, useProjectView } from "./useViewPreference"
 beforeEach(() => window.localStorage.clear())
 afterEach(cleanup)
 
+const useViews = () => ({
+  backlog: useProjectView("acme", "project", undefined, "backlog"),
+  sprint: useProjectView("acme", "project", undefined, "sprints")
+})
+
 it("persists backlog and sprint views independently across remounts", () => {
-  const useViews = () => ({
-    backlog: useProjectView("acme", "project", undefined, "backlog"),
-    sprint: useProjectView("acme", "project", undefined, "sprints")
-  })
   const first = renderHook(useViews)
   act(() => first.result.current.sprint.setPreference("board"))
   expect(first.result.current.backlog.view).toBe("list")

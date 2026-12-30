@@ -145,6 +145,7 @@ const make = Effect.gen(function* () {
               .set({ gitAutomationForwardOnly: input.forwardOnly })
               .where(eq(projectIndex.id, projectId))
           }
+          return undefined
         })
       )
       .pipe(

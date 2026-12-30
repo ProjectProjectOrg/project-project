@@ -6,13 +6,11 @@ import { DbLive, PgLive } from "@pp/db"
 import { INSTANCE_USERS_LIMIT } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import pg from "pg"
+import { Client } from "pg"
 import { describe, expect } from "vitest"
 
 import * as InstanceAdmins from "./InstanceAdmins"
 import * as InstanceUsers from "./InstanceUsers"
-
-const { Client } = pg
 
 const databaseUrl = process.env.PROJECTPROJECT_TEST_DATABASE_URL
 
@@ -27,7 +25,7 @@ if (databaseUrl) {
   process.env.DATABASE_URL = databaseUrl
 }
 
-const withClient = <A>(use: (client: pg.Client) => Promise<A>) =>
+const withClient = <A>(use: (client: Client) => Promise<A>) =>
   Effect.tryPromise(async () => {
     const client = new Client({ connectionString: databaseUrl })
     await client.connect()

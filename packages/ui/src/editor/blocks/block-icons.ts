@@ -58,7 +58,7 @@ import {
   type IconType
 } from "../../components/icons"
 
-const BLOCK_ICON_MAP: Record<BlockIconName, IconType> = {
+export const BLOCK_ICON_MAP: Record<BlockIconName, IconType> = {
   Accessibility,
   Ban,
   BookOpen,

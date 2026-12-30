@@ -4,7 +4,8 @@ import {
   $getRoot,
   $isElementNode,
   type ElementNode,
-  type LexicalNode
+  type LexicalNode,
+  type SerializedLexicalNode
 } from "lexical"
 
 const ownJson = (node: LexicalNode) =>
@@ -12,7 +13,10 @@ const ownJson = (node: LexicalNode) =>
     ? { ...node.exportJSON(), value: 0, indent: 0 }
     : node.exportJSON()
 
-const serialize: (node: LexicalNode) => unknown = (node) =>
+type SerializedTree = SerializedLexicalNode &
+  Readonly<{ children?: ReadonlyArray<SerializedTree> }>
+
+const serialize: (node: LexicalNode) => SerializedTree = (node) =>
   $isElementNode(node)
     ? { ...ownJson(node), children: node.getChildren().map(serialize) }
     : ownJson(node)

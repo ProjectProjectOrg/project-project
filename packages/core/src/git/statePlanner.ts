@@ -63,9 +63,11 @@ const planLinks = (
   prByBranch: ReadonlyMap<string, GitHub.RawBranchEntry>
 ) => {
   const eligible = new Map(
-    tickets
-      .filter((ticket) => ticket.branch === null && ticket.archivedAt == null)
-      .map((ticket) => [ticket.id, ticket.ignoredBranches ?? []])
+    tickets.flatMap((ticket) =>
+      ticket.branch === null && ticket.archivedAt == null
+        ? [[ticket.id, ticket.ignoredBranches ?? []] as const]
+        : []
+    )
   )
   const candidates = new Map<TicketId, Set<string>>()
   for (const [ticketId, branch] of candidatePairs) {
@@ -128,10 +130,10 @@ export const planClosingBranchLinks = (
     [...openPullRequestText].flatMap(([branch, { body }]) =>
       branch === defaultBranch
         ? []
-        : [...closingTicketIdsInText(body)]
-            .map(resolveId)
-            .filter((ticketId) => knownIds.has(ticketId))
-            .map((ticketId) => [ticketId, branch] as const)
+        : [...closingTicketIdsInText(body)].flatMap((id) => {
+            const ticketId = resolveId(id)
+            return knownIds.has(ticketId) ? [[ticketId, branch] as const] : []
+          })
     ),
     prByBranch
   )

@@ -80,7 +80,7 @@ describe("credentialFor refresh on expiry", () => {
     "refreshes a personal token inside the skew window, persists it and uses it",
     () =>
       Effect.gen(function* () {
-        const figmaApi = vi.fn(async (_request: Request) =>
+        const figmaApi = vi.fn<FigmaApi>(async (_request: Request) =>
           jsonResponse(200, {
             access_token: "refreshed-token",
             expires_in: 7776000
@@ -182,7 +182,7 @@ describe("credentialFor refresh on expiry", () => {
 
   it.effect("does not refresh a personal token comfortably in the future", () =>
     Effect.gen(function* () {
-      const figmaApi = vi.fn(async () => jsonResponse(200, {}))
+      const figmaApi = vi.fn<FigmaApi>(async () => jsonResponse(200, {}))
       const test = harness(
         {
           accessToken: "fresh-token",
@@ -267,16 +267,16 @@ const unexpectedRequest = () => {
   throw new Error("unexpected Figma request")
 }
 
-describe("credentialFor without oauth configuration", () => {
-  const lazyRefresh = (refreshToken: string) =>
-    Effect.flatMap(FigmaIntegrations.figmaOAuthClient, (oauth) =>
-      FigmaIntegrations.refreshAccessToken({
-        client: oauth,
-        refreshToken,
-        now
-      }).pipe(Effect.provide(testHttpClient(unexpectedRequest)))
-    )
+const lazyRefresh = (refreshToken: string) =>
+  Effect.flatMap(FigmaIntegrations.figmaOAuthClient, (oauth) =>
+    FigmaIntegrations.refreshAccessToken({
+      client: oauth,
+      refreshToken,
+      now
+    }).pipe(Effect.provide(testHttpClient(unexpectedRequest)))
+  )
 
+describe("credentialFor without oauth configuration", () => {
   it.effect(
     "resolves the project pat for a background caller on a pat-only deploy",
     () =>
@@ -477,15 +477,15 @@ describe("startOauthFlow", () => {
   )
 })
 
-describe("exchangeAuthorizationCode", () => {
-  const exchange = (figmaApi: FigmaApi) =>
-    FigmaIntegrations.exchangeAuthorizationCode({
-      client,
-      redirectUri: "https://example.test/callback",
-      code: "auth-code",
-      now
-    }).pipe(Effect.provide(testHttpClient(figmaApi)))
+const exchange = (figmaApi: FigmaApi) =>
+  FigmaIntegrations.exchangeAuthorizationCode({
+    client,
+    redirectUri: "https://example.test/callback",
+    code: "auth-code",
+    now
+  }).pipe(Effect.provide(testHttpClient(figmaApi)))
 
+describe("exchangeAuthorizationCode", () => {
   it.effect("fails FigmaAuthInvalid when figma rejects the code", () =>
     Effect.gen(function* () {
       const error = yield* Effect.flip(
@@ -521,7 +521,7 @@ describe("exchangeAuthorizationCode", () => {
 
   it.effect("posts the code once and returns the grant", () =>
     Effect.gen(function* () {
-      const figmaApi = vi.fn(async (_request: Request) =>
+      const figmaApi = vi.fn<FigmaApi>(async (_request: Request) =>
         jsonResponse(200, {
           access_token: "access",
           refresh_token: "refresh",

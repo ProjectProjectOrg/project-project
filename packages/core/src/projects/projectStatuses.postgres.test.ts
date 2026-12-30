@@ -206,11 +206,11 @@ describe.skipIf(!databaseUrl)("project statuses", () => {
           orderKey: OrderKey.make("a0")
         })
         expect([moved.phase, moved.orderKey]).toEqual(["finished", "a0"])
-        const fixture = ["todo", "in_progress", "in_review", "done"]
+        const fixture = new Set(["todo", "in_progress", "in_review", "done"])
         expect(
           (yield* statuses.list())
             .map((s) => s.slug)
-            .filter((slug) => fixture.includes(slug))
+            .filter((slug) => fixture.has(slug))
         ).toEqual(["todo", "in_progress", "in_review", "done"])
       })
     )

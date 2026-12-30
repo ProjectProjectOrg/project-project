@@ -19,12 +19,13 @@ export const InboxHandlerLive = HttpApiBuilder.group(
       .handle("list", ({ query }) =>
         Effect.flatMap(Inbox.Inbox, (inbox) =>
           inbox.list({
-            ...(query.since === undefined ? {} : { since: query.since }),
-            ...(query.state === undefined ? {} : { state: query.state }),
-            ...(query.limit === undefined ? {} : { limit: query.limit }),
-            ...(query.before === undefined || query.beforeId === undefined
-              ? {}
-              : { before: { at: query.before, id: query.beforeId } })
+            since: query.since,
+            state: query.state,
+            limit: query.limit,
+            before:
+              query.before === undefined || query.beforeId === undefined
+                ? undefined
+                : { at: query.before, id: query.beforeId }
           })
         )
       )

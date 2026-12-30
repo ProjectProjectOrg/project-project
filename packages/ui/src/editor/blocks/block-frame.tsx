@@ -41,6 +41,7 @@ export function BlockFrame({
           render={
             <span
               className="ticket-block-icon"
+              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a drawn icon (an SVG inside), named as one image
               role="img"
               aria-label={blockTooltip(chrome)}
             />

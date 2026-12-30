@@ -45,6 +45,9 @@ import { describe, expect } from "vitest"
 
 import { callTool } from "./testing"
 
+const decodeGetOrgOutput = Schema.decodeUnknownEffect(
+  Tools.tools.get_org.successSchema
+)
 const encodeGetOrgOutput = Schema.encodeEffect(
   Tools.tools.get_org.successSchema
 )
@@ -170,7 +173,7 @@ const fixture = (
       "get_org",
       { orgSlug: org.slug },
       user,
-      Tools.tools.get_org.successSchema
+      decodeGetOrgOutput
     ).pipe(Effect.provide(layer))
   }
 }

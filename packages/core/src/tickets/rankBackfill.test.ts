@@ -38,13 +38,13 @@ describe("initialRankOrder", () => {
       }),
       group("G-5", "epic")
     ]
-    const sprintOf: Readonly<Record<string, string>> = {
-      "T-2": "G-2",
-      "T-3": "G-3",
-      "T-4": "G-4",
-      "T-5": "G-2",
-      "T-7": "G-1"
-    }
+    const sprintOf = new Map([
+      ["T-2", "G-2"],
+      ["T-3", "G-3"],
+      ["T-4", "G-4"],
+      ["T-5", "G-2"],
+      ["T-7", "G-1"]
+    ])
     const tickets = [
       "T-1",
       "T-2",
@@ -57,7 +57,7 @@ describe("initialRankOrder", () => {
     ].map((id, index) => ({
       id,
       createdAt: index,
-      sprint: sprintOf[id] ?? null
+      sprint: sprintOf.get(id) ?? null
     }))
 
     expect(

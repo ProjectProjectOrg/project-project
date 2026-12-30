@@ -9,6 +9,8 @@ import {
   type RefObject
 } from "react"
 
+import { useThemeChange } from "../hooks/useThemeChange"
+
 export type DitherType = "random" | "2x2" | "4x4" | "8x8"
 
 export const MAX_TIME_WARP_ZONES = 4
@@ -345,21 +347,6 @@ function parseColor(value: string) {
   ] satisfies Rgba
 }
 
-function useThemeRevision() {
-  const [rev, setRev] = useState(0)
-  useEffect(() => {
-    if (typeof window === "undefined") return
-    const bump = () => setRev((r) => r + 1)
-    const observer = new MutationObserver(bump)
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["class", "data-theme", "style"]
-    })
-    return () => observer.disconnect()
-  }, [])
-  return rev
-}
-
 function compileShader(gl: WebGL2RenderingContext, type: number, src: string) {
   const shader = gl.createShader(type)
   if (!shader) throw new Error("createShader failed")
@@ -373,7 +360,7 @@ function compileShader(gl: WebGL2RenderingContext, type: number, src: string) {
   return shader
 }
 
-function createProgram(gl: WebGL2RenderingContext) {
+function loadProgram(gl: WebGL2RenderingContext) {
   const program = gl.createProgram()
   if (!program) throw new Error("createProgram failed")
   const vs = compileShader(gl, gl.VERTEX_SHADER, VERT_SRC)
@@ -388,6 +375,7 @@ function createProgram(gl: WebGL2RenderingContext) {
     gl.deleteProgram(program)
     throw new Error(`Program link failed: ${log}`)
   }
+  gl.useProgram(program)
   return program
 }
 
@@ -494,13 +482,17 @@ function DitherCanvas({
     introSpeed
   ])
 
-  const themeRevision = useThemeRevision()
-
   useLayoutEffect(() => {
     parsedColorsRef.current = {
       front: parseColor(colorFront)
     }
-  }, [colorFront, themeRevision])
+  }, [colorFront])
+  useThemeChange(() => {
+    parsedColorsRef.current = {
+      front: parseColor(colorFront)
+    }
+    requestRenderRef.current?.()
+  })
 
   useLayoutEffect(() => {
     requestRenderRef.current?.()
@@ -513,13 +505,13 @@ function DitherCanvas({
 
   useEffect(() => {
     const canvas = canvasRef.current
-    if (!canvas) return
+    if (!canvas) return undefined
     const gl = canvas.getContext("webgl2", {
       antialias: false,
       premultipliedAlpha: true,
       alpha: true
     })
-    if (!gl) return
+    if (!gl) return undefined
     // If the browser drops this context anyway (too many on one page), hide
     // the canvas so the surface colour shows instead of a broken image.
     const handleContextLost = () => {
@@ -529,9 +521,9 @@ function DitherCanvas({
 
     let program: WebGLProgram
     try {
-      program = createProgram(gl)
+      program = loadProgram(gl)
     } catch {
-      return
+      return undefined
     }
     const positionLoc = gl.getAttribLocation(program, "a_position")
     const vao = gl.createVertexArray()
@@ -583,8 +575,6 @@ function DitherCanvas({
       u_cardActive: gl.getUniformLocation(program, "u_cardActive"),
       u_reveal: gl.getUniformLocation(program, "u_reveal")
     }
-
-    gl.useProgram(program)
 
     let rafId = 0
     let elapsed = 0

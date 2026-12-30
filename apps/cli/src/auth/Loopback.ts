@@ -4,6 +4,7 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import * as Layer from "effect/Layer"
+import * as NetAddress from "effect/net/NetAddress"
 import * as Option from "effect/Option"
 import type * as Scope from "effect/Scope"
 
@@ -97,7 +98,8 @@ export class Loopback extends Context.Service<
             })
           )
           const address = server.address
-          if (address._tag === "UnixPathAddress") return yield* cannotListen()
+          if (NetAddress.isUnixPathAddress(address))
+            return yield* cannotListen()
           const listening: Listening = {
             redirectUri: `http://127.0.0.1:${address.port}/callback`,
             redirect: Deferred.await(received),

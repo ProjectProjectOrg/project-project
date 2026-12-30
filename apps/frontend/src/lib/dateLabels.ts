@@ -12,5 +12,5 @@ export const dateLabels = (mode: "single" | "range", clear?: string) =>
     unreadable: m.common_date_unreadable(),
     previousMonth: m.common_previous_month(),
     nextMonth: m.common_next_month(),
-    ...(clear === undefined ? {} : { clear })
+    clear
   }) satisfies DatePickerLabels

@@ -1,5 +1,5 @@
 import { Slider as SliderPrimitive } from "@base-ui/react/slider"
-import { useLayoutEffect, useRef, useState, type Ref } from "react"
+import { useCallback, useLayoutEffect, useRef, useState, type Ref } from "react"
 
 import { cn } from "../lib/utils"
 
@@ -98,23 +98,27 @@ export function Slider({
   const text = formatValue(value)
 
   // The field's width and the value's, for where the thumb and value sit.
+  const measure = useCallback(() => {
+    const element = field.current
+    const shown = readout.current
+    if (!element || !shown) return
+    const next = { width: element.clientWidth, value: shown.offsetWidth }
+    setSize((previous) =>
+      previous.width === next.width && previous.value === next.value
+        ? previous
+        : next
+    )
+  }, [])
+  useLayoutEffect(measure)
   useLayoutEffect(() => {
     const element = field.current
     const shown = readout.current
     if (!element || !shown) return undefined
-    const measure = () =>
-      setSize((previous) => {
-        const next = { width: element.clientWidth, value: shown.offsetWidth }
-        return previous.width === next.width && previous.value === next.value
-          ? previous
-          : next
-      })
-    measure()
     const observer = new ResizeObserver(measure)
     observer.observe(element)
     observer.observe(shown)
     return () => observer.disconnect()
-  }, [text])
+  }, [measure])
 
   const span = max - min
   const progress = span <= 0 ? 0 : (value - min) / span

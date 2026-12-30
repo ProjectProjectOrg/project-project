@@ -6,6 +6,8 @@ import * as Schema from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaIssue from "effect/SchemaIssue"
 
+import { omitUndefined } from "./collections"
+
 const NullableString = Schema.optional(Schema.NullOr(Schema.String))
 const NullableBoolean = Schema.optional(Schema.NullOr(Schema.Boolean))
 const JsonRecord = Schema.Record(Schema.String, Schema.Json)
@@ -49,25 +51,24 @@ const decodeNonEmptyStringOption = Schema.decodeUnknownOption(
 )
 const decodeBooleanOption = Schema.decodeUnknownOption(Schema.Boolean)
 
-export const recoverJiraUser = (value: unknown) =>
+export const recoverJiraUser = (value: Schema.Json | undefined) =>
   decodeStrictUserOption(value).pipe(
     Option.orElse(() =>
       decodeUserIdentityOption(value).pipe(
         Option.map((user) => {
-          const email = decodeNonEmptyStringOption(user.emailAddress)
-          const active = decodeBooleanOption(user.active)
-          const accountType = decodeNonEmptyStringOption(user.accountType)
-          return {
+          return omitUndefined({
             accountId: user.accountId,
             displayName: decodeNonEmptyStringOption(user.displayName).pipe(
               Option.getOrElse(() => user.accountId)
             ),
-            ...(Option.isSome(email) ? { emailAddress: email.value } : {}),
-            ...(Option.isSome(active) ? { active: active.value } : {}),
-            ...(Option.isSome(accountType)
-              ? { accountType: accountType.value }
-              : {})
-          }
+            emailAddress: Option.getOrUndefined(
+              decodeNonEmptyStringOption(user.emailAddress)
+            ),
+            active: Option.getOrUndefined(decodeBooleanOption(user.active)),
+            accountType: Option.getOrUndefined(
+              decodeNonEmptyStringOption(user.accountType)
+            )
+          })
         })
       )
     ),
@@ -352,11 +353,9 @@ const recoveredRecord = <
           : []
         const built = build(record)
         const merged = [...new Set([...previous, ...warnings])]
-        return (
-          merged.length === 0
-            ? built
-            : Object.assign({}, built, { normalizationWarnings: merged })
-        ) as Value["Type"]
+        return merged.length === 0
+          ? built
+          : Object.assign({}, built, { normalizationWarnings: merged })
       }),
       encode: SchemaGetter.passthrough({ strict: false })
     })
@@ -411,19 +410,17 @@ export const JiraComment = recoveredRecord(
   }),
   JiraCommentValue,
   (record) => {
-    const updateAuthor = recoverJiraUser(record.updateAuthor)
-    const updated = decodeNullableStringOption(record.updated)
-    return {
+    return omitUndefined({
       id: record.id,
       body: record.body ?? null,
       author: recoverJiraUser(record.author) ?? UNKNOWN_JIRA_USER,
-      ...(updateAuthor === null ? {} : { updateAuthor }),
+      updateAuthor: recoverJiraUser(record.updateAuthor) ?? undefined,
       created: timestamp(record.created, record.updated),
-      ...(Option.isSome(updated) ? { updated: updated.value } : {}),
-      ...(record.visibility === undefined
-        ? {}
-        : { visibility: record.visibility })
-    }
+      updated: Option.getOrUndefined(
+        decodeNullableStringOption(record.updated)
+      ),
+      visibility: record.visibility
+    })
   }
 )
 export type JiraComment = typeof JiraComment.Type
@@ -463,17 +460,13 @@ export const JiraWorklog = recoveredRecord(
   }),
   JiraWorklogValue,
   (record) => {
-    const updateAuthor = recoverJiraUser(record.updateAuthor)
-    const created = timestamp(record.created, record.started, record.updated)
-    return {
+    return omitUndefined({
       id: record.id,
       author: recoverJiraUser(record.author) ?? UNKNOWN_JIRA_USER,
-      ...(updateAuthor === null ? {} : { updateAuthor }),
-      ...(record.comment === undefined || record.comment === null
-        ? {}
-        : { comment: record.comment }),
+      updateAuthor: recoverJiraUser(record.updateAuthor) ?? undefined,
+      comment: record.comment ?? undefined,
       started: timestamp(record.started, record.created, record.updated),
-      created,
+      created: timestamp(record.created, record.started, record.updated),
       updated: timestamp(record.updated, record.created),
       timeSpentSeconds: Math.max(
         0,
@@ -481,10 +474,8 @@ export const JiraWorklog = recoveredRecord(
           Option.getOrElse(() => 0)
         )
       ),
-      ...(record.visibility === undefined
-        ? {}
-        : { visibility: record.visibility })
-    }
+      visibility: record.visibility
+    })
   }
 )
 export type JiraWorklog = typeof JiraWorklog.Type
@@ -524,10 +515,9 @@ export const JiraChangelog = recoveredRecord(
   }),
   JiraChangelogValue,
   (record) => {
-    const author = recoverJiraUser(record.author)
-    return {
+    return omitUndefined({
       id: record.id,
-      ...(author === null ? {} : { author }),
+      author: recoverJiraUser(record.author) ?? undefined,
       created: timestamp(record.created),
       items: decodeChangelogItemsOption(record.items).pipe(
         Option.getOrElse(() => []),
@@ -545,7 +535,7 @@ export const JiraChangelog = recoveredRecord(
             })
           )
       )
-    }
+    })
   }
 )
 export type JiraChangelog = typeof JiraChangelog.Type
@@ -572,16 +562,16 @@ export const JiraComponent = recoveredRecord(
   }),
   JiraComponentValue,
   (record) => {
-    const description = decodeNullableStringOption(record.description)
-    const lead = recoverJiraUser(record.lead)
-    return {
+    return omitUndefined({
       id: record.id,
       name: decodeNonEmptyStringOption(record.name).pipe(
         Option.getOrElse(() => record.id)
       ),
-      ...(Option.isSome(description) ? { description: description.value } : {}),
-      ...(lead === null ? {} : { lead })
-    }
+      description: Option.getOrUndefined(
+        decodeNullableStringOption(record.description)
+      ),
+      lead: recoverJiraUser(record.lead) ?? undefined
+    })
   }
 )
 export type JiraComponent = typeof JiraComponent.Type
@@ -617,24 +607,23 @@ export const JiraVersion = recoveredRecord(
   }),
   JiraVersionValue,
   (record) => {
-    const text = (value: unknown) => decodeNullableStringOption(value)
-    const flag = (value: unknown) => decodeBooleanOption(value)
-    const description = text(record.description)
-    const archived = flag(record.archived)
-    const released = flag(record.released)
-    const startDate = text(record.startDate)
-    const releaseDate = text(record.releaseDate)
-    return {
+    return omitUndefined({
       id: record.id,
       name: decodeNonEmptyStringOption(record.name).pipe(
         Option.getOrElse(() => record.id)
       ),
-      ...(Option.isSome(description) ? { description: description.value } : {}),
-      ...(Option.isSome(archived) ? { archived: archived.value } : {}),
-      ...(Option.isSome(released) ? { released: released.value } : {}),
-      ...(Option.isSome(startDate) ? { startDate: startDate.value } : {}),
-      ...(Option.isSome(releaseDate) ? { releaseDate: releaseDate.value } : {})
-    }
+      description: Option.getOrUndefined(
+        decodeNullableStringOption(record.description)
+      ),
+      archived: Option.getOrUndefined(decodeBooleanOption(record.archived)),
+      released: Option.getOrUndefined(decodeBooleanOption(record.released)),
+      startDate: Option.getOrUndefined(
+        decodeNullableStringOption(record.startDate)
+      ),
+      releaseDate: Option.getOrUndefined(
+        decodeNullableStringOption(record.releaseDate)
+      )
+    })
   }
 )
 export type JiraVersion = typeof JiraVersion.Type

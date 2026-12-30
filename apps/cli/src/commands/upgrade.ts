@@ -104,6 +104,7 @@ export const upgradeCommand = Command.make(
           code: ExitCode.failure
         })
       }
+      return undefined
     })
 ).pipe(
   Command.withDescription(

@@ -34,6 +34,7 @@ import {
   parseMarkdownFile,
   ticketFileBody
 } from "../markdown/fileContent"
+import type { Frontmatter } from "../markdown/fileContent"
 import * as Markdown from "../markdown/Markdown"
 import { FakeTicketPublishing } from "../tickets/testing"
 import * as TicketDocs from "../tickets/TicketDocs"
@@ -322,11 +323,7 @@ const partsOf = (raw: string) => {
 it.effect(
   "TicketDocs keeps delayed publication inside the mutation lock",
   () => {
-    let stored: {
-      data: Record<string, unknown>
-      description: string
-      region: string
-    } = {
+    let stored: Markdown.TicketParts = {
       data: {
         id: "T-1",
         title: "Concurrent updates",
@@ -476,7 +473,7 @@ it.effect(
     let written:
       | {
           id: string
-          frontmatter: Record<string, unknown>
+          frontmatter: Frontmatter
           body: string
         }
       | undefined
@@ -599,7 +596,7 @@ it.effect(
     let written:
       | {
           slug: string
-          frontmatter: Record<string, unknown>
+          frontmatter: Frontmatter
           body: string
         }
       | undefined

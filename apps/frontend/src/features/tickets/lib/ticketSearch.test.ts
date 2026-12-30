@@ -24,7 +24,7 @@ import {
 } from "./ticketSearch"
 
 const decodeQuery = Schema.decodeUnknownSync(TicketListQuery)
-const decodeSource = Schema.decodeUnknownSync(TicketListSource)
+const decodeGroupId = Schema.decodeSync(GroupId)
 const decodeBacklog = Schema.decodeUnknownSync(BacklogSearch)
 const decodeSprint = Schema.decodeUnknownSync(SprintSearch)
 const decodeTicket = Schema.decodeUnknownSync(TicketDetailSearch)
@@ -74,28 +74,25 @@ it("omits default sorting and restores it for the domain query", () => {
 
 it.each([
   {
-    source: {
-      _tag: "sections",
+    source: TicketListSource.cases.sections.make({
       grouping: "sprint",
-      query: { type: ["bug", "chore"] }
-    },
+      query: decodeQuery({ type: ["bug", "chore"] })
+    }),
     expected: "?type=bug&type=chore&from=sections&group=sprint"
   },
   {
-    source: {
-      _tag: "sprintBoard",
-      groupId: "G-1",
-      query: { groupId: ["G-2"], assignee: ["mine"] }
-    },
+    source: TicketListSource.cases.sprintBoard.make({
+      groupId: decodeGroupId("G-1"),
+      query: decodeQuery({ groupId: ["G-2"], assignee: ["mine"] })
+    }),
     expected: "?assignee=mine&groupId=G-2&from=sprintBoard&sprint=G-1"
   }
 ])("preserves navigation context in $expected", ({ source, expected }) => {
-  const from = decodeSource(source)
-  const url = stringifySearch(ticketSearchFromSource(from))
+  const url = stringifySearch(ticketSearchFromSource(source))
   expect(url).toBe(expected)
   const search = decodeTicket(parseSearch(url))
   expect(decodeTicket(search)).toEqual(search)
-  expect(ticketSourceFromSearch(search)).toEqual(from)
+  expect(ticketSourceFromSearch(search)).toEqual(source)
 })
 
 it.each([
@@ -230,7 +227,7 @@ it("keeps the parent a ticket was opened from", () => {
 })
 
 it("keeps the sprint a section list was opened from when stepping", () => {
-  const sprint = Schema.decodeUnknownSync(GroupId)("G-4")
+  const sprint = decodeGroupId("G-4")
   const from = TicketListSource.cases.sections.make({
     grouping: "sprint",
     query: decodeQuery({})

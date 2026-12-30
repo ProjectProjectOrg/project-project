@@ -90,6 +90,24 @@ const user: User = {
   },
   avatarOptions: []
 }
+const configurationWith = (
+  issueTypes: ReadonlyArray<
+    Readonly<{ jiraIssueTypeId: string; projectType: string | null }>
+  >
+) =>
+  decodeUnknownJiraMigrationConfiguration({
+    destination: { name: "Application", slug: "application", key: "APP" },
+    identities: [],
+    statuses: [],
+    issueTypes,
+    priorities: [],
+    tags: [],
+    activeFutureSprintChoices: [],
+    restrictedContent: { policy: "exclude" as const },
+    skippedAttachmentIds: [],
+    attachmentSkipsAccepted: false
+  })
+
 const accessMiddleware = Layer.mergeAll(OrgAccessLive, ProjectAccessLive).pipe(
   Layer.provide(
     accessLayer({
@@ -653,23 +671,6 @@ it.effect(
   "configuring maps issue types to the organization's types or no type, and reads a stored other as no type",
   () =>
     Effect.gen(function* () {
-      const configurationWith = (
-        issueTypes: ReadonlyArray<
-          Readonly<{ jiraIssueTypeId: string; projectType: string | null }>
-        >
-      ) =>
-        decodeUnknownJiraMigrationConfiguration({
-          destination: { name: "Application", slug: "application", key: "APP" },
-          identities: [],
-          statuses: [],
-          issueTypes,
-          priorities: [],
-          tags: [],
-          activeFutureSprintChoices: [],
-          restrictedContent: { policy: "exclude" as const },
-          skippedAttachmentIds: [],
-          attachmentSkipsAccepted: false
-        })
       const saved: Array<JiraMigrationConfiguration> = []
       const dependencies = Layer.mergeAll(
         dependenciesFor(),

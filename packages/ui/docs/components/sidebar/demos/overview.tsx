@@ -135,9 +135,11 @@ const nestPins = (pins: ReadonlyArray<PinRef>) => {
     pin.kind === "ticket" ? here(PARENTS.get(pin.id)) : undefined
   const node: (pin: PinRef) => PinNode = (pin) => ({
     pin,
-    children: pins.filter((child) => parentOf(child) === pin).map(node)
+    children: pins.flatMap((child) =>
+      parentOf(child) === pin ? [node(child)] : []
+    )
   })
-  return pins.filter((pin) => parentOf(pin) === undefined).map(node)
+  return pins.flatMap((pin) => (parentOf(pin) === undefined ? [node(pin)] : []))
 }
 
 function PinTree({

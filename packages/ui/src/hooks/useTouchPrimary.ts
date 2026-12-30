@@ -5,7 +5,7 @@ export function useTouchPrimary() {
   const [isTouchPrimary, setIsTouchPrimary] = useState(false)
 
   useEffect(() => {
-    if (typeof window === "undefined") return
+    if (typeof window === "undefined") return undefined
 
     const controller = new AbortController()
     const { signal } = controller

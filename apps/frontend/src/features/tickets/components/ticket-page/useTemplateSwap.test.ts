@@ -18,7 +18,7 @@ const fakeDescription = () => {
       body = SWAPPED
       return { name: "Bug report", previous: PREVIOUS, swapped: SWAPPED }
     },
-    restore: vi.fn((markdown: string) => {
+    restore: vi.fn<DescriptionHandle["restore"]>((markdown) => {
       body = markdown
     }),
     matches: (markdown) => body === markdown,
@@ -64,18 +64,13 @@ it("rolls the body back when the type change fails", async () => {
 })
 
 it("keeps what the user typed when the type change fails later", async () => {
-  let settle: (exit: Exit.Exit<unknown, unknown>) => void = () => {}
-  const { hook, handle, type } = setup(
-    () =>
-      new Promise((resolve) => {
-        settle = resolve
-      })
-  )
+  const patch = Promise.withResolvers<Exit.Exit<unknown, unknown>>()
+  const { hook, handle, type } = setup(() => patch.promise)
   await act(async () =>
     hook.result.current.onTypePatch({ type: TypeKey.make("bug") })
   )
   act(() => type("my notes"))
-  await act(async () => settle(Exit.fail("boom")))
+  await act(async () => patch.resolve(Exit.fail("boom")))
   expect(handle.restore).not.toHaveBeenCalled()
 })
 
@@ -90,17 +85,14 @@ it("undo restores the previous body while it is untouched", async () => {
 })
 
 it("submits the latest type when a previous selection is waiting for the editor", async () => {
-  let finishLoading = () => {}
-  const loading = new Promise<void>((resolve) => {
-    finishLoading = resolve
-  })
+  const loading = Promise.withResolvers<void>()
   const onPatch = vi.fn<TypePatch>(async () => Exit.succeed(undefined))
   const { hook, handle } = setup(onPatch)
   hook.result.current.descriptionRef.current = {
     ...handle,
     swapTemplate: async (_from, to) => {
       if (to === null) return null
-      await loading
+      await loading.promise
       return null
     }
   }
@@ -108,7 +100,7 @@ it("submits the latest type when a previous selection is waiting for the editor"
   await act(async () => {
     const first = hook.result.current.onTypePatch({ type: TypeKey.make("bug") })
     await hook.result.current.onTypePatch({ type: null })
-    finishLoading()
+    loading.resolve()
     await first
   })
 

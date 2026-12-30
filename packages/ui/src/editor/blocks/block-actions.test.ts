@@ -436,18 +436,18 @@ describe("registerBlockKeyboard", () => {
   })
 })
 
-describe("$blockMenuModel", () => {
-  const modelFor = (editor: LexicalEditor, key: string, canEdit = false) =>
-    editor.read(() =>
-      $blockMenuModel($blockOf(key), {
-        lookup,
-        blocks: {
-          canEdit: { org: canEdit, project: canEdit },
-          onMakeDefinition: () => {}
-        }
-      })
-    )
+const modelFor = (editor: LexicalEditor, key: string, canEdit = false) =>
+  editor.read(() =>
+    $blockMenuModel($blockOf(key), {
+      lookup,
+      blocks: {
+        canEdit: { org: canEdit, project: canEdit },
+        onMakeDefinition: () => {}
+      }
+    })
+  )
 
+describe("$blockMenuModel", () => {
   it("reports whether a copy matches its definition", () => {
     const editor = editorWith(BODY)
     expect(modelFor(editor, "acceptance-criteria").definition).toBe("matches")
@@ -481,14 +481,14 @@ describe("$blockMenuModel", () => {
   })
 })
 
-describe("making a ticket block the definition", () => {
-  const exported = (markdown: string, key: string) =>
-    editorWith(markdown).read(() => {
-      const node = $blockOf(key)
-      if (!$isTicketBlockNode(node)) throw new Error(`no copy ${key}`)
-      return $blockMarkdown(node)
-    })
+const exported = (markdown: string, key: string) =>
+  editorWith(markdown).read(() => {
+    const node = $blockOf(key)
+    if (!$isTicketBlockNode(node)) throw new Error(`no copy ${key}`)
+    return $blockMarkdown(node)
+  })
 
+describe("making a ticket block the definition", () => {
   it("keeps every hint of a block the ticket left untouched", () => {
     for (const definition of GALLERY_BLOCKS.filter((draft) => !draft.sync)) {
       const content = exported(block(definition.key), definition.key)

@@ -1,5 +1,6 @@
 import { Check, Hash } from "@pp/ui/icons"
 import { cn } from "@pp/ui/lib/utils"
+import * as Predicate from "effect/Predicate"
 import {
   Children,
   isValidElement,
@@ -14,7 +15,7 @@ import { IconSwap } from "./IconSwap"
 const textOf: (node: ReactNode) => string = (node) =>
   Children.toArray(node)
     .map((child) => {
-      if (typeof child === "string" || typeof child === "number")
+      if (Predicate.isString(child) || Predicate.isNumber(child))
         return String(child)
       if (isValidElement<{ children?: ReactNode }>(child))
         return textOf(child.props.children)
@@ -42,7 +43,7 @@ export function Heading({
   const Tag = level === 2 ? "h2" : "h3"
 
   useEffect(() => {
-    if (!copied) return
+    if (!copied) return undefined
     const timer = window.setTimeout(() => setCopied(false), COPIED_MS)
     return () => window.clearTimeout(timer)
   }, [copied])

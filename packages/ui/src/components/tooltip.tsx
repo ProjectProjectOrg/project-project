@@ -6,6 +6,7 @@
 import { mergeProps } from "@base-ui/react/merge-props"
 import { useRender } from "@base-ui/react/use-render"
 import type { AppHotkey } from "@tanstack/react-hotkeys"
+import * as Predicate from "effect/Predicate"
 import { AnimatePresence, m as motion, type Transition } from "motion/react"
 import * as React from "react"
 import { createPortal } from "react-dom"
@@ -321,36 +322,32 @@ function place(
   const { sideOffset, align } = placement
   const vw = window.innerWidth
   const vh = window.innerHeight
-  const fits = (side: Side) =>
-    side === "top"
-      ? trigger.top - sideOffset - size.height >= EDGE
-      : side === "bottom"
-        ? trigger.bottom + sideOffset + size.height <= vh - EDGE
-        : side === "left"
-          ? trigger.left - sideOffset - size.width >= EDGE
-          : trigger.right + sideOffset + size.width <= vw - EDGE
+  const starts = {
+    top: trigger.top - sideOffset - size.height,
+    bottom: trigger.bottom + sideOffset,
+    left: trigger.left - sideOffset - size.width,
+    right: trigger.right + sideOffset
+  } satisfies Record<Side, number>
+  const fits = {
+    top: starts.top >= EDGE,
+    bottom: starts.bottom + size.height <= vh - EDGE,
+    left: starts.left >= EDGE,
+    right: starts.right + size.width <= vw - EDGE
+  } satisfies Record<Side, boolean>
   const side =
-    fits(placement.side) || !fits(opposite[placement.side])
+    fits[placement.side] || !fits[opposite[placement.side]]
       ? placement.side
       : opposite[placement.side]
   const vertical = side === "top" || side === "bottom"
   const crossStart = vertical ? trigger.left : trigger.top
   const crossLength = vertical ? trigger.width : trigger.height
   const ownLength = vertical ? size.width : size.height
-  const cross =
-    align === "start"
-      ? crossStart
-      : align === "end"
-        ? crossStart + crossLength - ownLength
-        : crossStart + crossLength / 2 - ownLength / 2
-  const main =
-    side === "top"
-      ? trigger.top - sideOffset - size.height
-      : side === "bottom"
-        ? trigger.bottom + sideOffset
-        : side === "left"
-          ? trigger.left - sideOffset - size.width
-          : trigger.right + sideOffset
+  const cross = {
+    start: crossStart,
+    center: crossStart + crossLength / 2 - ownLength / 2,
+    end: crossStart + crossLength - ownLength
+  }[align]
+  const main = starts[side]
   const x = clamp(vertical ? cross : main, EDGE, vw - size.width - EDGE)
   const y = clamp(vertical ? main : cross, EDGE, vh - size.height - EDGE)
   return { x, y, width: size.width, height: size.height, side }
@@ -423,11 +420,15 @@ let primaryHost: symbol | null = null
  */
 function TooltipHost() {
   const [token] = React.useState(() => Symbol("tooltip-host"))
-  const [primary, setPrimary] = React.useState(false)
+  const primary = React.useSyncExternalStore(
+    subscribe,
+    () => primaryHost === token,
+    () => false
+  )
   React.useEffect(() => {
-    if (primaryHost !== null) return
+    if (primaryHost !== null) return undefined
     primaryHost = token
-    setPrimary(true)
+    emit()
     return () => {
       if (primaryHost === token) primaryHost = null
     }
@@ -443,14 +444,17 @@ type Layout = Rect & {
   glide: boolean
 }
 
+function useActive() {
+  React.useSyncExternalStore(subscribe, getVersion, getVersion)
+  return {
+    id: activeId,
+    registration:
+      activeId === null ? undefined : registrations.get(activeId)?.current
+  }
+}
+
 function HostSurface() {
-  const storeVersion = React.useSyncExternalStore(
-    subscribe,
-    getVersion,
-    getVersion
-  )
-  const id = activeId
-  const registration = id === null ? null : registrations.get(id)?.current
+  const { id, registration } = useActive()
   const card = registration?.kind === "card"
   // An empty label (a name that isn't set) has nothing to show. A card's
   // content lives in its slots, so it always has some.
@@ -460,8 +464,6 @@ function HostSurface() {
       ? true
       : registration?.content
   const content = raw === "" ? null : raw
-  // A card's size changes as its content loads; measure it again then.
-  const [cardSize, setCardSize] = React.useState(0)
   // Stable refs: a new callback each render would detach and reattach the
   // slots, and every reattach tells the cards to render again.
   const setMeasureSlot = React.useCallback((element: HTMLDivElement | null) => {
@@ -496,8 +498,9 @@ function HostSurface() {
   const [layout, setLayout] = React.useState<Layout | null>(null)
   const describedRef = React.useRef<HTMLElement | null>(null)
 
-  // Measure the next label off screen, then place the tooltip for it.
-  React.useLayoutEffect(() => {
+  // Measure the next label off screen, then place the tooltip for it, on
+  // every render: a new trigger, new content, or a scroll that moved it.
+  const measureNext = React.useEffectEvent(() => {
     const element = registration?.element
     const measure = measureRef.current
     if (id === null || !element || !measure || content == null) {
@@ -536,25 +539,27 @@ function HostSurface() {
           !prefersReducedMotion()
       }
     })
-    // Re-measure whenever the store changes: a new trigger or new content.
-  }, [storeVersion, id, content, registration, cardSize])
+  })
+  React.useLayoutEffect(() => measureNext())
 
   // Watch the measured copy while a card shows: loading data grows it.
   React.useEffect(() => {
     const measure = measureRef.current
     if (!card || !measure) return undefined
-    const observer = new ResizeObserver(() => setCardSize((n) => n + 1))
+    const observer = new ResizeObserver(() => measureNext())
     observer.observe(measure)
     return () => observer.disconnect()
-  }, [card, id])
+  }, [card])
 
   // A click outside an open card closes it (a pinned one stays).
   React.useEffect(() => {
     if (!card || id === null || activeSource === "pinned") return undefined
     const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node
-      if (surfaceRef.current?.contains(target)) return
-      if (registration?.element?.contains(target)) return
+      const target = event.target
+      if (target instanceof Node) {
+        if (surfaceRef.current?.contains(target)) return
+        if (registration?.element?.contains(target)) return
+      }
       if (opensContextMenu(event)) handOff()
       hide(opensContextMenu(event))
     }
@@ -586,7 +591,11 @@ function HostSurface() {
   React.useEffect(() => {
     const onScroll = (event: Event) => {
       // Scrolling inside an open card (a long list) keeps it.
-      if (surfaceRef.current?.contains(event.target as Node)) return
+      if (
+        event.target instanceof Node &&
+        surfaceRef.current?.contains(event.target)
+      )
+        return
       tooltipStore.scrolled()
     }
     window.addEventListener("scroll", onScroll, {
@@ -601,7 +610,7 @@ function HostSurface() {
   // the shortcut is opening something, and a tooltip fading out would sit on
   // top of it. Modifiers alone keep it, so their caps light up as held.
   React.useEffect(() => {
-    if (id === null) return
+    if (id === null) return undefined
     const onKey = (event: KeyboardEvent) => {
       // A pinned card's owner (the Guide) handles its own keys.
       if (activeSource === "pinned") return
@@ -735,7 +744,7 @@ function HostSurface() {
                 {/* A text label rolls to the next one with the glide; a
                     hint with a max width rolls onto more lines. A label
                     with elements (a shortcut key) updates in place. */}
-                {typeof content === "string" ? (
+                {Predicate.isString(content) ? (
                   <TextSwap speed="fast" wrap={wraps(registration)}>
                     {content}
                   </TextSwap>
@@ -887,23 +896,22 @@ function useTrigger(
             tooltipStore.dismiss(true)
           } else if (!openOnClick && !keepOnPress) tooltipStore.dismiss()
         },
-        ...(openOnClick ? { onClick: () => tooltipStore.click(id) } : {}),
         onFocus: (event) => {
           if (event.currentTarget.matches(":focus-visible"))
             tooltipStore.focusIn(id)
         },
         onBlur: () => tooltipStore.focusOut(id)
       }
+  if (openOnClick && !disabled) handlers.onClick = () => tooltipStore.click(id)
 
   return useRender({
     defaultTagName: tagName,
     render,
     ref: ref ? [ref, setElement] : setElement,
-    props: mergeProps<"button">(
-      { "data-slot": "tooltip-trigger" } as React.ComponentProps<"button">,
-      handlers,
-      props
-    )
+    props: {
+      "data-slot": "tooltip-trigger",
+      ...mergeProps<"button">(handlers, props)
+    }
   })
 }
 
@@ -1090,7 +1098,7 @@ function PinnedTooltip({
   // of view rather than pinned to the window edge.
   React.useLayoutEffect(() => {
     const element = ref.current
-    if (!element || !current) return
+    if (!element || !current) return undefined
     const update = () => {
       const box = element.getBoundingClientRect()
       const anchor = unscaledRect(trigger)

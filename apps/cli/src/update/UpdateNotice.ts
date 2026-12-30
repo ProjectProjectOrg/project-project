@@ -89,13 +89,10 @@ const releaseFor = (origin: string) =>
       Effect.option
     )
     const release = Option.getOrElse(answer, () => previous)
+    const check = { checkedAt: now, version: Option.getOrNull(release) }
     yield* encodeChecks({
       ...checks,
-      [origin]: {
-        checkedAt: now,
-        version: Option.getOrNull(release),
-        ...(Option.isNone(answer) ? { failed: true } : {})
-      }
+      [origin]: Option.isNone(answer) ? { ...check, failed: true } : check
     }).pipe(
       Effect.flatMap((text) => fs.writeFileString(file, text)),
       Effect.ignore

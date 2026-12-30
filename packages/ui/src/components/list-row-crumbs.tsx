@@ -56,6 +56,9 @@ type Measured = Readonly<{
   drop: ReadonlyArray<number>
 }>
 
+const partWidth = (item: Element, name: string) =>
+  width(item.querySelector(`[data-crumb-${name}]`))
+
 function measureSlot(trail: HTMLElement, slot: HTMLElement) {
   const style = getComputedStyle(slot)
   const contentRight =
@@ -72,13 +75,13 @@ function measureSlot(trail: HTMLElement, slot: HTMLElement) {
   const title = slot.querySelector(titleSelector)
   const cut = title ? title.scrollWidth - title.clientWidth : 0
   const items = [...trail.querySelectorAll("[data-crumb]")]
-  const part = (item: Element, name: string) =>
-    width(item.querySelector(`[data-crumb-${name}]`))
   return {
     free: contentRight - lastRight - cut,
     title: title ? title.clientWidth : 0,
-    fold: items.map((item) => part(item, "full") - part(item, "short")),
-    drop: items.map((item) => part(item, "short") + part(item, "sep"))
+    fold: items.map(
+      (item) => partWidth(item, "full") - partWidth(item, "short")
+    ),
+    drop: items.map((item) => partWidth(item, "short") + partWidth(item, "sep"))
   }
 }
 

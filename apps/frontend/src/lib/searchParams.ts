@@ -1,3 +1,4 @@
+import type { SearchSerializer } from "@tanstack/react-router"
 import * as UrlParams from "effect/http/UrlParams"
 import * as Schema from "effect/Schema"
 
@@ -13,7 +14,7 @@ export function parseSearch(search: string) {
   )
 }
 
-export function stringifySearch(search: unknown) {
+export const stringifySearch: SearchSerializer = (search) => {
   const query = UrlParams.toString(decodeFlatSearch(search))
   return query === "" ? "" : `?${query}`
 }

@@ -15,6 +15,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
+import type * as Types from "effect/Types"
 
 import { groupMembershipChanges } from "../activity/changes"
 import { sprintEvents } from "../activity/projectEvents"
@@ -115,40 +116,33 @@ function toDocument(
   { snapshot, ...group }: typeof GroupFrontmatter.Type,
   body: string
 ) {
-  return {
-    ...group,
-    ...(group.kind === "sprint" ? { tickets: [] } : {}),
-    ...(snapshot === undefined
-      ? {}
-      : {
-          snapshot: snapshot.map((ticket) => ({
-            id: ticket.id,
-            status: ticket.status,
-            estimate:
-              ticket.estimate === undefined
-                ? null
-                : parseEstimateToken(ticket.estimate)
-          }))
-        }),
-    body
-  }
+  const document: Types.Mutable<GroupDocument> = { ...group, body }
+  if (group.kind === "sprint") document.tickets = []
+  if (snapshot !== undefined)
+    document.snapshot = snapshot.map((ticket) => ({
+      id: ticket.id,
+      status: ticket.status,
+      estimate:
+        ticket.estimate === undefined
+          ? null
+          : parseEstimateToken(ticket.estimate)
+    }))
+  return document
 }
 
+type SnapshotTicket = NonNullable<GroupDocument["snapshot"]>[number]
+
+const snapshotTicketOnDisk = ({ id, status, estimate }: SnapshotTicket) =>
+  estimate === null
+    ? { id, status }
+    : { id, status, estimate: estimateToken(estimate) }
+
 const groupFrontmatter = ({ snapshot, ...document }: GroupDocument) => {
-  const { tickets, ...data } = encodeFrontmatter({
-    ...document,
-    ...(snapshot === undefined
-      ? {}
-      : {
-          snapshot: snapshot.map((ticket) => ({
-            id: ticket.id,
-            status: ticket.status,
-            ...(ticket.estimate === null
-              ? {}
-              : { estimate: estimateToken(ticket.estimate) })
-          }))
-        })
-  })
+  const { tickets, ...data } = encodeFrontmatter(
+    snapshot === undefined
+      ? document
+      : { ...document, snapshot: snapshot.map(snapshotTicketOnDisk) }
+  )
   return document.kind === "sprint" ? data : { ...data, tickets }
 }
 
@@ -156,7 +150,7 @@ const annotateGroupDoc = <A, E, R>(
   operation: string,
   orgSlug: string,
   slug: string,
-  attributes: Record<string, unknown>,
+  attributes: Readonly<Record<string, string>>,
   effect: Effect.Effect<A, E, R>
 ) => {
   const annotations = {

@@ -14,24 +14,21 @@ const deferred = <T>() => {
 
 const built = vi.hoisted(() => ({ calls: 0 }))
 
-// oxlint-disable-next-line typescript/no-floating-promises -- bun hoists vi.mock above the imports, where it cannot be awaited
+// oxlint-disable-next-line anti-slop/no-module-mocking, typescript/no-floating-promises -- the preview is drawn on a canvas, which jsdom can't, and useIconDraft takes no renderer; bun hoists vi.mock, where it cannot be awaited
 vi.mock("@/features/projects/lib/iconDraft", async (importOriginal) => {
   const actual =
     await importOriginal<typeof import("@/features/projects/lib/iconDraft")>()
   return {
     ...actual,
-    buildDraftPreview: vi.fn(
-      async (
-        _bitmap: ImageBitmap,
-        requested: IconTreatment,
-        tolerance: number
-      ) => {
+    buildDraftPreview: vi.fn<typeof actual.buildDraftPreview>(
+      async (_bitmap, requested, tolerance) => {
         built.calls += 1
         return {
           release: () => undefined,
           cutoutUrl: `blob:cutout-${tolerance}`,
           fullUrl: `blob:full-${tolerance}`,
           clean: true,
+          reason: null,
           transparent: false,
           treatment: requested
         }
@@ -125,7 +122,7 @@ it("discards an older tolerance render when returning to the cached tolerance", 
 })
 
 it("closes a bitmap decoded after the editor unmounts", async () => {
-  const close = vi.fn()
+  const close = vi.fn<() => void>()
   const bitmap: ImageBitmap = { close, width: 1, height: 1 }
   const pending = deferred<ImageBitmap>()
   vi.stubGlobal("createImageBitmap", () => pending.promise)

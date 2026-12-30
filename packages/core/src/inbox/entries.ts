@@ -4,6 +4,7 @@ import type {
   inboxEntry
 } from "@pp/db/schema"
 import type { InboxEntryKind, InboxEventEncoded } from "@pp/shared"
+import * as Match from "effect/Match"
 
 export type EntryValue = Omit<
   typeof inboxEntry.$inferSelect,
@@ -126,12 +127,17 @@ export const remove = (entry: EntryValue, revision: number) =>
       } satisfies EntryValue)
 
 const resolves = (key: string, userId: string, resolution: InboxResolution) =>
-  resolution.kind === "finished"
-    ? key !== updatesKey
-    : resolution.kind === "unassigned"
-      ? key === assignedKey && resolution.userId === userId
-      : key === threadMentionKey(resolution.threadId) &&
-        resolution.userId === userId
+  Match.value(resolution).pipe(
+    Match.discriminator("kind")("finished", () => key !== updatesKey),
+    Match.discriminator("kind")(
+      "unassigned",
+      (unassigned) => key === assignedKey && unassigned.userId === userId
+    ),
+    Match.orElse(
+      (thread) =>
+        key === threadMentionKey(thread.threadId) && thread.userId === userId
+    )
+  )
 
 export const resolve = (
   entry: EntryValue,

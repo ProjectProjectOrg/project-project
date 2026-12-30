@@ -192,7 +192,7 @@ export function StepHeading({
 
   useEffect(() => {
     heading.current?.focus({ preventScroll: true })
-  }, [current])
+  }, [])
 
   return (
     <div className="flex items-baseline gap-2.5">

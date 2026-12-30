@@ -73,6 +73,8 @@ const dbLayer = () =>
     )
   )
 
+const access = () => Access.layer.pipe(Layer.provide(dbLayer()))
+
 describe.skipIf(!databaseUrl)("published project visibility", () => {
   const userId = randomUUID()
   const organizationId = randomUUID()
@@ -95,8 +97,6 @@ describe.skipIf(!databaseUrl)("published project visibility", () => {
     HttpRouter.HttpRouter,
     Effect.map(HttpRouter.HttpRouter, (router) => router.prefixed("/api"))
   )
-
-  const access = () => Access.layer.pipe(Layer.provide(dbLayer()))
 
   const asOwner = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     Effect.provideService(effect, CurrentUser, testUser(userId))

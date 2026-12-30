@@ -176,8 +176,8 @@ const make = Effect.gen(function* () {
     targetRole: Role
   ) =>
     Effect.gen(function* () {
-      if (targetRole !== "pm") return
-      if ((yield* pmCount(indexRow.id)) > 1) return
+      if (targetRole !== "pm") return undefined
+      if ((yield* pmCount(indexRow.id)) > 1) return undefined
       return yield* new LastProjectPmBlocked({
         projectSlugs: [indexRow.slug]
       })
@@ -371,6 +371,7 @@ const make = Effect.gen(function* () {
                 )
               )
               .pipe(Effect.orDie)
+            return undefined
           })
         )
         return yield* replayDetail

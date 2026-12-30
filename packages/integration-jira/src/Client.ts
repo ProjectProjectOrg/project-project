@@ -56,6 +56,7 @@ import {
   type JiraSearchIssuesPageInput,
   type JiraSprintIssuesPageInput
 } from "./ClientSchemas"
+import { omitUndefined } from "./collections"
 import * as Credentials from "./Credentials"
 import * as Transport from "./Transport"
 
@@ -154,16 +155,11 @@ export const toPublicJiraError = (error: JiraCallError) =>
           retryAfterSeconds: error.retryAfterMillis / 1000
         }),
       JiraTransientFailure: (error) =>
-        new JiraError({
-          reason: error.reason,
-          ...(error.status === undefined ? {} : { status: error.status })
-        }),
+        new JiraError(
+          omitUndefined({ reason: error.reason, status: error.status })
+        ),
       JiraError: ({ reason, status, errorMessages }) =>
-        new JiraError({
-          reason,
-          ...(status === undefined ? {} : { status }),
-          ...(errorMessages === undefined ? {} : { errorMessages })
-        }),
+        new JiraError(omitUndefined({ reason, status, errorMessages })),
       JiraAccessDenied: ({ status }) =>
         new JiraAccessDenied(status === undefined ? {} : { status }),
       JiraResourceNotFound: () => new JiraResourceNotFound({})
@@ -285,6 +281,7 @@ const ErrorBody = Schema.Struct({
   errors: Schema.optional(Schema.Record(Schema.String, Schema.String))
 })
 const decodeErrorBodyOption = Schema.decodeUnknownOption(ErrorBody)
+const decodeAvatarUrl = Schema.decodeUnknownOption(Schema.String)
 const formatSchemaIssue = SchemaIssue.makeFormatterStandardSchemaV1()
 
 const errorMessagesOf = (body: Schema.Json) =>
@@ -302,15 +299,21 @@ const errorMessagesOf = (body: Schema.Json) =>
     Option.getOrElse(() => [])
   )
 
+const responseErrorMessages = (response: Transport.JiraTransportResponse) =>
+  response.json.pipe(
+    Effect.map(errorMessagesOf),
+    Effect.orElseSucceed(() => [])
+  )
+
 const decodeFailure = (operation: string, error: Schema.SchemaError) => {
   const [first] = formatSchemaIssue(error.issue).issues
-  return new JiraError({
-    reason: "decode_failed",
-    operation,
-    ...(first?.path === undefined
-      ? {}
-      : { path: first.path.map(String).join(".") })
-  })
+  return new JiraError(
+    omitUndefined({
+      reason: "decode_failed" as const,
+      operation,
+      path: first?.path?.map(String).join(".")
+    })
+  )
 }
 
 const transportFailure = (operation: string) => (error: JiraCallError) =>
@@ -318,21 +321,23 @@ const transportFailure = (operation: string) => (error: JiraCallError) =>
   (error.reason === "network" ||
     error.reason === "timeout" ||
     error.reason === "server_error")
-    ? new JiraTransientFailure({
-        operation,
-        reason: error.reason,
-        ...(error.status === undefined ? {} : { status: error.status })
-      })
-    : Predicate.isTagged(error, "JiraError") && error.operation === undefined
-      ? new JiraError({
-          reason: error.reason,
+    ? new JiraTransientFailure(
+        omitUndefined({
           operation,
-          ...(error.status === undefined ? {} : { status: error.status }),
-          ...(error.errorMessages === undefined
-            ? {}
-            : { errorMessages: error.errorMessages }),
-          ...(error.path === undefined ? {} : { path: error.path })
+          reason: error.reason,
+          status: error.status
         })
+      )
+    : Predicate.isTagged(error, "JiraError") && error.operation === undefined
+      ? new JiraError(
+          omitUndefined({
+            reason: error.reason,
+            operation,
+            status: error.status,
+            errorMessages: error.errorMessages,
+            path: error.path
+          })
+        )
       : error
 
 const INTERACTIVE_MAX_DELAY_MILLIS = 2_000
@@ -399,12 +404,6 @@ const make = Effect.gen(function* () {
     return yield* new JiraAccessDenied({ status: 401, operation })
   })
 
-  const errorMessages = (response: Transport.JiraTransportResponse) =>
-    response.json.pipe(
-      Effect.map(errorMessagesOf),
-      Effect.orElseSucceed(() => [])
-    )
-
   const checkResponse = Effect.fn("JiraClient.checkResponse")(function* (
     response: Transport.JiraTransportResponse,
     operation: string,
@@ -425,26 +424,31 @@ const make = Effect.gen(function* () {
         response.headers["retry-after"],
         yield* Clock.currentTimeMillis
       )
-      return yield* new JiraTransientFailure({
-        operation,
-        reason: "server_error",
-        status: response.status,
-        ...(retryAfterMillis === null ? {} : { retryAfterMillis })
-      })
+      return yield* new JiraTransientFailure(
+        omitUndefined({
+          operation,
+          reason: "server_error" as const,
+          status: response.status,
+          retryAfterMillis: retryAfterMillis ?? undefined
+        })
+      )
     }
     if (response.status < 200 || response.status >= 300) {
-      const messages = yield* errorMessages(response)
-      return yield* new JiraError({
-        reason:
-          response.status === 400
-            ? cursor === null
-              ? "bad_request"
-              : "cursor_expired"
-            : "unexpected_status",
-        status: response.status,
-        operation,
-        ...(messages.length === 0 ? {} : { errorMessages: messages })
-      })
+      const messages = yield* responseErrorMessages(response)
+      const reason =
+        response.status === 400
+          ? cursor === null
+            ? "bad_request"
+            : "cursor_expired"
+          : "unexpected_status"
+      return yield* new JiraError(
+        omitUndefined({
+          reason,
+          status: response.status,
+          operation,
+          errorMessages: messages.length === 0 ? undefined : messages
+        })
+      )
     }
     return response
   })
@@ -563,23 +567,20 @@ const make = Effect.gen(function* () {
   const searchIssuesPage = Effect.fn("JiraClient.searchIssuesPage")(function* (
     input: JiraSearchIssuesPageInput
   ) {
+    const search = { jql: input.jql, fields: input.fields, maxResults: 100 }
+    const expanded =
+      input.expand && input.expand.length > 0
+        ? { ...search, expand: input.expand.join(",") }
+        : search
     const { raw, value: page } = yield* requestSnapshot(
       input.userId,
       "issues",
       "POST",
       `${platformBase(input.cloudId)}/search/jql`,
       decodeUnknownIssuesResponse,
-      {
-        jql: input.jql,
-        fields: input.fields,
-        ...(input.expand && input.expand.length > 0
-          ? { expand: input.expand.join(",") }
-          : {}),
-        maxResults: 100,
-        ...(input.nextPageToken != null
-          ? { nextPageToken: input.nextPageToken }
-          : {})
-      },
+      input.nextPageToken == null
+        ? expanded
+        : { ...expanded, nextPageToken: input.nextPageToken },
       input.nextPageToken ?? null
     )
     if (
@@ -727,13 +728,13 @@ const make = Effect.gen(function* () {
             const access = yield* accessToken(userId, operation)
             authorization = `Bearer ${Redacted.value(access.token)}`
           }
+          const headers: Record<string, string> = {}
+          if (authorization) headers.authorization = authorization
+          if (range) headers.range = range
           const response = yield* transport.execute({
             method: "GET",
             url,
-            headers: {
-              ...(authorization ? { authorization } : {}),
-              ...(range ? { range } : {})
-            }
+            headers
           })
           if (response.status < 300 || response.status >= 400) return response
           const redirectFailure = new JiraError({
@@ -896,10 +897,9 @@ const make = Effect.gen(function* () {
       projectTypeKey: project.projectTypeKey ?? null,
       simplified: project.simplified ?? null,
       style: project.style ?? null,
-      avatarUrl:
-        typeof project.avatarUrls?.["48x48"] === "string"
-          ? project.avatarUrls["48x48"]
-          : null
+      avatarUrl: Option.getOrNull(
+        decodeAvatarUrl(project.avatarUrls?.["48x48"])
+      )
     }))
   })
 

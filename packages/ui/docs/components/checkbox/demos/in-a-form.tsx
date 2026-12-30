@@ -34,7 +34,7 @@ export default function InAForm() {
         >
           <Checkbox
             id={`${id}-${index}`}
-            checked={fields[index] === true}
+            checked={fields[index]}
             onCheckedChange={(next) =>
               setFields(fields.map((value, i) => (i === index ? next : value)))
             }

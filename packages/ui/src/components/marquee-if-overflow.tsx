@@ -1,4 +1,10 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode
+} from "react"
 
 import { cn } from "../lib/utils"
 
@@ -39,39 +45,44 @@ export function MarqueeIfOverflow({
   speedPxPerSec?: number
   className?: string
 }>) {
-  const containerRef = useRef<HTMLDivElement>(null)
-  const measureRef = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<
     Readonly<{ overflow: boolean; duration: number }>
   >({ overflow: false, duration: 20 })
   const classes = VARIANTS[variant]
 
-  useLayoutEffect(() => {
-    const container = containerRef.current
-    const measure = measureRef.current
-    if (!container || !measure) return
-    const update = () => {
-      const cw = container.clientWidth
-      const iw = measure.scrollWidth
-      if (cw === 0 || iw === 0) return
-      const overflow = iw > cw
-      const duration = Math.max(8, iw / speedPxPerSec)
-      setState((prev) =>
-        prev.overflow === overflow && Math.abs(prev.duration - duration) < 0.5
-          ? prev
-          : { overflow, duration }
-      )
-    }
-    update()
-    const ro = new ResizeObserver(update)
-    ro.observe(container)
-    ro.observe(measure)
-    return () => ro.disconnect()
-  }, [speedPxPerSec, children])
+  const copyRef = useRef<HTMLDivElement | null>(null)
+  const measure = useCallback(() => {
+    const copy = copyRef.current
+    const container = copy?.closest("[data-marquee]")
+    if (!copy || !container) return
+    const cw = container.clientWidth
+    const iw = copy.scrollWidth
+    if (cw === 0 || iw === 0) return
+    const overflow = iw > cw
+    const duration = Math.max(8, iw / speedPxPerSec)
+    setState((prev) =>
+      prev.overflow === overflow && Math.abs(prev.duration - duration) < 0.5
+        ? prev
+        : { overflow, duration }
+    )
+  }, [speedPxPerSec])
+  useLayoutEffect(measure)
+
+  const measureRef = useCallback(
+    (copy: HTMLDivElement | null) => {
+      copyRef.current = copy
+      const container = copy?.closest("[data-marquee]")
+      if (!copy || !container) return undefined
+      const observer = new ResizeObserver(measure)
+      observer.observe(container)
+      observer.observe(copy)
+      return () => observer.disconnect()
+    },
+    [measure]
+  )
 
   return (
     <div
-      ref={containerRef}
       data-marquee={state.overflow ? "overflow" : "fit"}
       className={cn(
         "flex h-full w-full min-w-0 items-center overflow-hidden",

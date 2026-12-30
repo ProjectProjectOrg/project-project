@@ -1,6 +1,20 @@
 import { sha256Hex } from "@pp/db/sha256"
 import matter from "gray-matter"
 
+export type FrontmatterValue =
+  | string
+  | number
+  | boolean
+  | null
+  | Date
+  | Uint8Array
+  | ReadonlyArray<FrontmatterValue>
+  | Frontmatter
+
+export type Frontmatter = Readonly<{
+  [key: string]: FrontmatterValue | undefined
+}>
+
 export const parseMarkdownFile = (content: string) => {
   const parsed = matter(content, {
     engines: {
@@ -9,14 +23,11 @@ export const parseMarkdownFile = (content: string) => {
       }
     }
   })
-  const data: Record<string, unknown> = parsed.data
+  const data: Frontmatter = parsed.data
   return { data, content: parsed.content }
 }
 
-export const markdownFileContent = (
-  frontmatter: Record<string, unknown>,
-  body: string
-) => {
+export const markdownFileContent = (frontmatter: Frontmatter, body: string) => {
   const content = matter.stringify({ content: body }, frontmatter)
   return Object.keys(frontmatter).length === 0 && /^\uFEFF?---(?!-)/.test(body)
     ? `---\n---\n${content}`

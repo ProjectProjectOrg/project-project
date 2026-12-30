@@ -470,7 +470,7 @@ const annotateTicketDoc = <A, E, R>(
   operation: string,
   orgSlug: string,
   slug: string,
-  attributes: Record<string, unknown>,
+  attributes: Readonly<Record<string, string | number>>,
   effect: Effect.Effect<A, E, R>
 ) => {
   const annotations = {

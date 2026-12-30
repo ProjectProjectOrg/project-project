@@ -66,6 +66,7 @@ export function FlagForm({
               markdown=""
               onDraftChange={field.handleChange}
               placeholder={m.tickets_flag_reason_placeholder()}
+              // oxlint-disable-next-line jsx-a11y/no-autofocus -- focus follows the action that opened the form
               autoFocus
             />
           </Composer.Body>

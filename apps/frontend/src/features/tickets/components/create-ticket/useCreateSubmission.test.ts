@@ -12,7 +12,9 @@ afterEach(cleanup)
 it("locks the form once the ticket exists, so a resubmit only retries the link", async () => {
   const id = TicketId.make("T-7")
   const ticket = makeTicket({ id })
-  const create = vi.fn(async () => Exit.succeed(ticket))
+  const create = vi.fn<Parameters<typeof useCreateSubmission>[0]["create"]>(
+    async () => Exit.succeed(ticket)
+  )
   const link = vi
     .fn<(target: LinkedTicket) => Promise<Exit.Exit<unknown, unknown>>>()
     .mockResolvedValueOnce(Exit.fail("offline"))

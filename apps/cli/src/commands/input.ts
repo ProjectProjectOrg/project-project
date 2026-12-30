@@ -10,7 +10,7 @@ import { usage } from "../CliFailure"
 import type { Field } from "./fields"
 
 const decodeJson = Schema.decodeUnknownEffect(
-  Schema.fromJsonString(Schema.Unknown)
+  Schema.fromJsonString(Schema.Json)
 )
 
 export const readStdin = Effect.gen(function* () {
@@ -33,13 +33,21 @@ export const readText = Effect.fnUntraced(function* (source: string) {
 const textValue = (value: string) =>
   value.startsWith("@") ? readText(value.slice(1)) : Effect.succeed(value)
 
-const present = (raw: unknown) => {
-  if (Option.isOption(raw)) return raw
-  if (Array.isArray(raw) && raw.length === 0) return Option.none()
-  return raw === undefined ? Option.none() : Option.some(raw)
+export type FlagValue = string | number | boolean | ReadonlyArray<string>
+
+export type RawFlags = Readonly<
+  Record<string, FlagValue | Option.Option<FlagValue>>
+>
+
+export const given = (raw: RawFlags, name: string) => {
+  const value = raw[name]
+  return Option.isOption(value) ? value : Option.fromNullishOr(value)
 }
 
-const valueFor = (field: Field, value: unknown) => {
+const isEmptyList = (value: FlagValue) =>
+  Array.isArray(value) && value.length === 0
+
+const valueFor = (field: Field, value: FlagValue) => {
   if (field.nullable && field.kind === "string" && value === "null") {
     return Effect.succeed(null)
   }
@@ -67,18 +75,18 @@ const valueFor = (field: Field, value: unknown) => {
 
 export const toolInput = (
   fields: ReadonlyArray<Field>,
-  raw: Readonly<Record<string, unknown>>,
+  raw: RawFlags,
   scope: Readonly<Record<string, Option.Option<string>>>
 ) =>
   Effect.gen(function* () {
-    const input: Record<string, unknown> = {}
+    const input: Record<string, Schema.Json> = {}
     for (const field of fields) {
-      const given = Option.orElse(
-        present(raw[field.name]),
+      const value = Option.orElse(
+        Option.filter(given(raw, field.name), Predicate.not(isEmptyList)),
         () => scope[field.name] ?? Option.none()
       )
-      if (Option.isSome(given)) {
-        input[field.name] = yield* valueFor(field, given.value)
+      if (Option.isSome(value)) {
+        input[field.name] = yield* valueFor(field, value.value)
       }
     }
     return input

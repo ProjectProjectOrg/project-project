@@ -1,5 +1,6 @@
 import type * as Cause from "effect/Cause"
 import * as Exit from "effect/Exit"
+import * as Predicate from "effect/Predicate"
 import { animate, m as motion, useReducedMotion } from "motion/react"
 import {
   useCallback,
@@ -320,6 +321,7 @@ function Capsule({
     // The frame holds the position, clip and the edge fade (in its 24px
     // start padding, reaching under the surface's rounded corners); the
     // surface paints on top of the fade.
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- hears Escape bubbling from the buttons inside
     <div
       ref={ref}
       role="group"
@@ -618,7 +620,7 @@ function PromptLine({
         className
       )}
     >
-      {typeof text === "string" ? <TextSwap>{text}</TextSwap> : text}
+      {Predicate.isString(text) ? <TextSwap>{text}</TextSwap> : text}
       {failed ? (
         <span role="alert" className="sr-only">
           {text}
@@ -774,12 +776,7 @@ function InPlace<E = unknown>({
         iconKey={phase === "busy" ? "busy" : error !== null ? "error" : "icon"}
         announce
       >
-        {error ??
-          (phase === "idle"
-            ? label
-            : phase === "busy"
-              ? busyLabel
-              : confirmLabel)}
+        {error ?? { idle: label, armed: confirmLabel, busy: busyLabel }[phase]}
       </TextSwap>
       {error === null ? null : (
         <span role="alert" className="sr-only">

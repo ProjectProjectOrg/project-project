@@ -92,9 +92,12 @@ const loaderDefaults = (route: AnyRoute) => ({
   cause: "enter" as const
 })
 
-function load<A, R>(loader: ((args: A) => R) | object | undefined, args: A) {
-  if (typeof loader !== "function") throw new Error("Missing loader")
-  return loader(args)
+function load<A, R>(
+  loader: ((args: A) => R) | Readonly<{ handler: (args: A) => R }> | undefined,
+  args: A
+) {
+  if (loader === undefined) throw new Error("Missing loader")
+  return "handler" in loader ? loader.handler(args) : loader(args)
 }
 
 const fetchStub = stubFetch()

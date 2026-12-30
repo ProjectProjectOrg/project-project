@@ -50,5 +50,5 @@ it("renders a row again when a nested ticket field changes", () => {
 
 it("renders a row again when another prop changes", () => {
   expect(sameRowProps(props, { ...props, members: [] })).toBe(false)
-  expect(sameRowProps(props, { ...props, pending: true })).toBe(false)
+  expect(sameRowProps<RowProps>(props, { ...props, pending: true })).toBe(false)
 })

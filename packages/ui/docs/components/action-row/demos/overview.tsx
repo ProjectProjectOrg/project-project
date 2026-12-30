@@ -16,7 +16,15 @@ export default function Overview() {
         </Button>
       }
     >
-      <Button variant="ghost" tone="strong" render={<a href="#ticket" />}>
+      <Button
+        variant="ghost"
+        tone="strong"
+        render={({ children, ...props }) => (
+          <a href="#ticket" {...props}>
+            {children}
+          </a>
+        )}
+      >
         Check ticket editing
       </Button>
     </ActionRow>

@@ -135,6 +135,8 @@ const applyEdit = (body: string, edit: TicketBodyEdit) => {
       return append(body, edit)
     case "replace_block":
       return replaceBlock(body, edit)
+    default:
+      return edit satisfies never
   }
 }
 

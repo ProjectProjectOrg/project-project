@@ -1,9 +1,18 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off
 import { readFile, rm, writeFile } from "node:fs/promises"
 
+import * as Predicate from "effect/Predicate"
+
 import type { App, Call, Json } from "./harness"
 
 type Reply = Readonly<{ [key: string]: Json }>
+
+const idOf = (reply: Reply, key = "id") => {
+  const id = reply[key]
+  if (!Predicate.isString(id) && !Predicate.isNumber(id))
+    throw new Error(`No ${key} in ${JSON.stringify(reply)}`)
+  return String(id)
+}
 
 let worlds = 0
 
@@ -49,13 +58,6 @@ export const createWorld = async (app: App) => {
     email: `${dev}@example.test`,
     role: "developer"
   })
-
-  const idOf = (reply: Reply, key = "id") => {
-    const id = reply[key]
-    if (typeof id !== "string" && typeof id !== "number")
-      throw new Error(`No ${key} in ${JSON.stringify(reply)}`)
-    return String(id)
-  }
 
   return {
     app,

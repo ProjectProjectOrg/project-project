@@ -6,7 +6,7 @@ import { DbLive, PgLive } from "@pp/db"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import pg from "pg"
+import { Client } from "pg"
 import { describe, expect } from "vitest"
 
 import * as InstanceAdmins from "./InstanceAdmins"
@@ -35,7 +35,7 @@ const TestLayer = InstanceAdmins.layer.pipe(
 
 const query = (sql: string, values: ReadonlyArray<unknown>) =>
   Effect.tryPromise(async () => {
-    const client = new pg.Client({ connectionString: databaseUrl })
+    const client = new Client({ connectionString: databaseUrl })
     await client.connect()
     try {
       await client.query(sql, [...values])

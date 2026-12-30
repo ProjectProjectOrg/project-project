@@ -21,15 +21,15 @@ export type Field = Readonly<{
 }>
 
 const ObjectSchema = Schema.Struct({
-  properties: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
+  properties: Schema.optional(Schema.Record(Schema.String, Schema.Json)),
   required: Schema.optional(Schema.Array(Schema.String))
 })
 
 const Typed = Schema.Struct({
   type: Schema.Literals(["string", "integer", "number", "boolean", "array"]),
-  items: Schema.optional(Schema.Unknown)
+  items: Schema.optional(Schema.Json)
 })
-const Alternatives = Schema.Struct({ anyOf: Schema.Array(Schema.Unknown) })
+const Alternatives = Schema.Struct({ anyOf: Schema.Array(Schema.Json) })
 const Enumerated = Schema.Struct({ enum: Schema.Array(Schema.String) })
 const Described = Schema.Struct({ description: Schema.String })
 const NullType = Schema.Struct({ type: Schema.Literal("null") })
@@ -43,7 +43,7 @@ const isNull = Schema.is(NullType)
 const isRejected = Schema.is(Rejected)
 const decodeObject = Schema.decodeUnknownSync(ObjectSchema)
 
-const kindOf: (schema: unknown) => FieldKind = (schema) => {
+const kindOf: (schema: Schema.Json | undefined) => FieldKind = (schema) => {
   if (isAlternatives(schema)) {
     const options = schema.anyOf.filter((option) => !isNull(option))
     const kinds = new Set(options.map(kindOf))
@@ -58,9 +58,9 @@ const kindOf: (schema: unknown) => FieldKind = (schema) => {
   return kindOf(schema.items) === "string" ? "strings" : "json"
 }
 
-const choicesOf: (schema: unknown) => ReadonlyArray<string> | undefined = (
-  schema
-) => {
+const choicesOf: (
+  schema: Schema.Json | undefined
+) => ReadonlyArray<string> | undefined = (schema) => {
   if (isAlternatives(schema)) {
     const options = schema.anyOf.filter((option) => !isNull(option))
     const choices = options.map(choicesOf)
@@ -74,7 +74,7 @@ const choicesOf: (schema: unknown) => ReadonlyArray<string> | undefined = (
     : undefined
 }
 
-const descriptionOf: (schema: unknown) => string | undefined = (schema) => {
+const descriptionOf: (schema: Schema.Json) => string | undefined = (schema) => {
   if (isDescribed(schema)) return schema.description
   if (!isAlternatives(schema)) return undefined
   return schema.anyOf

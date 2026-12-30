@@ -80,9 +80,9 @@ export const inboxNotices = (
   ...newlyMentioned(before?.body ?? "", after.body).map((userId) =>
     InboxNotice.mentioned({ userId, commentId: null, threadId: null })
   ),
-  ...comments
-    .filter((comment) => comment.native)
-    .flatMap((comment) => [
+  ...comments.flatMap((comment) => {
+    if (!comment.native) return []
+    return [
       ...(comment.isNew && comment.authorId !== null
         ? [
             InboxNotice.commented({
@@ -99,7 +99,8 @@ export const inboxNotices = (
           threadId: comment.threadId
         })
       )
-    ])
+    ]
+  })
 ]
 
 export const stageInbox = (input: InboxInput) => {

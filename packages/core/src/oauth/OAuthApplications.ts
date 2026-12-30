@@ -96,7 +96,7 @@ const make = Effect.gen(function* () {
           }
         ]
       })
-      .sort(
+      .toSorted(
         (a, b) =>
           (b.lastUsedAt?.getTime() ?? -Infinity) -
           (a.lastUsedAt?.getTime() ?? -Infinity)
@@ -150,6 +150,7 @@ const make = Effect.gen(function* () {
         })
       )
       .pipe(Effect.orDie)
+    return undefined
   })
 
   return OAuthApplications.of({ listForUser, revokeForUser })

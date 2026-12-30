@@ -267,6 +267,7 @@ export const makeSlackIntegrations = Effect.gen(function* () {
             .update(organizationIntegration)
             .set({ lastCheckedAt: now, lastCheckError: null, updatedAt: now })
             .where(eq(organizationIntegration.id, parent.id))
+          return undefined
         })
       )
       .pipe(
@@ -385,7 +386,7 @@ export const makeSlackIntegrations = Effect.gen(function* () {
                 target: projectSlackIntegration.projectIntegrationLinkId,
                 set: channelRow
               })
-            return
+            return undefined
           }
           if (previous)
             yield* db
@@ -407,6 +408,7 @@ export const makeSlackIntegrations = Effect.gen(function* () {
           yield* db
             .insert(projectSlackIntegration)
             .values({ projectIntegrationLinkId: link.id, ...channelRow })
+          return undefined
         })
       )
       .pipe(
@@ -458,6 +460,7 @@ export const makeSlackIntegrations = Effect.gen(function* () {
         actorId: scope.userId
       })
       .pipe(Effect.orDie)
+    return undefined
   })
 
   const profiles = Effect.fn("Slack.profiles")(function* (userId: string) {
@@ -661,6 +664,7 @@ export const makeSlackIntegrations = Effect.gen(function* () {
           kind: "identity_connected"
         })
     }
+    return undefined
   })
   return {
     credentials,

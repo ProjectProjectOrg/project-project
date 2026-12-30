@@ -21,7 +21,7 @@ import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
-import pg from "pg"
+import { Client } from "pg"
 import { describe, expect, vi } from "vitest"
 
 import { projectScope } from "../access/testing"
@@ -30,7 +30,6 @@ import * as Markdown from "../markdown/Markdown"
 import type { TicketScopedChange } from "./changes"
 import * as TicketActivity from "./TicketActivity"
 
-const { Client } = pg
 const databaseUrl = process.env.PROJECTPROJECT_TEST_DATABASE_URL
 
 if (databaseUrl) {
@@ -47,7 +46,7 @@ if (databaseUrl) {
 const status = Schema.decodeUnknownSync(TicketStatus)
 const ticketId = Schema.decodeUnknownSync(TicketId)
 
-const withClient = <A>(use: (client: pg.Client) => Promise<A>) =>
+const withClient = <A>(use: (client: Client) => Promise<A>) =>
   Effect.tryPromise(async () => {
     const client = new Client({ connectionString: databaseUrl })
     await client.connect()

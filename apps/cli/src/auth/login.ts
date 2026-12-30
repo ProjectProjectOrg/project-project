@@ -4,6 +4,7 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
+import * as Schema from "effect/Schema"
 
 import { callToolAs } from "../client/callTool"
 import { notSignedIn, usage } from "../CliFailure"
@@ -22,6 +23,8 @@ import {
   requestDeviceCode,
   type Tokens
 } from "./tokens"
+
+const decodeMe = Schema.decodeUnknownEffect(Tools.tools.me.successSchema)
 
 const SCOPES = "openid profile email offline_access"
 
@@ -88,12 +91,7 @@ const saveSignIn = (discovered: Discovered, tokens: Tokens) =>
       },
       tokens
     }
-    const me = yield* callToolAs(
-      signedIn,
-      "me",
-      {},
-      Tools.tools.me.successSchema
-    )
+    const me = yield* callToolAs(signedIn, "me", {}, decodeMe)
     const server: SavedServer = {
       ...signedIn,
       user: { id: me.user.id, name: me.user.name, email: me.user.email }

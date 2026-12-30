@@ -304,6 +304,7 @@ export const recordPendingAttachment = <E>(
           .limit(1)
         if (!row || !samePendingRow(row, planned))
           return yield* invalid("attachment-identity-conflict")
+        return undefined
       })
     )
   }).pipe(Effect.withSpan("HiddenProject.recordPendingAttachment"))

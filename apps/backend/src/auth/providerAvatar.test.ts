@@ -6,7 +6,7 @@ import {
   googlePicture
 } from "./providerAvatar"
 
-const idToken = (claims: object) =>
+const idToken = (claims: Readonly<{ picture?: string }>) =>
   `e30.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.sig`
 
 describe("googlePicture", () => {

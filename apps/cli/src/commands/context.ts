@@ -1,7 +1,9 @@
 import { Tools } from "@pp/shared"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
+import * as Match from "effect/Match"
 import * as Option from "effect/Option"
+import * as Schema from "effect/Schema"
 
 import { callToolAs } from "../client/callTool"
 import { CliFailure, ExitCode, usage } from "../CliFailure"
@@ -86,14 +88,16 @@ export const allPages = <A, E, R>(
 const pageInput = (cursor: string | undefined) =>
   cursor === undefined ? { limit: 200 } : { limit: 200, cursor }
 
+const decodeOrgs = Schema.decodeUnknownEffect(
+  Tools.tools.list_orgs.successSchema
+)
+const decodeProjects = Schema.decodeUnknownEffect(
+  Tools.tools.list_projects.successSchema
+)
+
 export const myOrgs = (server: SavedServer) =>
   allPages((cursor) =>
-    callToolAs(
-      server,
-      "list_orgs",
-      pageInput(cursor),
-      Tools.tools.list_orgs.successSchema
-    )
+    callToolAs(server, "list_orgs", pageInput(cursor), decodeOrgs)
   ).pipe(
     Effect.map((orgs) =>
       orgs.map(
@@ -108,7 +112,7 @@ export const orgProjects = (server: SavedServer, org: string) =>
       server,
       "list_projects",
       { orgSlug: org, ...pageInput(cursor) },
-      Tools.tools.list_projects.successSchema
+      decodeProjects
     )
   ).pipe(
     Effect.map((projects) =>
@@ -226,16 +230,15 @@ const projectFor = (
   server: SavedServer,
   org: Option.Option<Sourced>,
   use: ProjectUse
-) => {
-  switch (use.from) {
-    case "flag":
-      return flaggedProject
-    case "configured":
-      return configuredProject(server, org)
-    case "anywhere":
-      return Effect.asSome(resolveProject(server, org, use.otherwise))
-  }
-}
+) =>
+  Match.value(use).pipe(
+    Match.discriminatorsExhaustive("from")({
+      flag: () => flaggedProject,
+      configured: () => configuredProject(server, org),
+      anywhere: ({ otherwise }) =>
+        Effect.asSome(resolveProject(server, org, otherwise))
+    })
+  )
 
 export const resolveScope = (
   server: SavedServer,

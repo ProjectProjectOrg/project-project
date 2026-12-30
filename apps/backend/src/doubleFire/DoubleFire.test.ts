@@ -11,7 +11,7 @@ import { recordMail } from "./outbound"
 import { routeCases } from "./routeCases"
 import { toolCases, writeTools } from "./toolCases"
 
-// oxlint-disable-next-line typescript/no-floating-promises -- bun hoists vi.mock above the imports, where it cannot be awaited
+// oxlint-disable-next-line typescript/no-floating-promises, anti-slop/no-module-mocking -- bun hoists vi.mock above the imports, where it cannot be awaited; the whole app boots here, and it must never open a real mail connection
 vi.mock("nodemailer", () => ({
   createTransport: () => ({
     sendMail: async (mail: Readonly<{ to: string }>) => {
@@ -21,7 +21,7 @@ vi.mock("nodemailer", () => ({
   })
 }))
 
-// oxlint-disable-next-line typescript/no-floating-promises -- bun hoists vi.mock above the imports, where it cannot be awaited
+// oxlint-disable-next-line typescript/no-floating-promises, anti-slop/no-module-mocking -- bun hoists vi.mock above the imports, where it cannot be awaited; the whole app boots here, and it must never open a real Slack socket
 vi.mock("@slack/socket-mode", () => ({
   LogLevel: { ERROR: "error" },
   SocketModeClient: class {
@@ -49,7 +49,7 @@ const cases = Object.entries({
   ...jobCases
 })
 
-const changesNothing = ["tickets.content", "slack oauth form callback"]
+const changesNothing = new Set(["tickets.content", "slack oauth form callback"])
 
 const succeeded = ({
   status,
@@ -84,10 +84,13 @@ describe.skipIf(!databaseUrl)(
           prepare
         )
         expect(succeeded(single), JSON.stringify(single)).toBe(true)
-        expect(changed).toBe(!changesNothing.includes(name))
+        expect(changed).toBe(!changesNothing.has(name))
         expect(replies.some(succeeded)).toBe(true)
-        if (!(name in acceptedCrashes))
-          expect(replies.filter(({ status }) => status >= 500)).toEqual([])
+        expect(
+          replies.filter(
+            ({ status }) => status >= 500 && !(name in acceptedCrashes)
+          )
+        ).toEqual([])
         if (name in acceptedRepeats) return
         expect({
           extra,

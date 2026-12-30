@@ -1,7 +1,9 @@
 import {
   GroupId,
+  PinOrderKey,
   PinTarget,
   SidebarPin,
+  Slug,
   StatusSlug,
   TicketId
 } from "@pp/shared"
@@ -16,18 +18,16 @@ import {
   withPredictedPin
 } from "./pins"
 
-const decodePin = Schema.decodeSync(SidebarPin)
 const ticketId = Schema.decodeSync(TicketId)
 const groupId = Schema.decodeSync(GroupId)
 const todo = Schema.decodeSync(StatusSlug)("todo")
 
 const ticketPin = (projectSlug: string, id: string, orderKey: string) =>
-  decodePin({
-    projectSlug,
-    _tag: "ticket",
-    ref: id,
-    orderKey,
-    ticket: { id, title: id, status: "todo", archivedAt: null }
+  SidebarPin.cases.ticket.make({
+    projectSlug: Slug.make(projectSlug),
+    ref: ticketId(id),
+    orderKey: PinOrderKey.make(orderKey),
+    ticket: linked(id)
   })
 
 const linked = (id: string) => ({

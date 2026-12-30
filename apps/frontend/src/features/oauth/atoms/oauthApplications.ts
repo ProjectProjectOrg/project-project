@@ -4,9 +4,12 @@ import { Keys } from "@/api/keys"
 import { query } from "@/api/query"
 import { viewMutation } from "@/api/viewMutation"
 
-export type OAuthApplicationsRequest = Readonly<{}>
+export const oauthApplicationsRequest = () =>
+  ({ _view: "oauthApplications" }) as const
 
-export const oauthApplicationsRequest = () => ({})
+export type OAuthApplicationsRequest = ReturnType<
+  typeof oauthApplicationsRequest
+>
 
 const oauthApplicationsQuery = (_req: OAuthApplicationsRequest) =>
   query("oauthApplications", "list", {

@@ -20,6 +20,8 @@ import { terminalText } from "../output/terminalText"
 import type { SavedServer } from "../servers/ServerStore"
 import { freshAccessToken } from "./Session"
 
+export type ToolInput = Readonly<Record<string, Schema.Json | undefined>>
+
 const decodeFailure = HttpClientResponse.schemaBodyJson(ToolFailure)
 
 const failureFrom = (
@@ -53,7 +55,7 @@ const failureFrom = (
 export const callTool = Effect.fn("callTool")(function* (
   server: SavedServer,
   name: ToolName,
-  input: unknown
+  input: ToolInput
 ) {
   const accessToken = yield* freshAccessToken(server)
   const client = yield* HttpClient.HttpClient
@@ -77,14 +79,14 @@ export const callTool = Effect.fn("callTool")(function* (
   )
 })
 
-export const callToolAs = <A, I>(
+export const callToolAs = <A>(
   server: SavedServer,
   name: ToolName,
-  input: unknown,
-  success: Schema.Codec<A, I>
+  input: ToolInput,
+  decode: (body: Schema.Json) => Effect.Effect<A, Schema.SchemaError>
 ) =>
   Effect.flatMap(callTool(server, name, input), (body) =>
-    Schema.decodeUnknownEffect(success)(body).pipe(
+    decode(body).pipe(
       Effect.mapError(
         () =>
           new CliFailure({

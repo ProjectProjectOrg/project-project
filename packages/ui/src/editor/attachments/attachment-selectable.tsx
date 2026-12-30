@@ -153,6 +153,7 @@ export function AttachmentSelectable({
   const morphId = `attachment-${nodeKey}`
 
   return (
+    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- a press selects the embed; the arrow keys select it from the keyboard
     <span
       className={cn(
         "inline-chip inline-block max-w-full",

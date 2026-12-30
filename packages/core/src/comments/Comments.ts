@@ -31,6 +31,7 @@ import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import type * as Types from "effect/Types"
 
 import type * as Markdown from "../markdown/Markdown"
 import * as ProjectMembers from "../projects/ProjectMembers"
@@ -451,15 +452,15 @@ const make = Effect.gen(function* () {
         })
         .pipe(Effect.orDie)
 
-      const next: CommentBlock = {
+      const next: Types.Mutable<CommentBlock> = {
         id,
         author: { kind: "user", userId },
         origin: "native",
         createdAt: now,
         editedAt: null,
-        ...(thread === null ? {} : { replyTo: thread }),
         body: input.body
       }
+      if (thread !== null) next.replyTo = thread
       let resolvedMeanwhile = false
       yield* updateBlocks(scope, ticketId, (blocks) => {
         resolvedMeanwhile = blocks.some(

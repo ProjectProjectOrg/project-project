@@ -2,6 +2,8 @@ import { Org, Project, Effective } from "@pp/access/roles"
 import { OrgActor, ProjectActor, ProjectDetail, TicketId } from "@pp/shared"
 import { makeTicketDetail } from "@pp/shared/tickets/testing"
 import * as Option from "effect/Option"
+import type * as AsyncResult from "effect/reactivity/AsyncResult"
+import type * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as Schema from "effect/Schema"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -92,7 +94,12 @@ const contextFor = (
 
 const environment = () => ({
   registry: AtomRegistry.make(),
-  execute: vi.fn<(atom: unknown, value: unknown) => void>(),
+  execute:
+    vi.fn<
+      (
+        atom: Atom.Writable<AsyncResult.AsyncResult<unknown, unknown>, never>
+      ) => void
+    >(),
   navigate: vi.fn<CommandEnv["navigate"]>(),
   copy: vi.fn<CommandEnv["copy"]>(),
   open: vi.fn<CommandEnv["open"]>(),

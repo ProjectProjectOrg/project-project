@@ -43,7 +43,7 @@ export const createUntitledDoc = async (
   navigate: (
     to: string,
     search: DocSearch | ReturnType<typeof parseSearch>
-  ) => unknown
+  ) => void | Promise<void>
 ) => {
   const req = orgDocsRequest(orgSlug)
   const id = newDocId()
@@ -68,7 +68,7 @@ export const createUntitledDoc = async (
   const pending = fireMutation(registry, createOrgDoc({ req, id }), input)
   creating.set(id, pending.then(Result.isSuccess))
   registry.set(focusDocTitle, id)
-  navigate(docPath(orgSlug, id), docSearch(project))
+  void navigate(docPath(orgSlug, id), docSearch(project))
   const created = await pending
   creating.delete(id)
   if (Result.isSuccess(created)) {

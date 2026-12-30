@@ -73,12 +73,18 @@ export function SlashMenuInputKeys({
       else input.setAttribute("aria-activedescendant", `${listId}-${index}`)
     }
     point()
+    input.setAttribute("role", "combobox")
+    input.setAttribute("aria-expanded", "true")
     input.setAttribute("aria-controls", listId)
     input.addEventListener("keydown", onKeyDown)
     const unsubscribe = highlight.subscribe(point)
     return () => {
       input.removeEventListener("keydown", onKeyDown)
       unsubscribe()
+      input.removeAttribute("role")
+      input.removeAttribute("aria-expanded")
+      input.removeAttribute("aria-controls")
+      input.removeAttribute("aria-activedescendant")
     }
   }, [detachRef, highlight, input, listId, move, select])
 

@@ -2,11 +2,12 @@ import { beforeEach, describe, expect, it } from "@effect/vitest"
 import { toolInputVersions } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import type * as Schema from "effect/Schema"
 import * as TestClock from "effect/testing/TestClock"
 
 import { notSignedIn } from "../CliFailure"
 import { type SavedServer, ServerStore } from "../servers/ServerStore"
-import { fakeHttp, formBody } from "../testing"
+import { fakeHttp, formBody, toolFailureBody } from "../testing"
 import { callTool } from "./callTool"
 
 const server: SavedServer = {
@@ -38,11 +39,11 @@ const store = Layer.succeed(
     select: () =>
       saved.length === 0
         ? Effect.fail(notSignedIn("unused"))
-        : Effect.succeed(saved[saved.length - 1]!)
+        : Effect.succeed(saved[saved.length - 1])
   })
 )
 
-const answering = (status: number, body: unknown) =>
+const answering = (status: number, body: Schema.Json) =>
   Layer.merge(
     store,
     fakeHttp(() => Response.json(body, { status }))
@@ -61,13 +62,7 @@ describe("callTool", () => {
       expect(failure.code).toBe(5)
       expect(failure.message).toBe("Not found.")
     }).pipe(
-      Effect.provide(
-        answering(422, {
-          _tag: "ToolFailure",
-          error: "NotFound",
-          message: "Not found."
-        })
-      )
+      Effect.provide(answering(422, toolFailureBody("NotFound", "Not found.")))
     )
   )
 
@@ -78,11 +73,10 @@ describe("callTool", () => {
       expect(failure.message).toContain("`pp login https://pp.example.com`")
     }).pipe(
       Effect.provide(
-        answering(401, {
-          _tag: "ToolFailure",
-          error: "Unauthorized",
-          message: "Run `pp login` and try again."
-        })
+        answering(
+          401,
+          toolFailureBody("Unauthorized", "Run `pp login` and try again.")
+        )
       )
     )
   )
@@ -112,11 +106,13 @@ describe("callTool", () => {
       expect(failure.message).toContain("`pp upgrade`")
     }).pipe(
       Effect.provide(
-        answering(409, {
-          _tag: "ToolFailure",
-          error: "CatalogMismatch",
-          message: "Run `pp upgrade` to get the matching version."
-        })
+        answering(
+          409,
+          toolFailureBody(
+            "CatalogMismatch",
+            "Run `pp upgrade` to get the matching version."
+          )
+        )
       )
     )
   )

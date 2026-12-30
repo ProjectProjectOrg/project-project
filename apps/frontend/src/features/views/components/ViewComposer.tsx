@@ -100,6 +100,7 @@ function ViewForm({
       <Composer.Title>
         <Input
           variant="bare"
+          // oxlint-disable-next-line jsx-a11y/no-autofocus -- focus follows the click that opened the form
           autoFocus
           aria-label={m.project_views_name_placeholder()}
           placeholder={m.project_views_name_placeholder()}

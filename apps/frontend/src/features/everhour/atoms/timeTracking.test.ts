@@ -56,11 +56,7 @@ const encodeTime = Schema.encodeSync(TicketTimeSummary)
 const fetchStub = stubFetch()
 
 const requestUrl = (input: RequestInfo | URL) =>
-  typeof input === "string"
-    ? input
-    : input instanceof URL
-      ? input.href
-      : input.url
+  input instanceof Request ? input.url : String(input)
 
 const responseFor = (url: string, active: ActiveTimer | null = timer) => {
   if (url.endsWith("/integrations/everhour/profile")) {
@@ -75,13 +71,11 @@ const responseFor = (url: string, active: ActiveTimer | null = timer) => {
 
 describe("time tracking views", () => {
   it("clears the active timer before stop resolves", async () => {
-    let finish = (_response: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     let active: ActiveTimer | null = timer
     fetchStub.set((input, init) => {
       if (init?.method === "POST") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       return Promise.resolve(responseFor(requestUrl(input), active))
     })
@@ -98,7 +92,7 @@ describe("time tracking views", () => {
       registry.set(mutation, undefined)
       expect(registry.get(view)).toMatchObject({ waiting: true, value: null })
       active = null
-      finish(Response.json(encodeTimer(timer)))
+      finish.resolve(Response.json(encodeTimer(timer)))
       await vi.waitFor(() =>
         expect(registry.get(view)).toMatchObject({
           waiting: false,
@@ -112,14 +106,12 @@ describe("time tracking views", () => {
 
   it("holds the panel until all four refreshed sources settle", async () => {
     let refreshing = false
-    let finishLog = (_response: Response) => {}
+    const finishLog = Promise.withResolvers<Response>()
     const pendingGets: Array<() => void> = []
     fetchStub.set((input, init) => {
       const url = requestUrl(input)
       if (init?.method === "POST") {
-        return new Promise<Response>((resolve) => {
-          finishLog = resolve
-        })
+        return finishLog.promise
       }
       if (!refreshing) return Promise.resolve(responseFor(url))
       return new Promise<Response>((resolve) => {
@@ -148,7 +140,7 @@ describe("time tracking views", () => {
         value: { time: { totalSeconds: 120 } }
       })
       refreshing = true
-      finishLog(
+      finishLog.resolve(
         Response.json(
           encodeTime({ ticketId, totalSeconds: 120, userSeconds: 120 })
         )

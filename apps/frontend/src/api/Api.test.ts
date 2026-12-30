@@ -13,7 +13,7 @@ const fetch = stubFetch()
 
 describe("Api", () => {
   it("shares one atom and one request between structurally equal queries", async () => {
-    const handler = vi.fn(() =>
+    const handler = vi.fn<FetchHandler>(() =>
       Promise.resolve(Response.json({ total: 0, byStatus: {} }))
     )
     fetch.set(handler)

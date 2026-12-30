@@ -24,6 +24,8 @@ const completedAt = DateTime.toDate(DateTime.makeUnsafe("2026-10-20T00:00:00Z"))
 const startsAt = DateTime.toDate(DateTime.makeUnsafe("2026-10-23T09:00:00Z"))
 const ticket = Schema.decodeUnknownSync(TicketId)("T-1")
 
+const decodeStatus = Schema.decodeUnknownSync(StatusSlug)
+
 const kinds = (
   before: GroupDocs.GroupDocument | null,
   after: GroupDocs.GroupDocument | null
@@ -76,14 +78,15 @@ describe("sprintEvents", () => {
   })
 })
 
+const inStatus = (status: string) => ({
+  id: ticket,
+  title: "Ship it",
+  status: decodeStatus(status),
+  archivedAt: null
+})
+
 describe("ticketEvents", () => {
   const finished: ReadonlySet<string> = new Set(["done", "wont_do"])
-  const inStatus = (status: string) => ({
-    id: ticket,
-    title: "Ship it",
-    status: Schema.decodeUnknownSync(StatusSlug)(status),
-    archivedAt: null
-  })
   const kinds = (from: string, to: string) =>
     ticketEvents(inStatus(from), inStatus(to), finished).map(
       (event) => event.kind

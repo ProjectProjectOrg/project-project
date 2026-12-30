@@ -126,7 +126,7 @@ export const uninstallCommand = Command.make(
           true
         )
       }
-      yield* Console.log(
+      return yield* Console.log(
         [
           ...servers.map((server) => `Signed out of ${server.origin}.`),
           `Deleted ${settings}.`,

@@ -36,7 +36,7 @@ export class JiraTokenEndpoint extends Context.Service<
 const requestGrant = Effect.fn("JiraTokenEndpoint.requestGrant")(function* (
   client: HttpClient.HttpClient,
   config: OAuthConfig.JiraOAuthConfig["Service"],
-  payload: Record<string, string>
+  payload: Readonly<Record<string, string | undefined>>
 ) {
   const request = HttpClientRequest.post(OAuth.JIRA_TOKEN_URL).pipe(
     HttpClientRequest.bodyJsonUnsafe({
@@ -114,7 +114,7 @@ const make = Effect.gen(function* () {
       grant_type: "authorization_code",
       code,
       redirect_uri: OAuth.jiraRedirectUri(config.publicBaseUrl),
-      ...(codeVerifier === null ? {} : { code_verifier: codeVerifier })
+      code_verifier: codeVerifier ?? undefined
     })
   })
 

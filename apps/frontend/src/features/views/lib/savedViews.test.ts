@@ -1,7 +1,12 @@
 import {
+  PersonalViewId,
+  PinOrderKey,
   SharedView,
   SidebarPin,
+  Slug,
   TicketListQuery,
+  ViewDefinition,
+  ViewKey,
   ViewSettings
 } from "@pp/shared"
 import * as Schema from "effect/Schema"
@@ -20,7 +25,8 @@ import {
 const query = Schema.decodeUnknownSync(TicketListQuery)
 const settings = Schema.decodeUnknownSync(ViewSettings)
 const sharedView = Schema.decodeUnknownSync(SharedView)
-const pin = Schema.decodeUnknownSync(SidebarPin)
+const decodeDefinition = Schema.decodeUnknownSync(ViewDefinition)
+const website = Slug.make("website")
 
 const backlog = (overrides: Partial<Extract<LiveView, { opens: "backlog" }>>) =>
   ({
@@ -57,12 +63,11 @@ describe("saved views", () => {
       })
     ]
     const pins = [
-      pin({
-        _tag: "personalView",
-        projectSlug: "website",
-        ref: PERSONAL_ID,
-        orderKey: "a0",
-        view: {
+      SidebarPin.cases.personalView.make({
+        projectSlug: website,
+        ref: PersonalViewId.make(PERSONAL_ID),
+        orderKey: PinOrderKey.make("a0"),
+        view: decodeDefinition({
           name: "Mine",
           settings: {
             opens: "current-sprint",
@@ -70,7 +75,7 @@ describe("saved views", () => {
             filter: { assignee: ["mine"] },
             sort: { key: "manual", dir: "asc" }
           }
-        }
+        })
       })
     ]
     expect(findSavedView("client-bugs", shared, pins, "website")).toMatchObject(
@@ -97,12 +102,11 @@ describe("saved views", () => {
       }
     }
     const pinned = (ref: string, name: string) =>
-      pin({
-        _tag: "view",
-        projectSlug: "website",
-        ref,
-        orderKey: "a0",
-        view: { ...definition, name }
+      SidebarPin.cases.view.make({
+        projectSlug: website,
+        ref: ViewKey.make(ref),
+        orderKey: PinOrderKey.make("a0"),
+        view: decodeDefinition({ ...definition, name })
       })
     const pins = [pinned("renamed", "Old name"), pinned("deleted", "Gone")]
     const shared = [

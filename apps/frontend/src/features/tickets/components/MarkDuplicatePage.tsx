@@ -9,6 +9,7 @@ import { Button } from "@pp/ui/button"
 import { ArrowDown, Eye, UserRound } from "@pp/ui/icons"
 import { MemberAvatar } from "@pp/ui/member-avatar"
 import { useRouter } from "@tanstack/react-router"
+import * as Predicate from "effect/Predicate"
 import * as Result from "effect/reactivity/AsyncResult"
 import { useState, useContext } from "react"
 
@@ -243,7 +244,10 @@ function DuplicateConfirmation({
                 )
             onDone()
             const exit = await save
-            if (exit._tag === "Success" && router.state.location === location) {
+            if (
+              Predicate.isTagged(exit, "Success") &&
+              router.state.location === location
+            ) {
               void router.navigate({
                 to: "/orgs/$orgSlug/projects/$slug/tickets/$id",
                 params: { orgSlug, slug, id: original.id }

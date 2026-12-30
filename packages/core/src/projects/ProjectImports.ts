@@ -238,6 +238,48 @@ const retentionFrom = (now: Date) =>
     DateTime.add(DateTime.fromDateUnsafe(now), { days: RETENTION_DAYS })
   )
 
+const readEntry = (
+  entryBody: ReadableStream<Uint8Array>,
+  size: number,
+  max: number
+) =>
+  size > max
+    ? Effect.promise(() => entryBody.cancel()).pipe(
+        Effect.andThen(Effect.fail(invalid("entry_too_large")))
+      )
+    : Effect.tryPromise({
+        try: () => new Response(entryBody).bytes(),
+        catch: () => invalid("invalid_archive")
+      })
+
+const lockAttempt =
+  (id: string, attempt: number, allowSucceeded = false) =>
+  (tx: Tx) =>
+    tx
+      .select({
+        organizationId: projectImport.organizationId,
+        attempt: projectImport.attempt,
+        status: projectImport.status,
+        destinationProjectId: projectImport.destinationProjectId
+      })
+      .from(projectImport)
+      .where(eq(projectImport.id, id))
+      .for("update")
+      .pipe(
+        Effect.flatMap(([row]) =>
+          row &&
+          row.attempt === attempt &&
+          (row.status === "importing" ||
+            (allowSucceeded && row.status === "succeeded"))
+            ? Effect.succeed(row)
+            : Effect.fail(
+                new HiddenProject.HiddenProjectInvalid({
+                  reasons: ["stale-import-attempt"]
+                })
+              )
+        )
+      )
+
 const make = Effect.gen(function* () {
   const db = yield* Db
   const libraryDocs = yield* LibraryDocs.LibraryDocs
@@ -447,20 +489,6 @@ const make = Effect.gen(function* () {
       onError: () => invalid("invalid_archive")
     })
 
-    const readEntry = (
-      entryBody: ReadableStream<Uint8Array>,
-      size: number,
-      max: number
-    ) =>
-      size > max
-        ? Effect.promise(() => entryBody.cancel()).pipe(
-            Effect.andThen(Effect.fail(invalid("entry_too_large")))
-          )
-        : Effect.tryPromise({
-            try: () => new Response(entryBody).bytes(),
-            catch: () => invalid("invalid_archive")
-          })
-
     const handleEntry = Effect.fnUntraced(function* (entry: {
       header: { name: string; size: number; type?: string }
       body: ReadableStream<Uint8Array>
@@ -468,7 +496,7 @@ const make = Effect.gen(function* () {
       const name = entry.header.name.replace(/^\.\//, "")
       if (entry.header.type !== undefined && entry.header.type !== "file") {
         yield* Effect.promise(() => entry.body.cancel())
-        return
+        return undefined
       }
       if (entryNames.has(name)) return yield* invalid("unexpected_entry")
       entryNames.add(name)
@@ -491,7 +519,7 @@ const make = Effect.gen(function* () {
         manifest = yield* decodeManifest(text).pipe(
           Effect.mapError(() => invalid("invalid_manifest"))
         )
-        return
+        return undefined
       }
       if (name.startsWith(`${PROJECT_EXPORT_MARKDOWN_DIR}/`)) {
         const path = name.slice(PROJECT_EXPORT_MARKDOWN_DIR.length + 1)
@@ -505,7 +533,7 @@ const make = Effect.gen(function* () {
         if (markdownBytes > MARKDOWN_TOTAL_MAX_BYTES)
           return yield* invalid("markdown_too_large")
         files.push({ path, content: new TextDecoder().decode(bytes) })
-        return
+        return undefined
       }
       if (name.startsWith(`${PROJECT_EXPORT_ATTACHMENTS_DIR}/`)) {
         const sourceId = name.slice(PROJECT_EXPORT_ATTACHMENTS_DIR.length + 1)
@@ -552,7 +580,7 @@ const make = Effect.gen(function* () {
               (error) => new StorageError({ reason: error.reason })
             )
           )
-        return
+        return undefined
       }
       return yield* invalid("unexpected_entry")
     })
@@ -625,34 +653,6 @@ const make = Effect.gen(function* () {
   const get = Effect.fn("ProjectImports.get")(function* (id: string) {
     return yield* present(yield* ownRow(id))
   })
-
-  const lockAttempt =
-    (id: string, attempt: number, allowSucceeded = false) =>
-    (tx: Tx) =>
-      tx
-        .select({
-          organizationId: projectImport.organizationId,
-          attempt: projectImport.attempt,
-          status: projectImport.status,
-          destinationProjectId: projectImport.destinationProjectId
-        })
-        .from(projectImport)
-        .where(eq(projectImport.id, id))
-        .for("update")
-        .pipe(
-          Effect.flatMap(([row]) =>
-            row &&
-            row.attempt === attempt &&
-            (row.status === "importing" ||
-              (allowSucceeded && row.status === "succeeded"))
-              ? Effect.succeed(row)
-              : Effect.fail(
-                  new HiddenProject.HiddenProjectInvalid({
-                    reasons: ["stale-import-attempt"]
-                  })
-                )
-          )
-        )
 
   const run = Effect.fn("ProjectImports.run")(function* (
     id: string,
@@ -770,16 +770,22 @@ const make = Effect.gen(function* () {
               : sql<
                   ImportRow["manifest"]
                 >`${projectImport.manifest} || '{"activity":[],"comments":[]}'::jsonb`,
-          files:
-            phase === "metadata"
-              ? sql<ImportRow["files"]>`null::jsonb`
-              : phase === "publish"
-                ? sql<
-                    ImportRow["files"]
-                  >`jsonb_path_query_array(${projectImport.files}, '$[*] ? (@.path starts with "history/")'::jsonpath)`
-                : sql<
-                    ImportRow["files"]
-                  >`jsonb_path_query_array(${projectImport.files}, ${`$[${phase.batch * DOCUMENT_BATCH_SIZE} to ${(phase.batch + 1) * DOCUMENT_BATCH_SIZE - 1}]`}::jsonpath)`
+          files: Match.value(phase).pipe(
+            Match.when("metadata", () => sql<ImportRow["files"]>`null::jsonb`),
+            Match.when(
+              "publish",
+              () =>
+                sql<
+                  ImportRow["files"]
+                >`jsonb_path_query_array(${projectImport.files}, '$[*] ? (@.path starts with "history/")'::jsonpath)`
+            ),
+            Match.orElse(
+              ({ batch }) =>
+                sql<
+                  ImportRow["files"]
+                >`jsonb_path_query_array(${projectImport.files}, ${`$[${batch * DOCUMENT_BATCH_SIZE} to ${(batch + 1) * DOCUMENT_BATCH_SIZE - 1}]`}::jsonpath)`
+            )
+          )
         },
         orgSlug: organization.slug
       })
@@ -1428,23 +1434,24 @@ export const layer = Layer.effect(ProjectImports, make)
 
 const STEP_RETRIES = 3
 
+const step = <A>(
+  name: string,
+  success: Schema.Codec<A>,
+  execute: Effect.Effect<A, ProjectImportFailure>
+) =>
+  Activity.make({
+    name,
+    success,
+    error: ProjectImportFailure,
+    execute: execute.pipe(Activity.retry({ times: STEP_RETRIES }))
+  })
+
 export const ProjectImportWorkflowLive = Layer.unwrap(
   Effect.gen(function* () {
     const imports = yield* ProjectImports
     const { steps } = imports
     return ProjectImportWorkflow.toLayer(({ importId, attempt }) =>
       Effect.gen(function* () {
-        const step = <A>(
-          name: string,
-          success: Schema.Codec<A>,
-          execute: Effect.Effect<A, ProjectImportFailure>
-        ) =>
-          Activity.make({
-            name,
-            success,
-            error: ProjectImportFailure,
-            execute: execute.pipe(Activity.retry({ times: STEP_RETRIES }))
-          })
         yield* Workflow.addFinalizer((exit) =>
           Exit.isSuccess(exit)
             ? Effect.void

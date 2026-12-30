@@ -84,5 +84,9 @@ export function useImageZoom() {
       for (const name of events) el.removeEventListener(name, gesture)
     }
   }, [zoomAt])
-  return { zoom, viewport, scale, toggleZoom, animation, setZoom, reduceMotion }
+  const resetZoom = () => {
+    scale.current = 100
+    setZoom(100)
+  }
+  return { zoom, viewport, toggleZoom, resetZoom, animation, reduceMotion }
 }

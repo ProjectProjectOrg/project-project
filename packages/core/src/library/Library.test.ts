@@ -33,17 +33,19 @@ import * as LibraryDocs from "./LibraryDocs"
 const typeKey = Schema.decodeUnknownSync(TypeKey)
 const ticketId = Schema.decodeUnknownSync(TicketId)
 
-const ORG_ROLES: Readonly<Record<string, OrgRole>> = {
+const ORG_ROLES = {
   "org-admin": "admin",
   "project-admin": "member",
   member: "member"
-}
+} satisfies Readonly<Record<string, OrgRole>>
 
-const PROJECT_ROLES: Readonly<Record<string, Role>> = {
+type TestUser = keyof typeof ORG_ROLES
+
+const PROJECT_ROLES = {
   "org-admin": "pm",
   "project-admin": "pm",
   member: "developer"
-}
+} satisfies Readonly<Record<TestUser, Role>>
 
 type World = Readonly<{
   layers: Map<string, LibraryLayer>
@@ -174,13 +176,13 @@ const makeLayer = (world: World) =>
     Layer.provide(fakeDb)
   )
 
-const asOrg = (user: string) =>
+const asOrg = (user: TestUser) =>
   Effect.provideService(
     OrgScope,
     orgScope(ORG_ROLES[user], { userId: user, orgSlug: "acme" })
   )
 
-const asProject = (user: string) =>
+const asProject = (user: TestUser) =>
   Effect.provideService(
     ProjectScope,
     projectScope(ORG_ROLES[user], PROJECT_ROLES[user], {
@@ -198,7 +200,7 @@ const run = <A, E>(
 const decodeBlockDraft = Schema.decodeUnknownSync(BlockDraft)
 const decodeTypeDraft = Schema.decodeUnknownSync(TypeDraft)
 
-const blockInput = (overrides: Readonly<Record<string, unknown>> = {}) =>
+const blockInput = (overrides: Partial<typeof BlockDraft.Encoded> = {}) =>
   decodeBlockDraft({
     key: "background",
     name: "Background",
@@ -210,7 +212,7 @@ const blockInput = (overrides: Readonly<Record<string, unknown>> = {}) =>
     ...overrides
   })
 
-const typeInput = (overrides: Readonly<Record<string, unknown>> = {}) =>
+const typeInput = (overrides: Partial<typeof TypeDraft.Encoded> = {}) =>
   decodeTypeDraft({
     key: "incident",
     name: "Incident",
@@ -296,12 +298,13 @@ describe("reading", () => {
   })
 })
 
-describe("built-in entries", () => {
-  const bug = (overrides: Readonly<Record<string, unknown>> = {}) =>
-    typeInput({ key: "bug", name: "Defect", body: "Org bug", ...overrides })
-  const typeOf = (library: LibraryValue, key: string) =>
-    library.types.find((type) => type.key === key)
+const bug = (overrides: Partial<typeof TypeDraft.Encoded> = {}) =>
+  typeInput({ key: "bug", name: "Defect", body: "Org bug", ...overrides })
 
+const typeOf = (library: LibraryValue, key: string) =>
+  library.types.find((type) => type.key === key)
+
+describe("built-in entries", () => {
   it.effect("saves an edit of a built-in type as a copy in that layer", () =>
     run(
       Effect.gen(function* () {
@@ -688,6 +691,9 @@ describe("keys per layer", () => {
   )
 })
 
+const withMention = (mention: string) =>
+  blockInput({ content: `## Context\n\nAsk ${mention}` })
+
 describe("content validation", () => {
   it.effect("rejects block markup inside a block definition", () =>
     run(
@@ -757,9 +763,6 @@ describe("content validation", () => {
     run(
       Effect.gen(function* () {
         const library = yield* Library.Library
-        const withMention = (mention: string) =>
-          blockInput({ content: `## Context\n\nAsk ${mention}` })
-
         const orgTicket = yield* library
           .createOrgBlock(withMention("[T-1](mention:ticket/T-1)"))
           .pipe(asOrg("org-admin"), Effect.flip)

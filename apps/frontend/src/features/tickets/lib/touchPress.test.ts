@@ -5,7 +5,7 @@ import { touchPress } from "./touchPress"
 
 const at = { clientX: 100, clientY: 100 }
 
-const pressRow = (onLongPress = vi.fn(() => true)) => {
+const pressRow = (onLongPress = vi.fn<() => boolean>(() => true)) => {
   const press = touchPress()
   press.start({ pointerType: "touch" })
   press.hold(at, onLongPress)

@@ -44,6 +44,10 @@ import {
 
 type Sample = Readonly<{ rss: number; heapUsed: number }>
 
+const decodeConfiguration = Schema.decodeUnknownEffect(
+  JiraMigrationConfiguration
+)
+
 const megabytes = (bytes: number) => Math.round(bytes / 1024 / 1024)
 
 const defaultConfiguration = (
@@ -228,7 +232,7 @@ const program = Effect.gen(function* () {
       .from(jiraMigration)
       .where(eq(jiraMigration.id, created.id))
     const checkpoint = yield* MigrationProjection.decodeCheckpoint(
-      row!.checkpoint
+      row.checkpoint
     )
     const accepted = checkpoint.acceptedConfiguration
     const manifestRef = checkpoint.scan?.manifest
@@ -239,17 +243,17 @@ const program = Effect.gen(function* () {
     return yield* buildJiraPreparedPublicationFromSnapshot(
       {
         fence: {
-          migrationId: row!.id,
-          workflowExecutionId: row!.workflowExecutionId!,
-          workflowAttempt: row!.workflowAttempt
+          migrationId: row.id,
+          workflowExecutionId: row.workflowExecutionId!,
+          workflowAttempt: row.workflowAttempt
         },
         manifestRef,
         configurationRevision: accepted.configurationRevision,
         configuration: accepted.configuration,
-        migrationCreatedAt: row!.createdAt.toISOString(),
-        organizationId: row!.organizationId,
+        migrationCreatedAt: row.createdAt.toISOString(),
+        organizationId: row.organizationId,
         orgSlug,
-        ownerId: row!.initiatedBy,
+        ownerId: row.initiatedBy,
         connection
       },
       yield* MigrationArtifacts.JiraMigrationArtifacts
@@ -308,8 +312,7 @@ const program = Effect.gen(function* () {
       )
     })
   if (scanned.status !== "needs_configuration" || !scanned.requirements) {
-    yield* report(scanned)
-    return
+    return yield* report(scanned)
   }
   const stamp = Date.now().toString(36).slice(-6)
   const configured = yield* timed(
@@ -319,15 +322,14 @@ const program = Effect.gen(function* () {
       target.userId,
       created.id,
       scanned.revision,
-      yield* Schema.decodeUnknownEffect(JiraMigrationConfiguration)(
+      yield* decodeConfiguration(
         defaultConfiguration(scanned.requirements, stamp, sprintChoice)
       )
     )
   )
   yield* log(`configured: ${configured.status}`)
   if (!configured.actions.canRun) {
-    yield* report(configured)
-    return
+    return yield* report(configured)
   }
   yield* migrations.run(
     target.organizationId,
@@ -341,7 +343,7 @@ const program = Effect.gen(function* () {
       Effect.timeout(Duration.minutes(timeout))
     )
   )
-  yield* report(finished)
+  return yield* report(finished)
 })
 
 const resources = browserResourcesFromEnv()

@@ -96,7 +96,7 @@ export const baseBranchOrder = ({
           : 3
   return items
     .map((branch, index) => ({ branch, index, rank: rank(branch) }))
-    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .toSorted((a, b) => a.rank - b.rank || a.index - b.index)
     .map(({ branch }) => branch)
 }
 

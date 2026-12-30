@@ -37,6 +37,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
+import type * as Types from "effect/Types"
 
 import * as KeyedLock from "../locks/KeyedLock"
 import type * as Markdown from "../markdown/Markdown"
@@ -669,11 +670,11 @@ const make = Effect.gen(function* () {
             : existing.completedAt === null
               ? snapshotOf(yield* sprintMembers(scope, existing.id))
               : existing.snapshot
-        const nextDocument: GroupDocs.GroupDocument = {
+        const nextDocument: Types.Mutable<GroupDocs.GroupDocument> = {
           ...unsnapshotted,
-          ...(snapshot === undefined ? {} : { snapshot }),
           body: input.body ?? existing.body
         }
+        if (snapshot !== undefined) nextDocument.snapshot = snapshot
 
         yield* groupDocs.write(orgSlug, slug, id, nextDocument)
         return yield* detailOf(scope, nextDocument)

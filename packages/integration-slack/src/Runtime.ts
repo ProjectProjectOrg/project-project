@@ -12,13 +12,14 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as FiberSet from "effect/FiberSet"
 import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
 import * as Schedule from "effect/Schedule"
 import * as Scope from "effect/Scope"
 
 import { SlackDeliveryWorkflow } from "./Delivery"
 import { SlackEvents } from "./Events"
 import { SlackIntegrations } from "./Integrations"
-import { SlackPreviews } from "./Previews"
+import { decodeSharedLink, SlackPreviews } from "./Previews"
 
 const quietLogger = {
   debug: () => {},
@@ -84,8 +85,10 @@ export const SlackRuntimeLive = Layer.effectDiscard(
             body
           }: Readonly<{ ack: () => Promise<void>; body: unknown }>) => {
             void ack().catch(() => undefined)
+            const sharedLink = decodeSharedLink(body)
+            if (Option.isNone(sharedLink)) return
             run(
-              previews.handle(organizationId, body).pipe(
+              previews.handle(organizationId, sharedLink.value).pipe(
                 Effect.catchCause(() =>
                   Effect.logWarning("Slack preview could not be delivered", {
                     organizationId

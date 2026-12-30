@@ -117,7 +117,7 @@ export const coalesceActivity = (
     openRuns.set(key, next)
     output.push(next)
   }
-  return output.map((run) => run.entry).filter((entry) => !isNoOp(entry.change))
+  return output.flatMap(({ entry }) => (isNoOp(entry.change) ? [] : [entry]))
 }
 
 type StoredRevision = Readonly<{

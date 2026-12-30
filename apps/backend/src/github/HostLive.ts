@@ -65,6 +65,7 @@ export const GitHubHostLive = Layer.effect(
       ) {
         return yield* new Forbidden()
       }
+      return undefined
     })
     const organizationSlug = (organizationId: string) =>
       db.query.organization

@@ -186,7 +186,7 @@ export function useBlockDrag({
   )
 
   useEffect(() => {
-    if (drag === null || drag.settling) return
+    if (drag === null || drag.settling) return undefined
     const cancel = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return
       event.preventDefault()

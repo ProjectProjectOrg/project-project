@@ -163,7 +163,7 @@ export function BlockGutterPlugin({
   )
 
   useEffect(() => {
-    if (anchor === null) return
+    if (anchor === null) return undefined
     let frame = 0
     const measure = () => {
       const next = measureItems(editor, anchor)
@@ -225,7 +225,7 @@ export function BlockGutterPlugin({
   }, [anchor, editor])
 
   useEffect(() => {
-    if (anchor === null) return
+    if (anchor === null) return undefined
     const area = anchor.closest<HTMLElement>(".block-gutter") ?? anchor
     const move = (event: PointerEvent) => {
       if (isDragging()) return
@@ -265,9 +265,9 @@ export function BlockGutterPlugin({
     editorFocused && dragKey === null && menu === null ? active : null
 
   useLayoutEffect(() => {
-    if (editing === null) return
+    if (editing === null) return undefined
     const element = editor.getElementByKey(editing)
-    if (element === null) return
+    if (element === null) return undefined
     element.dataset.active = ""
     return () => {
       delete element.dataset.active
@@ -275,9 +275,9 @@ export function BlockGutterPlugin({
   }, [editor, editing])
 
   useLayoutEffect(() => {
-    if (highlighted === null) return
+    if (highlighted === null) return undefined
     const element = editor.getElementByKey(highlighted)
-    if (element === null) return
+    if (element === null) return undefined
     element.dataset.hovered = ""
     return () => {
       delete element.dataset.hovered

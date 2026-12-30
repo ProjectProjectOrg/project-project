@@ -313,6 +313,7 @@ export function BannerShader({
     <canvas
       key={fallback ? "fallback" : "webgl"}
       ref={ref}
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a canvas drawn by the shader, named as one image
       role="img"
       aria-label={label}
       className="block h-full w-full"

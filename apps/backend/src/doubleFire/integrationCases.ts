@@ -344,7 +344,7 @@ const admin = async (w: World) => {
   return "admin"
 }
 
-export const integrationCases: Readonly<Record<string, Case>> = {
+export const integrationCases = {
   "projects.startGithubAppManifest": async (w) =>
     post(`${w.org}/integrations/github/apps/manifest`, {}),
   "projects.deleteGithubApp": async (w) =>
@@ -704,4 +704,4 @@ export const integrationCases: Readonly<Record<string, Case>> = {
     ...put(`/api/instance/users/${w.dev}/disabled`, { disabled: true }),
     as: await admin(w)
   })
-}
+} satisfies Readonly<Record<string, Case>>

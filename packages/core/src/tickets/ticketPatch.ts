@@ -7,6 +7,7 @@ import {
   type UpdateTicketInput
 } from "@pp/shared"
 import * as Equal from "effect/Equal"
+import type * as Types from "effect/Types"
 
 import { openSprintOf, type SprintFiles } from "../groups/sprintMembership"
 import type * as TicketDocs from "./TicketDocs"
@@ -97,7 +98,7 @@ export const applyTicketPatch = (
   now: Date
 ) => {
   const flag = flagOf(currentFlag, patch.flag, actor, now)
-  return {
+  const next: Types.Mutable<TicketDocs.TicketDocument> = {
     ...existing,
     title: patch.title ?? existing.title,
     status: patch.status ?? existing.status,
@@ -129,11 +130,12 @@ export const applyTicketPatch = (
       patch.relatedTo === undefined
         ? existing.relatedTo
         : uniqueOrUndefined(patch.relatedTo),
-    ...(flag === undefined ? {} : { flag }),
     updatedBy: actor,
     updatedAt: now,
     body: patch.body ?? existing.body
   }
+  if (flag !== undefined) next.flag = flag
+  return next
 }
 
 export const fieldChangesOf = (
@@ -235,9 +237,8 @@ export const revertTicketPatch = (
     reverted.has(key) ? original[key] : current[key]
   const { flag: _flag, ...unflagged } = current
   const flag = pick("flag")
-  const restored: TicketDocs.TicketDocument = {
+  const restored: Types.Mutable<TicketDocs.TicketDocument> = {
     ...unflagged,
-    ...(flag === undefined ? {} : { flag }),
     title: pick("title"),
     status: pick("status"),
     type: pick("type"),
@@ -252,6 +253,7 @@ export const revertTicketPatch = (
     rank: pick("rank"),
     sprint: pick("sprint")
   }
+  if (flag !== undefined) restored.flag = flag
   if (current.updatedAt.getTime() !== written.updatedAt.getTime()) {
     return restored
   }
@@ -279,9 +281,8 @@ export const rebaseTicketPatch = (
     next.updatedBy === original.updatedBy
       ? {}
       : { updatedAt: next.updatedAt, updatedBy: next.updatedBy }
-  return {
+  const rebased: Types.Mutable<TicketDocs.TicketDocument> = {
     ...unflagged,
-    ...(flag === undefined ? {} : { flag }),
     ...stamped,
     title: pick("title"),
     status: pick("status"),
@@ -296,7 +297,9 @@ export const rebaseTicketPatch = (
     body: pick("body"),
     rank: pick("rank"),
     sprint: pick("sprint")
-  } satisfies TicketDocs.TicketDocument
+  }
+  if (flag !== undefined) rebased.flag = flag
+  return rebased
 }
 
 export const hierarchyChangeOf = (

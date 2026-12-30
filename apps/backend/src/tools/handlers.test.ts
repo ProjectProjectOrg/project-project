@@ -419,6 +419,30 @@ const callDocs = (tool: string, input: DocsInput) =>
     return { failed: result.isError === true, text: result.content[0].text }
   }).pipe(Effect.provide(DocsLayer))
 
+type TicketCreate = Parameters<
+  TicketCommands.TicketCommands["Service"]["create"]
+>[0]
+type TicketUpdate = Parameters<
+  TicketCommands.TicketCommands["Service"]["update"]
+>[1]
+type CapturedTicketWrites = { create?: TicketCreate; update?: TicketUpdate }
+type EditedTicketState = CapturedTicketWrites & {
+  currentBody: string
+  concurrentBody?: string
+}
+type CapturedGroupTickets = {
+  orgSlug?: string
+  userId?: string
+  slug?: string
+  groupId?: string
+  ticketIds?: ReadonlyArray<string>
+}
+type CapturedGroupWrites = {
+  createInput?: Parameters<Groups.Groups["Service"]["create"]>[0]
+  updateInput?: Parameters<Groups.Groups["Service"]["update"]>[1]
+  completeInput?: Parameters<Groups.Groups["Service"]["complete"]>[1]
+}
+
 describe("MCP handlers → docs across spaces", () => {
   const everywhere = ["personal", "general", "demo", "readonly"]
 
@@ -821,10 +845,11 @@ describe("MCP handlers → write tools", () => {
     body: "## Steps\n- repro\n"
   })
 
-  const captured: {
-    create?: any
-    update?: any
-  } = {}
+  const captured: CapturedTicketWrites = {}
+  const forgetWrites = () => {
+    captured.create = undefined
+    captured.update = undefined
+  }
 
   const WriteTicketsStub = Layer.mergeAll(
     Layer.mock(TicketCommands.TicketCommands, {
@@ -910,7 +935,7 @@ describe("MCP handlers → write tools", () => {
 
   it.effect("update_ticket passes empty tags array through to clear list", () =>
     Effect.gen(function* () {
-      captured.update = undefined
+      forgetWrites()
       const registered = register(yield* Effect.context<HandlerServices>())
       const cb = registered.get("update_ticket")!
       yield* Effect.gen(function* () {
@@ -935,7 +960,7 @@ describe("MCP handlers → write tools", () => {
     "create_ticket rejects malformed block markup with a line-specific reason",
     () =>
       Effect.gen(function* () {
-        captured.create = undefined
+        forgetWrites()
         const registered = register(yield* Effect.context<HandlerServices>())
         const cb = registered.get("create_ticket")!
         yield* Effect.gen(function* () {
@@ -959,7 +984,7 @@ describe("MCP handlers → write tools", () => {
     "create_ticket strips hints inside blocks before saving, leaving loose text alone",
     () =>
       Effect.gen(function* () {
-        captured.create = undefined
+        forgetWrites()
         const registered = register(yield* Effect.context<HandlerServices>())
         const cb = registered.get("create_ticket")!
         const body = [
@@ -980,18 +1005,18 @@ describe("MCP handlers → write tools", () => {
           )
 
           expect(result.isError).toBeUndefined()
-          expect(captured.create.body).toContain(
+          expect(captured.create?.body).toContain(
             "Some loose context. {{keep me}}"
           )
-          expect(captured.create.body).toContain("## Acceptance criteria")
-          expect(captured.create.body).not.toContain("{{Given")
+          expect(captured.create?.body).toContain("## Acceptance criteria")
+          expect(captured.create?.body).not.toContain("{{Given")
         })
       }).pipe(Effect.provide(WriteTestLayer))
   )
 
   it.effect("create_ticket keeps text that only looks like a hint", () =>
     Effect.gen(function* () {
-      captured.create = undefined
+      forgetWrites()
       const registered = register(yield* Effect.context<HandlerServices>())
       const cb = registered.get("create_ticket")!
       const body = [
@@ -1012,14 +1037,14 @@ describe("MCP handlers → write tools", () => {
         )
 
         expect(result.isError).toBeUndefined()
-        expect(captured.create.body).toBe(body)
+        expect(captured.create?.body).toBe(body)
       })
     }).pipe(Effect.provide(WriteTestLayer))
   )
 
   it.effect("update_ticket strips hints inside blocks before saving", () =>
     Effect.gen(function* () {
-      captured.update = undefined
+      forgetWrites()
       const registered = register(yield* Effect.context<HandlerServices>())
       const cb = registered.get("update_ticket")!
       const body = formatTicketBlock(
@@ -1037,8 +1062,8 @@ describe("MCP handlers → write tools", () => {
         )
 
         expect(result.isError).toBeUndefined()
-        expect(captured.update.body).toContain("## Acceptance criteria")
-        expect(captured.update.body).not.toContain("{{Given")
+        expect(captured.update?.body).toContain("## Acceptance criteria")
+        expect(captured.update?.body).not.toContain("{{Given")
       })
     }).pipe(Effect.provide(WriteTestLayer))
   )
@@ -1111,12 +1136,7 @@ describe("MCP handlers → write tools", () => {
 })
 
 describe("MCP handlers → ticket types and edits", () => {
-  const state: {
-    currentBody: string
-    concurrentBody?: string
-    update?: any
-    create?: any
-  } = { currentBody: "" }
+  const state: EditedTicketState = { currentBody: "" }
 
   const EditTicketsStub = Layer.mergeAll(
     Layer.mock(TicketCommands.TicketCommands, {
@@ -1207,7 +1227,7 @@ describe("MCP handlers → ticket types and edits", () => {
       expect(custom.isError).toBeUndefined()
       expect(state.create).toEqual({
         title: "A typed ticket",
-        type: "customer-request"
+        type: TypeKey.make("customer-request")
       })
 
       const untyped = yield* createWith({ type: null })
@@ -1219,7 +1239,9 @@ describe("MCP handlers → ticket types and edits", () => {
   it.effect("changes the type, or clears it, without touching the body", () =>
     Effect.gen(function* () {
       yield* updateWith("Some context.", { type: "customer-request" })
-      expect(state.update).toEqual({ type: "customer-request" })
+      expect(state.update).toEqual({
+        type: TypeKey.make("customer-request")
+      })
 
       yield* updateWith("Some context.", { type: null })
       expect(state.update).toEqual({ type: null })
@@ -1384,13 +1406,7 @@ describe("MCP handlers → add_tickets_to_group", () => {
   const decodeGroupId = Schema.decodeUnknownSync(GroupId)
 
   const makeGroupsStub = () => {
-    const captured: {
-      orgSlug?: string
-      userId?: string
-      slug?: string
-      groupId?: string
-      ticketIds?: ReadonlyArray<string>
-    } = {}
+    const captured: CapturedGroupTickets = {}
     const stub = Layer.mock(Groups.Groups, {
       addTickets: (groupId: string, ticketIds: ReadonlyArray<string>) =>
         Effect.flatMap(ProjectScope, (scope) => {
@@ -1471,11 +1487,7 @@ describe("MCP handlers → sprint writes", () => {
   })
 
   const makeGroupsStub = (options: { kind?: GroupDetail["kind"] } = {}) => {
-    const captured: {
-      createInput?: any
-      updateInput?: any
-      completeInput?: any
-    } = {}
+    const captured: CapturedGroupWrites = {}
     const stub = Layer.mock(Groups.Groups, {
       get: (id) => Effect.succeed(baseGroup({ id, kind: options.kind })),
       create: (input) => {

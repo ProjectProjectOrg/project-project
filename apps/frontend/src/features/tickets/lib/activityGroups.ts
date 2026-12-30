@@ -66,12 +66,14 @@ export const activityItems = (entries: ReadonlyArray<TicketActivityEntry>) => {
       own === null
         ? undefined
         : entries
-            .filter((other) => other.id !== entry.id && !merged.has(other.id))
-            .map(sprintMembership)
-            .find(
-              (other): other is SprintMembership =>
-                other !== null && pairs(own, other)
-            )
+            .flatMap((other) => {
+              if (other.id === entry.id || merged.has(other.id)) return []
+              const membership = sprintMembership(other)
+              return membership !== null && pairs(own, membership)
+                ? [membership]
+                : []
+            })
+            .at(0)
     if (own === null || partner === undefined) {
       items.push(ActivityItem.entry({ key: entry.id, entry }))
       continue

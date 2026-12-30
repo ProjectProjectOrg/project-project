@@ -256,6 +256,7 @@ export function DescriptionField({
                   onDraftChange={onDraftChange}
                   onChange={saveBody}
                   onStatusChange={setSaveStatus}
+                  // oxlint-disable-next-line jsx-a11y/no-autofocus -- only when the ticket was just created without a description
                   autoFocus={autoFocus ? "start" : false}
                   placeholder={m.tickets_description_placeholder()}
                   attachments={{ ...target, uploadsEnabled: storageActive }}

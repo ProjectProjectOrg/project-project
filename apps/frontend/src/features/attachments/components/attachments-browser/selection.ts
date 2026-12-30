@@ -25,7 +25,7 @@ export const hasThumbnail = (row: {
 }) => row.status !== "pending" && isRasterImageContentType(row.contentType)
 
 export const deletableIds = (rows: ReadonlyArray<SelectableRow>) =>
-  rows.filter(isDeletable).map((row) => row.id)
+  rows.flatMap((row) => (isDeletable(row) ? [row.id] : []))
 
 export const toggleSelection = (selected: ReadonlySet<string>, id: string) => {
   const next = new Set(selected)

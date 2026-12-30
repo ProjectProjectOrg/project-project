@@ -185,11 +185,12 @@ describe("closingTicketIdsInText", () => {
   })
 })
 
+const decodeTicketId = Schema.decodeSync(TicketId)
+
 describe("resolveTicketId", () => {
   it("maps ids under a former key to the current key and leaves others alone", () => {
     const keys = { current: "PP", former: ["T"] }
-    const resolve = (id: string) =>
-      resolveTicketId(keys, Schema.decodeSync(TicketId)(id))
+    const resolve = (id: string) => resolveTicketId(keys, decodeTicketId(id))
 
     expect(["T-12", "PP-3", "OTHER-4"].map(resolve)).toEqual([
       "PP-12",

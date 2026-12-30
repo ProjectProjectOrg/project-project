@@ -67,6 +67,8 @@ const matchesDueValue = (
       return ticket.due >= mondayOf(today, 0) && ticket.due < mondayOf(today, 1)
     case "next_week":
       return ticket.due >= mondayOf(today, 1) && ticket.due < mondayOf(today, 2)
+    default:
+      return value satisfies never
   }
 }
 

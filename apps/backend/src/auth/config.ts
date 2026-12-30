@@ -29,6 +29,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
 import { Pool } from "pg"
 
@@ -156,16 +157,11 @@ export async function assertNotLastProjectPm(
   if (blocked) throw blocked
 }
 
-const constraintOf: (error: unknown) => string | undefined = (error) => {
-  if (typeof error !== "object" || error === null) return undefined
-  if ("constraint" in error && typeof error.constraint === "string") {
-    return error.constraint
-  }
-  return "cause" in error ? constraintOf(error.cause) : undefined
-}
-
-export const violatesProjectKeepsAPm = (error: unknown) =>
-  constraintOf(error) === "project_keeps_a_pm"
+export const violatesProjectKeepsAPm: (cause: unknown) => boolean = (cause) =>
+  (Predicate.hasProperty(cause, "constraint") &&
+    cause.constraint === "project_keeps_a_pm") ||
+  (Predicate.hasProperty(cause, "cause") &&
+    violatesProjectKeepsAPm(cause.cause))
 
 export async function keepingAProjectPm<A>(
   db: AuthDb,
@@ -426,7 +422,7 @@ export const makeAuth = (settings: AuthSettings, db: AuthDb) => {
           before: async (sessionData) => {
             const orgId =
               "activeOrganizationId" in sessionData &&
-              typeof sessionData.activeOrganizationId === "string"
+              Predicate.isString(sessionData.activeOrganizationId)
                 ? sessionData.activeOrganizationId
                 : null
             if (!orgId) return

@@ -23,6 +23,7 @@ import {
   HttpServerResponse
 } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
+import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 
 export const orgRoleOf = Schema.decodeUnknownSync(OrgRole)
@@ -99,7 +100,7 @@ export const betterAuthErrorCode = (error: BetterAuth.BetterAuthError) => {
   const { cause } = error
   if (!isAPIError(cause)) return null
   const code = cause.body?.code
-  return typeof code === "string" ? code : null
+  return Predicate.isString(code) ? code : null
 }
 
 export const memberErrorToFailure = (error: BetterAuth.BetterAuthError) =>
@@ -145,9 +146,7 @@ export const blockingProjectSlugs = (error: BetterAuth.BetterAuthError) => {
   if (betterAuthErrorCode(error) !== LAST_PROJECT_PM_BLOCKED) return null
   const { cause } = error
   const slugs = isAPIError(cause) ? cause.body?.projectSlugs : undefined
-  return Array.isArray(slugs)
-    ? slugs.filter((slug) => typeof slug === "string")
-    : []
+  return Array.isArray(slugs) ? slugs.filter(Predicate.isString) : []
 }
 
 export const removeMemberErrorToFailure = (error: BetterAuth.BetterAuthError) =>

@@ -77,7 +77,7 @@ export function useEditMode({
   })
 
   useEffect(() => {
-    if (!editing) return
+    if (!editing) return undefined
     const app = document.getElementById("root")
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target

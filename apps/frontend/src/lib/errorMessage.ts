@@ -212,20 +212,13 @@ export type AppError =
   | InvalidRequest
   | Validation
 
-const invitationNotAcceptableMessage = (
-  reason: InvitationNotAcceptableReason
-) => {
-  switch (reason) {
-    case "expired":
-      return m.auth_invites_accept_error_expired()
-    case "not_recipient":
-      return m.auth_invites_accept_error_not_recipient()
-    case "email_verification_required":
-      return m.auth_invites_accept_error_email_verification_required()
-    case "membership_limit_reached":
-      return m.auth_invites_accept_error_membership_limit_reached()
-  }
-}
+const invitationNotAcceptableMessages = {
+  expired: m.auth_invites_accept_error_expired,
+  not_recipient: m.auth_invites_accept_error_not_recipient,
+  email_verification_required:
+    m.auth_invites_accept_error_email_verification_required,
+  membership_limit_reached: m.auth_invites_accept_error_membership_limit_reached
+} satisfies Record<InvitationNotAcceptableReason, () => string>
 
 const BLOCK_ISSUE_MESSAGES = {
   unclosed: m.templates_error_block_unclosed,
@@ -304,7 +297,7 @@ const messages: Messages = {
   InvalidRequest: () => m.error_invalid_request(),
   Validation: () => m.error_unknown(),
   InvitationNotAcceptable: ({ reason }) =>
-    invitationNotAcceptableMessage(reason),
+    invitationNotAcceptableMessages[reason](),
   InviteExpired: () => m.auth_invites_accept_error_expired(),
   InviteNotFound: () => m.auth_invites_accept_error_not_found(),
   InviteNotRecipient: () => m.auth_invites_accept_error_not_recipient(),

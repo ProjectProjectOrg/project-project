@@ -8,7 +8,7 @@ import { transitions } from "@pp/ui/lib/springs"
 import { Popover, PopoverContent, PopoverTrigger } from "@pp/ui/popover"
 import * as Schema from "effect/Schema"
 import { m as motion } from "motion/react"
-import { useState, type ReactElement } from "react"
+import { useState, type ComponentProps, type ReactElement } from "react"
 
 import { m } from "@/paraglide/messages"
 
@@ -23,7 +23,10 @@ type Props = {
   onPatch: (patch: { nextName?: TagName; color?: Tag["color"] }) => void
   onDelete: () => Promise<void> | void
   onOpenChange?: (open: boolean) => void
-  children: ReactElement<Record<string, unknown>>
+  children: Extract<
+    ComponentProps<typeof PopoverTrigger>["render"],
+    ReactElement
+  >
 }
 
 export function TagAdminPopover({

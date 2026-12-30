@@ -6,7 +6,7 @@ export function useSnapBack(timeoutMs: number = SNAP_BACK_MS) {
   const [armed, setArmed] = useState(false)
 
   useEffect(() => {
-    if (!armed) return
+    if (!armed) return undefined
     const timer = window.setTimeout(() => setArmed(false), timeoutMs)
     return () => window.clearTimeout(timer)
   }, [armed, timeoutMs])

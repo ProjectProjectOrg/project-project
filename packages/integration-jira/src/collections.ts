@@ -1,7 +1,7 @@
-export const groupBy = <A, B = A>(
+export const groupBy = <A, B>(
   values: Iterable<A>,
   key: (value: A) => string,
-  select: (value: A) => B = (value) => value as unknown as B
+  select: (value: A) => B
 ) => {
   const grouped = new Map<string, Array<B>>()
   for (const value of values) {
@@ -10,6 +10,15 @@ export const groupBy = <A, B = A>(
     else grouped.set(key(value), [select(value)])
   }
   return grouped
+}
+
+export const omitUndefined = <A extends Readonly<Record<string, unknown>>>(
+  value: A
+) => {
+  const present = { ...value }
+  for (const [key, field] of Object.entries(value))
+    if (field === undefined) Reflect.deleteProperty(present, key)
+  return present
 }
 
 export const countBy = (keys: Iterable<string>) => {

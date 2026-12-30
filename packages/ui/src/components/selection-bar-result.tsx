@@ -35,6 +35,9 @@ export const swap = {
   transition: transitions.morph
 } as const
 
+const bezier = (t: number, a: number, b: number) =>
+  3 * a * t * (1 - t) ** 2 + 3 * b * t ** 2 * (1 - t) + t ** 3
+
 // When what the bar shows swaps (the selection for a result, or back), its
 // size glides from the old content's to the new one's on the same curve,
 // then lets go so the content sizes it again. If focus was in the bar, it
@@ -43,8 +46,6 @@ export const swap = {
 // function of time, for the frame loop below: x(t) is solved by bisection.
 const standardEase = (progress: number) => {
   const [x1, y1, x2, y2] = [0.22, 1, 0.36, 1]
-  const bezier = (t: number, a: number, b: number) =>
-    3 * a * t * (1 - t) ** 2 + 3 * b * t ** 2 * (1 - t) + t ** 3
   let low = 0
   let high = 1
   for (let index = 0; index < 20; index++) {
@@ -65,7 +66,7 @@ export function useSwapResize(
   const shown = React.useRef(showing)
   React.useLayoutEffect(() => {
     const element = ref.current
-    if (!element) return undefined
+    if (!mounted || !element) return undefined
     const measure = () => {
       size.current = {
         width: element.offsetWidth,

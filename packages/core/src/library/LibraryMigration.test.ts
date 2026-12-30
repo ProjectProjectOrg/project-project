@@ -27,7 +27,7 @@ import { LibraryMigrationLive } from "./LibraryMigrationLive"
 
 type LogLine = Readonly<{
   message: unknown
-  annotations: Readonly<Record<string, unknown>>
+  annotations: (typeof References.CurrentLogAnnotations)["Service"]
 }>
 
 const logLines: Array<LogLine> = []
@@ -275,18 +275,19 @@ describe("LibraryMigration (real fs)", () => {
           data: { note: "kept" }
         })
 
-        const became = logLines
-          .filter(
-            (line) =>
-              String(line.message) === "library migration: template became type"
-          )
-          .map((line) => [
-            line.annotations.orgSlug,
-            line.annotations.projectSlug,
-            line.annotations.template,
-            line.annotations.type,
-            line.annotations.renamed
-          ])
+        const became = logLines.flatMap(({ message, annotations }) =>
+          String(message) === "library migration: template became type"
+            ? [
+                [
+                  annotations.orgSlug,
+                  annotations.projectSlug,
+                  annotations.template,
+                  annotations.type,
+                  annotations.renamed
+                ]
+              ]
+            : []
+        )
         expect(became).toEqual([
           ["acme", null, "bug-report", "bug", true],
           ["acme", null, "epic", "epic-2", true],
@@ -529,9 +530,10 @@ const TicketMigrationLayer = Layer.effectDiscard(seedTicketProjects).pipe(
   Layer.provideMerge(TestLayer)
 )
 
+const ticket = (project: string, id: string, content: string) =>
+  write(content, ticketOrg, "projects", project, "tickets", `${id}.md`)
+
 const seedTickets = Effect.gen(function* () {
-  const ticket = (project: string, id: string, content: string) =>
-    write(content, ticketOrg, "projects", project, "tickets", `${id}.md`)
   yield* ticket("web", "WEB-1", ticketFile("WEB-1", "other", "type: other\n"))
   yield* ticket("web", "WEB-2", ticketFile("WEB-2", "bug"))
   yield* ticket("web", "WEB-3", ticketFile("WEB-3", "null"))

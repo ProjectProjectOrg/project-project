@@ -45,7 +45,7 @@ describe("appAuth", () => {
               )
             })
           }),
-          { preconnect: vi.fn() }
+          { preconnect: vi.fn<typeof globalThis.fetch.preconnect>() }
         )
         vi.stubGlobal("fetch", fetchMock)
 
@@ -97,7 +97,7 @@ describe("appAuth", () => {
         signal = init?.signal ?? undefined
         return Promise.resolve(new Response())
       }),
-      { preconnect: vi.fn() }
+      { preconnect: vi.fn<typeof globalThis.fetch.preconnect>() }
     )
     vi.stubGlobal("fetch", fetchMock)
 

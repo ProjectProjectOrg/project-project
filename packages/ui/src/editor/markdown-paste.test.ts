@@ -137,8 +137,9 @@ describe("Markdown paste", () => {
     expect(pasted.getEditorState().toJSON()).toEqual(
       loaded.getEditorState().toJSON()
     )
-    if (source.includes("/api/attachments/"))
-      expect(pasted.read(() => $nodesOfType(AttachmentNode))).toHaveLength(1)
+    expect(pasted.read(() => $nodesOfType(AttachmentNode))).toHaveLength(
+      source.includes("/api/attachments/") ? 1 : 0
+    )
   })
 
   it("continues typing with the pasted text's formatting", () => {
@@ -198,7 +199,7 @@ describe("Markdown paste", () => {
 
   it("leaves files to the attachment handler", () => {
     const editor = createPasteEditor()
-    const attachmentHandler = vi.fn(() => true)
+    const attachmentHandler = vi.fn<() => boolean>(() => true)
     onTestFinished(
       editor.registerCommand(
         PASTE_COMMAND,

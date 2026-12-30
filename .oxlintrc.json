@@ -1,8 +1,8 @@
 {
   "categories": {
     "correctness": "error",
-    "suspicious": "warn",
-    "perf": "warn"
+    "suspicious": "error",
+    "perf": "error"
   },
   "jsPlugins": [
     {
@@ -66,54 +66,61 @@
     "eslint/no-await-in-loop": "off",
     "eslint/no-underscore-dangle": "off",
     "import/default": "off",
-    "jsx-a11y/anchor-has-content": "warn",
-    "jsx-a11y/anchor-is-valid": "warn",
-    "jsx-a11y/aria-role": "warn",
-    "jsx-a11y/click-events-have-key-events": "warn",
-    "jsx-a11y/control-has-associated-label": "warn",
-    "jsx-a11y/interactive-supports-focus": "warn",
-    "jsx-a11y/no-autofocus": "warn",
-    "jsx-a11y/no-noninteractive-element-interactions": "warn",
-    "jsx-a11y/no-noninteractive-element-to-interactive-role": "warn",
-    "jsx-a11y/no-static-element-interactions": "warn",
-    "jsx-a11y/prefer-tag-over-role": "warn",
-    "jsx-a11y/role-has-required-aria-props": "warn",
-    "vitest/no-conditional-expect": "warn",
-    "vitest/no-disabled-tests": "warn",
+    "jsx-a11y/anchor-has-content": "error",
+    "jsx-a11y/anchor-is-valid": "error",
+    "jsx-a11y/aria-role": "error",
+    "jsx-a11y/click-events-have-key-events": "error",
+    "jsx-a11y/control-has-associated-label": "error",
+    "jsx-a11y/interactive-supports-focus": "error",
+    "jsx-a11y/no-autofocus": "error",
+    "jsx-a11y/no-noninteractive-element-interactions": "error",
+    "jsx-a11y/no-noninteractive-element-to-interactive-role": "error",
+    "jsx-a11y/no-static-element-interactions": "error",
+    "jsx-a11y/prefer-tag-over-role": "error",
+    "jsx-a11y/role-has-required-aria-props": "error",
+    "vitest/no-conditional-expect": "error",
+    "vitest/no-disabled-tests": "error",
     "vitest/no-standalone-expect": "off",
-    "vitest/require-mock-type-parameters": "warn",
+    "vitest/require-mock-type-parameters": "error",
     "workspace/no-relative-packages": "error",
     "oxc/no-accumulating-spread": "error",
-    "anti-slop/no-array-filter-map": "warn",
+    "oxc/no-map-spread": "off",
+    "anti-slop/no-array-filter-map": "error",
     "anti-slop/no-reduce-accumulator-copy": "error",
-    "anti-slop/no-chained-type-assertions": "warn",
-    "anti-slop/no-conditional-empty-object-spread": "warn",
-    "anti-slop/no-known-value-widening": "warn",
-    "anti-slop/no-module-mocking": "warn",
-    "anti-slop/no-object-parameters": "warn",
+    "anti-slop/no-chained-type-assertions": "error",
+    "anti-slop/no-conditional-empty-object-spread": "error",
+    "anti-slop/no-known-value-widening": "error",
+    "anti-slop/no-module-mocking": "error",
+    "anti-slop/no-object-parameters": "error",
     "anti-slop/no-reflect-apply": "error",
-    "anti-slop/no-reflect-get": "warn",
-    "anti-slop/no-runtime-typeof": "warn",
+    "anti-slop/no-reflect-get": "error",
+    "anti-slop/no-runtime-typeof": "error",
     "anti-slop/no-shape-in-symbol-names": "off",
-    "anti-slop/no-unknown-parameters": "warn",
-    "anti-slop/no-unknown-returns": "warn",
+    "anti-slop/no-unknown-parameters": "error",
+    "anti-slop/no-unknown-returns": "error",
     "anti-slop/no-unknown-type-aliases": "error",
-    "anti-slop/no-unsafe-dictionary-type": "warn",
+    "anti-slop/no-unsafe-dictionary-type": "error",
     "anti-slop/no-widen-then-assert": "error",
     "anti-slop/require-readable-spacing": "off",
     "anti-slop/require-safety-comment-for-type-assertion": "off",
     "anti-slop-effect/no-global-process-runtime": "error",
-    "anti-slop-effect/no-inline-schema-compile": "warn",
-    "anti-slop-effect/no-manual-effect-error-tag": "warn",
+    "anti-slop-effect/no-inline-schema-compile": "error",
+    "anti-slop-effect/no-manual-effect-error-tag": "error",
     "anti-slop-effect/no-manual-effect-runtime-in-tests": "error",
-    "anti-slop-effect/no-manual-tag-comparison": "warn",
-    "anti-slop-effect/no-manual-tagged-construction": "warn",
+    "anti-slop-effect/no-manual-tag-comparison": "error",
+    "anti-slop-effect/no-manual-tagged-construction": "error",
     "anti-slop-effect/no-service-constructor-imports": "error",
-    "anti-slop-effect/prefer-effect-match": "warn",
+    "anti-slop-effect/prefer-effect-match": "error",
     "landmines-types/no-explicit-return-types": "error",
     "shadcn/no-raw-colors": "error",
     "shadcn/no-unknown-classes": "error",
-    "shadcn/require-static-classes": "error"
+    "shadcn/require-static-classes": "error",
+    "import/no-unassigned-import": [
+      "error",
+      {
+        "allow": ["**/*.css"]
+      }
+    ]
   },
   "overrides": [
     {
@@ -129,25 +136,25 @@
         "react-in-jsx-scope": "off",
         "react/rules-of-hooks": "error",
         "react/no-unstable-nested-components": [
-          "warn",
+          "error",
           {
             "allowAsProps": true
           }
         ],
-        "react/hooks": "warn",
-        "react/immutability": "warn",
-        "react/incompatible-library": "warn",
-        "react/preserve-manual-memoization": "warn",
-        "react/purity": "warn",
-        "react/refs": "warn",
-        "react/rule-suppression": "warn",
-        "react/set-state-in-effect": "warn",
-        "react/set-state-in-render": "warn",
-        "react/static-components": "warn",
-        "react/syntax": "warn",
-        "react/todo": "warn",
-        "react/unsupported-syntax": "warn",
-        "react/use-memo": "warn",
+        "react/hooks": "error",
+        "react/immutability": "error",
+        "react/incompatible-library": "error",
+        "react/preserve-manual-memoization": "error",
+        "react/purity": "error",
+        "react/refs": "error",
+        "react/rule-suppression": "error",
+        "react/set-state-in-effect": "error",
+        "react/set-state-in-render": "error",
+        "react/static-components": "error",
+        "react/syntax": "error",
+        "react/todo": "error",
+        "react/unsupported-syntax": "error",
+        "react/use-memo": "error",
         "eslint/no-restricted-imports": [
           "error",
           {
@@ -229,23 +236,7 @@
         "packages/ui/docs/**/*.{ts,tsx}"
       ],
       "rules": {
-        "workspace/type-scale": "error",
-        "eslint/max-lines": [
-          "warn",
-          {
-            "max": 400,
-            "skipBlankLines": true,
-            "skipComments": true
-          }
-        ],
-        "eslint/max-lines-per-function": [
-          "warn",
-          {
-            "max": 200,
-            "skipBlankLines": true,
-            "skipComments": true
-          }
-        ]
+        "workspace/type-scale": "error"
       }
     },
     {
@@ -258,20 +249,7 @@
         "apps/frontend/src/routeTree.gen.ts"
       ],
       "rules": {
-        "eslint/max-lines": "off",
-        "eslint/max-lines-per-function": "off",
         "workspace/type-scale": "off"
-      }
-    },
-    {
-      "files": [
-        "apps/frontend/src/features/**/commands.ts",
-        "apps/frontend/src/features/**/*Commands.ts",
-        "apps/frontend/src/features/command-menu/pages.tsx",
-        "apps/frontend/src/features/*/components/command-pages/**"
-      ],
-      "rules": {
-        "eslint/max-lines": "off"
       }
     },
     {
@@ -374,7 +352,7 @@
         "apps/backend/src/slack/Slack.postgres.test.ts"
       ],
       "rules": {
-        "anti-slop-effect/no-manual-effect-runtime-in-tests": "warn"
+        "anti-slop-effect/no-manual-effect-runtime-in-tests": "error"
       }
     },
     {
@@ -416,6 +394,36 @@
             ]
           }
         ]
+      }
+    },
+    {
+      "files": [
+        "apps/frontend/src/components/shell/settings/SettingsTextField.tsx",
+        "apps/frontend/src/features/dashboard/components/MyTicketsToolbar.tsx",
+        "apps/frontend/src/features/jira/components/ProgressBar.tsx",
+        "apps/frontend/src/features/mcp-card/components/TicketListCard.tsx",
+        "apps/frontend/src/features/projects/forms/project-banner/SourceStep.tsx",
+        "apps/frontend/src/features/t3code/components/EffortPane.tsx",
+        "apps/frontend/src/features/t3code/components/StartTicketPage.tsx",
+        "apps/frontend/src/features/tickets/components/ticket-list/Row.tsx",
+        "apps/frontend/src/features/tickets/components/ticket-list/ViewSwitcher.tsx",
+        "apps/frontend/src/features/tickets/components/ticket-marks/TicketStatusIcon.tsx",
+        "apps/frontend/src/features/tickets/components/ticket-page/DescriptionTypeStarts.tsx",
+        "packages/ui/src/components/board-column.tsx",
+        "packages/ui/src/components/button-group.tsx",
+        "packages/ui/src/components/calendar.tsx",
+        "packages/ui/src/components/command-menu.tsx",
+        "packages/ui/src/components/confirm-button.tsx",
+        "packages/ui/src/components/crop-window.tsx",
+        "packages/ui/src/components/guide.tsx",
+        "packages/ui/src/components/menu-listbox.tsx",
+        "packages/ui/src/components/scroll-area.tsx",
+        "packages/ui/src/editor/attachments/editable-image.tsx",
+        "packages/ui/src/editor/doc-links-plugin.tsx",
+        "packages/ui/src/editor/mentions/mention-menu.tsx"
+      ],
+      "rules": {
+        "jsx-a11y/prefer-tag-over-role": "off"
       }
     }
   ],

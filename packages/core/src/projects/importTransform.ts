@@ -6,7 +6,6 @@ import {
   formatCommentMentionId,
   agentAssignee,
   agentAssigneeId,
-  type CommentOrigin,
   type ImportedAuthor,
   type TicketActivityChangeEncoded
 } from "@pp/shared"
@@ -14,6 +13,7 @@ import * as Match from "effect/Match"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
+import type * as Types from "effect/Types"
 
 import {
   type CommentBlock,
@@ -25,6 +25,7 @@ import {
   contentHash,
   descriptionContent,
   DESCRIPTION_HISTORY_FILE,
+  type FrontmatterValue,
   markdownFileContent,
   parseMarkdownFile,
   ticketFileBody
@@ -106,42 +107,27 @@ const stringsIn = (value: ReadonlyArray<unknown>) =>
   value.filter(Predicate.isString)
 
 const commentOf = (mapping: ImportMapping, comment: CommentBlock) => {
-  const id = mapping.newCommentId(comment.id)
-  const body = rewriteText(mapping, comment.body)
-  comment = {
+  const next: Types.Mutable<CommentBlock> = {
     ...comment,
-    ...(comment.replyTo === undefined
-      ? {}
-      : { replyTo: mapping.newCommentId(comment.replyTo) }),
-    ...(comment.resolvedBy === undefined
-      ? {}
-      : {
-          resolvedBy:
-            mapping.users.get(comment.resolvedBy) ?? comment.resolvedBy
-        }),
-    ...(comment.tickets === undefined
-      ? {}
-      : { tickets: comment.tickets.map((link) => rewriteText(mapping, link)) })
+    id: mapping.newCommentId(comment.id),
+    body: rewriteText(mapping, comment.body)
   }
-  if (comment.author.kind === "imported")
-    return { ...comment, id, body } satisfies CommentBlock
+  if (comment.replyTo !== undefined)
+    next.replyTo = mapping.newCommentId(comment.replyTo)
+  if (comment.resolvedBy !== undefined)
+    next.resolvedBy =
+      mapping.users.get(comment.resolvedBy) ?? comment.resolvedBy
+  if (comment.tickets !== undefined)
+    next.tickets = comment.tickets.map((link) => rewriteText(mapping, link))
+  if (comment.author.kind === "imported") return next
   const linked = mapping.users.get(comment.author.userId)
-  if (linked !== undefined)
-    return {
-      ...comment,
-      id,
-      body,
-      author: { kind: "user", userId: linked }
-    } satisfies CommentBlock
-  const origin: CommentOrigin =
-    comment.origin === "native" ? "projectproject" : comment.origin
-  return {
-    ...comment,
-    id,
-    body,
-    origin,
-    author: importedAuthorOf(mapping, comment.author.userId)
-  } satisfies CommentBlock
+  if (linked !== undefined) {
+    next.author = { kind: "user", userId: linked }
+    return next
+  }
+  next.origin = comment.origin === "native" ? "projectproject" : comment.origin
+  next.author = importedAuthorOf(mapping, comment.author.userId)
+  return next
 }
 
 const importedAssignee = (mapping: ImportMapping, id: string) => {
@@ -154,7 +140,7 @@ const importedAssignee = (mapping: ImportMapping, id: string) => {
 const transformTicket = (mapping: ImportMapping, content: string) => {
   const { data, content: body } = parseMarkdownFile(content)
   const { description, region } = splitDescriptionAndCommentsRegion(body)
-  const frontmatter: Record<string, unknown> = { ...data }
+  const frontmatter = { ...data }
   for (const field of ["id", "parent", "splitFrom", "duplicateOf"]) {
     const value = data[field]
     if (Predicate.isString(value))
@@ -176,14 +162,12 @@ const transformTicket = (mapping: ImportMapping, content: string) => {
   const flag = decodeFlag(data.flag)
   if (Option.isSome(flag)) {
     const { by, reason } = flag.value
-    frontmatter.flag = {
-      ...flag.value,
-      by: mapping.users.get(by) ?? by,
-      ...(reason === undefined ? {} : { reason: rewriteText(mapping, reason) })
-    }
+    const next = { ...flag.value, by: mapping.users.get(by) ?? by }
+    if (reason !== undefined) next.reason = rewriteText(mapping, reason)
+    frontmatter.flag = next
   }
   if (Array.isArray(data.dueHistory)) {
-    const history: ReadonlyArray<unknown> = data.dueHistory
+    const history: ReadonlyArray<FrontmatterValue> = data.dueHistory
     frontmatter.dueHistory = history.map((change) =>
       Predicate.isObject(change) &&
       "by" in change &&
@@ -211,13 +195,13 @@ const transformTicket = (mapping: ImportMapping, content: string) => {
 
 const transformGroup = (mapping: ImportMapping, content: string) => {
   const { data, content: body } = parseMarkdownFile(content)
-  const frontmatter: Record<string, unknown> = { ...data }
+  const frontmatter = { ...data }
   if (Array.isArray(data.tickets))
     frontmatter.tickets = stringsIn(data.tickets).map((id) =>
       renameTicketId(mapping, id)
     )
   if (Array.isArray(data.snapshot)) {
-    const snapshot: ReadonlyArray<unknown> = data.snapshot
+    const snapshot: ReadonlyArray<FrontmatterValue> = data.snapshot
     frontmatter.snapshot = snapshot.map((entry) =>
       Predicate.isObject(entry) && Predicate.isString(entry.id)
         ? { ...entry, id: renameTicketId(mapping, entry.id) }
@@ -229,9 +213,7 @@ const transformGroup = (mapping: ImportMapping, content: string) => {
 
 const transformView = (mapping: ImportMapping, content: string) => {
   const { data, content: body } = parseMarkdownFile(content)
-  const filter: Record<string, unknown> = Predicate.isObject(data.filter)
-    ? { ...data.filter }
-    : {}
+  const filter = Predicate.isObject(data.filter) ? { ...data.filter } : {}
   if (Array.isArray(filter.assignee))
     filter.assignee = stringsIn(filter.assignee).flatMap((id) => {
       if (id === "mine" || id === "unassigned") return [id]
@@ -254,13 +236,11 @@ const transformProject = (
   content: string
 ) => {
   const { data, content: body } = parseMarkdownFile(content)
-  const frontmatter: Record<string, unknown> = {
-    ...data,
-    org: mapping.orgSlug,
-    slug: identity.slug,
-    name: identity.name,
-    key: mapping.toKey
-  }
+  const frontmatter = { ...data }
+  frontmatter.org = mapping.orgSlug
+  frontmatter.slug = identity.slug
+  frontmatter.name = identity.name
+  frontmatter.key = mapping.toKey
   if (identity.formerKeys.length > 0)
     frontmatter.formerKeys = [...identity.formerKeys]
   if (Predicate.isString(data.createdBy))
@@ -343,12 +323,11 @@ export const rewriteImportedChange = (
         ticket: renameTicketId(mapping, change.ticket)
       })
     ),
-    Match.discriminator("kind")("flagged", (change) => ({
-      ...change,
-      ...(change.reason === undefined
-        ? {}
-        : { reason: rewriteText(mapping, change.reason) })
-    })),
+    Match.discriminator("kind")("flagged", (change) =>
+      change.reason === undefined
+        ? change
+        : { ...change, reason: rewriteText(mapping, change.reason) }
+    ),
     Match.discriminator("kind")("type_changed", (change) => ({
       ...change,
       from:
@@ -367,11 +346,7 @@ export const rewriteImportedChange = (
         change.toHash === undefined
           ? undefined
           : (historyHashes?.get(change.toHash) ?? change.toHash)
-      const next: {
-        kind: "description_edited"
-        fromHash?: string
-        toHash?: string
-      } = { kind: "description_edited" }
+      const next: Types.Mutable<typeof change> = { kind: "description_edited" }
       if (fromHash !== undefined) next.fromHash = fromHash
       if (toHash !== undefined) next.toHash = toHash
       return next

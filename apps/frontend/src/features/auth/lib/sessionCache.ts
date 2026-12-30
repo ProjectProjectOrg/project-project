@@ -42,7 +42,7 @@ export function createSessionCache<
     }
   }
   let session = makeSession(undefined, stored?.queries)
-  let stopWatching = () => {}
+  let stopWatching: (() => void) | undefined
   const notify = () => listeners.forEach((listener) => listener())
 
   const replace = (
@@ -50,7 +50,7 @@ export function createSessionCache<
     nextIdentity: string | null
   ) => {
     const previous = session
-    stopWatching()
+    stopWatching?.()
     clearSnapshot()
     previous.router.cancelMatches()
     identity = nextIdentity
@@ -128,7 +128,7 @@ export function createSessionCache<
     },
     dispose: () => {
       disposed = true
-      stopWatching()
+      stopWatching?.()
       session.router.cancelMatches()
       session.registry.dispose()
       listeners.clear()

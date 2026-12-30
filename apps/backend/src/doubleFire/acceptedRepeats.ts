@@ -1,9 +1,9 @@
-export const acceptedCrashes: Readonly<Record<string, string>> = {
+export const acceptedCrashes = {
   "github callback": "GitHub refuses the replayed one-time code",
   "github manifest": "GitHub refuses the replayed one-time code"
-}
+} satisfies Readonly<Record<string, string>>
 
-export const acceptedRepeats: Readonly<Record<string, string>> = {
+export const acceptedRepeats = {
   "tickets.create":
     "a second click is a second item, and either can be deleted",
   "tickets.quickCreate":
@@ -62,4 +62,4 @@ export const acceptedRepeats: Readonly<Record<string, string>> = {
   "storage.connect": "the replaced connection is kept as disconnected",
   "job ticket rank backfill":
     "it runs once at boot, and two only reorder tickets that had no rank"
-}
+} satisfies Readonly<Record<string, string>>

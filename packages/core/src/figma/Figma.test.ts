@@ -35,7 +35,9 @@ const jsonResponse = (
     headers: { "Content-Type": "application/json", ...headers }
   })
 
-const figmaLive = (figmaApi: Parameters<typeof testHttpClient>[0]) =>
+type FigmaApi = Parameters<typeof testHttpClient>[0]
+
+const figmaLive = (figmaApi: FigmaApi) =>
   Figma.layer.pipe(Layer.provide(testHttpClient(figmaApi)))
 
 describe("Figma status mapping", () => {
@@ -192,7 +194,7 @@ describe("Figma subtle behaviours", () => {
   it.effect(
     "adopts the existing dev resource's id when Figma rejects a duplicate url",
     () => {
-      const figmaApi = vi.fn(async ({ url }: Request) => {
+      const figmaApi = vi.fn<FigmaApi>(async ({ url }) => {
         if (url.includes("/v1/dev_resources") && !url.includes("/v1/files")) {
           return jsonResponse(200, {
             errors: [

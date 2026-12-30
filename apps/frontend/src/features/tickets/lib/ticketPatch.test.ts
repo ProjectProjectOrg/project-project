@@ -58,6 +58,6 @@ describe("mergeTicketEdit", () => {
 
 describe("fromBulkPatch", () => {
   it("predicts a cleared flag", () => {
-    expect(fromBulkPatch({ flag: null })).toEqual({ flag: null })
+    expect(fromBulkPatch({ flag: null })).toStrictEqual({ flag: null })
   })
 })

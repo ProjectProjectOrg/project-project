@@ -29,6 +29,7 @@ import {
   startImportDeferredName
 } from "@pp/integration-jira/MigrationWorkflow"
 import { scanSnapshot } from "@pp/integration-jira/MigrationWorkflow"
+import type * as Transport from "@pp/integration-jira/Transport"
 import { Clock, Deferred, Fiber } from "effect"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -70,7 +71,7 @@ const offsetPage = (values: ReadonlyArray<Schema.Json>) => ({
   isLast: true
 })
 
-const requestCursor = (body: Schema.Json | undefined) =>
+const requestCursor = (body: Transport.JiraTransportRequest["body"]) =>
   decodeUnknownPageCursorOption(body).pipe(
     Option.flatMap((value) => Option.fromUndefinedOr(value.nextPageToken)),
     Option.getOrUndefined

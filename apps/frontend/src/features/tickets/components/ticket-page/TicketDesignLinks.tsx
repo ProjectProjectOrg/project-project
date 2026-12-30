@@ -71,6 +71,7 @@ function FigmaDesignLink({
                 href={link.url}
                 target="_blank"
                 rel="noreferrer noopener"
+                aria-label={resolvedName}
                 title={metadata?.fileName ?? resolvedName}
               />
             }
@@ -103,6 +104,7 @@ function PaperDesignLink({
           href={link.url}
           target="_blank"
           rel="noreferrer noopener"
+          aria-label={name}
           title={name}
         />
       }

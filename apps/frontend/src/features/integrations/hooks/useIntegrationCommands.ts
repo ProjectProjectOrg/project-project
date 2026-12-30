@@ -28,6 +28,16 @@ import {
   useStorageState
 } from "./useOrgIntegrations"
 
+const orgParent = (scope: CommandContext) => [
+  orgScopeName(scope),
+  m.org_settings_integrations_tab()
+]
+
+const profileParent = () => [
+  m.chrome_command_menu_settings_group_profile(),
+  m.profile_section_connections_title()
+]
+
 export function useIntegrationCommands(
   context: CommandContext,
   enabled: boolean
@@ -57,10 +67,6 @@ export function useIntegrationCommands(
   const viewer = useAtomValue(me())
   const slack = useSlackState(orgSlug, enabled && canManageSlack)
   const email = useEmailState(orgSlug, enabled && canManageEmail)
-  const orgParent = (scope: CommandContext) => [
-    orgScopeName(scope),
-    m.org_settings_integrations_tab()
-  ]
   const orgPath = `/settings/orgs/${orgSlug}/integrations`
   const providers = [
     {
@@ -125,10 +131,6 @@ export function useIntegrationCommands(
       keywords: ["time", "tracking", "timer"],
       allowed: true
     }
-  ]
-  const profileParent = () => [
-    m.chrome_command_menu_settings_group_profile(),
-    m.profile_section_connections_title()
   ]
   const connections = "/settings/profile/connections"
   const personal = Result.isSuccess(viewer) ? viewer.value : null

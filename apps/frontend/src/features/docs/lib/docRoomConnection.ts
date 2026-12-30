@@ -246,7 +246,10 @@ export const connectDocRoom = (
     })
   }
 
-  const onDocUpdate = (update: Uint8Array, origin: unknown) => {
+  const onDocUpdate: Parameters<typeof doc.on<"update">>[1] = (
+    update,
+    origin
+  ) => {
     if (origin === socket) return
     hasLocalEdits = true
     if (phase !== "admitted" || !canWrite) return
@@ -256,13 +259,9 @@ export const connectDocRoom = (
       )
     )
   }
-  const onAwarenessUpdate = (
-    changes: Readonly<{
-      added: number[]
-      updated: number[]
-      removed: number[]
-    }>,
-    origin: unknown
+  const onAwarenessUpdate: Parameters<typeof awareness.on<"update">>[1] = (
+    changes,
+    origin
   ) => {
     if (phase !== "admitted" || origin === socket) return
     send(

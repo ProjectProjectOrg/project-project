@@ -7,7 +7,7 @@ import { ItemLink } from "@pp/ui/item-link"
 import { TicketKey } from "@pp/ui/ticket-key"
 import { Link } from "@tanstack/react-router"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
-import { memo } from "react"
+import { memo, type ReactNode } from "react"
 
 import type { InboxRequest } from "@/features/inbox/atoms/inbox"
 import { InboxActorMark } from "@/features/inbox/components/InboxActorMark"
@@ -25,12 +25,13 @@ import { m } from "@/paraglide/messages"
 
 const NO_STATUSES: ReadonlyArray<ProjectStatus> = []
 
-export const reasonGlyph = (entry: InboxEntry) =>
-  entry.kind === "mentioned" ? (
-    <AtSign strokeWidth={2} />
-  ) : entry.kind === "assigned" ? (
-    <UserPlus strokeWidth={2} />
-  ) : undefined
+const reasonGlyphs = {
+  mentioned: <AtSign strokeWidth={2} />,
+  assigned: <UserPlus strokeWidth={2} />,
+  updates: undefined
+} satisfies Record<InboxEntry["kind"], ReactNode>
+
+export const reasonGlyph = (entry: InboxEntry) => reasonGlyphs[entry.kind]
 
 export function InboxEntryMark({ entry }: Readonly<{ entry: InboxEntry }>) {
   return entry.latest.kind === "unblocked" ? (

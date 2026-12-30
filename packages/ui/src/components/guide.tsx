@@ -1,3 +1,4 @@
+import * as Predicate from "effect/Predicate"
 import {
   animate,
   AnimatePresence,
@@ -73,7 +74,7 @@ const RADIUS = 16
 const GAP = 12
 
 const find = (target: GuideStep["target"]) =>
-  (typeof target === "function" ? target() : target.current) ?? null
+  (Predicate.isFunction(target) ? target() : target.current) ?? null
 
 // The current step's part and its padded box, followed every frame while
 // open (scrolling, layout, a page that hasn't rendered it yet).
@@ -254,9 +255,11 @@ export function Guide({
   const cardId = React.useId()
 
   // A step comes up: it may need its page or panel first.
-  const showStep = React.useEffectEvent(() => step?.onShow?.())
+  const showStep = React.useEffectEvent((index: number) =>
+    steps[index]?.onShow?.()
+  )
   React.useEffect(() => {
-    if (open) showStep()
+    if (open) showStep(at)
   }, [open, at])
 
   const close = React.useEffectEvent((reason: GuideCloseReason) =>
@@ -288,7 +291,7 @@ export function Guide({
     const frame = requestAnimationFrame(() =>
       document
         .querySelector<HTMLElement>(
-          "[data-slot=hover-card-content] [data-guide-primary]"
+          `[data-slot=hover-card-content] [data-guide-primary="${at}"]`
         )
         ?.focus({ preventScroll: true })
     )
@@ -374,7 +377,7 @@ export function Guide({
                 )}
               </AnimatePresence>
               <Button
-                data-guide-primary
+                data-guide-primary={at}
                 size="sm"
                 variant="primary"
                 onClick={() =>

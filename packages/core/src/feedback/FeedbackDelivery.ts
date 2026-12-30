@@ -108,7 +108,7 @@ const makeFeedbackDelivery = Effect.gen(function* () {
   ) {
     if (Option.isNone(config.targetUrl)) return yield* new NotFound()
     const id = yield* random.uuidV7()
-    yield* db
+    return yield* db
       .transaction(() =>
         Effect.gen(function* () {
           const claimed = yield* attachments.claimable(attachmentIds)

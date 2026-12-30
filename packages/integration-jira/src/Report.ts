@@ -266,10 +266,9 @@ export function buildJiraArchiveV2(
       const restricted = excludedIssue(attachment.issueId)
       return restricted
         ? tombstone("attachments", attachment.id, restricted.source, attachment)
-        : {
-            ...attachment,
-            ...(exclude ? {} : { raw: values.get(metadataArtifact.key)! })
-          }
+        : exclude
+          ? attachment
+          : { ...attachment, raw: values.get(metadataArtifact.key)! }
     }
   )
   categories.customFields = manifest.customFields.map(
@@ -394,148 +393,150 @@ type JiraFindingKindInfo = Readonly<{
 const ATTACH_BY_HAND =
   "Download each file from its Jira issue and attach it to the ticket if you still need it."
 
-const JIRA_FINDING_KINDS: Readonly<Record<string, JiraFindingKindInfo>> = {
-  "attachment-skipped": {
-    section: "attention",
-    title: "Attachments not copied",
-    guidance: `${ATTACH_BY_HAND} Files must be between 1 byte and ${ATTACHMENT_MAX_LABEL} and of a supported type.`
-  },
-  "attachment-failed": {
-    section: "attention",
-    title: "Attachments that failed to copy",
-    guidance: ATTACH_BY_HAND
-  },
-  "embedded-file-unresolved": {
-    section: "attention",
-    title: "Embedded files that could not be matched",
-    guidance:
-      "The file name is shown in the text where the file was. Find the file on the Jira issue and add it by hand."
-  },
-  "source-reference-repaired": {
-    section: "attention",
-    title: "Jira values added from the issues that use them",
-    guidance:
-      "Jira's project lists did not include these statuses, types, priorities, components or versions, so they were taken from the issues themselves. Check how they were mapped in set up."
-  },
-  "source-duplicate-dropped": {
-    section: "attention",
-    title: "Records Jira returned twice",
-    guidance:
-      "Only the first copy of each was imported. Nothing is missing unless the copies differed in Jira."
-  },
-  "source-collection-unreadable": {
-    section: "attention",
-    title: "Jira data that could not be read",
-    guidance:
-      "Jira returned this data in a form that could not be read, so it was skipped. Check the Jira issue and add anything important by hand."
-  },
-  "source-visibility-limited": {
-    section: "attention",
-    title: "Data Jira returned only in part",
-    guidance:
-      "Check what the connected Jira account may see, then scan again if the missing data matters."
-  },
-  "assignee-unlinked": {
-    section: "attention",
-    title: "Assignees not linked to a member",
-    guidance:
-      "Assign these tickets by hand, or invite the person and assign them once they join."
-  },
-  "issue-excluded": {
-    section: "left-out",
-    title: "Restricted issues left out",
-    guidance:
-      "These stay in Jira only. Their sub-tickets were imported without a parent (see Parent links not kept)."
-  },
-  "comment-excluded": {
-    section: "left-out",
-    title: "Restricted comments left out",
-    guidance: "These comments stay in Jira only."
-  },
-  "tag-skipped": {
-    section: "left-out",
-    title: "Labels and components skipped",
-    guidance:
-      "You chose not to import these as tags. They are still on the Jira issues and in archive.json."
-  },
-  "estimate-not-representable": {
-    section: "left-out",
-    title: "Estimates that could not be kept",
-    guidance: "Set these estimates by hand if you need them."
-  },
-  "time-estimates-not-imported": {
-    section: "left-out",
-    title: "Time estimates not imported",
-    guidance: "The original values are in archive.json."
-  },
-  "due-date-unreadable": {
-    section: "left-out",
-    title: "Due dates that could not be read",
-    guidance: "Set these due dates by hand if you need them."
-  },
-  "issue-key-changed": {
-    section: "changed",
-    title: "Ticket keys",
-    guidance: ""
-  },
-  "parent-dropped": {
-    section: "changed",
-    title: "Parent links not kept",
-    guidance: "Set a parent by hand where one should exist."
-  },
-  "restricted-content-included": {
-    section: "changed",
-    title: "Restricted content now visible to the project",
-    guidance:
-      "Everyone with access to the project can read these. Remove them if that is not intended."
-  },
-  "assignee-invited": {
-    section: "changed",
-    title: "Assignees waiting for an invitation",
-    guidance: ""
-  },
-  "reporter-replaced": {
-    section: "changed",
-    title: "Reporters recorded as you",
-    guidance: ""
-  },
-  "comment-author-unlinked": {
-    section: "changed",
-    title: "Comment authors kept as Jira names",
-    guidance: ""
-  },
-  "tag-renamed": {
-    section: "changed",
-    title: "Labels and components renamed as tags",
-    guidance: ""
-  },
-  "tags-merged": {
-    section: "changed",
-    title: "Labels and components merged into one tag",
-    guidance: ""
-  },
-  "due-date-as-text": {
-    section: "changed",
-    title: "Due dates",
-    guidance: ""
-  },
-  "resolution-as-text": {
-    section: "changed",
-    title: "Resolutions",
-    guidance: ""
-  },
-  "text-degraded": {
-    section: "changed",
-    title: "Formatting that did not convert exactly",
-    guidance:
-      "The text is all there; only the formatting named here changed. The original Jira document is in archive.json."
-  },
-  "archive-only": {
-    section: "archive",
-    title: "Records with no place in ProjectProject",
-    guidance: ""
-  }
-}
+const JIRA_FINDING_KINDS = new Map<string, JiraFindingKindInfo>(
+  Object.entries({
+    "attachment-skipped": {
+      section: "attention",
+      title: "Attachments not copied",
+      guidance: `${ATTACH_BY_HAND} Files must be between 1 byte and ${ATTACHMENT_MAX_LABEL} and of a supported type.`
+    },
+    "attachment-failed": {
+      section: "attention",
+      title: "Attachments that failed to copy",
+      guidance: ATTACH_BY_HAND
+    },
+    "embedded-file-unresolved": {
+      section: "attention",
+      title: "Embedded files that could not be matched",
+      guidance:
+        "The file name is shown in the text where the file was. Find the file on the Jira issue and add it by hand."
+    },
+    "source-reference-repaired": {
+      section: "attention",
+      title: "Jira values added from the issues that use them",
+      guidance:
+        "Jira's project lists did not include these statuses, types, priorities, components or versions, so they were taken from the issues themselves. Check how they were mapped in set up."
+    },
+    "source-duplicate-dropped": {
+      section: "attention",
+      title: "Records Jira returned twice",
+      guidance:
+        "Only the first copy of each was imported. Nothing is missing unless the copies differed in Jira."
+    },
+    "source-collection-unreadable": {
+      section: "attention",
+      title: "Jira data that could not be read",
+      guidance:
+        "Jira returned this data in a form that could not be read, so it was skipped. Check the Jira issue and add anything important by hand."
+    },
+    "source-visibility-limited": {
+      section: "attention",
+      title: "Data Jira returned only in part",
+      guidance:
+        "Check what the connected Jira account may see, then scan again if the missing data matters."
+    },
+    "assignee-unlinked": {
+      section: "attention",
+      title: "Assignees not linked to a member",
+      guidance:
+        "Assign these tickets by hand, or invite the person and assign them once they join."
+    },
+    "issue-excluded": {
+      section: "left-out",
+      title: "Restricted issues left out",
+      guidance:
+        "These stay in Jira only. Their sub-tickets were imported without a parent (see Parent links not kept)."
+    },
+    "comment-excluded": {
+      section: "left-out",
+      title: "Restricted comments left out",
+      guidance: "These comments stay in Jira only."
+    },
+    "tag-skipped": {
+      section: "left-out",
+      title: "Labels and components skipped",
+      guidance:
+        "You chose not to import these as tags. They are still on the Jira issues and in archive.json."
+    },
+    "estimate-not-representable": {
+      section: "left-out",
+      title: "Estimates that could not be kept",
+      guidance: "Set these estimates by hand if you need them."
+    },
+    "time-estimates-not-imported": {
+      section: "left-out",
+      title: "Time estimates not imported",
+      guidance: "The original values are in archive.json."
+    },
+    "due-date-unreadable": {
+      section: "left-out",
+      title: "Due dates that could not be read",
+      guidance: "Set these due dates by hand if you need them."
+    },
+    "issue-key-changed": {
+      section: "changed",
+      title: "Ticket keys",
+      guidance: ""
+    },
+    "parent-dropped": {
+      section: "changed",
+      title: "Parent links not kept",
+      guidance: "Set a parent by hand where one should exist."
+    },
+    "restricted-content-included": {
+      section: "changed",
+      title: "Restricted content now visible to the project",
+      guidance:
+        "Everyone with access to the project can read these. Remove them if that is not intended."
+    },
+    "assignee-invited": {
+      section: "changed",
+      title: "Assignees waiting for an invitation",
+      guidance: ""
+    },
+    "reporter-replaced": {
+      section: "changed",
+      title: "Reporters recorded as you",
+      guidance: ""
+    },
+    "comment-author-unlinked": {
+      section: "changed",
+      title: "Comment authors kept as Jira names",
+      guidance: ""
+    },
+    "tag-renamed": {
+      section: "changed",
+      title: "Labels and components renamed as tags",
+      guidance: ""
+    },
+    "tags-merged": {
+      section: "changed",
+      title: "Labels and components merged into one tag",
+      guidance: ""
+    },
+    "due-date-as-text": {
+      section: "changed",
+      title: "Due dates",
+      guidance: ""
+    },
+    "resolution-as-text": {
+      section: "changed",
+      title: "Resolutions",
+      guidance: ""
+    },
+    "text-degraded": {
+      section: "changed",
+      title: "Formatting that did not convert exactly",
+      guidance:
+        "The text is all there; only the formatting named here changed. The original Jira document is in archive.json."
+    },
+    "archive-only": {
+      section: "archive",
+      title: "Records with no place in ProjectProject",
+      guidance: ""
+    }
+  })
+)
 
 const SECTION_HEADINGS: ReadonlyArray<readonly [JiraFindingSection, string]> = [
   ["attention", "Needs your attention"],
@@ -552,7 +553,7 @@ const ticketLink = (summary: JiraReportSummary, ticketId: string | null) =>
     : `[${escapeCell(ticketId)}](/orgs/${encodeURIComponent(summary.destination.orgSlug)}/projects/${encodeURIComponent(summary.destination.slug)}/tickets/${encodeURIComponent(ticketId)})`
 
 const kindInfo = (kind: string) =>
-  JIRA_FINDING_KINDS[kind] ??
+  JIRA_FINDING_KINDS.get(kind) ??
   ({
     section: "attention",
     title: kind,
@@ -567,9 +568,9 @@ function renderFindingSection(
 ) {
   const kinds = [
     ...new Set(
-      findings
-        .filter((finding) => kindInfo(finding.kind).section === section)
-        .map((finding) => finding.kind)
+      findings.flatMap(({ kind }) =>
+        kindInfo(kind).section === section ? [kind] : []
+      )
     )
   ]
   if (kinds.length === 0) return []

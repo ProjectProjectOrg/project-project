@@ -88,7 +88,7 @@ function matchingTextHits(
 }
 
 export function useTicketCommandSearch(
-  { orgSlug, projectSlug }: CommandContext,
+  { orgSlug, projectSlug }: Pick<CommandContext, "orgSlug" | "projectSlug">,
   search: string,
   prewarm: boolean
 ) {

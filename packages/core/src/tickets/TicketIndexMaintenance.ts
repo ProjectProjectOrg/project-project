@@ -343,7 +343,7 @@ const make = Effect.gen(function* () {
     "checksUpdatedAt"
   ])
 
-  const excludedTicketIndexColumns = (row: object) =>
+  const excludedTicketIndexColumns = (row: typeof ticketIndex.$inferInsert) =>
     Object.fromEntries([
       ...Object.entries(getTableColumns(ticketIndex))
         .filter(

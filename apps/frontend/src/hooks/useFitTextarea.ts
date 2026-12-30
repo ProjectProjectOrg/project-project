@@ -1,11 +1,11 @@
 import { useLayoutEffect, type RefObject } from "react"
 
 export function useFitTextarea(
-  field: RefObject<HTMLTextAreaElement | null>,
+  fieldRef: RefObject<HTMLTextAreaElement | null>,
   value: string
 ) {
   useLayoutEffect(() => {
-    const element = field.current
+    const element = fieldRef.current
     if (!element) return undefined
     const fit = () => {
       element.style.height = "auto"
@@ -15,5 +15,6 @@ export function useFitTextarea(
     const observer = new ResizeObserver(fit)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [field, value])
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new value is what changes the height to fit
+  }, [fieldRef, value])
 }

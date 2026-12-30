@@ -17,6 +17,13 @@ const pullRequestIcons = {
   closed: GitPullRequestClosed
 }
 
+const badgeTones = {
+  open: "emerald",
+  draft: "muted",
+  merged: "violet",
+  closed: "red"
+} as const
+
 export function PrLink({
   number,
   url,
@@ -25,17 +32,9 @@ export function PrLink({
 }: {
   number: number
   url: string
-  tone: "open" | "draft" | "merged" | "closed"
+  tone: keyof typeof pullRequestIcons
   checks?: string
 }) {
-  const badgeTone =
-    tone === "merged"
-      ? "violet"
-      : tone === "closed"
-        ? "red"
-        : tone === "draft"
-          ? "muted"
-          : "emerald"
   const Icon = pullRequestIcons[tone]
   return (
     <Badge
@@ -51,7 +50,7 @@ export function PrLink({
           {children}
         </a>
       )}
-      tone={badgeTone}
+      tone={badgeTones[tone]}
       size="xs"
     >
       <Icon strokeWidth={1.75} />#{number}

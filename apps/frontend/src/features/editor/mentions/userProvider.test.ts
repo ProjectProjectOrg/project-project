@@ -5,7 +5,7 @@ import * as Registry from "effect/reactivity/AtomRegistry"
 import * as Schema from "effect/Schema"
 import { expect, vi } from "vitest"
 
-import { stubFetch } from "@/api/testFetch"
+import { stubFetch, type FetchHandler } from "@/api/testFetch"
 import { me } from "@/features/auth/atoms/auth"
 
 import { userProvider } from "./userProvider"
@@ -19,7 +19,7 @@ it.effect(
     Effect.acquireUseRelease(
       Effect.sync(() => Registry.make()),
       (registry) => {
-        const fetch = vi.fn(async () =>
+        const fetch = vi.fn<FetchHandler>(async () =>
           Response.json({
             id: "user-1",
             name: "Luuk",

@@ -236,6 +236,7 @@ export const makeJiraCleanupActivities = Effect.gen(function* () {
         Effect.provideService(Db, db),
         Effect.mapError(() => cleanupFailure("cleanup-archive-invalid"))
       )
+      return undefined
     })
 
   const complete = (
@@ -250,7 +251,7 @@ export const makeJiraCleanupActivities = Effect.gen(function* () {
           .where(eq(jiraMigration.id, payload.migrationId))
           .limit(1)
           .pipe(Effect.mapError(() => cleanupFailure("cleanup-read-failed")))
-        if (!existing) return
+        if (!existing) return undefined
       }
       const { row } = yield* readState(payload, executionId)
       const fence = MigrationProjection.fenceFor(row)
@@ -271,6 +272,7 @@ export const makeJiraCleanupActivities = Effect.gen(function* () {
         )
       if (!completed)
         return yield* Effect.fail(cleanupFailure("cleanup-completion-rejected"))
+      return undefined
     })
 
   const release = (payload: JiraMigrationCleanupPayload, executionId: string) =>

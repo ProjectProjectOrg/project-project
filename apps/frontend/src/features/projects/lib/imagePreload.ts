@@ -16,12 +16,12 @@ export const preloadImage = (url: string) => {
       resolve()
     }
     img.crossOrigin = "anonymous"
-    img.onload = () => {
-      if (typeof img.decode === "function") {
+    img.addEventListener("load", () => {
+      if ("decode" in img) {
         img.decode().then(finish, finish)
       } else finish()
-    }
-    img.onerror = finish
+    })
+    img.addEventListener("error", finish)
     img.src = url
   })
 

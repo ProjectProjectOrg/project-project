@@ -162,15 +162,15 @@ function StartOnSuggested() {
   return <span ref={ref} hidden />
 }
 
-type Option = Readonly<{
-  value: string
+type Option<Value extends string> = Readonly<{
+  value: Value
   label: string
   icon: React.ReactNode
   count: number
 }>
 
 // A menu of values that applies the pick at once.
-function PickMenu({
+function PickMenu<Value extends string>({
   trigger,
   options,
   current,
@@ -182,12 +182,12 @@ function PickMenu({
   heading
 }: Readonly<{
   trigger: React.ReactElement
-  options: ReadonlyArray<Option>
+  options: ReadonlyArray<Option<Value>>
   current: string | null
   suggested?: string
   open: boolean
   onOpenChange: (open: boolean) => void
-  onPick: (value: string) => void
+  onPick: (value: NoInfer<Value>) => void
   title: string
   // Says what it changes when that's more than one ticket.
   heading?: string
@@ -208,7 +208,9 @@ function PickMenu({
             <DropdownMenuLabel>{heading}</DropdownMenuLabel>
           )}
           <DropdownMenuRadioGroup
-            value={current}
+            value={
+              options.find((option) => option.value === current)?.value ?? null
+            }
             onValueChange={onPick}
             items={options.map((option) => ({
               value: option.value,
@@ -241,6 +243,9 @@ const LIT = "bg-active"
 const fieldButton =
   "focus-ring grid size-6 cursor-pointer place-items-center rounded-md transition-colors hover:bg-hover"
 
+const sharedOf = <V,>(values: ReadonlyArray<V>) =>
+  new Set(values).size === 1 ? (values[0] ?? null) : null
+
 // A row's property menus, each changing the row's targets.
 export function useRowMenus(
   lab: ListLab,
@@ -271,8 +276,6 @@ export function useRowMenus(
     open: open === field,
     onOpenChange: (next: boolean) => setOpen(next ? field : null)
   })
-  const sharedOf = <V,>(values: ReadonlyArray<V>) =>
-    new Set(values).size === 1 ? (values[0] ?? null) : null
   const title = (name: string) =>
     many ? `${name} for ${targets.length} tickets` : name
 
@@ -309,7 +312,7 @@ export function useRowMenus(
       onPick={(value) =>
         lab.edit(ids, (each) => ({
           ...each,
-          status: value as DemoTicket["status"]
+          status: value
         }))
       }
     />
@@ -347,7 +350,7 @@ export function useRowMenus(
       onPick={(value) =>
         lab.edit(ids, (each) => ({
           ...each,
-          priority: value as DemoTicket["priority"]
+          priority: value
         }))
       }
     />

@@ -9,18 +9,20 @@ import type { MentionNode } from "./mentions/mention-node"
 import type { PaperNode } from "./paper/paper-node"
 import type { TicketListNode } from "./ticket-list-node"
 
+type RenderedElement = Readonly<{ key: string | null }>
+
 export const NodeViewsExtension = defineExtension({
   name: "@pp/node-views",
   config: safeCast<
     Partial<
       Readonly<{
-        attachment: (node: AttachmentNode) => unknown
-        figma: (node: FigmaNode) => unknown
-        image: (node: ImageNode) => unknown
-        mention: (node: MentionNode) => unknown
-        paper: (node: PaperNode) => unknown
-        syncedBlock: (node: SyncedBlockNode) => unknown
-        ticketList: (node: TicketListNode) => unknown
+        attachment: (node: AttachmentNode) => RenderedElement
+        figma: (node: FigmaNode) => RenderedElement
+        image: (node: ImageNode) => RenderedElement
+        mention: (node: MentionNode) => RenderedElement
+        paper: (node: PaperNode) => RenderedElement
+        syncedBlock: (node: SyncedBlockNode) => RenderedElement
+        ticketList: (node: TicketListNode) => RenderedElement
       }>
     >
   >({})

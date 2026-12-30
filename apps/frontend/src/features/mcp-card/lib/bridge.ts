@@ -11,7 +11,9 @@ type Json =
 
 export type Params = Readonly<{ [key: string]: Json }>
 
-export type Decode<A> = (input: unknown) => Option.Option<A>
+export type Decode<A> = ReturnType<
+  typeof Schema.decodeUnknownOption<Schema.ConstraintDecoder<A>>
+>
 
 const Message = Schema.Struct({
   jsonrpc: Schema.Literal("2.0"),

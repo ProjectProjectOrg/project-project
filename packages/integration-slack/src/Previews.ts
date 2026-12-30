@@ -8,7 +8,6 @@ import { and, eq, isNull } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 
 import { SlackClient, type SlackUnfurl } from "./Client"
@@ -32,7 +31,7 @@ const SharedLink = Schema.Struct({
   })
 })
 
-const decodeUnknownSharedLinkOption = Schema.decodeUnknownOption(SharedLink)
+export const decodeSharedLink = Schema.decodeUnknownOption(SharedLink)
 
 export const makeSlackPreviews = Effect.gen(function* () {
   const db = yield* Db
@@ -42,12 +41,9 @@ export const makeSlackPreviews = Effect.gen(function* () {
   const baseUrl = yield* slackPublicUrl
   const handle = Effect.fn("Slack.preview")(function* (
     organizationId: string,
-    body: unknown
+    { event, team_id, api_app_id }: typeof SharedLink.Type
   ) {
-    const decoded = decodeUnknownSharedLinkOption(body)
-    if (Option.isNone(decoded)) return
     const row = yield* integrations.credentials(organizationId)
-    const { event, team_id, api_app_id } = decoded.value
     if (row.teamId !== team_id || row.appId !== api_app_id) return
     const target =
       event.unfurl_id && event.source

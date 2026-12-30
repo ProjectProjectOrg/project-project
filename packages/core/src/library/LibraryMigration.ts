@@ -9,8 +9,13 @@ import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
+import * as Predicate from "effect/Predicate"
 
-import { markdownFileContent, parseMarkdownFile } from "../markdown/fileContent"
+import {
+  type Frontmatter,
+  markdownFileContent,
+  parseMarkdownFile
+} from "../markdown/fileContent"
 import * as Markdown from "../markdown/Markdown"
 import * as TicketDocumentLock from "../tickets/ticketDocumentLock"
 import * as LibraryDocs from "./LibraryDocs"
@@ -70,7 +75,7 @@ class OrgLibraryUnreadable extends Data.TaggedError("OrgLibraryUnreadable")<
 > {}
 
 type LegacyFrontmatter = Readonly<{
-  data: Record<string, unknown>
+  data: Frontmatter
   body: string
 }>
 
@@ -86,6 +91,8 @@ type ProjectOutcome = Readonly<{
 
 const hasLegacyDefaults = (frontmatter: LegacyFrontmatter | null) =>
   frontmatter !== null && LEGACY_DEFAULTS_KEY in frontmatter.data
+
+const isUnhidden = Predicate.isTagged("unhidden")
 
 const stepOutcome = (step: MigrationStep) =>
   Match.value(step).pipe(
@@ -197,7 +204,7 @@ const make = Effect.gen(function* () {
         became: stepOutcome(step),
         renamed: type !== step.template
       }
-      if (step._tag === "unhidden") {
+      if (isUnhidden(step)) {
         yield* Effect.logInfo(
           "library migration: hidden template is a built-in type, hide dropped"
         ).pipe(Effect.annotateLogs(annotations))

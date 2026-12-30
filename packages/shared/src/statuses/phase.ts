@@ -26,7 +26,7 @@ export const statusPhaseLookup = (statuses: ReadonlyArray<PhasedStatus>) => {
 export const finishedStatusSlugs = (statuses: ReadonlyArray<PhasedStatus>) =>
   new Set([
     "done",
-    ...statuses.filter((s) => s.phase === "finished").map((s) => s.slug)
+    ...statuses.flatMap((s) => (s.phase === "finished" ? [s.slug] : []))
   ])
 
 export const compareStatuses = (a: OrderedStatus, b: OrderedStatus) =>
@@ -38,8 +38,7 @@ export const lastKeyInPhase = (
   phase: StatusPhase
 ) =>
   statuses
-    .filter((s) => s.phase === phase)
-    .map((s) => s.orderKey)
+    .flatMap((s) => (s.phase === phase ? [s.orderKey] : []))
     .toSorted()
     .at(-1) ?? null
 

@@ -1,11 +1,12 @@
 import type { ThemedToken } from "@pierre/diffs"
 import { cn } from "@pp/ui/lib/utils"
+import * as Predicate from "effect/Predicate"
 import { useEffect, useState, type ComponentProps } from "react"
 
 import { guessLanguage, tokenizeLine } from "./highlighter"
 
 const textOf = (children: ComponentProps<"code">["children"]) =>
-  typeof children === "string" ? children : null
+  Predicate.isString(children) ? children : null
 
 export function InlineCode({
   className,
@@ -16,7 +17,7 @@ export function InlineCode({
   const [tokens, setTokens] = useState<ReadonlyArray<ThemedToken> | null>(null)
 
   useEffect(() => {
-    if (text === null) return
+    if (text === null) return undefined
     let cancelled = false
     void tokenizeLine(text, guessLanguage(text)).then((next) => {
       if (!cancelled) setTokens(next)
@@ -36,8 +37,8 @@ export function InlineCode({
     >
       {tokens === null
         ? children
-        : tokens.map((token, index) => (
-            <span key={index} style={token.htmlStyle}>
+        : tokens.map((token) => (
+            <span key={token.offset} style={token.htmlStyle}>
               {token.content}
             </span>
           ))}

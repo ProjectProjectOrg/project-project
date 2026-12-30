@@ -138,12 +138,10 @@ describe("ticket detail optimistic update", () => {
 
   it("paints instantly, holds until the refetch lands, then shows server truth", async () => {
     let served: TicketDetail = ticket
-    let finish = (_r: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     fetchStub.set((_input: RequestInfo | URL, init?: RequestInit) => {
       if (init?.method === "PATCH") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       return Promise.resolve(Response.json(encode(served)))
     })
@@ -176,7 +174,7 @@ describe("ticket detail optimistic update", () => {
         title: "Renamed by server"
       }
       served = confirmed
-      finish(Response.json(encodeUpdate(confirmed)))
+      finish.resolve(Response.json(encodeUpdate(confirmed)))
 
       await vi.waitFor(() =>
         expect(registry.get(view)).toMatchObject({ waiting: false })
@@ -191,12 +189,10 @@ describe("ticket detail optimistic update", () => {
   })
 
   it("rolls back when the mutation fails", async () => {
-    let finish = (_r: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     fetchStub.set((_input: RequestInfo | URL, init?: RequestInit) => {
       if (init?.method === "PATCH") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
       return Promise.resolve(Response.json(encode(ticket)))
     })
@@ -215,7 +211,7 @@ describe("ticket detail optimistic update", () => {
       registry.set(updateTicketDetail(req), { priority: "high" })
       expect(registry.get(view)).toMatchObject({ value: { priority: "high" } })
 
-      finish(new Response("nope", { status: 500 }))
+      finish.resolve(new Response("nope", { status: 500 }))
 
       await vi.waitFor(() =>
         expect(registry.get(updateTicketDetail(req)).waiting).toBe(false)
@@ -350,64 +346,64 @@ const probes: Readonly<Record<ProbeName, ReturnType<typeof probe>>> = {
   self: probe("self", Keys.ticket(scope, ticket.id))
 }
 
-describe("ticket detail invalidation keys", () => {
-  const setup = async () => {
-    const fetched = new Map<string, number>()
-    fetchStub.set((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = new URL(
-        input instanceof Request ? input.url : String(input),
-        "http://localhost"
-      )
-      if (init?.method === "PATCH") {
-        return Promise.resolve(Response.json(encodeUpdate(ticket)))
-      }
-      if (url.pathname.endsWith("/count")) {
-        const name = url.searchParams.get("q") ?? ""
-        fetched.set(name, (fetched.get(name) ?? 0) + 1)
-        return Promise.resolve(Response.json({ total: 0, byStatus: {} }))
-      }
-      return Promise.resolve(Response.json(encode(ticket)))
-    })
-
-    const registry = AtomRegistry.make()
-    registry.mount(ticketDetail(req))
-    registry.mount(updateTicketDetail(req))
-    for (const atom of Object.values(probes)) registry.mount(atom)
-
-    await vi.waitFor(() => {
-      expect(registry.get(ticketDetail(req))).toMatchObject({
-        _tag: "Success",
-        waiting: false
-      })
-      for (const [name, atom] of Object.entries(probes)) {
-        expect(
-          AsyncResult.isSuccess(registry.get(atom)),
-          `probe ${name} did not load`
-        ).toBe(true)
-      }
-    })
-
-    const publishedBy = async (
-      patch: TicketEdit,
-      expected: ReadonlyArray<ProbeName>
-    ) => {
-      fetched.clear()
-      registry.set(updateTicketDetail(req), patch)
-      await vi.waitFor(() => {
-        expect(registry.get(updateTicketDetail(req)).waiting).toBe(false)
-        for (const name of expected) {
-          expect(
-            fetched.get(name) ?? 0,
-            `${name} should refetch`
-          ).toBeGreaterThan(0)
-        }
-      })
-      return new Set(probeNames.filter((name) => (fetched.get(name) ?? 0) > 0))
+const setup = async () => {
+  const fetched = new Map<string, number>()
+  fetchStub.set((input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(
+      input instanceof Request ? input.url : String(input),
+      "http://localhost"
+    )
+    if (init?.method === "PATCH") {
+      return Promise.resolve(Response.json(encodeUpdate(ticket)))
     }
+    if (url.pathname.endsWith("/count")) {
+      const name = url.searchParams.get("q") ?? ""
+      fetched.set(name, (fetched.get(name) ?? 0) + 1)
+      return Promise.resolve(Response.json({ total: 0, byStatus: {} }))
+    }
+    return Promise.resolve(Response.json(encode(ticket)))
+  })
 
-    return { registry, publishedBy }
+  const registry = AtomRegistry.make()
+  registry.mount(ticketDetail(req))
+  registry.mount(updateTicketDetail(req))
+  for (const atom of Object.values(probes)) registry.mount(atom)
+
+  await vi.waitFor(() => {
+    expect(registry.get(ticketDetail(req))).toMatchObject({
+      _tag: "Success",
+      waiting: false
+    })
+    for (const [name, atom] of Object.entries(probes)) {
+      expect(
+        AsyncResult.isSuccess(registry.get(atom)),
+        `probe ${name} did not load`
+      ).toBe(true)
+    }
+  })
+
+  const publishedBy = async (
+    patch: TicketEdit,
+    expected: ReadonlyArray<ProbeName>
+  ) => {
+    fetched.clear()
+    registry.set(updateTicketDetail(req), patch)
+    await vi.waitFor(() => {
+      expect(registry.get(updateTicketDetail(req)).waiting).toBe(false)
+      for (const name of expected) {
+        expect(
+          fetched.get(name) ?? 0,
+          `${name} should refetch`
+        ).toBeGreaterThan(0)
+      }
+    })
+    return new Set(probeNames.filter((name) => (fetched.get(name) ?? 0) > 0))
   }
 
+  return { registry, publishedBy }
+}
+
+describe("ticket detail invalidation keys", () => {
   it("refreshes the edited ticket and lists without publishing the project-wide key", async () => {
     const { registry, publishedBy } = await setup()
     try {

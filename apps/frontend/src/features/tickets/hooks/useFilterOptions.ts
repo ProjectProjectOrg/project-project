@@ -205,6 +205,8 @@ export function useFilterOptions(
           label: tag.name,
           icon: Tag
         })) satisfies ReadonlyArray<Draft>
+      default:
+        return dimension satisfies never
     }
   }
 

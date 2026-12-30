@@ -18,6 +18,7 @@ import {
   type BlockLookup,
   type HintSlot
 } from "@pp/shared"
+import * as Predicate from "effect/Predicate"
 import {
   $addUpdateTag,
   $createParagraphNode,
@@ -185,7 +186,7 @@ function registerPrefixTyping(editor: LexicalEditor, lookup: BlockLookup) {
     editor.registerCommand(
       CONTROLLED_TEXT_INSERTION_COMMAND,
       (payload) => {
-        if (typeof payload !== "string" || /^\s/.test(payload)) return false
+        if (!Predicate.isString(payload) || /^\s/.test(payload)) return false
         const selection = $getSelection()
         if (!$isRangeSelection(selection) || !$atBarePrefixEnd(lookup))
           return false

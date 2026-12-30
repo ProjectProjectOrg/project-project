@@ -38,7 +38,7 @@ export function pickActiveSprint(
     (g) => sprintState(g, now) === "active"
   )
   if (active.length === 0) return null
-  return [...active].sort(compareStartsThenCreated)[0]
+  return active.toSorted(compareStartsThenCreated)[0]
 }
 
 export function pickEarliestPlannedSprint(
@@ -49,7 +49,7 @@ export function pickEarliestPlannedSprint(
     (g) => sprintState(g, now) === "planned"
   )
   if (planned.length === 0) return null
-  return [...planned].sort(compareStartsThenCreated)[0]
+  return planned.toSorted(compareStartsThenCreated)[0]
 }
 
 export function backlogSprintSections(

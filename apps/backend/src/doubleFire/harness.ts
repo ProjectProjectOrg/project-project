@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect"
 import { HttpRouter, HttpServer } from "effect/http"
 import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"
+import * as Predicate from "effect/Predicate"
 import { Pool } from "pg"
 import { vi } from "vitest"
 
@@ -50,17 +51,19 @@ type TableRow = Readonly<{ name: string; row: string }>
 
 const settled = async <A>(
   read: () => Promise<A>,
-  same: (value: A) => string
+  same: (value: A) => string,
+  idle: () => Promise<boolean>
 ) => {
   let previous = same(await read())
-  for (let round = 0; round < 60; round++) {
+  for (let round = 0; round < 200; round++) {
     await sleep(40)
+    const wasIdle = await idle()
     const value = await read()
     const key = same(value)
-    if (key === previous) return value
+    if (wasIdle && key === previous) return value
     previous = key
   }
-  throw new Error("State did not settle after 60 rounds")
+  throw new Error("State did not settle after 200 rounds")
 }
 
 export const boot = async (databaseUrl: string) => {
@@ -128,7 +131,7 @@ export const boot = async (databaseUrl: string) => {
         : call.body === undefined
           ? undefined
           : JSON.stringify(call.body)
-    if (typeof raw === "string" && !headers.has("content-type"))
+    if (Predicate.isString(raw) && !headers.has("content-type"))
       headers.set("content-type", "application/json")
     return dispatch(
       new Request(`http://localhost:3000${call.path}`, {
@@ -198,6 +201,14 @@ export const boot = async (databaseUrl: string) => {
     )
   }
 
+  const workflowsIdle = async () => {
+    const { rowCount } = await pool.query(
+      `select 1 from cluster_messages where not processed
+       and (deliver_at is null or deliver_at <= extract(epoch from now()) * 1000) limit 1`
+    )
+    return rowCount === 0
+  }
+
   const snapshot = () =>
     settled(
       async () => [
@@ -206,7 +217,8 @@ export const boot = async (databaseUrl: string) => {
         ...outbound.effects(),
         await readFile(gitHubState, "utf8").catch(() => "")
       ],
-      (lines) => lines.toSorted().join("\n")
+      (lines) => lines.toSorted().join("\n"),
+      workflowsIdle
     )
 
   return {

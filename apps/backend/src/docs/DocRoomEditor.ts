@@ -2,6 +2,7 @@ import { DocRoomEditor } from "@pp/core/docs/rooms/DocRooms"
 import { DocRoomEditorResponse } from "@pp/shared"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 
 const WORKER = "@pp/editor-schema/worker"
@@ -24,6 +25,11 @@ const bytes = (value: Uint8Array | string | null) =>
     ? Effect.succeed(value)
     : Effect.die(new Error("[DocRoomEditor] expected a state"))
 
+const exit = (reason: string) => {
+  Effect.runSync(Effect.logError(`[DocRoomEditor] worker ${reason}`))
+  process.exit(1)
+}
+
 const make = Effect.gen(function* () {
   const worker = yield* Effect.acquireRelease(
     Effect.sync(() => new Worker(import.meta.resolve(WORKER))),
@@ -36,10 +42,6 @@ const make = Effect.gen(function* () {
     pending.get(response.id)?.(response)
     pending.delete(response.id)
   })
-  const exit = (reason: string) => {
-    Effect.runSync(Effect.logError(`[DocRoomEditor] worker ${reason}`))
-    process.exit(1)
-  }
   worker.addEventListener("error", (event) => exit(`failed: ${event.message}`))
   worker.addEventListener("messageerror", () =>
     exit("sent an unreadable message")
@@ -49,6 +51,7 @@ const make = Effect.gen(function* () {
     Effect.callback<Response>((resume) => {
       const id = next++
       pending.set(id, (response) => resume(Effect.succeed(response)))
+      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a Worker is not a window: its postMessage takes no target origin
       worker.postMessage({ ...request, id })
     }).pipe(
       Effect.flatMap((response) =>
@@ -64,7 +67,7 @@ const make = Effect.gen(function* () {
     read: (state) =>
       call({ op: "read", state }).pipe(
         Effect.flatMap((value) =>
-          typeof value === "string"
+          Predicate.isString(value)
             ? Effect.succeed(value)
             : Effect.die(new Error("[DocRoomEditor] expected markdown"))
         )

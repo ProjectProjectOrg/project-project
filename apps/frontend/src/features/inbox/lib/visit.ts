@@ -37,9 +37,9 @@ export const shownEntries = (
     ]
   })
   return [
-    ...latest
-      .filter((entry) => !isDeleted(entry))
-      .map((entry) => ({ entry, resolved: false })),
+    ...latest.flatMap((entry) =>
+      isDeleted(entry) ? [] : [{ entry, resolved: false }]
+    ),
     ...kept
   ].toSorted(newestFirst) satisfies ReadonlyArray<ShownEntry>
 }

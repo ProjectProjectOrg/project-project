@@ -450,7 +450,7 @@ const branchListFromResponse = (data: ListBranchesResponse) => {
   } satisfies BranchListResponse
 }
 
-const stopAtReserve = (response: unknown, reserve: number | undefined) =>
+const stopAtReserve = (response: Schema.Json, reserve: number | undefined) =>
   Option.match(
     reserve === undefined
       ? Option.none()
@@ -501,7 +501,7 @@ const discoverBranches = (
           first: 100
         },
         (signal) =>
-          gql<unknown>(DISCOVER_BRANCHES_QUERY, {
+          gql<Schema.Json>(DISCOVER_BRANCHES_QUERY, {
             owner,
             name,
             q: branchQuery,
@@ -572,7 +572,7 @@ const discoverBranches = (
           first: 100
         },
         (signal) =>
-          gql<unknown>(OPEN_PULL_REQUESTS_QUERY, {
+          gql<Schema.Json>(OPEN_PULL_REQUESTS_QUERY, {
             owner,
             name,
             after: cursor,
@@ -655,7 +655,7 @@ export const fetchProjectStatesWithToken = (
                 branches: pendingBranches.length
               },
               (signal) =>
-                gql<unknown>(batch.query, {
+                gql<Schema.Json>(batch.query, {
                   owner,
                   name,
                   ...batch.variables,

@@ -95,7 +95,7 @@ const slackPass = Effect.gen(function* () {
 const job =
   <E>(
     work: Effect.Effect<void, E, Services>,
-    prepare: (w: World) => Promise<unknown>
+    prepare: (w: World) => Promise<void>
   ) =>
   async (w: World) => {
     await w.app.run(work)
@@ -115,7 +115,7 @@ const rewrite = async (path: string, change: (text: string) => string) =>
 const projectFile = (w: World, ...parts: ReadonlyArray<string>) =>
   contentPath(w, "projects", "alpha", ...parts)
 
-export const jobCases: Readonly<Record<string, Case>> = {
+export const jobCases = {
   "job everhour runtime": job(everhourPass, async (w) => {
     await everhourProject(w)
     await w.ticket()
@@ -144,14 +144,15 @@ export const jobCases: Readonly<Record<string, Case>> = {
   }),
   "job feedback dispatcher": job(
     Effect.flatMap(FeedbackDelivery, (delivery) => delivery.sweep),
-    (w) =>
-      w.post(`${w.org}/feedback`, {
+    async (w) => {
+      await w.post(`${w.org}/feedback`, {
         kind: "bug",
         title: "Report",
         description: "Broken",
         route: "/",
         attachmentIds: []
       })
+    }
   ),
   "job project import retention": job(
     Effect.flatMap(ProjectImports, (imports) => imports.expire()),
@@ -232,4 +233,4 @@ export const jobCases: Readonly<Record<string, Case>> = {
       ])
     }
   )
-}
+} satisfies Readonly<Record<string, Case>>

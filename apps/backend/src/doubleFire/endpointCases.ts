@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto"
 // @effect-diagnostics-next-line nodeBuiltinImport:off
 import { setTimeout as sleep } from "node:timers/promises"
 
+import { FixReferenceAction, PinTarget, TicketId } from "@pp/shared"
 import * as DateTime from "effect/DateTime"
 
 import type { Case } from "./fire"
@@ -116,7 +117,10 @@ export const attachment = (w: World) =>
 
 const pinTicket = async (w: World) => {
   const ref = await w.ticket()
-  await w.post(`${w.project}/pins`, { _tag: "ticket", ref })
+  await w.post(
+    `${w.project}/pins`,
+    PinTarget.cases.ticket.make({ ref: TicketId.make(ref) })
+  )
   return ref
 }
 
@@ -146,7 +150,7 @@ const email = {
   password: "password"
 }
 
-export const endpointCases: Readonly<Record<string, Case>> = {
+export const endpointCases = {
   "auth.updateSettings": async () =>
     patch("/api/me/settings", { chipColors: "rich" }),
   "org.rename": async (w) => patch(w.org, { name: "Renamed" }),
@@ -216,7 +220,7 @@ export const endpointCases: Readonly<Record<string, Case>> = {
       kind: "ticket",
       target: "AL-99",
       ticketId: null,
-      action: { _tag: "plain" }
+      action: FixReferenceAction.cases.plain.make({})
     })
   },
   "docs.orgCreate": async (w) =>
@@ -434,7 +438,10 @@ export const endpointCases: Readonly<Record<string, Case>> = {
     return { ...put(`${w.project}/tickets/${ticket}/read`), as: w.dev }
   },
   "sidebarPins.pin": async (w) =>
-    post(`${w.project}/pins`, { _tag: "ticket", ref: await w.ticket() }),
+    post(
+      `${w.project}/pins`,
+      PinTarget.cases.ticket.make({ ref: TicketId.make(await w.ticket()) })
+    ),
   "sidebarPins.reorder": async (w) =>
     patch(`${w.project}/pins/ticket/${await pinTicket(w)}`, {
       orderKey: "a5"
@@ -561,4 +568,4 @@ export const endpointCases: Readonly<Record<string, Case>> = {
     patch(`${w.project}/views/${await sharedView(w)}/order`, {
       orderKey: "a5"
     })
-}
+} satisfies Readonly<Record<string, Case>>

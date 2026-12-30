@@ -79,7 +79,7 @@ export function GutterButton({
           style={{
             top,
             left,
-            ...(landOrder === undefined ? {} : { "--flash-order": landOrder })
+            "--flash-order": landOrder
           }}
           onClick={onClick}
           onMouseDown={keepFocus}

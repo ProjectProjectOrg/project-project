@@ -14,14 +14,24 @@ import * as GitHubBudget from "./GitHubBudget"
 
 export const GITHUB_REQUEST_TIMEOUT = Duration.seconds(15)
 
-export type GitHubRequestAttributes = Record<string, unknown> &
-  Readonly<{
-    tokenSource: "app" | "user" | "installation"
-    operation: string
-    scopeKey?: string
-    installationId?: string
-    userId?: string
-  }>
+export type GitHubRequestAttributes = Readonly<{
+  tokenSource: "app" | "user" | "installation"
+  operation: string
+  scopeKey?: string
+  installationId?: string
+  userId?: string
+  repoOwner?: string
+  repoName?: string
+  page?: number
+  first?: number
+  branches?: number
+  branch?: string
+  query?: string | null
+  head?: string
+  base?: string
+  draft?: boolean
+  after?: string | null
+}>
 
 const MAX_COOLDOWNS = 256
 
@@ -116,7 +126,7 @@ export type GraphqlCost = typeof GraphqlCost.Type.rateLimit
 
 const decodeGraphqlCost = Schema.decodeUnknownOption(GraphqlCost)
 
-export const graphqlCostOf = (response: unknown) =>
+export const graphqlCostOf = (response: Schema.Json) =>
   Option.map(decodeGraphqlCost(response), (decoded) => decoded.rateLimit)
 
 const isRateLimited = Schema.is(RateLimited)
@@ -137,7 +147,7 @@ const recordBudget = (
       )
 
 const reportGraphqlCost =
-  (attributes: GitHubRequestAttributes) => (response: unknown) =>
+  (attributes: GitHubRequestAttributes) => (response: Schema.Json) =>
     Option.match(graphqlCostOf(response), {
       onNone: () => Effect.void,
       onSome: (cost) =>
@@ -167,7 +177,10 @@ const reportGraphqlCost =
         )
     })
 
-export const githubGraphqlRequest = <A, EOut extends TaggedFailure>(
+export const githubGraphqlRequest = <
+  A extends Schema.Json,
+  EOut extends TaggedFailure
+>(
   attributes: GitHubRequestAttributes,
   fn: (signal: AbortSignal) => Promise<A>,
   narrowErr: (cause: unknown, now: number) => EOut

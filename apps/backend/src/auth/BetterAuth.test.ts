@@ -4,30 +4,32 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import { expect, vi } from "vitest"
 
+type ConsentInput = Readonly<{ accept: boolean; oauth_query: string }>
+
 const mocks = vi.hoisted(() => ({
-  findFirst: vi.fn(),
-  oauth2Consent: vi.fn()
+  oauth2Consent:
+    vi.fn<
+      (
+        input: Readonly<{ body: ConsentInput }>
+      ) => Promise<Readonly<{ url: string }>>
+    >()
 }))
 
 import { BetterAuthLive } from "./BetterAuth"
 import { AuthInstance } from "./config"
 
+const consentOnly = {
+  auth: { api: { oauth2Consent: mocks.oauth2Consent } },
+  db: {},
+  mcpResource: "http://localhost/mcp",
+  toolsResource: "http://localhost/api/v1/tools",
+  signInProviders: []
+}
+// oxlint-disable-next-line anti-slop/no-chained-type-assertions, typescript/no-unsafe-type-assertion -- a real better-auth instance writes to the database on creation, and this test only needs its consent endpoint
+const instance = consentOnly as unknown as AuthInstance["Service"]
+
 const BetterAuthTest = BetterAuthLive.pipe(
-  Layer.provide(
-    Layer.succeed(AuthInstance, {
-      auth: {
-        handler: vi.fn(),
-        api: {
-          getSession: vi.fn(),
-          oauth2Consent: mocks.oauth2Consent
-        }
-      },
-      db: { query: { account: { findFirst: mocks.findFirst } } },
-      mcpResource: "http://localhost/mcp",
-      toolsResource: "http://localhost/api/v1/tools",
-      signInProviders: []
-    } as unknown as AuthInstance["Service"])
-  )
+  Layer.provide(Layer.succeed(AuthInstance, instance))
 )
 
 it.effect("passes the HTTP request through when accepting OAuth consent", () =>

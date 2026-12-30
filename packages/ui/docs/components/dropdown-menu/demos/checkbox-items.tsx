@@ -147,33 +147,37 @@ function ColumnMenu() {
   )
 }
 
-type TagState = "on" | "off" | "mixed"
-
 // How many of four selected tickets carry each tag.
-const ON_SELECTION: Readonly<Record<string, number>> = {
-  bug: 4,
-  frontend: 2,
-  backend: 0,
-  design: 1,
-  "needs-review": 0,
-  performance: 3
+const ON_SELECTION = new Map([
+  ["bug", 4],
+  ["frontend", 2],
+  ["backend", 0],
+  ["design", 1],
+  ["needs-review", 0],
+  ["performance", 3]
+])
+
+const stateOf = (count: number) => {
+  if (count === 0) return "off"
+  return count === 4 ? "on" : "mixed"
 }
 
-const stateOf = (count: number) =>
-  (count === 0 ? "off" : count === 4 ? "on" : "mixed") satisfies TagState
+type TagState = ReturnType<typeof stateOf>
 
 // Labels on a selection of tickets: a tag on some of them is mixed (a
 // dash). A click puts it on all of them, then on none, then back to mixed.
 function SelectionTagMenu() {
   const menu = useOverviewMenu()
   const [states, setStates] = useState<Readonly<Record<string, TagState>>>(() =>
-    Object.fromEntries(
-      TAGS.map((tag) => [tag.name, stateOf(ON_SELECTION[tag.name] ?? 0)])
+    Object.fromEntries<TagState>(
+      TAGS.map(
+        (tag) => [tag.name, stateOf(ON_SELECTION.get(tag.name) ?? 0)] as const
+      )
     )
   )
   const cycle = (name: string) =>
     setStates((current) => {
-      const start = stateOf(ON_SELECTION[name] ?? 0)
+      const start = stateOf(ON_SELECTION.get(name) ?? 0)
       const now = current[name] ?? start
       const after = new Map<TagState, TagState>([
         ["mixed", "on"],
@@ -208,7 +212,7 @@ function SelectionTagMenu() {
               />
               <span className="min-w-0 truncate">{tag.name}</span>
               <span data-menu-meta className={menuItemMetaClass}>
-                {ON_SELECTION[tag.name] ?? 0}
+                {ON_SELECTION.get(tag.name) ?? 0}
               </span>
             </DropdownMenuCheckboxItem>
           )

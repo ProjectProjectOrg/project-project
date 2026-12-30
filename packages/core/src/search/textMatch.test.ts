@@ -1,7 +1,10 @@
+import * as Schema from "effect/Schema"
 import { describe, expect, it } from "vitest"
 
 import { parseMarkdownFile } from "../markdown/fileContent"
 import { matchText, rawTextFilter, searchWords } from "./textMatch"
+
+const decodeTitle = Schema.decodeUnknownSync(Schema.String)
 
 const body = [
   "## Context",
@@ -263,7 +266,7 @@ describe("rawTextFilter", () => {
       const words = searchWords(query)
       const { data, content } = parseMarkdownFile(raw)
       const match = matchText(
-        { title: String(data.title), body: content },
+        { title: decodeTitle(data.title), body: content },
         words
       )
       expect(match).not.toBeNull()

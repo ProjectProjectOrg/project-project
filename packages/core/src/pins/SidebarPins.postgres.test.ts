@@ -28,7 +28,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
-import pg from "pg"
+import { Client } from "pg"
 import { describe, expect } from "vitest"
 
 import * as Access from "../access/Access"
@@ -39,8 +39,6 @@ import * as KeyedLock from "../locks/KeyedLock"
 import * as Markdown from "../markdown/Markdown"
 import * as Views from "../views/Views"
 import * as SidebarPins from "./SidebarPins"
-
-const { Client } = pg
 
 const isoDate = (s: string) => DateTime.toDate(DateTime.makeUnsafe(s))
 const databaseUrl = process.env.PROJECTPROJECT_TEST_DATABASE_URL
@@ -56,7 +54,7 @@ if (databaseUrl) {
   process.env.DATABASE_URL = databaseUrl
 }
 
-const withClient = <A>(use: (client: pg.Client) => Promise<A>) =>
+const withClient = <A>(use: (client: Client) => Promise<A>) =>
   Effect.tryPromise(async () => {
     const client = new Client({ connectionString: databaseUrl })
     await client.connect()

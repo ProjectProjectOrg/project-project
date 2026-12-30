@@ -70,12 +70,7 @@ type Route = Readonly<{
 const serve = (routes: ReadonlyArray<Route>) => {
   const calls: Array<string> = []
   fetchStub.set((input, init) => {
-    const href =
-      typeof input === "string"
-        ? input
-        : input instanceof URL
-          ? input.href
-          : input.url
+    const href = input instanceof Request ? input.url : String(input)
     const url = new URL(href, "http://localhost")
     const method = init?.method ?? "GET"
     calls.push(`${method} ${url.pathname}`)

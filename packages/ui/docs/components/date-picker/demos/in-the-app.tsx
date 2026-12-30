@@ -97,10 +97,11 @@ export default function InTheApp() {
             hint="Pick the day this sprint starts."
             value={start}
             onChange={setStart}
-            labels={{
-              ...singleLabels,
-              ...(start === undefined ? {} : { clear: "Unschedule" })
-            }}
+            labels={
+              start === undefined
+                ? singleLabels
+                : { ...singleLabels, clear: "Unschedule" }
+            }
             disabled={{ before: today() }}
             trigger={
               <Button

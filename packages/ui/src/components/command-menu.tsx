@@ -299,21 +299,19 @@ function CommandMenu({
   const scrollToRow = useScrollToRow(listRef, reduceMotion)
 
   const rowsRef = useLatest(rows)
-  const shownRowsRef = useRef<ReadonlyArray<CommandMenuItemData>>([])
+  const shownValuesRef = useRef<ReadonlyArray<string>>([])
   const shownResetKeyRef = useRef(resetKey)
   const movedRef = useRef(false)
   const pendingFocusRef = useRef(initialValue)
   useEffect(() => {
-    const previous = shownRowsRef.current
+    const values = rowsKey === "" ? [] : rowsKey.split("\u0000")
+    const previous = shownValuesRef.current
     const sameQuery = shownResetKeyRef.current === resetKey
-    shownRowsRef.current = rowsRef.current
+    shownValuesRef.current = values
     shownResetKeyRef.current = resetKey
     if (!sameQuery) pendingFocusRef.current = null
     const pending = pendingFocusRef.current
-    const restored =
-      pending === null
-        ? -1
-        : rowsRef.current.findIndex((row) => row.value === pending)
+    const restored = pending === null ? -1 : values.indexOf(pending)
     if (restored !== -1) {
       pendingFocusRef.current = null
       movedRef.current = true
@@ -323,16 +321,12 @@ function CommandMenu({
     }
     const appended =
       previous.length > 0 &&
-      previous.every(
-        (row, index) => rowsRef.current[index]?.value === row.value
-      )
+      previous.every((value, index) => values[index] === value)
     if (sameQuery && appended) return
     const current = highlightRef.current
     const kept =
       sameQuery && movedRef.current && current !== null
-        ? rowsRef.current.findIndex(
-            (row) => row.value === previous[current]?.value
-          )
+        ? values.findIndex((value) => value === previous[current])
         : -1
     if (kept !== -1) {
       setActiveIndex(kept)
@@ -604,6 +598,7 @@ function CommandMenuList({
       )}
       viewportClassName="min-h-0 flex-1 [&>div[style]]:!flex [&>div[style]]:!min-h-full [&>div[style]]:!flex-col [&>div[style]]:!min-w-0 ![--scroll-fade-size:6px] scroll-fade"
     >
+      {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- the input keeps focus and drives the list through aria-activedescendant */}
       <div
         ref={(node) => {
           listRef.current = node
@@ -803,6 +798,7 @@ const CommandMenuItem = memo(function CommandMenuItem({
   )
 
   return (
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/interactive-supports-focus -- the input keeps focus and drives the options through aria-activedescendant
     <div
       ref={(node) => {
         internalRef.current = node

@@ -21,7 +21,7 @@
     "changelog:preview": "bun .github/scripts/changelog-local.ts preview",
     "test:migrate": "bun run --filter @pp/db db:migrate",
     "typecheck": "bun --bun turbo run typecheck",
-    "lint": "bun lint --no-script --max-warnings=1364",
+    "lint": "bun lint --no-script",
     "lint:fix": "bun lint --no-script --fix",
     "fmt": "bun fmt --no-script",
     "fmt:check": "bun fmt --no-script --check",

@@ -615,17 +615,20 @@ it("preserves readable text on an unsupported leaf without appending its raw pay
   ])
 })
 
+const text = (value: string) => ({ type: "text", text: value })
+
+const markedText = (value: string, marks: Schema.Json) => ({
+  ...text(value),
+  marks
+})
+
+const paragraph = (...content: ReadonlyArray<Schema.Json>) => ({
+  type: "paragraph",
+  content
+})
+
 describe("convertAdfToMarkdown block structure", () => {
   it("keeps quotes, panels, expands, decisions, cards, dates and header-less tables readable", () => {
-    const text = (value: string, marks?: Schema.Json) => ({
-      type: "text",
-      text: value,
-      ...(marks === undefined ? {} : { marks })
-    })
-    const paragraph = (...content: ReadonlyArray<Schema.Json>) => ({
-      type: "paragraph",
-      content
-    })
     const result = convertAdfToMarkdown({
       version: 1,
       type: "doc",
@@ -649,9 +652,9 @@ describe("convertAdfToMarkdown block structure", () => {
               attrs: { state: "DECIDED" },
               content: [
                 text("Ship "),
-                text("it", [{ type: "strong" }]),
-                text(" now", [{ type: "underline" }]),
-                text(" today", [{ type: "underline" }])
+                markedText("it", [{ type: "strong" }]),
+                markedText(" now", [{ type: "underline" }]),
+                markedText(" today", [{ type: "underline" }])
               ]
             }
           ]

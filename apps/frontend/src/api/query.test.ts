@@ -1,4 +1,4 @@
-import { Tag, TagColor, TagName } from "@pp/shared"
+import { NotFound, Tag, TagColor, TagName } from "@pp/shared"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -21,7 +21,7 @@ import { tagsFor, tagsRequest, updateTag } from "@/features/tags/atoms/tags"
 import { Api } from "./Api"
 import { Keys, projectScope } from "./keys"
 import { query } from "./query"
-import { stubFetch } from "./testFetch"
+import { stubFetch, type FetchHandler } from "./testFetch"
 import { fireMutation, viewMutation } from "./viewMutation"
 
 const encode = Schema.encodeSync(Tag)
@@ -87,19 +87,18 @@ const invalidateTags = (
   )
 
 const serving = (tags: () => ReadonlyArray<Tag>) => {
-  const gets = vi.fn(() =>
+  const gets = vi.fn<FetchHandler>(() =>
     Promise.resolve(Response.json(tags().map((t) => encode(t))))
   )
   return gets
 }
 
+const sharedTags = () =>
+  query("tags", "list", { params: { orgSlug: "acme", slug: "shared" } })
+
 describe("query revalidation", () => {
   it("shares one revalidating atom between equal requests", () => {
-    const request = () =>
-      query("tags", "list", {
-        params: { orgSlug: "acme", slug: "shared" }
-      })
-    expect(request()).toBe(request())
+    expect(sharedTags()).toBe(sharedTags())
   })
 
   it("refetches a stale open view when the tab becomes visible", async () => {
@@ -139,7 +138,7 @@ describe("query revalidation", () => {
 
   it("keeps loaded data when a background refetch can't reach the server", async () => {
     let offline = false
-    const gets = vi.fn(() =>
+    const gets = vi.fn<FetchHandler>(() =>
       offline
         ? Promise.reject(new TypeError("Failed to fetch"))
         : Promise.resolve(Response.json([encode(tag)]))
@@ -172,10 +171,10 @@ describe("query revalidation", () => {
 
   it("surfaces a typed error from a background refetch", async () => {
     let gone = false
-    const gets = vi.fn(() =>
+    const gets = vi.fn<FetchHandler>(() =>
       Promise.resolve(
         gone
-          ? Response.json({ _tag: "NotFound" }, { status: 404 })
+          ? Response.json(new NotFound(), { status: 404 })
           : Response.json([encode(tag)])
       )
     )
@@ -203,7 +202,7 @@ describe("query revalidation", () => {
 
   it("surfaces a server error from a background refetch", async () => {
     let broken = false
-    const gets = vi.fn(() =>
+    const gets = vi.fn<FetchHandler>(() =>
       Promise.resolve(
         broken
           ? new Response("boom", { status: 500 })
@@ -254,15 +253,13 @@ describe("query revalidation", () => {
   })
 
   it("keeps an open optimistic edit through a background refetch", async () => {
-    let finish = (_response: Response) => {}
+    const finish = Promise.withResolvers<Response>()
     const gets = serving(() => [tag])
-    fetchStub.set((_input, init) => {
+    fetchStub.set((input, init) => {
       if (init?.method === "PATCH") {
-        return new Promise<Response>((resolve) => {
-          finish = resolve
-        })
+        return finish.promise
       }
-      return gets()
+      return gets(input, init)
     })
     const registry = AtomRegistry.make()
     const req = tagsRequest("acme", "optimistic")
@@ -289,7 +286,7 @@ describe("query revalidation", () => {
       const current = registry.get(view)
       if (!AsyncResult.isSuccess(current)) throw new Error("lost the view")
       expect(current.value[0].name).toBe(after)
-      finish(Response.json(encode({ ...tag, name: after })))
+      finish.resolve(Response.json(encode({ ...tag, name: after })))
     } finally {
       registry.dispose()
     }

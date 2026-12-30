@@ -226,19 +226,19 @@ describe("planTicketGitStates", () => {
   })
 })
 
-describe("planPullRequestWebhookTicket", () => {
-  const webhookTicket = (input: Partial<TicketGitStateInput> = {}) =>
-    ({
-      id: ticketId("T-84"),
-      status: ticketStatus("in_progress"),
-      branch: "feat/T-84-pr-webhook-lifecycle",
-      pr: null,
-      prState: null,
-      prDraft: false,
-      lastTransitionedPr: null,
-      ...input
-    }) satisfies TicketGitStateInput
+const webhookTicket = (input: Partial<TicketGitStateInput> = {}) =>
+  ({
+    id: ticketId("T-84"),
+    status: ticketStatus("in_progress"),
+    branch: "feat/T-84-pr-webhook-lifecycle",
+    pr: null,
+    prState: null,
+    prDraft: false,
+    lastTransitionedPr: null,
+    ...input
+  }) satisfies TicketGitStateInput
 
+describe("planPullRequestWebhookTicket", () => {
   it("records open and draft pull requests", () => {
     expect(
       planPullRequestWebhookTicket(webhookTicket(), {
@@ -359,13 +359,13 @@ describe("planPullRequestWebhookTicket", () => {
   })
 })
 
-describe("planAutomaticBranchLinks", () => {
-  const ticket = (
-    id: string,
-    branch: string | null = null,
-    archivedAt?: Date | null
-  ) => ({ id: ticketId(id), branch, archivedAt })
+const ticket = (
+  id: string,
+  branch: string | null = null,
+  archivedAt?: Date | null
+) => ({ id: ticketId(id), branch, archivedAt })
 
+describe("planAutomaticBranchLinks", () => {
   it("links a unique exact ticket token to an unassigned ticket", () => {
     expect(
       planAutomaticBranchLinks(
@@ -566,13 +566,13 @@ describe("planClosingBranchLinks", () => {
   })
 })
 
-describe("stacked branches", () => {
-  const pr = (branch: string, base: string, overrides = {}) =>
-    [
-      branch,
-      pullRequest({ headRefName: branch, baseRefName: base, ...overrides })
-    ] as const
+const pr = (branch: string, base: string, overrides = {}) =>
+  [
+    branch,
+    pullRequest({ headRefName: branch, baseRefName: base, ...overrides })
+  ] as const
 
+describe("stacked branches", () => {
   it("links the bottom of a chain of branches named for one ticket", () => {
     const prs = new Map([
       pr("feat/T-1-ui", "feat/T-1-api"),
@@ -683,8 +683,19 @@ describe("stacked branches", () => {
   })
 })
 
+const at = (iso: string) => DateTime.toDate(DateTime.makeUnsafe(iso))
+
+const landed = (
+  head: string,
+  prs: ReadonlyArray<readonly [string, GitHub.RawBranchEntry]>
+) => {
+  const prByBranch = new Map(prs)
+  const target = prByBranch.get(head)
+  if (target === undefined) throw new Error(`no pull request for ${head}`)
+  return pullRequestLanded(target, { defaultBranch: "main", prByBranch })
+}
+
 describe("pullRequestLanded", () => {
-  const at = (iso: string) => DateTime.toDate(DateTime.makeUnsafe(iso))
   const merged = (head: string, base: string, mergedAt: string) =>
     [
       head,
@@ -695,16 +706,6 @@ describe("pullRequestLanded", () => {
         mergedAt: at(mergedAt)
       })
     ] as const
-  const landed = (
-    head: string,
-    prs: ReadonlyArray<readonly [string, GitHub.RawBranchEntry]>
-  ) => {
-    const prByBranch = new Map(prs)
-    const target = prByBranch.get(head)
-    if (target === undefined) throw new Error(`no pull request for ${head}`)
-    return pullRequestLanded(target, { defaultBranch: "main", prByBranch })
-  }
-
   it.each([
     {
       name: "tries another historical merge when one path never lands",

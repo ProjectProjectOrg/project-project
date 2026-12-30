@@ -130,7 +130,7 @@ const makeFeedbackAttachments = Effect.gen(function* () {
     ids: ReadonlyArray<string>,
     outboxId: string
   ) {
-    if (ids.length === 0) return
+    if (ids.length === 0) return undefined
     const claimed = yield* db
       .update(feedbackAttachment)
       .set({ outboxId })
@@ -145,6 +145,7 @@ const makeFeedbackAttachments = Effect.gen(function* () {
     if (claimed.length !== ids.length) {
       return yield* new FeedbackRejected({ kind: "attachment_already_sent" })
     }
+    return undefined
   })
 
   const rowsFor = (outboxId: string) =>

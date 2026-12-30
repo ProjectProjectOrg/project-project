@@ -45,7 +45,7 @@ const TOP_RUNG = ATTACHMENT_WIDTH_RUNGS[ATTACHMENT_WIDTH_RUNGS.length - 1]
 
 export const resolveAttachmentWidthRung = (raw: string | number | null) => {
   if (raw === null) return null
-  const parsed = typeof raw === "number" ? raw : Number(raw)
+  const parsed = Number(raw)
   if (!Number.isInteger(parsed) || parsed <= 0 || parsed > TOP_RUNG) return null
   return ATTACHMENT_WIDTH_RUNGS.find((rung) => rung >= parsed) ?? null
 }

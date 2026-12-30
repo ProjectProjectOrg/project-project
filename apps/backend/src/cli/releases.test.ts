@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
+import type * as Schema from "effect/Schema"
 
 import {
   findRelease,
@@ -132,7 +133,7 @@ describe("findRelease", () => {
   })
 })
 
-const githubTag = (status: number, body: unknown) =>
+const githubTag = (status: number, body: Schema.Json) =>
   Layer.succeed(
     HttpClient.HttpClient,
     HttpClient.make((request, url) =>

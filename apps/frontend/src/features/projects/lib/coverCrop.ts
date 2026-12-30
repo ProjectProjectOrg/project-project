@@ -6,6 +6,9 @@ export type Crop = {
   readonly zoom: number
 }
 
+const offset = (size: number, position: number) =>
+  `${-(size - 100) * position || 0}%`
+
 export const coverCropStyle = (
   sourceAspect: number,
   containerAspect: number,
@@ -14,9 +17,6 @@ export const coverCropStyle = (
   const wide = sourceAspect > containerAspect
   const width = crop.zoom * 100 * (wide ? sourceAspect / containerAspect : 1)
   const height = crop.zoom * 100 * (wide ? 1 : containerAspect / sourceAspect)
-
-  const offset = (size: number, position: number) =>
-    `${-(size - 100) * position || 0}%`
 
   return {
     position: "absolute",

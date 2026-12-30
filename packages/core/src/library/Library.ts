@@ -281,6 +281,42 @@ const plainMention = (label: string, href: string) => {
 
 type LayerTarget = Readonly<{ orgSlug: string; slug: string | null }>
 
+const withKnownMentions = (
+  body: string,
+  {
+    users,
+    tickets
+  }: Readonly<{ users: ReadonlySet<string>; tickets: ReadonlySet<string> }>
+) =>
+  body.replace(MENTION_LINK, (link, label: string, href: string) => {
+    const parsed = parseMentionHref(href)
+    const known =
+      parsed !== null &&
+      label.trim() !== "" &&
+      (parsed.type === "user"
+        ? users.has(parsed.id)
+        : tickets.has(mentionedTicket(parsed) ?? ""))
+    return known ? link : plainMention(label, href)
+  })
+
+const isSyncedWithMention = (segment: TicketBlockSegment) =>
+  TicketBlockSegment.$is("block")(segment) &&
+  segment.sync === true &&
+  segment.content.includes("](mention:")
+
+const resolvedEntry = <Draft extends Keyed, Definition extends Keyed>(
+  ops: KindOps<Draft, Definition>,
+  layers: LibraryLayers,
+  key: string
+) => {
+  const entry = ops
+    .entries(resolveLibrary(layers, true))
+    .find((definition) => definition.key === key)
+  return entry === undefined
+    ? Effect.die(new Error(`library entry ${key} did not resolve after write`))
+    : Effect.succeed(entry)
+}
+
 const make = Effect.gen(function* () {
   const db = yield* Db
   const docs = yield* LibraryDocs.LibraryDocs
@@ -398,28 +434,10 @@ const make = Effect.gen(function* () {
   ) {
     const issue = contentIssue(content, allowsBlocks)
     if (issue !== null) return yield* issue
-    if (!content.includes("](mention:")) return
+    if (!content.includes("](mention:")) return undefined
     const { users, tickets } = yield* mentionLookups(orgSlug, slug, content)
-    yield* validateBodyMentions(content, users, tickets)
+    return yield* validateBodyMentions(content, users, tickets)
   })
-
-  const withKnownMentions = (
-    body: string,
-    {
-      users,
-      tickets
-    }: Readonly<{ users: ReadonlySet<string>; tickets: ReadonlySet<string> }>
-  ) =>
-    body.replace(MENTION_LINK, (link, label: string, href: string) => {
-      const parsed = parseMentionHref(href)
-      const known =
-        parsed !== null &&
-        label.trim() !== "" &&
-        (parsed.type === "user"
-          ? users.has(parsed.id)
-          : tickets.has(mentionedTicket(parsed) ?? ""))
-      return known ? link : plainMention(label, href)
-    })
 
   const sanitizeMentions = Effect.fn("Library.sanitizeMentions")(function* (
     orgSlug: string,
@@ -429,11 +447,6 @@ const make = Effect.gen(function* () {
     if (!body.includes("](mention:")) return body
     return withKnownMentions(body, yield* mentionLookups(orgSlug, slug, body))
   })
-
-  const isSyncedWithMention = (segment: TicketBlockSegment) =>
-    TicketBlockSegment.$is("block")(segment) &&
-    segment.sync === true &&
-    segment.content.includes("](mention:")
 
   const sanitizeSyncedMentions = Effect.fn("Library.sanitizeSyncedMentions")(
     function* (orgSlug: string, slug: string, body: string) {
@@ -484,21 +497,6 @@ const make = Effect.gen(function* () {
     hasFileAt(ops, ownLayer(layers), key)
       ? Effect.succeed(true)
       : docs.hasFile(orgSlug, slug, ops.kind, key)
-
-  const resolvedEntry = <Draft extends Keyed, Definition extends Keyed>(
-    ops: KindOps<Draft, Definition>,
-    layers: LibraryLayers,
-    key: string
-  ) => {
-    const entry = ops
-      .entries(resolveLibrary(layers, true))
-      .find((definition) => definition.key === key)
-    return entry === undefined
-      ? Effect.die(
-          new Error(`library entry ${key} did not resolve after write`)
-        )
-      : Effect.succeed(entry)
-  }
 
   const saveDraft = <Draft extends Keyed, Definition extends Keyed>(
     ops: KindOps<Draft, Definition>,
@@ -604,6 +602,7 @@ const make = Effect.gen(function* () {
         docs.remove(orgSlug, slug, ops.kind, key)
       )
       if (!removed) return yield* new NotFound()
+      return undefined
     })
 
   const hideEntry = <Draft extends Keyed>(
@@ -618,7 +617,7 @@ const make = Effect.gen(function* () {
     Effect.gen(function* () {
       yield* Effect.annotateCurrentSpan({ orgSlug, slug, key })
       if (!ops.isKey(key)) return yield* new NotFound()
-      yield* withLayerLock(
+      return yield* withLayerLock(
         orgSlug,
         slug,
         Effect.gen(function* () {
@@ -637,7 +636,7 @@ const make = Effect.gen(function* () {
             (yield* docs.hasFile(orgSlug, slug, ops.kind, key))
           if (unreadable)
             return yield* new LibraryConflict({ kind: "customized" })
-          yield* docs.writeTombstone(orgSlug, slug, ops.kind, key)
+          return yield* docs.writeTombstone(orgSlug, slug, ops.kind, key)
         })
       )
     })

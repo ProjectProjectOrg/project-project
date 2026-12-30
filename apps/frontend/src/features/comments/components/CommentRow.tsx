@@ -311,6 +311,7 @@ function EditForm({
   }
 
   return (
+    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- Escape bubbling up from the editor and buttons inside, which are the controls
     <div
       onKeyDown={(event) => {
         if (event.key !== "Escape" || busy || event.defaultPrevented) return
@@ -352,6 +353,7 @@ function EditForm({
         <LexicalEditor
           markdown={body}
           onDraftChange={setBody}
+          // oxlint-disable-next-line jsx-a11y/no-autofocus -- focus follows the click on Edit that opened the editor
           autoFocus
           attachments={target}
           onUploadsPendingChange={setUploading}

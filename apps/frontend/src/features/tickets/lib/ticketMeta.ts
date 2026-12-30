@@ -17,32 +17,35 @@ export type StatusMeta = {
   color: string | null
 }
 
-const BASELINE_META: Record<string, StatusMeta> = {
-  todo: {
-    label: "Todo",
-    icon: CircleDashed,
-    className: "text-muted-foreground",
-    color: "var(--muted-foreground)"
-  },
-  in_progress: {
-    label: "In progress",
-    icon: CircleDot,
-    className: "text-state-info",
-    color: "var(--state-info)"
-  },
-  done: {
-    label: "Done",
-    icon: Check,
-    className: "text-state-success",
-    color: "var(--state-success)"
-  }
-}
-
-const BASELINE_LABELS: Record<string, () => string> = {
-  todo: () => m.tickets_status_todo(),
-  in_progress: () => m.tickets_status_in_progress(),
-  done: () => m.tickets_status_done()
-}
+const BASELINE_META = new Map([
+  [
+    "todo",
+    {
+      label: m.tickets_status_todo,
+      icon: CircleDashed,
+      className: "text-muted-foreground",
+      color: "var(--muted-foreground)"
+    }
+  ],
+  [
+    "in_progress",
+    {
+      label: m.tickets_status_in_progress,
+      icon: CircleDot,
+      className: "text-state-info",
+      color: "var(--state-info)"
+    }
+  ],
+  [
+    "done",
+    {
+      label: m.tickets_status_done,
+      icon: Check,
+      className: "text-state-success",
+      color: "var(--state-success)"
+    }
+  ]
+])
 
 export function statusLabelFor(
   status: string,
@@ -50,9 +53,7 @@ export function statusLabelFor(
 ) {
   const row = statuses.find((s) => s.slug === status)
   if (row) return row.label
-  const baseline = BASELINE_LABELS[status]
-  if (baseline) return baseline()
-  return status
+  return BASELINE_META.get(status)?.label() ?? status
 }
 
 const statusMetaCache = new WeakMap<
@@ -84,11 +85,8 @@ export function statusMetaFor(
 ) {
   const cached = statusMetaMapOf(statuses).get(status)
   if (cached !== undefined) return cached
-  const baseline = BASELINE_META[status]
-  if (baseline) {
-    const labeled = BASELINE_LABELS[status]
-    return { ...baseline, label: labeled ? labeled() : baseline.label }
-  }
+  const baseline = BASELINE_META.get(status)
+  if (baseline) return { ...baseline, label: baseline.label() }
   return {
     label: status,
     icon: Circle,

@@ -55,7 +55,7 @@ export default function Overview() {
       lab.applyNext()
       return true
     }
-    const field = FIELD_KEYS[keys]
+    const field = FIELD_KEYS.get(keys)
     if (field === undefined) return false
     const row =
       hovered !== null && lab.picked.has(hovered)

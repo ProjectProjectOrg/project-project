@@ -40,12 +40,12 @@ export const cropWindowRect = ({
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value))
 
-const NUDGES: Record<string, readonly [number, number]> = {
-  ArrowLeft: [-1, 0],
-  ArrowRight: [1, 0],
-  ArrowUp: [0, -1],
-  ArrowDown: [0, 1]
-}
+const NUDGES = new Map([
+  ["ArrowLeft", { x: -1, y: 0 }],
+  ["ArrowRight", { x: 1, y: 0 }],
+  ["ArrowUp", { x: 0, y: -1 }],
+  ["ArrowDown", { x: 0, y: 1 }]
+])
 
 export function CropWindow({
   src,
@@ -134,6 +134,7 @@ export function CropWindow({
 
   return (
     <div className="flex flex-col gap-1.5">
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- dragged and nudged in two directions at once, which no ARIA role describes */}
       <div
         ref={frameRef}
         role="group"
@@ -141,14 +142,14 @@ export function CropWindow({
         aria-label={label}
         aria-disabled={disabled || undefined}
         onKeyDown={(event) => {
-          const direction = NUDGES[event.key]
+          const direction = NUDGES.get(event.key)
           if (!direction || disabled) return
           event.preventDefault()
           const step = event.shiftKey ? 0.1 : 0.01
           onChange({
             ...value,
-            x: clamp(value.x + direction[0] * step),
-            y: clamp(value.y + direction[1] * step)
+            x: clamp(value.x + direction.x * step),
+            y: clamp(value.y + direction.y * step)
           })
         }}
         onPointerDown={(event) => {

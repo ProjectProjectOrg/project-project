@@ -59,6 +59,16 @@ export class GitSyncSchedule extends Context.Service<
   }>
 >()("@pp/core/git/GitSyncSchedule") {}
 
+const statusValues = (status: SyncStatus) => ({
+  tokenStatus: status.tokenStatus,
+  repoStatus: status.repoStatus,
+  refreshStatus: status.refreshStatus ?? null,
+  retryAt:
+    status.retryAt === undefined
+      ? null
+      : DateTime.toDate(DateTime.makeUnsafe(status.retryAt * 1000))
+})
+
 const make = Effect.gen(function* () {
   const db = yield* Db
 
@@ -150,16 +160,6 @@ const make = Effect.gen(function* () {
       )
       .limit(limit)
       .pipe(Effect.orDie)
-  })
-
-  const statusValues = (status: SyncStatus) => ({
-    tokenStatus: status.tokenStatus,
-    repoStatus: status.repoStatus,
-    refreshStatus: status.refreshStatus ?? null,
-    retryAt:
-      status.retryAt === undefined
-        ? null
-        : DateTime.toDate(DateTime.makeUnsafe(status.retryAt * 1000))
   })
 
   const recordDiscovery = Effect.fn("GitSyncSchedule.recordDiscovery")(

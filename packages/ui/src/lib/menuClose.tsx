@@ -47,7 +47,8 @@ export function useMenuRoot<D extends CancelableDetails>(
     ref,
     control,
     picked,
-    onOpenChange: guardOpenChange(control, trackPick)
+    onOpenChange: (open: boolean, details: D) =>
+      openUnlessHeld(control, trackPick, open, details)
   }
 }
 
@@ -58,18 +59,19 @@ export function useHeldOpenChange<D extends CancelableDetails>(
   const control = use(MenuControlContext)
   return control === null
     ? onOpenChange
-    : guardOpenChange(control, onOpenChange)
+    : (open: boolean, details: D) =>
+        openUnlessHeld(control, onOpenChange, open, details)
 }
 
-const guardOpenChange =
-  <D extends CancelableDetails>(
-    control: MenuControl,
-    onOpenChange: ((open: boolean, details: D) => void) | undefined
-  ) =>
-  (open: boolean, details: D) => {
-    if (!open && control.held()) return details.cancel()
-    onOpenChange?.(open, details)
-  }
+const openUnlessHeld = <D extends CancelableDetails>(
+  control: MenuControl,
+  onOpenChange: ((open: boolean, details: D) => void) | undefined,
+  open: boolean,
+  details: D
+) => {
+  if (!open && control.held()) details.cancel()
+  else onOpenChange?.(open, details)
+}
 
 // The control of the menu this item is in; does nothing outside one.
 export function useMenuControl() {

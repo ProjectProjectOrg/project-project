@@ -417,7 +417,7 @@ function TagChipsView({
               undefined,
               <TagChip
                 color={colors.get(name)}
-                render={<button type="button" />}
+                render={<button type="button" aria-label={name} />}
                 className={
                   collapse ? "hidden min-w-0 @3xl/list:inline-flex" : "min-w-0"
                 }

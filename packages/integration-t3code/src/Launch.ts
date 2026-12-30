@@ -187,7 +187,7 @@ const make = Effect.gen(function* () {
     const model =
       wanted !== null && offersModel(capabilities, wanted) ? wanted : null
     const workspace = input.workspace ?? launchSettings.workspace
-    const args: Record<string, Schema.Json> = {
+    const baseArgs = {
       environmentId: t3Project.environmentId,
       projectId: t3Project.id,
       title: input.title,
@@ -195,20 +195,23 @@ const make = Effect.gen(function* () {
       clientRequestId: input.clientRequestId,
       workspaceStrategy: workspaceStrategy(workspace, input)
     }
-    if (model !== null) {
-      args.modelSelection = {
-        instanceId: model.instanceId,
-        model: model.model,
-        options: { ...model.options }
-      }
-    }
+    const modelArgs =
+      model === null
+        ? baseArgs
+        : {
+            ...baseArgs,
+            modelSelection: {
+              instanceId: model.instanceId,
+              model: model.model,
+              options: { ...model.options }
+            }
+          }
     const runtimeMode = launchSettings.runtimeMode
-    if (
+    const args =
       runtimeMode !== null &&
       runtimeModeWithin(runtimeMode, capabilities.approvedRuntimeMode)
-    ) {
-      args.runtimeMode = runtimeMode
-    }
+        ? { ...modelArgs, runtimeMode }
+        : modelArgs
     const content = yield* connections
       .callTool(userId, "t3_thread_launch", args, { timeout: LAUNCH_TIMEOUT })
       .pipe(

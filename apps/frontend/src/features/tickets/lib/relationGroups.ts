@@ -97,7 +97,7 @@ export const withRelation = (
     ? relations
     : {
         ...relations,
-        [kind]: [...relations[kind], target].sort((a, b) =>
+        [kind]: [...relations[kind], target].toSorted((a, b) =>
           a.id.localeCompare(b.id, undefined, { numeric: true })
         )
       }

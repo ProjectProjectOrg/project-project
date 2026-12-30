@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 
@@ -316,9 +317,7 @@ const make = Effect.gen(function* () {
         return new Uint8Array(await body.transformToByteArray())
       } catch (cause) {
         if (
-          typeof cause === "object" &&
-          cause !== null &&
-          "name" in cause &&
+          Predicate.hasProperty(cause, "name") &&
           (cause.name === "NoSuchKey" || cause.name === "NotFound")
         ) {
           return null

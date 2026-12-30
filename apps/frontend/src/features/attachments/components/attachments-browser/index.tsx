@@ -57,8 +57,8 @@ export function AttachmentsBrowser({ orgSlug }: { orgSlug: string }) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
 
   const req = orgAttachmentsRequest(orgSlug, {
-    ...(status === "all" ? {} : { status }),
-    ...(projectSlug === null ? {} : { projectSlug }),
+    status: status === "all" ? undefined : status,
+    projectSlug: projectSlug ?? undefined,
     sort,
     page
   })
@@ -302,7 +302,11 @@ function AttachmentsTable({
               <th scope="col" className="px-2 py-2 font-normal max-sm:hidden">
                 {m.attachments_column_uploaded()}
               </th>
-              <th scope="col" className="w-0 px-2 py-2" />
+              <th scope="col" className="w-0 px-2 py-2">
+                <span className="sr-only">
+                  {m.attachments_column_actions()}
+                </span>
+              </th>
             </tr>
           </thead>
           <tbody>

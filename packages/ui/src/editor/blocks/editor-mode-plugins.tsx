@@ -97,7 +97,7 @@ export function TemplateCustomizedPlugin({
   )
 
   useEffect(() => {
-    if (anchor === null) return
+    if (anchor === null) return undefined
     const move = (event: PointerEvent) => {
       if (
         event.target instanceof Element &&
@@ -117,15 +117,15 @@ export function TemplateCustomizedPlugin({
 
   const active = hovered ?? focused
 
+  const target = active !== null && customized.includes(active) ? active : null
+  if (target === null && box !== null) setBox(null)
+
   useEffect(() => {
-    if (anchor === null || active === null || !customized.includes(active)) {
-      setBox(null)
-      return
-    }
-    const measure = () => setBox(boxFor(editor, anchor, active))
+    if (anchor === null || target === null) return undefined
+    const measure = () => setBox(boxFor(editor, anchor, target))
     measure()
     return editor.registerUpdateListener(measure)
-  }, [active, anchor, customized, editor])
+  }, [anchor, editor, target])
 
   if (anchor === null || box === null) return null
 

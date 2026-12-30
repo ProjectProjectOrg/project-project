@@ -283,7 +283,7 @@ function AttachmentCommands({
   useEffect(
     () =>
       editor.registerRootListener((rootElement) => {
-        if (rootElement === null) return
+        if (rootElement === null) return undefined
         const onClick = (event: MouseEvent) => {
           const target = event.target
           if (!(target instanceof Element)) return

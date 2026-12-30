@@ -5,7 +5,7 @@ import {
 import { JiraMigrationConfiguration } from "@pp/shared"
 import { Effect, Schema } from "effect"
 
-import { compareNullableStrings, compareStrings, groupBy } from "./collections"
+import { compareNullableStrings, compareStrings, countBy } from "./collections"
 import { resolveJiraHierarchy } from "./Hierarchy"
 import type { JiraMigrationManifest } from "./Manifest"
 import { JiraMigrationManifestV2 } from "./Manifest"
@@ -207,7 +207,7 @@ export function preflightJiraMigration(
       addFinding(blockers, "missing-ticket-id-mapping", issue.id)
     }
   }
-  const destinationTicketGroups = groupBy(
+  const destinationTicketGroups = Map.groupBy(
     mappings.ticketIds,
     ({ destinationTicketId }) => destinationTicketId
   )
@@ -427,7 +427,7 @@ function uniqueMapping<A>(
   key: (mapping: A) => string,
   blockers: Array<JiraPreflightFinding<JiraPreflightBlockerCode>>
 ) {
-  const grouped = groupBy(mappings, key)
+  const grouped = Map.groupBy(mappings, key)
   const unique = new Map<string, A>()
   for (const [mappingKey, values] of grouped) {
     if (values.length > 1) {
@@ -440,9 +440,8 @@ function uniqueMapping<A>(
 }
 
 function duplicateStrings(values: ReadonlyArray<string>) {
-  return [...groupBy(values, (value) => value)]
-    .filter(([, grouped]) => grouped.length > 1)
-    .map(([value]) => value)
+  return [...countBy(values)]
+    .flatMap(([value, count]) => (count > 1 ? [value] : []))
     .toSorted(compareStrings)
 }
 

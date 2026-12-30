@@ -67,18 +67,18 @@ describe("publicAddresses", () => {
     })
 })
 
-describe("firstReachable", () => {
-  const sendWith = (failures: Record<string, OrgEmailError["reason"]>) => {
-    const tried: Array<string> = []
-    const send = (address: string) =>
-      Effect.suspend(() => {
-        tried.push(address)
-        const reason = failures[address]
-        return reason ? Effect.fail(new OrgEmailError({ reason })) : Effect.void
-      })
-    return { tried, send }
-  }
+const sendWith = (failures: Record<string, OrgEmailError["reason"]>) => {
+  const tried: Array<string> = []
+  const send = (address: string) =>
+    Effect.suspend(() => {
+      tried.push(address)
+      const reason = failures[address]
+      return reason ? Effect.fail(new OrgEmailError({ reason })) : Effect.void
+    })
+  return { tried, send }
+}
 
+describe("firstReachable", () => {
   it.effect("moves past unreachable addresses", () =>
     Effect.gen(function* () {
       const { tried, send } = sendWith({ "2a00:1450::1": "connection" })

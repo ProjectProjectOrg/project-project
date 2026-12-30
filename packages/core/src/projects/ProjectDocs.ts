@@ -13,10 +13,12 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Struct from "effect/Struct"
 
+import type { Frontmatter } from "../markdown/fileContent"
 import * as Markdown from "../markdown/Markdown"
 import {
   type SystemProjectRole,
@@ -98,7 +100,7 @@ export class ProjectDocs extends Context.Service<
   }>
 >()("@pp/core/projects/ProjectDocs") {}
 
-function checkOrgFrontmatter(expected: string, data: Record<string, unknown>) {
+function checkOrgFrontmatter(expected: string, data: Frontmatter) {
   const onDisk = data["org"]
   if (onDisk === undefined) {
     return Effect.logWarning("project frontmatter is missing org").pipe(
@@ -106,8 +108,9 @@ function checkOrgFrontmatter(expected: string, data: Record<string, unknown>) {
     )
   }
   if (onDisk !== expected) {
-    const onDiskSafe =
-      typeof onDisk === "string" ? onDisk : JSON.stringify(onDisk)
+    const onDiskSafe = Predicate.isString(onDisk)
+      ? onDisk
+      : JSON.stringify(onDisk)
     return Effect.logWarning("project frontmatter org mismatch").pipe(
       Effect.annotateLogs({ expectedOrg: expected, actualOrg: onDiskSafe })
     )
@@ -207,7 +210,7 @@ const decodeFormerKeys = Schema.decodeUnknownOption(
   Schema.Struct({ formerKeys: Schema.Array(ProjectKey) })
 )
 
-const formerKeysFrom = (data: Record<string, unknown>) =>
+const formerKeysFrom = (data: Frontmatter) =>
   Option.getOrUndefined(
     Option.map(decodeFormerKeys(data), (decoded) => decoded.formerKeys)
   )

@@ -81,8 +81,8 @@ export function FailedCommentRow({
       >
         <LexicalEditor
           markdown={body}
-          // oxlint-disable-next-line jsx-a11y/no-autofocus -- focus follows Edit, as in CommentRow
           onDraftChange={setBody}
+          // oxlint-disable-next-line jsx-a11y/no-autofocus -- focus follows Edit, as in CommentRow
           autoFocus
           attachments={target}
           onUploadsPendingChange={setUploading}

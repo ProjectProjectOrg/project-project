@@ -120,6 +120,8 @@ const IssueDetails = Schema.Struct({
   timeoriginalestimate: Schema.optionalKey(Schema.NullOr(Schema.Finite))
 })
 const decodeIssueDetails = Schema.decodeUnknownOption(IssueDetails)
+const tally = (accountIds: ReadonlyArray<string | null | undefined>) =>
+  countBy(accountIds.filter(Predicate.isString))
 const issueDetails = (fields: Schema.Json) => {
   const details = Option.getOrNull(decodeIssueDetails(fields))
   const estimate = details?.timeoriginalestimate ?? null
@@ -281,9 +283,7 @@ export const prepareScanV2 = Effect.fn("prepareScanV2")(function* (
     select: (issue: C.JiraIssue) => Option.Option<ReadonlyArray<A>>
   ) => {
     const fetched = new Set(
-      chunks
-        .filter((chunk) => chunk.kind === kind)
-        .map((chunk) => chunk.parentId)
+      chunks.flatMap((chunk) => (chunk.kind === kind ? [chunk.parentId] : []))
     )
     return issues.flatMap((issue) =>
       fetched.has(issue.id)
@@ -370,8 +370,6 @@ export const prepareScanV2 = Effect.fn("prepareScanV2")(function* (
     ],
     (user) => user.accountId
   )
-  const tally = (accountIds: ReadonlyArray<string | null | undefined>) =>
-    countBy(accountIds.filter(Predicate.isString))
   const assigned = tally(
     legacy.manifest.issues.map((issue) => issue.assigneeAccountId)
   )
@@ -510,7 +508,7 @@ export const buildScanManifestV2 = Effect.fn("buildScanManifestV2")(function* (
       const source = sourceIssues.get(issue.id)
       return {
         ...issue,
-        ...(source === undefined ? {} : issueDetails(source.fields)),
+        ...(source && issueDetails(source.fields)),
         descriptionArtifact: ref("description", issue.id) ?? null,
         reporterAccountId: source?.fields.reporter?.accountId ?? null,
         labelIds: issue.labels
@@ -722,33 +720,22 @@ export const buildScanManifestV2 = Effect.fn("buildScanManifestV2")(function* (
     repairs: [...legacy.repairs, ...deduped.findings]
   }
 })
-const decodeManifestRecordIdentity = Schema.decodeUnknownOption(
-  Schema.Struct({
-    id: Schema.optional(Schema.String),
-    accountId: Schema.optional(Schema.String),
-    key: Schema.optional(Schema.String)
-  })
-)
-const manifestRecordId = (value: unknown) =>
-  decodeManifestRecordIdentity(value).pipe(
-    Option.flatMap((identity) =>
-      Option.fromNullishOr(identity.id ?? identity.accountId ?? identity.key)
-    ),
-    Option.getOrNull
-  )
+type ManifestRecord = Readonly<{
+  id?: string
+  accountId?: string
+  key?: string
+}>
 
 export const dedupeScanManifestV2 = (manifest: JiraMigrationManifestV2) => {
   const findings: Array<JiraMigrationFinding> = []
-  const deduped: Record<string, unknown> = {}
-  for (const [name, values] of Object.entries(manifest)) {
-    if (!Array.isArray(values)) {
-      deduped[name] = values
-      continue
-    }
+  const firstCopies = <A extends ManifestRecord>(
+    name: string,
+    values: ReadonlyArray<A>
+  ) => {
     const seen = new Set<string>()
-    deduped[name] = values.filter((value) => {
-      const id = manifestRecordId(value)
-      if (id === null) return true
+    return values.filter((value) => {
+      const id = value.id ?? value.accountId ?? value.key
+      if (id === undefined) return true
       if (!seen.has(id)) {
         seen.add(id)
         return true
@@ -764,7 +751,46 @@ export const dedupeScanManifestV2 = (manifest: JiraMigrationManifestV2) => {
       return false
     })
   }
-  return { manifest: deduped as JiraMigrationManifestV2, findings }
+  const deduped = {
+    ...manifest,
+    fieldDefinitions: firstCopies(
+      "fieldDefinitions",
+      manifest.fieldDefinitions
+    ),
+    workflows: firstCopies("workflows", manifest.workflows),
+    identities: firstCopies("identities", manifest.identities),
+    statuses: firstCopies("statuses", manifest.statuses),
+    issueTypes: firstCopies("issueTypes", manifest.issueTypes),
+    priorities: firstCopies("priorities", manifest.priorities),
+    components: firstCopies("components", manifest.components),
+    issues: firstCopies("issues", manifest.issues),
+    comments: firstCopies("comments", manifest.comments),
+    changelogs: firstCopies("changelogs", manifest.changelogs),
+    worklogs: firstCopies("worklogs", manifest.worklogs),
+    watchers: firstCopies("watchers", manifest.watchers),
+    votes: firstCopies("votes", manifest.votes),
+    attachments: firstCopies("attachments", manifest.attachments),
+    parentsSubtasks: firstCopies("parentsSubtasks", manifest.parentsSubtasks),
+    epics: firstCopies("epics", manifest.epics),
+    sprints: firstCopies("sprints", manifest.sprints),
+    versionsReleases: firstCopies(
+      "versionsReleases",
+      manifest.versionsReleases
+    ),
+    ranks: firstCopies("ranks", manifest.ranks),
+    links: firstCopies("links", manifest.links),
+    restrictions: firstCopies("restrictions", manifest.restrictions),
+    productApps: firstCopies("productApps", manifest.productApps),
+    customFields: firstCopies("customFields", manifest.customFields),
+    warnings: firstCopies("warnings", manifest.warnings),
+    rawArtifacts: firstCopies("rawArtifacts", manifest.rawArtifacts),
+    schemaVersions: firstCopies("schemaVersions", manifest.schemaVersions),
+    converterVersions: firstCopies(
+      "converterVersions",
+      manifest.converterVersions
+    )
+  }
+  return { manifest: deduped, findings }
 }
 
 const invalidManifest = (reason: string, subject: string, detail: string) =>

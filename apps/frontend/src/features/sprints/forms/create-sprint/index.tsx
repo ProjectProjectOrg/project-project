@@ -42,6 +42,11 @@ import {
 import { errorMessage } from "@/lib/errorMessage"
 import { m } from "@/paraglide/messages"
 
+type Submission =
+  | Readonly<{ status: "idle" }>
+  | Readonly<{ status: "pending" }>
+  | Readonly<{ status: "failed"; error: string }>
+
 const datesLabel = (draft: SprintDateDraft) =>
   formatSprintDates(draft) ?? m.sprints_no_dates()
 
@@ -62,12 +67,10 @@ export function CreateSprintForm({
   const [name, setName] = useState("")
   const [description, setDescription] = useState("")
   const [range, setRange] = useState<SprintDateDraft>({})
-  const [submission, setSubmission] = useState<
-    "idle" | "pending" | Readonly<{ error: string }>
-  >("idle")
+  const [submission, setSubmission] = useState<Submission>({ status: "idle" })
   const created = useRef<Group["id"] | null>(null)
   const submitting = useRef(false)
-  const pending = submission === "pending"
+  const pending = submission.status === "pending"
   const create = useAtomSet(createSprintInProject, { mode: "promiseExit" })
   const trimmed = name.trim()
   const body = description.trim()
@@ -88,7 +91,10 @@ export function CreateSprintForm({
       }
     })
     if (Exit.isSuccess(exit)) return exit.value.id
-    setSubmission({ error: errorMessage(Cause.squash(exit.cause)) })
+    setSubmission({
+      status: "failed",
+      error: errorMessage(Cause.squash(exit.cause))
+    })
     return null
   }
 
@@ -107,7 +113,10 @@ export function CreateSprintForm({
         { destination: { kind: "sprint", groupId } }
       )
       if (Result.isFailure(completion)) {
-        setSubmission({ error: errorMessage(Cause.squash(completion.cause)) })
+        setSubmission({
+          status: "failed",
+          error: errorMessage(Cause.squash(completion.cause))
+        })
         return
       }
     }
@@ -123,10 +132,12 @@ export function CreateSprintForm({
     event?.preventDefault()
     if (!canSubmit || submitting.current) return
     submitting.current = true
-    setSubmission("pending")
+    setSubmission({ status: "pending" })
     void persist().finally(() => {
       submitting.current = false
-      setSubmission((current) => (current === "pending" ? "idle" : current))
+      setSubmission((current) =>
+        current.status === "pending" ? { status: "idle" } : current
+      )
     })
   }
 
@@ -142,6 +153,7 @@ export function CreateSprintForm({
       <Composer.Title>
         <Input
           variant="bare"
+          // oxlint-disable-next-line jsx-a11y/no-autofocus -- focus follows the click that opened the form
           autoFocus
           aria-label={m.sprints_new_name_placeholder()}
           placeholder={m.sprints_new_name_placeholder()}
@@ -151,7 +163,7 @@ export function CreateSprintForm({
           onChange={(event) => {
             setName(event.target.value)
             setSubmission((current) =>
-              typeof current === "object" ? "idle" : current
+              current.status === "failed" ? { status: "idle" } : current
             )
           }}
         />
@@ -169,7 +181,7 @@ export function CreateSprintForm({
         <CompleteFromLine orgSlug={orgSlug} slug={slug} sprint={completeFrom} />
       )}
       <Composer.Error>
-        {typeof submission === "object" ? submission.error : null}
+        {submission.status === "failed" ? submission.error : null}
       </Composer.Error>
       <Composer.Tray>
         <Composer.Footer className="max-sm:flex-wrap">

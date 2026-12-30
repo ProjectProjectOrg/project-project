@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto"
 // @effect-diagnostics-next-line nodeBuiltinImport:off
 import { createHmac } from "node:crypto"
 
+import * as Predicate from "effect/Predicate"
+
 import { png } from "./endpointCases"
 import type { Case } from "./fire"
 import type { Json } from "./harness"
@@ -87,7 +89,7 @@ const auth = (path: string, body: Json) => ({
   headers: { origin: "http://localhost:3000" }
 })
 
-export const routeCases: Readonly<Record<string, Case>> = {
+export const routeCases = {
   "github webhook pull_request opened": webhook("pull_request", () =>
     pullRequest("opened", false)
   ),
@@ -224,7 +226,7 @@ export const routeCases: Readonly<Record<string, Case>> = {
     const ticketId = await w.ticket()
     const { toolCases } = await import("./toolCases")
     const prepare = await toolCases["tool prepare_ticket_attachment"](w)
-    if (typeof prepare === "function") throw new Error("Unexpected fire")
+    if (Predicate.isFunction(prepare)) throw new Error("Unexpected fire")
     const prepared = await w.ok({
       ...prepare,
       body: {
@@ -261,4 +263,4 @@ export const routeCases: Readonly<Record<string, Case>> = {
     })
   },
   "mcp create_ticket": mcpCreateTicket
-}
+} satisfies Readonly<Record<string, Case>>

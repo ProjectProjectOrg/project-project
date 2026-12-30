@@ -449,6 +449,7 @@ const make = Effect.gen(function* () {
       .returning({ orderKey: sidebarPin.orderKey })
       .pipe(Effect.orDie)
     if (updated.length === 0) return yield* new NotFound()
+    return undefined
   })
 
   const pinAt = Effect.fnUntraced(function* (

@@ -1,3 +1,4 @@
+import type { DocSpaceRef } from "@pp/shared"
 import { describe, expect, it } from "vitest"
 
 import {
@@ -8,7 +9,7 @@ import {
 } from "./docs"
 import { human } from "./format"
 
-const doc = (id: string, title: string, space: unknown) => ({
+const doc = (id: string, title: string, space: typeof DocSpaceRef.Encoded) => ({
   id,
   parentId: null,
   title,
