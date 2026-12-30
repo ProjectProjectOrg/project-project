@@ -209,7 +209,7 @@ describe.skipIf(!databaseUrl)("InstanceUsers", () => {
 
         expect(error).toMatchObject({
           _tag: "EmailTaken",
-          name: `Instance ${suffix} 002`
+          takenBy: `Instance ${suffix} 002`
         })
       })
     )

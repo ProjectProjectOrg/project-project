@@ -245,7 +245,7 @@ const make = Effect.gen(function* () {
       .where(and(eq(sql`lower(${user.email})`, next), ne(user.id, userId)))
       .pipe(Effect.orDie)
     if (taken !== undefined)
-      return yield* new EmailTaken({ name: taken.name || taken.email })
+      return yield* new EmailTaken({ takenBy: taken.name || taken.email })
     yield* db
       .update(user)
       .set({ email: next, emailVerified: false })

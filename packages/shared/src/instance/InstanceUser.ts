@@ -41,11 +41,9 @@ export const INSTANCE_USERS_LIMIT = 50
 export const InstanceEmailChange = Schema.Struct({ email: InviteEmail })
 export type InstanceEmailChange = typeof InstanceEmailChange.Type
 
-// Released clients read `name` from the API response.
-// @effect-diagnostics-next-line errorPayloadShadowsName:off
 export class EmailTaken extends Schema.TaggedError<EmailTaken>()(
   "EmailTaken",
-  { name: Schema.String },
+  { takenBy: Schema.String },
   { httpApiStatus: 409 }
 ) {}
 

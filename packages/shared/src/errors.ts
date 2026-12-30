@@ -189,11 +189,9 @@ export class GitHubError extends Schema.TaggedError<GitHubError>()(
 // 404 — caller asked us to attach an existing branch but it isn't on the
 // remote (deleted between list and submit, or typo). The UI should refresh
 // the branch list and keep the form open.
-// Released clients read `name` from the API response.
-// @effect-diagnostics-next-line errorPayloadShadowsName:off
 export class BranchNotFound extends Schema.TaggedError<BranchNotFound>()(
   "BranchNotFound",
-  { name: Schema.String },
+  { branch: Schema.String },
   { httpApiStatus: 404 }
 ) {}
 

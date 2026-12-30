@@ -232,7 +232,7 @@ const make = Effect.gen(function* () {
         const reads = yield* readsFor(projectGithub, scope.userId)
         const exists = yield* reads.branchExists(input.name)
         if (!exists) {
-          return yield* new BranchNotFound({ name: input.name })
+          return yield* new BranchNotFound({ branch: input.name })
         }
 
         const next = yield* withRepositoryBranchLock(
@@ -368,7 +368,7 @@ const make = Effect.gen(function* () {
         const reads = yield* readsFor(projectGithub, scope.userId)
         const exists = yield* reads.branchExists(input.name)
         if (!exists) {
-          return yield* new BranchNotFound({ name: input.name })
+          return yield* new BranchNotFound({ branch: input.name })
         }
         const snapshot = yield* reads.fetch([input.name])
         const pr = snapshot.prByBranch.get(input.name)
