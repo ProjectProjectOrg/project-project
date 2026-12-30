@@ -285,26 +285,24 @@ export const verifyJiraPermanentArchive = Effect.fn(
     return yield* new JiraPublicationInvalid({
       reasons: ["published-archive-project-conflict"]
     })
-  const archive = checkpoint.publishedPlan.archive
-  const verifiedArchive = archive
-    ? archive
-    : yield* Effect.gen(function* () {
-        const { plan, publicationRevision } = yield* loadJiraPublicationPlan(
-          orgSlug,
-          checkpoint.publishedPlan!.planRef,
-          artifacts
-        )
-        if (
-          plan.migrationId !== migration.id ||
-          plan.project.id !== project.id ||
-          plan.project.slug !== project.slug ||
-          publicationRevision !== checkpoint.publishedPlan!.publicationRevision
-        )
-          return yield* new JiraPublicationInvalid({
-            reasons: ["published-archive-plan-conflict"]
-          })
-        return plan.archiveDocument
+  let verifiedArchive = checkpoint.publishedPlan.archive
+  if (!verifiedArchive) {
+    const { plan, publicationRevision } = yield* loadJiraPublicationPlan(
+      orgSlug,
+      checkpoint.publishedPlan.planRef,
+      artifacts
+    )
+    if (
+      plan.migrationId !== migration.id ||
+      plan.project.id !== project.id ||
+      plan.project.slug !== project.slug ||
+      publicationRevision !== checkpoint.publishedPlan.publicationRevision
+    )
+      return yield* new JiraPublicationInvalid({
+        reasons: ["published-archive-plan-conflict"]
       })
+    verifiedArchive = plan.archiveDocument
+  }
   if (
     verifiedArchive.path !== jiraArchivePath(migration.id) ||
     !/^[a-f0-9]{64}$/.test(verifiedArchive.sha256)
@@ -586,10 +584,7 @@ export const jiraMigrationResult = (
     findings: [...(checkpoint.findings ?? []), ...(plan.findings ?? [])]
   } satisfies JiraMigrationResult
 }
-const isHiddenProjectInvalid = (
-  error: unknown
-): error is HiddenProject.HiddenProjectInvalid =>
-  error instanceof HiddenProject.HiddenProjectInvalid
+const isHiddenProjectInvalid = Schema.is(HiddenProject.HiddenProjectInvalid)
 
 const asJiraInvalid = <A, E, R>(
   effect: Effect.Effect<A, E | HiddenProject.HiddenProjectInvalid, R>

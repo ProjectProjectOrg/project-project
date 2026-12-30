@@ -4,7 +4,7 @@ import { expect, it } from "vitest"
 
 import * as Migrations from "./Migrations"
 
-const destination = Schema.decodeUnknownSync(JiraMigrationConfiguration)({
+const destination = Schema.decodeSync(JiraMigrationConfiguration)({
   destination: { name: "Application", slug: "fixture-application", key: "APP" },
   identities: [],
   statuses: [],

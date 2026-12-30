@@ -2,6 +2,12 @@ import { lookup } from "node:dns/promises"
 import { isIP } from "node:net"
 
 import * as Effect from "effect/Effect"
+import * as Schema from "effect/Schema"
+
+class HostLookupFailed extends Schema.TaggedError<HostLookupFailed>()(
+  "HostLookupFailed",
+  {}
+) {}
 
 type Ipv4Range = readonly [base: number, prefix: number]
 
@@ -117,9 +123,10 @@ export const isPublicHost = (url: URL) => {
   if (!host.includes(".") || PRIVATE_HOST_SUFFIX.test(host)) {
     return Effect.succeed(false)
   }
-  return Effect.tryPromise(() =>
-    lookup(host, { all: true, verbatim: true })
-  ).pipe(
+  return Effect.tryPromise({
+    try: () => lookup(host, { all: true, verbatim: true }),
+    catch: () => new HostLookupFailed()
+  }).pipe(
     Effect.map(
       (addresses) =>
         addresses.length > 0 &&

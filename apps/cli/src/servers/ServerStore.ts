@@ -121,13 +121,11 @@ export class ServerStore extends Context.Service<
       const lockPath = `${file}.lock`
 
       const isStale = fs.stat(lockPath).pipe(
-        Effect.flatMap((info) =>
-          Effect.map(Clock.currentTimeMillis, (now) =>
-            Option.match(info.mtime, {
-              onNone: () => false,
-              onSome: (modified) => now - modified.getTime() > STALE_LOCK_MS
-            })
-          )
+        Effect.zipWith(Clock.currentTimeMillis, (info, now) =>
+          Option.match(info.mtime, {
+            onNone: () => false,
+            onSome: (modified) => now - modified.getTime() > STALE_LOCK_MS
+          })
         ),
         Effect.orElseSucceed(() => false)
       )

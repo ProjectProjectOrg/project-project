@@ -60,7 +60,10 @@ const isBlockKey = Schema.is(BlockKey)
 
 const ignoreEditDefinition: EditorBlocks["onEditDefinition"] = () => {}
 
-class NestedBlockError extends Error {}
+class NestedBlockError extends Schema.TaggedError<NestedBlockError>()(
+  "NestedBlockError",
+  { message: Schema.String }
+) {}
 
 export function SectionPage({
   scope,
@@ -177,7 +180,7 @@ function SectionEditor({
     if (containsBlockMarkup(content)) {
       const message = m.templates_error_blocks_not_allowed()
       setMarkupError(message)
-      return Promise.reject(new NestedBlockError(message))
+      return Promise.reject(new NestedBlockError({ message }))
     }
     setMarkupError(null)
     return run(saveBlockTask(scope, key, { content }))

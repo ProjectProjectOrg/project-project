@@ -1,8 +1,8 @@
 import { DEFAULT_TICKET_SORT, type TicketId, type TypeKey } from "@pp/shared"
-import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Atom from "effect/reactivity/Atom"
 import * as Reactivity from "effect/reactivity/Reactivity"
+import * as Schema from "effect/Schema"
 
 import { Keys, projectScope } from "@/api/keys"
 import { viewMutation, type ApiClient } from "@/api/viewMutation"
@@ -15,10 +15,10 @@ const scopeOf = (req: ProjectLibraryRequest) =>
 
 export type MoveTicketsInput = Readonly<{ type: TypeKey | null }>
 
-export class TicketMoveFailed extends Data.TaggedError("TicketMoveFailed")<{
-  moved: number
-  error: unknown
-}> {}
+export class TicketMoveFailed extends Schema.TaggedError<TicketMoveFailed>()(
+  "TicketMoveFailed",
+  { moved: Schema.Finite, error: Schema.Unknown }
+) {}
 
 const moveTicketsOfType = (
   client: ApiClient,

@@ -196,10 +196,9 @@ const make = Effect.gen(function* () {
     return {
       fetch: (branches) =>
         orUser(installation.fetch(branches), userFetch(branches)).pipe(
-          Effect.flatMap((raw) =>
-            raw.refreshStatus === "rate_limited"
-              ? userFetch(branches).pipe(Effect.orElseSucceed(() => raw))
-              : Effect.succeed(raw)
+          Effect.filterOrElse(
+            (raw) => raw.refreshStatus !== "rate_limited",
+            (raw) => userFetch(branches).pipe(Effect.orElseSucceed(() => raw))
           )
         ),
       discover: (branchQuery, knownBranches, reserve) =>

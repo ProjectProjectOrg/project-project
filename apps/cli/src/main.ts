@@ -11,6 +11,7 @@ import * as Exit from "effect/Exit"
 import { FetchHttpClient } from "effect/http"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
+import * as Schema from "effect/Schema"
 
 import { Browser } from "./auth/Browser"
 import { Loopback } from "./auth/Loopback"
@@ -57,10 +58,12 @@ const CliLive = updateNoticeLayer(buildVersion).pipe(
   Layer.provideMerge(ServicesLive)
 )
 
+const isCliFailure = Schema.is(CliFailure)
+
 const alreadyToldToUpgrade = <A>(exit: Exit.Exit<A, unknown>) =>
   Option.exists(
     Exit.findErrorOption(exit),
-    (error) => error instanceof CliFailure && error.code === ExitCode.outdated
+    (error) => isCliFailure(error) && error.code === ExitCode.outdated
   )
 
 const showNotice = (notice: Notice) => {

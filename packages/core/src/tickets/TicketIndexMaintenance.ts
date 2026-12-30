@@ -236,19 +236,19 @@ export const makeTicketIndexReconciler = (deps: TicketIndexReconcilerDeps) => {
         (project) =>
           reconcileProject(project).pipe(
             Effect.map((summary) => [summary]),
-            Effect.catchCause((cause) =>
-              Cause.hasInterrupts(cause)
-                ? Effect.failCause(cause)
-                : Effect.logError(
-                    "ticket index project reconcile failed",
-                    cause
-                  ).pipe(
-                    Effect.annotateLogs({
-                      orgSlug: project.orgSlug,
-                      slug: project.slug
-                    }),
-                    Effect.as([])
-                  )
+            Effect.catchCauseIf(
+              (cause) => !Cause.hasInterrupts(cause),
+              (cause) =>
+                Effect.logError(
+                  "ticket index project reconcile failed",
+                  cause
+                ).pipe(
+                  Effect.annotateLogs({
+                    orgSlug: project.orgSlug,
+                    slug: project.slug
+                  }),
+                  Effect.as([])
+                )
             )
           ),
         { concurrency: 1 }
@@ -310,21 +310,24 @@ const make = Effect.gen(function* () {
         (id) =>
           ticketDocs.read(project.orgSlug, project.slug, id).pipe(
             Effect.map((ticket) => ({ ticket, skipped: false as const })),
-            Effect.catchTag("MalformedTicketDocument", (error) =>
-              Effect.logWarning("Skipping unreadable ticket for ticket index", {
-                orgSlug: project.orgSlug,
-                slug: project.slug,
-                ticketId: id,
-                error
-              }).pipe(Effect.as({ ticket: null, skipped: true as const }))
-            ),
-            Effect.catchTag("NotFound", () =>
-              Effect.logDebug("Skipping vanished ticket for ticket index", {
-                orgSlug: project.orgSlug,
-                slug: project.slug,
-                ticketId: id
-              }).pipe(Effect.as({ ticket: null, skipped: true as const }))
-            )
+            Effect.catchTags({
+              MalformedTicketDocument: (error) =>
+                Effect.logWarning(
+                  "Skipping unreadable ticket for ticket index",
+                  {
+                    orgSlug: project.orgSlug,
+                    slug: project.slug,
+                    ticketId: id,
+                    error
+                  }
+                ).pipe(Effect.as({ ticket: null, skipped: true as const })),
+              NotFound: () =>
+                Effect.logDebug("Skipping vanished ticket for ticket index", {
+                  orgSlug: project.orgSlug,
+                  slug: project.slug,
+                  ticketId: id
+                }).pipe(Effect.as({ ticket: null, skipped: true as const }))
+            })
           ),
         { concurrency: 8 }
       )

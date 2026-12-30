@@ -10,7 +10,6 @@ import {
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner"
 import { sha256Bytes } from "@pp/db/sha256"
 import * as Context from "effect/Context"
-import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"
 import * as Layer from "effect/Layer"
@@ -19,10 +18,10 @@ import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 
-export class S3Unavailable extends Data.TaggedError("S3Unavailable")<{
-  readonly reason: string
-  readonly retryable: boolean
-}> {}
+export class S3Unavailable extends Schema.TaggedError<S3Unavailable>()(
+  "S3Unavailable",
+  { reason: Schema.String, retryable: Schema.Boolean }
+) {}
 
 export const S3Endpoint = Schema.URLFromString.pipe(
   Schema.check(
@@ -150,13 +149,13 @@ const clientFor = (connection: S3Connection) =>
 
 const S3Failure = Schema.Struct({
   name: Schema.optional(Schema.String).pipe(
-    Schema.catchDecoding(() => Effect.succeed(Option.none()))
+    Schema.catchDecoding(() => Effect.succeedNone)
   ),
   $metadata: Schema.optional(
     Schema.Struct({
       httpStatusCode: Schema.optional(Schema.Finite)
     })
-  ).pipe(Schema.catchDecoding(() => Effect.succeed(Option.none())))
+  ).pipe(Schema.catchDecoding(() => Effect.succeedNone))
 })
 
 const decodeS3Failure = Schema.decodeUnknownOption(S3Failure)

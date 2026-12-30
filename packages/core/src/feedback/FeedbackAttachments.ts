@@ -53,7 +53,7 @@ const makeFeedbackAttachments = Effect.gen(function* () {
   const available = (orgSlug: string) =>
     orgStorage.requireConnection(orgSlug).pipe(
       Effect.as(true),
-      Effect.catch(() => Effect.succeed(false))
+      Effect.orElseSucceed(() => false)
     )
 
   const upload = Effect.fn("FeedbackAttachments.upload")(function* (

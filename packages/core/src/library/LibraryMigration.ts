@@ -5,11 +5,11 @@ import { LEGACY_NO_TYPE } from "@pp/shared"
 import { and, asc, eq, sql } from "drizzle-orm"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
-import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
 import * as Predicate from "effect/Predicate"
+import * as Schema from "effect/Schema"
 
 import {
   type Frontmatter,
@@ -70,9 +70,10 @@ export class LibraryMigration extends Context.Service<
   }>
 >()("@pp/core/library/LibraryMigration") {}
 
-class OrgLibraryUnreadable extends Data.TaggedError("OrgLibraryUnreadable")<
-  Readonly<{ cause: unknown }>
-> {}
+class OrgLibraryUnreadable extends Schema.TaggedError<OrgLibraryUnreadable>()(
+  "OrgLibraryUnreadable",
+  { cause: Schema.Unknown }
+) {}
 
 type LegacyFrontmatter = Readonly<{
   data: Frontmatter

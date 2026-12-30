@@ -23,7 +23,6 @@ import {
   type NotFound
 } from "@pp/shared"
 import * as Context from "effect/Context"
-import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -340,16 +339,17 @@ export const TicketFrontmatter = TicketFrontmatterOnDisk.pipe(
 )
 export type TicketFrontmatter = typeof TicketFrontmatter.Type
 
-export class MalformedTicketDocument extends Data.TaggedError(
-  "MalformedTicketDocument"
-)<{
-  readonly orgSlug: string
-  readonly slug: string
-  readonly ticketId: string
-  readonly path: string
-  readonly reason: string
-  readonly cause: unknown
-}> {}
+export class MalformedTicketDocument extends Schema.TaggedError<MalformedTicketDocument>()(
+  "MalformedTicketDocument",
+  {
+    orgSlug: Schema.String,
+    slug: Schema.String,
+    ticketId: Schema.String,
+    path: Schema.String,
+    reason: Schema.String,
+    cause: Schema.Unknown
+  }
+) {}
 
 export interface TicketDocument extends TicketFrontmatter {
   readonly body: string
@@ -695,9 +695,7 @@ const make = Effect.gen(function* () {
             Effect.provideService(
               ActivityActor,
               ActivityActor.user(document.createdBy)
-            )
-          )
-          .pipe(
+            ),
             Effect.andThen(Effect.sync(() => options.onSaved?.(document))),
             Effect.andThen(publish(project, null, document)),
             Effect.uninterruptible

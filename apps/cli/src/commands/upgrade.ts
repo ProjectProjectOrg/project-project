@@ -42,12 +42,12 @@ const latestNightly = Effect.gen(function* () {
   }
   return found.tag_name
 }).pipe(
-  Effect.catchTag("HttpClientError", () =>
-    Effect.fail(unreachable("Couldn't reach GitHub to find the nightly."))
-  ),
-  Effect.catchTag("SchemaError", () =>
-    Effect.fail(unreachable("GitHub sent an unexpected list of releases."))
-  )
+  Effect.catchTags({
+    HttpClientError: () =>
+      Effect.fail(unreachable("Couldn't reach GitHub to find the nightly.")),
+    SchemaError: () =>
+      Effect.fail(unreachable("GitHub sent an unexpected list of releases."))
+  })
 )
 
 export const upgradeCommand = Command.make(

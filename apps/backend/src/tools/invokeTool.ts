@@ -1,5 +1,4 @@
 import { ToolFailure, type ToolName, Tools } from "@pp/shared"
-import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
@@ -8,9 +7,10 @@ import * as Stream from "effect/Stream"
 
 const encodeFailure = Schema.encodeEffect(ToolFailure)
 
-export class ToolInputInvalid extends Data.TaggedError("ToolInputInvalid")<
-  Readonly<{ message: string }>
-> {}
+export class ToolInputInvalid extends Schema.TaggedError<ToolInputInvalid>()(
+  "ToolInputInvalid",
+  { message: Schema.String }
+) {}
 
 export type ToolkitHandlers = Effect.Success<typeof Tools>
 

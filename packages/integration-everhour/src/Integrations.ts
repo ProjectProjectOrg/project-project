@@ -42,6 +42,7 @@ import * as Effect from "effect/Effect"
 import * as Base64Url from "effect/encoding/Base64Url"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
+import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Schedule from "effect/Schedule"
 import * as Schema from "effect/Schema"
@@ -566,9 +567,7 @@ const make = Effect.gen(function* () {
               })
               .pipe(Effect.orDie)
             return yield* activeLink(project.projectId).pipe(
-              Effect.flatMap((row) =>
-                row ? Effect.succeed(row) : Effect.fail(new NotFound())
-              )
+              Effect.filterOrFail(Predicate.isNotNull, () => new NotFound())
             )
           })
         )
@@ -781,14 +780,14 @@ const make = Effect.gen(function* () {
       yield* everhour
         .getProject(apiKey, link.everhourProjectId)
         .pipe(
-          Effect.catch((error) =>
+          Effect.tapError((error) =>
             recordProjectSync(
               link.linkId,
               "broken",
               userId,
               "error",
               error.message
-            ).pipe(Effect.andThen(Effect.fail(error)))
+            )
           )
         )
       if (link.everhourProjectName !== name) {
@@ -1096,15 +1095,12 @@ const make = Effect.gen(function* () {
       const link = yield* activeLink(projectId)
       if (!link) return yield* runFullSync(orgSlug, userId, slug)
       const claim = yield* claimSync(link.linkId).pipe(
-        Effect.flatMap((claimed) =>
-          claimed === null
-            ? Effect.fail(
-                new EverhourError({
-                  message:
-                    "Another Everhour sync for this project is still running"
-                })
-              )
-            : Effect.succeed(claimed)
+        Effect.filterOrFail(
+          Predicate.isNotNull,
+          () =>
+            new EverhourError({
+              message: "Another Everhour sync for this project is still running"
+            })
         ),
         Effect.retry({ schedule: Schedule.spaced("1 second"), times: 30 })
       )
@@ -1229,7 +1225,7 @@ const make = Effect.gen(function* () {
                 )
               })
             ),
-            Effect.catch(() => Effect.void)
+            Effect.ignore
           )
         )
       )

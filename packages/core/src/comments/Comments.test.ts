@@ -931,7 +931,7 @@ describe.skipIf(!databaseUrl)("comment persistence", () => {
   )
 })
 
-const moderatedComment = Schema.decodeUnknownSync(CommentId)("c_moderation")
+const moderatedComment = decodeCommentIdSync("c_moderation")
 
 const authoredBy = (authorId: string) =>
   databaseLayer(({ sql }) =>

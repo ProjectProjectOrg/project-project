@@ -1,16 +1,14 @@
 import * as Cause from "effect/Cause"
-import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
+import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import { createTarPacker } from "modern-tar"
 
 export type TarEntry = Readonly<{ name: string; bytes: Uint8Array }>
 
-export class TarGzError extends Data.TaggedError("TarGzError")<
-  Readonly<{
-    cause: unknown
-  }>
-> {}
+export class TarGzError extends Schema.TaggedError<TarGzError>()("TarGzError", {
+  cause: Schema.Unknown
+}) {}
 
 const writeEntry = async (
   writable: WritableStream<Uint8Array>,

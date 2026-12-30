@@ -114,7 +114,7 @@ export type TicketPageSource = TicketListSource | typeof TicketParentSource.Type
 const TicketActions = {
   focusBody: Schema.optional(Schema.Literal("1")),
   splitInto: Schema.optional(Schema.ArrayEnsure(TicketId)).pipe(
-    Schema.catchDecoding(() => Effect.succeed(Option.some(undefined)))
+    Schema.catchDecoding(() => Effect.succeedSome(undefined))
   )
 }
 
@@ -125,7 +125,7 @@ export const TicketDetailSearch = Schema.Union([
   Schema.Struct({
     ...TicketActions,
     from: Schema.optional(Schema.Undefined).pipe(
-      Schema.catchDecoding(() => Effect.succeed(Option.some(undefined)))
+      Schema.catchDecoding(() => Effect.succeedSome(undefined))
     )
   })
 ])

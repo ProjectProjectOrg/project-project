@@ -28,7 +28,7 @@ const comment = (id: string, author: string, body: string) =>
   }) satisfies CommentBlock
 
 const base: SubscriptionSource = {
-  id: Schema.decodeUnknownSync(TicketId)("T-1"),
+  id: Schema.decodeSync(TicketId)("T-1"),
   createdBy: "creator",
   assignees: [],
   body: "",

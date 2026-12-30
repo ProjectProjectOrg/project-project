@@ -9,6 +9,7 @@ import type { SaveStatus } from "@pp/ui/editor/save-queue"
 import type * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as Atom from "effect/reactivity/Atom"
 import type * as Registry from "effect/reactivity/AtomRegistry"
+import * as Schema from "effect/Schema"
 import { useCallback, useContext, useRef, useState } from "react"
 
 import { fireMutation } from "@/api/viewMutation"
@@ -32,7 +33,10 @@ export const runLibraryMutation = <A, E extends Readonly<{ _tag: string }>, I>(
     mutationErrorText(result)
   )
 
-export class LibrarySaveError extends Error {}
+export class LibrarySaveError extends Schema.TaggedError<LibrarySaveError>()(
+  "LibrarySaveError",
+  { message: Schema.String }
+) {}
 
 export type LibrarySave = Readonly<{
   status: SaveStatus
@@ -59,7 +63,7 @@ export function useLibrarySave() {
         setError(failure)
         if (failure !== null) {
           setStatus("dirty")
-          throw new LibrarySaveError(failure)
+          throw new LibrarySaveError({ message: failure })
         }
         if (pendingRef.current === 0) setStatus("saved")
       })

@@ -831,8 +831,7 @@ const make = Effect.gen(function* () {
           eq(ticketIndex.ticketId, anchorId)
         )
       )
-      .limit(1)
-      .pipe(Effect.orDie))[0]
+      .limit(1))[0]
     if (anchor === undefined) return null
     const neighbor = (yield* db
       .select({ rank: ticketIndex.rank })
@@ -847,15 +846,14 @@ const make = Effect.gen(function* () {
         )
       )
       .orderBy(side === "after" ? asc(rankCollated) : desc(rankCollated))
-      .limit(1)
-      .pipe(Effect.orDie))[0]
+      .limit(1))[0]
     const anchorRank = TicketRank.make(anchor.rank)
     const neighborRank =
       neighbor === undefined ? null : TicketRank.make(neighbor.rank)
     return side === "after"
       ? { lower: anchorRank, upper: neighborRank }
       : { lower: neighborRank, upper: anchorRank }
-  })
+  }, Effect.orDie)
 
   const orderKeyFor = Effect.fn("TicketIndex.orderKeyFor")(function* (
     project: TicketProject,
@@ -1009,7 +1007,6 @@ const make = Effect.gen(function* () {
           inArray(projectIndex.slug, slugs)
         )
       )
-      .pipe(Effect.orDie)
     const slugById = new Map(projectRows.map((row) => [row.id, row.slug]))
     const inProjects = projectRows.map((row) =>
       and(
@@ -1035,7 +1032,6 @@ const make = Effect.gen(function* () {
           or(...inProjects, arrayOverlaps(ticketIndex.movedFrom, keys))
         )
       )
-      .pipe(Effect.orDie)
     const known = new Set(
       rows.flatMap((row) => {
         const slug = slugById.get(row.projectId)
@@ -1050,7 +1046,7 @@ const make = Effect.gen(function* () {
         known.has(keyOf(target)) ? [target.mentionId] : []
       )
     )
-  })
+  }, Effect.orDie)
 
   const movedTo = Effect.fn("TicketIndex.movedTo")(function* (
     project: TicketProject,

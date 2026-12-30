@@ -36,7 +36,7 @@ if (databaseUrl) {
 }
 
 const withClient = <A>(use: (client: Client) => Promise<A>) =>
-  Effect.tryPromise(async () => {
+  Effect.promise(async () => {
     const client = new Client({ connectionString: databaseUrl })
     await client.connect()
     try {
@@ -44,7 +44,7 @@ const withClient = <A>(use: (client: Client) => Promise<A>) =>
     } finally {
       await client.end()
     }
-  }).pipe(Effect.orDie)
+  })
 
 const TestLayer = Layer.unwrap(
   Effect.gen(function* () {

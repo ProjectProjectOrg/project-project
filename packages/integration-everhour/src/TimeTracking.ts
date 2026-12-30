@@ -315,14 +315,12 @@ const make = Effect.gen(function* () {
     timer?: Omit<AttributionContext, "projectIntegrationLinkId" | "ticketId">
   ) =>
     Effect.gen(function* () {
-      const known = yield* db.query.everhourTimeAttribution
-        .findMany({
-          where: {
-            projectIntegrationLinkId,
-            everhourTimeId: record.id
-          }
-        })
-        .pipe(Effect.orDie)
+      const known = yield* db.query.everhourTimeAttribution.findMany({
+        where: {
+          projectIntegrationLinkId,
+          everhourTimeId: record.id
+        }
+      })
       const template = known[0] ?? timer
       if (!template) return
       if (record.seconds === 0) {
@@ -337,7 +335,6 @@ const make = Effect.gen(function* () {
               eq(everhourTimeAttribution.everhourTimeId, record.id)
             )
           )
-          .pipe(Effect.orDie)
         return
       }
       const knownIds = new Set(known.map((row) => row.everhourEntryId))
@@ -362,8 +359,7 @@ const make = Effect.gen(function* () {
           }))
         )
         .onConflictDoNothing()
-        .pipe(Effect.orDie)
-    })
+    }).pipe(Effect.orDie)
 
   const clearActiveTimer = (everhourUserId: string) =>
     db

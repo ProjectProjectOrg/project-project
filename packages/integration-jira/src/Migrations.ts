@@ -502,18 +502,20 @@ const make = (
         })
         return undefined
       },
-      Effect.catchTag("JiraMigrationChanged", () =>
-        Effect.fail(new JiraMigrationRejected({ kind: "discard_not_allowed" }))
-      ),
-      Effect.catchTag("JiraError", (error) =>
-        Effect.logError("Jira migration cleanup submission failed", {
-          reason: error.reason
-        }).pipe(
-          Effect.andThen(
-            Effect.fail(new JiraMigrationRejected({ kind: "cleanup_failed" }))
+      Effect.catchTags({
+        JiraMigrationChanged: () =>
+          Effect.fail(
+            new JiraMigrationRejected({ kind: "discard_not_allowed" })
+          ),
+        JiraError: (error) =>
+          Effect.logError("Jira migration cleanup submission failed", {
+            reason: error.reason
+          }).pipe(
+            Effect.andThen(
+              Effect.fail(new JiraMigrationRejected({ kind: "cleanup_failed" }))
+            )
           )
-        )
-      )
+      })
     )
     const prepareRescan = Effect.fn("JiraMigrations.prepareRescan")(function* (
       row: MigrationProjection.JiraMigrationRow

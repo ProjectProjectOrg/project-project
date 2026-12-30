@@ -26,10 +26,9 @@ const originArgument = (name: string, description: string) =>
   Argument.String(name).pipe(Argument.withDescription(description))
 
 const requireOrigin = (address: string) =>
-  Option.match(originOf(address), {
-    onNone: () => Effect.fail(usage(`"${address}" isn't a valid address.`)),
-    onSome: Effect.succeed
-  })
+  Effect.fromOption(originOf(address), () =>
+    usage(`"${address}" isn't a valid address.`)
+  )
 
 const printSignedIn = (lines: ReadonlyArray<string>, terminal: Terminal) =>
   terminal.fancy

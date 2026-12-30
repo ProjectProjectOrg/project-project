@@ -2,7 +2,9 @@ import { it } from "@effect/vitest"
 import { GitHubError } from "@pp/shared"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as Scope from "effect/Scope"
 import { afterEach, describe, expect, vi } from "vitest"
 
 import { appAuth, fetchWithTimeout } from "./appAuth"
@@ -26,10 +28,12 @@ describe("appAuth", () => {
     "aborts OAuth token exchange at the shared GitHub request deadline",
     () =>
       Effect.gen(function* () {
-        const timeout = new AbortController()
+        const deadline = yield* Scope.make()
         const timeoutSpy = vi
           .spyOn(AbortSignal, "timeout")
-          .mockReturnValue(timeout.signal)
+          .mockReturnValue(
+            yield* Effect.abortSignal.pipe(Scope.provide(deadline))
+          )
         let signal: AbortSignal | undefined
         const fetchMock = Object.assign(
           vi.fn((_input: string | URL | Request, init?: RequestInit) => {
@@ -57,7 +61,7 @@ describe("appAuth", () => {
         yield* Effect.promise(() =>
           vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
         )
-        timeout.abort()
+        yield* Scope.close(deadline, Exit.void)
 
         yield* Effect.promise(() =>
           expect(exchange).rejects.toMatchObject({

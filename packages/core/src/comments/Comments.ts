@@ -24,7 +24,6 @@ import {
 import { eq, inArray } from "drizzle-orm"
 import * as Context from "effect/Context"
 import { SecureRandom } from "effect/crypto"
-import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -48,11 +47,10 @@ import {
   validateCommentBody
 } from "./comments-region"
 
-export class InvalidCommentAuthor extends Data.TaggedError(
-  "InvalidCommentAuthor"
-)<{
-  readonly reason: string
-}> {}
+export class InvalidCommentAuthor extends Schema.TaggedError<InvalidCommentAuthor>()(
+  "InvalidCommentAuthor",
+  { reason: Schema.String }
+) {}
 
 export const HistoricalCommentAuthor = Schema.Union([
   Schema.Struct({

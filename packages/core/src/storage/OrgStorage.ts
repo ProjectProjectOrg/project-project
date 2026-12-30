@@ -303,7 +303,6 @@ const make = Effect.gen(function* () {
             .from(organization)
             .where(eq(organization.id, org.organizationId))
             .for("update")
-            .pipe(Effect.orDie)
           yield* db
             .update(organizationIntegration)
             .set({
@@ -318,7 +317,6 @@ const make = Effect.gen(function* () {
                 inArray(organizationIntegration.status, ["active", "broken"])
               )
             )
-            .pipe(Effect.orDie)
 
           const [created] = yield* db
             .insert(organizationIntegration)
@@ -331,24 +329,20 @@ const make = Effect.gen(function* () {
               lastCheckStatus: "ok"
             })
             .returning()
-            .pipe(Effect.orDie)
 
-          yield* db
-            .insert(organizationS3Integration)
-            .values({
-              organizationIntegrationId: created.id,
-              endpoint: input.endpoint,
-              bucket: input.bucket,
-              region: input.region,
-              keyPrefix: input.keyPrefix,
-              forcePathStyle: input.forcePathStyle,
-              accessKeyId: input.accessKeyId,
-              encryptedSecretKey: sealed.ciphertext,
-              secretKeyNonce: sealed.nonce,
-              secretKeyTag: sealed.tag
-            })
-            .pipe(Effect.orDie)
-        })
+          yield* db.insert(organizationS3Integration).values({
+            organizationIntegrationId: created.id,
+            endpoint: input.endpoint,
+            bucket: input.bucket,
+            region: input.region,
+            keyPrefix: input.keyPrefix,
+            forcePathStyle: input.forcePathStyle,
+            accessKeyId: input.accessKeyId,
+            encryptedSecretKey: sealed.ciphertext,
+            secretKeyNonce: sealed.nonce,
+            secretKeyTag: sealed.tag
+          })
+        }).pipe(Effect.orDie)
       )
       .pipe(Effect.catchTag("SqlError", Effect.die))
     yield* forgetConnection(org.orgSlug)

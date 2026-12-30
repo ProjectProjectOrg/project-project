@@ -174,52 +174,46 @@ export class JiraClient extends Context.Service<
       currentUser: (
         userId: string,
         cloudId: string
-      ) => Effect.Effect<JiraSnapshot<typeof JiraUser.Type>, JiraCallError>
+      ) => Effect.Effect<JiraSnapshot<JiraUser>, JiraCallError>
       project: (
         userId: string,
         cloudId: string,
         projectIdOrKey: string
-      ) => Effect.Effect<JiraSnapshot<typeof JiraProject.Type>, JiraCallError>
+      ) => Effect.Effect<JiraSnapshot<JiraProject>, JiraCallError>
       projectStatuses: (
         userId: string,
         cloudId: string,
         projectIdOrKey: string
       ) => Effect.Effect<
-        JiraSnapshot<ReadonlyArray<typeof JiraIssueTypeStatuses.Type>>,
+        JiraSnapshot<ReadonlyArray<JiraIssueTypeStatuses>>,
         JiraCallError
       >
       fields: (
         userId: string,
         cloudId: string
-      ) => Effect.Effect<
-        JiraSnapshot<ReadonlyArray<typeof JiraField.Type>>,
-        JiraCallError
-      >
+      ) => Effect.Effect<JiraSnapshot<ReadonlyArray<JiraField>>, JiraCallError>
       priorities: (
         userId: string,
         cloudId: string
       ) => Effect.Effect<
-        JiraSnapshot<ReadonlyArray<typeof JiraPriority.Type>>,
+        JiraSnapshot<ReadonlyArray<JiraPriority>>,
         JiraCallError
       >
       watchers: (
         userId: string,
         cloudId: string,
         issueIdOrKey: string
-      ) => Effect.Effect<JiraSnapshot<typeof JiraWatchers.Type>, JiraCallError>
+      ) => Effect.Effect<JiraSnapshot<JiraWatchers>, JiraCallError>
       votes: (
         userId: string,
         cloudId: string,
         issueIdOrKey: string
-      ) => Effect.Effect<JiraSnapshot<typeof JiraVotes.Type>, JiraCallError>
+      ) => Effect.Effect<JiraSnapshot<JiraVotes>, JiraCallError>
       boardConfiguration: (
         userId: string,
         cloudId: string,
         boardId: number
-      ) => Effect.Effect<
-        JiraSnapshot<typeof JiraBoardConfiguration.Type>,
-        JiraCallError
-      >
+      ) => Effect.Effect<JiraSnapshot<JiraBoardConfiguration>, JiraCallError>
     }>
 
     searchIssuesPage: (

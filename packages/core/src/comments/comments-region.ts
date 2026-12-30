@@ -40,25 +40,25 @@ export type CommentBlockAuthor =
 const CommentBlockDate = Schema.Union([Schema.DateFromString, Schema.Date])
 
 const EditedAt = Schema.NullOr(CommentBlockDate).pipe(
-  Schema.catchDecoding(() => Effect.succeed(Option.some(null))),
+  Schema.catchDecoding(() => Effect.succeedSome(null)),
   Schema.withDecodingDefaultTypeKey(Effect.succeed(null))
 )
 const ReplyTo = Schema.NullOr(
   Schema.String.pipe(Schema.check(Schema.isPattern(/^c_[A-Za-z0-9_-]+$/u)))
 ).pipe(
-  Schema.catchDecoding(() => Effect.succeed(Option.some(null))),
+  Schema.catchDecoding(() => Effect.succeedSome(null)),
   Schema.withDecodingDefaultTypeKey(Effect.succeed(null))
 )
 const ResolvedBy = Schema.NullOr(Schema.NonEmptyString).pipe(
-  Schema.catchDecoding(() => Effect.succeed(Option.some(null))),
+  Schema.catchDecoding(() => Effect.succeedSome(null)),
   Schema.withDecodingDefaultTypeKey(Effect.succeed(null))
 )
 const ResolvedAt = Schema.NullOr(CommentBlockDate).pipe(
-  Schema.catchDecoding(() => Effect.succeed(Option.some(null))),
+  Schema.catchDecoding(() => Effect.succeedSome(null)),
   Schema.withDecodingDefaultTypeKey(Effect.succeed(null))
 )
 const Tickets = Schema.Array(Schema.NonEmptyString).pipe(
-  Schema.catchDecoding(() => Effect.succeed(Option.some([]))),
+  Schema.catchDecoding(() => Effect.succeedSome([])),
   Schema.withDecodingDefaultTypeKey(Effect.succeed([]))
 )
 const UserBlockAuthor = Schema.Struct({

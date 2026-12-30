@@ -425,10 +425,10 @@ const make = Effect.gen(function* () {
         )
         .pipe(
           Effect.asVoid,
-          Effect.catchTag("NotFound", () => Effect.void),
-          Effect.catchTag("MalformedTicketDocument", () =>
-            Effect.fail(new NotFound())
-          )
+          Effect.catchTags({
+            NotFound: () => Effect.void,
+            MalformedTicketDocument: () => Effect.fail(new NotFound())
+          })
         )
     return Effect.forEach(
       ticketIds,

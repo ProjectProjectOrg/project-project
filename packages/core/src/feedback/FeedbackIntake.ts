@@ -81,7 +81,6 @@ const make = Effect.gen(function* () {
       .values({ reportId })
       .onConflictDoNothing()
       .returning({ reportId: feedbackReceipt.reportId })
-      .pipe(Effect.orDie)
     if (inserted.length > 0) return Option.none<Receipt>()
     const [existing] = yield* db
       .select({
@@ -92,9 +91,8 @@ const make = Effect.gen(function* () {
       .from(feedbackReceipt)
       .where(eq(feedbackReceipt.reportId, reportId))
       .limit(1)
-      .pipe(Effect.orDie)
     return Option.fromNullishOr(existing)
-  })
+  }, Effect.orDie)
 
   const releaseReceipt = (reportId: string) =>
     db

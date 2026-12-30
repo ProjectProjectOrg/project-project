@@ -579,14 +579,12 @@ const make = Effect.gen(function* () {
         Effect.catchTags({
           BranchExists: () =>
             findExisting.pipe(
-              Effect.flatMap((existing) =>
-                existing
-                  ? Effect.succeed(existing)
-                  : Effect.fail(
-                      new GitHubError({
-                        message: "PR already exists for this branch"
-                      })
-                    )
+              Effect.filterOrFail(
+                Predicate.isNotNull,
+                () =>
+                  new GitHubError({
+                    message: "PR already exists for this branch"
+                  })
               )
             )
         }),

@@ -7,7 +7,6 @@ import {
 import * as Config from "effect/Config"
 import * as Context from "effect/Context"
 import { SecureRandom } from "effect/crypto"
-import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
@@ -29,14 +28,20 @@ import {
   ticketFileBody
 } from "./fileContent"
 
-export class MarkdownError extends Data.TaggedError("MarkdownError")<{
-  readonly cause: unknown
-  readonly message: string
-}> {}
+export class MarkdownError extends Schema.TaggedError<MarkdownError>()(
+  "MarkdownError",
+  { cause: Schema.Unknown, message: Schema.String }
+) {}
 
-export class TicketIdTaken extends Data.TaggedError("TicketIdTaken")<{}> {}
+export class TicketIdTaken extends Schema.TaggedError<TicketIdTaken>()(
+  "TicketIdTaken",
+  {}
+) {}
 
-export class GroupIdTaken extends Data.TaggedError("GroupIdTaken")<{}> {}
+export class GroupIdTaken extends Schema.TaggedError<GroupIdTaken>()(
+  "GroupIdTaken",
+  {}
+) {}
 
 export type ParsedMarkdown = Readonly<{
   data: Frontmatter
@@ -640,23 +645,13 @@ const make = Effect.gen(function* () {
     const file = ticketFilePath(orgSlug, slug, id)
     const temporary = yield* ticketTemporaryFile(file)
     yield* Effect.gen(function* () {
-      yield* fs
-        .writeFileString(temporary, content, { flag: "wx" })
-        .pipe(
-          Effect.mapError(
-            (cause) =>
-              new MarkdownError({ cause, message: `write failed: ${file}` })
-          )
-        )
-      yield* fs
-        .rename(temporary, file)
-        .pipe(
-          Effect.mapError(
-            (cause) =>
-              new MarkdownError({ cause, message: `write failed: ${file}` })
-          )
-        )
+      yield* fs.writeFileString(temporary, content, { flag: "wx" })
+      yield* fs.rename(temporary, file)
     }).pipe(
+      Effect.mapError(
+        (cause) =>
+          new MarkdownError({ cause, message: `write failed: ${file}` })
+      ),
       Effect.ensuring(fs.remove(temporary, { force: true }).pipe(Effect.ignore))
     )
   })
@@ -1082,11 +1077,10 @@ const make = Effect.gen(function* () {
       .pipe(Effect.mapError(failed))
     const temporary = yield* ticketTemporaryFile(file)
     yield* Effect.gen(function* () {
-      yield* fs
-        .writeFileString(temporary, content, { flag: "wx" })
-        .pipe(Effect.mapError(failed))
-      yield* fs.rename(temporary, file).pipe(Effect.mapError(failed))
+      yield* fs.writeFileString(temporary, content, { flag: "wx" })
+      yield* fs.rename(temporary, file)
     }).pipe(
+      Effect.mapError(failed),
       Effect.ensuring(
         fs.remove(temporary, { force: true }).pipe(Effect.ignore)
       ),
@@ -1127,11 +1121,10 @@ const make = Effect.gen(function* () {
         .pipe(Effect.mapError(failed))
       const temporary = yield* ticketTemporaryFile(file)
       yield* Effect.gen(function* () {
-        yield* fs
-          .writeFileString(temporary, content, { flag: "wx" })
-          .pipe(Effect.mapError(failed))
-        yield* fs.rename(temporary, file).pipe(Effect.mapError(failed))
+        yield* fs.writeFileString(temporary, content, { flag: "wx" })
+        yield* fs.rename(temporary, file)
       }).pipe(
+        Effect.mapError(failed),
         Effect.ensuring(
           fs.remove(temporary, { force: true }).pipe(Effect.ignore)
         )

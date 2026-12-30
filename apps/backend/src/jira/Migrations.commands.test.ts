@@ -79,7 +79,7 @@ const readyPublication = {
     unresolvedReferenceCount: 0 as const
   }
 }
-const configuration = Schema.decodeUnknownSync(JiraMigrationConfiguration)({
+const configuration = Schema.decodeSync(JiraMigrationConfiguration)({
   destination: { name: "Application", slug: "application", key: "APP" },
   identities: [],
   statuses: [],
@@ -106,7 +106,7 @@ const scan = {
     byteSize: 10,
     contentType: "application/json"
   },
-  requirements: Schema.decodeUnknownSync(JiraMigrationRequirements)({
+  requirements: Schema.decodeSync(JiraMigrationRequirements)({
     destination: {
       suggestedName: "Application",
       suggestedSlug: "application",
@@ -1621,17 +1621,18 @@ describe.skipIf(!databaseUrl)("atomic Jira durable commands", () => {
             expect((yield* p.owned(owner, created.id)).status).toBe("scanning")
             yield* Deferred.succeed(finishFailure, undefined)
             yield* Deferred.await(completed).pipe(
-              Effect.timeout("5 seconds"),
-              Effect.catchTag("TimeoutError", () =>
-                Effect.gen(function* () {
-                  const state = yield* JiraMigrationWorkflow.poll(created.id)
-                  return yield* Effect.die({
-                    reason: "Early retry did not continue",
-                    state,
-                    trace
+              Effect.timeoutOrElse({
+                duration: "5 seconds",
+                orElse: () =>
+                  Effect.gen(function* () {
+                    const state = yield* JiraMigrationWorkflow.poll(created.id)
+                    return yield* Effect.die({
+                      reason: "Early retry did not continue",
+                      state,
+                      trace
+                    })
                   })
-                })
-              )
+              })
             )
             expect((yield* p.owned(owner, created.id)).status).toBe(
               "needs_configuration"
@@ -1792,20 +1793,21 @@ describe.skipIf(!databaseUrl)("atomic Jira durable commands", () => {
                 }
               })
               yield* Deferred.await(retried).pipe(
-                Effect.timeout("5 seconds"),
-                Effect.catchTag("TimeoutError", () =>
-                  Effect.gen(function* () {
-                    const state = yield* JiraMigrationWorkflow.poll(
-                      failed.workflowExecutionId!
-                    )
-                    const row = yield* p.owned(owner, created.id)
-                    return yield* Effect.die({
-                      reason: "Retry gate did not release",
-                      state,
-                      checkpoint: row.checkpoint
+                Effect.timeoutOrElse({
+                  duration: "5 seconds",
+                  orElse: () =>
+                    Effect.gen(function* () {
+                      const state = yield* JiraMigrationWorkflow.poll(
+                        failed.workflowExecutionId!
+                      )
+                      const row = yield* p.owned(owner, created.id)
+                      return yield* Effect.die({
+                        reason: "Retry gate did not release",
+                        state,
+                        checkpoint: row.checkpoint
+                      })
                     })
-                  })
-                )
+                })
               )
             } else {
               yield* Deferred.succeed(allowCleanup, undefined)

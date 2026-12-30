@@ -1,6 +1,5 @@
 import type { StorageConfigMissing, StorageNotConnected } from "@pp/shared"
 import * as Context from "effect/Context"
-import * as Data from "effect/Data"
 import type * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 export const JiraArtifactRef = Schema.Struct({
@@ -19,19 +18,21 @@ export type JiraArtifactCoordinates = Readonly<{
   identity: string
 }>
 
-export class JiraArtifactError extends Data.TaggedError("JiraArtifactError")<
-  Readonly<{
-    key: string
-    reason:
-      | "invalid_json"
-      | "invalid_storage_key"
-      | "missing"
-      | "schema"
-      | "sha256"
-      | "size"
-      | "write_intent"
-  }>
-> {}
+export class JiraArtifactError extends Schema.TaggedError<JiraArtifactError>()(
+  "JiraArtifactError",
+  {
+    key: Schema.String,
+    reason: Schema.Literals([
+      "invalid_json",
+      "invalid_storage_key",
+      "missing",
+      "schema",
+      "sha256",
+      "size",
+      "write_intent"
+    ])
+  }
+) {}
 
 export type JiraMigrationArtifactError =
   | JiraArtifactStorageError

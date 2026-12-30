@@ -1,6 +1,6 @@
 import type { ToolError } from "@pp/shared"
-import * as Data from "effect/Data"
 import * as Runtime from "effect/Runtime"
+import * as Schema from "effect/Schema"
 
 export const ExitCode = {
   failure: 1,
@@ -17,9 +17,10 @@ export const ExitCode = {
 
 export type ExitCode = (typeof ExitCode)[keyof typeof ExitCode]
 
-export class CliFailure extends Data.TaggedError("CliFailure")<
-  Readonly<{ message: string; code: ExitCode }>
-> {
+export class CliFailure extends Schema.TaggedError<CliFailure>()("CliFailure", {
+  message: Schema.String,
+  code: Schema.Enum(ExitCode)
+}) {
   get [Runtime.errorExitCode]() {
     return this.code
   }

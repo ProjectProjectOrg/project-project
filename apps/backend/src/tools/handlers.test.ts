@@ -736,7 +736,7 @@ const hiddenType = {
   hidden: true
 }
 
-const fakeLibrary = Schema.decodeUnknownSync(LibrarySchema)({
+const fakeLibrary = Schema.decodeSync(LibrarySchema)({
   blocks: [acceptanceCriteriaBlock, hiddenBlock],
   types: [bugType, hiddenType],
   canEdit: true
@@ -938,21 +938,19 @@ describe("MCP handlers → write tools", () => {
       forgetWrites()
       const registered = register(yield* Effect.context<HandlerServices>())
       const cb = registered.get("update_ticket")!
-      yield* Effect.gen(function* () {
-        const result = yield* withFakeUser(() =>
-          cb({
-            orgSlug: "acme",
-            projectSlug: "demo",
-            id: "T-1",
-            tags: []
-          })
-        )
+      const result = yield* withFakeUser(() =>
+        cb({
+          orgSlug: "acme",
+          projectSlug: "demo",
+          id: "T-1",
+          tags: []
+        })
+      )
 
-        expect(result.isError).toBeUndefined()
-        const payload = parseJson(result.content[0].text)
-        expect(payload.tags).toEqual([])
-        expect(captured.update).toEqual({ tags: [] })
-      })
+      expect(result.isError).toBeUndefined()
+      const payload = parseJson(result.content[0].text)
+      expect(payload.tags).toEqual([])
+      expect(captured.update).toEqual({ tags: [] })
     }).pipe(Effect.provide(WriteTestLayer))
   )
 
@@ -963,20 +961,18 @@ describe("MCP handlers → write tools", () => {
         forgetWrites()
         const registered = register(yield* Effect.context<HandlerServices>())
         const cb = registered.get("create_ticket")!
-        yield* Effect.gen(function* () {
-          const result = yield* withFakeUser(() =>
-            cb({
-              orgSlug: "acme",
-              projectSlug: "demo",
-              title: "bad markup",
-              body: '<block type="Not Kebab">\n\nstuff\n\n</block>'
-            })
-          )
+        const result = yield* withFakeUser(() =>
+          cb({
+            orgSlug: "acme",
+            projectSlug: "demo",
+            title: "bad markup",
+            body: '<block type="Not Kebab">\n\nstuff\n\n</block>'
+          })
+        )
 
-          expect(result.isError).toBe(true)
-          expect(result.content[0].text).toContain("line 1")
-          expect(captured.create).toBeUndefined()
-        })
+        expect(result.isError).toBe(true)
+        expect(result.content[0].text).toContain("line 1")
+        expect(captured.create).toBeUndefined()
       }).pipe(Effect.provide(WriteTestLayer))
   )
 
@@ -994,23 +990,21 @@ describe("MCP handlers → write tools", () => {
             "## Acceptance criteria\n\n- [ ] {{Given ... when ... then ...}}"
           )
         ].join("\n\n")
-        yield* Effect.gen(function* () {
-          const result = yield* withFakeUser(() =>
-            cb({
-              orgSlug: "acme",
-              projectSlug: "demo",
-              title: "with a block",
-              body
-            })
-          )
+        const result = yield* withFakeUser(() =>
+          cb({
+            orgSlug: "acme",
+            projectSlug: "demo",
+            title: "with a block",
+            body
+          })
+        )
 
-          expect(result.isError).toBeUndefined()
-          expect(captured.create?.body).toContain(
-            "Some loose context. {{keep me}}"
-          )
-          expect(captured.create?.body).toContain("## Acceptance criteria")
-          expect(captured.create?.body).not.toContain("{{Given")
-        })
+        expect(result.isError).toBeUndefined()
+        expect(captured.create?.body).toContain(
+          "Some loose context. {{keep me}}"
+        )
+        expect(captured.create?.body).toContain("## Acceptance criteria")
+        expect(captured.create?.body).not.toContain("{{Given")
       }).pipe(Effect.provide(WriteTestLayer))
   )
 
@@ -1026,19 +1020,17 @@ describe("MCP handlers → write tools", () => {
         ),
         formatTicketBlock("unknown-block", "## Notes\n\n{{kept}}")
       ].join("\n\n")
-      yield* Effect.gen(function* () {
-        const result = yield* withFakeUser(() =>
-          cb({
-            orgSlug: "acme",
-            projectSlug: "demo",
-            title: "look-alike hints",
-            body
-          })
-        )
+      const result = yield* withFakeUser(() =>
+        cb({
+          orgSlug: "acme",
+          projectSlug: "demo",
+          title: "look-alike hints",
+          body
+        })
+      )
 
-        expect(result.isError).toBeUndefined()
-        expect(captured.create?.body).toBe(body)
-      })
+      expect(result.isError).toBeUndefined()
+      expect(captured.create?.body).toBe(body)
     }).pipe(Effect.provide(WriteTestLayer))
   )
 
@@ -1051,39 +1043,35 @@ describe("MCP handlers → write tools", () => {
         "acceptance-criteria",
         "## Acceptance criteria\n\n- [ ] {{Given ... when ... then ...}}"
       )
-      yield* Effect.gen(function* () {
-        const result = yield* withFakeUser(() =>
-          cb({
-            orgSlug: "acme",
-            projectSlug: "demo",
-            id: "T-1",
-            body
-          })
-        )
+      const result = yield* withFakeUser(() =>
+        cb({
+          orgSlug: "acme",
+          projectSlug: "demo",
+          id: "T-1",
+          body
+        })
+      )
 
-        expect(result.isError).toBeUndefined()
-        expect(captured.update?.body).toContain("## Acceptance criteria")
-        expect(captured.update?.body).not.toContain("{{Given")
-      })
+      expect(result.isError).toBeUndefined()
+      expect(captured.update?.body).toContain("## Acceptance criteria")
+      expect(captured.update?.body).not.toContain("{{Given")
     }).pipe(Effect.provide(WriteTestLayer))
   )
 
   it.effect("archive_ticket reports an already archived ticket", () =>
     Effect.gen(function* () {
       const registered = register(yield* Effect.context<HandlerServices>())
-      yield* Effect.gen(function* () {
-        const result = yield* withFakeUser(() =>
-          registered.get("archive_ticket")!({
-            orgSlug: "acme",
-            projectSlug: "demo",
-            id: "T-2"
-          })
-        )
-        expect(result.isError).toBe(true)
-        expect(result.content[0].text).toContain(
-          "The ticket is already archived."
-        )
-      })
+      const result = yield* withFakeUser(() =>
+        registered.get("archive_ticket")!({
+          orgSlug: "acme",
+          projectSlug: "demo",
+          id: "T-2"
+        })
+      )
+      expect(result.isError).toBe(true)
+      expect(result.content[0].text).toContain(
+        "The ticket is already archived."
+      )
     }).pipe(Effect.provide(WriteTestLayer))
   )
 
@@ -1098,21 +1086,19 @@ describe("MCP handlers → write tools", () => {
       Effect.gen(function* () {
         const registered = register(yield* Effect.context<HandlerServices>())
         const cb = registered.get("rebuild_ticket_index")!
-        yield* Effect.gen(function* () {
-          const result = yield* withFakeUser(() =>
-            cb({ orgSlug: "acme", projectSlug: "demo" })
-          )
+        const result = yield* withFakeUser(() =>
+          cb({ orgSlug: "acme", projectSlug: "demo" })
+        )
 
-          expect(result.isError).toBeUndefined()
-          const payload = parseJson(result.content[0].text)
-          expect(payload).toEqual({
-            orgSlug: "acme",
-            projectSlug: "demo",
-            rebuilt: true,
-            indexed: 3,
-            skipped: 1,
-            drift: { missing: ["T-2"], orphaned: ["T-9"], stale: ["T-1"] }
-          })
+        expect(result.isError).toBeUndefined()
+        const payload = parseJson(result.content[0].text)
+        expect(payload).toEqual({
+          orgSlug: "acme",
+          projectSlug: "demo",
+          rebuilt: true,
+          indexed: 3,
+          skipped: 1,
+          drift: { missing: ["T-2"], orphaned: ["T-9"], stale: ["T-1"] }
         })
       }).pipe(Effect.provide(WriteTestLayer))
   )
@@ -1123,14 +1109,12 @@ describe("MCP handlers → write tools", () => {
       Effect.gen(function* () {
         const registered = register(yield* Effect.context<HandlerServices>())
         const cb = registered.get("rebuild_ticket_index")!
-        yield* Effect.gen(function* () {
-          const result = yield* withFakeUser(() =>
-            cb({ orgSlug: "acme", projectSlug: "demo" })
-          )
+        const result = yield* withFakeUser(() =>
+          cb({ orgSlug: "acme", projectSlug: "demo" })
+        )
 
-          expect(result.isError).toBe(true)
-          expect(result.content[0].text.toLowerCase()).toContain("forbidden")
-        })
+        expect(result.isError).toBe(true)
+        expect(result.content[0].text.toLowerCase()).toContain("forbidden")
       }).pipe(Effect.provide(ForbiddenLayer))
   )
 })

@@ -103,19 +103,20 @@ export const backfillRepositories = Effect.fn("backfillRepositories")(
           stamped
         }
       }).pipe(
-        Effect.catchCause((cause) =>
-          integrationIds !== undefined || Cause.hasInterrupts(cause)
-            ? Effect.failCause(cause)
-            : Effect.logError(
-                "GitHub ticket repository backfill failed for project",
-                cause
-              ).pipe(
-                Effect.annotateLogs({
-                  orgSlug: project.orgSlug,
-                  slug: project.slug
-                }),
-                Effect.as(null)
-              )
+        Effect.catchCauseIf(
+          (cause) =>
+            integrationIds === undefined && !Cause.hasInterrupts(cause),
+          (cause) =>
+            Effect.logError(
+              "GitHub ticket repository backfill failed for project",
+              cause
+            ).pipe(
+              Effect.annotateLogs({
+                orgSlug: project.orgSlug,
+                slug: project.slug
+              }),
+              Effect.as(null)
+            )
         )
       )
     ).pipe(

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest"
 import type * as GroupDocs from "../groups/GroupDocs"
 import { sprintEvents, ticketEvents } from "./projectEvents"
 
-const sprint = Schema.decodeUnknownSync(GroupDetail)({
+const sprint = Schema.decodeSync(GroupDetail)({
   id: "G-1",
   name: "Sprint 4",
   kind: "sprint",
@@ -22,7 +22,7 @@ const sprint = Schema.decodeUnknownSync(GroupDetail)({
 })
 const completedAt = DateTime.toDate(DateTime.makeUnsafe("2026-10-20T00:00:00Z"))
 const startsAt = DateTime.toDate(DateTime.makeUnsafe("2026-10-23T09:00:00Z"))
-const ticket = Schema.decodeUnknownSync(TicketId)("T-1")
+const ticket = Schema.decodeSync(TicketId)("T-1")
 
 const decodeStatus = Schema.decodeUnknownSync(StatusSlug)
 

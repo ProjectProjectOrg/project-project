@@ -326,7 +326,7 @@ const make = Effect.gen(function* () {
             )
             return [`${slug}/${ticketId}`, { description, comments }] as const
           }),
-          Effect.catch(() => Effect.succeed(null))
+          Effect.orElseSucceed(() => null)
         ),
       { concurrency: 8 }
     ).pipe(

@@ -257,19 +257,16 @@ export const makeJiraCleanupActivities = Effect.gen(function* () {
       const fence = MigrationProjection.fenceFor(row)
       if (!fence)
         return yield* Effect.fail(cleanupFailure("cleanup-claim-lost"))
-      const completed = yield* Match.value(payload.mode)
-        .pipe(
-          Match.when("reset_import", () =>
-            projection.completeResetCleanup(fence, executionId)
-          ),
-          Match.when("post_success", () =>
-            projection.completePostSuccessCleanup(fence, executionId)
-          ),
-          Match.orElse(() => projection.deleteAfterCleanup(fence, executionId))
-        )
-        .pipe(
-          Effect.mapError(() => cleanupFailure("cleanup-completion-failed"))
-        )
+      const completed = yield* Match.value(payload.mode).pipe(
+        Match.when("reset_import", () =>
+          projection.completeResetCleanup(fence, executionId)
+        ),
+        Match.when("post_success", () =>
+          projection.completePostSuccessCleanup(fence, executionId)
+        ),
+        Match.orElse(() => projection.deleteAfterCleanup(fence, executionId)),
+        Effect.mapError(() => cleanupFailure("cleanup-completion-failed"))
+      )
       if (!completed)
         return yield* Effect.fail(cleanupFailure("cleanup-completion-rejected"))
       return undefined

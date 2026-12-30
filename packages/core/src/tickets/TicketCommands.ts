@@ -804,10 +804,10 @@ const make = Effect.gen(function* () {
               ? Effect.void
               : validateBody(input.flag.reason, scope),
             input.body === undefined
-              ? Effect.succeed(undefined)
+              ? Effect.undefined
               : resolveSynced(normalizeLineEndings(input.body)),
             input.position === undefined
-              ? Effect.succeed(undefined)
+              ? Effect.undefined
               : rankAt(scope, id, input.position)
           ],
           { concurrency: "unbounded" }
@@ -1133,10 +1133,10 @@ const make = Effect.gen(function* () {
           const persisted: Array<TicketDocs.TicketDocument> = []
 
           const run = Effect.gen(function* () {
-            const createdDocuments: Array<TicketDocs.TicketDocument> = []
-            for (const [index, result] of newInputs.entries()) {
-              createdDocuments.push(
-                yield* writeWithIdAllocation(
+            const createdDocuments = yield* Effect.forEach(
+              newInputs,
+              (result, index) =>
+                writeWithIdAllocation(
                   scope,
                   projectKey,
                   (newId) => ({
@@ -1167,8 +1167,7 @@ const make = Effect.gen(function* () {
                   }),
                   (document) => persisted.push(document)
                 )
-              )
-            }
+            )
 
             const retained = yield* ticketDocs.update(
               scope,

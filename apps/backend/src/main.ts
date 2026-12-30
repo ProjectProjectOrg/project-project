@@ -80,7 +80,6 @@ import {
 import { count } from "drizzle-orm"
 import * as Config from "effect/Config"
 import { Mac } from "effect/crypto"
-import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Hex from "effect/encoding/Hex"
 import {
@@ -418,13 +417,17 @@ export const verifyGithubWebhook = Effect.fn("verifyGithubWebhook")(
 
 export const GITHUB_WEBHOOK_MAX_BODY_BYTES = 25 * 1024 * 1024
 
-class GithubWebhookBodyTooLarge extends Data.TaggedError(
-  "GithubWebhookBodyTooLarge"
-)<{}> {}
+class GithubWebhookBodyTooLarge extends Schema.TaggedError<GithubWebhookBodyTooLarge>()(
+  "GithubWebhookBodyTooLarge",
+  {}
+) {}
 
-class GithubWebhookBodyReadError extends Data.TaggedError(
-  "GithubWebhookBodyReadError"
-)<{ readonly cause: unknown }> {}
+class GithubWebhookBodyReadError extends Schema.TaggedError<GithubWebhookBodyReadError>()(
+  "GithubWebhookBodyReadError",
+  { cause: Schema.Unknown }
+) {}
+
+const isGithubWebhookBodyTooLarge = Schema.is(GithubWebhookBodyTooLarge)
 
 export const readGithubWebhookBody = (
   webReq: Request,
@@ -464,7 +467,7 @@ export const readGithubWebhookBody = (
       return chunks.join("")
     },
     catch: (cause) =>
-      cause instanceof GithubWebhookBodyTooLarge
+      isGithubWebhookBodyTooLarge(cause)
         ? cause
         : new GithubWebhookBodyReadError({ cause })
   })

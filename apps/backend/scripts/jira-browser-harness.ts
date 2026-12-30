@@ -23,6 +23,11 @@ const decodeUnknownJiraBrowserScenarioInputExit = Schema.decodeUnknownExit(
   Schema.Struct({ scenario: JiraBrowserScenario })
 )
 
+class ScenarioBodyUnreadable extends Schema.TaggedError<ScenarioBodyUnreadable>()(
+  "ScenarioBodyUnreadable",
+  {}
+) {}
+
 export type JiraBrowserResources = Readonly<{
   databaseUrl: string
   s3Endpoint: string
@@ -123,9 +128,10 @@ export const makeJiraBrowserControlRoutes = (fixture: JiraBrowserFixture) =>
         Effect.gen(function* () {
           const request = yield* HttpServerRequest.HttpServerRequest
           const web = yield* HttpServerRequest.toWeb(request)
-          const body = yield* Effect.tryPromise(() => web.json()).pipe(
-            Effect.orElseSucceed(() => null)
-          )
+          const body = yield* Effect.tryPromise({
+            try: () => web.json(),
+            catch: () => new ScenarioBodyUnreadable()
+          }).pipe(Effect.orElseSucceed(() => null))
           const parsed = decodeUnknownJiraBrowserScenarioInputExit(body)
           if (Exit.isFailure(parsed))
             return response({ error: "invalid_scenario" }, 400)
@@ -187,7 +193,7 @@ export const prepareBrowserEnvironment = (resources: JiraBrowserResources) => {
 }
 
 export const provisionResources = (input: JiraBrowserResources) =>
-  Effect.tryPromise(async () => {
+  Effect.promise(async () => {
     const pool = new Pool({ connectionString: input.databaseUrl })
     try {
       await migrate(drizzle({ client: pool }), {

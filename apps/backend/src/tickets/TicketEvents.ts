@@ -183,7 +183,7 @@ const make = Effect.gen(function* () {
   ) =>
     Effect.sleep(batchWindow).pipe(
       Effect.andThen(() => expand(projectId, drain(project.pending))),
-      Effect.catch(() => Effect.succeed([everything])),
+      Effect.orElseSucceed(() => [everything]),
       Effect.flatMap((changes) =>
         Effect.suspend(() => {
           if (changes.length > 0)

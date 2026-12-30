@@ -26,7 +26,6 @@ import { Option, Schema } from "effect"
 import * as Cause from "effect/Cause"
 import * as Config from "effect/Config"
 import * as Context from "effect/Context"
-import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FiberSet from "effect/FiberSet"
@@ -124,9 +123,10 @@ export class FigmaLinks extends Context.Service<
 
 const THUMBNAIL_UPLOAD_TIMEOUT = "30 seconds"
 
-class ThumbnailUploadFailed extends Data.TaggedError("ThumbnailUploadFailed")<{
-  readonly reason: string
-}> {}
+class ThumbnailUploadFailed extends Schema.TaggedError<ThumbnailUploadFailed>()(
+  "ThumbnailUploadFailed",
+  { reason: Schema.String }
+) {}
 
 const THUMBNAIL_SCALE = 2
 
