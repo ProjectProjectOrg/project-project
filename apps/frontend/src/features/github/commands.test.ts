@@ -30,7 +30,7 @@ const repoB = {
   repoName: "api",
   defaultBaseBranch: "develop"
 }
-const project = Schema.decodeUnknownSync(ProjectDetail)({
+const project = Schema.decodeSync(ProjectDetail)({
   org: "acme",
   slug: "app",
   key: "APP",

@@ -55,38 +55,37 @@ export const issueProjectInvite = (
           .limit(1)
           .for("update")
           .pipe(Effect.orDie)
-        const invite =
-          existing ??
-          (yield* Effect.gen(function* () {
-            const orgRole = ProjectPolicy.inviteOrgRole(input.role)
-            const [created] = yield* db
-              .insert(invitation)
-              .values({
-                id: yield* Effect.sync(() => ulid()),
-                organizationId: input.organizationId,
-                email: normalizedEmail,
-                role: orgRole,
-                fromProject: true,
-                status: "pending",
-                expiresAt: DateTime.toDate(
-                  DateTime.add(now, { days: INVITATION_VALID_DAYS })
-                ),
-                inviterId: input.inviterId
-              })
-              .returning({
-                id: invitation.id,
-                fromProject: invitation.fromProject
-              })
-              .pipe(Effect.orDie)
-            yield* Effect.logInfo("invitation issued").pipe(
-              Effect.annotateLogs({
-                orgSlug: input.orgSlug,
-                role: orgRole,
-                inviteId: created.id
-              })
-            )
-            return created
-          }))
+        let invite = existing
+        if (!invite) {
+          const orgRole = ProjectPolicy.inviteOrgRole(input.role)
+          const [created] = yield* db
+            .insert(invitation)
+            .values({
+              id: yield* Effect.sync(() => ulid()),
+              organizationId: input.organizationId,
+              email: normalizedEmail,
+              role: orgRole,
+              fromProject: true,
+              status: "pending",
+              expiresAt: DateTime.toDate(
+                DateTime.add(now, { days: INVITATION_VALID_DAYS })
+              ),
+              inviterId: input.inviterId
+            })
+            .returning({
+              id: invitation.id,
+              fromProject: invitation.fromProject
+            })
+            .pipe(Effect.orDie)
+          yield* Effect.logInfo("invitation issued").pipe(
+            Effect.annotateLogs({
+              orgSlug: input.orgSlug,
+              role: orgRole,
+              inviteId: created.id
+            })
+          )
+          invite = created
+        }
         yield* db
           .insert(projectInviteGrant)
           .values({

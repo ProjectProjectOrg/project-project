@@ -664,17 +664,14 @@ const make = Effect.gen(function* () {
     text: string,
     state: Uint8Array
   ) {
-    yield* db
-      .insert(docRoomRecord)
-      .values({
-        organizationId: room.org.organizationId,
-        docId: room.id,
-        userId: session.member.userId,
-        generation: null,
-        text,
-        state
-      })
-      .pipe(Effect.orDie)
+    yield* db.insert(docRoomRecord).values({
+      organizationId: room.org.organizationId,
+      docId: room.id,
+      userId: session.member.userId,
+      generation: null,
+      text,
+      state
+    })
     const own = and(
       eq(docRoomRecord.organizationId, room.org.organizationId),
       eq(docRoomRecord.docId, room.id),
@@ -696,9 +693,8 @@ const make = Effect.gen(function* () {
           )
         )
       )
-      .pipe(Effect.orDie)
     session.connection.send(controlFrame({ type: "handoff-stored" }))
-  })
+  }, Effect.orDie)
 
   const fits = (room: Room, update: Uint8Array) => {
     if (room.stateBytes + update.byteLength <= STATE_MAX_BYTES) return true
@@ -922,25 +918,24 @@ const make = Effect.gen(function* () {
     )
   })
 
-  const edit = <E>(
+  const edit = Effect.fn("DocRooms.edit")(function* <E>(
     space: DocSpace,
     id: DocId,
     change: (saved: Effect.Effect<string>) => Effect.Effect<string, E>,
     author: string
-  ) =>
-    Effect.gen(function* () {
-      yield* docs.ensureIn(space, id)
-      const room = yield* open(space, id)
-      yield* Effect.gen(function* () {
-        yield* room.lock.withPermits(1)(
-          Effect.flatMap(
-            change(Effect.suspend(() => editor.read(room.base))),
-            (markdown) => applyMarkdown(room, markdown, author)
-          )
+  ) {
+    yield* docs.ensureIn(space, id)
+    const room = yield* open(space, id)
+    yield* Effect.gen(function* () {
+      yield* room.lock.withPermits(1)(
+        Effect.flatMap(
+          change(Effect.suspend(() => editor.read(room.base))),
+          (markdown) => applyMarkdown(room, markdown, author)
         )
-        yield* flushAtOnce(room)
-      }).pipe(Effect.ensuring(release(room)))
-    }).pipe(Effect.withSpan("DocRooms.edit"))
+      )
+      yield* flushAtOnce(room)
+    }).pipe(Effect.ensuring(release(room)))
+  })
 
   yield* Effect.addFinalizer(() =>
     Effect.forEach([...rooms.values()], flushLogged, { discard: true })

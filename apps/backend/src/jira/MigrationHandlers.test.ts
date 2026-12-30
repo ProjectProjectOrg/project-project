@@ -66,7 +66,7 @@ const builtinLibrary = resolveLibrary(
   false
 )
 const user: User = {
-  id: Schema.decodeUnknownSync(UserId)("user-1"),
+  id: Schema.decodeSync(UserId)("user-1"),
   name: "User",
   email: "user@example.test",
   username: null,

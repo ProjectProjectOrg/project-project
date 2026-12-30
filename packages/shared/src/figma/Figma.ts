@@ -8,7 +8,7 @@ export const PersonalFigma = Schema.Struct({
   lastVerifiedAt: Schema.NullOr(Schema.DateTimeUtc),
   lastCheckError: Schema.NullOr(Schema.String)
 })
-export type PersonalFigma = Schema.Schema.Type<typeof PersonalFigma>
+export type PersonalFigma = typeof PersonalFigma.Type
 
 export const FigmaProjectIntegrationStatus = Schema.Struct({
   connected: Schema.Boolean,
@@ -18,16 +18,13 @@ export const FigmaProjectIntegrationStatus = Schema.Struct({
   lastCheckError: Schema.NullOr(Schema.String),
   storageConnected: Schema.Boolean
 })
-export type FigmaProjectIntegrationStatus = Schema.Schema.Type<
-  typeof FigmaProjectIntegrationStatus
->
+export type FigmaProjectIntegrationStatus =
+  typeof FigmaProjectIntegrationStatus.Type
 
 export const ConnectFigmaProjectInput = Schema.Struct({
   accessToken: Schema.String.pipe(Schema.check(Schema.isMinLength(1)))
 })
-export type ConnectFigmaProjectInput = Schema.Schema.Type<
-  typeof ConnectFigmaProjectInput
->
+export type ConnectFigmaProjectInput = typeof ConnectFigmaProjectInput.Type
 
 export const FigmaLinkMetadata = Schema.Struct({
   fileKey: Schema.String,
@@ -37,4 +34,4 @@ export const FigmaLinkMetadata = Schema.Struct({
   thumbnailUrl: Schema.NullOr(Schema.String),
   lastModified: Schema.NullOr(Schema.DateTimeUtc)
 })
-export type FigmaLinkMetadata = Schema.Schema.Type<typeof FigmaLinkMetadata>
+export type FigmaLinkMetadata = typeof FigmaLinkMetadata.Type

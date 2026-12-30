@@ -142,14 +142,16 @@ export const revoke = (
   }>,
   fetchFn: FetchLike
 ) =>
-  Effect.tryPromise(() =>
-    fetchFn(input.revocationEndpoint, {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        token: input.token,
-        token_type_hint: "access_token",
-        client_id: input.clientId
-      }).toString()
-    })
-  ).pipe(Effect.ignore)
+  Effect.tryPromise({
+    try: () =>
+      fetchFn(input.revocationEndpoint, {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          token: input.token,
+          token_type_hint: "access_token",
+          client_id: input.clientId
+        }).toString()
+      }),
+    catch: () => new T3CodeError({ reason: "t3code_revoke_failed" })
+  }).pipe(Effect.ignore)

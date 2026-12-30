@@ -1,5 +1,4 @@
 import { McpSchema } from "effect/ai"
-import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import * as Option from "effect/Option"
@@ -20,17 +19,20 @@ const clientMeta = {
   "io.modelcontextprotocol/clientCapabilities": {}
 }
 
-export class T3CodeUnauthorized extends Data.TaggedError(
-  "T3CodeUnauthorized"
-)<{}> {}
+export class T3CodeUnauthorized extends Schema.TaggedError<T3CodeUnauthorized>()(
+  "T3CodeUnauthorized",
+  {}
+) {}
 
-export class T3CodeUnreachable extends Data.TaggedError("T3CodeUnreachable")<
-  Readonly<{ detail: string }>
-> {}
+export class T3CodeUnreachable extends Schema.TaggedError<T3CodeUnreachable>()(
+  "T3CodeUnreachable",
+  { detail: Schema.String }
+) {}
 
-export class T3CodeToolFailed extends Data.TaggedError("T3CodeToolFailed")<
-  Readonly<{ message: string }>
-> {}
+export class T3CodeToolFailed extends Schema.TaggedError<T3CodeToolFailed>()(
+  "T3CodeToolFailed",
+  { message: Schema.String }
+) {}
 
 export type T3CodeCallError =
   | T3CodeUnauthorized

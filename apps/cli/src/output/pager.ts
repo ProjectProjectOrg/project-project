@@ -1,4 +1,10 @@
 import * as Effect from "effect/Effect"
+import * as Schema from "effect/Schema"
+
+class PagerClosed extends Schema.TaggedError<PagerClosed>()(
+  "PagerClosed",
+  {}
+) {}
 
 export type PagerSink = Readonly<{
   write: (text: string) => Effect.Effect<boolean>
@@ -79,9 +85,12 @@ const sinkFor = (opened: Opened) =>
         write: (text) =>
           opened.state.closed
             ? Effect.succeed(false)
-            : Effect.tryPromise(async () => {
-                await opened.child.stdin.write(text)
-                return true
+            : Effect.tryPromise({
+                try: async () => {
+                  await opened.child.stdin.write(text)
+                  return true
+                },
+                catch: () => new PagerClosed()
               }).pipe(
                 Effect.orElseSucceed(() => {
                   opened.state.closed = true
@@ -94,8 +103,11 @@ const close = (opened: Opened) =>
   opened === undefined
     ? Effect.void
     : Effect.andThen(
-        Effect.tryPromise(async () => {
-          await opened.child.stdin.end()
+        Effect.tryPromise({
+          try: async () => {
+            await opened.child.stdin.end()
+          },
+          catch: () => new PagerClosed()
         }).pipe(Effect.ignore),
         Effect.promise(() => opened.child.exited)
       )

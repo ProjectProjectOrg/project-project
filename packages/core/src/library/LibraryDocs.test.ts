@@ -34,7 +34,7 @@ const TestLayer = Layer.unwrap(
   })
 ).pipe(Layer.provideMerge(Layer.merge(BunServices.layer, BunCrypto.layer)))
 
-const block = Schema.decodeUnknownSync(BlockDraft)({
+const block = Schema.decodeSync(BlockDraft)({
   key: "acceptance-criteria",
   name: "Acceptance criteria",
   icon: "ListChecks",
@@ -45,7 +45,7 @@ const block = Schema.decodeUnknownSync(BlockDraft)({
     "## Acceptance criteria\n\n- [ ] {{Given a state, then this}}\n- [ ] "
 })
 
-const type = Schema.decodeUnknownSync(TypeDraft)({
+const type = Schema.decodeSync(TypeDraft)({
   key: "bug-report",
   name: "Bug report",
   icon: "Bug",

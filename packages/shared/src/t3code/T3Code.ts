@@ -15,19 +15,19 @@ export const PersonalT3Code = Schema.Struct({
   lastVerifiedAt: Schema.NullOr(Schema.DateTimeUtc),
   lastCheckError: Schema.NullOr(Schema.String)
 })
-export type PersonalT3Code = Schema.Schema.Type<typeof PersonalT3Code>
+export type PersonalT3Code = typeof PersonalT3Code.Type
 
 export const ConnectT3CodeInput = Schema.Struct({
   mcpUrl: Schema.String.pipe(
     Schema.check(Schema.isMinLength(1), Schema.isMaxLength(2048))
   )
 })
-export type ConnectT3CodeInput = Schema.Schema.Type<typeof ConnectT3CodeInput>
+export type ConnectT3CodeInput = typeof ConnectT3CodeInput.Type
 
 export const T3CodeAuthorization = Schema.Struct({
   authorizeUrl: Schema.String
 })
-export type T3CodeAuthorization = Schema.Schema.Type<typeof T3CodeAuthorization>
+export type T3CodeAuthorization = typeof T3CodeAuthorization.Type
 
 export const T3CodeRuntimeMode = Schema.Literals([
   "approval-required",
@@ -35,7 +35,7 @@ export const T3CodeRuntimeMode = Schema.Literals([
   "auto",
   "full-access"
 ])
-export type T3CodeRuntimeMode = Schema.Schema.Type<typeof T3CodeRuntimeMode>
+export type T3CodeRuntimeMode = typeof T3CodeRuntimeMode.Type
 
 const RUNTIME_MODE_ORDER: ReadonlyArray<T3CodeRuntimeMode> = [
   "approval-required",
@@ -52,16 +52,14 @@ export const runtimeModeWithin = (
   RUNTIME_MODE_ORDER.indexOf(mode) <= RUNTIME_MODE_ORDER.indexOf(approved)
 
 export const T3CodeWorkspace = Schema.Literals(["worktree", "root"])
-export type T3CodeWorkspace = Schema.Schema.Type<typeof T3CodeWorkspace>
+export type T3CodeWorkspace = typeof T3CodeWorkspace.Type
 
 export const T3CodeModelSelection = Schema.Struct({
   instanceId: Schema.String,
   model: Schema.String,
   options: Schema.Record(Schema.String, Schema.String)
 })
-export type T3CodeModelSelection = Schema.Schema.Type<
-  typeof T3CodeModelSelection
->
+export type T3CodeModelSelection = typeof T3CodeModelSelection.Type
 
 export const T3CodeLaunchSettings = Schema.Struct({
   promptTemplate: Schema.NullOr(Schema.String),
@@ -70,9 +68,7 @@ export const T3CodeLaunchSettings = Schema.Struct({
   runtimeMode: Schema.NullOr(T3CodeRuntimeMode),
   workspace: T3CodeWorkspace
 })
-export type T3CodeLaunchSettings = Schema.Schema.Type<
-  typeof T3CodeLaunchSettings
->
+export type T3CodeLaunchSettings = typeof T3CodeLaunchSettings.Type
 
 export const UpdateT3CodeLaunchSettingsInput = Schema.Struct({
   promptTemplate: Schema.NullOr(
@@ -82,9 +78,8 @@ export const UpdateT3CodeLaunchSettingsInput = Schema.Struct({
   runtimeMode: Schema.NullOr(T3CodeRuntimeMode),
   workspace: T3CodeWorkspace
 })
-export type UpdateT3CodeLaunchSettingsInput = Schema.Schema.Type<
-  typeof UpdateT3CodeLaunchSettingsInput
->
+export type UpdateT3CodeLaunchSettingsInput =
+  typeof UpdateT3CodeLaunchSettingsInput.Type
 
 export const T3CodeModelOption = Schema.Struct({
   id: Schema.String,
@@ -111,7 +106,7 @@ export const T3CodeCapabilities = Schema.Struct({
     })
   )
 })
-export type T3CodeCapabilities = Schema.Schema.Type<typeof T3CodeCapabilities>
+export type T3CodeCapabilities = typeof T3CodeCapabilities.Type
 
 export const offersModel = (
   capabilities: T3CodeCapabilities,
@@ -128,7 +123,7 @@ export const T3CodeEnvironment = Schema.Struct({
   label: Schema.String,
   status: Schema.Literals(["connected", "linked", "unreachable"])
 })
-export type T3CodeEnvironment = Schema.Schema.Type<typeof T3CodeEnvironment>
+export type T3CodeEnvironment = typeof T3CodeEnvironment.Type
 
 export const T3CodeProject = Schema.Struct({
   environmentId: Schema.String,
@@ -137,14 +132,14 @@ export const T3CodeProject = Schema.Struct({
   repository: Schema.NullOr(Schema.String),
   faviconPath: Schema.NullOr(Schema.String)
 })
-export type T3CodeProject = Schema.Schema.Type<typeof T3CodeProject>
+export type T3CodeProject = typeof T3CodeProject.Type
 
 export const T3CodeProjectRef = Schema.Struct({
   environmentId: Schema.String,
   id: Schema.String,
   title: Schema.String
 })
-export type T3CodeProjectRef = Schema.Schema.Type<typeof T3CodeProjectRef>
+export type T3CodeProjectRef = typeof T3CodeProjectRef.Type
 
 export const projectRef = (
   project: Pick<T3CodeProjectRef, "environmentId" | "id" | "title">
@@ -162,18 +157,16 @@ export const T3CodeProjectChoice = Schema.Struct({
   suggested: Schema.NullOr(T3CodeProjectRef),
   matches: Schema.Array(T3CodeProjectRef)
 })
-export type T3CodeProjectChoice = Schema.Schema.Type<typeof T3CodeProjectChoice>
+export type T3CodeProjectChoice = typeof T3CodeProjectChoice.Type
 
 export const T3CodeOrgProjects = Schema.Struct({
   environments: Schema.Array(T3CodeEnvironment),
   t3Projects: Schema.Array(T3CodeProject),
   projects: Schema.Array(T3CodeProjectChoice)
 })
-export type T3CodeOrgProjects = Schema.Schema.Type<typeof T3CodeOrgProjects>
+export type T3CodeOrgProjects = typeof T3CodeOrgProjects.Type
 
 export const SetT3CodeProjectInput = Schema.Struct({
   project: Schema.NullOr(T3CodeProjectRef)
 })
-export type SetT3CodeProjectInput = Schema.Schema.Type<
-  typeof SetT3CodeProjectInput
->
+export type SetT3CodeProjectInput = typeof SetT3CodeProjectInput.Type

@@ -290,10 +290,10 @@ const make = Effect.gen(function* () {
         )
         .pipe(Effect.catchTag("SqlError", Effect.die))
     },
-    Effect.timeout("60 seconds"),
-    Effect.catchTag("TimeoutError", () =>
-      Effect.fail(new UploadFailed({ kind: "timed_out" }))
-    )
+    Effect.timeoutOrElse({
+      duration: "60 seconds",
+      orElse: () => Effect.fail(new UploadFailed({ kind: "timed_out" }))
+    })
   )
 
   return AttachmentUploads.of({ prepare, receive })

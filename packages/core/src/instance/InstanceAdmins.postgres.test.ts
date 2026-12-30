@@ -34,7 +34,7 @@ const TestLayer = InstanceAdmins.layer.pipe(
 )
 
 const query = (sql: string, values: ReadonlyArray<unknown>) =>
-  Effect.tryPromise(async () => {
+  Effect.promise(async () => {
     const client = new Client({ connectionString: databaseUrl })
     await client.connect()
     try {
@@ -42,7 +42,7 @@ const query = (sql: string, values: ReadonlyArray<unknown>) =>
     } finally {
       await client.end()
     }
-  }).pipe(Effect.orDie)
+  })
 
 describe.skipIf(!databaseUrl)("InstanceAdmins", () => {
   it.layer(TestLayer)((it) => {

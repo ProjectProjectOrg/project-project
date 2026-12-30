@@ -17,13 +17,10 @@ type BuiltInOAuthClientInput = Readonly<{
   resource: Readonly<{ identifier: string; name: string }>
 }>
 
-export class BuiltInOAuthClientConflict extends Error {
-  constructor(clientId: string) {
-    super(
-      `oauth_client "${clientId}" exists but wasn't created by this server: it has a secret, an owner or a different id. Remove or rename it so the built-in client can be registered.`
-    )
-  }
-}
+export class BuiltInOAuthClientConflict extends Schema.TaggedError<BuiltInOAuthClientConflict>()(
+  "BuiltInOAuthClientConflict",
+  { message: Schema.String }
+) {}
 
 export const builtInOAuthClient = ({
   db,
@@ -81,7 +78,9 @@ export const builtInOAuthClient = ({
       SELECT client_id FROM registered
     `)
     if (decodeResult(registered).rowCount !== 1) {
-      throw new BuiltInOAuthClientConflict(client.id)
+      throw new BuiltInOAuthClientConflict({
+        message: `oauth_client "${client.id}" exists but wasn't created by this server: it has a secret, an owner or a different id. Remove or rename it so the built-in client can be registered.`
+      })
     }
   }
 })

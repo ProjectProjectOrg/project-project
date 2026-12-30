@@ -179,10 +179,10 @@ export const GitHubHostLive = Layer.effect(
           ),
       userAccessToken: (userId) =>
         auth.getGithubAccessToken(userId).pipe(
-          Effect.catchTag("NoGithubToken", () =>
-            Effect.fail(new GitHubTokenExpired())
-          ),
-          Effect.catchTag("BetterAuthError", Effect.die)
+          Effect.catchTags({
+            NoGithubToken: () => Effect.fail(new GitHubTokenExpired()),
+            BetterAuthError: Effect.die
+          })
         )
     })
   })

@@ -15,7 +15,6 @@ export const syncProjectInvite = (db: Db["Service"], invitationId: string) =>
       .select({ roleId: projectInviteGrant.roleId })
       .from(projectInviteGrant)
       .where(eq(projectInviteGrant.invitationId, invitationId))
-      .pipe(Effect.orDie)
     const orgRole = ProjectPolicy.projectInviteOrgRole(
       grants.map((grant) => makeRole(grant.roleId))
     )
@@ -28,5 +27,4 @@ export const syncProjectInvite = (db: Db["Service"], invitationId: string) =>
         })
       )
       .where(eq(invitation.id, invitationId))
-      .pipe(Effect.orDie)
-  })
+  }).pipe(Effect.orDie)

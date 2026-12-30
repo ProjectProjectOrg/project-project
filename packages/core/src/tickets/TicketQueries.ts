@@ -437,7 +437,7 @@ const make = Effect.gen(function* () {
     groupIds: ReadonlyArray<GroupIdFilter> | undefined
   ) =>
     groupIds === undefined || groupIds.length === 0
-      ? Effect.succeed(undefined)
+      ? Effect.undefined
       : Effect.map(groups.documents(), (documents) =>
           groupMembers(documents, groupIds)
         )
@@ -639,9 +639,9 @@ const make = Effect.gen(function* () {
               ),
               Effect.map(({ tickets }) => tickets)
             )
-          : Effect.succeed(undefined),
+          : Effect.undefined,
         options.attachableTo === undefined
-          ? Effect.succeed(undefined)
+          ? Effect.undefined
           : ticketIndex
               .list(scope, [options.attachableTo])
               .pipe(Effect.map((entries) => entries[0])),

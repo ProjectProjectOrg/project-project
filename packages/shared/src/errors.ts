@@ -191,7 +191,7 @@ export class GitHubError extends Schema.TaggedError<GitHubError>()(
 // the branch list and keep the form open.
 export class BranchNotFound extends Schema.TaggedError<BranchNotFound>()(
   "BranchNotFound",
-  { name: Schema.String },
+  { branch: Schema.String },
   { httpApiStatus: 404 }
 ) {}
 
@@ -322,7 +322,7 @@ export const T3CodeAddressReason = Schema.Literals([
   "unreachable",
   "not_t3code"
 ])
-export type T3CodeAddressReason = Schema.Schema.Type<typeof T3CodeAddressReason>
+export type T3CodeAddressReason = typeof T3CodeAddressReason.Type
 
 export class T3CodeAddressInvalid extends Schema.TaggedError<T3CodeAddressInvalid>()(
   "T3CodeAddressInvalid",
@@ -337,9 +337,7 @@ export class T3CodeNotConnected extends Schema.TaggedError<T3CodeNotConnected>()
 ) {}
 
 export const T3CodeReconnectReason = Schema.Literals(["expired", "revoked"])
-export type T3CodeReconnectReason = Schema.Schema.Type<
-  typeof T3CodeReconnectReason
->
+export type T3CodeReconnectReason = typeof T3CodeReconnectReason.Type
 
 export class T3CodeReconnectRequired extends Schema.TaggedError<T3CodeReconnectRequired>()(
   "T3CodeReconnectRequired",

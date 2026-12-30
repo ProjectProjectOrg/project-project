@@ -385,7 +385,7 @@ const make = Effect.gen(function* () {
     const { orgSlug, projectSlug, row } = home
 
     const invalid = validateUploadRequest(input)
-    if (invalid) return yield* Effect.fail(uploadRejection(invalid))
+    if (invalid) return yield* uploadRejection(invalid)
 
     const connection = yield* orgStorage.requireConnection(orgSlug)
 
@@ -525,13 +525,11 @@ const make = Effect.gen(function* () {
         .where(eq(attachmentIndex.id, row.id))
         .pipe(Effect.orDie)
 
-      return yield* Effect.fail(
-        invalid === null
-          ? new AttachmentTooLarge({
-              maxBytes: attachmentMaxBytes(observedContentType)
-            })
-          : uploadRejection(invalid)
-      )
+      return yield* invalid === null
+        ? new AttachmentTooLarge({
+            maxBytes: attachmentMaxBytes(observedContentType)
+          })
+        : uploadRejection(invalid)
     }
 
     const twin =
@@ -761,7 +759,6 @@ const make = Effect.gen(function* () {
         .orderBy(order(column), order(attachmentIndex.id))
         .limit(limit)
         .offset(attachmentPageOffset(params.page, limit))
-        .pipe(Effect.orDie)
 
       const references =
         items.length === 0
@@ -790,9 +787,8 @@ const make = Effect.gen(function* () {
                   )
                 )
               )
-              .pipe(Effect.orDie)
       return { items, references }
-    })
+    }).pipe(Effect.orDie)
 
     const [{ items, references }, counted] = yield* Effect.all(
       [
@@ -966,14 +962,12 @@ const make = Effect.gen(function* () {
         .select({ id: attachmentIndex.id })
         .from(attachmentIndex)
         .where(eq(attachmentIndex.projectId, projectId))
-        .pipe(Effect.orDie)
       const referenced = yield* db
         .select({ id: attachmentReference.attachmentId })
         .from(attachmentReference)
         .where(eq(attachmentReference.projectId, projectId))
-        .pipe(Effect.orDie)
       return [...new Set([...uploaded, ...referenced].map((row) => row.id))]
-    })
+    }).pipe(Effect.orDie)
 
   const orphanProject = Effect.fn("Attachments.orphanProject")(function* <E, R>(
     orgSlug: string,

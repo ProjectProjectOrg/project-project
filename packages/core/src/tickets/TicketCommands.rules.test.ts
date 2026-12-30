@@ -108,8 +108,9 @@ it.effect("concurrent creates never share a rank", () => {
   })
   return Effect.gen(function* () {
     const tickets = yield* TicketCommands.TicketCommands
-    yield* Effect.all(
-      ["A", "B", "C"].map((title) => tickets.create({ title })),
+    yield* Effect.forEach(
+      ["A", "B", "C"],
+      (title) => tickets.create({ title }),
       { concurrency: "unbounded" }
     )
     const all = [...docs.documents.values()].map((document) => document.rank)

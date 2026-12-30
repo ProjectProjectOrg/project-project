@@ -618,7 +618,7 @@ const archive_ticket = (
       reason: input.reason,
       duplicateOf: input.duplicateOf
     })
-  ).pipe()
+  )
 
 const mark_ticket = (input: Tool.Parameters<typeof Tools.tools.mark_ticket>) =>
   Effect.flatMap(TicketCommands.TicketCommands, (commands) =>
@@ -696,7 +696,7 @@ const create_comment = (
 ) =>
   Effect.flatMap(Comments.Comments, (comments) =>
     comments.create(input.ticketId, input)
-  ).pipe()
+  )
 
 const resolve_comment = (
   input: typeof Tools.tools.resolve_comment.parametersSchema.Type

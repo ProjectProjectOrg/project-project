@@ -72,6 +72,7 @@ import { testHttpClient } from "@pp/shared/http/testing"
 import { eq } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
+import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
@@ -363,6 +364,7 @@ const fixture = Effect.fn("attachmentFixture")(function* (
 })
 
 describe.skipIf(!databaseUrl)("MCP attachment upload with Postgres", () => {
+  const encryptionKey = randomBytes(32).toString("base64")
   beforeAll(async () => {
     if (!databaseUrl) throw new Error("Test database URL required")
     const url = new URL(databaseUrl)
@@ -373,7 +375,7 @@ describe.skipIf(!databaseUrl)("MCP attachment upload with Postgres", () => {
       throw new Error(
         "Attachment tests require an isolated local test database"
       )
-    vi.stubEnv("USER_SECRET_ENCRYPTION_KEY", randomBytes(32).toString("base64"))
+    vi.stubEnv("USER_SECRET_ENCRYPTION_KEY", encryptionKey)
     const pool = new Pool({ connectionString: databaseUrl })
     try {
       await migrate(drizzle({ client: pool }), {
@@ -427,7 +429,7 @@ describe.skipIf(!databaseUrl)("MCP attachment upload with Postgres", () => {
           ConfigProvider.ConfigProvider,
           ConfigProvider.fromUnknown({
             BETTER_AUTH_URL: baseUrl,
-            USER_SECRET_ENCRYPTION_KEY: process.env.USER_SECRET_ENCRYPTION_KEY
+            USER_SECRET_ENCRYPTION_KEY: encryptionKey
           })
         )
       )
@@ -785,7 +787,7 @@ describe.skipIf(!databaseUrl)("MCP attachment upload with Postgres", () => {
     "POST stores original bytes in local S3 and commits automatically",
     () =>
       Effect.gen(function* () {
-        const endpoint = process.env.PROJECTPROJECT_TEST_S3_ENDPOINT!
+        const endpoint = yield* Config.String("PROJECTPROJECT_TEST_S3_ENDPOINT")
         if (!["127.0.0.1", "localhost"].includes(new URL(endpoint).hostname))
           return yield* Effect.die("S3 test requires local S3")
         const storage = {
@@ -793,8 +795,12 @@ describe.skipIf(!databaseUrl)("MCP attachment upload with Postgres", () => {
           endpoint,
           region: "us-east-1",
           bucket: `t122-${randomUUID()}`,
-          accessKeyId: process.env.PROJECTPROJECT_TEST_S3_ACCESS_KEY!,
-          secretAccessKey: process.env.PROJECTPROJECT_TEST_S3_SECRET_KEY!
+          accessKeyId: yield* Config.String(
+            "PROJECTPROJECT_TEST_S3_ACCESS_KEY"
+          ),
+          secretAccessKey: yield* Config.String(
+            "PROJECTPROJECT_TEST_S3_SECRET_KEY"
+          )
         }
         const client = yield* Effect.acquireRelease(
           Effect.sync(

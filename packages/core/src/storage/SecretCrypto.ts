@@ -1,16 +1,17 @@
 import * as Config from "effect/Config"
 import * as Context from "effect/Context"
 import { Aead, SecureRandom } from "effect/crypto"
-import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"
 import * as Layer from "effect/Layer"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
 
-export class SecretCryptoUnavailable extends Data.TaggedError(
-  "SecretCryptoUnavailable"
-)<{ readonly reason: string }> {}
+export class SecretCryptoUnavailable extends Schema.TaggedError<SecretCryptoUnavailable>()(
+  "SecretCryptoUnavailable",
+  { reason: Schema.String }
+) {}
 
 export type SealedSecret = Readonly<{
   ciphertext: string

@@ -155,7 +155,7 @@ export const normalizeScanPageValues = (values: ReadonlyArray<Schema.Json>) =>
 const MetadataString = Schema.optionalKey(Schema.NullOr(Schema.NonEmptyString))
 const RecoveredMetadataString = Schema.optionalKey(
   Schema.NullOr(Schema.NonEmptyString).pipe(
-    Schema.catchDecoding(() => Effect.succeed(Option.some(null)))
+    Schema.catchDecoding(() => Effect.succeedSome(null))
   )
 )
 const StrictFieldMetadata = Schema.NullOr(
@@ -166,7 +166,7 @@ const FieldMetadata = Schema.NullOr(
     type: RecoveredMetadataString,
     custom: RecoveredMetadataString
   })
-).pipe(Schema.catchDecoding(() => Effect.succeed(Option.some(null))))
+).pipe(Schema.catchDecoding(() => Effect.succeedSome(null)))
 const decodeFieldMetadata = Schema.decodeUnknownSync(FieldMetadata)
 const checkFieldMetadata = Schema.decodeUnknownResult(StrictFieldMetadata, {
   errors: "all"

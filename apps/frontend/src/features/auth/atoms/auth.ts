@@ -10,6 +10,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as Reactivity from "effect/reactivity/Reactivity"
 import * as Schedule from "effect/Schedule"
+import * as Schema from "effect/Schema"
 
 import { Api } from "@/api/Api"
 import { Keys } from "@/api/keys"
@@ -41,17 +42,34 @@ export const richChipColors = Atom.make((get) => {
   )
 })
 
+class AuthRequestFailed extends Schema.TaggedError<AuthRequestFailed>()(
+  "AuthRequestFailed",
+  { cause: Schema.Unknown }
+) {}
+
+const authRequest = <T>(
+  send: () => Promise<{ data: T; error: AuthClientError | null }>
+) =>
+  Effect.tryPromise({
+    try: async () => {
+      const { data, error } = await send()
+      if (error) throw error
+      return data
+    },
+    catch: (cause) => new AuthRequestFailed({ cause })
+  })
+
 export const sendMagicLink = Api.runtime.fn(
   Effect.fn("sendMagicLink")(function* (
     input: Readonly<{ email: string; callbackURL: string }>
   ) {
-    yield* Effect.tryPromise(() => authData(authClient.signIn.magicLink(input)))
+    yield* authRequest(() => authClient.signIn.magicLink(input))
   })
 )
 
 export const logout = Api.runtime.fn(
   Effect.fn("logout")(function* (_: void) {
-    yield* Effect.tryPromise(() => authData(authClient.signOut()))
+    yield* authRequest(() => authClient.signOut())
     yield* Effect.promise(() => clearBannerRenderCache())
   })
 )
@@ -70,15 +88,13 @@ const publishGithubAuth = Effect.fn("publishGithubAuth")(function* (
 
 export const connectPersonalGithub = Api.runtime.fn(
   Effect.fn("connectPersonalGithub")(function* (_: void, get) {
-    yield* Effect.tryPromise(() =>
-      authData(
-        authClient.linkSocial({
-          provider: "github",
-          callbackURL: "/settings/profile/connections/github",
-          errorCallbackURL: "/settings/profile/connections/github",
-          scopes: ["repo", "read:org"]
-        })
-      )
+    yield* authRequest(() =>
+      authClient.linkSocial({
+        provider: "github",
+        callbackURL: "/settings/profile/connections/github",
+        errorCallbackURL: "/settings/profile/connections/github",
+        scopes: ["repo", "read:org"]
+      })
     )
     yield* publishGithubAuth(get)
   })
@@ -86,15 +102,13 @@ export const connectPersonalGithub = Api.runtime.fn(
 
 export const disconnectPersonalGithub = Api.runtime.fn(
   Effect.fn("disconnectPersonalGithub")(function* (_: void, get) {
-    const accounts = yield* Effect.tryPromise(() =>
-      authData(authClient.listAccounts())
-    )
+    const accounts = yield* authRequest(() => authClient.listAccounts())
     const githubAccount = accounts?.find(
       (account) => account.providerId === "github"
     )
     if (githubAccount === undefined) return
-    yield* Effect.tryPromise(() =>
-      authData(authClient.unlinkAccount({ accountId: githubAccount.id }))
+    yield* authRequest(() =>
+      authClient.unlinkAccount({ accountId: githubAccount.id })
     )
     yield* publishGithubAuth(get)
     yield* Reactivity.invalidate([Keys.me()])
@@ -179,12 +193,4 @@ export type AuthClientError = Pick<
 > & {
   code?: string
   message?: string
-}
-
-export async function authData<T>(
-  response: Promise<{ data: T; error: AuthClientError | null }>
-) {
-  const { data, error } = await response
-  if (error) throw error
-  return data
 }

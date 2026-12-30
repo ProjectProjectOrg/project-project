@@ -146,9 +146,9 @@ const messages: Messages<ToolError> = {
     "AttachmentTypeRejected: Use PNG, JPEG, GIF, WebP, AVIF, PDF, ZIP, gzip, or tar.",
   SprintCompletedImmutable: () =>
     "Sprint is already completed and cannot be modified.",
-  BranchNotFound: ({ name }) =>
-    name
-      ? `Branch not found on remote: ${name}.`
+  BranchNotFound: ({ branch }) =>
+    branch
+      ? `Branch not found on remote: ${branch}.`
       : "Branch not found on remote.",
   GitHubTokenExpired: () => "GitHub token expired — reconnect GitHub.",
   GitHubScopeInsufficient: () => "GitHub token is missing required scopes.",

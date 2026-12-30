@@ -218,10 +218,9 @@ export const login = Effect.fn("login")(function* (
   address: string,
   options: Readonly<{ device: boolean }>
 ) {
-  const origin = yield* Option.match(originOf(address), {
-    onNone: () => Effect.fail(usage(`"${address}" isn't a valid address.`)),
-    onSome: Effect.succeed
-  })
+  const origin = yield* Effect.fromOption(originOf(address), () =>
+    usage(`"${address}" isn't a valid address.`)
+  )
   const discovered = yield* discover(origin)
   yield* Option.match(catalogNotice(discovered), {
     onNone: () => Effect.void,

@@ -1,5 +1,5 @@
-import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
+import * as Schema from "effect/Schema"
 
 export type BootstrapOrgRecord = {
   readonly id: string
@@ -29,9 +29,10 @@ export type BootstrapOrgInput = {
   readonly ownerUsername: string | null
 }
 
-export class BootstrapOrgError extends Data.TaggedError("BootstrapOrgError")<{
-  readonly cause: unknown
-}> {}
+export class BootstrapOrgError extends Schema.TaggedError<BootstrapOrgError>()(
+  "BootstrapOrgError",
+  { cause: Schema.Unknown }
+) {}
 
 export type BootstrapOrgStore = {
   readonly findOrgBySlug: (

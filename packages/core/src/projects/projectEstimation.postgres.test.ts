@@ -124,39 +124,38 @@ describe.skipIf(!databaseUrl)("markdown estimation authority", () => {
     const db = DbLive.pipe(
       Layer.provide(PgClient.layer({ url: Redacted.make(databaseUrl) }))
     )
-    layer = TicketServices.layer
-      .pipe(
-        Layer.provide(gitAutomationTestLayer()),
-        Layer.provideMerge(projectsOnPostgres(databaseUrl, [id], {}, docs)),
-        Layer.provide(docs),
-        Layer.provide(testActivityLayer(id)),
-        Layer.provide(FinishedStatuses.layer.pipe(Layer.provide(db))),
-        Layer.provide(TicketBranchIndex.layer.pipe(Layer.provide(db))),
-        Layer.provide(
-          Layer.mergeAll(
-            PullRequestSnapshots.layer,
-            GitSyncSchedule.layer,
-            GitTicketSchedule.layer,
-            InstallationLimits.layer
-          ).pipe(Layer.provide(db))
-        ),
-        Layer.provide(db),
-        Layer.provide(TicketDocumentLock.layer),
-        Layer.provide(accessLayer({})),
-        Layer.provide(
-          Layer.mergeAll(
-            Layer.mock(TicketDocs.TicketDocs, {}),
-            Layer.mock(GitHub.GitHub, {}),
-            Layer.mock(Groups.Groups, {}),
-            Layer.mock(Comments.Comments, {}),
-            Layer.mock(Attachments.Attachments, {}),
-            Layer.mock(FigmaLinks.FigmaLinks, {}),
-            Layer.mock(Users.Users, {}),
-            Layer.mock(Library.Library, {})
-          )
+    layer = TicketServices.layer.pipe(
+      Layer.provide(gitAutomationTestLayer()),
+      Layer.provideMerge(projectsOnPostgres(databaseUrl, [id], {}, docs)),
+      Layer.provide(docs),
+      Layer.provide(testActivityLayer(id)),
+      Layer.provide(FinishedStatuses.layer.pipe(Layer.provide(db))),
+      Layer.provide(TicketBranchIndex.layer.pipe(Layer.provide(db))),
+      Layer.provide(
+        Layer.mergeAll(
+          PullRequestSnapshots.layer,
+          GitSyncSchedule.layer,
+          GitTicketSchedule.layer,
+          InstallationLimits.layer
+        ).pipe(Layer.provide(db))
+      ),
+      Layer.provide(db),
+      Layer.provide(TicketDocumentLock.layer),
+      Layer.provide(accessLayer({})),
+      Layer.provide(
+        Layer.mergeAll(
+          Layer.mock(TicketDocs.TicketDocs, {}),
+          Layer.mock(GitHub.GitHub, {}),
+          Layer.mock(Groups.Groups, {}),
+          Layer.mock(Comments.Comments, {}),
+          Layer.mock(Attachments.Attachments, {}),
+          Layer.mock(FigmaLinks.FigmaLinks, {}),
+          Layer.mock(Users.Users, {}),
+          Layer.mock(Library.Library, {})
         )
-      )
-      .pipe(Layer.orDie)
+      ),
+      Layer.orDie
+    )
   })
 
   afterAll(async () => {

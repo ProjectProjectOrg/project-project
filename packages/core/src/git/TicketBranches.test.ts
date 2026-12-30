@@ -448,7 +448,7 @@ it.effect("stackBranch refuses branches that can't be stacked", () => {
       new BranchLinkConflict({ kind: "no_branch" }),
       new BranchLinkConflict({ kind: "already_on_ticket" }),
       new BranchLinkConflict({ kind: "already_on_ticket" }),
-      new BranchNotFound({ name: "missing" }),
+      new BranchNotFound({ branch: "missing" }),
       new BranchLinkConflict({ kind: "on_other_ticket" })
     ])
   }).pipe(Effect.provide(stackLayer(docs)))

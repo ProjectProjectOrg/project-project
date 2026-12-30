@@ -1211,18 +1211,16 @@ export const defineBuildManifestActivity = (
                 : 0
           ),
           (ref) =>
-            dependencies.artifacts
-              .verify(context.orgSlug, ref.raw)
-              .pipe(
-                Effect.andThen(
-                  dependencies.artifacts.readJson(
-                    context.orgSlug,
-                    ref.normalized,
-                    decodeUnknownArray
-                  )
+            dependencies.artifacts.verify(context.orgSlug, ref.raw).pipe(
+              Effect.andThen(
+                dependencies.artifacts.readJson(
+                  context.orgSlug,
+                  ref.normalized,
+                  decodeUnknownArray
                 )
-              )
-              .pipe(Effect.map((values) => ({ ...ref, values }))),
+              ),
+              Effect.map((values) => ({ ...ref, values }))
+            ),
           { concurrency: 16 }
         )
         const prepared = yield* prepareScanV2(

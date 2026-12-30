@@ -6,7 +6,6 @@ import {
   verifyAccessTokenRequest
 } from "better-auth/oauth2"
 import { and, eq, inArray, isNull, or } from "drizzle-orm"
-import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import type { HttpServerRequest } from "effect/http"
@@ -17,17 +16,25 @@ import type { Caller } from "../tools/ToolCaller"
 import { AuthInstance } from "./config"
 import { proofUrl } from "./proofUrl"
 
-export class TokenRejected extends Data.TaggedError("TokenRejected")<
-  Readonly<{ cause: unknown }>
-> {}
+export class TokenRejected extends Schema.TaggedError<TokenRejected>()(
+  "TokenRejected",
+  { cause: Schema.Unknown }
+) {}
 
-export class InvalidAccessToken extends Data.TaggedError(
-  "InvalidAccessToken"
-)<{}> {}
+export class InvalidAccessToken extends Schema.TaggedError<InvalidAccessToken>()(
+  "InvalidAccessToken",
+  {}
+) {}
 
-export class ConsentRevoked extends Data.TaggedError("ConsentRevoked")<{}> {}
+export class ConsentRevoked extends Schema.TaggedError<ConsentRevoked>()(
+  "ConsentRevoked",
+  {}
+) {}
 
-export class UserBanned extends Data.TaggedError("UserBanned")<{}> {}
+export class UserBanned extends Schema.TaggedError<UserBanned>()(
+  "UserBanned",
+  {}
+) {}
 
 const AccessTokenClaims = Schema.Struct({
   sub: Schema.String,

@@ -252,13 +252,11 @@ const make = Effect.gen(function* () {
               updatedAt: now
             })
             .where(eq(projectIntegrationLink.id, linkId))
-            .pipe(Effect.orDie)
           yield* db
             .update(projectGithubRepository)
             .set({ status: "disconnected" })
             .where(eq(projectGithubRepository.projectIntegrationLinkId, linkId))
-            .pipe(Effect.orDie)
-        })
+        }).pipe(Effect.orDie)
       )
       .pipe(Effect.catchTag("SqlError", Effect.die))
 

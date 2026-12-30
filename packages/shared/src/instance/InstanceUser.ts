@@ -43,7 +43,7 @@ export type InstanceEmailChange = typeof InstanceEmailChange.Type
 
 export class EmailTaken extends Schema.TaggedError<EmailTaken>()(
   "EmailTaken",
-  { name: Schema.String },
+  { takenBy: Schema.String },
   { httpApiStatus: 409 }
 ) {}
 

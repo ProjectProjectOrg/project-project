@@ -1494,20 +1494,18 @@ describe.skipIf(!databaseUrl)("Jira migration projection CAS", () => {
   )
 })
 
-const emptyConfiguration = Schema.decodeUnknownSync(JiraMigrationConfiguration)(
-  {
-    destination: { name: "Application", slug: "application", key: "APP" },
-    identities: [],
-    statuses: [],
-    issueTypes: [],
-    priorities: [],
-    tags: [],
-    activeFutureSprintChoices: [],
-    restrictedContent: { policy: "exclude" },
-    skippedAttachmentIds: [],
-    attachmentSkipsAccepted: false
-  }
-)
+const emptyConfiguration = Schema.decodeSync(JiraMigrationConfiguration)({
+  destination: { name: "Application", slug: "application", key: "APP" },
+  identities: [],
+  statuses: [],
+  issueTypes: [],
+  priorities: [],
+  tags: [],
+  activeFutureSprintChoices: [],
+  restrictedContent: { policy: "exclude" },
+  skippedAttachmentIds: [],
+  attachmentSkipsAccepted: false
+})
 const emptyScan = {
   manifest: {
     key: "manifest.json",
@@ -1515,7 +1513,7 @@ const emptyScan = {
     byteSize: 10,
     contentType: "application/json"
   },
-  requirements: Schema.decodeUnknownSync(JiraMigrationRequirements)({
+  requirements: Schema.decodeSync(JiraMigrationRequirements)({
     destination: {
       suggestedName: "Application",
       suggestedSlug: "application",

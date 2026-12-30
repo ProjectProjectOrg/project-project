@@ -660,7 +660,7 @@ const make = Effect.gen(function* () {
   const storageConnected = (orgSlug: string) =>
     orgStorage.requireConnection(orgSlug).pipe(
       Effect.as(true),
-      Effect.catch(() => Effect.succeed(false))
+      Effect.orElseSucceed(() => false)
     )
 
   const getProjectStatus = Effect.fn("FigmaIntegrations.getProjectStatus")(
@@ -684,16 +684,14 @@ const make = Effect.gen(function* () {
 
   const ensureOrgIntegration = (organizationId: string, now: Date) =>
     Effect.gen(function* () {
-      const existing = yield* db.query.organizationIntegration
-        .findFirst({
-          columns: { id: true },
-          where: {
-            organizationId,
-            provider: "figma",
-            status: "active"
-          }
-        })
-        .pipe(Effect.orDie)
+      const existing = yield* db.query.organizationIntegration.findFirst({
+        columns: { id: true },
+        where: {
+          organizationId,
+          provider: "figma",
+          status: "active"
+        }
+      })
       if (existing) return existing.id
       const [created] = yield* db
         .insert(organizationIntegration)
@@ -705,9 +703,8 @@ const make = Effect.gen(function* () {
           lastCheckStatus: "ok"
         })
         .returning({ id: organizationIntegration.id })
-        .pipe(Effect.orDie)
       return created.id
-    })
+    }).pipe(Effect.orDie)
 
   const connectProject = Effect.fn("FigmaIntegrations.connectProject")(
     function* (accessToken: string) {

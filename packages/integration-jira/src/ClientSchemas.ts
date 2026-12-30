@@ -150,7 +150,7 @@ export const JiraPriority = Schema.Struct({
 export type JiraPriority = typeof JiraPriority.Type
 
 const RecoveredString = Schema.NullOr(Schema.NonEmptyString).pipe(
-  Schema.catchDecoding(() => Effect.succeed(Option.some(null)))
+  Schema.catchDecoding(() => Effect.succeedSome(null))
 )
 const RecoveredLabels = Schema.Array(Schema.Json).pipe(
   Schema.decodeTo(Schema.Array(Schema.String), {
@@ -186,7 +186,7 @@ const IssueAttachment = Schema.StructWithRest(
       Schema.Finite.check(
         Schema.isInt(),
         Schema.isGreaterThanOrEqualTo(0)
-      ).pipe(Schema.catchDecoding(() => Effect.succeed(Option.some(0))))
+      ).pipe(Schema.catchDecoding(() => Effect.succeedSome(0)))
     ),
     content: Schema.optionalKey(RecoveredString),
     self: Schema.optionalKey(RecoveredString)

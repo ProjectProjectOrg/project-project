@@ -16,18 +16,19 @@ import {
 } from "@pp/db/schema"
 import { sha256Hex } from "@pp/db/sha256"
 import { and, eq, inArray, isNull, sql as drizzleSql } from "drizzle-orm"
-import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
+import * as Schema from "effect/Schema"
 
 import * as Markdown from "../markdown/Markdown"
 import type * as S3Storage from "../storage/S3Storage"
 
-export class HiddenProjectInvalid extends Data.TaggedError(
-  "HiddenProjectInvalid"
-)<Readonly<{ reasons: ReadonlyArray<string> }>> {}
+export class HiddenProjectInvalid extends Schema.TaggedError<HiddenProjectInvalid>()(
+  "HiddenProjectInvalid",
+  { reasons: Schema.Array(Schema.String) }
+) {}
 
 type Tx = Parameters<Parameters<Db["Service"]["transaction"]>[0]>[0]
 
@@ -151,83 +152,84 @@ const hiddenProjectInOrg = Effect.fnUntraced(function* (
   )
 })
 
-export const ensureHiddenProject = <E>(
+export const ensureHiddenProject = Effect.fn("HiddenProject.ensure")(function* <
+  E
+>(
   project: HiddenProjectIdentity,
   owner: Readonly<{
     lock: (tx: Tx) => Effect.Effect<OwnerLock, E>
     claimed: (tx: Tx) => Effect.Effect<void, E>
   }>
-) =>
-  Effect.gen(function* () {
-    const db = yield* Db
-    return yield* db.transaction((tx) =>
-      Effect.gen(function* () {
-        yield* owner.lock(tx)
-        yield* tx
-          .insert(projectIndex)
-          .values({
-            ...project,
-            createdAt: DateTime.toDate(DateTime.makeUnsafe(project.createdAt)),
-            banner: null,
-            iconImage: null,
-            publishedAt: null
-          })
-          .onConflictDoNothing()
-        const [existing] = yield* tx
-          .select()
-          .from(projectIndex)
-          .where(
-            and(
-              eq(projectIndex.organizationId, project.organizationId),
-              eq(projectIndex.slug, project.slug)
-            )
+) {
+  const db = yield* Db
+  return yield* db.transaction((tx) =>
+    Effect.gen(function* () {
+      yield* owner.lock(tx)
+      yield* tx
+        .insert(projectIndex)
+        .values({
+          ...project,
+          createdAt: DateTime.toDate(DateTime.makeUnsafe(project.createdAt)),
+          banner: null,
+          iconImage: null,
+          publishedAt: null
+        })
+        .onConflictDoNothing()
+      const [existing] = yield* tx
+        .select()
+        .from(projectIndex)
+        .where(
+          and(
+            eq(projectIndex.organizationId, project.organizationId),
+            eq(projectIndex.slug, project.slug)
           )
-          .limit(1)
-        if (
-          !existing ||
-          !sameIdentity(existing, project) ||
-          existing.banner !== null ||
-          existing.iconImage !== null ||
-          existing.publishedAt !== null
         )
-          return yield* invalid("hidden-project-identity-conflict")
-        yield* tx
-          .insert(projectKey)
-          .values({
-            organizationId: project.organizationId,
-            key: project.key,
-            projectId: project.id,
-            current: true
-          })
-          .onConflictDoNothing()
-        const [claimedKey] = yield* tx
-          .select({ projectId: projectKey.projectId })
-          .from(projectKey)
-          .where(
-            and(
-              eq(projectKey.organizationId, project.organizationId),
-              eq(projectKey.key, project.key)
-            )
+        .limit(1)
+      if (
+        !existing ||
+        !sameIdentity(existing, project) ||
+        existing.banner !== null ||
+        existing.iconImage !== null ||
+        existing.publishedAt !== null
+      )
+        return yield* invalid("hidden-project-identity-conflict")
+      yield* tx
+        .insert(projectKey)
+        .values({
+          organizationId: project.organizationId,
+          key: project.key,
+          projectId: project.id,
+          current: true
+        })
+        .onConflictDoNothing()
+      const [claimedKey] = yield* tx
+        .select({ projectId: projectKey.projectId })
+        .from(projectKey)
+        .where(
+          and(
+            eq(projectKey.organizationId, project.organizationId),
+            eq(projectKey.key, project.key)
           )
-        if (claimedKey?.projectId !== project.id)
-          return yield* invalid("hidden-project-identity-conflict")
-        yield* owner.claimed(tx)
-        return existing.id
-      })
-    )
-  }).pipe(Effect.withSpan("HiddenProject.ensure"))
+        )
+      if (claimedKey?.projectId !== project.id)
+        return yield* invalid("hidden-project-identity-conflict")
+      yield* owner.claimed(tx)
+      return existing.id
+    })
+  )
+})
 
-export const writeHiddenDocuments = <E>(
-  input: Readonly<{
-    projectId: string
-    orgSlug: string
-    projectSlug: string
-    documents: ReadonlyArray<HiddenDocument>
-    isAllowedPath: (path: string) => boolean
-  }>,
-  lock: (tx: Tx) => Effect.Effect<OwnerLock, E>
-) =>
-  Effect.gen(function* () {
+export const writeHiddenDocuments = Effect.fn("HiddenProject.writeDocuments")(
+  function* <E>(
+    input: Readonly<{
+      projectId: string
+      orgSlug: string
+      projectSlug: string
+      documents: ReadonlyArray<HiddenDocument>
+      isAllowedPath: (path: string) => boolean
+    }>,
+    lock: (tx: Tx) => Effect.Effect<OwnerLock, E>
+  ) {
     const db = yield* Db
     const markdown = yield* Markdown.Markdown
     const fs = yield* FileSystem.FileSystem
@@ -268,48 +270,52 @@ export const writeHiddenDocuments = <E>(
         })
       )
     )
-  }).pipe(Effect.withSpan("HiddenProject.writeDocuments"))
+  }
+)
 
-export const recordPendingAttachment = <E>(
+export const recordPendingAttachment = Effect.fn(
+  "HiddenProject.recordPendingAttachment"
+)(function* <E>(
   planned: PendingAttachment,
   projectSlug: string,
   lock: (tx: Tx) => Effect.Effect<OwnerLock, E>
-) =>
-  Effect.gen(function* () {
-    const db = yield* Db
-    return yield* db.transaction((tx) =>
-      Effect.gen(function* () {
-        const owner = yield* lock(tx)
-        const [project] = yield* tx
-          .select()
-          .from(projectIndex)
-          .where(eq(projectIndex.id, planned.projectId))
-          .limit(1)
-        if (
-          owner.organizationId !== planned.organizationId ||
-          !project ||
-          project.publishedAt !== null ||
-          project.organizationId !== planned.organizationId ||
-          project.slug !== projectSlug
-        )
-          return yield* invalid("stale-materialization-attempt")
-        yield* tx
-          .insert(attachmentIndex)
-          .values({ ...planned, status: "pending" })
-          .onConflictDoNothing()
-        const [row] = yield* tx
-          .select()
-          .from(attachmentIndex)
-          .where(eq(attachmentIndex.id, planned.id))
-          .limit(1)
-        if (!row || !samePendingRow(row, planned))
-          return yield* invalid("attachment-identity-conflict")
-        return undefined
-      })
-    )
-  }).pipe(Effect.withSpan("HiddenProject.recordPendingAttachment"))
+) {
+  const db = yield* Db
+  return yield* db.transaction((tx) =>
+    Effect.gen(function* () {
+      const owner = yield* lock(tx)
+      const [project] = yield* tx
+        .select()
+        .from(projectIndex)
+        .where(eq(projectIndex.id, planned.projectId))
+        .limit(1)
+      if (
+        owner.organizationId !== planned.organizationId ||
+        !project ||
+        project.publishedAt !== null ||
+        project.organizationId !== planned.organizationId ||
+        project.slug !== projectSlug
+      )
+        return yield* invalid("stale-materialization-attempt")
+      yield* tx
+        .insert(attachmentIndex)
+        .values({ ...planned, status: "pending" })
+        .onConflictDoNothing()
+      const [row] = yield* tx
+        .select()
+        .from(attachmentIndex)
+        .where(eq(attachmentIndex.id, planned.id))
+        .limit(1)
+      if (!row || !samePendingRow(row, planned))
+        return yield* invalid("attachment-identity-conflict")
+      return undefined
+    })
+  )
+})
 
-export const verifyHiddenProject = <E>(
+export const verifyHiddenProject = Effect.fn("HiddenProject.verify")(function* <
+  E
+>(
   s3: Pick<S3Storage.S3Storage["Service"], "getObject" | "headObject">,
   input: Readonly<{
     projectId: string
@@ -330,88 +336,86 @@ export const verifyHiddenProject = <E>(
     connection: S3Storage.S3Connection
   }>,
   lock: Effect.Effect<OwnerLock, E>
-) =>
-  Effect.gen(function* () {
-    const db = yield* Db
-    const markdown = yield* Markdown.Markdown
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const owner = yield* lock
-    const [project] = yield* db
+) {
+  const db = yield* Db
+  const markdown = yield* Markdown.Markdown
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const owner = yield* lock
+  const [project] = yield* db
+    .select()
+    .from(projectIndex)
+    .where(eq(projectIndex.id, input.projectId))
+    .limit(1)
+  if (
+    !project ||
+    project.organizationId !== owner.organizationId ||
+    project.slug !== input.projectSlug ||
+    project.publishedAt !== null
+  )
+    return yield* invalid("stale-materialization-attempt")
+  const [org] = yield* db
+    .select({ slug: organization.slug })
+    .from(organization)
+    .where(eq(organization.id, project.organizationId))
+    .limit(1)
+  if (org?.slug !== input.orgSlug)
+    return yield* invalid("hidden-project-identity-conflict")
+  if (
+    new Set(input.documents.map((document) => document.path)).size !==
+    input.documents.length
+  )
+    return yield* invalid("duplicate-document-path")
+  const directory = markdown.projectDir(input.orgSlug, input.projectSlug)
+  let unresolved = 0
+  for (const document of input.documents) {
+    if (!input.isAllowedPath(document.path))
+      return yield* invalid("invalid-document-content-or-path")
+    const stored = yield* fs
+      .readFileString(path.join(directory, document.path))
+      .pipe(Effect.mapError(() => invalid("missing-document")))
+    if (sha256Hex(stored) !== document.sha256)
+      return yield* invalid("document-verification-failed")
+    unresolved += input.unresolvedReferences(stored)
+  }
+  if (unresolved !== 0) return yield* invalid("unresolved-document-references")
+  if (
+    new Set(input.attachments.map((a) => a.attachmentId)).size !==
+    input.attachments.length
+  )
+    return yield* invalid("duplicate-attachment-outcome")
+  for (const attachment of input.attachments) {
+    const [row] = yield* db
       .select()
-      .from(projectIndex)
-      .where(eq(projectIndex.id, input.projectId))
+      .from(attachmentIndex)
+      .where(eq(attachmentIndex.id, attachment.attachmentId))
       .limit(1)
+    const head = yield* s3.headObject(input.connection, attachment.objectKey)
+    const bytes = yield* s3.getObject(input.connection, attachment.objectKey)
     if (
-      !project ||
-      project.organizationId !== owner.organizationId ||
-      project.slug !== input.projectSlug ||
-      project.publishedAt !== null
+      !row ||
+      row.organizationId !== owner.organizationId ||
+      row.orgSlug !== input.orgSlug ||
+      row.projectId !== input.projectId ||
+      row.objectKey !== attachment.objectKey ||
+      row.byteSize !== attachment.byteSize ||
+      row.contentType !== attachment.contentType ||
+      row.contentHash !== attachment.contentSha256 ||
+      row.status !== "pending" ||
+      !head ||
+      head.byteSize !== attachment.byteSize ||
+      head.contentType !== attachment.contentType ||
+      !bytes ||
+      bytes.length !== attachment.byteSize ||
+      sha256Hex(bytes) !== attachment.contentSha256
     )
-      return yield* invalid("stale-materialization-attempt")
-    const [org] = yield* db
-      .select({ slug: organization.slug })
-      .from(organization)
-      .where(eq(organization.id, project.organizationId))
-      .limit(1)
-    if (org?.slug !== input.orgSlug)
-      return yield* invalid("hidden-project-identity-conflict")
-    if (
-      new Set(input.documents.map((document) => document.path)).size !==
-      input.documents.length
-    )
-      return yield* invalid("duplicate-document-path")
-    const directory = markdown.projectDir(input.orgSlug, input.projectSlug)
-    let unresolved = 0
-    for (const document of input.documents) {
-      if (!input.isAllowedPath(document.path))
-        return yield* invalid("invalid-document-content-or-path")
-      const stored = yield* fs
-        .readFileString(path.join(directory, document.path))
-        .pipe(Effect.mapError(() => invalid("missing-document")))
-      if (sha256Hex(stored) !== document.sha256)
-        return yield* invalid("document-verification-failed")
-      unresolved += input.unresolvedReferences(stored)
-    }
-    if (unresolved !== 0)
-      return yield* invalid("unresolved-document-references")
-    if (
-      new Set(input.attachments.map((a) => a.attachmentId)).size !==
-      input.attachments.length
-    )
-      return yield* invalid("duplicate-attachment-outcome")
-    for (const attachment of input.attachments) {
-      const [row] = yield* db
-        .select()
-        .from(attachmentIndex)
-        .where(eq(attachmentIndex.id, attachment.attachmentId))
-        .limit(1)
-      const head = yield* s3.headObject(input.connection, attachment.objectKey)
-      const bytes = yield* s3.getObject(input.connection, attachment.objectKey)
-      if (
-        !row ||
-        row.organizationId !== owner.organizationId ||
-        row.orgSlug !== input.orgSlug ||
-        row.projectId !== input.projectId ||
-        row.objectKey !== attachment.objectKey ||
-        row.byteSize !== attachment.byteSize ||
-        row.contentType !== attachment.contentType ||
-        row.contentHash !== attachment.contentSha256 ||
-        row.status !== "pending" ||
-        !head ||
-        head.byteSize !== attachment.byteSize ||
-        head.contentType !== attachment.contentType ||
-        !bytes ||
-        bytes.length !== attachment.byteSize ||
-        sha256Hex(bytes) !== attachment.contentSha256
-      )
-        return yield* invalid("attachment-verification-failed")
-    }
-    return {
-      documentCount: input.documents.length,
-      attachmentCount: input.attachments.length
-    }
-  }).pipe(Effect.withSpan("HiddenProject.verify"))
+      return yield* invalid("attachment-verification-failed")
+  }
+  return {
+    documentCount: input.documents.length,
+    attachmentCount: input.attachments.length
+  }
+})
 
 const insertChunked = <A, B, E, R>(
   rows: ReadonlyArray<A>,
@@ -425,24 +429,24 @@ const insertChunked = <A, B, E, R>(
     { discard: true }
   )
 
-export const publishHiddenProject = <L extends OwnerLock, E>(
-  indexes: PublishedIndexes,
-  owner: Readonly<{
-    lock: (tx: Tx) => Effect.Effect<L, E>
-    decide: (
-      tx: Tx,
-      project: typeof projectIndex.$inferSelect,
-      lock: L
-    ) => Effect.Effect<"publish" | "replayed", E>
-    published: (
-      tx: Tx,
-      project: typeof projectIndex.$inferSelect,
-      now: Date,
-      lock: L
-    ) => Effect.Effect<void, E>
-  }>
-) =>
-  Effect.gen(function* () {
+export const publishHiddenProject = Effect.fn("HiddenProject.publish")(
+  function* <L extends OwnerLock, E>(
+    indexes: PublishedIndexes,
+    owner: Readonly<{
+      lock: (tx: Tx) => Effect.Effect<L, E>
+      decide: (
+        tx: Tx,
+        project: typeof projectIndex.$inferSelect,
+        lock: L
+      ) => Effect.Effect<"publish" | "replayed", E>
+      published: (
+        tx: Tx,
+        project: typeof projectIndex.$inferSelect,
+        now: Date,
+        lock: L
+      ) => Effect.Effect<void, E>
+    }>
+  ) {
     const db = yield* Db
     const planned = indexes.project
     return yield* Effect.uninterruptible(
@@ -552,7 +556,8 @@ export const publishHiddenProject = <L extends OwnerLock, E>(
         })
       )
     )
-  }).pipe(Effect.withSpan("HiddenProject.publish"))
+  }
+)
 
 export const isUnpublishedDestination = (
   destination: HiddenProjectDestination

@@ -66,10 +66,8 @@ const make = Effect.gen(function* () {
       call({ op: "seed", markdown }).pipe(Effect.flatMap(bytes)),
     read: (state) =>
       call({ op: "read", state }).pipe(
-        Effect.flatMap((value) =>
-          Predicate.isString(value)
-            ? Effect.succeed(value)
-            : Effect.die(new Error("[DocRoomEditor] expected markdown"))
+        Effect.filterOrElse(Predicate.isString, () =>
+          Effect.die(new Error("[DocRoomEditor] expected markdown"))
         )
       ),
     edit: (state, markdown, author) =>

@@ -27,7 +27,7 @@ export function ChangeEmailForm({
     ? null
     : mutationErrorText(state, (error) =>
         Predicate.isTagged(error, "EmailTaken")
-          ? m.instance_email_taken({ name: error.name })
+          ? m.instance_email_taken({ name: error.takenBy })
           : Predicate.isTagged(error, "Forbidden")
             ? m.instance_email_admin()
             : errorMessage(error)

@@ -13,6 +13,7 @@ import type * as HttpClientResponse from "effect/http/HttpClientResponse"
 import type { HttpMethod } from "effect/http/HttpMethod"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 
 export type FigmaCredential =
@@ -313,7 +314,7 @@ const findExistingDevResourceId = (
       )
       return match === undefined ? null : String(match.id)
     }),
-    Effect.catch(() => Effect.succeed(null))
+    Effect.orElseSucceed(() => null)
   )
 
 const make = Effect.gen(function* () {
@@ -443,15 +444,13 @@ const make = Effect.gen(function* () {
                 input.nodeId,
                 input.url
               ).pipe(
-                Effect.flatMap((existingId) =>
-                  existingId !== null
-                    ? Effect.succeed(existingId)
-                    : Effect.logDebug(
-                        "Figma dev resource create skipped by the API"
-                      ).pipe(
-                        Effect.annotateLogs({ reason: firstError.error }),
-                        Effect.as(null)
-                      )
+                Effect.filterOrElse(Predicate.isNotNull, () =>
+                  Effect.logDebug(
+                    "Figma dev resource create skipped by the API"
+                  ).pipe(
+                    Effect.annotateLogs({ reason: firstError.error }),
+                    Effect.as(null)
+                  )
                 )
               )
             }

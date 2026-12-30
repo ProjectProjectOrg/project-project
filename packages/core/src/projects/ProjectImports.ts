@@ -748,9 +748,7 @@ const make = Effect.gen(function* () {
       { discard: true }
     ).pipe(
       Effect.provideService(WorkflowEngine.WorkflowEngine, engine),
-      Effect.onExit((exit) =>
-        Exit.isSuccess(exit) ? Effect.void : fail(id, attempt)
-      )
+      Effect.onError(() => fail(id, attempt))
     )
     return yield* present(started)
   })
